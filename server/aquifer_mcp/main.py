@@ -144,6 +144,12 @@ async def attempt_list(stmt_id: str, limit: int = 20) -> dict:
 
 def main() -> None:
     global lean, attempts
+    # Benchmarks (ADR 0011): the condition without Aquifer exposes `check` only.
+    keep = os.environ.get("AQUIFER_MCP_TOOLS")
+    if keep:
+        for t in [t.name for t in mcp._tool_manager.list_tools()]:
+            if t not in keep.split(","):
+                mcp.remove_tool(t)
     p = argparse.ArgumentParser()
     p.add_argument("--project", required=True)
     p.add_argument("--serve-bin", required=True)

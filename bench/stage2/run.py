@@ -57,7 +57,8 @@ def mcp_config(condition: str, exclude_file: str | None = None) -> dict:
             corpora += ["--exclude", exclude_file]
     return {"mcpServers": {"aquifer": {
         # the condition without Aquifer gets only `check` and not the usage instructions (ADR 0011)
-        "env": {"AQUIFER_MCP_INSTRUCTIONS": "off" if condition == "base" else "on"},
+        "env": {"AQUIFER_MCP_INSTRUCTIONS": "off" if condition == "base" else "on",
+                "AQUIFER_MCP_TOOLS": "check" if condition == "base" else ""},
         "command": "uv",
         "args": ["run", "--directory", os.path.join(ROOT, "server"), "python", "-m", "aquifer_mcp.main",
                  "--project", f"{WORK}/served", "--serve-bin", SERVE_BIN, "--modules", modules,
@@ -100,7 +101,7 @@ def run_one(task: dict, condition: str, model: str, max_turns: int, timeout: int
         wall = time.time() - t0
     # stream-json: the init event says whether the MCP server connected; the result event is the
     # same object as `--output-format json`; assistant events carry the tool calls.
-    res, mcp_status, tool_calls = {"raw": out[-4000:]}, None, {}
+    res, mcp_status, tool_calls, calls = {"raw": out[-4000:]}, None, {}, []
     for line in out.splitlines():
         try:
             ev = json.loads(line)
@@ -112,11 +113,22 @@ def run_one(task: dict, condition: str, model: str, max_turns: int, timeout: int
             for b in ev.get("message", {}).get("content", []):
                 if b.get("type") == "tool_use":
                     tool_calls[b["name"]] = tool_calls.get(b["name"], 0) + 1
+                    calls.append({"id": b.get("id"), "name": b["name"], "input": b.get("input")})
+        elif ev.get("type") == "user":
+            # tool results: keep a short excerpt and whether the call was refused or failed
+            for b in ev.get("message", {}).get("content", []) if isinstance(ev.get("message", {}).get("content"), list) else []:
+                if b.get("type") == "tool_result":
+                    for c in calls:
+                        if c["id"] == b.get("tool_use_id"):
+                            body = b.get("content")
+                            text = body if isinstance(body, str) else json.dumps(body, ensure_ascii=False)
+                            c["is_error"] = bool(b.get("is_error"))
+                            c["result_excerpt"] = text[:1500]
         elif ev.get("type") == "result":
             res = ev
     return {"task": task["task"], "condition": condition, "model": model, "returncode": rc,
             "wall_seconds": round(wall, 1), "stderr": err[-2000:], "mcp_status": mcp_status,
-            "tool_calls": tool_calls, "result": res,
+            "tool_calls": tool_calls, "calls": calls, "result": res,
             "final_file": final_lean(res.get("result", "") if isinstance(res, dict) else "")}
 
 
