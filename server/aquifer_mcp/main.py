@@ -159,6 +159,8 @@ def main() -> None:
     p.add_argument("--local", action="append", default=[])
     p.add_argument("--exclude", action="append", default=[],
                    help="file of names hidden from the index (benchmarks, ADR 0011)")
+    p.add_argument("--deny-source", action="append", default=[],
+                   help="source ID whose lookup returns nothing (benchmarks, ADR 0011)")
     p.add_argument("--attempts", required=True)
     a = p.parse_args()
     args = ["--modules", a.modules]
@@ -169,6 +171,8 @@ def main() -> None:
         args += ["--local", os.path.abspath(f)]
     for f in a.exclude:
         args += ["--exclude", os.path.abspath(f)]
+    for sid in a.deny_source:
+        args += ["--deny-source", sid]
     lean = LeanServer(os.path.abspath(a.project), os.path.abspath(a.serve_bin), args)
     attempts = Attempts(a.attempts)
     mcp.run()

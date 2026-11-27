@@ -42,7 +42,7 @@ End your answer with the complete Lean file in one ```lean code block. If you co
 proof, end with your best attempt in the same form."""
 
 
-def mcp_config(condition: str, exclude_file: str | None = None) -> dict:
+def mcp_config(condition: str, exclude_file: str | None = None, deny_sources: list[str] | None = None) -> dict:
     corpus = os.path.join(WORK, "serve")
     if condition == "base":
         modules, corpora = "Mathlib", []
@@ -55,6 +55,8 @@ def mcp_config(condition: str, exclude_file: str | None = None) -> dict:
                    "--local", f"{corpus}/served-local.ndjson"]
         if exclude_file:  # T1: the task's own theorem is hidden from the index (ADR 0011 §2)
             corpora += ["--exclude", exclude_file]
+        for sid in deny_sources or []:  # T1: the task's own source cannot be looked up
+            corpora += ["--deny-source", sid]
     return {"mcpServers": {"aquifer": {
         # the condition without Aquifer gets only `check` and not the usage instructions (ADR 0011)
         "env": {"AQUIFER_MCP_INSTRUCTIONS": "off" if condition == "base" else "on",
@@ -88,7 +90,7 @@ def run_one(task: dict, condition: str, model: str, max_turns: int, timeout: int
         if task.get("hidden"):
             exclude = os.path.join(d, ".hidden.txt")
             open(exclude, "w").write("\n".join(task["hidden"]) + "\n")
-        json.dump(mcp_config(condition, exclude), open(cfg, "w"))
+        json.dump(mcp_config(condition, exclude, task.get("deny_sources")), open(cfg, "w"))
         cmd = ["claude", "-p", prompt, "--output-format", "stream-json", "--verbose", "--model", model,
                "--max-turns", str(max_turns), "--tools", "", "--strict-mcp-config", "--mcp-config", cfg,
                "--allowedTools", *tools(condition), "--no-session-persistence"]

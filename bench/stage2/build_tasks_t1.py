@@ -68,8 +68,9 @@ def main() -> None:
         sid = next((x["id"] for x in s["sources"] if x["via"] == "name"), None)
         tasks.append({"task": name.replace(".", "_"), "source": sid, "opens": [], "statement": st["text"],
                       "module": ".".join(s["mod"]), "aux_lemmas": aux[tuple(s["mod"])],
-                      "hidden": [name],
-                      "context": f"This is the competition problem with source id `{sid}`." if sid else ""})
+                      # the theorem is hidden and its source cannot be looked up; the lemmas stay
+                      # (ADR 0011 §2): the solver has to find them by its own subgoals
+                      "hidden": [name], "deny_sources": [sid] if sid else []})
     proc.stdin.close()
     base.stdin.close()
     with open(a.out, "w") as f:

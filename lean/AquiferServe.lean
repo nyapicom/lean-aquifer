@@ -31,6 +31,8 @@ structure Server where
   heartbeats : Nat
   tree : DiscrTree Nat
   spec : Std.HashMap Nat Nat
+  /-- Source IDs whose lookup returns nothing (benchmarks, ADR 0011: the task's own source). -/
+  deniedSources : List String := []
 
 def err (msg : String) : Json := Json.mkObj [("ok", false), ("error", msg)]
 
@@ -97,6 +99,8 @@ def Server.get (s : Server) (req : Json) : IO Json := do
 
 def Server.source (s : Server) (req : Json) : IO Json := do
   let some sid := (req.getObjValAs? String "source").toOption | return err "missing \"source\""
+  if s.deniedSources.contains sid then
+    return Json.mkObj [("ok", true), ("statements", Json.arr #[])]
   let mut out := #[]
   for i in s.index.bySource.getD sid #[] do
     out := out.push (← s.brief i)
@@ -246,7 +250,9 @@ unsafe def main (args : List String) : IO UInt32 := do
   let tree ← match ← runMeta env 0 (buildTree env index.entries) with
     | .ok t => pure t
     | .error e => throw <| IO.userError s!"building the search index failed: {e}"
-  let s : Server := { env, index, isLocal := localSet.contains, heartbeats, tree := tree.1, spec := tree.2 }
+  let s : Server := {
+    env, index, isLocal := localSet.contains, heartbeats, tree := tree.1, spec := tree.2,
+    deniedSources := argValues args "--deny-source" }
   IO.eprintln s!"aquifer-serve: {modules} imported, {index.entries.size} statements, \
     {localSet.size} corpus-local constants, ready in {(← IO.monoMsNow) - t0} ms"
   let stdin ← IO.getStdin
