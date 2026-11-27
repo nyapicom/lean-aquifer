@@ -1,0 +1,12 @@
+# Aquifer: normalizer / hasher (CLAUDE.md §9). The toolchain here is the normalizer's Lean (ADR 0003):
+# changing it may change keys, so bump it only together with the golden tests (Q-NORM-5).
+name = "aquifer"
+defaultTargets = ["Aquifer"]
+testDriver = "AquiferTest"
+
+[[lean_lib]]
+name = "Aquifer"
+
+[[lean_lib]]
+name = "AquiferTest"
+globs = ["AquiferTest.+"]

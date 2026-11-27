@@ -22,6 +22,7 @@
 ### 正規化
 
 - **Q-NORM-1** universe レベルの正規化（`max u v` と `max v u`、`imax`、`succ` の扱い）を L0 と L1 のどちらに入れるか。正準形をどう定めるか。
+  → ADR 0004（Accepted）: L0 で、パラメータを最初に現れた順に振り直してから `Level.normalize` をかける（カーネルのレベル同値と同じ基準）。
 - **Q-NORM-2** インスタンスを合成するときの環境（ADR 0002）。候補は「`import Mathlib` 全体 + その主張の依存先」か「主張のファイルの import 集合」。
   前者は決定的だが、元のファイルで見えていなかったインスタンスが選ばれうる。defeq 検査があるので安全性は保たれる。
 - **Q-NORM-3** 答えが未知の問題の扱い。formal-conjectures は 2026-10-15 に `answer(sorry)` 形式を廃止し、次の形に移った（`STATEMENTS.md`）:
@@ -64,9 +65,12 @@
   （https://github.com/leanprover/lean4export/pull/59#issuecomment-7211921352）。
   マージされたら、`spike/adr0003/lean4export-aquifer.patch` のうちこの部分を外す。
   `--omit-proofs` と `--all-constants` は、上流に提案するか未定。
-- **Q-EXT-2** Lean 本体に v4.35.0-rc1 から公式の書き出し器 `leanexport` が入っている（lean4export の PR #61 の説明より。未確認）。
-  v4.35 以降のツールチェーンのコーパス（現状では Compfiles）でこちらを使えるか、同じ束縛子のバグがないか、
-  `--omit-proofs` / `--all-constants` に相当する機能があるかを調べる。
+- **Q-EXT-2** Lean 本体の書き出し器 `leanexport`（v4.35.0-rc1 から同梱。v4.36.0 で確認）。2026-11-27 調査:
+  - 中身は lean4export の取り込み（`src/lean/LeanExport/`、形式 3.1.0）。`visitedExprs` と `noMDataExprs` が `HashMap Expr _` のままで、**同じバグがある**。
+    内部名の除外（`isInternal`）も同じで、`--omit-proofs` 相当の機能はない。したがって現時点では、v4.35 以降のコーパスにもパッチ版の lean4export を使う
+  - 本体側にも issue leanprover/lean4#16672（2026-11-22、未解決）がある。ただし 2 つの宣言の間の取り違えだけを扱い、
+    1 つの式の中での取り違え（`noMDataExprs` 側）には触れていない。lean4export の PR #59 がマージされても本体側は直らない
+  - v4.36.0 には `lean4lean`、`nanoda_bin`、`leanchecker-paranoid` など独立した検査器も同梱されている。CLAUDE.md §6 の「独立したカーネルでの再検査」に使える（段階 3 で検討）
 
 ### 参照情報の確認
 
