@@ -30,7 +30,29 @@ structure CheckResult where
   /-- New theorems and definitions with their axioms. -/
   decls : Array Json
 
-def checkFile (env : Environment) (src : String) (opts : Options := {}) : IO (Except String CheckResult) := do
+/-- Does `n` use one of `forbidden`, directly or through other constants? Library constants (from
+modules whose root is in `libraryRoots`) are not traversed: they cannot depend on corpus
+theorems. -/
+partial def usesForbidden (env : Environment) (forbidden : NameSet) (n : Name) : Bool :=
+  (go n).run' {} |>.run
+where
+  libraryRoots : List Name := [`Init, `Std, `Lean, `Mathlib, `Batteries, `Aesop, `Qq, `Plausible,
+    `ProofWidgets, `ImportGraph, `LeanSearchClient, `Cli]
+  isLibrary (c : Name) : Bool :=
+    match env.getModuleIdxFor? c with
+    | some i => libraryRoots.contains (env.header.moduleNames[i.toNat]!).getRoot
+    | none => false
+  go (c : Name) : StateT NameSet Id Bool := do
+    if forbidden.contains c then return true
+    if (← get).contains c || isLibrary c then return false
+    modify (·.insert c)
+    let some ci := env.find? c | return false
+    for d in ci.type.getUsedConstants ++ (ci.value? (allowOpaque := true) |>.map (·.getUsedConstants) |>.getD #[]) do
+      if ← go d then return true
+    return false
+
+def checkFile (env : Environment) (src : String) (opts : Options := {})
+    (forbidden : NameSet := {}) : IO (Except String CheckResult) := do
   let inputCtx := Parser.mkInputContext src "<check>"
   let (header, parserState, headerMsgs) ← Parser.parseHeader inputCtx
   if headerMsgs.hasErrors then
@@ -62,9 +84,13 @@ def checkFile (env : Environment) (src : String) (opts : Options := {}) : IO (Ex
     -- report `native_decide` axioms under one name, like `Lean.ofReduceBool` before
     let axs := axs.map fun a => if isNativeAxiom cmd.env a then `Lean.Meta.nativeEqTrue else a
     let axs := axs.foldl (fun acc a => if acc.contains a then acc else acc.push a) #[]
-    decls := decls.push <| Json.mkObj [
-      ("name", toString n), ("kind", if ci matches .thmInfo _ then "theorem" else "def"),
+    let extra : List (String × Json) := if forbidden.isEmpty then [] else
+      [("uses_forbidden", Json.bool (usesForbidden cmd.env forbidden n))]
+    let base : List (String × Json) := [
+      ("name", Json.str (toString n)),
+      ("kind", Json.str (if ci matches .thmInfo _ then "theorem" else "def")),
       ("axioms", toJson (axs.map toString))]
+    decls := decls.push <| Json.mkObj (extra ++ base)
   return .ok { ok, messages, decls }
 
 end Aquifer.Serve

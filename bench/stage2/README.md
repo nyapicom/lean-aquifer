@@ -20,15 +20,11 @@ python3 -I verify.py tasks-imo36.jsonl ../../ingest/work/bench-imo36
 - 使用量の上限に達したときは、その実行を記録せずに止まる
 - メモリの都合で 1 件ずつ順に実行する（`aquifer-serve` が約 6 GB）
 
-## 状況（2026-11-28 夜、中断中）
+## 状況（2026-11-28）
 
-- `tasks-imo36.jsonl`（miniF2F の IMO 36 問を v4.36 に移したもの）× 2 条件のうち、52/72 件の実行が済んだ（`ingest/work/bench-imo36/`）。残りは上のコマンドで再開できる
-- 分かったこと: この課題集合は計測に向かない
-  - 両条件とも、ほぼ全問を 2〜3 ターン・1 分前後で「証明できた」と答えている（`verify.py` での再検証はまだ）
-  - 検索ありの条件でも、Aquifer の検索はほとんど使われていない（全回答の import が `Mathlib` だけ）
-  - 理由の推測: miniF2F の IMO はよく知られていて学習済み、形式化が元の問題より弱いものがある
-  - 1962 P4 と 1967 P3 は「主張が偽」として否定を証明していた（1967 P3 は段階 1 で見つけた忠実性の問題。1962 P4 は新しく見つかったもの。要確認）
-- 次にやること:
-  1. 残りの 20 件を実行し、`verify.py` で全件を再検証する
-  2. 課題集合を作り直す（ADR 0011 に記録）。候補: 学習済みでなさそうな問題、既存の証明済みの補題が効く問題
-     （formal-conjectures の解決済みの問題の変種、Compfiles の補助の補題があると短くなる問題）
+- 第 1 回（`tasks-imo36.jsonl`）は完了。両条件とも 34/36 で差なし（ADR 0011「結果」）
+- 第 2 回は T1（`tasks-t1.jsonl`、`build_tasks_t1.py` で作成。Compfiles の問題を伏せ、補助の補題を残す）:
+  ```
+  python3 -I run.py tasks-t1.jsonl ../../ingest/work/bench-t1 --max-turns 40 --timeout 1200
+  python3 -I verify.py tasks-t1.jsonl ../../ingest/work/bench-t1
+  ```

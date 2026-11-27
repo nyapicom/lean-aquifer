@@ -74,4 +74,23 @@ def Index.load (corpus : String) (keysPath : System.FilePath) (sourcesPath? : Op
       for s in srcs do idx := { idx with bySource := push idx.bySource s.id i }
   return idx
 
+/-- The index without the statements named in `names` and without every statement that shares a
+key (any level) with one of them (ADR 0011 §2: a task's own theorem is hidden from the index). -/
+def Index.exclude (idx : Index) (names : List Name) : Index := Id.run do
+  let mut keys : Std.HashSet String := {}
+  for n in names do
+    if let some i := idx.byName[n]? then
+      for k in [idx.entries[i]!.h0, idx.entries[i]!.h1, idx.entries[i]!.h2] do
+        if let some k := k then keys := keys.insert k
+  let hidden (e : Entry) := names.contains e.name || [e.h0, e.h1, e.h2].any (·.any keys.contains)
+  let mut out : Index := {}
+  for e in idx.entries do
+    if hidden e then continue
+    let i := out.entries.size
+    out := { out with entries := out.entries.push e, byName := out.byName.insert e.name i }
+    for k in [e.h0, e.h1, e.h2] do
+      if let some k := k then out := { out with byKey := push out.byKey k i }
+    for s in e.sources do out := { out with bySource := push out.bySource s.id i }
+  return out
+
 end Aquifer.Serve

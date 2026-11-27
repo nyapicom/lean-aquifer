@@ -13,6 +13,7 @@ Protocol: one JSON object per line on stdin, one per line on stdout, in order.
   {"op": "search", "goal": "<Lean term>", "opens": [...], "limit": 10}
   {"op": "check", "file": "<Lean file>"}
   {"op": "expand", "name": "…"}   or   {"op": "expand", "id": "v0:stmt:…"}
+  {"op": "statement_text", "name": "…"}   (the type with full names, for building tasks)
 Every response has "ok": true/false; on false, "error" says why.
 -/
 import Aquifer.Serve.Elab
@@ -135,7 +136,10 @@ def trustLevel (axs : Array Json) : String := Id.run do
 def Server.check (s : Server) (req : Json) : IO Json := do
   let some src := (req.getObjValAs? String "file").toOption | return err "missing \"file\""
   let opts := maxHeartbeats.set ({} : Options) s.heartbeats
-  match ← checkFile s.env src opts with
+  -- "forbidden": names whose use makes a declaration report `uses_forbidden` (ADR 0011 §2)
+  let forbidden := ((req.getObjValAs? (Array String) "forbidden").toOption.getD #[]).foldl
+    (fun acc n => acc.insert n.toName) ({} : NameSet)
+  match ← checkFile s.env src opts forbidden with
   | .error e => return err e
   | .ok r =>
     let decls := r.decls.map fun d =>
@@ -183,6 +187,20 @@ def Server.expand (s : Server) (req : Json) : IO Json := do
     | .error e => out := out.push (Json.mkObj [("name", toString n), ("error", e)])
   return Json.mkObj [("ok", true), ("name", toString root), ("definitions", Json.arr out)]
 
+/-- The type of a constant printed with full names and without notation shortcuts that need
+`open`, so that it elaborates again under `import Mathlib` alone (checked with `resolve`). -/
+def Server.statementText (s : Server) (req : Json) : IO Json := do
+  let some n := (req.getObjValAs? String "name").toOption | return err "missing \"name\""
+  let some ci := s.env.find? n.toName | return err "constant not found"
+  let opts : Options := ({} : Options) |>.setBool `pp.fullNames true |>.setBool `pp.funBinderTypes true
+    |>.set `format.width (100000 : Nat)
+  match ← runMeta s.env s.heartbeats (withOptions (fun _ => opts) do
+      let used := ci.type.getUsedConstants.filter s.isLocal
+      return (toString (← ppExpr ci.type), used)) with
+  | .ok (t, used) => return Json.mkObj [("ok", true), ("text", t),
+      ("local_constants", toJson (used.map toString))]
+  | .error e => return err e
+
 def Server.handle (s : Server) (line : String) : IO Json := do
   let some req := (Json.parse line).toOption | return err "invalid JSON"
   match (req.getObjValAs? String "op").toOption with
@@ -193,6 +211,7 @@ def Server.handle (s : Server) (line : String) : IO Json := do
   | some "search" => s.search req
   | some "check" => s.check req
   | some "expand" => s.expand req
+  | some "statement_text" => s.statementText req
   | some op => return err s!"unknown op: {op}"
   | none => return err "missing \"op\""
 
@@ -216,6 +235,10 @@ unsafe def main (args : List String) : IO UInt32 := do
   let mut index : Index := {}
   for (c, k, src) in corpora args do
     index ← Index.load c k (if src == "-" then none else some src) index
+  -- --exclude <file>: names (one per line) hidden from the index (ADR 0011 §2)
+  for p in argValues args "--exclude" do
+    let names := (← IO.FS.lines p).toList.filter (!·.isEmpty) |>.map String.toName
+    index := index.exclude names
   let mut localSet : NameSet := {}
   for p in argValues args "--local" do
     for line in ← IO.FS.lines p do

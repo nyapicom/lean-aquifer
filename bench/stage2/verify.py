@@ -2,7 +2,8 @@
 
 Usage: python3 -I verify.py <tasks.jsonl> <out-dir> [<summary.json>]
 
-A run succeeds when its final file, followed by
+For tasks with "hidden" theorems (T1), a proof that uses them (directly or through other
+constants) fails. A run succeeds when its final file, followed by
     open <opens> in
     theorem aquifer_verify_task : <statement> := task
 passes `check` and `aquifer_verify_task` has trust level L1 or L2 (no `sorry`, no other axioms). The
@@ -42,11 +43,15 @@ def main() -> None:
             opens = " ".join(t.get("opens", []))
             check = body.rstrip() + "\n\n" + (f"open {opens} in\n" if opens else "") + \
                 f"theorem aquifer_verify_task : {t['statement']} := task\n"
-            proc.stdin.write(json.dumps({"op": "check", "file": check}, ensure_ascii=False) + "\n")
+            # T1: a proof that uses the hidden theorem does not count (ADR 0011 §2)
+            proc.stdin.write(json.dumps({"op": "check", "file": check, "forbidden": t.get("hidden", [])},
+                                        ensure_ascii=False) + "\n")
             proc.stdin.flush()
             r = json.loads(proc.stdout.readline())
             v = [d for d in r.get("decls", []) if d["name"].endswith("aquifer_verify_task")]
-            row["passed"] = bool(r.get("passed") and v and v[0]["trust"] in ("L1", "L2"))
+            row["passed"] = bool(r.get("passed") and v and v[0]["trust"] in ("L1", "L2")
+                                 and not v[0].get("uses_forbidden", False))
+            row["uses_hidden"] = bool(v and v[0].get("uses_forbidden", False))
             row["trust"] = v[0]["trust"] if v else None
             if not row["passed"]:
                 row["errors"] = [m["text"][:300] for m in r.get("messages", []) if m["severity"] == "error"][:3] \

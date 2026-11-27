@@ -42,7 +42,7 @@ End your answer with the complete Lean file in one ```lean code block. If you co
 proof, end with your best attempt in the same form."""
 
 
-def mcp_config(condition: str) -> dict:
+def mcp_config(condition: str, exclude_file: str | None = None) -> dict:
     corpus = os.path.join(WORK, "serve")
     if condition == "base":
         modules, corpora = "Mathlib", []
@@ -53,6 +53,8 @@ def mcp_config(condition: str) -> dict:
                    "--corpus", "formal-conjectures", f"{corpus}/fc-keys.ndjson",
                    f"{WORK}/exports/fc/sources.ndjson", f"{WORK}/served",
                    "--local", f"{corpus}/served-local.ndjson"]
+        if exclude_file:  # T1: the task's own theorem is hidden from the index (ADR 0011 §2)
+            corpora += ["--exclude", exclude_file]
     return {"mcpServers": {"aquifer": {
         "command": "uv",
         "args": ["run", "--directory", os.path.join(ROOT, "server"), "python", "-m", "aquifer_mcp.main",
@@ -75,9 +77,15 @@ def final_lean(text: str) -> str | None:
 def run_one(task: dict, condition: str, model: str, max_turns: int, timeout: int) -> dict:
     header = "import Mathlib\n\nopen " + " ".join(task["opens"]) if task.get("opens") else "import Mathlib"
     prompt = PROMPT.format(header=header, statement=task["statement"])
+    if task.get("context"):
+        prompt = task["context"] + "\n\n" + prompt
     with tempfile.TemporaryDirectory(prefix="aquifer-bench-") as d:
         cfg = os.path.join(d, ".mcp-bench.json")
-        json.dump(mcp_config(condition), open(cfg, "w"))
+        exclude = None
+        if task.get("hidden"):
+            exclude = os.path.join(d, ".hidden.txt")
+            open(exclude, "w").write("\n".join(task["hidden"]) + "\n")
+        json.dump(mcp_config(condition, exclude), open(cfg, "w"))
         cmd = ["claude", "-p", prompt, "--output-format", "json", "--model", model,
                "--max-turns", str(max_turns), "--tools", "", "--strict-mcp-config", "--mcp-config", cfg,
                "--allowedTools", *tools(condition), "--no-session-persistence"]
