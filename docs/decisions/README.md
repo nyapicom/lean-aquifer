@@ -18,6 +18,7 @@ CLAUDE.md の決定を覆す ADR は、状態を `Accepted` にしてから CLAU
 | [0002](0002-l1-instance-canonicalization.md) | L1 におけるインスタンスの正準化と defeq 検査 | Accepted |
 | [0003](0003-expr-export-pipeline.md) | 複数ツールチェーンからの Expr の書き出しと正規化の実行場所 | Accepted |
 | [0004](0004-l0-canonical-serialization.md) | L0 の正規化と正準直列化・ハッシュの形式 | Accepted |
+| [0005](0005-l1-implementation.md) | L1 の実装とキーの名前の付け方 | Accepted |
 
 ## 雛形
 

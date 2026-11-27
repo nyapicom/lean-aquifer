@@ -12,7 +12,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 CORPUS="$(cd "$1" && pwd)"; ROOT="$2"; PREFIX="$3"; OUT="$4"; N="${5:-300}"
 mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
-EXPORTER="$CORPUS/../lean4export/.lake/build/bin/lean4export"
+EXPORTER="${EXPORTER:-$CORPUS/../lean4export/.lake/build/bin/lean4export}"  # override with EXPORTER=...
 PROBE="$HERE/probe/.lake/build/bin/probe"
 REPLAY="$HERE/.lake/build/bin/replay"
 TIME=(/usr/bin/time -l)
