@@ -10,3 +10,4 @@ import Aquifer.Core.Key
 import Aquifer.Serve.Elab
 import Aquifer.Serve.Keys
 import Aquifer.Serve.Index
+import Aquifer.Serve.Search

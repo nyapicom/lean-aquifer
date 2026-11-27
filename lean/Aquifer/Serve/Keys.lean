@@ -32,7 +32,8 @@ def v0Id (h0 : String) : String :=
 def runMeta (env : Environment) (heartbeats : Nat) (x : MetaM α) : IO (Except String α) := do
   let ctx : Core.Context := {
     fileName := "<aquifer-serve>", fileMap := default,
-    maxHeartbeats := heartbeats * 1000, initHeartbeats := ← IO.getNumHeartbeats }
+    maxHeartbeats := heartbeats * 1000, initHeartbeats := ← IO.getNumHeartbeats,
+    maxRecDepth := 10000 }
   try
     let (a, _) ← (x.run' {} {}).toIO ctx { env }
     return .ok a

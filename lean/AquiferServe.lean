@@ -10,11 +10,13 @@ Protocol: one JSON object per line on stdin, one per line on stdout, in order.
   {"op": "resolve", "stmt": "<Lean term>", "opens": ["Real", …]}
   {"op": "get", "name": "Imo1959P1.imo1959_p1"}   or   {"op": "get", "id": "v0:stmt:…"}
   {"op": "source", "source": "imo:1959:1"}
+  {"op": "search", "goal": "<Lean term>", "opens": [...], "limit": 10}
 Every response has "ok": true/false; on false, "error" says why.
 -/
 import Aquifer.Serve.Elab
 import Aquifer.Serve.Keys
 import Aquifer.Serve.Index
+import Aquifer.Serve.Search
 
 open Lean Meta Aquifer Aquifer.Serve
 
@@ -23,6 +25,8 @@ structure Server where
   index : Index
   isLocal : Name → Bool
   heartbeats : Nat
+  tree : DiscrTree Nat
+  spec : Std.HashMap Nat Nat
 
 def err (msg : String) : Json := Json.mkObj [("ok", false), ("error", msg)]
 
@@ -94,6 +98,26 @@ def Server.source (s : Server) (req : Json) : IO Json := do
     out := out.push (← s.brief i)
   return Json.mkObj [("ok", true), ("statements", Json.arr out)]
 
+def Server.search (s : Server) (req : Json) : IO Json := do
+  let some src := (req.getObjValAs? String "goal").toOption | return err "missing \"goal\""
+  let opens := ((req.getObjValAs? (Array String) "opens").toOption.getD #[]).toList.map String.toName
+  let limit := (req.getObjValAs? Nat "limit").toOption.getD 10
+  let goal ← match ← elabStatement s.env src opens s.heartbeats with
+    | .ok t => pure t
+    | .error e => return err s!"elaboration failed: {e}"
+  let cands ← match ← runMeta s.env s.heartbeats (searchGoal s.tree s.spec s.index.entries goal limit) with
+    | .ok c => pure c
+    | .error e => return err s!"search failed: {e}"
+  let mut out := #[]
+  for c in cands do
+    let e := s.index.entries[c.idx]!
+    let b ← s.brief c.idx
+    out := out.push <| b |>.setObjVal! "type" (← s.ppType e.name)
+      |>.setObjVal! "new_goals" c.newGoals
+      |>.setObjVal! "hint" s!"{if c.newGoals == 0 then "exact" else "apply"} {e.name}"
+      |>.setObjVal! "import" (toString e.module)
+  return Json.mkObj [("ok", true), ("candidates", Json.arr out)]
+
 def Server.handle (s : Server) (line : String) : IO Json := do
   let some req := (Json.parse line).toOption | return err "invalid JSON"
   match (req.getObjValAs? String "op").toOption with
@@ -101,6 +125,7 @@ def Server.handle (s : Server) (line : String) : IO Json := do
   | some "resolve" => s.resolve req
   | some "get" => s.get req
   | some "source" => s.source req
+  | some "search" => s.search req
   | some op => return err s!"unknown op: {op}"
   | none => return err "missing \"op\""
 
@@ -128,7 +153,10 @@ unsafe def main (args : List String) : IO UInt32 := do
   for p in argValues args "--local" do
     for line in ← IO.FS.lines p do
       if let some n := (Json.parse line).toOption >>= nameOfJson? then localSet := localSet.insert n
-  let s : Server := { env, index, isLocal := localSet.contains, heartbeats }
+  let tree ← match ← runMeta env 0 (buildTree env index.entries) with
+    | .ok t => pure t
+    | .error e => throw <| IO.userError s!"building the search index failed: {e}"
+  let s : Server := { env, index, isLocal := localSet.contains, heartbeats, tree := tree.1, spec := tree.2 }
   IO.eprintln s!"aquifer-serve: {modules} imported, {index.entries.size} statements, \
     {localSet.size} corpus-local constants, ready in {(← IO.monoMsNow) - t0} ms"
   let stdin ← IO.getStdin
