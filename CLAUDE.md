@@ -153,7 +153,7 @@ bench/                  -- 指標の計測（重複率、再利用の効果、�
 
 1. **解析のみ**（サービスは作らない）
    - 各コーパスは、それぞれが固定している mathlib_commit のまま扱う。一つのコミットへ移植はしない（ADR 0001）。各コーパスの環境で Expr を版に依存しない形式で書き出し、正規化とハッシュは書き出した後に一つの実装で行う
-   - 取り込み対象: google-deepmind/formal-conjectures、optsuite/ReasBook（M2F の生成物）、Reservoir 上の Mathlib 依存パッケージ数個
+   - 取り込み対象: google-deepmind/formal-conjectures、optpku/ReasBook（M2F の生成物）、Reservoir 上の Mathlib 依存パッケージ数個
    - 実装: L0〜L1 の正規化 → 解析用キー（`a0` / `c0`）の計算 → コーパス間の重複率の計測。L2 は小さな補題集合で試す
    - ADR 0001 のための追加の計測: `a0` が一致したペアのうち、参照している Mathlib の定数の内容が変わっていたものの数（誤った同一視の候補）と、月次の安定コミット 2〜3 個の間で Mathlib の定数の内容ハッシュが変わる割合と、その変化が依存先へ連鎖する大きさ
    - 成果物: 重複率のレポート（完全一致・L2 同値・類似候補）。Zulip に投稿できる形にする
@@ -186,7 +186,7 @@ bench/                  -- 指標の計測（重複率、再利用の効果、�
 - LeanSearch https://leansearch.net/ / LeanExplore https://arxiv.org/abs/2506.11085 （自然言語検索。MCP あり）
 - Formal Conjectures https://github.com/google-deepmind/formal-conjectures （2,615 件の主張、うち 1,029 件が未解決。2026-05 時点）
 - Equational Theories Project https://teorth.github.io/equational_theories/ （大規模な共同証明。主張の管理ツールを都度自作していた）
-- M2F / ReasBook https://arxiv.org/abs/2602.17016 , https://github.com/optsuite/ReasBook
+- M2F / ReasBook https://arxiv.org/abs/2602.17016 , https://github.com/optpku/ReasBook （旧 optsuite/ReasBook から移転）
 - 忠実性の監査: https://arxiv.org/abs/2606.14000 （カーネルを通った形式化のうち、18〜42% が原文とずれていた）
 - Unison https://unison-lang.org/docs/the-big-idea （内容アドレス方式の設計の参考）
 

@@ -42,8 +42,8 @@
 - **Q-S1-1** 重複が既知の対照コーパスを加える。候補: miniF2F の複数の Lean 4 版、ProofNet、PutnamBench、Compfiles、Lean Workbook。
   目的は、正規化器が既知の重複を本当に検出できるかを確かめること。重複が少なかったときに「重複がない」のか「検出できていない」のかを区別するため。
 - **Q-S1-2** 「コーパスの主張のうち、Mathlib に既にあるものの割合」を指標に加えるか（Mathlib の定理の型にも同じ正規化をかけて照合する）。
-- **Q-S1-3** ライセンスの確認（不変条件 8）。formal-conjectures、ReasBook、取り込み候補の Reservoir パッケージ、対照コーパスについて、
-  Apache-2.0 と互換かを取り込み前に確かめる。
+- **Q-S1-3** ライセンスの確認（不変条件 8）。主対象 2 件と対照 4 件は確認済み（下の「解決済み」）。
+  残り: Reservoir の取り込み候補パッケージと Lean Workbook。
 - **Q-S1-4** 取り込み対象にする Reservoir パッケージの選び方。
 
 ### 参照情報の確認
@@ -54,4 +54,5 @@
 
 ## 解決済み
 
-（なし）
+- **Q-S1-3（一部）** formal-conjectures・ReasBook・PutnamBench（Lean 4 部分）・Compfiles は Apache-2.0、
+  miniF2F-lean4・ProofNet-lean4 は MIT で、いずれも取り込める。詳細と各コーパスの Lean / Mathlib の版は `docs/corpora.md`（2026-11-27 調査）。
