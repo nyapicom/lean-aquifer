@@ -1,0 +1,109 @@
+diff --git a/Export.lean b/Export.lean
+index e77a14f..24d3c08 100644
+--- a/Export.lean
++++ b/Export.lean
+@@ -32,15 +32,27 @@ def Lean.KVMap.toJson (kvs: Lean.KVMap) : Json :=
+ structure Context where
+   env : Environment
+ 
++/-- Cache key for expressions compared with `Expr.equal`, which (unlike `BEq Expr` = `Expr.eqv`)
++takes binder names and binder annotations into account. With `Expr.eqv`, `∀ {a : α}, p a` and
++`∀ (a : α), p a` share one index and one of them is exported for both. -/
++structure StrictExpr where
++  e : Expr
++
++instance : BEq StrictExpr := ⟨fun a b => a.e.equal b.e⟩
++instance : Hashable StrictExpr := ⟨fun a => a.e.hash⟩
++
+ structure State where
+   visitedNames : HashMap Name Nat := HashMap.emptyWithCapacity 200000 |>.insert .anonymous 0
+   visitedLevels : HashMap Level Nat := HashMap.emptyWithCapacity 1000 |>.insert .zero 0
+-  visitedExprs : HashMap Expr Nat := HashMap.emptyWithCapacity 10000000
++  visitedExprs : HashMap StrictExpr Nat := HashMap.emptyWithCapacity 10000000
+   visitedConstants : NameHashSet := {}
+-  noMDataExprs : HashMap Expr Expr := HashMap.emptyWithCapacity 100000
++  noMDataExprs : HashMap StrictExpr Expr := HashMap.emptyWithCapacity 100000
+   exportMData : Bool := false
+   exportUnsafe : Bool := false
+   ignoreMissing : Bool := false
++  /-- Aquifer patch: do not export theorem values (proofs). `"value"` is written as `null`, and
++  constants used only inside proofs are not exported. -/
++  omitProofs : Bool := false
+   /-- Maps the name of an inductive type to a list of names of corresponding recursors.
+   This is used to facilitate exporting of related inductives, constructors, and recursors as a unit. -/
+   recursorMap : NameMap NameSet := {}
+@@ -72,6 +84,7 @@ def initState (env : Environment) (cliOptions : List String := []) : M Unit := d
+     exportMData   := cliOptions.any (· == "--export-mdata")
+     exportUnsafe  := cliOptions.any (· == "--export-unsafe")
+     ignoreMissing := cliOptions.any (· == "--ignore-missing")
++    omitProofs    := cliOptions.any (· == "--omit-proofs")
+     recursorMap
+   }
+ 
+@@ -128,7 +141,7 @@ def dumpNames (uparams : List Name) : M Json := do
+   return nameIdxs.toJson
+ 
+ def removeMData (e : Expr) : M Expr := do
+-  if let some x := (← get).noMDataExprs[e]? then
++  if let some x := (← get).noMDataExprs[StrictExpr.mk e]? then
+     return x
+   let e' ← match e with
+   | .mdata _ e' => removeMData e'
+@@ -149,13 +162,13 @@ def removeMData (e : Expr) : M Expr := do
+     pure <| e.updateForallE! (← removeMData d) (← removeMData b)
+   | .proj _ _ e2 =>
+     pure <| e.updateProj! (← removeMData e2)
+-  modify (fun st => { st with noMDataExprs := st.noMDataExprs.insert e e' })
++  modify (fun st => { st with noMDataExprs := st.noMDataExprs.insert (StrictExpr.mk e) e' })
+   pure e'
+ 
+ mutual
+ 
+ partial def dumpExprAux (e : Expr) : M Nat := do
+-  getIdx e "ie" (·.visitedExprs) ({ · with visitedExprs := · }) do
++  getIdx (StrictExpr.mk e) "ie" (·.visitedExprs) ({ · with visitedExprs := · }) do
+     match e with
+     | .fvar .. | .mvar .. => panic! "cannot export free variables or metavariables"
+     | .mdata a e' =>
+@@ -277,14 +290,15 @@ partial def dumpConstant (c : Name) : M Unit := do
+       ])
+     ]
+   | .thmInfo val => do
++    let noProof := (← get).omitProofs
+     dumpDeps val.type
+-    dumpDeps val.value
++    unless noProof do dumpDeps val.value
+     dumpObj [
+       ("thm", Json.mkObj [
+         ("name", ← dumpName val.name),
+         ("levelParams", ← dumpUparams val.levelParams),
+         ("type", ← dumpExpr val.type),
+-        ("value", ← dumpExpr val.value),
++        ("value", ← if noProof then pure Json.null else toJson <$> dumpExpr val.value),
+         ("all", ← dumpNames val.all)
+       ])
+     ]
+diff --git a/Main.lean b/Main.lean
+index 806fcf7..b0a8b0c 100644
+--- a/Main.lean
++++ b/Main.lean
+@@ -9,7 +9,11 @@ def main (args : List String) : IO Unit := do
+   let env ← importModules imports {}
+   let constants := match constants.tail? with
+     | some cs => cs.map fun c => Syntax.decodeNameLit ("`" ++ c) |>.get!
+-    | none    => env.constants.toList.map Prod.fst |>.filter (!·.isInternal)
++    -- Aquifer patch: `--all-constants` also exports internal names (private, hygienic, `_`-prefixed).
++    -- Private and hygienic instances are still global instances, so dropping them changes
++    -- instance resolution in an environment rebuilt from the export.
++    | none    => env.constants.toList.map Prod.fst
++                  |>.filter (fun n => opts.contains "--all-constants" || !n.isInternal)
+   M.run env do
+     let _ ← initState env opts
+     dumpMetadata
+diff --git a/lean-toolchain b/lean-toolchain
+index 025e595..a8afa7d 100644
+--- a/lean-toolchain
++++ b/lean-toolchain
+@@ -1 +1 @@
+-leanprover/lean4:v4.33.0
++leanprover/lean4:v4.33.1

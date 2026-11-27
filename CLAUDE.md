@@ -135,11 +135,22 @@ AI（主利用者）が Lean 4 + Mathlib 上の検証済み定義・主張・証
 - HTTP と MCP の層は薄く作る（Python か TypeScript）
 - MVP はサーバー 1 台。個人のホームラボで段階 2 まで動かせる構成にする
 
+コーパスの取り込み（ADR 0003）:
+
+1. 各コーパスのツールチェーンで書き出す。lean4export（版のタグに固定し、`spike/adr0003/lean4export-aquifer.patch` を当てる）を
+   `--omit-proofs --all-constants --export-unsafe` で実行し、カーネルの宣言を NDJSON にする。
+   aquifer-probe で、カーネル以外の情報（sidecar: reducibility、instance の優先度・登録順・合成順序、class、構造体の宣言順のフィールド、射影関数、matcher）と、全定数のモジュール・種類を書き出す
+2. 正規化器の Lean（1 つの版に固定。正規化器の版の一部）で、書き出しを逐次読み込んでカーネルに無検査で追加し、sidecar を復元して `.olean` に保存する（コーパスと mathlib_commit ごとに一度だけ）
+3. 正規化とハッシュは、その `.olean` を読み込んで行う
+4. 回帰テストとして、元のツールチェーンで直接正規化した結果と、再生した環境での結果を標本で比較する
+
 推奨ディレクトリ構成:
 
 ```
 lean/Aquifer/Core/      -- normalizer, hasher, axiom checker, vacuity checker（Lake パッケージ aquifer）
 lean/Aquifer/Index/     -- DiscrTree 索引の構築と検索
+lean/Aquifer/Probe/     -- 各コーパスのツールチェーンでビルドする sidecar の書き出し器（安定した API だけを使う）
+lean/Aquifer/Replay/    -- 書き出しからの環境の再構成と .olean への保存（正規化器の Lean）
 ingest/                 -- 外部コーパスの取り込みスクリプト
 server/                 -- HTTP と MCP の層
 store/                  -- 内容アドレスのオブジェクト（git-lfs か外部ストア。リポジトリにはコミットしない）

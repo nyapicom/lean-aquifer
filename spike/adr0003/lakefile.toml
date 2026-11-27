@@ -1,0 +1,16 @@
+name = "adr0003_spike"
+defaultTargets = ["replay"]
+
+# lean4export is no longer needed: Replay.lean has its own streaming parser.
+#[[require]]
+#name = "lean4export"
+#git = "https://github.com/leanprover/lean4export.git"
+#rev = "df81913eee5519d5a88ae5b0fd701b5298cc29ab"
+
+[[lean_lib]]
+name = "Spike"
+
+[[lean_exe]]
+name = "replay"
+root = "Replay"
+supportInterpreter = true

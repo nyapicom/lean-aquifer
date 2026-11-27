@@ -1,0 +1,13 @@
+# Built with the corpus toolchain (one copy per toolchain); shares Spike/ with the parent package.
+name = "adr0003_probe"
+defaultTargets = ["probe"]
+
+[[lean_lib]]
+name = "Spike"
+srcDir = ".."
+globs = ["Spike.+"]
+
+[[lean_exe]]
+name = "probe"
+root = "Probe"
+supportInterpreter = true
