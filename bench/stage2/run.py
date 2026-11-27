@@ -56,6 +56,8 @@ def mcp_config(condition: str, exclude_file: str | None = None) -> dict:
         if exclude_file:  # T1: the task's own theorem is hidden from the index (ADR 0011 §2)
             corpora += ["--exclude", exclude_file]
     return {"mcpServers": {"aquifer": {
+        # the condition without Aquifer gets only `check` and not the usage instructions (ADR 0011)
+        "env": {"AQUIFER_MCP_INSTRUCTIONS": "off" if condition == "base" else "on"},
         "command": "uv",
         "args": ["run", "--directory", os.path.join(ROOT, "server"), "python", "-m", "aquifer_mcp.main",
                  "--project", f"{WORK}/served", "--serve-bin", SERVE_BIN, "--modules", modules,
@@ -86,7 +88,7 @@ def run_one(task: dict, condition: str, model: str, max_turns: int, timeout: int
             exclude = os.path.join(d, ".hidden.txt")
             open(exclude, "w").write("\n".join(task["hidden"]) + "\n")
         json.dump(mcp_config(condition, exclude), open(cfg, "w"))
-        cmd = ["claude", "-p", prompt, "--output-format", "json", "--model", model,
+        cmd = ["claude", "-p", prompt, "--output-format", "stream-json", "--verbose", "--model", model,
                "--max-turns", str(max_turns), "--tools", "", "--strict-mcp-config", "--mcp-config", cfg,
                "--allowedTools", *tools(condition), "--no-session-persistence"]
         t0 = time.time()
@@ -96,12 +98,25 @@ def run_one(task: dict, condition: str, model: str, max_turns: int, timeout: int
         except subprocess.TimeoutExpired as e:
             out, err, rc = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or ""), "timeout", -1
         wall = time.time() - t0
-    try:
-        res = json.loads(out)
-    except json.JSONDecodeError:
-        res = {"raw": out[-4000:]}
+    # stream-json: the init event says whether the MCP server connected; the result event is the
+    # same object as `--output-format json`; assistant events carry the tool calls.
+    res, mcp_status, tool_calls = {"raw": out[-4000:]}, None, {}
+    for line in out.splitlines():
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if ev.get("type") == "system" and ev.get("subtype") == "init":
+            mcp_status = {m.get("name"): m.get("status") for m in ev.get("mcp_servers", [])}
+        elif ev.get("type") == "assistant":
+            for b in ev.get("message", {}).get("content", []):
+                if b.get("type") == "tool_use":
+                    tool_calls[b["name"]] = tool_calls.get(b["name"], 0) + 1
+        elif ev.get("type") == "result":
+            res = ev
     return {"task": task["task"], "condition": condition, "model": model, "returncode": rc,
-            "wall_seconds": round(wall, 1), "stderr": err[-2000:], "result": res,
+            "wall_seconds": round(wall, 1), "stderr": err[-2000:], "mcp_status": mcp_status,
+            "tool_calls": tool_calls, "result": res,
             "final_file": final_lean(res.get("result", "") if isinstance(res, dict) else "")}
 
 
@@ -135,10 +150,15 @@ def main() -> None:
                     # not a result: stop here, rerunning later resumes from this run
                     print(f"usage limit reached at {t['task']} {c} run{r}: {text[-300:]}", flush=True)
                     return
+                if (rec["mcp_status"] or {}).get("aquifer") != "connected":
+                    # the tools were not there: not a valid run of either condition (ADR 0011)
+                    print(f"MCP server not connected at {t['task']} {c} run{r}: {rec['mcp_status']} "
+                          f"{rec['stderr'][-300:]}", flush=True)
+                    return
                 json.dump(rec, open(path, "w"), ensure_ascii=False, indent=1)
                 res = rec["result"] if isinstance(rec["result"], dict) else {}
                 print(f"{t['task']} {c} run{r}: {rec['wall_seconds']}s, turns={res.get('num_turns')}, "
-                      f"final_file={'yes' if rec['final_file'] else 'no'}", flush=True)
+                      f"tools={rec['tool_calls']}, final_file={'yes' if rec['final_file'] else 'no'}", flush=True)
 
 
 if __name__ == "__main__":

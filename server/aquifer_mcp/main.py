@@ -4,7 +4,7 @@ Usage:
   uv run python -m aquifer_mcp.main --project <served Lake project> --serve-bin <aquifer-serve> \
     --modules Mathlib,Compfiles \
     --corpus compfiles <keys.ndjson> <sources.ndjson> <corpus source root> \
-    --local <local.ndjson> --attempts <attempts.sqlite>
+    --local <local.ndjson> [--exclude <names.txt>] --attempts <attempts.sqlite>
 
 All statements are elaborated against one Mathlib version (the served project's). Statement IDs
 are provisional (`v0:stmt:…`, ADR 0010 §2).
@@ -18,7 +18,22 @@ from mcp.server.fastmcp import FastMCP
 from .attempts import Attempts
 from .lean import LeanServer
 
-mcp = FastMCP("aquifer")
+INSTRUCTIONS = """Aquifer is a shared base of kernel-verified Lean 4 + Mathlib results (theorems with \
+proofs, and open statements), looked up by meaning. Someone may already have proved your goal or \
+the lemmas it needs. Before proving anything non-trivial:
+1. `resolve` the statement: an existing proof of the same statement (up to normalization) solves it.
+2. `search` with `source` if you know where the problem comes from (e.g. "imo:1969:1"): other \
+formalizations of the same problem and their proved lemmas.
+3. `search` with `goal` for the statement and for subgoals you get stuck on: results usable by \
+`exact` / `apply`, with the module to import.
+Use `get` (with `fields: ["proof_body"]`) to read a proof, `expand` to see the definitions a statement \
+uses, and `check` to verify your file. Results are only as good as their verification: prefer \
+"proved" statements."""
+
+# The instructions can be turned off (benchmarks, ADR 0011: the condition without Aquifer gets
+# only `check` and no instructions).
+mcp = FastMCP("aquifer", instructions=None if os.environ.get("AQUIFER_MCP_INSTRUCTIONS") == "off"
+              else INSTRUCTIONS)
 lean: LeanServer
 attempts: Attempts
 source_roots: dict[str, str] = {}  # corpus -> directory of its Lean sources
@@ -136,6 +151,8 @@ def main() -> None:
     p.add_argument("--corpus", nargs=4, action="append", default=[],
                    metavar=("NAME", "KEYS", "SOURCES", "SOURCE_ROOT"))
     p.add_argument("--local", action="append", default=[])
+    p.add_argument("--exclude", action="append", default=[],
+                   help="file of names hidden from the index (benchmarks, ADR 0011)")
     p.add_argument("--attempts", required=True)
     a = p.parse_args()
     args = ["--modules", a.modules]
@@ -144,6 +161,8 @@ def main() -> None:
         source_roots[name] = os.path.abspath(root)
     for f in a.local:
         args += ["--local", os.path.abspath(f)]
+    for f in a.exclude:
+        args += ["--exclude", os.path.abspath(f)]
     lean = LeanServer(os.path.abspath(a.project), os.path.abspath(a.serve_bin), args)
     attempts = Attempts(a.attempts)
     mcp.run()
