@@ -11,9 +11,14 @@ input object plus `"key"` (the `a0` key) or `"err"`. With `--l1`, also `"a1"` an
 or `"a1err"` when L1 was skipped (the statement then only has its `a0` key).
 With `--local`, also the hybrid keys `"h0"` (and `"h1"` with `--l1`; ADR 0006): the file lists the
 corpus-local constants (one JSON component array per line); all others are library constants.
+With `--l2` (implies `--l1`, needs `--local`), also `"h2"` (ADR 0009), or `"h2err"`.
+
+If <olean-dir> is `-`, the search path is taken from `LEAN_PATH` (run under `lake env` to use a
+project's own build, when it uses the normalizer's Lean version).
 -/
 import Aquifer.Core.Key
 import Aquifer.Core.Hybrid
+import Aquifer.Core.L2
 
 open Lean Aquifer
 
@@ -39,12 +44,27 @@ def l1Of (env : Environment) (heartbeats : Nat) (type : Expr) : IO (Except Strin
   catch e =>
     return .error s!"exception: {e}"
 
+/-- L2 form of an L1-normalized statement, with a fresh heartbeat budget. -/
+def l2Of (env : Environment) (heartbeats : Nat) (isLocal : Name → Bool) (t : Expr) :
+    IO (Except String Expr) := do
+  let ctx : Core.Context := {
+    fileName := "<aquifer-keys>", fileMap := default,
+    maxHeartbeats := heartbeats * 1000, initHeartbeats := ← IO.getNumHeartbeats }
+  try
+    let (outcome, _) ← ((L2.normalize isLocal t).run' {} {}).toIO ctx { env }
+    match outcome with
+    | .ok e => return .ok e
+    | .skipped r => return .error s!"L2 skipped: {r}"
+  catch e =>
+    return .error s!"exception: {e}"
+
 def a1Key (e : Expr) : Except String String := do
   let bytes ← Serialize.canonicalBytes "a1" Serialize.constRefByName (L0.normalize e)
   return s!"a1:stmt:{Base32.encode (Sha256.hash bytes)}"
 
 unsafe def main (args : List String) : IO UInt32 := do
-  let l1 := args.contains "--l1"
+  let l2 := args.contains "--l2"
+  let l1 := args.contains "--l1" || l2
   let rec hb : List String → Nat
     | "--heartbeats" :: n :: _ => n.toNat?.getD 200000
     | _ :: r => hb r
@@ -61,7 +81,7 @@ unsafe def main (args : List String) : IO UInt32 := do
     | IO.eprintln "usage: aquifer-keys <olean-dir> <Module> <names.ndjson> <out.ndjson> [--l1] [--heartbeats N]"
       return 1
   let t0 ← IO.monoMsNow
-  searchPathRef.set [System.FilePath.mk dir]
+  if dir == "-" then initSearchPath (← findSysroot) else searchPathRef.set [System.FilePath.mk dir]
   -- L0 needs only kernel constants. L1 needs the elaborator's environment extensions
   -- (instances, reducibility, …), restored by the replay step.
   if l1 then enableInitializersExecution
@@ -109,6 +129,13 @@ unsafe def main (args : List String) : IO UInt32 := do
             match ((Hybrid.stmtKey "h1" e).run hctx).run hcache with
             | .ok (k, c) => out := out.setObjVal! "h1" k; hcache := c
             | .error err => out := out.setObjVal! "h1err" err
+            if l2 then
+              match ← l2Of env heartbeats hctx.isLocal e with
+              | .ok e2 =>
+                match ((Hybrid.stmtKey "h2" e2).run hctx).run hcache with
+                | .ok (k, c) => out := out.setObjVal! "h2" k; hcache := c
+                | .error err => out := out.setObjVal! "h2err" err
+              | .error err => out := out.setObjVal! "h2err" err
         | .error err => out := out.setObjVal! "a1err" err
     h.putStrLn out.compress
     count := count + 1

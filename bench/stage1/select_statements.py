@@ -3,7 +3,8 @@
 Usage: python3 -I select_statements.py <modules.ndjson> <root-module-component> <out names.ndjson>
 
 Keeps theorems whose module starts with the given root component, and drops internal names
-(components starting with `_` or numeric) and equation lemmas (`eq_N`, `eq_def`, `eq_unfold`).
+(components starting with `_` or numeric), equation lemmas (`eq_N`, `eq_def`, `eq_unfold`) and the
+congruence lemmas Lean generates on demand (`congr_simp`, `hcongr_N`; not replayed, ADR 0009).
 This is a provisional rule (open question Q-ID-4).
 """
 import json
@@ -24,6 +25,8 @@ with open(dst, "w") as out:
             reason = "internal"
         elif re.fullmatch(r"eq_\d+|eq_def|eq_unfold", n[-1]):
             reason = "equation lemma"
+        elif n[-1] == "congr_simp" or re.fullmatch(r"hcongr_\d+", n[-1]):
+            reason = "generated congruence lemma"
         if reason:
             skipped[reason] = skipped.get(reason, 0) + 1
             continue

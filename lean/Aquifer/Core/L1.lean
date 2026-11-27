@@ -14,6 +14,7 @@ Steps:
 4. Kernel check of `T ≡ T'`.
 -/
 import Lean
+import Aquifer.Core.KernelCheck
 
 open Lean Meta
 
@@ -116,10 +117,9 @@ def normalize (t : Expr) : MetaM Outcome := do
       return .skipped "result is not closed"
     if hasSorry t3 && !hasSorry t then
       return .skipped "an unknown was unfolded"
-    match Kernel.isDefEq env {} t t3 with
-    | .ok true => return .ok t3 stats
-    | .ok false => return .skipped "kernel: not definitionally equal"
-    | .error e => return .skipped s!"kernel error: {← (e.toMessageData {}).toString}"
+    match ← KernelCheck.defEq t t3 with
+    | .ok () => return .ok t3 stats
+    | .error e => return .skipped s!"kernel: {e}"
   catch e =>
     return .skipped s!"exception: {← e.toMessageData.toString}"
 

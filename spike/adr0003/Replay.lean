@@ -147,10 +147,18 @@ def parseDecl (t : Tables) (k : String) (d : Json) : Except String (Option Decla
     return some (.inductDecl lparams nparams itypes isUnsafe)
   | _ => throw s!"unknown declaration kind {k}"
 
+/-- Auxiliary theorems that Lean creates on demand under reserved names (`f.congr_simp`,
+`f.hcongr_N`) together with an environment-extension entry. Replaying the theorem without the entry
+makes `simp` panic (`mkCongrSimpForConst?`), so they are skipped and Lean regenerates them. -/
+def isRegeneratedAux : Name → Bool
+  | .str _ s => s == "congr_simp" || s.startsWith "hcongr_"
+  | _ => false
+
 structure Stats where
   lines : Nat := 0
   decls : Nat := 0
   thmsAsAxioms : Nat := 0
+  regenerated : Nat := 0
   failures : Array String := #[]
 
 /-- Stream an export file into a kernel environment. -/
@@ -186,6 +194,10 @@ def streamExport (path : String) : IO (Kernel.Environment × Stats) := do
       | .error e => st := { st with failures := st.failures.push s!"line {lineNo} ({k}): {e}" }
       | .ok none => pure ()
       | .ok (some decl) =>
+        if decl.getNames.any isRegeneratedAux then
+          -- regenerated on demand by Lean (with their side tables); a replayed copy lacks them
+          st := { st with regenerated := st.regenerated + 1 }
+          continue
         if k == "thm" && decl matches .axiomDecl _ then
           st := { st with thmsAsAxioms := st.thmsAsAxioms + 1 }
         match Kernel.Environment.addDeclWithoutChecking kenv decl with
@@ -233,7 +245,7 @@ def runChecks (env : Environment) (checks : Array Name) : IO Unit := do
 def build (path outDir : String) (sidecar? : Option String) (checks : Array Name) : IO UInt32 := do
   let t0 ← IO.monoNanosNow
   let (kenv, st) ← streamExport path
-  IO.println s!"streamed {st.lines} lines, added {st.decls} declarations ({st.thmsAsAxioms} theorems as axioms) in {← timeMs t0} ms"
+  IO.println s!"streamed {st.lines} lines, added {st.decls} declarations ({st.thmsAsAxioms} theorems as axioms, {st.regenerated} on-demand auxiliary theorems skipped) in {← timeMs t0} ms"
   IO.println s!"failures: {st.failures.size}"
   for f in st.failures[:20] do IO.println s!"  {f}"
   let mut env := Environment.ofKernelEnv kenv
