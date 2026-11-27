@@ -14,12 +14,13 @@ CLAUDE.md の決定を覆す ADR は、状態を `Accepted` にしてから CLAU
 
 | # | 題 | 状態 |
 |---|---|---|
-| [0001](0001-id-and-mathlib-version.md) | ID と Mathlib の版の関係 | Accepted |
+| [0001](0001-id-and-mathlib-version.md) | ID と Mathlib の版の関係（方式は ADR 0007 で A に決定） | Accepted |
 | [0002](0002-l1-instance-canonicalization.md) | L1 におけるインスタンスの正準化と defeq 検査 | Accepted |
 | [0003](0003-expr-export-pipeline.md) | 複数ツールチェーンからの Expr の書き出しと正規化の実行場所 | Accepted |
 | [0004](0004-l0-canonical-serialization.md) | L0 の正規化と正準直列化・ハッシュの形式 | Accepted |
 | [0005](0005-l1-implementation.md) | L1 の実装とキーの名前の付け方 | Accepted |
 | [0006](0006-corpus-local-constants.md) | コーパス固有の定数の参照と、未知数（`sorry` の定義）の扱い | Accepted |
+| [0007](0007-stage1-findings-and-direction.md) | 段階 1 の結果を受けた決定: ID の方式 A、出典による問題の束ね、主張間の関係 | Accepted |
 
 ## 雛形
 

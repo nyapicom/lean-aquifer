@@ -7,8 +7,6 @@
 
 ### ID・ハッシュ
 
-- **Q-ID-1** 公開 ID の方式を A（名前 + mathlib_commit）と C（内容ベースのマークル構造）のどちらにするか。
-  → ADR 0001（Accepted）。方式の選択は段階 1 の計測結果を見て決める。
 - **Q-ID-2** コーパスごとに Lean ツールチェーンが違う。Expr を版に依存しない形式で書き出す方法。
   → ADR 0003（Accepted）: lean4export（修正版）の NDJSON 3.1.0 と自作の probe で書き出し、正規化器の Lean 上で環境を再構成して正規化する。
   spike で formal-conjectures の 300 件中 299 件一致、再生 3 分を確認。
@@ -85,6 +83,8 @@
 - **Q-REF-2** §9 では Loogle と `exact?` を「同じ DiscrTree 方式」としているが、Loogle の実装（名前による索引と、候補を絞った後の照合）を確認し、流用できる部分を特定する。
 
 ## 解決済み
+
+- **Q-ID-1** 公開 ID の方式 → A（mathlib_commit を含め、Mathlib の定数は名前で参照）。ADR 0007。
 
 - **Q-ID-5** 公開 ID に L1 を含めるか → 含めない。ID は L0、L1 は派生の索引（ADR 0005 §5、2026-11-27）。
 
