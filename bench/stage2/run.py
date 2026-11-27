@@ -1,0 +1,130 @@
+"""Stage 2 measurement (CLAUDE.md §10, ADR 0011): solve proof tasks with and without Aquifer.
+
+Usage:
+  python3 -I run.py <tasks.jsonl> <out-dir> --conditions base,aquifer --runs 1 [--only TASK,...]
+         [--model sonnet] [--max-turns 40] [--timeout 1200]
+
+Each run is one non-interactive Claude Code session (`claude -p`) in an empty directory, with no
+built-in tools (no file access, shell or web) and one MCP server:
+  base     — Aquifer's `check` only, against Mathlib only (no corpus loaded or importable)
+  aquifer  — all Aquifer tools, with the served corpora (Compfiles, formal-conjectures) loaded;
+             their modules may be imported
+The prompt is the same in both conditions. Results go to <out-dir>/<task>.<condition>.<run>.json
+(the `claude` JSON result plus the extracted final file). `verify.py` checks them afterwards.
+
+Environment: AQUIFER_ROOT (repository root; default: two levels up from this file).
+"""
+import argparse
+import json
+import os
+import re
+import subprocess
+import tempfile
+import time
+
+ROOT = os.environ.get("AQUIFER_ROOT", os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+WORK = os.path.join(ROOT, "ingest/work")
+SERVE_BIN = os.path.join(ROOT, "lean/.lake/build/bin/aquifer-serve")
+
+PROMPT = """Prove the following theorem in Lean 4 with Mathlib (Lean v4.36.0, the Mathlib version of \
+the `check` tool).
+
+```lean
+{header}
+theorem task : {statement} := by
+  sorry
+```
+
+Use the tools you have. Verify your proof with the `check` tool before answering. Do not change \
+the statement. You may add imports of modules that `check` accepts.
+
+End your answer with the complete Lean file in one ```lean code block. If you could not find a \
+proof, end with your best attempt in the same form."""
+
+
+def mcp_config(condition: str) -> dict:
+    corpus = os.path.join(WORK, "serve")
+    if condition == "base":
+        modules, corpora = "Mathlib", []
+    else:
+        modules = "Mathlib,AquiferServed"
+        corpora = ["--corpus", "compfiles", f"{corpus}/compfiles-keys.ndjson",
+                   f"{WORK}/exports/compfiles/sources.ndjson", f"{WORK}/compfiles",
+                   "--corpus", "formal-conjectures", f"{corpus}/fc-keys.ndjson",
+                   f"{WORK}/exports/fc/sources.ndjson", f"{WORK}/served",
+                   "--local", f"{corpus}/served-local.ndjson"]
+    return {"mcpServers": {"aquifer": {
+        "command": "uv",
+        "args": ["run", "--directory", os.path.join(ROOT, "server"), "python", "-m", "aquifer_mcp.main",
+                 "--project", f"{WORK}/served", "--serve-bin", SERVE_BIN, "--modules", modules,
+                 *corpora, "--attempts", os.path.join(tempfile.gettempdir(), "aquifer-bench-attempts.sqlite")]}}}
+
+
+def tools(condition: str) -> list[str]:
+    if condition == "base":
+        return ["mcp__aquifer__check"]
+    return ["mcp__aquifer__check", "mcp__aquifer__resolve", "mcp__aquifer__search",
+            "mcp__aquifer__get", "mcp__aquifer__expand"]
+
+
+def final_lean(text: str) -> str | None:
+    blocks = re.findall(r"```lean\s*\n(.*?)```", text or "", re.S)
+    return blocks[-1] if blocks else None
+
+
+def run_one(task: dict, condition: str, model: str, max_turns: int, timeout: int) -> dict:
+    header = "import Mathlib\n\nopen " + " ".join(task["opens"]) if task.get("opens") else "import Mathlib"
+    prompt = PROMPT.format(header=header, statement=task["statement"])
+    with tempfile.TemporaryDirectory(prefix="aquifer-bench-") as d:
+        cfg = os.path.join(d, ".mcp-bench.json")
+        json.dump(mcp_config(condition), open(cfg, "w"))
+        cmd = ["claude", "-p", prompt, "--output-format", "json", "--model", model,
+               "--max-turns", str(max_turns), "--tools", "", "--strict-mcp-config", "--mcp-config", cfg,
+               "--allowedTools", *tools(condition), "--no-session-persistence"]
+        t0 = time.time()
+        try:
+            p = subprocess.run(cmd, cwd=d, capture_output=True, text=True, timeout=timeout)
+            out, err, rc = p.stdout, p.stderr, p.returncode
+        except subprocess.TimeoutExpired as e:
+            out, err, rc = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or ""), "timeout", -1
+        wall = time.time() - t0
+    try:
+        res = json.loads(out)
+    except json.JSONDecodeError:
+        res = {"raw": out[-4000:]}
+    return {"task": task["task"], "condition": condition, "model": model, "returncode": rc,
+            "wall_seconds": round(wall, 1), "stderr": err[-2000:], "result": res,
+            "final_file": final_lean(res.get("result", "") if isinstance(res, dict) else "")}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("tasks")
+    ap.add_argument("out")
+    ap.add_argument("--conditions", default="base,aquifer")
+    ap.add_argument("--runs", type=int, default=1)
+    ap.add_argument("--only", default="")
+    ap.add_argument("--model", default="sonnet")
+    ap.add_argument("--max-turns", type=int, default=40)
+    ap.add_argument("--timeout", type=int, default=1200)
+    a = ap.parse_args()
+    os.makedirs(a.out, exist_ok=True)
+    tasks = [json.loads(l) for l in open(a.tasks)]
+    if a.only:
+        keep = set(a.only.split(","))
+        tasks = [t for t in tasks if t["task"] in keep]
+    for r in range(a.runs):
+        for t in tasks:
+            for c in a.conditions.split(","):
+                path = os.path.join(a.out, f"{t['task']}.{c}.{r}.json")
+                if os.path.exists(path):
+                    continue
+                rec = run_one(t, c, a.model, a.max_turns, a.timeout)
+                json.dump(rec, open(path, "w"), ensure_ascii=False, indent=1)
+                res = rec["result"] if isinstance(rec["result"], dict) else {}
+                print(f"{t['task']} {c} run{r}: {rec['wall_seconds']}s, turns={res.get('num_turns')}, "
+                      f"final_file={'yes' if rec['final_file'] else 'no'}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

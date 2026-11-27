@@ -52,6 +52,8 @@ def Index.load (corpus : String) (keysPath : System.FilePath) (sourcesPath? : Op
     let some n := (j.getObjVal? "n").toOption >>= nameOfJson? | continue
     let m := ((j.getObjVal? "mod").toOption >>= nameOfJson?).getD .anonymous
     let get (k : String) := (j.getObjValAs? String k).toOption
+    -- statements that are not in the served environment (e.g. not ported) have no keys
+    if (get "h0").isNone then continue
     let e : Entry := { name := n, module := m, corpus, h0 := get "h0", h1 := get "h1", h2 := get "h2" }
     let i := idx.entries.size
     idx := { idx with entries := idx.entries.push e, byName := idx.byName.insert n i }

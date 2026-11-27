@@ -101,3 +101,19 @@ AI は、この版のプロジェクトで作業する前提にする。複数�
 - `check`: 読み込み済みの環境の上でファイルをエラボレーションする（1 件 1〜2 秒）。
   Lean v4.36 の `native_decide` は、`Lean.ofReduceBool` ではなく証明ごとの補助の公理を作るので、名前と形で見分けて trust L2 とする（Q-TRUST-5）
 - Attempt は MCP の層の SQLite に置く（Lean のプロセスは状態を持たない）
+
+### formal-conjectures の移植（2026-11-28）
+
+formal-conjectures（v4.33.1）を提供する版（v4.36.0）へ移植した（`ingest/ports/`）。
+
+- 作業用のプロジェクト `served`: formal-conjectures の worktree に、Compfiles のパッケージ（ビルド済みの Mathlib）を共有させ、Compfiles をパスで依存に加えたもの。
+  Mathlib を 2 つ持たない（ディスクの節約）。`setup-served.sh` で再現できる
+- 最初のビルドでは 1,925 ファイルが失敗した。ほぼすべてが、全ファイルが読み込む補助ライブラリ（`FormalConjecturesForMathlib`）の失敗の連鎖だった
+- 補助ライブラリの 30 ファイルを直した（`formal-conjectures-v4.36.patch`、各所に `Aquifer port` の注記）:
+  - Mathlib に取り込まれた補題・定義の重複を消す（同じ内容のものは Mathlib のものを読み込むだけにする）
+  - 名前や API の変更に追従する（`PMF.uniformOfFintype` が測度になったので `PMF.ofFintype` で同じ分布を作る、など）
+  - Mathlib に同じ名前で別の定義が入ったもの（`naiveHeight`）は、元の定義を残して名前を変える
+  - 主張の意味は変えていない
+- 結果: **1,902 ファイル中 1,862（97.9%）** がビルドでき、主張 9,187 件中 **8,771 件（95.5%）** にキーが付いた。
+  失敗した 40 ファイルは、個別の証明の破損（`formal-conjectures-v4.36.failed.txt`）。CLAUDE.md §8 の「要移植」の作業列に当たる
+- 提供する環境は `AquiferServed`（Compfiles と、ビルドできた formal-conjectures の全モジュール）。主張 15,638 件、起動 12 秒

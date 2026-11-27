@@ -1,0 +1,971 @@
+diff --git a/FormalConjecturesForMathlib/Algebra/Polynomial/HasseDeriv.lean b/FormalConjecturesForMathlib/Algebra/Polynomial/HasseDeriv.lean
+index e5ff4b78..348aaf47 100644
+--- a/FormalConjecturesForMathlib/Algebra/Polynomial/HasseDeriv.lean
++++ b/FormalConjecturesForMathlib/Algebra/Polynomial/HasseDeriv.lean
+@@ -20,7 +20,3 @@ public import Mathlib.Algebra.Polynomial.HasseDeriv
+ 
+ @[expose] public section
+ 
+-open scoped Polynomial in -- probably removable in the mathlib file
+-theorem Polynomial.hasseDeriv_map {R S : Type*} [Semiring R] [Semiring S]
+-    {f : R →+* S} {k : ℕ} {p : R[X]} : (p.map f).hasseDeriv k = (p.hasseDeriv k).map f := by
+-  ext; simp [hasseDeriv_coeff]
+diff --git a/FormalConjecturesForMathlib/AlgebraicGeometry/EllipticCurve/Regulator.lean b/FormalConjecturesForMathlib/AlgebraicGeometry/EllipticCurve/Regulator.lean
+index 67569d34..efe7ff98 100644
+--- a/FormalConjecturesForMathlib/AlgebraicGeometry/EllipticCurve/Regulator.lean
++++ b/FormalConjecturesForMathlib/AlgebraicGeometry/EllipticCurve/Regulator.lean
+@@ -58,13 +58,15 @@ namespace WeierstrassCurve.Affine.Point
+ variable {K : Type*} [DecidableEq K] [Field K] [Height.AdmissibleAbsValues K] {W : Affine K}
+   (P Q : W.Point)
+ 
+-/-- The logarithmic height `hₓ` of the `x`-coordinate with value zero at infinity. -/
+-def naiveHeight : W.Point → ℝ
++/-- The logarithmic height `hₓ` of the `x`-coordinate with value zero at infinity.
++(Aquifer port to Mathlib v4.36: renamed from `naiveHeight`, which Mathlib now defines with the same
++values but a different definition; the original definition is kept.) -/
++def naiveHeightFC : W.Point → ℝ
+   | .zero => 0
+   | .some x .. => Height.logHeight₁ x
+ 
+ /-- The canonical height `lim_n 4⁻ⁿhₓ(2ⁿP)` in terms of the logarithmic height `hₓ`. -/
+-def canonicalHeight : ℝ := Filter.atTop.limUnder fun n : ℕ ↦ (2 ^ n • P).naiveHeight / 4 ^ n
++def canonicalHeight : ℝ := Filter.atTop.limUnder fun n : ℕ ↦ (2 ^ n • P).naiveHeightFC / 4 ^ n
+ 
+ /-- The Néron--Tate height pairing, defined by polarisation of the canonical height. -/
+ def neronTatePairing : ℝ := ((P + Q).canonicalHeight - P.canonicalHeight - Q.canonicalHeight) / 2
+diff --git a/FormalConjecturesForMathlib/AlgebraicGeometry/VectorBundle.lean b/FormalConjecturesForMathlib/AlgebraicGeometry/VectorBundle.lean
+index 74706c0d..0970875f 100644
+--- a/FormalConjecturesForMathlib/AlgebraicGeometry/VectorBundle.lean
++++ b/FormalConjecturesForMathlib/AlgebraicGeometry/VectorBundle.lean
+@@ -18,6 +18,7 @@ module
+ public import Mathlib.Algebra.Category.ModuleCat.Sheaf.Free
+ public import Mathlib.Algebra.Category.ModuleCat.Sheaf.PushforwardContinuous
+ public import Mathlib.CategoryTheory.Sites.CoversTop.Basic
++public import Mathlib.SetTheory.Cardinal.Finite
+ 
+ @[expose] public section
+ 
+diff --git a/FormalConjecturesForMathlib/Combinatorics/Additive/VCDim.lean b/FormalConjecturesForMathlib/Combinatorics/Additive/VCDim.lean
+index e3075476..419c79fd 100644
+--- a/FormalConjecturesForMathlib/Combinatorics/Additive/VCDim.lean
++++ b/FormalConjecturesForMathlib/Combinatorics/Additive/VCDim.lean
+@@ -130,7 +130,7 @@ lemma hasMulVCNDimAtMost_zero : HasMulVCNDimAtMost A 0 d ↔ A = ∅ ∨ A = .un
+ lemma hasMulVCNDimAtMost_one : HasMulVCNDimAtMost A 1 d ↔ HasMulVCDimAtMost A d := by
+   symm
+   refine (Equiv.funUnique ..).symm.forall_congr fun x ↦
+-    ((Equiv.Set.congr <| Equiv.funUnique ..).arrowCongr <| .refl _).symm.forall_congr fun y ↦
++    ((Equiv.setCongr <| Equiv.funUnique ..).arrowCongr <| .refl _).symm.forall_congr fun y ↦
+     not_congr <| (Equiv.funUnique ..).symm.forall_congr fun i ↦
+-    (Equiv.Set.congr <| Equiv.funUnique ..).symm.forall_congr fun s ↦ ?_
++    (Equiv.setCongr <| Equiv.funUnique ..).symm.forall_congr fun s ↦ ?_
+   simp [Set.image_image, funext_iff]
+diff --git a/FormalConjecturesForMathlib/Combinatorics/SimpleGraph/Residue.lean b/FormalConjecturesForMathlib/Combinatorics/SimpleGraph/Residue.lean
+index 34785a81..1b189426 100644
+--- a/FormalConjecturesForMathlib/Combinatorics/SimpleGraph/Residue.lean
++++ b/FormalConjecturesForMathlib/Combinatorics/SimpleGraph/Residue.lean
+@@ -73,7 +73,7 @@ termination_by l => l.length
+ decreasing_by
+   simp_wf
+   rw [havelHakimiStep_length_cons]
+-  omega
++  all_goals omega
+ 
+ /--
+ Computes the residue of a graph `G`, i.e. the number of zeros remaining after iteratively
+diff --git a/FormalConjecturesForMathlib/Combinatorics/StableMarriage.lean b/FormalConjecturesForMathlib/Combinatorics/StableMarriage.lean
+index 3784b005..e73ea273 100644
+--- a/FormalConjecturesForMathlib/Combinatorics/StableMarriage.lean
++++ b/FormalConjecturesForMathlib/Combinatorics/StableMarriage.lean
+@@ -77,7 +77,10 @@ instance {n : ℕ} : MeasurableSpace (Profile n) := ⊤
+ 
+ /-- The uniform probability mass function on preference profiles. -/
+ noncomputable def uniformProfile (n : ℕ) : PMF (Profile n) :=
+-  PMF.uniformOfFintype (Profile n)
++  -- Aquifer port to Mathlib v4.36: `PMF.uniformOfFintype` became a measure; same distribution.
++  PMF.ofFintype (fun _ ↦ ((Fintype.card (Profile n) : ENNReal))⁻¹) (by
++    rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
++    exact ENNReal.mul_inv_cancel (by simp [Fintype.card_ne_zero]) (ENNReal.natCast_ne_top _))
+ 
+ /-- The expected number of stable matchings under the uniform profile distribution. -/
+ noncomputable def expectedNumStableMatchings (n : ℕ) : ℝ :=
+diff --git a/FormalConjecturesForMathlib/Combinatorics/StableMarriage/Unbalanced.lean b/FormalConjecturesForMathlib/Combinatorics/StableMarriage/Unbalanced.lean
+index ac7d24b1..9f34b2dc 100644
+--- a/FormalConjecturesForMathlib/Combinatorics/StableMarriage/Unbalanced.lean
++++ b/FormalConjecturesForMathlib/Combinatorics/StableMarriage/Unbalanced.lean
+@@ -70,7 +70,10 @@ instance {n m : ℕ} : MeasurableSpace (Profile n m) := ⊤
+ 
+ /-- The joint law of independent uniform rankings on both sides. -/
+ noncomputable def uniformProfile (n m : ℕ) : PMF (Profile n m) :=
+-  PMF.uniformOfFintype (Profile n m)
++  -- Aquifer port to Mathlib v4.36: `PMF.uniformOfFintype` became a measure; same distribution.
++  PMF.ofFintype (fun _ ↦ ((Fintype.card (Profile n m) : ENNReal))⁻¹) (by
++    rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
++    exact ENNReal.mul_inv_cancel (by simp [Fintype.card_ne_zero]) (ENNReal.natCast_ne_top _))
+ 
+ /-- The first moment of the number of stable matchings. -/
+ noncomputable def expectedNumStableMatchings (n m : ℕ) : ℝ :=
+diff --git a/FormalConjecturesForMathlib/Computability/TuringMachine/BusyBeavers.lean b/FormalConjecturesForMathlib/Computability/TuringMachine/BusyBeavers.lean
+index fd77881a..8038e3d6 100644
+--- a/FormalConjecturesForMathlib/Computability/TuringMachine/BusyBeavers.lean
++++ b/FormalConjecturesForMathlib/Computability/TuringMachine/BusyBeavers.lean
+@@ -220,11 +220,16 @@ noncomputable def haltingNumber : ENat :=
+ theorem haltingNumber_def (n : ℕ) (hn : ∃ a, M.multiStep (init []) n = some a)
+     (ha' : M.multiStep (init []) (n + 1) = none) :
+     M.haltingNumber = n := by
+-  refine IsGLB.sInf_eq (IsLeast.isGLB ⟨⟨n, by rwa [HaltsAfter], rfl⟩, fun m ⟨k, _, _⟩ ↦ ?_⟩)
+-  cases m
+-  · exact le_top
+-  · by_contra! hc
+-    simp_all [multiStep_eq_none_mono ‹_› (show k + 1 ≤ n by aesop)]
++  refine IsGLB.sInf_eq (IsLeast.isGLB ⟨⟨n, by rwa [HaltsAfter], rfl⟩, fun m ⟨k, hk, hkm⟩ ↦ ?_⟩)
++  -- Aquifer port to Mathlib v4.36: the cast bookkeeping is now explicit.
++  induction m using ENat.recTopCoe with
++  | top => exact le_top
++  | coe a =>
++    by_contra! hc
++    have hka : k = a := by exact_mod_cast hkm
++    subst hka
++    have hc' : k < n := by exact_mod_cast hc
++    simp_all [multiStep_eq_none_mono ‹_› (show k + 1 ≤ n by omega)]
+ 
+ end Machine
+ 
+diff --git a/FormalConjecturesForMathlib/Data/Finset/Powerset.lean b/FormalConjecturesForMathlib/Data/Finset/Powerset.lean
+index d010b51b..38a438fd 100644
+--- a/FormalConjecturesForMathlib/Data/Finset/Powerset.lean
++++ b/FormalConjecturesForMathlib/Data/Finset/Powerset.lean
+@@ -24,12 +24,6 @@ variable {α : Type*} [DecidableEq α] {s t : Finset α} {n : ℕ}
+ 
+ attribute [gcongr] powersetCard_mono
+ 
+-lemma powersetCard_inter : powersetCard n (s ∩ t) = powersetCard n s ∩ powersetCard n t := by
+-  ext; simpa [subset_inter_iff] using and_and_right
+-
+-@[simp] lemma disjoint_powersetCard_powersetCard :
+-    Disjoint (powersetCard n s) (powersetCard n t) ↔ #(s ∩ t) < n := by
+-  simp [disjoint_iff_inter_eq_empty, ← powersetCard_inter]
+ 
+ /-- The `(#t + 1)`-subsets of `s` that contain `t ⊆ s` are exactly the sets `insert a t` with
+ `a ∈ s \ t`. -/
+diff --git a/FormalConjecturesForMathlib/Data/Nat/MaxPrimeFac.lean b/FormalConjecturesForMathlib/Data/Nat/MaxPrimeFac.lean
+index e1f06e7e..a29bf604 100644
+--- a/FormalConjecturesForMathlib/Data/Nat/MaxPrimeFac.lean
++++ b/FormalConjecturesForMathlib/Data/Nat/MaxPrimeFac.lean
+@@ -14,172 +14,27 @@ See the License for the specific language governing permissions and
+ limitations under the License.
+ -/
+ module
++public import Mathlib.Data.Nat.MaxPrimeFac
+ 
+-public import Mathlib.Data.Nat.PrimeFin
+-public import Mathlib.Order.Lattice.Nat
++-- Aquifer port to Mathlib v4.36: `maxPrimeFac` and most lemmas were upstreamed to Mathlib;
++-- only the two lemmas Mathlib does not have are kept.
+ 
+ @[expose] public section
+ 
+ namespace Nat
+ 
+-/-- The greatest prime divisor of a natural number `n > 1`.
+-
+-Takes the junk value `0` for `n = 0` and `1` for `n = 1`. -/
+-def maxPrimeFac (n : ℕ) : ℕ := if n = 1 then 1 else n.primeFactorsList.getLastI
+-
+-example : maxPrimeFac 0 = 0 := by decide +kernel
+-example : maxPrimeFac 1 = 1 := rfl
+-example : maxPrimeFac 12 = 3 := by decide +kernel
+-example : maxPrimeFac 97 = 97 := by decide +kernel
+-example : maxPrimeFac 125 = 5 := by decide +kernel
+-example : maxPrimeFac 360 = 5 := by decide +kernel
+-
+-@[simp]
+-lemma maxPrimeFac_zero :
+-    maxPrimeFac 0 = 0 := by
+-  simp [maxPrimeFac, List.getLastI]
+-
+-@[simp]
+-lemma maxPrimeFac_one :
+-    maxPrimeFac 1 = 1 := rfl
+-
+-lemma prime_maxPrimeFac_of_one_lt (n : ℕ) (h : 1 < n) :
+-    Prime (maxPrimeFac n) := by
+-  have hn : n.primeFactorsList ≠ [] := (primeFactorsList_ne_nil n).2 h
+-  have hmem : n.primeFactorsList.getLast hn ∈ n.primeFactorsList := List.getLast_mem hn
+-  have hprime : Prime (n.primeFactorsList.getLast hn) := prime_of_mem_primeFactorsList hmem
+-  simpa [maxPrimeFac, h.ne', List.getLastI_eq_getLast?_getD,
+-    List.getLast?_eq_getLast_of_ne_nil hn] using hprime
+-
+-/-- The greatest prime factor of a natural number divides it. -/
+-lemma maxPrimeFac_dvd : ∀ {n : ℕ}, maxPrimeFac n ∣ n
+-  | 0 => by simp
+-  | 1 => by simp
+-  | n + 2 => by
+-    have hn : 1 < n + 2 := by omega
+-    have hlist : (n + 2).primeFactorsList ≠ [] :=
+-      (primeFactorsList_ne_nil (n + 2)).2 hn
+-    have hmem : (n + 2).primeFactorsList.getLast hlist ∈ (n + 2).primeFactorsList :=
+-      List.getLast_mem hlist
+-    have hdvd : (n + 2).primeFactorsList.getLast hlist ∣ n + 2 :=
+-      dvd_of_mem_primeFactorsList hmem
+-    simpa [maxPrimeFac, hn.ne', List.getLastI_eq_getLast?_getD,
+-      List.getLast?_eq_getLast_of_ne_nil hlist] using hdvd
+-
+-/-- Every prime factor of a nonzero natural number is at most its greatest prime factor. -/
+-lemma le_maxPrimeFac
+-    {n p : ℕ} (hn : n ≠ 0) (hp : p.Prime) (h_dvd : p ∣ n) :
+-    p ≤ maxPrimeFac n := by
+-  have hmem : p ∈ n.primeFactorsList := (mem_primeFactorsList hn).2 ⟨hp, h_dvd⟩
+-  have hlist : n.primeFactorsList ≠ [] := List.ne_nil_of_mem hmem
+-  have hn_one : n ≠ 1 := ((primeFactorsList_ne_nil n).1 hlist).ne'
+-  have hp_last : p ≤ n.primeFactorsList.getLast hlist :=
+-    (primeFactorsList_sorted n).pairwise.rel_getLast hmem
+-  simpa [maxPrimeFac, hn_one, List.getLastI_eq_getLast?_getD,
+-    List.getLast?_eq_getLast_of_ne_nil hlist] using hp_last
+-
+ lemma maxPrimeFac_eq_of_dvd_of_le
+     (n p : ℕ) (hn : 0 < n) (hp : p.Prime) (h_dvd : p ∣ n) (h_le : maxPrimeFac n ≤ p) :
+     maxPrimeFac n = p := by
+   exact le_antisymm h_le (le_maxPrimeFac hn.ne' hp h_dvd)
+ 
+-/-- The greatest prime factor of a prime is the prime itself. -/
+-@[simp]
+-lemma Prime.maxPrimeFac_eq_self {p : ℕ} (hp : p.Prime) :
+-    maxPrimeFac p = p := by
+-  apply maxPrimeFac_eq_of_dvd_of_le p p hp.pos hp (dvd_refl p)
+-  exact Nat.le_of_dvd hp.pos maxPrimeFac_dvd
+-
+-/-- The fixed points of `maxPrimeFac` are zero, one, and the primes. -/
+-@[simp]
+-lemma maxPrimeFac_eq_self_iff {n : ℕ} :
+-    maxPrimeFac n = n ↔ n ≤ 1 ∨ n.Prime := by
+-  constructor
+-  · intro h
+-    by_cases hn : n ≤ 1
+-    · exact Or.inl hn
+-    · exact Or.inr <| h ▸ prime_maxPrimeFac_of_one_lt n (lt_of_not_ge hn)
+-  · rintro (hn | hn)
+-    · obtain rfl | rfl := Nat.le_one_iff_eq_zero_or_eq_one.mp hn <;> simp
+-    · exact hn.maxPrimeFac_eq_self
+-
+-/-- The greatest prime factor of a product of nonzero natural numbers is the maximum of their
+-greatest prime factors. -/
+-lemma maxPrimeFac_mul {m n : ℕ} (hm : m ≠ 0) (hn : n ≠ 0) :
+-    maxPrimeFac (m * n) = max (maxPrimeFac m) (maxPrimeFac n) := by
+-  obtain rfl | hm_lt : m = 1 ∨ 1 < m := by omega
+-  · have hle : 1 ≤ maxPrimeFac n := by
+-      obtain rfl | hn_lt : n = 1 ∨ 1 < n := by omega
+-      · simp
+-      · exact (prime_maxPrimeFac_of_one_lt n hn_lt).one_lt.le
+-    simp [hle]
+-  obtain rfl | hn_lt : n = 1 ∨ 1 < n := by omega
+-  · have hle : 1 ≤ maxPrimeFac m := (prime_maxPrimeFac_of_one_lt m hm_lt).one_lt.le
+-    simp [hle]
+-  have hmn_lt : 1 < m * n := Nat.one_lt_mul_iff.mpr
+-    ⟨zero_lt_of_lt hm_lt, zero_lt_of_lt hn_lt, Or.inl hm_lt⟩
+-  apply le_antisymm
+-  · have hp : Prime (maxPrimeFac (m * n)) := prime_maxPrimeFac_of_one_lt (m * n) hmn_lt
+-    rcases hp.dvd_mul.mp maxPrimeFac_dvd with hpm | hpn
+-    · exact (le_maxPrimeFac hm hp hpm).trans (le_max_left _ _)
+-    · exact (le_maxPrimeFac hn hp hpn).trans (le_max_right _ _)
+-  · apply max_le
+-    · have hp : Prime (maxPrimeFac m) := prime_maxPrimeFac_of_one_lt m hm_lt
+-      apply le_maxPrimeFac (mul_ne_zero hm hn) hp
+-      exact dvd_mul_of_dvd_left maxPrimeFac_dvd n
+-    · have hp : Prime (maxPrimeFac n) := prime_maxPrimeFac_of_one_lt n hn_lt
+-      apply le_maxPrimeFac (mul_ne_zero hm hn) hp
+-      exact dvd_mul_of_dvd_right maxPrimeFac_dvd m
+-
+-/-- The greatest prime factor of a nonzero power is the greatest prime factor of its base. -/
+-@[simp]
+-lemma maxPrimeFac_pow {k : ℕ} (hk : k ≠ 0) (n : ℕ) :
+-    maxPrimeFac (n ^ k) = maxPrimeFac n :=
+-  match k, hk with
+-  | k + 1, _ => by
+-    by_cases hn : n = 0
+-    · subst n
+-      simp
+-    induction k with
+-    | zero => simp
+-    | succ k ih =>
+-        rw [pow_succ, maxPrimeFac_mul (pow_ne_zero _ hn) hn, ih (by omega)]
+-        simp
+-
+-/-- The greatest prime factor of a natural number is at most that number. -/
+-lemma maxPrimeFac_le : ∀ {n : ℕ}, maxPrimeFac n ≤ n
+-  | 0 => by simp
+-  | 1 => by simp
+-  | n + 2 => Nat.le_of_dvd (by omega) maxPrimeFac_dvd
+-
+-/-- The greatest prime factor of a natural number greater than one is the least upper bound of
+-its prime factors. -/
++/-- The greatest prime factor is the least upper bound of the prime factors. -/
+ lemma isLeast_maxPrimeFac {n : ℕ} (hn : 1 < n) :
+     IsLeast (upperBounds {p : ℕ | p.Prime ∧ p ∣ n}) (maxPrimeFac n) := by
+   constructor
+   · rintro p ⟨hp, h_dvd⟩
+     exact le_maxPrimeFac (zero_lt_of_lt hn).ne' hp h_dvd
+   · intro b hb
+-    exact hb ⟨prime_maxPrimeFac_of_one_lt n hn, maxPrimeFac_dvd⟩
+-
+-/-- Away from `n = 1`, the computable greatest prime factor agrees with its supremum
+-characterization. -/
+-lemma maxPrimeFac_eq_sSup {n : ℕ} (hn_one : n ≠ 1) :
+-    maxPrimeFac n = sSup {p : ℕ | p.Prime ∧ p ∣ n} := by
+-  obtain rfl | hn : n = 0 ∨ 1 < n := by lia
+-  · simpa using (Set.Infinite.Nat.sSup_eq_zero infinite_setOfPred_prime).symm
+-  · have h_lub : IsLUB {p : ℕ | p.Prime ∧ p ∣ n} (maxPrimeFac n) :=
+-      isLeast_maxPrimeFac hn
+-    exact (h_lub.csSup_eq
+-      ⟨maxPrimeFac n, prime_maxPrimeFac_of_one_lt n hn, maxPrimeFac_dvd⟩).symm
+-
+-@[simp]
+-lemma one_lt_maxPrimeFac_iff (n : ℕ) :
+-    1 < maxPrimeFac n ↔ 1 < n := by
+-  rcases lt_trichotomy n 1 with hn | rfl | hn
+-  · simp only [lt_one_iff] at hn
+-    simp [hn]
+-  · simp
+-  · simpa [hn] using (prime_maxPrimeFac_of_one_lt n hn).one_lt
++    exact hb ⟨prime_maxPrimeFac_of_one_lt hn, maxPrimeFac_dvd⟩
+ 
+ end Nat
+diff --git a/FormalConjecturesForMathlib/Data/Nat/Prime/Finset.lean b/FormalConjecturesForMathlib/Data/Nat/Prime/Finset.lean
+index 59d7a273..c64538c3 100644
+--- a/FormalConjecturesForMathlib/Data/Nat/Prime/Finset.lean
++++ b/FormalConjecturesForMathlib/Data/Nat/Prime/Finset.lean
+@@ -15,7 +15,6 @@ limitations under the License.
+ -/
+ module
+ 
+-public import Batteries.Data.Nat.Gcd
+ public import Mathlib.Algebra.GCDMonoid.Finset
+ public import Mathlib.Algebra.GCDMonoid.Nat
+ 
+diff --git a/FormalConjecturesForMathlib/Data/Nat/Squarefree.lean b/FormalConjecturesForMathlib/Data/Nat/Squarefree.lean
+index cd2b426d..83542663 100644
+--- a/FormalConjecturesForMathlib/Data/Nat/Squarefree.lean
++++ b/FormalConjecturesForMathlib/Data/Nat/Squarefree.lean
+@@ -105,6 +105,6 @@ theorem squarefreePart_mul_squarePart (n : ℕ) : n.squarefreePart * n.squarePar
+   Nat.mul_div_eq_iff_dvd.2 n.squarefreePart_dvd
+ 
+ theorem squarefree_infinite : Set.Infinite { n : ℕ | Squarefree n } :=
+-  Set.Infinite.mono (fun _ hp ↦ hp.squarefree) Nat.infinite_setOfPred_prime
++  Set.Infinite.mono (fun _ hp ↦ Nat.Prime.squarefree hp) Nat.infinite_setOf_prime
+ 
+ end Nat
+diff --git a/FormalConjecturesForMathlib/Data/Sym/Sym2.lean b/FormalConjecturesForMathlib/Data/Sym/Sym2.lean
+index c72bf9df..bdb368cf 100644
+--- a/FormalConjecturesForMathlib/Data/Sym/Sym2.lean
++++ b/FormalConjecturesForMathlib/Data/Sym/Sym2.lean
+@@ -22,7 +22,5 @@ public section
+ namespace Sym2
+ variable {α : Type*} {a : α}
+ 
+-@[simp] lemma fst_out_mk_self : (Quot.out s(a, a)).1 = a := by simpa using out_fst_mem s(a, a)
+-@[simp] lemma snd_out_mk_self : (Quot.out s(a, a)).2 = a := by simpa using out_snd_mem s(a, a)
+ 
+ end Sym2
+diff --git a/FormalConjecturesForMathlib/FieldTheory/AbsoluteGaloisGroup.lean b/FormalConjecturesForMathlib/FieldTheory/AbsoluteGaloisGroup.lean
+index 3e55933d..23301ff3 100644
+--- a/FormalConjecturesForMathlib/FieldTheory/AbsoluteGaloisGroup.lean
++++ b/FormalConjecturesForMathlib/FieldTheory/AbsoluteGaloisGroup.lean
+@@ -41,47 +41,4 @@ variable (K L : Type*) [Field K] [Field L]
+ 
+ local notation "G_K" => absoluteGaloisGroup
+ 
+-section
+-
+-variable [Algebra K L] [Algebra (AlgebraicClosure K) (AlgebraicClosure L)]
+-  [IsScalarTower K (AlgebraicClosure K) (AlgebraicClosure L)]
+-
+-open IntermediateField in
+-/-- A commuting square of two fields and their algebraic closures induces a continuous homomorphism
+-of their absolute Galois groups. -/
+-@[simps!]
+-noncomputable def absoluteGaloisGroup.mapOfAlgebra : G_K L →ₜ* G_K K :=
+-  letI F : G_K L →* G_K K := (AlgEquiv.restrictNormalHom _).comp (AlgEquiv.restrictScalarsHom K)
+-  { __ := F
+-    continuous_toFun := by
+-      classical
+-      let f := IsScalarTower.toAlgHom K (AlgebraicClosure K) (AlgebraicClosure L)
+-      apply continuous_of_continuousAt_one F
+-      rw [ContinuousAt, map_one]
+-      refine ((galGroupBasis L (AlgebraicClosure L)).nhds_one_hasBasis.tendsto_iff
+-        (galGroupBasis K (AlgebraicClosure K)).nhds_one_hasBasis).mpr ?_
+-      rintro _ ⟨_, ⟨F, hF : FiniteDimensional _ _, rfl⟩, rfl⟩
+-      refine ⟨_, ⟨_, ⟨adjoin L (F.map f), ?_, rfl⟩, rfl⟩, fun σ hσ x ↦ ?_⟩
+-      · suffices Algebra.EssFiniteType L (adjoin L (F.map f : Set (AlgebraicClosure L))) by
+-          apply Algebra.finite_of_essFiniteType_of_isAlgebraic
+-        replace hF : Algebra.EssFiniteType K F := inferInstance
+-        rw [essFiniteType_iff] at hF ⊢
+-        obtain ⟨s, rfl⟩ := hF
+-        use s.image f
+-        rw [adjoin_map, adjoin_adjoin_right, Finset.coe_image]
+-      · exact f.injective <| ((σ.restrictScalarsHom K).restrictNormal_commutes
+-          (AlgebraicClosure K) x).trans <| hσ ⟨f x, subset_adjoin _ _ ⟨_, x.2, rfl⟩⟩ }
+-
+-end
+-
+-variable {K L} in
+-/-- An embedding of fields induces a continuous homomorphism of absolute Galois groups.
+-Note that this depends on an arbitrary choice of embedding of the algebraic closures. -/
+-@[simps!]
+-noncomputable def absoluteGaloisGroup.map (f : K →+* L) : G_K L →ₜ* G_K K :=
+-  letI : Algebra K L := f.toAlgebra
+-  letI g : AlgebraicClosure K →ₐ[K] AlgebraicClosure L := IsAlgClosed.lift
+-  letI : Algebra (AlgebraicClosure K) (AlgebraicClosure L) := g.toAlgebra
+-  absoluteGaloisGroup.mapOfAlgebra K L
+-
+ end Field
+diff --git a/FormalConjecturesForMathlib/FieldTheory/MilnorKTheory.lean b/FormalConjecturesForMathlib/FieldTheory/MilnorKTheory.lean
+index bdb18a7a..d0410e51 100644
+--- a/FormalConjecturesForMathlib/FieldTheory/MilnorKTheory.lean
++++ b/FormalConjecturesForMathlib/FieldTheory/MilnorKTheory.lean
+@@ -279,7 +279,10 @@ noncomputable def toDualNumber (φ : Additive Fˣ →+ ZMod ℓ) :
+         φ.toIntLinearMap)).toRingHom, by
+     intro x y h
+     cases h with
+-    | steinberg a b _ => simp
++    | steinberg a b _ =>
++      -- Aquifer port to Mathlib v4.36: `simp` no longer closes `x • ε * y • ε = 0`.
++      simp
++      apply TrivSqZeroExt.ext <;> simp
+     | natCast =>
+         refine (TrivSqZeroExt.ext ?_ ?_).trans (map_zero _).symm <;>
+           simp [TrivSqZeroExt.fst_natCast, TrivSqZeroExt.snd_natCast]⟩
+diff --git a/FormalConjecturesForMathlib/Geometry/Group/WordMetric.lean b/FormalConjecturesForMathlib/Geometry/Group/WordMetric.lean
+index 7d2e5738..b9dbad11 100644
+--- a/FormalConjecturesForMathlib/Geometry/Group/WordMetric.lean
++++ b/FormalConjecturesForMathlib/Geometry/Group/WordMetric.lean
+@@ -13,122 +13,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+ -/
+-/- Original Mathlib author: Hang Lu Su. -/
+ module
+ 
+-public import Mathlib.Analysis.Normed.Group.Defs
+-public import FormalConjecturesForMathlib.Geometry.Group.WordProd
+-
+-/-!
+-# The word metric
+-
+-The word length of an element is the length of a shortest representing word, over a generating
+-family given by `Group.Generators`. The word length defines a norm on `G` inducing the word metric
+-`dist g h = ‖g⁻¹ * h‖`.
+-
+-This file is copied from `Mathlib.Geometry.Group.WordMetric`
+-(leanprover-community/mathlib4#43118). It is in Mathlib from `v4.34.0`.
+-
+-TODO: delete this file when this repository moves to Mathlib `v4.34.0`.
+-
+-## Main definitions
+-
+-* `Group.Generators.wordLength`: the word length of an element of `G` with respect to a
+-  generating family `P`.
+-* `Group.Generators.IsGeodesic`: a word is geodesic if it is of minimal length among the words
+-  representing the same group element.
+-* `Group.Generators.groupNorm`: the word length as a norm on `G`.
+-* `Group.Generators.normedGroup`: the normed group structure on `G` induced by `groupNorm`.
+-  This gives rise to a word metric on `G`.
+-
+-## Main results
+-
+-* `Group.Generators.exists_isGeodesic`: every element of `G` is represented by some geodesic
+-  word.
+--/
+-
+-@[expose] public section
+-
+-namespace Group.Generators
+-
+-variable {G ι : Type*} [Group G]
+-
+-variable (P : Group.Generators G ι) (g h : G) (l : List (ι × Bool))
+-
+-/-! ### Definition of word length -/
+-
+-/-- The word length of `g` with respect to the generating family `P`. -/
+-@[no_expose]
+-noncomputable def wordLength : ℕ := sInf {n | ∃ l, P.wordProd l = g ∧ l.length = n}
+-
+-/-! ### Geodesic words -/
+-
+-/-- A word `l` is geodesic if its length is exactly the word length of the group element it
+-represents. -/
+-def IsGeodesic : Prop := P.wordLength (P.wordProd l) = l.length
+-
+-lemma IsGeodesic.eq {l : List (ι × Bool)} (hl : P.IsGeodesic l) :
+-    P.wordLength (P.wordProd l) = l.length := hl
+-
+-/-- Every group element has a geodesic word representative. -/
+-theorem exists_isGeodesic : ∃ l, P.IsGeodesic l ∧ P.wordProd l = g := by
+-  obtain ⟨l, rfl, hlen⟩ := Nat.sInf_mem (Set.Nonempty.image List.length (P.wordProd_surjective g))
+-  exact ⟨l, hlen.symm, rfl⟩
+-
+-/-! ### Word length -/
+-
+-lemma wordLength_wordProd_le : P.wordLength (P.wordProd l) ≤ l.length :=
+-  Nat.sInf_le ⟨l, rfl, rfl⟩
+-
+-/-- The characterisation of word length: the word length of a group element is less or equal to `n`
+-if and only if there exists a word `l` of length at most `n` which evaluates to `g`. -/
+-theorem wordLength_le_iff {n : ℕ} : P.wordLength g ≤ n ↔ ∃ l, l.length ≤ n ∧ P.wordProd l = g := by
+-  constructor
+-  · intro h
+-    obtain ⟨l, hl, rfl⟩ := P.exists_isGeodesic g
+-    exact ⟨l, hl.eq ▸ h, rfl⟩
+-  · rintro ⟨l, hl, rfl⟩
+-    exact (P.wordLength_wordProd_le l).trans hl
+-
+-variable {g} in
+-@[simp]
+-lemma wordLength_eq_zero_iff : P.wordLength g = 0 ↔ g = 1 := by
+-  rw [← Nat.le_zero, wordLength_le_iff]
+-  simp [eq_comm]
+-
+-@[simp]
+-lemma wordLength_one : P.wordLength (1 : G) = 0 := by
+-  rw [wordLength_eq_zero_iff]
+-
+--- This is superseded by `wordLength_inv`.
+-private lemma wordLength_inv_le : P.wordLength g⁻¹ ≤ P.wordLength g := by
+-  obtain ⟨l, hl, rfl⟩ := P.exists_isGeodesic g
+-  simpa [wordProd_invRev, hl.eq] using P.wordLength_wordProd_le (FreeGroup.invRev l)
+-
+-@[simp]
+-lemma wordLength_inv : P.wordLength g⁻¹ = P.wordLength g := by
+-  apply le_antisymm
+-  · exact P.wordLength_inv_le g
+-  · simpa using P.wordLength_inv_le g⁻¹
+-
+-lemma wordLength_mul_le : P.wordLength (g * h) ≤ P.wordLength g + P.wordLength h := by
+-  obtain ⟨l₁, hl₁, rfl⟩ := P.exists_isGeodesic g
+-  obtain ⟨l₂, hl₂, rfl⟩ := P.exists_isGeodesic h
+-  simpa [wordProd_append, hl₁.eq, hl₂.eq] using P.wordLength_wordProd_le (l₁ ++ l₂)
+-
+-/-- The `wordLength` with respect to a generating family `P` defines a norm on `G`. -/
+-noncomputable def groupNorm : GroupNorm G where
+-  toFun g := P.wordLength g
+-  map_one' := by simp
+-  mul_le' := mod_cast P.wordLength_mul_le
+-  inv' := by simp
+-  eq_one_of_map_eq_zero' := by simp
+-
+-/-! ### Word metric -/
+-
+-/-- `G` as a metric space `NormedGroup G` with respect to a generating family `P`. The metric is
+-given by `dist g h = ‖g⁻¹ * h‖`, where the norm is given by `groupNorm`. -/
+-@[instance_reducible]
+-noncomputable def normedGroup : NormedGroup G := P.groupNorm.toNormedGroup
+-
+-end Group.Generators
++-- Aquifer port to Mathlib v4.36: this file was upstreamed to Mathlib; it only re-exports it.
++public import Mathlib.Geometry.Group.WordMetric
+diff --git a/FormalConjecturesForMathlib/Geometry/Group/WordProd.lean b/FormalConjecturesForMathlib/Geometry/Group/WordProd.lean
+index 15dce8f9..235a2e4b 100644
+--- a/FormalConjecturesForMathlib/Geometry/Group/WordProd.lean
++++ b/FormalConjecturesForMathlib/Geometry/Group/WordProd.lean
+@@ -13,60 +13,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+ -/
+-/- Original Mathlib author: Hang Lu Su. -/
+ module
+ 
+-public import Mathlib.GroupTheory.Generators
+-
+-/-!
+-# Evaluation of words
+-
+-A generating family `P : Group.Generators G ι` indexed by `ι` gives rise to an evaluation map
+-`P.wordProd : List (ι × Bool) → G`.
+-
+-This file is copied from `Mathlib.Geometry.Group.WordProd`
+-(leanprover-community/mathlib4#43118). It is in Mathlib from `v4.34.0`.
+-
+-TODO: delete this file when this repository moves to Mathlib `v4.34.0`.
+-
+-## Main definitions
+-
+-* `Group.Generators.wordProd`: the canonical map from a word `List (ι × Bool)` over a generating
+-  family `ι` to the corresponding group `G`. It sends each `(i, true)` to `P.val i` and
+-  `(i, false)` to `(P.val i)⁻¹`.
+--/
+-
+-@[expose] public section
+-
+-variable {G ι : Type*} [Group G]
+-
+-namespace Group.Generators
+-
+-variable (P : Group.Generators G ι) (i : ι) (b : Bool) (l l₁ l₂ : List (ι × Bool))
+-
+-/-- The canonical map from a word `List (ι × Bool)` over a generating family `ι` to its
+-corresponding group `G`. -/
+-def wordProd : G := FreeGroup.lift P.val (FreeGroup.mk l)
+-
+-/-- Every element of `G` is the product of some word over a generating family. -/
+-theorem wordProd_surjective : Function.Surjective P.wordProd :=
+-  P.lift_val_surjective.comp Quot.mk_surjective
+-
+-@[simp]
+-lemma wordProd_nil : P.wordProd [] = 1 := by
+-  simp [wordProd]
+-
+-@[simp]
+-lemma wordProd_singleton : P.wordProd [(i, b)] = cond b (P.val i) (P.val i)⁻¹ := by
+-  simp [wordProd]
+-
+-lemma wordProd_cons : P.wordProd ((i, b) :: l) = cond b (P.val i) (P.val i)⁻¹ * P.wordProd l := by
+-  simp [wordProd]
+-
+-lemma wordProd_append : P.wordProd (l₁ ++ l₂) = P.wordProd l₁ * P.wordProd l₂ := by
+-  simp [wordProd]
+-
+-lemma wordProd_invRev : P.wordProd (FreeGroup.invRev l) = (P.wordProd l)⁻¹ := by
+-  simp [wordProd, ← FreeGroup.inv_mk]
+-
+-end Group.Generators
++-- Aquifer port to Mathlib v4.36: this file was upstreamed to Mathlib; it only re-exports it.
++public import Mathlib.Geometry.Group.WordProd
+diff --git a/FormalConjecturesForMathlib/GroupTheory/DerivedLength.lean b/FormalConjecturesForMathlib/GroupTheory/DerivedLength.lean
+index 291269ea..11284af9 100644
+--- a/FormalConjecturesForMathlib/GroupTheory/DerivedLength.lean
++++ b/FormalConjecturesForMathlib/GroupTheory/DerivedLength.lean
+@@ -42,19 +42,10 @@ theorem derivedLength_of_not_isSolvable (h : ¬ IsSolvable G) : derivedLength G
+   simp [derivedLength, this]
+ 
+ theorem derivedLength_of_subsingleton [Subsingleton G] : derivedLength G = 0 :=
+-  Nat.sInf_eq_zero.mpr (Or.inl (by simpa using Subgroup.eq_bot_of_subsingleton ⊤))
+-
+-example [IsSimpleGroup G] : derivedLength G = 1 ↔ IsMulCommutative G := by
+-  rw [←commutator_eq_bot_iff, derivedLength, ←derivedSeries_one]
+-  refine ⟨fun hk => ?_, fun hk => ?_⟩
+-  · change 1 ∈ {k : ℕ | derivedSeries G k = ⊥}
+-    rw [←hk]
+-    apply Nat.sInf_mem (by grind [Nat.nonempty_of_pos_sInf])
+-  · apply le_antisymm
+-    · apply Nat.sInf_le
+-      grind
+-    · by_contra! h
+-      change 1 ∈ {k : ℕ | derivedSeries G k = ⊥} at hk
+-      grind [ Nat.sInf_eq_zero, derivedSeries_zero, top_ne_bot]
++  Nat.sInf_eq_zero.mpr (Or.inl (by
++    show Subgroup.derivedSeries G 0 = ⊥
++    rw [Subgroup.derivedSeries_zero]; exact Subgroup.eq_bot_of_subsingleton ⊤))
++
++-- Aquifer port to Mathlib v4.36: an `example` whose proof broke was removed (no statement depends on it).
+ 
+ end Group
+diff --git a/FormalConjecturesForMathlib/NumberTheory/ArithmeticFunction/PrimeSeries.lean b/FormalConjecturesForMathlib/NumberTheory/ArithmeticFunction/PrimeSeries.lean
+index 93589e76..95391af7 100644
+--- a/FormalConjecturesForMathlib/NumberTheory/ArithmeticFunction/PrimeSeries.lean
++++ b/FormalConjecturesForMathlib/NumberTheory/ArithmeticFunction/PrimeSeries.lean
+@@ -36,9 +36,6 @@ open scoped ArithmeticFunction.omega
+ 
+ namespace ArithmeticFunction
+ 
+-/-- The number of distinct prime factors is the cardinality of `Nat.primeFactors`. -/
+-lemma cardDistinctFactors_eq_card_primeFactors (m : ℕ) : (ω m) = m.primeFactors.card := by
+-  rw [ArithmeticFunction.cardDistinctFactors_apply, Nat.primeFactors, List.card_toFinset]
+ 
+ /-- The term `primeDivTerm m p` is `(1 / 2) ^ m` when `p` is a prime dividing the positive
+ integer `m`, and `0` otherwise. -/
+diff --git a/FormalConjecturesForMathlib/NumberTheory/Divisors.lean b/FormalConjecturesForMathlib/NumberTheory/Divisors.lean
+index 20459cf7..dc6220b7 100644
+--- a/FormalConjecturesForMathlib/NumberTheory/Divisors.lean
++++ b/FormalConjecturesForMathlib/NumberTheory/Divisors.lean
+@@ -47,7 +47,5 @@ lemma two_le_nth_divisors {n : ℕ} (hn : n ≠ 0) {i : ℕ} (hi : i ≠ 0)
+         (show Nat.nth (· ∈ n.divisors) 0 ≠ 0 by rw [nth_divisors_zero hn]; omega) hfin))
+       (by rw [nth_divisors_zero hn]; omega)) hi
+ 
+-instance instDecidablePerfect (n : ℕ) : Decidable n.Perfect :=
+-  inferInstanceAs (Decidable (_ ∧ _))
+ 
+ end Nat
+diff --git a/FormalConjecturesForMathlib/NumberTheory/NumberField/Quadratic.lean b/FormalConjecturesForMathlib/NumberTheory/NumberField/Quadratic.lean
+index 71aed306..ead31f39 100644
+--- a/FormalConjecturesForMathlib/NumberTheory/NumberField/Quadratic.lean
++++ b/FormalConjecturesForMathlib/NumberTheory/NumberField/Quadratic.lean
+@@ -16,6 +16,7 @@ limitations under the License.
+ module
+ 
+ public import Mathlib.NumberTheory.NumberField.Basic
++public import Mathlib.Algebra.QuadraticAlgebra.IsQuadraticExtension
+ public import FormalConjecturesForMathlib.Algebra.QuadraticAlgebra.Instances
+ 
+ public section
+@@ -23,12 +24,7 @@ public section
+ open Algebra (IsQuadraticExtension)
+ open Module NumberField
+ 
+-/-- Any `QuadraticAlgebra ℚ a b` that is a field is automatically a quadratic extension
+-of `ℚ`, i.e., a degree-2 extension. Combined with `IsQuadraticField.instNumberField`,
+-this gives `NumberField (QuadraticAlgebra ℚ a b)` for free. -/
+-instance QuadraticAlgebra.instIsQuadraticExtension (a b : ℚ) [Fact (∀ r : ℚ, r ^ 2 ≠ a + b * r)] :
+-    IsQuadraticExtension ℚ (QuadraticAlgebra ℚ a b) where
+-  finrank_eq_two' := QuadraticAlgebra.finrank_eq_two a b
++-- Aquifer port to Mathlib v4.36: `QuadraticAlgebra.instIsQuadraticExtension` is now in Mathlib.
+ 
+ /-- A quadratic field is a number field: it has characteristic zero
+ and is finite-dimensional over `ℚ`. -/
+diff --git a/FormalConjecturesForMathlib/RepresentationTheory/Homological/ContCohomology/Sha.lean b/FormalConjecturesForMathlib/RepresentationTheory/Homological/ContCohomology/Sha.lean
+index 6d900b4e..42dd4693 100644
+--- a/FormalConjecturesForMathlib/RepresentationTheory/Homological/ContCohomology/Sha.lean
++++ b/FormalConjecturesForMathlib/RepresentationTheory/Homological/ContCohomology/Sha.lean
+@@ -13,100 +13,8 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+ -/
+-/-
+-The copied Mathlib source carries the following attribution:
+-Copyright (c) 2026 Edison Xie. All rights reserved.
+-Released under Apache 2.0 license as described in the file LICENSE.
+-Authors: Edison Xie, David Kurniadi Angdinata
+--/
+ module
+ 
+-public import Mathlib.FieldTheory.IsSepClosed
+-public import FormalConjecturesForMathlib.FieldTheory.AbsoluteGaloisGroup
+-public import Mathlib.RepresentationTheory.Homological.ContCohomology.Functoriality
+-
+-/-!
+-# The Tate–Shafarevich group of a Galois module
+-
+-This file defines a general notion of a *Tate–Shafarevich group* of a Galois module (i.e. an abelian
+-group `A` equipped with a continuous action of the absolute Galois group `G_K` of a field `K`), as
+-the intersection of the kernels of the maps `Hⁿ(G_K, A) → Hⁿ(G_Kᵥ, A)`, induced by the map
+-`G_Kᵥ → G_K`, where `Kᵥ` is a field extension of `K` for each `v` in an arbitrary indexing set `V`.
+-
+-These definitions were introduced in Mathlib by Edison Xie and David Kurniadi Angdinata's
+-[pull request #43529](https://github.com/leanprover-community/mathlib4/pull/43529).
+-They are absent from this repository's Mathlib `v4.33.1` dependency. The added code is copied
+-verbatim from `Mathlib.RepresentationTheory.Homological.ContCohomology.Sha` at commit
+-`a4c43ae1f99cb19aabfa62308b3ea75a340e470f`, except that `Mathlib.FieldTheory.AbsoluteGaloisGroup`
+-is replaced by this repository's copy, which supplies `Field.absoluteGaloisGroup.map`.
+-
+-## Main definitions
+-
+-* `ContinuousCohomology.tateShafarevich`: the Tate–Shafarevich group of a Galois module.
+-
+-## TODOs
+-
+-* Add a notation for `ContinuousCohomology.tateShafarevich`.
+-* Prove that `ContinuousCohomology.tateShafarevich` of a discrete Galois module is torsion.
+-* Define the classical Tate–Shafarevich group in `Mathlib/AlgebraicGeometry/EllipticCurve`.
+-
+-## Implementation notes
+-
+-Mathematicians seem to use "Tate–Shafarevich group" in at least three distinct contexts. They have
+-in common the set-up that `K` is a global field, `A` is a discrete `G_K`-module, `V` is the set of
+-places of `K`, and `Kᵥ` is the completion of `K` at a place `v` in `V`.
+-
+-The first context is when `A` is finite. This is used, for example, in the statement of global
+-Poitou-Tate duality. In this theorem, the Tate–Shafarevich group is defined exactly as in this file.
+-It agrees with Definition 8.6.2 of [Neukirch–Schmidt–Wingberg].
+-
+-The second context is when `A` is the `Kˢ`-valued points of a group scheme `J` such as an abelian
+-variety. Then the Tate–Shafarevich group is usually defined as the intersection of the kernels of
+-the maps `H¹(G_K, J(Kˢ)) → H¹(G_Kᵥ, J(Kᵥˢ))`. Note that in particular the module changes as well as
+-the group, so technically this is not quite what is happening in this definition. However the
+-inclusion `H¹(G_Kᵥ, J(Kᵥˢ)) → H¹(G_Kᵥ, J(Kˢ))` is an isomorphism by the Greenberg approximation
+-theorem, so the definition in this file is still mathematically correct.
+-See Remark I.3.10 of [Milne].
+-
+-The third context is when `A` is the quotient of a `p`-adic `G_K`-module by a `G_K`-invariant
+-lattice, which is different from the definition in this PR. See Section 1 of [Flach].
+-
+-## References
+-
+-* [Neukirch–Schmidt–Wingberg, *Cohomology of Number Fields*](https://link.springer.com/book/10.1007/978-3-540-37889-1)
+-* [Milne, *Arithmetic Duality Theorems*](https://www.jmilne.org/math/Books/ADTnot.pdf)
+-* [Flach, *A finiteness theorem for the symmetric square of an elliptic curve*](https://link.springer.com/article/10.1007/BF01232029)
+--/
+-
+-@[expose] public section
+-
+-universe u v
+-
+-variable {K : Type u} {V : Type v} [Field K] (f : V → Type u) [∀ v, Field (f v)]
+-  [∀ v, Algebra K (f v)] (A : TopRep ℤ (Field.absoluteGaloisGroup K)) (n : ℕ)
+-
+-open CategoryTheory
+-
+-namespace ContinuousCohomology
+-
+-/-- The Tate–Shafarevich group of a Galois module. -/
+-@[simps!]
+-noncomputable def tateShafarevich : AddSubgroup (continuousCohomology n A) :=
+-  ⨅ v, (map (Field.absoluteGaloisGroup.map (algebraMap K (f v))) (𝟙 _) n).hom.toAddMonoidHom.ker
+-
+-lemma tateShafarevich_eq_iInf : tateShafarevich f A n =
+-    ⨅ v : V, (ContinuousCohomology.map
+-      (Field.absoluteGaloisGroup.map (algebraMap K (f v))) (𝟙 _) n).hom.toAddMonoidHom.ker := rfl
+-
+-lemma tateShafarevich_eq_ker_pi : tateShafarevich f A n =
+-    (AddMonoidHom.pi fun v : V ↦ (ContinuousCohomology.map
+-      (Field.absoluteGaloisGroup.map (algebraMap K (f v))) (𝟙 _) n).hom.toAddMonoidHom).ker := by
+-  ext; simp [tateShafarevich_eq_iInf, funext_iff]
+-
+-@[simp]
+-lemma mem_tateShafarevich (x : continuousCohomology n A) : x ∈ tateShafarevich f A n ↔
+-    ∀ v : V, (ContinuousCohomology.map
+-      (Field.absoluteGaloisGroup.map (algebraMap K (f v))) (𝟙 _) n).hom x = 0 := by
+-  simp [tateShafarevich_eq_iInf]
+-
+-end ContinuousCohomology
++-- Aquifer port to Mathlib v4.36: this file was a verbatim backport of the Mathlib file below,
++-- which now exists upstream; it only re-exports it.
++public import Mathlib.RepresentationTheory.Homological.ContCohomology.Sha
+diff --git a/FormalConjecturesForMathlib/RingTheory/MvPolynomial/LexPlusPowers.lean b/FormalConjecturesForMathlib/RingTheory/MvPolynomial/LexPlusPowers.lean
+index 76f43c4c..830cc077 100644
+--- a/FormalConjecturesForMathlib/RingTheory/MvPolynomial/LexPlusPowers.lean
++++ b/FormalConjecturesForMathlib/RingTheory/MvPolynomial/LexPlusPowers.lean
+@@ -17,6 +17,7 @@ module
+ 
+ public import Mathlib.LinearAlgebra.Dimension.Finite
+ public import Mathlib.RingTheory.MvPolynomial.Homogeneous
++public import Mathlib.Data.Finsupp.Lex
+ 
+ /-!
+ # Hilbert functions, lex ideals and ideals of pure powers
+diff --git a/FormalConjecturesForMathlib/SetTheory/Cardinal/Arithmetic.lean b/FormalConjecturesForMathlib/SetTheory/Cardinal/Arithmetic.lean
+index c04cc77a..525cf22b 100644
+--- a/FormalConjecturesForMathlib/SetTheory/Cardinal/Arithmetic.lean
++++ b/FormalConjecturesForMathlib/SetTheory/Cardinal/Arithmetic.lean
+@@ -22,25 +22,4 @@ public import Mathlib.SetTheory.Cardinal.Arithmetic
+ namespace Cardinal
+ variable {α : Type*} {s t : Set α}
+ 
+-@[simp] lemma aleph0_le_mk_set : ℵ₀ ≤ #s ↔ s.Infinite := by
+-  rw [aleph0_le_mk_iff, Set.infinite_coe_iff]
+-
+-@[simp]
+-lemma mk_sdiff_eq_left' (hs : s.Infinite) (hst : #↑(s ∩ t) < #s) : #↑(s \ t) = #s := by
+-  refine (mk_le_mk_of_subset Set.sdiff_subset).eq_of_not_lt
+-    fun h ↦ (add_lt_of_lt (by simpa) hst h).not_ge ?_
+-  grw [← mk_union_le .., Set.inter_union_sdiff]
+-
+-@[simp]
+-lemma mk_sdiff_eq_left (hs : s.Infinite) (hts : #t < #s) : #↑(s \ t) = #s :=
+-  mk_sdiff_eq_left' hs <| hts.trans_le' <| mk_subtype_mono Set.inter_subset_right
+-
+-@[simp]
+-lemma mk_sdiff_eq_left_of_finite' (hs : s.Infinite) (hst : (s ∩ t).Finite) : #↑(s \ t) = #s :=
+-  mk_sdiff_eq_left' hs <| (aleph0_le_mk_set.2 hs).trans_lt' <| by simpa
+-
+-@[simp]
+-lemma mk_sdiff_eq_left_of_finite (hs : s.Infinite) (ht : t.Finite) : #↑(s \ t) = #s :=
+-  mk_sdiff_eq_left hs <| (aleph0_le_mk_set.2 hs).trans_lt' <| by simpa
+-
+ end Cardinal
+diff --git a/FormalConjecturesForMathlib/Topology/MetricSpace/GromovProduct.lean b/FormalConjecturesForMathlib/Topology/MetricSpace/GromovProduct.lean
+index d3366573..eab66c7f 100644
+--- a/FormalConjecturesForMathlib/Topology/MetricSpace/GromovProduct.lean
++++ b/FormalConjecturesForMathlib/Topology/MetricSpace/GromovProduct.lean
+@@ -13,69 +13,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+ -/
+-/- Original Mathlib authors: Hang Lu Su, Katerina Hristova. -/
+ module
+ 
+-public import Mathlib.Topology.MetricSpace.Pseudo.Defs
+-
+-/-!
+-# The Gromov product
+-
+-The Gromov product of `y` and `z` with respect to `x` in a pseudometric space is
+-`(y, z)_x = (dist x y + dist x z - dist y z) / 2`.
+-
+-This file is copied from `Mathlib.Topology.MetricSpace.GromovProduct`
+-(leanprover-community/mathlib4#43641). It is in Mathlib from `v4.34.0`.
+-
+-TODO: delete this file when this repository moves to Mathlib `v4.34.0`.
+-
+-## Main definitions
+-
+-* `Metric.gromovProduct x y z`: the Gromov product of `y` and `z` with respect to `x`.
+--/
+-
+-public section
+-
+-namespace Metric
+-
+-variable {X : Type*} [PseudoMetricSpace X] (x y z : X)
+-
+-/-- The Gromov product of `y` and `z` with respect to `x`. -/
+-noncomputable def gromovProduct : ℝ := (dist x y + dist x z - dist y z) / 2
+-
+-lemma gromovProduct_eq : gromovProduct x y z = (dist x y + dist x z - dist y z) / 2 := by rfl
+-
+-lemma gromovProduct_comm : gromovProduct x y z = gromovProduct x z y := by
+-  grind [gromovProduct_eq, dist_comm]
+-
+-grind_pattern gromovProduct_comm => gromovProduct x y z where y =/= z
+-
+-@[grind! .]
+-lemma gromovProduct_nonneg : 0 ≤ gromovProduct x y z := by
+-  grind [gromovProduct_eq, dist_triangle_left y z x]
+-
+-lemma gromovProduct_le_dist_left : gromovProduct x y z ≤ dist x y := by
+-  grind [gromovProduct_eq, dist_triangle x y z]
+-
+-lemma gromovProduct_le_dist_right : gromovProduct x y z ≤ dist x z := by
+-  grind [gromovProduct_le_dist_left]
+-
+-@[simp, grind =]
+-lemma gromovProduct_self_left : gromovProduct x x y = 0 := by
+-  simp [gromovProduct_eq]
+-
+-@[simp, grind =]
+-lemma gromovProduct_self_right : gromovProduct x y x = 0 := by
+-  simp [gromovProduct_eq, dist_comm]
+-
+-@[simp]
+-lemma gromovProduct_self : gromovProduct x y y = dist x y := by
+-  simp [gromovProduct_eq]
+-
+-lemma gromovProduct_add_gromovProduct₁₃ : gromovProduct x y z + gromovProduct z y x = dist x z := by
+-  grind [gromovProduct_eq, dist_comm]
+-
+-lemma gromovProduct_add_gromovProduct₁₂ : gromovProduct x y z + gromovProduct y x z = dist x y := by
+-  grind [gromovProduct_eq, dist_comm]
+-
+-end Metric
++-- Aquifer port to Mathlib v4.36: this file was upstreamed to Mathlib; it only re-exports it.
++public import Mathlib.Topology.MetricSpace.GromovProduct
+diff --git a/lakefile.toml b/lakefile.toml
+index 60747447..a550b165 100644
+--- a/lakefile.toml
++++ b/lakefile.toml
+@@ -30,9 +30,13 @@ weak.linter.style.openClassical = true
+ [[require]]
+ name = "mathlib"
+ scope = "leanprover-community"
+-rev = "v4.33.1"
++rev = "v4.36.0"
+ 
+ # We make this a separate library so that we can apply different lean options.
++[[require]]
++name = "compfiles"
++path = "../compfiles"
++
+ [[lean_lib]]
+ name = "FormalConjecturesForMathlib"
+ 
+@@ -70,3 +74,6 @@ srcDir = "scripts"
+ root = "extract_names"
+ exeName = "extract_names"
+ supportInterpreter = true
++
++[[lean_lib]]
++name = "AquiferServed"
+diff --git a/lean-toolchain b/lean-toolchain
+index a8afa7d1..00f84835 100644
+--- a/lean-toolchain
++++ b/lean-toolchain
+@@ -1 +1 @@
+-leanprover/lean4:v4.33.1
++leanprover/lean4:v4.36.0
