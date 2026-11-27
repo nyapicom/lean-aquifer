@@ -3,6 +3,11 @@ name = "adr0003_probe"
 defaultTargets = ["probe"]
 
 [[lean_lib]]
+name = "SpikeCompat"
+srcDir = "../compat/v4.33"
+roots = ["SpikeCompat"]
+
+[[lean_lib]]
 name = "Spike"
 srcDir = ".."
 globs = ["Spike.+"]

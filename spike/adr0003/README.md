@@ -10,7 +10,10 @@ ADR 0003（方式 B: 各ツールチェーンでは書き出しだけを行い�
 |---|---|---|
 | `lean4export-aquifer.patch` | lean4export（タグ v4.33.0、ツールチェーンだけ v4.33.1 に変更）への修正。下記「lean4export の問題」 | コーパスと同じ |
 | `probe/Probe.lean` | コーパスの環境で、カーネル以外の情報（sidecar）と、全定数のモジュール・種類を書き出す。ミニ L1 の正規化も実行する | コーパスと同じ |
-| `Spike/Sidecar.lean` | sidecar の書き出しと復元（両方の版でコンパイルする共通コード） | 両方 |
+| `Spike/Sidecar.lean` | sidecar の書き出し（全ての版でコンパイルする共通コード） | 全て |
+| `compat/<版>/SpikeCompat.lean` | 版で API が違う部分（reducibility 属性の種類、matcher の情報）。v4.24 用と v4.33 以降用 | 各版 |
+| `Spike/Restore.lean` | sidecar の復元（正規化器の Lean だけでコンパイルする） | 最新 |
+| `probe-v4.24/`, `probe-v4.36/` | probe を各版でビルドするための Lake パッケージ（ソースは共通） | 各版 |
 | `Spike/NormCheck.lean` | ミニ L1（reducible での `Meta.reduce` + ADR 0002 のインスタンスの正準化）と、版に依存しない直列化 | 両方 |
 | `Replay.lean` | `build`: 書き出しを 1 行ずつ読んでカーネルに追加し、sidecar を復元して `.olean` に保存する。`load`: `.olean` を読み込んで正規化する | 最新 |
 | `run.sh` / `compare.py` | 全体の実行と比較 | — |

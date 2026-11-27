@@ -15,6 +15,7 @@ produced under an older toolchain, then persist it as an .olean so that later ru
 -/
 import Lean
 import Spike.NormCheck
+import Spike.Restore
 
 open Lean
 

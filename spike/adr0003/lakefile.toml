@@ -8,6 +8,11 @@ defaultTargets = ["replay"]
 #rev = "df81913eee5519d5a88ae5b0fd701b5298cc29ab"
 
 [[lean_lib]]
+name = "SpikeCompat"
+srcDir = "compat/v4.33"
+roots = ["SpikeCompat"]
+
+[[lean_lib]]
 name = "Spike"
 
 [[lean_exe]]

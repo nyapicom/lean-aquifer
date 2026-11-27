@@ -1,0 +1,19 @@
+# The probe built with Lean v4.36.0 (same sources as ../probe and ../Spike).
+name = "adr0003_probe"
+defaultTargets = ["probe"]
+
+[[lean_lib]]
+name = "SpikeCompat"
+srcDir = "../compat/v4.33"
+roots = ["SpikeCompat"]
+
+[[lean_lib]]
+name = "Spike"
+srcDir = ".."
+globs = ["Spike.+"]
+
+[[lean_exe]]
+name = "probe"
+srcDir = "../probe"
+root = "Probe"
+supportInterpreter = true
