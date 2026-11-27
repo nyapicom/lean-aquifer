@@ -21,6 +21,7 @@ CLAUDE.md の決定を覆す ADR は、状態を `Accepted` にしてから CLAU
 | [0005](0005-l1-implementation.md) | L1 の実装とキーの名前の付け方 | Accepted |
 | [0006](0006-corpus-local-constants.md) | コーパス固有の定数の参照と、未知数（`sorry` の定義）の扱い | Accepted |
 | [0007](0007-stage1-findings-and-direction.md) | 段階 1 の結果を受けた決定: ID の方式 A、出典による問題の束ね、主張間の関係 | Accepted |
+| [0008](0008-source-identifiers.md) | 出典の識別子と自動付与 | Accepted |
 
 ## 雛形
 
