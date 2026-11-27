@@ -74,6 +74,19 @@ def tools(condition: str) -> list[str]:
             "mcp__aquifer__get", "mcp__aquifer__expand"]
 
 
+def check_summary(text: str) -> dict:
+    """Pass/fail of a `check` call, from its (MCP-wrapped) JSON result."""
+    try:
+        body = json.loads(text)
+        if isinstance(body, list):  # MCP content blocks
+            body = json.loads(body[0]["text"])
+        return {"passed": body.get("passed"), "error": body.get("error"),
+                "errors": sum(m.get("severity") == "error" for m in body.get("messages", [])),
+                "sorry": any("sorryAx" in d.get("axioms", []) for d in body.get("decls", []))}
+    except (json.JSONDecodeError, KeyError, IndexError, TypeError):
+        return {"unparsed": True}
+
+
 def final_lean(text: str) -> str | None:
     blocks = re.findall(r"```lean\s*\n(.*?)```", text or "", re.S)
     return blocks[-1] if blocks else None
@@ -126,6 +139,8 @@ def run_one(task: dict, condition: str, model: str, max_turns: int, timeout: int
                             text = body if isinstance(body, str) else json.dumps(body, ensure_ascii=False)
                             c["is_error"] = bool(b.get("is_error"))
                             c["result_excerpt"] = text[:1500]
+                            if c["name"].endswith("__check"):
+                                c["check"] = check_summary(text)
         elif ev.get("type") == "result":
             res = ev
     return {"task": task["task"], "condition": condition, "model": model, "returncode": rc,
