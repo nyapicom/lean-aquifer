@@ -14,8 +14,8 @@ CLAUDE.md の決定を覆す ADR は、状態を `Accepted` にしてから CLAU
 
 | # | 題 | 状態 |
 |---|---|---|
-| [0001](0001-id-and-mathlib-version.md) | ID と Mathlib の版の関係 | Proposed |
-| [0002](0002-l1-instance-canonicalization.md) | L1 におけるインスタンスの正準化と defeq 検査 | Proposed |
+| [0001](0001-id-and-mathlib-version.md) | ID と Mathlib の版の関係 | Accepted |
+| [0002](0002-l1-instance-canonicalization.md) | L1 におけるインスタンスの正準化と defeq 検査 | Accepted |
 
 ## 雛形
 
