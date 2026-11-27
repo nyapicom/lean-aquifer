@@ -4,8 +4,8 @@ Usage: python3 -I verify.py <tasks.jsonl> <out-dir> [<summary.json>]
 
 A run succeeds when its final file, followed by
     open <opens> in
-    theorem _aquifer_verify : <statement> := task
-passes `check` and `_aquifer_verify` has trust level L1 or L2 (no `sorry`, no other axioms). The
+    theorem aquifer_verify_task : <statement> := task
+passes `check` and `aquifer_verify_task` has trust level L1 or L2 (no `sorry`, no other axioms). The
 added theorem makes sure the proved statement is the task's statement, whatever the file says.
 """
 import json
@@ -41,11 +41,11 @@ def main() -> None:
         if body:
             opens = " ".join(t.get("opens", []))
             check = body.rstrip() + "\n\n" + (f"open {opens} in\n" if opens else "") + \
-                f"theorem _aquifer_verify : {t['statement']} := task\n"
+                f"theorem aquifer_verify_task : {t['statement']} := task\n"
             proc.stdin.write(json.dumps({"op": "check", "file": check}, ensure_ascii=False) + "\n")
             proc.stdin.flush()
             r = json.loads(proc.stdout.readline())
-            v = [d for d in r.get("decls", []) if d["name"].endswith("_aquifer_verify")]
+            v = [d for d in r.get("decls", []) if d["name"].endswith("aquifer_verify_task")]
             row["passed"] = bool(r.get("passed") and v and v[0]["trust"] in ("L1", "L2"))
             row["trust"] = v[0]["trust"] if v else None
             if not row["passed"]:
