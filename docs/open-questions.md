@@ -58,8 +58,15 @@
 
 ### 外部への報告
 
-- **Q-EXT-1** lean4export の重複除去が `Expr.eqv` を使い、束縛子の名前と種類（implicit など）を失うバグ（ADR 0003 の spike で発見）を、上流に報告するか。
-  修正は `spike/adr0003/lean4export-aquifer.patch` の一部。`--omit-proofs` と `--all-constants` もあわせて提案できる。
+- **Q-EXT-1** lean4export の重複除去が `Expr.eqv` を使い、束縛子の名前と種類（implicit など）を失うバグ。
+  既に issue #58（2026-10-24）と修正 PR #59（2026-10-28）がある（いずれも未マージ）。
+  PR #59 は `visitedExprs` だけを直していて、`noMDataExprs` の取り違えが残ることを確認し、2026-11-27 に PR #59 へ再現例と 3 行の追加修正をコメントした
+  （https://github.com/leanprover/lean4export/pull/59#issuecomment-7211921352）。
+  マージされたら、`spike/adr0003/lean4export-aquifer.patch` のうちこの部分を外す。
+  `--omit-proofs` と `--all-constants` は、上流に提案するか未定。
+- **Q-EXT-2** Lean 本体に v4.35.0-rc1 から公式の書き出し器 `leanexport` が入っている（lean4export の PR #61 の説明より。未確認）。
+  v4.35 以降のツールチェーンのコーパス（現状では Compfiles）でこちらを使えるか、同じ束縛子のバグがないか、
+  `--omit-proofs` / `--all-constants` に相当する機能があるかを調べる。
 
 ### 参照情報の確認
 
