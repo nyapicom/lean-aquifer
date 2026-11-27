@@ -28,7 +28,7 @@
 - **Q-NORM-2** インスタンスを合成するときの環境（ADR 0002）。候補は「`import Mathlib` 全体 + その主張の依存先」か「主張のファイルの import 集合」。
   前者は決定的だが、元のファイルで見えていなかったインスタンスが選ばれうる。defeq 検査があるので安全性は保たれる。
   → ADR 0005（Proposed）: 段階 1 では、再生したコーパスの環境（コーパスの import の閉包）で合成する。コーパスをまたぐ比較への影響は PutnamBench で確かめる。
-- **Q-NORM-3** 答えが未知の問題の扱い。formal-conjectures は 2026-10-15 に `answer(sorry)` 形式を廃止し、次の形に移った（`STATEMENTS.md`）:
+- **Q-NORM-3**（ハッシュの部分は ADR 0006 で解決: 未知数は主張の自由変数として、登場順と型で表す）答えが未知の問題の扱い。formal-conjectures は 2026-10-15 に `answer(sorry)` 形式を廃止し、次の形に移った（`STATEMENTS.md`）:
   - yes/no の問いは、`@[question]` を付けた普通の命題
   - 値を問う問いは、未知の答えを定義 `<定理名>.answer : T := sorry`（`@[question value]`）とし、主張はその定義を参照する
   論点は「型に sorry を含む主張」から「本体が sorry の定義をどう扱うか」に移った:

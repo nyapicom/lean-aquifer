@@ -3,13 +3,17 @@ aquifer-keys: compute statement keys for constants of an environment rebuilt by 
 (ADR 0003), or of any module on the search path.
 
 Usage: aquifer-keys <olean-dir> <Module> <names.ndjson> <out.ndjson> [--l1] [--heartbeats N]
+                    [--local <local-names.ndjson>]
 
 `names.ndjson` has one JSON line per constant: either a name as a component array, or an object
 with an `"n"` field holding one (other fields are copied to the output). Each output line is the
 input object plus `"key"` (the `a0` key) or `"err"`. With `--l1`, also `"a1"` and `"l1"` (stats),
 or `"a1err"` when L1 was skipped (the statement then only has its `a0` key).
+With `--local`, also the hybrid keys `"h0"` (and `"h1"` with `--l1`; ADR 0006): the file lists the
+corpus-local constants (one JSON component array per line); all others are library constants.
 -/
 import Aquifer.Core.Key
+import Aquifer.Core.Hybrid
 
 open Lean Aquifer
 
@@ -21,18 +25,23 @@ def nameOfJson? (j : Json) : Option Name := do
     | .num i => if i.exponent == 0 && i.mantissa ≥ 0 then some (.num n i.mantissa.toNat) else none
     | _ => none
 
-/-- L1 key of one statement, with a fresh heartbeat budget. -/
-def a1Of (env : Environment) (heartbeats : Nat) (type : Expr) : IO (Json × Json) := do
+/-- L1 form of one statement, with a fresh heartbeat budget: the normal form and its stats, or
+the reason L1 was skipped. -/
+def l1Of (env : Environment) (heartbeats : Nat) (type : Expr) : IO (Except String (Expr × L1.Stats)) := do
   let ctx : Core.Context := {
     fileName := "<aquifer-keys>", fileMap := default,
     maxHeartbeats := heartbeats * 1000, initHeartbeats := ← IO.getNumHeartbeats }
   try
-    let ((res, stats), _) ← ((Key.a1Stmt type).run' {} {}).toIO ctx { env }
-    match res with
-    | .ok k => return (Json.mkObj [("a1", k)], match stats with | some s => s.toJson | none => Json.null)
-    | .error e => return (Json.mkObj [("a1err", e)], Json.null)
+    let (outcome, _) ← ((L1.normalize type).run' {} {}).toIO ctx { env }
+    match outcome with
+    | .ok e stats => return .ok (e, stats)
+    | .skipped r => return .error s!"L1 skipped: {r}"
   catch e =>
-    return (Json.mkObj [("a1err", s!"exception: {e}")], Json.null)
+    return .error s!"exception: {e}"
+
+def a1Key (e : Expr) : Except String String := do
+  let bytes ← Serialize.canonicalBytes "a1" Serialize.constRefByName (L0.normalize e)
+  return s!"a1:stmt:{Base32.encode (Sha256.hash bytes)}"
 
 unsafe def main (args : List String) : IO UInt32 := do
   let l1 := args.contains "--l1"
@@ -41,7 +50,13 @@ unsafe def main (args : List String) : IO UInt32 := do
     | _ :: r => hb r
     | [] => 200000
   let heartbeats := hb args
+  let rec localFile : List String → Option String
+    | "--local" :: p :: _ => some p
+    | _ :: r => localFile r
+    | [] => none
+  let local? := localFile args
   let positional := args.filter (!·.startsWith "--") |>.filter (·.toNat?.isNone)
+    |>.filter (some · != local?)
   let [dir, mod, namesPath, outPath] := positional
     | IO.eprintln "usage: aquifer-keys <olean-dir> <Module> <names.ndjson> <out.ndjson> [--l1] [--heartbeats N]"
       return 1
@@ -52,6 +67,16 @@ unsafe def main (args : List String) : IO UInt32 := do
   if l1 then enableInitializersExecution
   let env ← importModules #[{ module := mod.toName }] {} (loadExts := l1)
   IO.eprintln s!"imported {mod} in {(← IO.monoMsNow) - t0} ms"
+  let localSet ← match local? with
+    | none => pure (none : Option NameSet)
+    | some p => do
+      let mut s : NameSet := {}
+      for line in (← IO.FS.lines p) do
+        if let some n := (Json.parse line).toOption >>= nameOfJson? then s := s.insert n
+      IO.eprintln s!"{s.size} corpus-local constants"
+      pure (some s)
+  let hctx? := localSet.map fun s => ({ env, isLocal := s.contains } : Hybrid.Ctx)
+  let mut hcache : Hybrid.Cache := {}
   let t1 ← IO.monoMsNow
   let mut count := 0
   let mut a1ok := 0
@@ -69,14 +94,22 @@ unsafe def main (args : List String) : IO UInt32 := do
       match Key.a0Stmt ci.type with
       | .ok k => out := out.setObjVal! "key" k
       | .error e => out := out.setObjVal! "err" e
+      if let some hctx := hctx? then
+        match ((Hybrid.stmtKey "h0" ci.type).run hctx).run hcache with
+        | .ok (k, c) => out := out.setObjVal! "h0" k; hcache := c
+        | .error e => out := out.setObjVal! "h0err" e
       if l1 then
-        let (res, stats) ← a1Of env heartbeats ci.type
-        if let .ok k := res.getObjVal? "a1" then
-          out := out.setObjVal! "a1" k
-          out := out.setObjVal! "l1" stats
-          a1ok := a1ok + 1
-        if let .ok e := res.getObjVal? "a1err" then
-          out := out.setObjVal! "a1err" e
+        match ← l1Of env heartbeats ci.type with
+        | .ok (e, stats) =>
+          match a1Key e with
+          | .ok k => out := out.setObjVal! "a1" k; a1ok := a1ok + 1
+          | .error err => out := out.setObjVal! "a1err" err
+          out := out.setObjVal! "l1" stats.toJson
+          if let some hctx := hctx? then
+            match ((Hybrid.stmtKey "h1" e).run hctx).run hcache with
+            | .ok (k, c) => out := out.setObjVal! "h1" k; hcache := c
+            | .error err => out := out.setObjVal! "h1err" err
+        | .error err => out := out.setObjVal! "a1err" err
     h.putStrLn out.compress
     count := count + 1
     if l1 && count % 1000 == 0 then

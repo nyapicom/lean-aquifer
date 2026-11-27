@@ -69,16 +69,54 @@ inductive Outcome where
   /-- L1 was skipped: fall back to L0. -/
   | skipped (reason : String)
 
-/-- L1 normal form of a closed statement `t`, or the reason it was skipped. -/
+/-- Does `e` mention `sorryAx`? -/
+def hasSorry (e : Expr) : Bool := (e.find? (·.isConstOf ``sorryAx)).isSome
+
+/-- An *unknown* (ADR 0006): a definition whose body contains `sorry`, or an opaque constant. -/
+def isUnknown (env : Environment) (n : Name) : Bool :=
+  match env.find? n with
+  | some (.defnInfo v) => hasSorry v.value
+  | some (.opaqueInfo _) => true
+  | _ => false
+
+/-- The steps of L1 on a term whose unknowns have been abstracted. -/
+private def steps (t : Expr) : MetaM (Expr × Stats) := do
+  let t1 ← withReducible <| reduce t (explicitOnly := false) (skipTypes := false) (skipProofs := true)
+  let t2 := etaAll t1
+  let (t3, stats) ← (canonInstances t2).run {}
+  return (← instantiateMVars t3, stats)
+
+/-- L1 normal form of a closed statement `t`, or the reason it was skipped.
+
+Unknowns mentioned in `t` are replaced by local variables while L1 runs (ADR 0006 §4), so that a
+reducible `abbrev answer := sorry` is not unfolded into a `sorryAx` whose label encodes the source
+position. If a `sorryAx` still appears in the result (an unknown reached through an unfolding), L1
+is skipped. -/
 def normalize (t : Expr) : MetaM Outcome := do
   try
-    let t1 ← withReducible <| reduce t (explicitOnly := false) (skipTypes := false) (skipProofs := true)
-    let t2 := etaAll t1
-    let (t3, stats) ← (canonInstances t2).run {}
-    let t3 ← instantiateMVars t3
+    let env ← getEnv
+    let unknowns := t.getUsedConstants.filter (isUnknown env ·)
+    let mut decls : Array (Name × Expr) := #[]
+    for u in unknowns do
+      let ci ← getConstInfo u
+      unless ci.levelParams.isEmpty do
+        if (← getReducibilityStatus u) matches .reducible then
+          return .skipped s!"universe-polymorphic reducible unknown {u}"
+        continue
+      decls := decls.push (u, ci.type)
+    let (t3, stats) ← withLocalDeclsDND (decls.map fun (u, ty) => (u, ty)) fun fvars => do
+      let consts := decls.map fun (u, _) => Expr.const u []
+      let abstracted := t.replace fun e =>
+        match e with
+        | .const c [] => (decls.findIdx? (·.1 == c)).map (fvars[·]!)
+        | _ => none
+      let (r, stats) ← steps abstracted
+      return (r.replaceFVars fvars consts, stats)
     if t3.hasMVar || t3.hasFVar then
       return .skipped "result is not closed"
-    match Kernel.isDefEq (← getEnv) {} t t3 with
+    if hasSorry t3 && !hasSorry t then
+      return .skipped "an unknown was unfolded"
+    match Kernel.isDefEq env {} t t3 with
     | .ok true => return .ok t3 stats
     | .ok false => return .skipped "kernel: not definitionally equal"
     | .error e => return .skipped s!"kernel error: {← (e.toMessageData {}).toString}"
