@@ -11,12 +11,15 @@ Protocol: one JSON object per line on stdin, one per line on stdout, in order.
   {"op": "get", "name": "Imo1959P1.imo1959_p1"}   or   {"op": "get", "id": "v0:stmt:…"}
   {"op": "source", "source": "imo:1959:1"}
   {"op": "search", "goal": "<Lean term>", "opens": [...], "limit": 10}
+  {"op": "check", "file": "<Lean file>"}
+  {"op": "expand", "name": "…"}   or   {"op": "expand", "id": "v0:stmt:…"}
 Every response has "ok": true/false; on false, "error" says why.
 -/
 import Aquifer.Serve.Elab
 import Aquifer.Serve.Keys
 import Aquifer.Serve.Index
 import Aquifer.Serve.Search
+import Aquifer.Serve.Check
 
 open Lean Meta Aquifer Aquifer.Serve
 
@@ -118,6 +121,68 @@ def Server.search (s : Server) (req : Json) : IO Json := do
       |>.setObjVal! "import" (toString e.module)
   return Json.mkObj [("ok", true), ("candidates", Json.arr out)]
 
+/-- Trust level from the axioms (CLAUDE.md §6): L1 = standard axioms only, L2 = also
+`Lean.ofReduceBool` / `Lean.trustCompiler` / the axioms of `native_decide` (reported as
+`Lean.Meta.nativeEqTrue`, see `isNativeAxiom`), otherwise rejected. -/
+def trustLevel (axs : Array Json) : String := Id.run do
+  let names := axs.filterMap (·.getStr?.toOption)
+  let std := #["propext", "Classical.choice", "Quot.sound"]
+  let native := #["Lean.ofReduceBool", "Lean.trustCompiler", "Lean.Meta.nativeEqTrue"]
+  if names.all std.contains then return "L1"
+  if names.all fun a => std.contains a || native.contains a then return "L2"
+  return "rejected"
+
+def Server.check (s : Server) (req : Json) : IO Json := do
+  let some src := (req.getObjValAs? String "file").toOption | return err "missing \"file\""
+  let opts := maxHeartbeats.set ({} : Options) s.heartbeats
+  match ← checkFile s.env src opts with
+  | .error e => return err e
+  | .ok r =>
+    let decls := r.decls.map fun d =>
+      d.setObjVal! "trust" (trustLevel (match d.getObjVal? "axioms" with | .ok (.arr a) => a | _ => #[]))
+    return Json.mkObj [("ok", true), ("passed", r.ok), ("messages", Json.arr r.messages),
+      ("decls", Json.arr decls)]
+
+/-- Corpus-local definitions a statement depends on, dependencies first (Mathlib and core
+constants are not expanded: they are named only). -/
+def Server.expand (s : Server) (req : Json) : IO Json := do
+  let some i := s.lookup req | return err "not found"
+  let root := s.index.entries[i]!.name
+  let some ci := s.env.find? root | return err "constant not found"
+  -- depth-first post-order over local constants in types and definition bodies
+  let mut order : Array Name := #[]
+  let mut seen : NameSet := {}
+  let mut stack : List (Name × Bool) := ci.type.getUsedConstants.toList.reverse.map (·, false)
+  while !stack.isEmpty do
+    match stack with
+    | [] => break
+    | (n, true) :: rest => stack := rest; order := order.push n
+    | (n, false) :: rest =>
+      stack := rest
+      if seen.contains n || !s.isLocal n || n == root then continue
+      seen := seen.insert n
+      let some c := s.env.find? n | continue
+      if n.isInternal then continue
+      let deps := c.type.getUsedConstants ++ (match c with | .defnInfo v => v.value.getUsedConstants | _ => #[])
+      stack := deps.toList.map (·, false) ++ (n, true) :: stack
+  let mut out := #[]
+  for n in order do
+    let some c := s.env.find? n | continue
+    let shown ← runMeta s.env s.heartbeats do
+      let ty := toString (← Meta.ppExpr c.type)
+      match c with
+      | .defnInfo v => return (s!"def", ty, some (toString (← Meta.ppExpr v.value)))
+      | .inductInfo _ => return ("inductive", ty, none)
+      | .ctorInfo _ => return ("constructor", ty, none)
+      | .thmInfo _ => return ("theorem", ty, none)
+      | _ => return ("constant", ty, none)
+    match shown with
+    | .ok (kind, ty, val) =>
+      out := out.push <| Json.mkObj ([("name", Json.str (toString n)), ("kind", Json.str kind), ("type", Json.str ty)] ++
+        (match val with | some v => [("value", Json.str v)] | none => []))
+    | .error e => out := out.push (Json.mkObj [("name", toString n), ("error", e)])
+  return Json.mkObj [("ok", true), ("name", toString root), ("definitions", Json.arr out)]
+
 def Server.handle (s : Server) (line : String) : IO Json := do
   let some req := (Json.parse line).toOption | return err "invalid JSON"
   match (req.getObjValAs? String "op").toOption with
@@ -126,6 +191,8 @@ def Server.handle (s : Server) (line : String) : IO Json := do
   | some "get" => s.get req
   | some "source" => s.source req
   | some "search" => s.search req
+  | some "check" => s.check req
+  | some "expand" => s.expand req
   | some op => return err s!"unknown op: {op}"
   | none => return err "missing \"op\""
 

@@ -1,0 +1,153 @@
+"""Aquifer read-only MCP server (stage 2, ADR 0010).
+
+Usage:
+  uv run python -m aquifer_mcp.main --project <served Lake project> --serve-bin <aquifer-serve> \
+    --modules Mathlib,Compfiles \
+    --corpus compfiles <keys.ndjson> <sources.ndjson> <corpus source root> \
+    --local <local.ndjson> --attempts <attempts.sqlite>
+
+All statements are elaborated against one Mathlib version (the served project's). Statement IDs
+are provisional (`v0:stmt:…`, ADR 0010 §2).
+"""
+import argparse
+import os
+import re
+
+from mcp.server.fastmcp import FastMCP
+
+from .attempts import Attempts
+from .lean import LeanServer
+
+mcp = FastMCP("aquifer")
+lean: LeanServer
+attempts: Attempts
+source_roots: dict[str, str] = {}  # corpus -> directory of its Lean sources
+
+DECL_START = re.compile(r"^(?:@\[|/--|private |protected |noncomputable |theorem |lemma |problem |def |abbrev |"
+                        r"instance |structure |inductive |class |namespace |end |section |open |variable )")
+
+
+def proof_body(corpus: str, module: str, name: str) -> str | None:
+    """The source text of a declaration (from its keyword to the next top-level declaration)."""
+    root = source_roots.get(corpus)
+    if not root:
+        return None
+    path = os.path.join(root, *module.split(".")) + ".lean"
+    if not os.path.exists(path):
+        return None
+    lines = open(path, encoding="utf-8").read().split("\n")
+    last = name.split(".")[-1]
+    pat = re.compile(rf"^(?:@\[[^\]]*\]\s*)?(?:private |protected )?(?:theorem|lemma|problem)\s+{re.escape(last)}(?![\w'])")
+    for i, line in enumerate(lines):
+        if pat.match(line):
+            j = i + 1
+            while j < len(lines) and not DECL_START.match(lines[j]):
+                j += 1
+            return "\n".join(lines[i:j]).rstrip()
+    return None
+
+
+def ref(id_or_name: str) -> dict:
+    return {"id": id_or_name} if id_or_name.startswith("v0:stmt:") else {"name": id_or_name}
+
+
+@mcp.tool()
+async def resolve(statement: str, opens: list[str] | None = None) -> dict:
+    """Look up a statement by meaning, not by name.
+
+    `statement` is a closed Lean proposition, e.g. "∀ n : ℕ, Nat.Coprime (21 * n + 4) (14 * n + 3)",
+    elaborated with `import Mathlib` (and the namespaces in `opens`). Returns its ID and the stored
+    statements equal to it after normalization: "L0" (same up to names of bound variables, etc.),
+    "L1" (definitionally equal by unfolding reducible definitions), "L2" (equal after pushing
+    negations, currying, unfolding local definitions; proved by the kernel). Each match says whether
+    it is proved and its sources (e.g. "imo:1959:1")."""
+    return await lean.request({"op": "resolve", "stmt": statement, "opens": opens or []})
+
+
+@mcp.tool()
+async def search(goal: str | None = None, source: str | None = None,
+                 opens: list[str] | None = None, limit: int = 10) -> dict:
+    """Find stored results that close or reduce a goal, or all statements of a source.
+
+    - `goal`: a closed Lean proposition. Leading `∀`/`→` are taken as hypotheses. Returns
+      candidates whose conclusion unifies with the goal's conclusion, with `hint` ("exact X" or
+      "apply X"), `new_goals` (hypotheses left after using the goal's own hypotheses), and the
+      module to import. Commutativity etc. are not taken into account (like `exact?`).
+    - `source`: a source ID such as "imo:2024:2", "putnam:1962:a5", "erdos:1135": every stored
+      statement formalizing that problem (problem statements and their auxiliary lemmas).
+    Mathlib itself is not indexed; use `exact?` / Loogle for Mathlib lemmas."""
+    if source:
+        return await lean.request({"op": "source", "source": source})
+    if goal:
+        return await lean.request({"op": "search", "goal": goal, "opens": opens or [], "limit": limit})
+    return {"ok": False, "error": "give `goal` or `source`"}
+
+
+@mcp.tool()
+async def get(id_or_name: str, fields: list[str] | None = None) -> dict:
+    """A stored statement by ID ("v0:stmt:…") or Lean name: type, status, axioms, role, sources.
+
+    `fields` may contain "proof_body" to also return the declaration's source text (the proof)."""
+    r = await lean.request({"op": "get", **ref(id_or_name)})
+    if r.get("ok") and fields and "proof_body" in fields:
+        r["proof_body"] = proof_body(r["corpus"], r["module"], r["name"])
+    return r
+
+
+@mcp.tool()
+async def expand(id_or_name: str) -> dict:
+    """The corpus-specific definitions a stored statement depends on, dependencies first, with
+    their types and bodies. Mathlib and core constants are not expanded."""
+    return await lean.request({"op": "expand", **ref(id_or_name)})
+
+
+@mcp.tool()
+async def check(file: str) -> dict:
+    """Elaborate a Lean file against the served Mathlib (in seconds). Imports must be modules of
+    the served environment (e.g. `import Mathlib`). Returns `passed`, the messages (errors with
+    line/column), and each new declaration with its axioms and trust level ("L1": standard axioms
+    only, "L2": also `native_decide`, "rejected": `sorry` or other axioms)."""
+    return await lean.request({"op": "check", "file": file})
+
+
+@mcp.tool()
+async def attempt_record(stmt_id: str, strategy: str, model: str,
+                         stuck_goals: list[str] | None = None,
+                         rejected_counterexamples: list[str] | None = None) -> dict:
+    """Record a failed or partial attempt at a statement, so that later attempts can avoid it.
+    `strategy` is a short description of the approach; `stuck_goals` are the goals it got stuck
+    on (as Lean text); `rejected_counterexamples` are candidate counterexamples ruled out."""
+    aid = attempts.record(stmt_id, strategy, stuck_goals or [], rejected_counterexamples or [], model)
+    return {"ok": True, "id": aid}
+
+
+@mcp.tool()
+async def attempt_list(stmt_id: str, limit: int = 20) -> dict:
+    """Past attempts at a statement (newest first). Attempts are not verified."""
+    return {"ok": True, "attempts": attempts.list(stmt_id, limit)}
+
+
+def main() -> None:
+    global lean, attempts
+    p = argparse.ArgumentParser()
+    p.add_argument("--project", required=True)
+    p.add_argument("--serve-bin", required=True)
+    p.add_argument("--modules", default="Mathlib")
+    p.add_argument("--corpus", nargs=4, action="append", default=[],
+                   metavar=("NAME", "KEYS", "SOURCES", "SOURCE_ROOT"))
+    p.add_argument("--local", action="append", default=[])
+    p.add_argument("--attempts", required=True)
+    a = p.parse_args()
+    args = ["--modules", a.modules]
+    for name, keys, sources, root in a.corpus:
+        args += ["--corpus", name, os.path.abspath(keys), os.path.abspath(sources)]
+        source_roots[name] = os.path.abspath(root)
+    for f in a.local:
+        args += ["--local", os.path.abspath(f)]
+    lean = LeanServer(os.path.abspath(a.project), os.path.abspath(a.serve_bin), args)
+    attempts = Attempts(a.attempts)
+    mcp.run()
+
+
+if __name__ == "__main__":
+    main()
