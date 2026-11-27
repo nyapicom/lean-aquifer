@@ -15,3 +15,8 @@ globs = ["AquiferTest.+"]
 name = "aquifer-keys"
 root = "AquiferKeys"
 supportInterpreter = true
+
+[[lean_exe]]
+name = "aquifer-serve"
+root = "AquiferServe"
+supportInterpreter = true
