@@ -1,0 +1,19 @@
+# macOS
+.DS_Store
+
+# Lean / Lake
+.lake/
+lake-packages/
+build/
+
+# 大きいデータはコミットしない（CLAUDE.md §13）
+store/
+ingest/corpora/
+ingest/work/
+bench/out/
+
+# Python / Node（server/ 用）
+__pycache__/
+*.pyc
+.venv/
+node_modules/

@@ -1,0 +1,33 @@
+# ADR（Architecture Decision Records）
+
+設計判断はすべてここに `NNNN-短い名前.md` として記録する（CLAUDE.md §13）。
+CLAUDE.md の決定を覆す ADR は、状態を `Accepted` にしてから CLAUDE.md を更新する。
+
+## 状態
+
+- `Proposed` — 草案。レビュー待ち。CLAUDE.md にはまだ反映しない
+- `Accepted` — 採用。CLAUDE.md に反映済み
+- `Superseded by NNNN` — 後の ADR で置き換え
+- `Rejected` — 不採用（理由を残す）
+
+## 一覧
+
+| # | 題 | 状態 |
+|---|---|---|
+| [0001](0001-id-and-mathlib-version.md) | ID と Mathlib の版の関係 | Proposed |
+| [0002](0002-l1-instance-canonicalization.md) | L1 におけるインスタンスの正準化と defeq 検査 | Proposed |
+
+## 雛形
+
+```markdown
+# NNNN. 題
+
+- 状態: Proposed
+- 日付: YYYY-MM-DD
+- 関連: CLAUDE.md §x, ADR NNNN
+
+## 背景
+## 選択肢
+## 決定
+## 結果（良い点・悪い点・後続作業）
+```
