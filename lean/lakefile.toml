@@ -10,3 +10,8 @@ name = "Aquifer"
 [[lean_lib]]
 name = "AquiferTest"
 globs = ["AquiferTest.+"]
+
+[[lean_exe]]
+name = "aquifer-keys"
+root = "AquiferKeys"
+supportInterpreter = true
