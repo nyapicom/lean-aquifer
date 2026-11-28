@@ -23,11 +23,23 @@ def main() -> None:
     out_dir = sys.argv[2]
     summary_path = sys.argv[3] if len(sys.argv) > 3 else os.path.join(out_dir, "summary.json")
     runs = sorted(f for f in os.listdir(out_dir) if f.endswith(".json") and f.count(".") == 3)
-    proc = subprocess.Popen(
-        ["lake", "env", os.path.join(ROOT, "lean/.lake/build/bin/aquifer-serve"), "--modules", "Mathlib,AquiferServed"],
-        cwd=os.path.join(WORK, "served"), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    # Each run is verified in the environment its condition checked against (ADR 0011): Mathlib
+    # alone without Aquifer, Mathlib and the corpora with it (corpus names can clash with the
+    # solver's own declarations, e.g. a top-level `P`). One server at a time (memory).
+    modules = {"base": "Mathlib", "aquifer": "Mathlib,AquiferServed"}
+    runs.sort(key=lambda f: f.split(".")[1])
+    proc, proc_cond = None, None
     rows = []
     for f in runs:
+        cond = f.split(".")[1]
+        if cond != proc_cond:
+            if proc:
+                proc.stdin.close()
+                proc.wait()
+            proc = subprocess.Popen(
+                ["lake", "env", os.path.join(ROOT, "lean/.lake/build/bin/aquifer-serve"), "--modules", modules[cond]],
+                cwd=os.path.join(WORK, "served"), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+            proc_cond = cond
         rec = json.load(open(os.path.join(out_dir, f)))
         t = tasks[rec["task"]]
         res = rec["result"] if isinstance(rec["result"], dict) else {}
@@ -61,7 +73,9 @@ def main() -> None:
                     or r.get("error")
         rows.append(row)
         print(f"{f}: {'PASS' if row['passed'] else 'fail'}", flush=True)
-    proc.stdin.close()
+    if proc:
+        proc.stdin.close()
+        proc.wait()
     json.dump(rows, open(summary_path, "w"), ensure_ascii=False, indent=1)
     by = {}
     for r in rows:

@@ -21,7 +21,8 @@
 - `claude -p` を空のディレクトリで動かす。組み込みのツールは使わせない（ファイル・シェル・Web なし）。プロンプトは両条件で同じ
 - 検索なし（base）: Aquifer の `check` だけ。Mathlib だけを読み込んだ環境で、コーパスは import できない
 - 検索あり（aquifer）: Aquifer のすべての読み取りツール（`resolve` / `search` / `get` / `expand` / `check`）。提供するコーパスを読み込んだ環境
-- 成否は `verify.py` で決める。回答のファイルに `theorem aquifer_verify_task : <元の主張> := task` を足して `check` に通し、trust level が L1・L2 のときだけ成功
+- 成否は `verify.py` で決める。検証は、各条件の AI が `check` で使っていた環境で行う（検索なしは Mathlib だけ、検索ありはコーパスも込み）。
+  全部を読み込んだ環境で検証していたときは、Mathlib だけで通る証明が、コーパスのトップレベルの `P` と名前がぶつかって不合格になった（IMO 2009 P6。Q-EXT-3）。回答のファイルに `theorem aquifer_verify_task : <元の主張> := task` を足して `check` に通し、trust level が L1・L2 のときだけ成功
 - モデルは Sonnet。1 課題あたり 40 ターン・20 分まで
 - 検索ありの条件では、MCP サーバーが使い方の指示（instructions）を渡す: 証明の前に `resolve`・出典での `search`・goal での `search` で既存の結果を探す。
   検索なしの条件では指示を渡さない。AI へのプロンプト自体は両条件で同じ。
