@@ -33,7 +33,10 @@ def main() -> None:
         res = rec["result"] if isinstance(rec["result"], dict) else {}
         usage = res.get("usage", {})
         row = {"task": rec["task"], "condition": rec["condition"], "file": f,
-               "wall_seconds": rec["wall_seconds"], "num_turns": res.get("num_turns"),
+               "wall_seconds": rec["wall_seconds"],
+               # the session's own time; wall time could include waiting for leftover processes
+               "seconds": round(res.get("duration_ms", 0) / 1000, 1) if res.get("duration_ms") else rec["wall_seconds"],
+               "num_turns": res.get("num_turns"),
                "cost_usd": res.get("total_cost_usd"),
                "input_tokens": usage.get("input_tokens", 0) + usage.get("cache_read_input_tokens", 0)
                + usage.get("cache_creation_input_tokens", 0),
@@ -67,7 +70,7 @@ def main() -> None:
         n = len(rs)
         ok = sum(r["passed"] for r in rs)
         tok = sum(r["input_tokens"] + r["output_tokens"] for r in rs) / max(n, 1)
-        wall = sum(r["wall_seconds"] for r in rs) / max(n, 1)
+        wall = sum(r["seconds"] for r in rs) / max(n, 1)
         print(f"{c}: {ok}/{n} passed, mean {wall:.0f} s, mean {tok:.0f} tokens")
 
 

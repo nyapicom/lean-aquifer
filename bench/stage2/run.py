@@ -18,6 +18,8 @@ import argparse
 import json
 import os
 import re
+import signal
+import threading
 import subprocess
 import tempfile
 import time
@@ -108,11 +110,26 @@ def run_one(task: dict, condition: str, model: str, max_turns: int, timeout: int
                "--max-turns", str(max_turns), "--tools", "", "--strict-mcp-config", "--mcp-config", cfg,
                "--allowedTools", *tools(condition), "--no-session-persistence"]
         t0 = time.time()
+        # Own process group: when the session ends (or times out), every child it left behind
+        # (MCP server, Lean) is killed, so that it cannot hold our pipes open.
+        p = subprocess.Popen(cmd, cwd=d, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                             start_new_session=True)
+        bufs = {"out": [], "err": []}
+        readers = [threading.Thread(target=lambda f, k: bufs[k].extend(iter(f.readline, "")), args=(f, k),
+                                    daemon=True) for f, k in ((p.stdout, "out"), (p.stderr, "err"))]
+        for th in readers:
+            th.start()
         try:
-            p = subprocess.run(cmd, cwd=d, capture_output=True, text=True, timeout=timeout)
-            out, err, rc = p.stdout, p.stderr, p.returncode
-        except subprocess.TimeoutExpired as e:
-            out, err, rc = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or ""), "timeout", -1
+            rc = p.wait(timeout=timeout)  # the session itself, not its pipes
+        except subprocess.TimeoutExpired:
+            rc = -1
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        for th in readers:
+            th.join(timeout=10)
+        out, err = "".join(bufs["out"]), "".join(bufs["err"]) + ("\ntimeout" if rc == -1 else "")
         wall = time.time() - t0
     # stream-json: the init event says whether the MCP server connected; the result event is the
     # same object as `--output-format json`; assistant events carry the tool calls.
@@ -144,7 +161,10 @@ def run_one(task: dict, condition: str, model: str, max_turns: int, timeout: int
         elif ev.get("type") == "result":
             res = ev
     return {"task": task["task"], "condition": condition, "model": model, "returncode": rc,
-            "wall_seconds": round(wall, 1), "stderr": err[-2000:], "mcp_status": mcp_status,
+            "wall_seconds": round(wall, 1),
+            # the session's own time (wall time also includes starting and stopping processes)
+            "session_seconds": round(res.get("duration_ms", 0) / 1000, 1) if isinstance(res, dict) else None,
+            "stderr": (err or "")[-2000:], "mcp_status": mcp_status,
             "tool_calls": tool_calls, "calls": calls, "result": res,
             "final_file": final_lean(res.get("result", "") if isinstance(res, dict) else "")}
 
@@ -186,7 +206,7 @@ def main() -> None:
                     return
                 json.dump(rec, open(path, "w"), ensure_ascii=False, indent=1)
                 res = rec["result"] if isinstance(rec["result"], dict) else {}
-                print(f"{t['task']} {c} run{r}: {rec['wall_seconds']}s, turns={res.get('num_turns')}, "
+                print(f"{t['task']} {c} run{r}: {rec['session_seconds']}s (wall {rec['wall_seconds']}s), turns={res.get('num_turns')}, "
                       f"tools={rec['tool_calls']}, final_file={'yes' if rec['final_file'] else 'no'}", flush=True)
 
 
