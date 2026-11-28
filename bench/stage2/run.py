@@ -195,7 +195,7 @@ def main() -> None:
                 res = rec["result"] if isinstance(rec["result"], dict) else {}
                 text = str(res.get("result", "")) + rec["stderr"]
                 if (res.get("is_error") or rec["returncode"] not in (0, -1)) and \
-                        re.search(r"usage limit|rate limit|limit reached|resets at", text, re.I):
+                        re.search(r"usage limit|rate limit|limit reached|resets at|hit your .*limit", text, re.I):
                     # not a result: stop here, rerunning later resumes from this run
                     print(f"usage limit reached at {t['task']} {c} run{r}: {text[-300:]}", flush=True)
                     return
