@@ -79,7 +79,10 @@ private def weakerLowerBound? (ty : Expr) (hyps : Array Expr) : MetaM (Option Ex
 def tryCandidate (name : Name) (hyps : Array Expr) (target : Expr) (abstractProof : Array Expr := #[]) :
     MetaM (Option (Array String × Option String)) := do
   let s ← saveState
-  catchAll (do
+  -- `approxDefEq`: as in the elaborator (`exact`, `apply`), so that a conclusion such as
+  -- `120 ≤ ↑(?f 1998)` unifies with `120 ≤ ↑(f 1998)` (`?f` applied to a non-variable is not
+  -- a higher-order pattern; the first-order approximation assigns `?f := f`)
+  catchAll (approxDefEq do
     let ci ← getConstInfo name
     let us ← ci.levelParams.mapM fun _ => mkFreshLevelMVar
     let (args, binfos, concl) ← forallMetaTelescopeReducing (ci.type.instantiateLevelParams ci.levelParams us)

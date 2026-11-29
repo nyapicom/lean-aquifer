@@ -49,3 +49,20 @@ axiom invented : ∀ n : Nat, n + 0 = n
       | throwError "missing partial candidate"
     unless remaining == #["3 ≤ n"] && proof?.isNone do
       throwError "incorrect partial match conditions: {remaining}"
+
+-- The server searches in a plain `MetaM` (`runMeta`), not in the elaborator. A stored conclusion
+-- that applies a function variable to a non-variable (`?f 7`, as in functional equations) must
+-- still unify with the goal (first-order approximation, as `exact` / `apply` do).
+#guard_msgs in
+#eval show CoreM Unit from do
+  let .ok fixture ← checkFile (← getEnv) "
+theorem storedFun (f : Nat → Nat) (h : ∀ n, f n = n + 0) : f 7 = 7 + 0 := h 7
+" | throwError "fixture elaboration failed"
+  let entries : Array Entry := #[{ name := `storedFun, module := `Fixture, corpus := "test", h0 := none, h1 := none, h2 := none }]
+  let .ok (tree, spec) ← runMeta fixture.env 200000 (buildTree fixture.env entries)
+    | throwError "index failed"
+  let goal := (← ofExceptKernelException (fixture.env.find? `storedFun |>.map (·.type) |>.elim (.error (.other "missing")) .ok))
+  let .ok cs ← runMeta fixture.env 200000 (searchGoal tree spec entries goal 3)
+    | throwError "search failed"
+  unless cs.any (fun c => c.newGoals == 0 && c.proof?.isSome) do
+    throwError "no checked candidate for a function applied to a literal: {cs.size}"
