@@ -98,7 +98,8 @@ def final_lean(text: str) -> str | None:
     return blocks[-1] if blocks else None
 
 
-def run_one(task: dict, condition: str, model: str, max_turns: int, timeout: int) -> dict:
+def run_one(task: dict, condition: str, model: str, max_turns: int, timeout: int,
+            *, config: dict | None = None, allowed_tools: list[str] | None = None) -> dict:
     header = "import Mathlib\n\nopen " + " ".join(task["opens"]) if task.get("opens") else "import Mathlib"
     prompt = PROMPT.format(header=header, statement=task["statement"])
     if task.get("context"):
@@ -109,10 +110,11 @@ def run_one(task: dict, condition: str, model: str, max_turns: int, timeout: int
         if task.get("hidden"):
             exclude = os.path.join(d, ".hidden.txt")
             open(exclude, "w").write("\n".join(task["hidden"]) + "\n")
-        json.dump(mcp_config(condition, exclude, task.get("deny_sources")), open(cfg, "w"))
+        with open(cfg, "w") as config_file:
+            json.dump(config if config is not None else mcp_config(condition, exclude, task.get("deny_sources")), config_file)
         cmd = ["claude", "-p", prompt, "--output-format", "stream-json", "--verbose", "--model", model,
                "--max-turns", str(max_turns), "--tools", "", "--strict-mcp-config", "--mcp-config", cfg,
-               "--allowedTools", *tools(condition), "--no-session-persistence"]
+               "--allowedTools", *(tools(condition) if allowed_tools is None else allowed_tools), "--no-session-persistence"]
         t0 = time.time()
         # Own process group: when the session ends (or times out), every child it left behind
         # (MCP server, Lean) is killed, so that it cannot hold our pipes open.
