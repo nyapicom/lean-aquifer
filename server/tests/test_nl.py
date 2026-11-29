@@ -1,0 +1,62 @@
+import os
+import unittest
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
+from aquifer_mcp import main
+from aquifer_mcp.nl import NLIndex, fts_query, name_words
+
+
+def page(docs, done=True):
+    return {"ok": True, "docs": docs, "next": len(docs), "done": done}
+
+
+DOCS = [
+    {"name": "Imo2017P6.HForm.eval_mul", "type": "(f.mul g).eval x y = f.eval x y * g.eval x y",
+     "module": "Compfiles.Imo2017P6", "status": "proved", "doc": "",
+     "module_doc": "Find all n such that ...",
+     "dep_docs": ["Imo2017P6.HForm: A homogeneous polynomial in two variables with integer coefficients."]},
+    {"name": "Usa1986P3.ge_337", "type": "1 < n → (n + 1) * (2 * n + 1) = 6 * m ^ 2 → 337 ≤ n",
+     "module": "Compfiles.Usa1986P3", "status": "proved", "doc": "", "module_doc": "", "dep_docs": []},
+    {"name": "Erdos1.erdos_1", "type": "∃ C, ...", "module": "FormalConjectures.ErdosProblems.1",
+     "status": "unproven", "doc": "A sum-distinct set of naturals has at least ...", "module_doc": "",
+     "dep_docs": []},
+]
+
+
+class NLTests(unittest.IsolatedAsyncioTestCase):
+    def test_words(self):
+        self.assertEqual(name_words("Imo2017P6.HForm.eval_mul"), "imo 2017 p 6 h form eval mul")
+        self.assertEqual(fts_query("The product of the polynomials"), '"product" OR "polynomials"')
+        self.assertEqual(fts_query("the a of"), "")
+
+    async def test_definition_docstrings_bridge_own_definitions(self):
+        lean = SimpleNamespace(request=AsyncMock(return_value=page(DOCS)))
+        idx = NLIndex()
+        res = await idx.search(lean, "homogeneous polynomials multiplicative evaluation", 3)
+        self.assertEqual(res[0]["name"], "Imo2017P6.HForm.eval_mul")
+        self.assertEqual(res[0]["import"], "Compfiles.Imo2017P6")
+        # a formula in the query is matched through the symbol ranking
+        res = await idx.search(lean, "(n + 1)(2n + 1) = 6 m^2", 3)
+        self.assertEqual(res[0]["name"], "Usa1986P3.ge_337")
+        # unproven statements are found, and can be filtered out
+        res = await idx.search(lean, "sum-distinct set", 3)
+        self.assertEqual(res[0]["status"], "unproven")
+        self.assertEqual(await idx.search(lean, "sum-distinct set of naturals", 3, proved_only=True), [])
+        self.assertEqual(lean.request.await_count, 1)  # built once
+
+    async def test_failed_page_is_an_error_and_retried(self):
+        lean = SimpleNamespace(request=AsyncMock(side_effect=[{"ok": False, "error": "x"}, page(DOCS)]))
+        idx = NLIndex()
+        with self.assertRaises(ValueError):
+            await idx.search(lean, "polynomial", 1)
+        self.assertTrue(await idx.search(lean, "polynomial", 1))
+
+    async def test_tool_query_and_switch(self):
+        lean = SimpleNamespace(request=AsyncMock(return_value=page(DOCS)))
+        with patch.object(main, "lean", lean, create=True), patch.object(main, "nl_index", NLIndex()):
+            r = await main.search(query="homogeneous polynomial")
+            self.assertTrue(r["ok"])
+            self.assertEqual(r["results"][0]["match"], "natural_language")
+            with patch.dict(os.environ, {"AQUIFER_NL_SEARCH": "off"}):
+                self.assertFalse((await main.search(query="homogeneous polynomial"))["ok"])

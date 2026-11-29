@@ -1,0 +1,151 @@
+{
+ "build_seconds": 8.9,
+ "cases": [
+  {
+   "query": "product of two homogeneous polynomials in two variables, evaluation is multiplicative",
+   "expected": [
+    "Imo2017P6.HForm.eval_mul"
+   ],
+   "rank": 1,
+   "top3": [
+    "Imo2017P6.HForm.eval_mul",
+    "SpectralSetProduct.isSpectral_right_of_product_two_dimensional",
+    "Imo2015P2.imo2015_p2"
+   ]
+  },
+  {
+   "query": "functional equation f(x + 1/y) + f(y + 1/z) + f(z + 1/x) = 1 for positive reals with xyz = 1",
+   "expected": [
+    "Usa2018P2.forward"
+   ],
+   "rank": null,
+   "top3": [
+    "Usa2018P2.f_lt_one",
+    "Usa2018P2.g_jensen",
+    "Imo1961P1.imo1961_p1a"
+   ]
+  },
+  {
+   "query": "monic polynomial with nonnegative coefficients, P(a_m) equals the product of the next k terms, the sequence is an arithmetic progression",
+   "expected": [
+    "Imo2023P3.backward_main"
+   ],
+   "rank": 1,
+   "top3": [
+    "Imo2023P3.backward_main",
+    "Imo2023P3.backward_unbounded",
+    "Usa1984P1.eq_X_sq_add_of_monic_of_natDegree_eq_two"
+   ]
+  },
+  {
+   "query": "n divides 2^n + 1 and n has exactly k distinct prime factors",
+   "expected": [
+    "Imo2000P5.exists_dvd_two_pow_add_one"
+   ],
+   "rank": 7,
+   "top3": [
+    "Imo2000P5.increase_prime_factors",
+    "Erdos137.erdos_137.variants.multiple_powerful_factors",
+    "Usa2026P4.nines_sub_correction_not_has_digit_one"
+   ]
+  },
+  {
+   "query": "n * 2^n + 1 is not a perfect square",
+   "expected": [
+    "UK2024R1P4.not_square_ge_five"
+   ],
+   "rank": 1,
+   "top3": [
+    "UK2024R1P4.not_square_ge_five",
+    "OeisA113254.a_odd_is_square",
+    "AlmostPerfectNumbers.exists_almost_perfect_not_power_of_two"
+   ]
+  },
+  {
+   "query": "product of four elements of a set is a fourth power when all prime factors are small",
+   "expected": [
+    "Imo1985P4.generalized",
+    "Imo1985P4.imo1985_p4"
+   ],
+   "rank": null,
+   "top3": [
+    "Imo1989P5.not_prime_power_of_two_factors",
+    "Erdos700.prime_power_divisor_separation",
+    "Erdos700.erdos_700.parts.i"
+   ]
+  },
+  {
+   "query": "sum of squares of binomial coefficients raised to an even power divisible by n + 1",
+   "expected": [
+    "Usa2025P5.dvd_sum_of_even"
+   ],
+   "rank": 1,
+   "top3": [
+    "Usa2025P5.dvd_sum_of_even",
+    "Usa2025P5.even_of_dvd",
+    "Imo1992P6.is_sum_of_pos_squares_by_repeat_shift"
+   ]
+  },
+  {
+   "query": "least possible value of f(1998) where f(n^2 f(m)) = m f(n)^2",
+   "expected": [
+    "Imo1998P6.f_1998_ge",
+    "Imo1998P6.imo1998_p6_lb"
+   ],
+   "rank": 2,
+   "top3": [
+    "Imo1998P6.g_1998",
+    "Imo1998P6.f_1998_ge",
+    "Imo1998P6.f_1998_eq"
+   ]
+  },
+  {
+   "query": "digit sum of 10^n - 1 - m equals 9n minus the digit sum of m",
+   "expected": [
+    "Usa1992P1.lemma4"
+   ],
+   "rank": 2,
+   "top3": [
+    "Usa1992P1.digits_sum",
+    "Usa1992P1.lemma4",
+    "Usa1992P1.digits_sum_mul_pow"
+   ]
+  },
+  {
+   "query": "integer sequence a with sum over j of j * a(j k) equal to zero for every k, nonzero terms",
+   "expected": [
+    "Usa2012P3.exists_good_seq_of_nine_le"
+   ],
+   "rank": 2,
+   "top3": [
+    "Usa2012P3.condition_of_sum_eq_zero",
+    "Usa2012P3.exists_good_seq_of_nine_le",
+    "Usa2012P3.sum_mulSeq_cfun_sub_one"
+   ]
+  },
+  {
+   "query": "a + b, a + c, a + d, b + c all divide a + b + c + d",
+   "expected": [
+    "Imo2011P1.classify"
+   ],
+   "rank": 3,
+   "top3": [
+    "Imo2011P1.pairCount_eq_four",
+    "Imo2011P1.dvds_of_four_le",
+    "Imo2011P1.classify"
+   ]
+  },
+  {
+   "query": "(n + 1)(2n + 1) = 6 m^2 implies n at least 337",
+   "expected": [
+    "Usa1986P3.ge_337"
+   ],
+   "rank": 1,
+   "top3": [
+    "Usa1986P3.ge_337",
+    "Erdos287.erdos_287.variants.gap_at_least_two",
+    "Erdos313.erdos_313.variants.exists_at_least_eight_primary_pseudoperfect"
+   ]
+  }
+ ]
+}

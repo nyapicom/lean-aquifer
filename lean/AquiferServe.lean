@@ -333,9 +333,51 @@ def Server.inspect (s : Server) (req : Json) : IO Json := do
     ("axioms", toJson (axs.map toString)), ("trust", trust), ("uses_forbidden", usesForbidden),
     ("passed", (trust == "L1" || trust == "L2") && !usesForbidden)]
 
+/-- Notation and core classes whose docstrings say nothing about a statement's subject. -/
+def nlSkipConst (n : Name) : Bool :=
+  [`Eq, `Ne, `Not, `And, `Or, `Iff, `True, `False, `Exists, `LE.le, `LT.lt, `GE.ge, `GT.gt,
+    `HAdd.hAdd, `HSub.hSub, `HMul.hMul, `HDiv.hDiv, `HMod.hMod, `HPow.hPow, `Neg.neg, `OfNat.ofNat,
+    `Nat.cast, `Int.cast, `Membership.mem, `Dvd.dvd, `Function.comp, `id].contains n
+
+/-- First paragraph of a docstring, at most `n` characters. -/
+def docHead (d : String) (n : Nat) : String :=
+  let p := (d.splitOn "\n\n").headD d
+  if p.length > n then (p.take n).toString ++ " …" else p
+
+/-- Natural-language documents for the natural-language search (ADR 0014), 128 entries a page:
+the statement's name, type, docstring, its module's docstrings (the problem text in Compfiles,
+the reference in formal-conjectures) and the docstrings of the constants it mentions (corpus
+definitions in full, Mathlib's first paragraph). The module text of a denied source is left out
+(benchmarks, ADR 0011), as is everything hidden from the index. -/
+def Server.nlPage (s : Server) (req : Json) : IO Json := do
+  let start := (req.getObjValAs? Nat "start").toOption.getD 0
+  let stop := min (start + 128) s.index.entries.size
+  let mut docs := #[]
+  for i in [start:stop] do
+    let e := s.index.entries[i]!
+    let some ci := s.env.find? e.name | continue
+    let b ← s.brief i
+    let own := (← findDocString? s.env e.name).getD ""
+    let denied := e.sources.any fun src => s.deniedSources.contains src.id
+    let modDoc := if denied then "" else
+      ((getModuleDoc? s.env e.module).getD #[]).foldl (fun acc d => acc ++ d.doc ++ "\n") ""
+    let mut deps := #[]
+    for c in ci.type.getUsedConstants do
+      if deps.size ≥ 12 || nlSkipConst c || c.isInternal then continue
+      if isInstanceCore s.env c then continue
+      let some d ← findDocString? s.env c | continue
+      deps := deps.push s!"{c}: {docHead d (if s.isLocal c then 400 else 160)}"
+    docs := docs.push <| b |>.setObjVal! "type" (← s.ppType e.name)
+      |>.setObjVal! "doc" own
+      |>.setObjVal! "module_doc" (if modDoc.length > 1500 then (modDoc.take 1500).toString else modDoc)
+      |>.setObjVal! "dep_docs" (toJson deps)
+  return Json.mkObj [("ok", true), ("docs", Json.arr docs), ("next", toJson stop),
+    ("done", stop == s.index.entries.size)]
+
 def Server.handle (s : Server) (line : String) : IO Json := do
   let some req := (Json.parse line).toOption | return err "invalid JSON"
   match (req.getObjValAs? String "op").toOption with
+  | some "nl_page" => s.nlPage req
   | some "lexical_page" =>
     let start := (req.getObjValAs? Nat "start").toOption.getD 0
     let stop := min (start + 128) s.index.entries.size

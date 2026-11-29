@@ -18,6 +18,7 @@ from mcp.server.fastmcp import FastMCP
 
 from .attempts import Attempts
 from .lexical import LexicalIndex
+from .nl import NLIndex
 from .lean import LeanServer
 from .verify import verify_file
 
@@ -40,7 +41,10 @@ stored results in the actual local context, including the import and a `hint` to
 may leave obligations. Add the required import and check the edited file. Avoid treating an
 unproved or unverified statement as a usable result.
 Use `search` for goals or known sources, `resolve` for equivalent statements, and `get`/`expand`
-when you need a proof or its definitions. You do not need to call every tool before each step.
+when you need a proof or its definitions. `search` with `query` takes plain English: describe the
+fact or concept you need (e.g. "product of homogeneous polynomials in two variables", "integer
+solutions of a^2 + b^2 + c^2 = a^2 b^2"). It finds results stated with other definitions than
+yours, which goal search cannot match. You do not need to call every tool before each step.
 Before delivering a complete file, call `verify` with its target theorem name: it compiles the
 file with its own imports and audits that theorem's axioms."""
 
@@ -49,6 +53,7 @@ instruction_mode = os.environ.get("AQUIFER_MCP_INSTRUCTIONS", "on")
 mcp = FastMCP("aquifer", instructions=None if instruction_mode == "off" else
               LEGACY_INSTRUCTIONS if instruction_mode == "legacy" else INSTRUCTIONS)
 lexical = LexicalIndex()
+nl_index = NLIndex()
 lean: LeanServer
 attempts: Attempts
 source_roots: dict[str, str] = {}  # corpus -> directory of its Lean sources
@@ -95,9 +100,17 @@ async def resolve(statement: str, opens: list[str] | None = None) -> dict:
 
 
 @mcp.tool()
-async def search(goal: str | None = None, source: str | None = None,
-                 opens: list[str] | None = None, limit: int = 10, mode: str = "auto") -> dict:
-    """Find stored results that close or reduce a goal, or all statements of a source.
+async def search(goal: str | None = None, source: str | None = None, query: str | None = None,
+                 opens: list[str] | None = None, limit: int = 10, mode: str = "auto",
+                 proved_only: bool = False) -> dict:
+    """Find stored results that close or reduce a goal, match a description, or share a source.
+
+    - `query`: plain English (or keywords) describing the fact, object or problem you need, e.g.
+      "least value of f(1998) for f(n^2 f(m)) = m f(n)^2", "homogeneous polynomial evaluation is
+      multiplicative". Matches names, docstrings, the docstrings of the definitions a statement
+      uses, and problem texts. Use it when your statement uses your own definitions, or when goal
+      search finds nothing. Results are not applied to your goal: read the `type`, then `get` it.
+      `proved_only` keeps proved statements only.
 
     - `goal`: a closed Lean proposition. Leading `∀`/`→` are taken as hypotheses. Returns
       candidates whose conclusion unifies with the goal's conclusion, with `hint` ("exact X" or
@@ -112,6 +125,15 @@ async def search(goal: str | None = None, source: str | None = None,
     Mathlib itself is not indexed; use `exact?` / Loogle for Mathlib lemmas."""
     if source:
         return await lean.request({"op": "source", "source": source})
+    if query:
+        if os.environ.get("AQUIFER_NL_SEARCH") == "off":
+            return {"ok": False, "error": "natural-language search disabled"}
+        if not 1 <= limit <= 100:
+            return {"ok": False, "error": "limit between 1 and 100"}
+        try:
+            return {"ok": True, "results": await nl_index.search(lean, query, limit, proved_only)}
+        except (ValueError, sqlite3.Error) as exc:
+            return {"ok": False, "error": str(exc)}
     if goal:
         if mode not in ("auto", "type", "lexical") or not 1 <= limit <= 100:
             return {"ok": False, "error": "use auto, type or lexical and a limit between 1 and 100"}
@@ -129,7 +151,7 @@ async def search(goal: str | None = None, source: str | None = None,
             except (ValueError, sqlite3.Error) as exc:
                 result["lexical_error"] = str(exc)
         return result
-    return {"ok": False, "error": "give `goal` or `source`"}
+    return {"ok": False, "error": "give `goal`, `query` or `source`"}
 
 
 @mcp.tool()

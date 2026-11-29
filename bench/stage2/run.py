@@ -65,6 +65,7 @@ def mcp_config(condition: str, exclude_file: str | None = None, deny_sources: li
                 # Preserve the original treatment; automatic suggestions need a separate arm.
                 "AQUIFER_CHECK_SUGGESTIONS": "off",
                 "AQUIFER_LEXICAL_SEARCH": "off",
+                "AQUIFER_NL_SEARCH": "off",
                 "AQUIFER_MCP_TOOLS": "check" if condition == "base" else
                 "resolve,search,get,expand,check,attempt_record,attempt_list"},
         "command": "uv",
