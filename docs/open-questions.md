@@ -69,6 +69,10 @@
   既に issue #58（2026-10-24）と修正 PR #59（2026-10-28）がある（いずれも未マージ）。
   PR #59 は `visitedExprs` だけを直していて、`noMDataExprs` の取り違えが残ることを確認し、2026-11-27 に PR #59 へ再現例と 3 行の追加修正をコメントした
   （https://github.com/leanprover/lean4export/pull/59#issuecomment-7211921352）。
+  2026-11-27 に作者が `ad0cfd0` で `noMDataExprs` も `Expr.equal` で区別するよう直し、私たちの例を回帰テストに加えた
+  （https://github.com/leanprover/lean4export/pull/59#issuecomment-7221275399）。
+  2026-11-29 に確認: ビルドとテストが通り、修正を外すとテストが失敗する。v4.36.0 でビルドし直して `Mathlib.Data.Nat.Prime.Basic`（1,343 万行）を書き出すと、
+  私たちのパッチ版と出力が完全に一致した。確認結果の返信を下書きした（投稿はユーザー）。
   マージされたら、`spike/adr0003/lean4export-aquifer.patch` のうちこの部分を外す。
   `--omit-proofs` と `--all-constants` は、上流に提案するか未定。
 - **Q-EXT-2** Lean 本体の書き出し器 `leanexport`（v4.35.0-rc1 から同梱。v4.36.0 で確認）。2026-11-27 調査:
