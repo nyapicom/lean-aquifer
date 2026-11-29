@@ -262,6 +262,8 @@ def main() -> None:
         args += ["--local", os.path.abspath(f)]
     for f in a.exclude:
         args += ["--exclude", os.path.abspath(f)]
+    nl_index.denied = set(a.deny_source)
+    lexical.denied = set(a.deny_source)
     for sid in a.deny_source:
         args += ["--deny-source", sid]
     lean = LeanServer(os.path.abspath(a.project), os.path.abspath(a.serve_bin), args)

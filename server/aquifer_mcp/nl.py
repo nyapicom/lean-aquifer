@@ -48,8 +48,22 @@ def snippet(doc: dict, n: int = 300) -> str:
     return ""
 
 
+def hide_denied(docs: list[dict], denied: set[str]) -> list[dict]:
+    """Benchmarks (ADR 0011): statements of a denied source keep their own text but lose
+    everything that names the problem: the module docstring (problem text), the module part of the
+    name (e.g. "usa 2022 p 1") in the word and symbol rankings, and the source IDs."""
+    out = []
+    for d in docs:
+        if denied and set(d.get("sources") or []) & denied:
+            short = d["name"].split(".", 1)[-1]
+            d = dict(d, module_doc="", sources=[], words=name_words(short), sym_name=short)
+        out.append(d)
+    return out
+
+
 class NLIndex:
-    def __init__(self):
+    def __init__(self, denied_sources: set[str] | None = None):
+        self.denied = set(denied_sources or [])
         self.db = None
         self.lock = asyncio.Lock()
 
@@ -85,7 +99,7 @@ class NLIndex:
         self.db = db
 
     async def build(self, lean) -> None:
-        self.load(await self.fetch(lean))
+        self.load(hide_denied(await self.fetch(lean), self.denied))
 
     async def search(self, lean, query: str, limit: int, proved_only: bool = False,
                      parts: tuple[str, ...] = ("words", "symbols")) -> list[dict]:

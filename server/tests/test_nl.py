@@ -75,3 +75,15 @@ class StripTests(unittest.TestCase):
             self.assertIn("goal", tool.parameters["properties"])
         finally:
             main.mcp._mcp_server.instructions, tool.description, tool.parameters = saved
+
+
+class DeniedSourceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_module_name_of_denied_source_is_not_searchable(self):
+        docs = [{"name": "Usa2022P1.exists_transversal", "type": "True", "module": "Compfiles.Usa2022P1",
+                 "status": "proved", "doc": "", "module_doc": "", "dep_docs": [], "sources": ["usamo:2022:1"]}]
+        lean = SimpleNamespace(request=AsyncMock(return_value=page(docs)))
+        idx = NLIndex({"usamo:2022:1"})
+        self.assertEqual(await idx.search(lean, "Usa2022P1", 3), [])
+        self.assertEqual(await idx.search(lean, "usa 2022 p1", 3), [])
+        self.assertEqual((await idx.search(lean, "transversal", 3))[0]["name"], "Usa2022P1.exists_transversal")
+        self.assertEqual((await NLIndex().search(lean, "Usa2022P1", 3))[0]["name"], "Usa2022P1.exists_transversal")
