@@ -1,0 +1,24 @@
+SumChoosePow4 base run0: 374.1s (wall 376.4s), turns=3, tools={'mcp__aquifer__check': 2}, final_file=yes
+SumChoosePow4 aquifer run0: 59.3s (wall 60.9s), turns=6, tools={'mcp__aquifer__resolve': 1, 'mcp__aquifer__search': 2, 'mcp__aquifer__get': 1, 'mcp__aquifer__check': 1}, final_file=yes
+MonicQuadArith base run0: 354.8s (wall 356.3s), turns=4, tools={'mcp__aquifer__check': 3}, final_file=yes
+MonicQuadArith aquifer run0: 257.6s (wall 260.9s), turns=4, tools={'mcp__aquifer__resolve': 1, 'mcp__aquifer__check': 2}, final_file=yes
+GoodSeqTen base run0: 418.7s (wall 421.8s), turns=6, tools={'mcp__aquifer__check': 5}, final_file=yes
+GoodSeqTen aquifer run0: 145.1s (wall 146.8s), turns=4, tools={'mcp__aquifer__resolve': 1, 'mcp__aquifer__search': 1, 'mcp__aquifer__check': 1}, final_file=yes
+FuncEqValueAtOne base run0: 280.4s (wall 281.9s), turns=4, tools={'mcp__aquifer__check': 3}, final_file=yes
+FuncEqValueAtOne aquifer run0: 412.8s (wall 415.7s), turns=4, tools={'mcp__aquifer__resolve': 1, 'mcp__aquifer__check': 2}, final_file=yes
+DigitComplement base run0: 51.4s (wall 52.8s), turns=2, tools={'mcp__aquifer__check': 1}, final_file=yes
+DigitComplement aquifer run0: 74.2s (wall 75.8s), turns=2, tools={'mcp__aquifer__check': 1}, final_file=yes
+PowerSumDiv25 base run0: 56.1s (wall 57.5s), turns=2, tools={'mcp__aquifer__check': 1}, final_file=yes
+PowerSumDiv25 aquifer run0: 92.9s (wall 94.6s), turns=3, tools={'mcp__aquifer__check': 2}, final_file=yes
+NotSquareSix base run0: 68.5s (wall 69.9s), turns=3, tools={'mcp__aquifer__check': 2}, final_file=yes
+NotSquareSix aquifer run0: 136.5s (wall 138.0s), turns=3, tools={'mcp__aquifer__check': 2}, final_file=yes
+ManyPrimeFactorsDvd base run0: 201.8s (wall 204.9s), turns=3, tools={'mcp__aquifer__check': 2}, final_file=yes
+ManyPrimeFactorsDvd aquifer run0: 229.2s (wall 232.4s), turns=7, tools={'mcp__aquifer__search': 2, 'bash': 1, 'mcp__aquifer__check': 3}, final_file=yes
+FourSumsDivide base run0: 62.4s (wall 63.9s), turns=3, tools={'mcp__aquifer__check': 2}, final_file=yes
+FourSumsDivide aquifer run0: 101.9s (wall 103.6s), turns=3, tools={'mcp__aquifer__check': 2}, final_file=yes
+FuncEq1998Bound base run0: 343.6s (wall 345.2s), turns=7, tools={'mcp__aquifer__check': 6}, final_file=yes
+FuncEq1998Bound aquifer run0: 87.5s (wall 89.0s), turns=5, tools={'mcp__aquifer__search': 1, 'mcp__aquifer__get': 2, 'mcp__aquifer__check': 1}, final_file=yes
+SquareMeanBound base run0: 56.1s (wall 57.7s), turns=2, tools={'mcp__aquifer__check': 1}, final_file=yes
+SquareMeanBound aquifer run0: 78.4s (wall 81.4s), turns=2, tools={'mcp__aquifer__check': 1}, final_file=yes
+FourthPowerSubset base run0: 173.9s (wall 176.3s), turns=8, tools={'mcp__aquifer__check': 7}, final_file=yes
+FourthPowerSubset aquifer run0: 221.2s (wall 224.3s), turns=5, tools={'mcp__aquifer__check': 4}, final_file=yes

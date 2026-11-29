@@ -1,0 +1,153 @@
+{
+ "task": "DigitComplement",
+ "condition": "base",
+ "model": "sonnet",
+ "returncode": 0,
+ "wall_seconds": 52.8,
+ "session_seconds": 51.4,
+ "stderr": "",
+ "mcp_status": {
+  "aquifer": "connected"
+ },
+ "tool_calls": {
+  "mcp__aquifer__check": 1
+ },
+ "calls": [
+  {
+   "id": "toolu_01GRgEERjLqTeSWadVygPuMP",
+   "name": "mcp__aquifer__check",
+   "input": {
+    "file": "import Mathlib\ntheorem task : ∀ n m : ℕ, m < 10 ^ n → (Nat.digits 10 (10 ^ n - 1 - m)).sum + (Nat.digits 10 m).sum = 9 * n := by\n  have key : ∀ x : ℕ, (Nat.digits 10 x).sum = x % 10 + (Nat.digits 10 (x / 10)).sum := by\n    intro x\n    rcases Nat.eq_zero_or_pos x with rfl | h\n    · simp\n    · rw [Nat.digits_def' (by norm_num) h]\n      simp\n  intro n\n  induction n with\n  | zero =>\n    intro m hm\n    have : m = 0 := by simpa using hm\n    subst this\n    simp\n  | succ n ih =>\n    intro m hm\n    have h : 10 ^ (n+1) = 10 * 10 ^ n := by rw [pow_succ]; ring\n    have h1 : (10 ^ (n+1) - 1 - m) % 10 = 9 - m % 10 := by omega\n    have h2 : (10 ^ (n+1) - 1 - m) / 10 = 10 ^ n - 1 - m / 10 := by omega\n    have := ih (m / 10) (by omega)\n    rw [key (10 ^ (n+1) - 1 - m), key m, h1, h2]\n    have : m % 10 < 10 := Nat.mod_lt _ (by norm_num)\n    omega"
+   },
+   "is_error": false,
+   "result_excerpt": "[{\"type\": \"text\", \"text\": \"{\\n  \\\"decls\\\": [\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"task\\\",\\n      \\\"trust\\\": \\\"L1\\\"\\n    }\\n  ],\\n  \\\"messages\\\": [],\\n  \\\"ok\\\": true,\\n  \\\"passed\\\": true\\n}\"}]",
+   "check": {
+    "passed": true,
+    "error": null,
+    "errors": 0,
+    "sorry": false
+   }
+  }
+ ],
+ "result": {
+  "duration_api_ms": 11404,
+  "stop_reason": "end_turn",
+  "session_id": "e7a0451d-754e-431d-aed8-07b3032a2339",
+  "total_cost_usd": 0.0335702,
+  "usage": {
+   "input_tokens": 4,
+   "cache_creation_input_tokens": 3756,
+   "cache_read_input_tokens": 4982,
+   "output_tokens": 1804,
+   "output_tokens_details": {
+    "thinking_tokens": 469
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 3756,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 785,
+     "cache_read_input_tokens": 3802,
+     "cache_creation_input_tokens": 1134,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 1134
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "modelUsage": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 4,
+    "outputTokens": 1804,
+    "cacheReadInputTokens": 4982,
+    "cacheCreationInputTokens": 3756,
+    "webSearchRequests": 0,
+    "costUSD": 0.0335702,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 469,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 3756,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+   "spawned": 0,
+   "requested": {
+    "background": 0,
+    "foreground": 0,
+    "unset": 0
+   },
+   "started_in_background": 0,
+   "max_depth": 0,
+   "spawned_by_subagents": 0,
+   "completed": 0,
+   "failed": 0,
+   "killed": {
+    "parent": 0,
+    "user": 0,
+    "system": 0
+   },
+   "refused": {
+    "depth_limit": 0,
+    "concurrency_limit": 0,
+    "budget": 0
+   },
+   "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 2,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The proof passes the `check` tool with no errors and only the standard axioms.\n\nThe idea is induction on `n`, generalizing `m`:\n\n- **Digit-sum lemma:** for any `x`, the digit sum of `x` equals `x % 10` plus the digit sum of `x / 10`. For `x = 0` both sides are 0. Otherwise it follows from `Nat.digits_def'`.\n- **Base case:** `m < 1` forces `m = 0`, and both digit sums are 0.\n- **Step:** the last digit of `10^(n+1) - 1 - m` is `9 - m % 10`. Dropping that digit leaves `10^n - 1 - m / 10`. The last digits add to 9, and the induction hypothesis applied to `m / 10` gives `9 * n` for the rest. `omega` closes the arithmetic.\n\n```lean\nimport Mathlib\ntheorem task : ∀ n m : ℕ, m < 10 ^ n → (Nat.digits 10 (10 ^ n - 1 - m)).sum + (Nat.digits 10 m).sum = 9 * n := by\n  have key : ∀ x : ℕ, (Nat.digits 10 x).sum = x % 10 + (Nat.digits 10 (x / 10)).sum := by\n    intro x\n    rcases Nat.eq_zero_or_pos x with rfl | h\n    · simp\n    · rw [Nat.digits_def' (by norm_num) h]\n      simp\n  intro n\n  induction n with\n  | zero =>\n    intro m hm\n    have : m = 0 := by simpa using hm\n    subst this\n    simp\n  | succ n ih =>\n    intro m hm\n    have h : 10 ^ (n+1) = 10 * 10 ^ n := by rw [pow_succ]; ring\n    have h1 : (10 ^ (n+1) - 1 - m) % 10 = 9 - m % 10 := by omega\n    have h2 : (10 ^ (n+1) - 1 - m) / 10 = 10 ^ n - 1 - m / 10 := by omega\n    have := ih (m / 10) (by omega)\n    rw [key (10 ^ (n+1) - 1 - m), key m, h1, h2]\n    have : m % 10 < 10 := Nat.mod_lt _ (by norm_num)\n    omega\n```",
+  "ttft_ms": 4217,
+  "type": "result",
+  "duration_ms": 51424,
+  "uuid": "c1b451dc-2900-444f-a651-8e1a2419d4a6",
+  "ttft_stream_ms": 653,
+  "time_to_request_ms": 20,
+  "first_content_frame_ms": 653,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "model_usage_since_last_result": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 4,
+    "outputTokens": 1804,
+    "cacheReadInputTokens": 4982,
+    "cacheCreationInputTokens": 3756,
+    "webSearchRequests": 0,
+    "costUSD": 0.0335702,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 469,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 3756,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+ },
+ "final_file": "import Mathlib\ntheorem task : ∀ n m : ℕ, m < 10 ^ n → (Nat.digits 10 (10 ^ n - 1 - m)).sum + (Nat.digits 10 m).sum = 9 * n := by\n  have key : ∀ x : ℕ, (Nat.digits 10 x).sum = x % 10 + (Nat.digits 10 (x / 10)).sum := by\n    intro x\n    rcases Nat.eq_zero_or_pos x with rfl | h\n    · simp\n    · rw [Nat.digits_def' (by norm_num) h]\n      simp\n  intro n\n  induction n with\n  | zero =>\n    intro m hm\n    have : m = 0 := by simpa using hm\n    subst this\n    simp\n  | succ n ih =>\n    intro m hm\n    have h : 10 ^ (n+1) = 10 * 10 ^ n := by rw [pow_succ]; ring\n    have h1 : (10 ^ (n+1) - 1 - m) % 10 = 9 - m % 10 := by omega\n    have h2 : (10 ^ (n+1) - 1 - m) / 10 = 10 ^ n - 1 - m / 10 := by omega\n    have := ih (m / 10) (by omega)\n    rw [key (10 ^ (n+1) - 1 - m), key m, h1, h2]\n    have : m % 10 < 10 := Nat.mod_lt _ (by norm_num)\n    omega\n"
+}
