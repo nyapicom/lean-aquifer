@@ -1,0 +1,28 @@
+{
+  "scope": "Mathlib/Topology/MetricSpace",
+  "start": "9d581dfff2e41de989072ea63abf3daf69311520",
+  "end": "8e75168d2df9d5894bf63b317dd540ceeb67a6fe",
+  "start_modules": 60,
+  "end_modules": 60,
+  "start_theorems": 2347,
+  "end_theorems": 2349,
+  "new_names": 2,
+  "with_direct_prior_theorem": 0,
+  "with_same_module_prior": 0,
+  "rows": [
+    {
+      "name": "Dilation.instIsMulApplyEqComp",
+      "module": "Mathlib.Topology.MetricSpace.Dilation",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Dilation.instIsOneApplyEqSelf",
+      "module": "Mathlib.Topology.MetricSpace.Dilation",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    }
+  ]
+}

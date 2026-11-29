@@ -1,0 +1,2857 @@
+{
+  "scope": "Mathlib/Topology",
+  "start": "9d581dfff2e41de989072ea63abf3daf69311520",
+  "end": "8e75168d2df9d5894bf63b317dd540ceeb67a6fe",
+  "start_modules": 706,
+  "end_modules": 706,
+  "start_theorems": 25884,
+  "end_theorems": 26141,
+  "new_names": 294,
+  "with_direct_prior_theorem": 155,
+  "with_same_module_prior": 63,
+  "rows": [
+    {
+      "name": "AddCircle.injOn_coe_Ico",
+      "module": "Mathlib.Topology.Instances.AddCircle.Defs",
+      "prior_theorems": [
+        "AddCircle.coe_eq_zero_iff",
+        "AddCircle.coe_sub"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "AddCircle.coe_eq_zero_iff",
+        "AddCircle.coe_sub"
+      ]
+    },
+    {
+      "name": "AddCircle.instInfiniteOfFactLtOfNatOfDenselyOrdered",
+      "module": "Mathlib.Topology.Instances.AddCircle.Defs",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "BoundedContinuousFunction.eNorm_eq_iSup_eNorm",
+      "module": "Mathlib.Topology.ContinuousMap.Bounded.Normed",
+      "prior_theorems": [
+        "BoundedContinuousFunction.edist_eq_iSup"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "BoundedContinuousFunction.nnDist_le_two_nnNorm",
+      "module": "Mathlib.Topology.ContinuousMap.Bounded.Normed",
+      "prior_theorems": [
+        "BoundedContinuousFunction.dist_le_two_norm"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "BoundedContinuousFunction.dist_le_two_norm"
+      ]
+    },
+    {
+      "name": "BoundedContinuousFunction.nnNorm_add_eq_max",
+      "module": "Mathlib.Topology.ContinuousMap.Bounded.Normed",
+      "prior_theorems": [
+        "BoundedContinuousFunction.norm_add_eq_max",
+        "IsSemitopologicalRing.toIsSemitopologicalSemiring",
+        "IsSemitopologicalSemiring.toContinuousAdd",
+        "IsTopologicalRing.toIsSemitopologicalRing",
+        "IsTopologicalRing.toIsTopologicalSemiring",
+        "IsTopologicalSemiring.toContinuousMul",
+        "instBoundedAddOfLipschitzAdd",
+        "instBoundedMul"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "BoundedContinuousFunction.norm_add_eq_max"
+      ]
+    },
+    {
+      "name": "BoundedContinuousFunction.nnNorm_coeFn_eq",
+      "module": "Mathlib.Topology.ContinuousMap.Bounded.Normed",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "BoundedContinuousFunction.nnNorm_coe_le_nnNorm",
+      "module": "Mathlib.Topology.ContinuousMap.Bounded.Normed",
+      "prior_theorems": [
+        "BoundedContinuousFunction.norm_coe_le_norm"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "BoundedContinuousFunction.norm_coe_le_norm"
+      ]
+    },
+    {
+      "name": "BoundedContinuousFunction.nnNorm_const_eq",
+      "module": "Mathlib.Topology.ContinuousMap.Bounded.Normed",
+      "prior_theorems": [
+        "BoundedContinuousFunction.norm_const_eq"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "BoundedContinuousFunction.norm_const_eq"
+      ]
+    },
+    {
+      "name": "BoundedContinuousFunction.nnNorm_const_le",
+      "module": "Mathlib.Topology.ContinuousMap.Bounded.Normed",
+      "prior_theorems": [
+        "BoundedContinuousFunction.norm_const_le"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "BoundedContinuousFunction.norm_const_le"
+      ]
+    },
+    {
+      "name": "BoundedContinuousFunction.nnNorm_def",
+      "module": "Mathlib.Topology.ContinuousMap.Bounded.Normed",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "BoundedContinuousFunction.nnNorm_eq_iSup_nnNorm",
+      "module": "Mathlib.Topology.ContinuousMap.Bounded.Normed",
+      "prior_theorems": [
+        "BoundedContinuousFunction.norm_eq_iSup_norm"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "BoundedContinuousFunction.norm_eq_iSup_norm"
+      ]
+    },
+    {
+      "name": "BoundedContinuousFunction.nnNorm_le",
+      "module": "Mathlib.Topology.ContinuousMap.Bounded.Normed",
+      "prior_theorems": [
+        "BoundedContinuousFunction.norm_le"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "BoundedContinuousFunction.norm_le"
+      ]
+    },
+    {
+      "name": "BoundedContinuousFunction.nnNorm_sub_eq_max",
+      "module": "Mathlib.Topology.ContinuousMap.Bounded.Normed",
+      "prior_theorems": [
+        "BoundedContinuousFunction.norm_sub_eq_max",
+        "IsTopologicalAddGroup.to_continuousSub",
+        "IsTopologicalRing.toIsTopologicalSemiring",
+        "IsTopologicalSemiring.toContinuousMul",
+        "instBoundedMul",
+        "instBoundedSub"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "BoundedContinuousFunction.norm_sub_eq_max"
+      ]
+    },
+    {
+      "name": "BoundedContinuousFunction.nnNorm_sum_eq_sup",
+      "module": "Mathlib.Topology.ContinuousMap.Bounded.Normed",
+      "prior_theorems": [
+        "IsSemitopologicalRing.toIsSemitopologicalSemiring",
+        "IsSemitopologicalSemiring.toContinuousAdd",
+        "IsTopologicalRing.toIsSemitopologicalRing",
+        "IsTopologicalRing.toIsTopologicalSemiring",
+        "IsTopologicalSemiring.toContinuousMul",
+        "instBoundedAddOfLipschitzAdd",
+        "instBoundedMul"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "CategoryTheory.opHomOfLE.congr_simp",
+      "module": "Mathlib.Topology.Sheaves.KSheaf",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "CompleteSpace.of_comp_eq_id",
+      "module": "Mathlib.Topology.UniformSpace.Cauchy",
+      "prior_theorems": [
+        "Cauchy.map",
+        "CompleteSpace.complete",
+        "Continuous.tendsto"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "Cauchy.map",
+        "CompleteSpace.complete"
+      ]
+    },
+    {
+      "name": "Continuous.isConst_of_preconnectedSpace",
+      "module": "Mathlib.Topology.Connected.TotallyDisconnected",
+      "prior_theorems": [
+        "Continuous.continuousOn",
+        "IsPreconnected.constant",
+        "PreconnectedSpace.isPreconnected_univ"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "IsPreconnected.constant"
+      ]
+    },
+    {
+      "name": "ContinuousLinearMap.instIsNPowApplyEqIterateId",
+      "module": "Mathlib.Topology.Algebra.Module.ContinuousLinearMap.Basic",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "ContinuousMap.continuous_prodMk",
+      "module": "Mathlib.Topology.CompactOpen",
+      "prior_theorems": [
+        "instLocallyCompactPairOfWeaklyLocallyCompactSpaceOfR1Space",
+        "instR1SpaceProd",
+        "instWeaklyLocallyCompactSpaceOfCompactSpace",
+        "isCompact_iff_compactSpace"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "ContinuousMap.continuous_prodMk'",
+      "module": "Mathlib.Topology.CompactOpen",
+      "prior_theorems": [
+        "WeaklyLocallyCompactSpace.locallyCompactSpace",
+        "instLocallyCompactPairOfLocallyCompactSpace",
+        "instR1SpaceSubtype",
+        "instWeaklyLocallyCompactSpaceOfCompactSpace",
+        "isCompact_iff_compactSpace"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "ContinuousMap.continuous_prodMk_of_locallyCompactPair",
+      "module": "Mathlib.Topology.CompactOpen",
+      "prior_theorems": [
+        "ContinuousMap.continuous",
+        "ContinuousMap.eventually_mapsTo",
+        "ContinuousMap.tendsto_nhds_compactOpen",
+        "Filter.Eventually.prod_nhds",
+        "IsCompact.induction_on",
+        "IsOpen.mem_nhds",
+        "continuous_iff_continuousAt",
+        "isOpen_prod_iff",
+        "prod_mem_nhds"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "ContinuousMap.eventually_mapsTo",
+        "ContinuousMap.tendsto_nhds_compactOpen"
+      ]
+    },
+    {
+      "name": "ContinuousMap.eNorm_eq_iSup_eNorm",
+      "module": "Mathlib.Topology.ContinuousMap.Compact",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "ContinuousMap.nnNorm_add_eq_max",
+      "module": "Mathlib.Topology.ContinuousMap.Compact",
+      "prior_theorems": [
+        "ContinuousMap.norm_add_eq_max",
+        "IsSemitopologicalRing.toIsSemitopologicalSemiring",
+        "IsSemitopologicalSemiring.toContinuousAdd",
+        "IsTopologicalRing.toIsSemitopologicalRing",
+        "IsTopologicalRing.toIsTopologicalSemiring",
+        "IsTopologicalSemiring.toContinuousMul"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "ContinuousMap.norm_add_eq_max"
+      ]
+    },
+    {
+      "name": "ContinuousMap.nnNorm_eq_iSup_nnNorm",
+      "module": "Mathlib.Topology.ContinuousMap.Compact",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "ContinuousMap.nnNorm_lt_iff",
+      "module": "Mathlib.Topology.ContinuousMap.Compact",
+      "prior_theorems": [
+        "ContinuousMap.norm_lt_iff"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "ContinuousMap.norm_lt_iff"
+      ]
+    },
+    {
+      "name": "ContinuousMap.nnNorm_lt_iff_of_nonempty",
+      "module": "Mathlib.Topology.ContinuousMap.Compact",
+      "prior_theorems": [
+        "ContinuousMap.norm_lt_iff_of_nonempty"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "ContinuousMap.norm_lt_iff_of_nonempty"
+      ]
+    },
+    {
+      "name": "ContinuousMap.nnNorm_smul_const",
+      "module": "Mathlib.Topology.ContinuousMap.Compact",
+      "prior_theorems": [
+        "IsBoundedSMul.continuousSMul"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "ContinuousMap.nnNorm_sub_eq_max",
+      "module": "Mathlib.Topology.ContinuousMap.Compact",
+      "prior_theorems": [
+        "ContinuousMap.norm_sub_eq_max",
+        "IsTopologicalAddGroup.to_continuousSub",
+        "IsTopologicalRing.toIsTopologicalSemiring",
+        "IsTopologicalSemiring.toContinuousMul"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "ContinuousMap.norm_sub_eq_max"
+      ]
+    },
+    {
+      "name": "ContinuousMap.nnNorm_sum_eq_sup",
+      "module": "Mathlib.Topology.ContinuousMap.Compact",
+      "prior_theorems": [
+        "IsSemitopologicalRing.toIsSemitopologicalSemiring",
+        "IsSemitopologicalSemiring.toContinuousAdd",
+        "IsTopologicalRing.toIsSemitopologicalRing",
+        "IsTopologicalRing.toIsTopologicalSemiring",
+        "IsTopologicalSemiring.toContinuousMul"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "ContinuousMap.prodEquiv_apply",
+      "module": "Mathlib.Topology.ContinuousMap.Basic",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "ContinuousMap.prodEquiv_symm_apply",
+      "module": "Mathlib.Topology.ContinuousMap.Basic",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "ContinuousMap.prodHomeomorph'_apply",
+      "module": "Mathlib.Topology.CompactOpen",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "ContinuousMap.prodHomeomorph'_symm_apply",
+      "module": "Mathlib.Topology.CompactOpen",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "ContinuousMap.prodHomeomorph_apply",
+      "module": "Mathlib.Topology.CompactOpen",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "ContinuousMap.prodHomeomorph_symm_apply",
+      "module": "Mathlib.Topology.CompactOpen",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "ContinuousMapZero.instIsAddApply",
+      "module": "Mathlib.Topology.ContinuousMap.ContinuousMapZero",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "ContinuousMapZero.instIsMulApply",
+      "module": "Mathlib.Topology.ContinuousMap.ContinuousMapZero",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "ContinuousMapZero.instIsNegApply",
+      "module": "Mathlib.Topology.ContinuousMap.ContinuousMapZero",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "ContinuousMapZero.instIsSMulApply",
+      "module": "Mathlib.Topology.ContinuousMap.ContinuousMapZero",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "ContinuousMapZero.instIsSubApply",
+      "module": "Mathlib.Topology.ContinuousMap.ContinuousMapZero",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "ContinuousMapZero.instIsZeroApply",
+      "module": "Mathlib.Topology.ContinuousMap.ContinuousMapZero",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "ContinuousOn.isLeftContinuousOn",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousWithinAt.mono"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "ContinuousOn.isRightContinuousOn",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousWithinAt.mono"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Dense.infinite",
+      "module": "Mathlib.Topology.Separation.Basic",
+      "prior_theorems": [
+        "Set.Finite.isClosed"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "Set.Finite.isClosed"
+      ]
+    },
+    {
+      "name": "Dilation.instIsMulApplyEqComp",
+      "module": "Mathlib.Topology.MetricSpace.Dilation",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Dilation.instIsOneApplyEqSelf",
+      "module": "Mathlib.Topology.MetricSpace.Dilation",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Filter.Tendsto.ne_const",
+      "module": "Mathlib.Topology.Separation.Basic",
+      "prior_theorems": [
+        "Filter.Tendsto.eventually_ne"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "Filter.Tendsto.eventually_ne"
+      ]
+    },
+    {
+      "name": "Filter.Tendsto.ne_one",
+      "module": "Mathlib.Topology.Separation.Basic",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Filter.Tendsto.ne_zero",
+      "module": "Mathlib.Topology.Separation.Basic",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Filter.tendsto_atBot_iff_of_tendsto_div_nhds_one",
+      "module": "Mathlib.Topology.Algebra.Order.Field",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Filter.tendsto_atTop_iff_of_tendsto_div_nhds_one",
+      "module": "Mathlib.Topology.Algebra.Order.Field",
+      "prior_theorems": [
+        "Filter.Tendsto.atTop_mul_pos",
+        "Filter.Tendsto.eventually_ne",
+        "Filter.Tendsto.inv₀",
+        "IsStrictOrderedRing.toContinuousInv₀",
+        "IsStrictOrderedRing.topologicalRing",
+        "IsTopologicalRing.toIsTopologicalSemiring",
+        "IsTopologicalSemiring.toContinuousMul",
+        "OrderClosedTopology.to_t2Space",
+        "OrderTopology.to_orderClosedTopology",
+        "T2Space.t1Space"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "Filter.Tendsto.atTop_mul_pos",
+        "IsStrictOrderedRing.toContinuousInv₀",
+        "IsStrictOrderedRing.topologicalRing"
+      ]
+    },
+    {
+      "name": "Filter.tendsto_nhds_iff_of_tendsto_div_nhds_one",
+      "module": "Mathlib.Topology.Algebra.Order.Field",
+      "prior_theorems": [
+        "Filter.Tendsto.eventually_ne",
+        "Filter.Tendsto.inv₀",
+        "Filter.Tendsto.mul",
+        "IsStrictOrderedRing.toContinuousInv₀",
+        "IsStrictOrderedRing.topologicalRing",
+        "IsTopologicalRing.toIsTopologicalSemiring",
+        "IsTopologicalSemiring.toContinuousMul",
+        "OrderClosedTopology.to_t2Space",
+        "OrderTopology.to_orderClosedTopology",
+        "T2Space.t1Space"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "IsStrictOrderedRing.toContinuousInv₀",
+        "IsStrictOrderedRing.topologicalRing"
+      ]
+    },
+    {
+      "name": "FiniteDimensional.completeSpace",
+      "module": "Mathlib.Topology.Algebra.Module.FiniteDimension",
+      "prior_theorems": [
+        "IsTopologicalDivisionRing.toIsTopologicalRing",
+        "IsUniformAddGroup.isTopologicalAddGroup",
+        "isModuleTopologyOfFiniteDimensional"
+      ],
+      "type_hash_seen_at_start": true,
+      "same_module_prior": [
+        "isModuleTopologyOfFiniteDimensional"
+      ]
+    },
+    {
+      "name": "HasProd.mem",
+      "module": "Mathlib.Topology.Algebra.InfiniteSum.Basic",
+      "prior_theorems": [
+        "IsClosed.mem_of_tendsto",
+        "SummationFilter.instNeBotFinsetFilterOfNeBot"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "HasSum.isSelfAdjoint",
+      "module": "Mathlib.Topology.Algebra.InfiniteSum.Constructions",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "HasSum.matrix_trace",
+      "module": "Mathlib.Topology.Instances.Matrix",
+      "prior_theorems": [
+        "Continuous.matrix_trace",
+        "HasSum.map",
+        "continuous_id"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "Continuous.matrix_trace"
+      ]
+    },
+    {
+      "name": "HasSum.mem",
+      "module": "Mathlib.Topology.Algebra.InfiniteSum.Basic",
+      "prior_theorems": [
+        "IsClosed.mem_of_tendsto",
+        "SummationFilter.instNeBotFinsetFilterOfNeBot"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Homeomorph.ofAdd_apply",
+      "module": "Mathlib.Topology.Constructions",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Homeomorph.ofAdd_symm_apply",
+      "module": "Mathlib.Topology.Constructions",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Homeomorph.quotientBot_apply",
+      "module": "Mathlib.Topology.Homeomorph.Quotient",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Homeomorph.quotientBot_symm_apply",
+      "module": "Mathlib.Topology.Homeomorph.Quotient",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Homeomorph.quotientTrivial_apply",
+      "module": "Mathlib.Topology.Homeomorph.Quotient",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Homeomorph.quotientTrivial_symm_apply",
+      "module": "Mathlib.Topology.Homeomorph.Quotient",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Homeomorph.toEquiv_quotientBot",
+      "module": "Mathlib.Topology.Homeomorph.Quotient",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Homeomorph.toEquiv_quotientTrivial",
+      "module": "Mathlib.Topology.Homeomorph.Quotient",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsClosed.dense_iff",
+      "module": "Mathlib.Topology.Closure",
+      "prior_theorems": [
+        "IsClosed.closure_eq",
+        "dense_iff_closure_eq"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "IsClosed.closure_eq",
+        "dense_iff_closure_eq"
+      ]
+    },
+    {
+      "name": "IsCompactSystem.infClosure",
+      "module": "Mathlib.Topology.Compactness.CompactSystem",
+      "prior_theorems": [
+        "IsCompactSystem.countableInfClosure",
+        "IsCompactSystem.mono"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "IsCompactSystem.countableInfClosure",
+        "IsCompactSystem.mono"
+      ]
+    },
+    {
+      "name": "IsCompactSystem.sigma",
+      "module": "Mathlib.Topology.Compactness.CompactSystem",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsCompactSystem.sum",
+      "module": "Mathlib.Topology.Compactness.CompactSystem",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuous.isLeftContinuousOn",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousWithinAt.mono"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuous.separableSpace_range",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.add",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "continuous_add"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.congr",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousWithinAt.congr"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.const",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "Continuous.continuousOn",
+        "continuous_const"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.const_smul",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousConstSMul.continuous_const_smul"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.const_vadd",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousConstVAdd.continuous_const_vadd"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.continuousWithinAt",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.continuous_comp",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "Continuous.continuousAt",
+        "ContinuousAt.comp_continuousWithinAt"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.continuous_comp₂",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "Continuous.tendsto",
+        "Filter.Tendsto.prodMk_nhds"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.continuous_fun_comp",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.div",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousWithinAt.div"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.div'",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousDiv.continuous_div'"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.domRestrict",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.eq_1",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.fun_add",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.fun_const_smul",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.fun_const_vadd",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.fun_div",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.fun_div'",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.fun_inv",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.fun_inv₀",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.fun_mul",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.fun_neg",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.fun_sub",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.id",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "Continuous.continuousOn",
+        "continuous_id"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.inv",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousInv.continuous_inv"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.inv₀",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousWithinAt.inv₀"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.mono",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousWithinAt.mono"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.mul",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "continuous_mul"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.neg",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousNeg.continuous_neg"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.separableSpace_image",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousWithinAt.mem_closure_image",
+        "ContinuousWithinAt.mono",
+        "Subtype.dense_iff",
+        "closure_mono"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsLeftContinuousOn.sub",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousSub.continuous_sub"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsOpen.isLeftContinuousOn_iff",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "IsOpen.mem_nhds",
+        "continuousWithinAt_inter"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsOpen.isRightContinuousOn_iff",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "IsOpen.mem_nhds",
+        "continuousWithinAt_inter"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuous.isRightContinuousOn",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousWithinAt.mono"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuous.separableSpace_range",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.add",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "continuous_add"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.congr",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousWithinAt.congr"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.const",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "Continuous.continuousOn",
+        "continuous_const"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.const_smul",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousConstSMul.continuous_const_smul"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.const_vadd",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousConstVAdd.continuous_const_vadd"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.continuousWithinAt",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.continuous_comp",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "Continuous.continuousAt",
+        "ContinuousAt.comp_continuousWithinAt"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.continuous_comp₂",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "Continuous.tendsto",
+        "Filter.Tendsto.prodMk_nhds"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.continuous_fun_comp",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.div",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousWithinAt.div"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.div'",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousDiv.continuous_div'"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.domRestrict",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.eq_1",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.fun_add",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.fun_const_smul",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.fun_const_vadd",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.fun_div",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.fun_div'",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.fun_inv",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.fun_inv₀",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.fun_mul",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.fun_neg",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.fun_sub",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.id",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "Continuous.continuousOn",
+        "continuous_id"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.inv",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousInv.continuous_inv"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.inv₀",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousWithinAt.inv₀"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.mono",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousWithinAt.mono"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.mul",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "continuous_mul"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.neg",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousNeg.continuous_neg"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.separableSpace_image",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousWithinAt.mem_closure_image",
+        "ContinuousWithinAt.mono",
+        "Subtype.dense_iff",
+        "closure_mono"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsRightContinuousOn.sub",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "ContinuousSub.continuous_sub"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "IsSelfAdjoint.tsum",
+      "module": "Mathlib.Topology.Algebra.InfiniteSum.Constructions",
+      "prior_theorems": [
+        "tsum_mem"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Matrix.IsHermitian.of_hasSum",
+      "module": "Mathlib.Topology.Instances.Matrix",
+      "prior_theorems": [
+        "instContinuousStarMatrix",
+        "instT2SpaceMatrix"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "instContinuousStarMatrix",
+        "instT2SpaceMatrix"
+      ]
+    },
+    {
+      "name": "Matrix.IsHermitian.tsum",
+      "module": "Mathlib.Topology.Instances.Matrix",
+      "prior_theorems": [
+        "instContinuousStarMatrix",
+        "instT2SpaceMatrix"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "instContinuousStarMatrix",
+        "instT2SpaceMatrix"
+      ]
+    },
+    {
+      "name": "Matrix.isClosed_setOfPred_isHermitian",
+      "module": "Mathlib.Topology.Instances.Matrix",
+      "prior_theorems": [
+        "instContinuousStarMatrix",
+        "instT2SpaceMatrix"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "instContinuousStarMatrix",
+        "instT2SpaceMatrix"
+      ]
+    },
+    {
+      "name": "Matrix.trace_tsum",
+      "module": "Mathlib.Topology.Instances.Matrix",
+      "prior_theorems": [
+        "HasSum.tsum_eq",
+        "Summable.hasSum"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Module.Finite.completeSpace_of_isModuleTopology",
+      "module": "Mathlib.Topology.Algebra.Module.FiniteDimension",
+      "prior_theorems": [
+        "IsModuleTopology.continuous_of_linearMap",
+        "IsModuleTopology.instPi",
+        "IsModuleTopology.toContinuousSMul",
+        "IsSemitopologicalRing.toIsSemitopologicalSemiring",
+        "IsSemitopologicalSemiring.toContinuousAdd",
+        "IsTopologicalAddGroup.toContinuousAdd",
+        "IsTopologicalRing.toIsSemitopologicalRing",
+        "IsTopologicalRing.toIsTopologicalSemiring",
+        "IsTopologicalSemiring.toIsModuleTopology",
+        "IsUniformAddGroup.isTopologicalAddGroup",
+        "Pi.complete",
+        "Pi.continuousAdd'",
+        "Pi.instIsUniformAddGroup",
+        "instContinuousSMulForall",
+        "uniformContinuous_addMonoidHom_of_continuous"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "OnePoint.neg_smul",
+      "module": "Mathlib.Topology.Compactification.OnePoint.ProjectiveLine",
+      "prior_theorems": [
+        "OnePoint.smul_infty_eq_ite",
+        "OnePoint.smul_some_eq_ite"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "OnePoint.smul_infty_eq_ite",
+        "OnePoint.smul_some_eq_ite"
+      ]
+    },
+    {
+      "name": "Polynomial.abs_div_tendsto_atBot_atTop_of_degree_gt",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.abs_div_tendsto_atTop_atTop_of_degree_gt",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.abs_tendsto_atBot",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.abs_tendsto_atBot_iff",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.abs_tendsto_atTop",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.abs_tendsto_atTop_iff",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.div_tendsTo_atBot_div_nhds_one",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.div_tendsTo_atTop_div_nhds_one",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [
+        "Filter.Tendsto.div",
+        "IsStrictOrderedRing.toIsTopologicalDivisionRing",
+        "IsTopologicalDivisionRing.toContinuousInv₀",
+        "IsTopologicalDivisionRing.toIsTopologicalRing",
+        "IsTopologicalRing.toIsTopologicalSemiring",
+        "IsTopologicalSemiring.toContinuousMul"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.div_tendsto_atBot_iff_degree_gt",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.div_tendsto_atBot_leadingCoeff_div_of_degree_eq",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.div_tendsto_atBot_of_degree_gt",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.div_tendsto_atBot_of_degree_gt'",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.div_tendsto_atBot_zero_iff_degree_lt",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.div_tendsto_atBot_zero_of_degree_lt",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.div_tendsto_atTop_iff_degree_gt",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.div_tendsto_atTop_leadingCoeff_div_iff_degree_eq",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [
+        "tendsto_const_mul_zpow_atTop_nhds_iff"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.div_tendsto_atTop_leadingCoeff_div_of_degree_eq",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [
+        "OrderClosedTopology.to_t2Space",
+        "OrderTopology.to_orderClosedTopology",
+        "T2Space.t1Space"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.div_tendsto_atTop_of_degree_gt",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.div_tendsto_atTop_of_degree_gt'",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.div_tendsto_atTop_zero_iff_degree_lt",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [
+        "OrderClosedTopology.to_t2Space",
+        "OrderTopology.to_orderClosedTopology",
+        "T2Space.t1Space",
+        "tendsto_const_mul_zpow_atTop_nhds_iff"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.div_tendsto_atTop_zero_of_degree_lt",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.isBoundedUnder_abs_atBot_iff",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.isBoundedUnder_abs_atTop_iff",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.tendsTo_atBot_div_nhds_one",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.tendsTo_atTop_div_nhds_leadingCoeff",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [
+        "Filter.Tendsto.add",
+        "Filter.Tendsto.const_mul",
+        "IsSemitopologicalRing.toIsSemitopologicalSemiring",
+        "IsSemitopologicalSemiring.toContinuousAdd",
+        "IsSemitopologicalSemiring.toSeparatelyContinuousMul",
+        "IsStrictOrderedRing.toIsTopologicalDivisionRing",
+        "IsTopologicalDivisionRing.toIsTopologicalRing",
+        "IsTopologicalRing.toIsSemitopologicalRing",
+        "OrderClosedTopology.to_t2Space",
+        "OrderTopology.to_orderClosedTopology",
+        "T2Space.t1Space",
+        "tendsto_pow_neg_atTop"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.tendsTo_atTop_div_nhds_one",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [
+        "Filter.Tendsto.mul_const",
+        "IsSemitopologicalRing.toIsSemitopologicalSemiring",
+        "IsSemitopologicalSemiring.toSeparatelyContinuousMul",
+        "IsStrictOrderedRing.toIsTopologicalDivisionRing",
+        "IsTopologicalDivisionRing.toIsTopologicalRing",
+        "IsTopologicalRing.toIsSemitopologicalRing"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.tendsto_atBot_iff_leadingCoeff_nonpos",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.tendsto_atBot_of_leadingCoeff_nonpos",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.tendsto_atTop_iff_leadingCoeff_nonneg",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.tendsto_atTop_of_leadingCoeff_nonneg",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Polynomial.tendsto_nhds_iff",
+      "module": "Mathlib.Topology.Algebra.Order.Polynomial",
+      "prior_theorems": [
+        "OrderClosedTopology.to_t2Space",
+        "OrderTopology.to_orderClosedTopology",
+        "T2Space.t1Space",
+        "tendsto_const_mul_pow_nhds_iff"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "PosSemidef.of_hasSum",
+      "module": "Mathlib.Topology.Instances.Matrix",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "PosSemidef.tsum",
+      "module": "Mathlib.Topology.Instances.Matrix",
+      "prior_theorems": [
+        "tsum_mem"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "PredOrder.isOpen_Ici",
+      "module": "Mathlib.Topology.Order.SuccPred",
+      "prior_theorems": [
+        "isOpen_Ioi",
+        "isOpen_univ"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "PredOrder.isOpen_Ico",
+      "module": "Mathlib.Topology.Order.SuccPred",
+      "prior_theorems": [
+        "IsOpen.inter",
+        "OrderTopology.to_orderClosedTopology",
+        "instClosedIciTopology",
+        "instClosedIicTopology",
+        "isOpen_Iio"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "PredOrder.isOpen_singleton_of_isMax",
+      "module": "Mathlib.Topology.Order.SuccPred",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "PredOrder.isOpen_singleton_of_not_isPredLimit",
+      "module": "Mathlib.Topology.Order.SuccPred",
+      "prior_theorems": [
+        "PredOrder.isOpen_singleton_iff"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "PredOrder.isOpen_singleton_iff"
+      ]
+    },
+    {
+      "name": "PredOrder.isOpen_singleton_top",
+      "module": "Mathlib.Topology.Order.SuccPred",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "SetRel.ball_mem_nhds",
+      "module": "Mathlib.Topology.UniformSpace.Defs",
+      "prior_theorems": [
+        "UniformSpace.mem_nhds_iff"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "UniformSpace.mem_nhds_iff"
+      ]
+    },
+    {
+      "name": "SetRel.ball_mem_nhdsWithin",
+      "module": "Mathlib.Topology.UniformSpace.Defs",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "SetRel.inv_ball_mem_nhdsWithin",
+      "module": "Mathlib.Topology.UniformSpace.Defs",
+      "prior_theorems": [
+        "nhdsWithin_eq_comap_uniformity_of_mem"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "nhdsWithin_eq_comap_uniformity_of_mem"
+      ]
+    },
+    {
+      "name": "Setoid.quotientTrivialEquiv.congr_simp",
+      "module": "Mathlib.Topology.Homeomorph.Quotient",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Submodule.isClosed_of_finiteDimensional",
+      "module": "Mathlib.Topology.Algebra.Module.FiniteDimension",
+      "prior_theorems": [
+        "IsTopologicalDivisionRing.toIsTopologicalRing",
+        "SMulMemClass.continuousSMul",
+        "Submodule.isTopologicalAddGroup",
+        "T1Space.t0Space",
+        "T2Space.t1Space",
+        "instT2SpaceSubtype",
+        "isModuleTopologyOfFiniteDimensional"
+      ],
+      "type_hash_seen_at_start": true,
+      "same_module_prior": [
+        "isModuleTopologyOfFiniteDimensional"
+      ]
+    },
+    {
+      "name": "Submodule.isClosed_of_finite_of_isModuleTopology",
+      "module": "Mathlib.Topology.Algebra.Module.FiniteDimension",
+      "prior_theorems": [
+        "IsComplete.isClosed",
+        "isUniformAddGroup_of_addCommGroup"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "Submodule.isComplete_of_finiteDimensional",
+      "module": "Mathlib.Topology.Algebra.Module.FiniteDimension",
+      "prior_theorems": [
+        "IsTopologicalDivisionRing.toIsTopologicalRing",
+        "IsUniformAddGroup.isTopologicalAddGroup",
+        "SMulMemClass.continuousSMul",
+        "Submodule.isTopologicalAddGroup",
+        "instT2SpaceSubtype",
+        "isModuleTopologyOfFiniteDimensional"
+      ],
+      "type_hash_seen_at_start": true,
+      "same_module_prior": [
+        "isModuleTopologyOfFiniteDimensional"
+      ]
+    },
+    {
+      "name": "Submodule.isComplete_of_finite_of_isModuleTopology",
+      "module": "Mathlib.Topology.Algebra.Module.FiniteDimension",
+      "prior_theorems": [
+        "AddSubgroup.isUniformAddGroup",
+        "completeSpace_coe_iff_isComplete"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "SuccOrder.isOpen_Iic",
+      "module": "Mathlib.Topology.Order.SuccPred",
+      "prior_theorems": [
+        "isOpen_Iio",
+        "isOpen_univ"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "SuccOrder.isOpen_Ioc",
+      "module": "Mathlib.Topology.Order.SuccPred",
+      "prior_theorems": [
+        "IsOpen.inter",
+        "OrderTopology.to_orderClosedTopology",
+        "instClosedIciTopology",
+        "instClosedIicTopology",
+        "isOpen_Ioi"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "SuccOrder.isOpen_singleton_bot",
+      "module": "Mathlib.Topology.Order.SuccPred",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "SuccOrder.isOpen_singleton_of_isMin",
+      "module": "Mathlib.Topology.Order.SuccPred",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "SuccOrder.isOpen_singleton_of_not_isSuccLimit",
+      "module": "Mathlib.Topology.Order.SuccPred",
+      "prior_theorems": [
+        "SuccOrder.isOpen_singleton_iff"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "SuccOrder.isOpen_singleton_iff"
+      ]
+    },
+    {
+      "name": "Summable.matrix_trace",
+      "module": "Mathlib.Topology.Instances.Matrix",
+      "prior_theorems": [
+        "HasSum.summable",
+        "Summable.hasSum"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopCat.KPresheaf.IsKSheaf.isPullback",
+      "module": "Mathlib.Topology.Sheaves.KSheaf",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopCat.KPresheaf.IsKSheaf.nonempty_isColimit_coconeOfCompacts",
+      "module": "Mathlib.Topology.Sheaves.KSheaf",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopCat.KPresheaf.IsKSheaf.nonempty_isTerminal",
+      "module": "Mathlib.Topology.Sheaves.KSheaf",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopCat.KPresheaf.coconeOfClosureOfOpens_pt",
+      "module": "Mathlib.Topology.Sheaves.KSheaf",
+      "prior_theorems": [
+        "TopologicalSpace.Compacts.openRcNhdsToCompactNhds_mono"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopCat.KPresheaf.coconeOfClosureOfOpens_ι_app",
+      "module": "Mathlib.Topology.Sheaves.KSheaf",
+      "prior_theorems": [
+        "TopologicalSpace.Compacts.openRcNhdsToCompactNhds_mono"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopCat.KPresheaf.coconeOfCompacts_pt",
+      "module": "Mathlib.Topology.Sheaves.KSheaf",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopCat.KPresheaf.coconeOfCompacts_ι_app",
+      "module": "Mathlib.Topology.Sheaves.KSheaf",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopCat.KPresheaf.descOfOpenClosure.congr_simp",
+      "module": "Mathlib.Topology.Sheaves.KSheaf",
+      "prior_theorems": [
+        "TopologicalSpace.Compacts.openRcNhdsToCompactNhds_mono"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopCat.KPresheaf.hom_ext_of_isColimit_coconeOfCompacts",
+      "module": "Mathlib.Topology.Sheaves.KSheaf",
+      "prior_theorems": [
+        "TopologicalSpace.Compacts.instInitialElemOpensOpenRcNhdsCompactNhdsFunctorOfT2Space",
+        "TopologicalSpace.Compacts.openRcNhdsToCompactNhds_mono"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopCat.KPresheaf.hom_ext_of_isColimit_coconeOfCompacts_iff",
+      "module": "Mathlib.Topology.Sheaves.KSheaf",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopCat.KPresheaf.isKSheaf.congr_simp",
+      "module": "Mathlib.Topology.Sheaves.KSheaf",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopCat.KPresheaf.map_comp_descOfOpenClosure",
+      "module": "Mathlib.Topology.Sheaves.KSheaf",
+      "prior_theorems": [
+        "TopologicalSpace.Compacts.instInitialElemOpensOpenRcNhdsCompactNhdsFunctorOfT2Space",
+        "TopologicalSpace.Compacts.openRcNhdsToCompactNhds_mono"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopCat.KPresheaf.map_comp_descOfOpenClosure_assoc",
+      "module": "Mathlib.Topology.Sheaves.KSheaf",
+      "prior_theorems": [
+        "TopologicalSpace.Compacts.openRcNhdsToCompactNhds_mono",
+        "subset_closure"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopCat.KSheaf.hom_ext_of_compacts",
+      "module": "Mathlib.Topology.Sheaves.KSheaf",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopCat.KSheaf.hom_ext_of_compacts_iff",
+      "module": "Mathlib.Topology.Sheaves.KSheaf",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopCat.instIsClosedUnderIsomorphismsKPresheafIsKSheaf",
+      "module": "Mathlib.Topology.Sheaves.KSheaf",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopPair.IsExcisive.closure_range_fst_compl",
+      "module": "Mathlib.Topology.Category.TopPair",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopPair.IsExcisive.isEmbedding_fst",
+      "module": "Mathlib.Topology.Category.TopPair",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopPair.IsExcisive.range_fst_map",
+      "module": "Mathlib.Topology.Category.TopPair",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopPair.proj₁_map",
+      "module": "Mathlib.Topology.Category.TopPair",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopPair.proj₁_obj",
+      "module": "Mathlib.Topology.Category.TopPair",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopPair.proj₂_map",
+      "module": "Mathlib.Topology.Category.TopPair",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopPair.proj₂_obj",
+      "module": "Mathlib.Topology.Category.TopPair",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopologicalSpace.Compacts.closedIciTopology_iff",
+      "module": "Mathlib.Topology.Sets.VietorisTopology",
+      "prior_theorems": [
+        "IsClosed.preimage",
+        "TopologicalSpace.NonemptyCompacts.continuous_toCompacts",
+        "isClosed_Ici"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "TopologicalSpace.NonemptyCompacts.continuous_toCompacts"
+      ]
+    },
+    {
+      "name": "TopologicalSpace.Compacts.instClosedIciTopologyOfT1Space",
+      "module": "Mathlib.Topology.Sets.VietorisTopology",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopologicalSpace.Compacts.instOrderClosedTopologyOfT2Space",
+      "module": "Mathlib.Topology.Sets.VietorisTopology",
+      "prior_theorems": [
+        "Continuous.fst",
+        "Continuous.snd",
+        "Continuous.sup",
+        "TopologicalSpace.Compacts.instContinuousSup",
+        "TopologicalSpace.Compacts.instT2Space",
+        "continuous_id'",
+        "isClosed_eq"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "TopologicalSpace.Compacts.instContinuousSup",
+        "TopologicalSpace.Compacts.instT2Space"
+      ]
+    },
+    {
+      "name": "TopologicalSpace.Compacts.isClosed_setOfPred_mem",
+      "module": "Mathlib.Topology.Sets.VietorisTopology",
+      "prior_theorems": [
+        "Continuous.comp'",
+        "Continuous.fst",
+        "Continuous.snd",
+        "TopologicalSpace.Compacts.continuous_singleton",
+        "continuous_id'",
+        "isClosed_le"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "TopologicalSpace.Compacts.continuous_singleton"
+      ]
+    },
+    {
+      "name": "TopologicalSpace.Compacts.isClosed_supersets",
+      "module": "Mathlib.Topology.Sets.VietorisTopology",
+      "prior_theorems": [
+        "IsClosed.preimage",
+        "TopologicalSpace.Compacts.continuous_coe"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "TopologicalSpace.Compacts.continuous_coe"
+      ]
+    },
+    {
+      "name": "TopologicalSpace.Compacts.orderClosedTopology_iff",
+      "module": "Mathlib.Topology.Sets.VietorisTopology",
+      "prior_theorems": [
+        "OrderClosedTopology.to_t2Space",
+        "TopologicalSpace.Compacts.t2Space_iff"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "TopologicalSpace.Compacts.t2Space_iff"
+      ]
+    },
+    {
+      "name": "TopologicalSpace.NonemptyCompacts.closedIciTopology_iff",
+      "module": "Mathlib.Topology.Sets.VietorisTopology",
+      "prior_theorems": [
+        "IsClosed.isOpen_compl",
+        "TopologicalSpace.NonemptyCompacts.isOpen_biUnion_coe_of_isOpen",
+        "isClosed_Ici",
+        "isOpen_compl_iff"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "TopologicalSpace.NonemptyCompacts.isOpen_biUnion_coe_of_isOpen"
+      ]
+    },
+    {
+      "name": "TopologicalSpace.NonemptyCompacts.instClosedIciTopologyOfT1Space",
+      "module": "Mathlib.Topology.Sets.VietorisTopology",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopologicalSpace.NonemptyCompacts.instOrderClosedTopologyOfT2Space",
+      "module": "Mathlib.Topology.Sets.VietorisTopology",
+      "prior_theorems": [
+        "Continuous.prodMap",
+        "IsClosed.preimage",
+        "TopologicalSpace.NonemptyCompacts.continuous_toCompacts",
+        "isClosed_le_prod"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "TopologicalSpace.NonemptyCompacts.continuous_toCompacts"
+      ]
+    },
+    {
+      "name": "TopologicalSpace.NonemptyCompacts.isClosed_setOfPred_mem",
+      "module": "Mathlib.Topology.Sets.VietorisTopology",
+      "prior_theorems": [
+        "Continuous.comp'",
+        "Continuous.fst",
+        "Continuous.snd",
+        "TopologicalSpace.NonemptyCompacts.continuous_singleton",
+        "continuous_id'",
+        "isClosed_le"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "TopologicalSpace.NonemptyCompacts.continuous_singleton"
+      ]
+    },
+    {
+      "name": "TopologicalSpace.NonemptyCompacts.isClosed_supersets",
+      "module": "Mathlib.Topology.Sets.VietorisTopology",
+      "prior_theorems": [
+        "IsClosed.preimage",
+        "TopologicalSpace.NonemptyCompacts.continuous_coe"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "TopologicalSpace.NonemptyCompacts.continuous_coe"
+      ]
+    },
+    {
+      "name": "TopologicalSpace.NonemptyCompacts.orderClosedTopology_iff",
+      "module": "Mathlib.Topology.Sets.VietorisTopology",
+      "prior_theorems": [
+        "OrderClosedTopology.to_t2Space",
+        "TopologicalSpace.NonemptyCompacts.t2Space_iff"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "TopologicalSpace.NonemptyCompacts.t2Space_iff"
+      ]
+    },
+    {
+      "name": "TopologicalSpace.instSecondCountableTopologyAdditive",
+      "module": "Mathlib.Topology.Bases",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopologicalSpace.instSecondCountableTopologyMultiplicative",
+      "module": "Mathlib.Topology.Bases",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopologicalSpace.instSeparableSpaceAdditive",
+      "module": "Mathlib.Topology.Bases",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopologicalSpace.instSeparableSpaceMultiplicative",
+      "module": "Mathlib.Topology.Bases",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "TopologicalSpace.noetherianSpace_tfae",
+      "module": "Mathlib.Topology.NoetherianSpace",
+      "prior_theorems": [
+        "TopologicalSpace.NoetherianSpace.isCompact",
+        "TopologicalSpace.Opens.compl_bijective",
+        "TopologicalSpace.noetherianSpace_iff_opens"
+      ],
+      "type_hash_seen_at_start": true,
+      "same_module_prior": [
+        "TopologicalSpace.NoetherianSpace.isCompact",
+        "TopologicalSpace.noetherianSpace_iff_opens"
+      ]
+    },
+    {
+      "name": "TopologicalSpace.vietoris.isClosed_supersets",
+      "module": "Mathlib.Topology.Sets.VietorisTopology",
+      "prior_theorems": [
+        "TopologicalSpace.vietoris.isClosed_inter_nonempty_of_isClosed",
+        "isClosed_biInter",
+        "isClosed_singleton"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "TopologicalSpace.vietoris.isClosed_inter_nonempty_of_isClosed"
+      ]
+    },
+    {
+      "name": "UniformEquiv.comp_uniformContinuousOn_iff",
+      "module": "Mathlib.Topology.UniformSpace.Equiv",
+      "prior_theorems": [
+        "IsUniformInducing.uniformContinuousOn_iff",
+        "UniformEquiv.isUniformInducing"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "UniformEquiv.isUniformInducing"
+      ]
+    },
+    {
+      "name": "UniformEquiv.comp_uniformContinuous_iff",
+      "module": "Mathlib.Topology.UniformSpace.Equiv",
+      "prior_theorems": [
+        "IsUniformInducing.uniformContinuous_iff",
+        "UniformEquiv.isUniformInducing"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "UniformEquiv.isUniformInducing"
+      ]
+    },
+    {
+      "name": "UniformEquiv.comp_uniformContinuous_iff'",
+      "module": "Mathlib.Topology.UniformSpace.Equiv",
+      "prior_theorems": [
+        "UniformContinuous.comp",
+        "UniformEquiv.self_comp_symm",
+        "UniformEquiv.uniformContinuous",
+        "UniformEquiv.uniformContinuous_symm"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "UniformEquiv.self_comp_symm",
+        "UniformEquiv.uniformContinuous",
+        "UniformEquiv.uniformContinuous_symm"
+      ]
+    },
+    {
+      "name": "Valued.integer.exists_nnNorm_lt_one",
+      "module": "Mathlib.Topology.Algebra.Valued.LocallyCompact",
+      "prior_theorems": [
+        "Valued.integer.exists_norm_coe_lt_one"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "Valued.integer.exists_norm_coe_lt_one"
+      ]
+    },
+    {
+      "name": "continuousOn_closure_inter_setOf",
+      "module": "Mathlib.Topology.Separation.Regular",
+      "prior_theorems": [
+        "ContinuousWithinAt.mem_closure_image",
+        "ContinuousWithinAt.mono",
+        "IsClosed.closure_subset",
+        "IsOpen.inter_closure",
+        "IsOpen.mem_nhds",
+        "closed_nhds_basis",
+        "closure_mono",
+        "inter_mem_nhdsWithin",
+        "mem_nhdsWithin"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "closed_nhds_basis"
+      ]
+    },
+    {
+      "name": "continuousWithinAt_inter_iff_continuousWithinAt_domRestrict",
+      "module": "Mathlib.Topology.ContinuousOn",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "exists_countable_subset_mem_closure_inter_Ici",
+      "module": "Mathlib.Topology.Order.LeftRightNhds",
+      "prior_theorems": [
+        "Dense.exists_mem_open",
+        "IsOpen.inter",
+        "IsOpen.mem_nhds",
+        "IsOpen.preimage",
+        "OrderTopology.to_orderClosedTopology",
+        "TopologicalSpace.SecondCountableTopology.to_separableSpace",
+        "TopologicalSpace.Subtype.secondCountableTopology",
+        "TopologicalSpace.exists_countable_dense",
+        "continuous_subtype_val",
+        "countable_setOfPred_isolated_right_within",
+        "instClosedIicTopology",
+        "isOpen_Ioi",
+        "mem_closure_iff",
+        "mem_nhdsWithin_of_mem_nhds",
+        "self_mem_nhdsWithin"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "countable_setOfPred_isolated_right_within"
+      ]
+    },
+    {
+      "name": "exists_countable_subset_mem_closure_inter_Iic",
+      "module": "Mathlib.Topology.Order.LeftRightNhds",
+      "prior_theorems": [
+        "Dense.exists_mem_open",
+        "IsOpen.inter",
+        "IsOpen.mem_nhds",
+        "IsOpen.preimage",
+        "OrderTopology.to_orderClosedTopology",
+        "TopologicalSpace.SecondCountableTopology.to_separableSpace",
+        "TopologicalSpace.Subtype.secondCountableTopology",
+        "TopologicalSpace.exists_countable_dense",
+        "continuous_subtype_val",
+        "countable_setOfPred_isolated_left_within",
+        "instClosedIciTopology",
+        "isOpen_Iio",
+        "mem_closure_iff",
+        "mem_nhdsWithin_of_mem_nhds",
+        "self_mem_nhdsWithin"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "countable_setOfPred_isolated_left_within"
+      ]
+    },
+    {
+      "name": "exists_mem_nhdsWithin_isCompact_mapsTo",
+      "module": "Mathlib.Topology.Compactness.LocallyCompact",
+      "prior_theorems": [
+        "Continuous.comp",
+        "IsCompact.image",
+        "LocallyCompactPair.exists_mem_nhds_isCompact_mapsTo",
+        "continuous_subtype_val",
+        "mem_nhds_subtype_iff_nhdsWithin"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "isClosed_iteratedDerivedSet",
+      "module": "Mathlib.Topology.CantorBendixson",
+      "prior_theorems": [
+        "IsClosed.relDerivedSet_eq",
+        "isClosed_iInter"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "isClosed_perfectKernel",
+      "module": "Mathlib.Topology.CantorBendixson",
+      "prior_theorems": [
+        "isClosed_iInter"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "isClosed_setOfPred_isSelfAdjoint",
+      "module": "Mathlib.Topology.Algebra.InfiniteSum.Constructions",
+      "prior_theorems": [
+        "ContinuousStar.continuous_star",
+        "continuous_id",
+        "isClosed_eq"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "isClosed_setOfPred_posSemidef",
+      "module": "Mathlib.Topology.Instances.Matrix",
+      "prior_theorems": [
+        "Continuous.comp'",
+        "Continuous.const_mul",
+        "IsClosed.inter",
+        "IsSemitopologicalRing.toIsSemitopologicalSemiring",
+        "IsSemitopologicalSemiring.toContinuousAdd",
+        "IsSemitopologicalSemiring.toSeparatelyContinuousMul",
+        "IsTopologicalRing.toIsSemitopologicalRing",
+        "OrderClosedTopology.to_t2Space",
+        "continuous_apply",
+        "continuous_const",
+        "continuous_finsetSum",
+        "continuous_mul_const",
+        "isClosed_iInter",
+        "isClosed_le"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "isLeftContinuousOn_congr",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "isLeftContinuousOn_empty",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "isLeftContinuousOn_iff_continuousWithinAt_inter_Iic",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "continuousWithinAt_inter_Iio_iff_Iic"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "isLeftContinuousOn_iff_isLeftContinuous_domRestrict",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "IsLeftContinuous.eq_1"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "IsLeftContinuous.eq_1"
+      ]
+    },
+    {
+      "name": "isLeftContinuousOn_singleton",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "continuousOn_singleton"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "isLeftContinuousOn_univ",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "isLeftContinuous_iff_continuousWithinAt_Iic",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "continuousWithinAt_Iio_iff_Iic"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "isRightContinuousOn_congr",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "isRightContinuousOn_empty",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "isRightContinuousOn_iff_continuousWithinAt_inter_Ici",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "continuousWithinAt_inter_Ioi_iff_Ici"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "isRightContinuousOn_iff_isRightContinuous_domRestrict",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "IsRightContinuous.eq_1"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "IsRightContinuous.eq_1"
+      ]
+    },
+    {
+      "name": "isRightContinuousOn_singleton",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "continuousOn_singleton"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "isRightContinuousOn_univ",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "isRightContinuous_iff_continuousWithinAt_Ici",
+      "module": "Mathlib.Topology.Order.Cadlag",
+      "prior_theorems": [
+        "continuousWithinAt_Ioi_iff_Ici"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "iteratedDerivedSet.eq_1",
+      "module": "Mathlib.Topology.CantorBendixson",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "iteratedDerivedSet_antitone",
+      "module": "Mathlib.Topology.CantorBendixson",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "iteratedDerivedSet_constant_iff_preperfect",
+      "module": "Mathlib.Topology.CantorBendixson",
+      "prior_theorems": [
+        "preperfect_iff_eq_relDerivedSet",
+        "relDerivedSet_subset"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "iteratedDerivedSet_limit",
+      "module": "Mathlib.Topology.CantorBendixson",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "iteratedDerivedSet_mem_fixedPoints",
+      "module": "Mathlib.Topology.CantorBendixson",
+      "prior_theorems": [
+        "relDerivedSet_subset"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "iteratedDerivedSet_mono",
+      "module": "Mathlib.Topology.CantorBendixson",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "iteratedDerivedSet_succ",
+      "module": "Mathlib.Topology.CantorBendixson",
+      "prior_theorems": [
+        "relDerivedSet_subset"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "iteratedDerivedSet_zero",
+      "module": "Mathlib.Topology.CantorBendixson",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "mem_fixedPoints_of_iteratedDerivedSet_succ_eq",
+      "module": "Mathlib.Topology.CantorBendixson",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "mem_nhdsSetWithin_iff_forall",
+      "module": "Mathlib.Topology.NhdsWithin",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "nhdsWithin_eq_comap_uniformity_of_mem'",
+      "module": "Mathlib.Topology.UniformSpace.Defs",
+      "prior_theorems": [
+        "nhds_eq_comap_uniformity'"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "nhds_eq_comap_uniformity'"
+      ]
+    },
+    {
+      "name": "perfectKernel.eq_1",
+      "module": "Mathlib.Topology.CantorBendixson",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "perfectKernel_empty",
+      "module": "Mathlib.Topology.CantorBendixson",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "perfectKernel_eq_iteratedDerivedSet_of_mem_fixedPoints",
+      "module": "Mathlib.Topology.CantorBendixson",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "perfectKernel_idem",
+      "module": "Mathlib.Topology.CantorBendixson",
+      "prior_theorems": [
+        "Perfect.subset_perfectKernel"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "Perfect.subset_perfectKernel"
+      ]
+    },
+    {
+      "name": "perfectKernel_mono",
+      "module": "Mathlib.Topology.CantorBendixson",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "perfectKernel_subset",
+      "module": "Mathlib.Topology.CantorBendixson",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "perfectKernel_subset_iteratedDerivedSet",
+      "module": "Mathlib.Topology.CantorBendixson",
+      "prior_theorems": [],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "perfect_perfectKernel",
+      "module": "Mathlib.Topology.CantorBendixson",
+      "prior_theorems": [
+        "IsClosed.relDerivedSet_eq",
+        "perfect_iff_eq_derivedSet"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": []
+    },
+    {
+      "name": "regularSpace_tfae",
+      "module": "Mathlib.Topology.Separation.Regular",
+      "prior_theorems": [
+        "Filter.HasBasis.lift'_closure",
+        "Filter.le_lift'_closure",
+        "IsClosed.closure_eq",
+        "IsClosed.isOpen_compl",
+        "IsOpen.interior_eq",
+        "interior_compl",
+        "isClosed_closure",
+        "mem_closure_iff_nhds_ne_bot",
+        "mem_interior_iff_mem_nhds",
+        "nhds_basis_opens",
+        "principal_le_nhdsSet",
+        "regularSpace_iff",
+        "subset_closure",
+        "subset_interior_iff_mem_nhdsSet"
+      ],
+      "type_hash_seen_at_start": true,
+      "same_module_prior": [
+        "regularSpace_iff"
+      ]
+    },
+    {
+      "name": "specializes_tfae",
+      "module": "Mathlib.Topology.Inseparable",
+      "prior_theorems": [
+        "IsClosed.closure_subset_iff",
+        "IsClosed.isOpen_compl",
+        "IsOpen.mem_nhds",
+        "isClosed_closure",
+        "mem_closure_iff",
+        "mem_closure_iff_clusterPt",
+        "nhds_basis_opens",
+        "pure_le_nhds",
+        "subset_closure"
+      ],
+      "type_hash_seen_at_start": true,
+      "same_module_prior": []
+    },
+    {
+      "name": "t1Space_tfae",
+      "module": "Mathlib.Topology.Separation.Basic",
+      "prior_theorems": [
+        "Inseparable.eq",
+        "Inseparable.specializes",
+        "IsClosed.isOpen_compl",
+        "IsClosed.preimage",
+        "Set.Finite.isClosed",
+        "Specializes.antisymm",
+        "Specializes.symm",
+        "T1Space.t1",
+        "instT1SpaceCofiniteTopology",
+        "isOpen_empty",
+        "nhds_basis_opens",
+        "specializes_of_eq"
+      ],
+      "type_hash_seen_at_start": true,
+      "same_module_prior": [
+        "Inseparable.eq",
+        "Set.Finite.isClosed",
+        "Specializes.symm",
+        "T1Space.t1",
+        "instT1SpaceCofiniteTopology"
+      ]
+    },
+    {
+      "name": "tendstoLocallyUniformlyOn_tfae",
+      "module": "Mathlib.Topology.UniformSpace.LocallyUniformConvergence",
+      "prior_theorems": [
+        "IsOpen.mem_nhds",
+        "TendstoLocallyUniformlyOn.mono",
+        "compact_basis_nhds",
+        "nhdsWithin_le_nhds",
+        "tendstoLocallyUniformlyOn_iff_tendstoUniformlyOn_of_compact"
+      ],
+      "type_hash_seen_at_start": true,
+      "same_module_prior": [
+        "TendstoLocallyUniformlyOn.mono",
+        "tendstoLocallyUniformlyOn_iff_tendstoUniformlyOn_of_compact"
+      ]
+    },
+    {
+      "name": "tendsto_const_mul_zpow_atTop_atTop_iff",
+      "module": "Mathlib.Topology.Algebra.Order.Field",
+      "prior_theorems": [
+        "OrderTopology.to_orderClosedTopology",
+        "disjoint_nhds_atTop",
+        "instClosedIciTopology",
+        "tendsto_const_mul_zpow_atTop_zero"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "tendsto_const_mul_zpow_atTop_zero"
+      ]
+    },
+    {
+      "name": "tendsto_nhdsWithin_inter_iff_subtype",
+      "module": "Mathlib.Topology.NhdsWithin",
+      "prior_theorems": [
+        "nhdsWithin_eq_map_subtype_coe",
+        "nhdsWithin_inter'"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "nhdsWithin_eq_map_subtype_coe",
+        "nhdsWithin_inter'"
+      ]
+    },
+    {
+      "name": "tfae_mem_nhdsGE",
+      "module": "Mathlib.Topology.Order.LeftRightNhds",
+      "prior_theorems": [
+        "OrderTopology.to_orderClosedTopology",
+        "instClosedIciTopology",
+        "nhdsGE_basis_of_exists_gt",
+        "nhdsWithin_Icc_eq_nhdsGE",
+        "nhdsWithin_Ico_eq_nhdsGE"
+      ],
+      "type_hash_seen_at_start": true,
+      "same_module_prior": []
+    },
+    {
+      "name": "tfae_mem_nhdsGT",
+      "module": "Mathlib.Topology.Order.LeftRightNhds",
+      "prior_theorems": [
+        "Ioo_mem_nhdsGT",
+        "OrderTopology.to_orderClosedTopology",
+        "exists_Ico_subset_of_mem_nhds'",
+        "instClosedIciTopology",
+        "mem_nhdsWithin_iff_exists_mem_nhds_inter",
+        "nhdsWithin_Ioc_eq_nhdsGT",
+        "nhdsWithin_Ioo_eq_nhdsGT"
+      ],
+      "type_hash_seen_at_start": true,
+      "same_module_prior": []
+    },
+    {
+      "name": "tfae_mem_nhdsLE",
+      "module": "Mathlib.Topology.Order.LeftRightNhds",
+      "prior_theorems": [
+        "OrderTopology.to_orderClosedTopology",
+        "instClosedIicTopology",
+        "nhdsLE_basis_of_exists_lt",
+        "nhdsWithin_Icc_eq_nhdsLE",
+        "nhdsWithin_Ioc_eq_nhdsLE"
+      ],
+      "type_hash_seen_at_start": true,
+      "same_module_prior": []
+    },
+    {
+      "name": "tfae_mem_nhdsLT",
+      "module": "Mathlib.Topology.Order.LeftRightNhds",
+      "prior_theorems": [
+        "Ioo_mem_nhdsLT",
+        "OrderTopology.to_orderClosedTopology",
+        "exists_Ioc_subset_of_mem_nhds'",
+        "instClosedIicTopology",
+        "mem_nhdsWithin_iff_exists_mem_nhds_inter",
+        "nhdsWithin_Ico_eq_nhdsLT",
+        "nhdsWithin_Ioo_eq_nhdsLT"
+      ],
+      "type_hash_seen_at_start": true,
+      "same_module_prior": []
+    },
+    {
+      "name": "uniformContinuous_prodMk",
+      "module": "Mathlib.Topology.UniformSpace.Basic",
+      "prior_theorems": [
+        "UniformContinuous.comp",
+        "UniformContinuous.prodMk",
+        "uniformContinuous_fst",
+        "uniformContinuous_snd"
+      ],
+      "type_hash_seen_at_start": false,
+      "same_module_prior": [
+        "UniformContinuous.prodMk",
+        "uniformContinuous_fst",
+        "uniformContinuous_snd"
+      ]
+    }
+  ]
+}
