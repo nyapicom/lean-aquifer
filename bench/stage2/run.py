@@ -44,6 +44,10 @@ End your answer with the complete Lean file in one ```lean code block. If you co
 proof, end with your best attempt in the same form."""
 
 
+# Conditions of ADR 0014 evaluation 2 (natural-language search on or off, everything else current)
+CURRENT = ("current", "current_nl")
+
+
 def mcp_config(condition: str, exclude_file: str | None = None, deny_sources: list[str] | None = None) -> dict:
     corpus = os.path.join(WORK, "serve")
     if condition == "base":
@@ -59,9 +63,13 @@ def mcp_config(condition: str, exclude_file: str | None = None, deny_sources: li
             corpora += ["--exclude", exclude_file]
         for sid in deny_sources or []:  # T1: the task's own source cannot be looked up
             corpora += ["--deny-source", sid]
+    if condition in CURRENT:  # evaluation 2 of ADR 0014: the current tools, with or without `query`
+        env = {"AQUIFER_MCP_INSTRUCTIONS": "on", "AQUIFER_CHECK_SUGGESTIONS": "on",
+               "AQUIFER_LEXICAL_SEARCH": "on", "AQUIFER_NL_SEARCH": "on" if condition == "current_nl" else "off",
+               "AQUIFER_MCP_TOOLS": "resolve,search,get,expand,check,verify"}
     return {"mcpServers": {"aquifer": {
         # the condition without Aquifer gets only `check` and not the usage instructions (ADR 0011)
-        "env": {"AQUIFER_MCP_INSTRUCTIONS": "off" if condition == "base" else "legacy",
+        "env": env if condition in CURRENT else {"AQUIFER_MCP_INSTRUCTIONS": "off" if condition == "base" else "legacy",
                 # Preserve the original treatment; automatic suggestions need a separate arm.
                 "AQUIFER_CHECK_SUGGESTIONS": "off",
                 "AQUIFER_LEXICAL_SEARCH": "off",
@@ -77,6 +85,8 @@ def mcp_config(condition: str, exclude_file: str | None = None, deny_sources: li
 def tools(condition: str) -> list[str]:
     if condition == "base":
         return ["mcp__aquifer__check"]
+    if condition in CURRENT:
+        return ["mcp__aquifer__" + t for t in ("check", "resolve", "search", "get", "expand", "verify")]
     return ["mcp__aquifer__check", "mcp__aquifer__resolve", "mcp__aquifer__search",
             "mcp__aquifer__get", "mcp__aquifer__expand"]
 

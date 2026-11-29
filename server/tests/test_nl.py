@@ -60,3 +60,18 @@ class NLTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(r["results"][0]["match"], "natural_language")
             with patch.dict(os.environ, {"AQUIFER_NL_SEARCH": "off"}):
                 self.assertFalse((await main.search(query="homogeneous polynomial"))["ok"])
+
+
+class StripTests(unittest.TestCase):
+    def test_no_trace_of_query_when_disabled(self):
+        import copy
+        tool = main.mcp._tool_manager._tools["search"]
+        saved = (main.mcp._mcp_server.instructions, tool.description, copy.deepcopy(tool.parameters))
+        try:
+            main.strip_nl()
+            self.assertNotIn("query", main.mcp._mcp_server.instructions)
+            self.assertNotIn("`query`", tool.description)
+            self.assertNotIn("query", tool.parameters["properties"])
+            self.assertIn("goal", tool.parameters["properties"])
+        finally:
+            main.mcp._mcp_server.instructions, tool.description, tool.parameters = saved

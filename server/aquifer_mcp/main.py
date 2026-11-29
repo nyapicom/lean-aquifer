@@ -219,9 +219,23 @@ async def attempt_list(stmt_id: str, limit: int = 20) -> dict:
     return {"ok": True, "attempts": attempts.list(stmt_id, limit)}
 
 
+def strip_nl() -> None:
+    """Without the natural-language search, its description must not appear either (ADR 0014)."""
+    if mcp._mcp_server.instructions:
+        mcp._mcp_server.instructions = re.sub(r" `search` with `query`.*?cannot match\.", "",
+                                              mcp._mcp_server.instructions, flags=re.S)
+    tool = mcp._tool_manager._tools.get("search")
+    if tool:
+        tool.description = re.sub(r"\n- `query`:.*?\n(?=\n?- `goal`)", "\n", tool.description, flags=re.S)
+        tool.description = tool.description.replace(", match a description,", ",")
+        for p in ("query", "proved_only"):  # nor in the input schema
+            tool.parameters.get("properties", {}).pop(p, None)
+
+
 def main() -> None:
     global lean, attempts
-    # Benchmarks (ADR 0011): the condition without Aquifer exposes `check` only.
+    if os.environ.get("AQUIFER_NL_SEARCH") == "off":
+        strip_nl()
     keep = os.environ.get("AQUIFER_MCP_TOOLS")
     if keep:
         for t in [t.name for t in mcp._tool_manager.list_tools()]:
