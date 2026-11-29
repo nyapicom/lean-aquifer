@@ -53,36 +53,42 @@ class NLIndex:
         self.db = None
         self.lock = asyncio.Lock()
 
-    async def build(self, lean) -> None:
-        db = sqlite3.connect(":memory:")
-        try:
-            db.execute("CREATE VIRTUAL TABLE nl USING fts5(name UNINDEXED, raw UNINDEXED, words, doc, "
-                       "dep_docs, module_doc, type, tokenize='porter unicode61 remove_diacritics 2')")
-            # identifiers, numbers and symbols of the name and type (formulas in a query)
-            db.execute("CREATE VIRTUAL TABLE sym USING fts5(name UNINDEXED, tokens)")
-            start = 0
-            while True:
-                page = await lean.request({"op": "nl_page", "start": start})
-                if not page.get("ok"):
-                    raise ValueError(page.get("error", "natural-language catalog unavailable"))
-                for d in page["docs"]:
-                    db.execute("INSERT INTO nl VALUES (?,?,?,?,?,?,?)",
-                               (d["name"], json.dumps({k: d.get(k) for k in (
-                                   "name", "id", "corpus", "module", "role", "status", "trust", "axioms",
-                                   "sources", "type", "doc", "module_doc")}),
-                                name_words(d["name"]), d.get("doc") or "", "\n".join(d.get("dep_docs") or []),
-                                d.get("module_doc") or "", d.get("type") or ""))
-                    db.execute("INSERT INTO sym VALUES (?,?)", (d["name"], terms(d["name"] + " " + (d.get("type") or ""))))
-                if page["done"]:
-                    break
-                start = page["next"]
-            db.commit()
-            self.db = db
-        except BaseException:
-            db.close()
-            raise
+    async def fetch(self, lean) -> list[dict]:
+        """The documents of every served statement (`nl_page`)."""
+        docs, start = [], 0
+        while True:
+            page = await lean.request({"op": "nl_page", "start": start})
+            if not page.get("ok"):
+                raise ValueError(page.get("error", "natural-language catalog unavailable"))
+            docs += page["docs"]
+            if page["done"]:
+                return docs
+            start = page["next"]
 
-    async def search(self, lean, query: str, limit: int, proved_only: bool = False) -> list[dict]:
+    def load(self, docs: list[dict]) -> None:
+        db = sqlite3.connect(":memory:")
+        db.execute("CREATE VIRTUAL TABLE nl USING fts5(name UNINDEXED, raw UNINDEXED, words, doc, "
+                   "dep_docs, module_doc, type, tokenize='porter unicode61 remove_diacritics 2')")
+        # identifiers, numbers and symbols of the name and type (formulas in a query)
+        db.execute("CREATE VIRTUAL TABLE sym USING fts5(name UNINDEXED, tokens)")
+        for d in docs:
+            db.execute("INSERT INTO nl VALUES (?,?,?,?,?,?,?)",
+                       (d["name"], json.dumps({k: d.get(k) for k in (
+                           "name", "id", "corpus", "module", "role", "status", "trust", "axioms",
+                           "sources", "type", "doc", "module_doc")}),
+                        d.get("words", name_words(d["name"])), d.get("doc") or "",
+                        "\n".join(d.get("dep_docs") or []), d.get("module_doc") or "", d.get("type") or ""))
+            db.execute("INSERT INTO sym VALUES (?,?)", (d["name"], terms(d.get("sym_name", d["name"]) + " " + (d.get("type") or ""))))
+        db.commit()
+        if self.db is not None:
+            self.db.close()
+        self.db = db
+
+    async def build(self, lean) -> None:
+        self.load(await self.fetch(lean))
+
+    async def search(self, lean, query: str, limit: int, proved_only: bool = False,
+                     parts: tuple[str, ...] = ("words", "symbols")) -> list[dict]:
         async with self.lock:
             if self.db is None:
                 await self.build(lean)
@@ -90,13 +96,13 @@ class NLIndex:
         # words and a formula in the same query both count.
         depth = max(50, limit * 4)
         scores: dict[str, float] = {}
-        q = fts_query(query)
+        q = fts_query(query) if "words" in parts else ""
         if q:
             w = ", ".join(str(x) for x in WEIGHTS)
             for r, (name,) in enumerate(self.db.execute(
                     f"SELECT name FROM nl WHERE nl MATCH ? ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?", (q, depth))):
                 scores[name] = scores.get(name, 0) + 1 / (RRF_K + r + 1)
-        sq = " OR ".join(sorted(set(terms(query).split())))
+        sq = " OR ".join(sorted(set(terms(query).split()))) if "symbols" in parts else ""
         if sq:
             for r, (name,) in enumerate(self.db.execute(
                     "SELECT name FROM sym WHERE sym MATCH ? ORDER BY rank, name LIMIT ?", (sq, depth))):
