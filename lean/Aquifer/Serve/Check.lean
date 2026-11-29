@@ -12,10 +12,10 @@ open Lean Elab
 
 namespace Aquifer.Serve
 
-/-- An axiom added by `native_decide` / `bv_decide` (Lean ≥ 4.2x, `Lean.Meta.nativeEqTrue`): its name
+/-- An axiom with the shape used by `native_decide` / `bv_decide` (Lean ≥ 4.2x): its name
 has a `_native` component and its type is `e = true` for a `Bool` term `e`. The name and shape
 alone do not prove that `e` evaluates to `true` (a file can declare such an axiom itself); before
-registration (stage 3) `e` must be evaluated again (Q-TRUST-5). -/
+accepting it, `e` and its origin must be checked (Q-TRUST-5, ADR 0012). -/
 def isNativeAxiom (env : Environment) (n : Name) : Bool :=
   n.components.contains `_native &&
   match env.find? n with
@@ -24,6 +24,69 @@ def isNativeAxiom (env : Environment) (n : Name) : Bool :=
       v.type.appArg! == mkConst ``Bool.true
   | _ => false
 
+/-- Native-shaped axioms are not authenticated by their name or type. Keep their original
+names in responses and withhold acceptance until their computation has been checked. -/
+def axiomTrust (env : Environment) (axs : Array Name) : String := Id.run do
+  let standard := #[`propext, `Classical.choice, `Quot.sound]
+  let legacyNative := #[`Lean.ofReduceBool, `Lean.trustCompiler]
+  if axs.all standard.contains then return "L1"
+  if axs.all (fun a => standard.contains a || legacyNative.contains a || isNativeAxiom env a) then
+    return "unverified"
+  return "rejected"
+
+/-- Collection failures are errors, never evidence that a declaration uses no axioms. -/
+def auditAxioms (collect : IO (Array Name)) : IO (Except String (Array Name)) := do
+  try return .ok (← collect)
+  catch e => return .error s!"axiom collection failed: {e}"
+
+/-- An open goal in a checked file: its type (possibly with metavariables of `ctx.mctx`) in the
+local context `lctx`. -/
+structure GoalSite where
+  ctx : ContextInfo
+  lctx : LocalContext
+  type : Expr
+  line : Nat
+  /-- "sorry" or "error". -/
+  kind : String
+
+/-- The open goals of a file, from its info trees: `sorry` terms with their expected type, and for
+each error position the goal before the innermost tactic containing it. -/
+def goalSites (trees : Array InfoTree) (fileMap : FileMap) (errorPos : Array String.Pos.Raw) :
+    Array GoalSite := Id.run do
+  let mut sorries : Array GoalSite := #[]
+  -- tactic nodes with their source range, to find the innermost one at each error
+  let mut tactics : Array (String.Pos.Raw × String.Pos.Raw × GoalSite) := #[]
+  for t in trees do
+    (sorries, tactics) := t.foldInfo (init := (sorries, tactics)) fun ctx info (ss, ts) =>
+      match info with
+      | .ofTermInfo ti =>
+        if ti.stx.getKind == ``Lean.Parser.Term.sorry then
+          match ti.expectedType?, ti.stx.getPos? with
+          | some ty, some pos =>
+            let site : GoalSite := { ctx, lctx := ti.lctx, type := ty, line := (fileMap.toPosition pos).line, kind := "sorry" }
+            (ss.push site, ts)
+          | _, _ => (ss, ts)
+        else (ss, ts)
+      | .ofTacticInfo ti =>
+        match ti.goalsBefore, ti.stx.getPos?, ti.stx.getTailPos? with
+        | g :: _, some a, some b =>
+          match ti.mctxBefore.findDecl? g with
+          | some d =>
+            let site : GoalSite := { ctx := { ctx with mctx := ti.mctxBefore }, lctx := d.lctx, type := d.type, line := (fileMap.toPosition a).line, kind := "error" }
+            (ss, ts.push (a, b, site))
+          | none => (ss, ts)
+        | _, _, _ => (ss, ts)
+      | _ => (ss, ts)
+  let mut errs : Array GoalSite := #[]
+  for p in errorPos do
+    let inside := tactics.filter fun (a, b, _) => a ≤ p && p ≤ b
+    if let some (_, _, site) := inside.foldl (init := none) fun best (a, b, s) =>
+        match best with
+        | some (a', b', _) => if b.byteIdx - a.byteIdx < b'.byteIdx - a'.byteIdx then some (a, b, s) else best
+        | none => some (a, b, s) then
+      errs := errs.push site
+  return sorries ++ errs
+
 structure CheckResult where
   ok : Bool
   messages : Array Json
@@ -31,6 +94,9 @@ structure CheckResult where
   decls : Array Json
   /-- The environment after the file (for `audit`). -/
   env : Environment
+  /-- Places where the file leaves a goal open: each `sorry` (also the `sorry` tactic) and the
+  innermost tactic at each error. Used to suggest stored results (ADR 0012). -/
+  sites : Array GoalSite := #[]
 
 /-- Does `n` use one of `forbidden`, directly or through other constants? Library constants (from
 modules whose root is in `libraryRoots`) are not traversed: they cannot depend on corpus
@@ -76,23 +142,27 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
   let mut decls := #[]
   for (n, ci) in cmd.env.constants.map₂.toList do
     if n.isInternal then continue
-    unless ci matches .thmInfo _ || ci matches .defnInfo _ do continue
+    unless ci matches .thmInfo _ || ci matches .defnInfo _ ||
+        ci matches .opaqueInfo _ || ci matches .axiomInfo _ do continue
     let ctx : Core.Context := { fileName := "<check>", fileMap := default }
-    let axs ← try
+    let axs ← match ← auditAxioms (do
         let (a, _) ← (collectAxioms (m := CoreM) n).toIO ctx { env := cmd.env }
-        pure a
-      catch _ => pure #[]
-    if axs.contains ``sorryAx then ok := false
-    -- report `native_decide` axioms under one name, like `Lean.ofReduceBool` before
-    let axs := axs.map fun a => if isNativeAxiom cmd.env a then `Lean.Meta.nativeEqTrue else a
-    let axs := axs.foldl (fun acc a => if acc.contains a then acc else acc.push a) #[]
+        pure a) with
+      | .ok a => pure a
+      | .error e => return .error s!"{n}: {e}"
+    let trust := axiomTrust cmd.env axs
+    unless trust == "L1" || trust == "L2" do ok := false
     let extra : List (String × Json) := if forbidden.isEmpty then [] else
       [("uses_forbidden", Json.bool (usesForbidden cmd.env forbidden n))]
     let base : List (String × Json) := [
       ("name", Json.str (toString n)),
-      ("kind", Json.str (if ci matches .thmInfo _ then "theorem" else "def")),
+      ("kind", Json.str (if ci matches .thmInfo _ then "theorem" else if ci matches .axiomInfo _ then "axiom" else "def")),
+      ("trust", Json.str trust),
       ("axioms", toJson (axs.map toString))]
     decls := decls.push <| Json.mkObj (extra ++ base)
-  return .ok { ok, messages, decls, env := cmd.env }
+  let errorPos := cmd.messages.toList.toArray.filterMap fun m =>
+    if m.severity == .error then some (inputCtx.fileMap.ofPosition m.pos) else none
+  let sites := goalSites cmd.infoState.trees.toArray inputCtx.fileMap errorPos
+  return .ok { ok, messages, decls, env := cmd.env, sites }
 
 end Aquifer.Serve

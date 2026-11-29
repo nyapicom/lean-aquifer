@@ -61,8 +61,12 @@ def mcp_config(condition: str, exclude_file: str | None = None, deny_sources: li
             corpora += ["--deny-source", sid]
     return {"mcpServers": {"aquifer": {
         # the condition without Aquifer gets only `check` and not the usage instructions (ADR 0011)
-        "env": {"AQUIFER_MCP_INSTRUCTIONS": "off" if condition == "base" else "on",
-                "AQUIFER_MCP_TOOLS": "check" if condition == "base" else ""},
+        "env": {"AQUIFER_MCP_INSTRUCTIONS": "off" if condition == "base" else "legacy",
+                # Preserve the original treatment; automatic suggestions need a separate arm.
+                "AQUIFER_CHECK_SUGGESTIONS": "off",
+                "AQUIFER_LEXICAL_SEARCH": "off",
+                "AQUIFER_MCP_TOOLS": "check" if condition == "base" else
+                "resolve,search,get,expand,check,attempt_record,attempt_list"},
         "command": "uv",
         "args": ["run", "--directory", os.path.join(ROOT, "server"), "python", "-m", "aquifer_mcp.main",
                  "--project", f"{WORK}/served", "--serve-bin", SERVE_BIN, "--modules", modules,

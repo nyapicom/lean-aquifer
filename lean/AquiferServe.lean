@@ -16,6 +16,7 @@ Protocol: one JSON object per line on stdin, one per line on stdout, in order.
   {"op": "statement_text", "name": "…"}   (the type with full names, for building tasks)
   {"op": "audit", "file": "<Lean file>"}
   {"op": "proof_stats", "name": "…"}   (bench: corpus-local constants the proof uses, transitively)   (bench: search each theorem of the file, ADR 0011 §6)
+  {"op": "inspect", "name": "…", "forbidden": [...]}   (audit an imported compiled theorem)
 Every response has "ok": true/false; on false, "error" says why.
 -/
 import Aquifer.Serve.Elab
@@ -42,13 +43,18 @@ def err (msg : String) : Json := Json.mkObj [("ok", false), ("error", msg)]
 def Server.brief (s : Server) (i : Nat) : IO Json := do
   let e := s.index.entries[i]!
   let id := e.h0.map v0Id
-  let status ← do
+  let (status, trust, axioms) ← do
     match ← runMeta s.env s.heartbeats (collectAxioms e.name) with
-    | .ok axs => pure (if axs.contains ``sorryAx then "unproven" else "proved")
-    | .error _ => pure "unknown"
+    | .ok axs =>
+      let trust := axiomTrust s.env axs
+      pure (if axs.contains ``sorryAx then "unproven" else
+        if trust == "L1" || trust == "L2" then "proved" else "unverified",
+        trust, toJson (axs.map toString))
+    | .error _ => pure ("unknown", "unknown", Json.null)
   return Json.mkObj [
     ("name", toString e.name), ("id", toJson id), ("corpus", e.corpus),
     ("module", toString e.module), ("role", e.role), ("status", status),
+    ("trust", trust), ("axioms", axioms),
     ("sources", toJson (e.sources.map (·.id)))]
 
 def Server.ppType (s : Server) (n : Name) : IO String := do
@@ -94,10 +100,7 @@ def Server.get (s : Server) (req : Json) : IO Json := do
   let e := s.index.entries[i]!
   let b ← s.brief i
   let b := b.setObjVal! "type" (← s.ppType e.name)
-  let axs ← match ← runMeta s.env s.heartbeats (collectAxioms e.name) with
-    | .ok a => pure (toJson (a.filter (· != ``sorryAx) |>.map toString))
-    | .error _ => pure Json.null
-  return (b.setObjVal! "axioms" axs).setObjVal! "ok" true
+  return b.setObjVal! "ok" true
 
 def Server.source (s : Server) (req : Json) : IO Json := do
   let some sid := (req.getObjValAs? String "source").toOption | return err "missing \"source\""
@@ -124,20 +127,47 @@ def Server.search (s : Server) (req : Json) : IO Json := do
     let b ← s.brief c.idx
     out := out.push <| b |>.setObjVal! "type" (← s.ppType e.name)
       |>.setObjVal! "new_goals" c.newGoals
-      |>.setObjVal! "hint" s!"{if c.newGoals == 0 then "exact" else "apply"} {e.name}"
+      |>.setObjVal! "hint" (c.proof?.map ("exact " ++ ·) |>.getD s!"apply {e.name}")
+      |>.setObjVal! "remaining_conditions" (toJson c.remaining) |>.setObjVal! "proof_checked" c.proof?.isSome
       |>.setObjVal! "import" (toString e.module)
   return Json.mkObj [("ok", true), ("candidates", Json.arr out)]
 
-/-- Trust level from the axioms (CLAUDE.md §6): L1 = standard axioms only, L2 = also
-`Lean.ofReduceBool` / `Lean.trustCompiler` / the axioms of `native_decide` (reported as
-`Lean.Meta.nativeEqTrue`, see `isNativeAxiom`), otherwise rejected. -/
-def trustLevel (axs : Array Json) : String := Id.run do
-  let names := axs.filterMap (·.getStr?.toOption)
-  let std := #["propext", "Classical.choice", "Quot.sound"]
-  let native := #["Lean.ofReduceBool", "Lean.trustCompiler", "Lean.Meta.nativeEqTrue"]
-  if names.all std.contains then return "L1"
-  if names.all fun a => std.contains a || native.contains a then return "L2"
-  return "rejected"
+/-- Stored results for the open goals of a checked file (at most `maxSites` goals, 3 candidates
+each); goals without candidates are left out. -/
+def Server.suggestions (s : Server) (sites : Array GoalSite) (maxSites : Nat := 6)
+    (includeEmpty : Bool := false) : IO (Array Json) := do
+  let mut out := #[]
+  let mut seen : Std.HashSet (Nat × String) := {}
+  for site in sites do
+    if seen.size ≥ maxSites || out.size ≥ maxSites then break
+    let r ← try
+        some <$> site.ctx.runMetaM site.lctx do
+          let ty ← instantiateMVars site.type
+          let shown := toString (← ppExpr ty)
+          if ty.hasExprMVar then return (shown, #[], "unresolved_metavariables")
+          let cs ← searchGoal s.tree s.spec s.index.entries ty 3
+          return (shown, cs, if cs.isEmpty then "no_candidate" else "matched")
+      catch _ => pure none
+    let some (shown, cs, outcome) := r | do
+      if includeEmpty then
+        out := out.push <| Json.mkObj [("line", site.line), ("at", site.kind),
+          ("outcome", "search_error"), ("candidates", Json.arr #[])]
+      continue
+    if seen.contains (site.line, shown) then continue
+    seen := seen.insert (site.line, shown)
+    if cs.isEmpty && !includeEmpty then continue
+    let mut js := #[]
+    for c in cs do
+      let e := s.index.entries[c.idx]!
+      let b ← s.brief c.idx
+      js := js.push <| b |>.setObjVal! "type" (← s.ppType e.name)
+        |>.setObjVal! "hint" (c.proof?.map ("exact " ++ ·) |>.getD s!"apply {e.name}")
+        |>.setObjVal! "remaining_conditions" (toJson c.remaining) |>.setObjVal! "proof_checked" c.proof?.isSome
+        |>.setObjVal! "new_goals" c.newGoals |>.setObjVal! "import" (toString e.module)
+    out := out.push <| Json.mkObj ([("line", toJson site.line), ("at", site.kind),
+      ("goal", if shown.length > 400 then (shown.take 400).toString ++ " …" else shown), ("candidates", Json.arr js)]
+      ++ (if includeEmpty then [("outcome", Json.str outcome)] else []))
+  return out
 
 def Server.check (s : Server) (req : Json) : IO Json := do
   let some src := (req.getObjValAs? String "file").toOption | return err "missing \"file\""
@@ -148,10 +178,14 @@ def Server.check (s : Server) (req : Json) : IO Json := do
   match ← checkFile s.env src opts forbidden with
   | .error e => return err e
   | .ok r =>
-    let decls := r.decls.map fun d =>
-      d.setObjVal! "trust" (trustLevel (match d.getObjVal? "axioms" with | .ok (.arr a) => a | _ => #[]))
-    return Json.mkObj [("ok", true), ("passed", r.ok), ("messages", Json.arr r.messages),
-      ("decls", Json.arr decls)]
+    let decls := r.decls
+    -- "suggest": search the stored results for each open goal (ADR 0012): the solver gets the
+    -- candidates without having to ask
+    let suggest := (req.getObjValAs? Bool "suggest").toOption.getD false
+    let trace := (req.getObjValAs? Bool "trace_goals").toOption.getD false
+    let sugg ← if suggest && !r.ok then s.suggestions r.sites (includeEmpty := trace) else pure #[]
+    return Json.mkObj ([("ok", Json.bool true), ("passed", Json.bool r.ok), ("messages", Json.arr r.messages),
+      ("decls", Json.arr decls)] ++ (if sugg.isEmpty then [] else [("suggestions", Json.arr sugg)]))
 
 /-- Corpus-local definitions a statement depends on, dependencies first (Mathlib and core
 constants are not expanded: they are named only). -/
@@ -279,10 +313,48 @@ def Server.proofStats (s : Server) (req : Json) : IO Json := do
   return Json.mkObj [("ok", true), ("local_theorems", thms), ("local_defs", defs),
     ("uses_sorry", usesSorry), ("statement_local_constants", toJson (stmtLocal.map toString))]
 
+/-- Audit a declaration imported from an actually compiled file. Unlike `get`, this does not
+require an index entry. Used by the final-file verifier in a fresh process. -/
+def Server.inspect (s : Server) (req : Json) : IO Json := do
+  let some name := (req.getObjValAs? String "name").toOption | return err "missing name"
+  let n := name.toName
+  let some ci := s.env.find? n | return err s!"declaration not found: {name}"
+  if let .ok origin := req.getObjValAs? String "origin_module" then
+    let actual := (s.env.getModuleIdxFor? n).map fun i => s.env.header.moduleNames[i.toNat]!
+    unless actual == some origin.toName do return err s!"{name} was not declared in the submitted file"
+  unless ci matches .thmInfo _ do return err "the verification target must be a theorem"
+  let .ok axs ← runMeta s.env s.heartbeats (collectAxioms n)
+    | return err s!"could not collect axioms of {name}"
+  let trust := axiomTrust s.env axs
+  let forbidden := ((req.getObjValAs? (Array String) "forbidden").toOption.getD #[]).foldl
+    (fun acc a => acc.insert a.toName) ({} : NameSet)
+  let usesForbidden := !forbidden.isEmpty && usesForbidden s.env forbidden n
+  return Json.mkObj [("ok", true), ("name", name), ("type", ← s.ppType n),
+    ("axioms", toJson (axs.map toString)), ("trust", trust), ("uses_forbidden", usesForbidden),
+    ("passed", (trust == "L1" || trust == "L2") && !usesForbidden)]
+
 def Server.handle (s : Server) (line : String) : IO Json := do
   let some req := (Json.parse line).toOption | return err "invalid JSON"
   match (req.getObjValAs? String "op").toOption with
+  | some "lexical_page" =>
+    let start := (req.getObjValAs? Nat "start").toOption.getD 0
+    let stop := min (start + 128) s.index.entries.size
+    let mut docs := #[]
+    for i in [start:stop] do
+      let b ← s.brief i
+      if (b.getObjValAs? String "status").toOption == some "proved" then
+        docs := docs.push (b.setObjVal! "type" (← s.ppType s.index.entries[i]!.name))
+    return Json.mkObj [("ok", true), ("docs", Json.arr docs), ("next", toJson stop),
+      ("done", stop == s.index.entries.size)]
   | some "ping" => return Json.mkObj [("ok", true), ("statements", s.index.entries.size)]
+  | some "imports" =>
+    let .ok src := req.getObjValAs? String "file" | return err "missing file"
+    let (header, _, msgs) ← Parser.parseHeader (Parser.mkInputContext src "<submission>")
+    if msgs.hasErrors then return err "could not parse the file header"
+    let missing := Elab.HeaderSyntax.imports header (includeInit := false) |>.filter fun i =>
+      (s.env.getModuleIdx? i.module).isNone
+    return Json.mkObj [("ok", true), ("allowed", missing.isEmpty),
+      ("outside_environment", toJson (missing.map fun i => toString i.module))]
   | some "resolve" => s.resolve req
   | some "get" => s.get req
   | some "source" => s.source req
@@ -292,6 +364,7 @@ def Server.handle (s : Server) (line : String) : IO Json := do
   | some "statement_text" => s.statementText req
   | some "audit" => s.audit req
   | some "proof_stats" => s.proofStats req
+  | some "inspect" => s.inspect req
   | some op => return err s!"unknown op: {op}"
   | none => return err "missing \"op\""
 

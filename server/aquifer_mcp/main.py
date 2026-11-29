@@ -9,6 +9,7 @@ Usage:
 All statements are elaborated against one Mathlib version (the served project's). Statement IDs
 are provisional (`v0:stmt:…`, ADR 0010 §2).
 """
+import sqlite3
 import argparse
 import os
 import re
@@ -16,9 +17,11 @@ import re
 from mcp.server.fastmcp import FastMCP
 
 from .attempts import Attempts
+from .lexical import LexicalIndex
 from .lean import LeanServer
+from .verify import verify_file
 
-INSTRUCTIONS = """Aquifer is a shared base of kernel-verified Lean 4 + Mathlib results (theorems with \
+LEGACY_INSTRUCTIONS = """Aquifer is a shared base of kernel-verified Lean 4 + Mathlib results (theorems with \
 proofs, and open statements), looked up by meaning. Someone may already have proved your goal or \
 the lemmas it needs. Before proving anything non-trivial:
 1. `resolve` the statement: an existing proof of the same statement (up to normalization) solves it.
@@ -30,10 +33,22 @@ Use `get` (with `fields: ["proof_body"]`) to read a proof, `expand` to see the d
 uses, and `check` to verify your file. Results are only as good as their verification: prefer \
 "proved" statements."""
 
-# The instructions can be turned off (benchmarks, ADR 0011: the condition without Aquifer gets
-# only `check` and no instructions).
-mcp = FastMCP("aquifer", instructions=None if os.environ.get("AQUIFER_MCP_INSTRUCTIONS") == "off"
-              else INSTRUCTIONS)
+INSTRUCTIONS = """Aquifer helps connect existing Lean results to the proof you are working on.
+Use `check` for feedback on your current file. At a `sorry` or a failed tactic it can suggest
+stored results in the actual local context, including the import and a `hint` to use there.
+`proof_checked: true` means the proposed proof term was checked by the kernel; other candidates
+may leave obligations. Add the required import and check the edited file. Avoid treating an
+unproved or unverified statement as a usable result.
+Use `search` for goals or known sources, `resolve` for equivalent statements, and `get`/`expand`
+when you need a proof or its definitions. You do not need to call every tool before each step.
+Before delivering a complete file, call `verify` with its target theorem name: it compiles the
+file with its own imports and audits that theorem's axioms."""
+
+# Historical benchmarks keep their instructions and explicitly disable automatic suggestions.
+instruction_mode = os.environ.get("AQUIFER_MCP_INSTRUCTIONS", "on")
+mcp = FastMCP("aquifer", instructions=None if instruction_mode == "off" else
+              LEGACY_INSTRUCTIONS if instruction_mode == "legacy" else INSTRUCTIONS)
+lexical = LexicalIndex()
 lean: LeanServer
 attempts: Attempts
 source_roots: dict[str, str] = {}  # corpus -> directory of its Lean sources
@@ -81,20 +96,39 @@ async def resolve(statement: str, opens: list[str] | None = None) -> dict:
 
 @mcp.tool()
 async def search(goal: str | None = None, source: str | None = None,
-                 opens: list[str] | None = None, limit: int = 10) -> dict:
+                 opens: list[str] | None = None, limit: int = 10, mode: str = "auto") -> dict:
     """Find stored results that close or reduce a goal, or all statements of a source.
 
     - `goal`: a closed Lean proposition. Leading `∀`/`→` are taken as hypotheses. Returns
       candidates whose conclusion unifies with the goal's conclusion, with `hint` ("exact X" or
       "apply X"), `new_goals` (hypotheses left after using the goal's own hypotheses), and the
       module to import. Commutativity etc. are not taken into account (like `exact?`).
+    - `mode`: auto adds up to three text matches if no checked exact candidate was found.
+      type returns type matches only; lexical ranks by name and statement text only. Related
+      results have not been applied. remaining_conditions describes unmatched parameters
+      after matching local assumptions (not the literal goals of running the bare apply hint).
     - `source`: a source ID such as "imo:2024:2", "putnam:1962:a5", "erdos:1135": every stored
       statement formalizing that problem (problem statements and their auxiliary lemmas).
     Mathlib itself is not indexed; use `exact?` / Loogle for Mathlib lemmas."""
     if source:
         return await lean.request({"op": "source", "source": source})
     if goal:
-        return await lean.request({"op": "search", "goal": goal, "opens": opens or [], "limit": limit})
+        if mode not in ("auto", "type", "lexical") or not 1 <= limit <= 100:
+            return {"ok": False, "error": "use auto, type or lexical and a limit between 1 and 100"}
+        if os.environ.get("AQUIFER_LEXICAL_SEARCH") == "off":
+            if mode == "lexical":
+                return {"ok": False, "error": "lexical search disabled"}
+            mode = "type"
+        result = {"ok": True, "candidates": []} if mode == "lexical" else await lean.request(
+            {"op": "search", "goal": goal, "opens": opens or [], "limit": limit})
+        typed = result.get("candidates", [])
+        if result.get("ok") and mode != "type" and not any(c["proof_checked"] for c in typed):
+            try:
+                result["related"] = await lexical.search(lean, goal, limit if mode == "lexical" else min(limit, 3),
+                                                         {c["name"] for c in typed})
+            except (ValueError, sqlite3.Error) as exc:
+                result["lexical_error"] = str(exc)
+        return result
     return {"ok": False, "error": "give `goal` or `source`"}
 
 
@@ -117,12 +151,33 @@ async def expand(id_or_name: str) -> dict:
 
 
 @mcp.tool()
-async def check(file: str) -> dict:
+async def check(file: str, suggest: bool = True) -> dict:
     """Elaborate a Lean file against the served Mathlib (in seconds). Imports must be modules of
     the served environment (e.g. `import Mathlib`). Returns `passed`, the messages (errors with
     line/column), and each new declaration with its axioms and trust level ("L1": standard axioms
-    only, "L2": also `native_decide`, "rejected": `sorry` or other axioms)."""
-    return await lean.request({"op": "check", "file": file})
+    only, "unverified": native-shaped or legacy native axioms whose
+    computation has not been authenticated, "rejected": `sorry` or other axioms).
+    Failed checks can include stored results for open goals. `proof_checked` means the proof
+    term was kernel checked in that local context; use its `hint` at the indicated line.
+    Set `suggest=False` to skip retrieval. This is a resident-environment check: final files
+    should also be compiled with their declared imports."""
+    enabled = suggest and os.environ.get("AQUIFER_CHECK_SUGGESTIONS", "on") != "off"
+    return await lean.request({"op": "check", "file": file, "suggest": enabled})
+
+
+@mcp.tool()
+async def verify(file: str, declaration: str = "task") -> dict:
+    """Verify a final Lean file using only its declared imports, then audit the compiled theorem.
+
+    Use `check` while developing; use this before delivering a standalone file. `declaration`
+    is the fully qualified theorem name (default `task`). Reports compilation errors, axioms,
+    trust and `passed`. Unauthenticated native axioms are not accepted.
+    This runs ordinary Lean in a fresh process, not an independent kernel or an OS sandbox.
+    """
+    # Do not keep a large resident corpus in memory while compiling a final artifact.
+    async with lean.lock:
+        await lean.stop()
+        return await verify_file(lean.project, lean.serve_bin, file, declaration)
 
 
 @mcp.tool()

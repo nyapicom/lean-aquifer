@@ -14,6 +14,7 @@ TIMEOUT = float(os.environ.get("AQUIFER_REQUEST_TIMEOUT", "60"))
 class LeanServer:
     def __init__(self, project: str, serve_bin: str, args: list[str]):
         self.project = project  # the served Lake project (its LEAN_PATH covers Mathlib and the corpora)
+        self.serve_bin = serve_bin
         self.cmd = ["lake", "env", serve_bin, *args]
         self.proc: asyncio.subprocess.Process | None = None
         self.lock = asyncio.Lock()

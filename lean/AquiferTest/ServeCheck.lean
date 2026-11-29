@@ -1,0 +1,42 @@
+import Aquifer.Serve.Check
+
+open Lean Aquifer.Serve
+
+-- A failed axiom audit must not become an empty (L1) axiom list.
+#guard_msgs in
+#eval show IO Unit from do
+  let r ← auditAxioms (throw (IO.userError "injected audit failure"))
+  match r with
+  | .error e => unless (e.splitOn "injected audit failure").length > 1 do
+      throw (IO.userError "audit error lost its cause")
+  | .ok _ => throw (IO.userError "audit failure was accepted")
+
+-- Exercise the real elaborator, including a native-shaped forged axiom and opaque proofs.
+#guard_msgs in
+#eval show CoreM Unit from do
+  let env ← getEnv
+  for (src, accepted, expected) in [
+      ("theorem checked : True := True.intro", true, "L1"),
+      ("axiom invented : False\ntheorem checked : False := invented", false, "rejected"),
+      ("axiom fake._native.ax : false = true\ntheorem checked : false = true := fake._native.ax", false, "unverified"),
+      ("theorem checked : True := by sorry", false, "rejected"),
+      ("axiom invented : False\nopaque checked : False := invented", false, "rejected")] do
+    match ← checkFile env src with
+    | .error e => throwError "check failed unexpectedly: {e}"
+    | .ok r =>
+      unless r.ok == accepted do throwError "wrong acceptance: {src}"
+      let some d := r.decls.find? (fun d => (d.getObjValAs? String "name").toOption == some "checked")
+        | throwError "missing declaration: {src}"
+      unless (d.getObjValAs? String "trust").toOption == some expected do
+        throwError "wrong trust: {d}"
+
+-- Request-local declarations must not survive into the next check.
+#guard_msgs in
+#eval show CoreM Unit from do
+  let env ← getEnv
+  let .ok first ← checkFile env "theorem requestLocal : True := True.intro"
+    | throwError "first check failed"
+  unless first.ok do throwError "first check rejected"
+  let .ok second ← checkFile env "theorem checked : True := requestLocal"
+    | throwError "second check failed to elaborate its diagnostics"
+  if second.ok then throwError "declaration leaked between requests"
