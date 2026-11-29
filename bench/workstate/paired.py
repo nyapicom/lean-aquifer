@@ -66,7 +66,7 @@ async def prepare():
     return tasks
 
 
-async def grade(task, rec, arm):
+async def grade(task, rec, arm, audit_timeout=120):
     result = rec["result"]
     if result.get("is_error") and result.get("subtype") not in ("error_max_turns",):
         raise RuntimeError(str(result.get("result", result.get("subtype")))[:300])
@@ -81,9 +81,10 @@ async def grade(task, rec, arm):
                passed=False, file=rec["final_file"])
     if not row["file"]:
         return row
-    source = row["file"] + "\nopen " + " ".join(task["opens"]) + " in\n" + (
+    scoped = "open " + " ".join(task["opens"]) + " in\n" if task["opens"] else ""
+    source = row["file"] + "\n" + scoped + (
         f"theorem _root_.aquifer_verify_task : {task['statement']} := task\n")
-    audit = await verify_file(PROJECT, BINARY, source, "aquifer_verify_task")
+    audit = await verify_file(PROJECT, BINARY, source, "aquifer_verify_task", timeout=audit_timeout)
     if not audit["ok"]:
         raise RuntimeError(audit)
     row.update(audit=audit, passed=audit["passed"])
@@ -91,7 +92,7 @@ async def grade(task, rec, arm):
         used = []
         for candidate in task["candidates"]:
             name = candidate["name"]
-            dep = await verify_file(PROJECT, BINARY, source, "aquifer_verify_task", [name])
+            dep = await verify_file(PROJECT, BINARY, source, "aquifer_verify_task", [name], timeout=audit_timeout)
             if not dep["ok"] or not dep["compiled"] or "uses_forbidden" not in dep:
                 raise RuntimeError(dep)
             if dep["uses_forbidden"]:
