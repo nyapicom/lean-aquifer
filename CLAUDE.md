@@ -5,7 +5,7 @@
 - Lean 名前空間: `Aquifer`（`Aquifer.Core`, `Aquifer.Index` …）
 - npm に公開する場合: `@nyapicom/aquifer`（無スコープの `aquifer` は無関係な既存パッケージが使用中なので使わない）
 
-このファイルは Claude Code 向けの仕様・決定事項・作業指示。人間向けの説明は省略している。
+GPT-Astra と Claude は対等なメイン開発者で、このファイルの仕様・決定事項を共有する。現在の優先順位と環境整備タスクは[開発計画](docs/development-plan.md)を参照。
 独立レビュー（2026-11-29、Codex）: [段階2の評価と再開時のフィードバック](docs/reviews/2026-11-29-independent-review.md)。ユーザーの依頼で保存したレビュー。再開時に読み、指摘を確認してから次の実験を進めること。提案は未採択であり、既存の決定を自動的に変更するものではない。
 その後の開発引き継ぎ: [Codexの変更・検証結果・残作業](docs/reviews/2026-11-29-codex-handoff.md)。レビューの一部はADR 0012として採用・実装した。再開時はこちらも確認すること。
 設計の元ドキュメント: https://claude.ai/artifact/MKiNGbk4xb3TcdFNCYKXVE（2026-11-27 時点の内容をここに統合済み。食い違えばこのファイルを優先）
