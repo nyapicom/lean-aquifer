@@ -1,0 +1,111 @@
+{
+ "task": "mf_imo_1973_p3",
+ "condition": "aquifer",
+ "model": "sonnet",
+ "returncode": 0,
+ "wall_seconds": 23.5,
+ "stderr": "",
+ "result": {
+  "duration_api_ms": 12668,
+  "stop_reason": "end_turn",
+  "session_id": "57e64fb8-c869-4e64-ae15-13f74fe4b67a",
+  "total_cost_usd": 0.038331699999999996,
+  "usage": {
+   "input_tokens": 4,
+   "cache_creation_input_tokens": 4175,
+   "cache_read_input_tokens": 8637,
+   "output_tokens": 2076,
+   "output_tokens_details": {
+    "thinking_tokens": 487
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 4175,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 965,
+     "cache_read_input_tokens": 5625,
+     "cache_creation_input_tokens": 1562,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 1562
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "modelUsage": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 4,
+    "outputTokens": 2076,
+    "cacheReadInputTokens": 8637,
+    "cacheCreationInputTokens": 4175,
+    "webSearchRequests": 0,
+    "costUSD": 0.038331699999999996,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 487,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 4175,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+   "spawned": 0,
+   "requested": {
+    "background": 0,
+    "foreground": 0,
+    "unset": 0
+   },
+   "started_in_background": 0,
+   "max_depth": 0,
+   "spawned_by_subagents": 0,
+   "completed": 0,
+   "failed": 0,
+   "killed": {
+    "parent": 0,
+    "user": 0,
+    "system": 0
+   },
+   "refused": {
+    "depth_limit": 0,
+    "concurrency_limit": 0,
+    "budget": 0
+   },
+   "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 2,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The proof passes the `check` tool with only the standard axioms. The only messages were two style warnings (no module docstring, and an unused `h₀` binding name).\n\nThe idea:\n1. A real root `x` can't be 0, since plugging in 0 gives 1 = 0.\n2. Divide the equation by `x²` and put `t = x + 1/x`. The equation becomes `a·t + b = 2 − t²`.\n3. Since `t² − 4 = (x − 1/x)²`, we get `t² ≥ 4`.\n4. Cauchy–Schwarz in the form `(a² + b²)(t² + 1) − (a·t + b)² = (a − b·t)² ≥ 0` gives `(a² + b²)(t² + 1) ≥ (2 − t²)²`.\n5. For `s = t² ≥ 4`, we have `(s − 2)² ≥ (4/5)(s + 1)`. This is equivalent to `5s² − 24s + 16 ≥ 0`, which is zero at `s = 4` and increasing after that.\n6. Dividing by `t² + 1 > 0` gives `a² + b² ≥ 4/5`.\n\n```lean\nimport Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (a b : ℝ) (h₀ : ∃ x, x ^ 4 + a * x ^ 3 + b * x ^ 2 + a * x + 1 = 0), 4 / 5 ≤ a ^ 2 + b ^ 2 := by\n  intro a b ⟨x, hx⟩\n  have x0 : x ≠ 0 := by\n    rintro rfl\n    norm_num at hx\n  set t := x + 1 / x with ht\n  have h : a * t + b = 2 - t ^ 2 := by\n    rw [ht]\n    field_simp\n    nlinarith [hx]\n  have h4 : t ^ 2 ≥ 4 := by\n    have : t ^ 2 - 4 = (x - 1 / x) ^ 2 := by\n      rw [ht]; field_simp; ring\n    nlinarith [sq_nonneg (x - 1 / x)]\n  have h1 : (a ^ 2 + b ^ 2) * (t ^ 2 + 1) ≥ (2 - t ^ 2) ^ 2 := by\n    rw [← h]; nlinarith [sq_nonneg (a - b * t)]\n  have h2 : (2 - t ^ 2) ^ 2 ≥ 4 / 5 * (t ^ 2 + 1) := by\n    nlinarith [h4]\n  have h3 : (a ^ 2 + b ^ 2) * (t ^ 2 + 1) ≥ 4 / 5 * (t ^ 2 + 1) := by linarith\n  exact le_of_mul_le_mul_right h3 (by positivity)\n```",
+  "ttft_ms": 4169,
+  "type": "result",
+  "duration_ms": 21783,
+  "uuid": "28296f53-ecf7-4323-b421-4d67b46bc5d5",
+  "ttft_stream_ms": 683,
+  "time_to_request_ms": 17,
+  "first_content_frame_ms": 683,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+ },
+ "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (a b : ℝ) (h₀ : ∃ x, x ^ 4 + a * x ^ 3 + b * x ^ 2 + a * x + 1 = 0), 4 / 5 ≤ a ^ 2 + b ^ 2 := by\n  intro a b ⟨x, hx⟩\n  have x0 : x ≠ 0 := by\n    rintro rfl\n    norm_num at hx\n  set t := x + 1 / x with ht\n  have h : a * t + b = 2 - t ^ 2 := by\n    rw [ht]\n    field_simp\n    nlinarith [hx]\n  have h4 : t ^ 2 ≥ 4 := by\n    have : t ^ 2 - 4 = (x - 1 / x) ^ 2 := by\n      rw [ht]; field_simp; ring\n    nlinarith [sq_nonneg (x - 1 / x)]\n  have h1 : (a ^ 2 + b ^ 2) * (t ^ 2 + 1) ≥ (2 - t ^ 2) ^ 2 := by\n    rw [← h]; nlinarith [sq_nonneg (a - b * t)]\n  have h2 : (2 - t ^ 2) ^ 2 ≥ 4 / 5 * (t ^ 2 + 1) := by\n    nlinarith [h4]\n  have h3 : (a ^ 2 + b ^ 2) * (t ^ 2 + 1) ≥ 4 / 5 * (t ^ 2 + 1) := by linarith\n  exact le_of_mul_le_mul_right h3 (by positivity)\n"
+}

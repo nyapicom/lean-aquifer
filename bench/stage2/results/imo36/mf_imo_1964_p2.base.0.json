@@ -1,0 +1,111 @@
+{
+ "task": "mf_imo_1964_p2",
+ "condition": "base",
+ "model": "sonnet",
+ "returncode": 0,
+ "wall_seconds": 16.1,
+ "stderr": "",
+ "result": {
+  "duration_api_ms": 7407,
+  "stop_reason": "end_turn",
+  "session_id": "f38fb15f-7476-4956-a760-678ca536392c",
+  "total_cost_usd": 0.028681599999999998,
+  "usage": {
+   "input_tokens": 4,
+   "cache_creation_input_tokens": 3954,
+   "cache_read_input_tokens": 8676,
+   "output_tokens": 1199,
+   "output_tokens_details": {
+    "thinking_tokens": 0
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 3954,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 631,
+     "cache_read_input_tokens": 5664,
+     "cache_creation_input_tokens": 1302,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 1302
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "modelUsage": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 4,
+    "outputTokens": 1199,
+    "cacheReadInputTokens": 8676,
+    "cacheCreationInputTokens": 3954,
+    "webSearchRequests": 0,
+    "costUSD": 0.028681599999999998,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 0,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 3954,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+   "spawned": 0,
+   "requested": {
+    "background": 0,
+    "foreground": 0,
+    "unset": 0
+   },
+   "started_in_background": 0,
+   "max_depth": 0,
+   "spawned_by_subagents": 0,
+   "completed": 0,
+   "failed": 0,
+   "killed": {
+    "parent": 0,
+    "user": 0,
+    "system": 0
+   },
+   "refused": {
+    "depth_limit": 0,
+    "concurrency_limit": 0,
+    "budget": 0
+   },
+   "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 2,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The proof passes the `check` tool with no errors. It reports only unused-variable warnings, which come from the theorem's own binder names, since the proof introduces the hypotheses under the same names. It uses only the standard axioms. The statement is Schur's inequality with exponent 1, and `nlinarith` closes it from these hints:\n\n- products of the triangle-inequality differences\n- squares of pairwise differences\n- products of each side-difference with a squared difference\n\n```lean\nimport Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (a b c : ℝ) (h₀ : 0 < a ∧ 0 < b ∧ 0 < c) (h₁ : c < a + b) (h₂ : b < a + c) (h₃ : a < b + c), a^2 * (b + c - a) + b^2 * (c + a - b) + c^2 * (a + b - c) ≤ 3 * a * b * c := by\n  intro a b c h₀ h₁ h₂ h₃\n  obtain ⟨ha, hb, hc⟩ := h₀\n  nlinarith [mul_pos (sub_pos.2 h₁) (sub_pos.2 h₂), mul_pos (sub_pos.2 h₂) (sub_pos.2 h₃), mul_pos (sub_pos.2 h₁) (sub_pos.2 h₃), sq_nonneg (a-b), sq_nonneg (b-c), sq_nonneg (c-a), mul_pos ha hb, mul_pos hb hc, mul_pos ha hc, mul_nonneg (sub_pos.2 h₁).le (sq_nonneg (a-b)), mul_nonneg (sub_pos.2 h₂).le (sq_nonneg (a-c)), mul_nonneg (sub_pos.2 h₃).le (sq_nonneg (b-c))]\n```",
+  "ttft_ms": 1171,
+  "type": "result",
+  "duration_ms": 14714,
+  "uuid": "741296e9-08d9-4f1e-8c8d-16343dad7d83",
+  "ttft_stream_ms": 753,
+  "time_to_request_ms": 146,
+  "first_content_frame_ms": 753,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+ },
+ "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (a b c : ℝ) (h₀ : 0 < a ∧ 0 < b ∧ 0 < c) (h₁ : c < a + b) (h₂ : b < a + c) (h₃ : a < b + c), a^2 * (b + c - a) + b^2 * (c + a - b) + c^2 * (a + b - c) ≤ 3 * a * b * c := by\n  intro a b c h₀ h₁ h₂ h₃\n  obtain ⟨ha, hb, hc⟩ := h₀\n  nlinarith [mul_pos (sub_pos.2 h₁) (sub_pos.2 h₂), mul_pos (sub_pos.2 h₂) (sub_pos.2 h₃), mul_pos (sub_pos.2 h₁) (sub_pos.2 h₃), sq_nonneg (a-b), sq_nonneg (b-c), sq_nonneg (c-a), mul_pos ha hb, mul_pos hb hc, mul_pos ha hc, mul_nonneg (sub_pos.2 h₁).le (sq_nonneg (a-b)), mul_nonneg (sub_pos.2 h₂).le (sq_nonneg (a-c)), mul_nonneg (sub_pos.2 h₃).le (sq_nonneg (b-c))]\n"
+}

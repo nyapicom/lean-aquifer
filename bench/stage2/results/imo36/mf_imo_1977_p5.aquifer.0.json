@@ -1,0 +1,111 @@
+{
+ "task": "mf_imo_1977_p5",
+ "condition": "aquifer",
+ "model": "sonnet",
+ "returncode": 0,
+ "wall_seconds": 70.1,
+ "stderr": "",
+ "result": {
+  "duration_api_ms": 28004,
+  "stop_reason": "end_turn",
+  "session_id": "50dc762f-1869-4054-9e6e-ab69cfab213d",
+  "total_cost_usd": 0.077823,
+  "usage": {
+   "input_tokens": 8,
+   "cache_creation_input_tokens": 7568,
+   "cache_read_input_tokens": 24950,
+   "output_tokens": 4504,
+   "output_tokens_details": {
+    "thinking_tokens": 1259
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 7568,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 1189,
+     "cache_read_input_tokens": 8906,
+     "cache_creation_input_tokens": 1674,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 1674
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "modelUsage": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 8,
+    "outputTokens": 4504,
+    "cacheReadInputTokens": 24950,
+    "cacheCreationInputTokens": 7568,
+    "webSearchRequests": 0,
+    "costUSD": 0.077823,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 1259,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 7568,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+   "spawned": 0,
+   "requested": {
+    "background": 0,
+    "foreground": 0,
+    "unset": 0
+   },
+   "started_in_background": 0,
+   "max_depth": 0,
+   "spawned_by_subagents": 0,
+   "completed": 0,
+   "failed": 0,
+   "killed": {
+    "parent": 0,
+    "user": 0,
+    "system": 0
+   },
+   "refused": {
+    "depth_limit": 0,
+    "concurrency_limit": 0,
+    "budget": 0
+   },
+   "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 4,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The theorem is proved, and the `check` tool accepts it with only the standard axioms (trust level L1). The only messages are unused-variable warnings.\n\nThe proof follows the classical argument:\n\n1. From `q² + r = 1977` we get `q ≤ 44`.\n2. Since `2(a² + b²) ≥ (a + b)²` and `r < a + b`, we get `a + b < 2q + 2`.\n3. Cases on `q` then give `q = 44`, so `r = 41`.\n4. This turns the hypothesis into `(a − 22)² + (b − 22)² = 1009`, which bounds `a, b ≤ 53`.\n5. A finite case check leaves exactly `(a, b) ∈ {(50, 37), (37, 50), (50, 7), (7, 50)}`.\n6. Each of these satisfies one of the two disjuncts of the goal.\n\nI added `set_option maxHeartbeats 4000000 in` before the theorem because the finite case check exceeds the default heartbeat limit. The statement itself is unchanged.\n\n```lean\nimport Mathlib\n\nopen Real Nat Topology Rat\nset_option maxHeartbeats 4000000 in\ntheorem task : ∀ (a b q r : ℕ) (h₀ : r < a + b) (h₁ : a ^ 2 + b ^ 2 = (a + b) * q + r) (h₂ : q ^ 2 + r = 1977), abs ((a : ℤ) - 22) = 15 ∧ abs ((b : ℤ) - 22) = 28 ∨ abs ((a : ℤ) - 22) = 28 ∧ abs ((b : ℤ) - 22) = 15 := by\n  intro a b q r h₀ h₁ h₂\n  have hq : q ≤ 44 := by nlinarith\n  have hs : a + b < 2 * q + 2 := by\n    by_contra h\n    push Not at h\n    nlinarith [sq_nonneg ((a:ℤ) - b), sq_nonneg (a+b)]\n  have hq2 : q = 44 := by\n    interval_cases q <;> omega\n  subst hq2\n  have hr : r = 41 := by omega\n  subst hr\n  have hz : ((a:ℤ)-22)^2+((b:ℤ)-22)^2=1009 := by\n    have := congrArg (Nat.cast : ℕ→ℤ) h₁\n    push_cast at this\n    nlinarith\n  have ha : a ≤ 53 := by\n    by_contra h\n    have : (32:ℤ) ≤ (a:ℤ) - 22 := by omega\n    nlinarith [sq_nonneg ((b:ℤ)-22)]\n  have hb : b ≤ 53 := by\n    by_contra h\n    have : (32:ℤ) ≤ (b:ℤ) - 22 := by omega\n    nlinarith [sq_nonneg ((a:ℤ)-22)]\n  have key : (a = 50 ∧ b = 37) ∨ (a = 37 ∧ b = 50) ∨ (a = 50 ∧ b = 7) ∨ (a = 7 ∧ b = 50) := by\n    interval_cases a <;> interval_cases b <;> omega\n  rcases key with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> norm_num [abs_of_nonneg, abs_of_nonpos]\n```",
+  "ttft_ms": 5574,
+  "type": "result",
+  "duration_ms": 67635,
+  "uuid": "0ad170c2-95ca-4db2-a741-a8eecff4ac4d",
+  "ttft_stream_ms": 623,
+  "time_to_request_ms": 21,
+  "first_content_frame_ms": 623,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+ },
+ "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\nset_option maxHeartbeats 4000000 in\ntheorem task : ∀ (a b q r : ℕ) (h₀ : r < a + b) (h₁ : a ^ 2 + b ^ 2 = (a + b) * q + r) (h₂ : q ^ 2 + r = 1977), abs ((a : ℤ) - 22) = 15 ∧ abs ((b : ℤ) - 22) = 28 ∨ abs ((a : ℤ) - 22) = 28 ∧ abs ((b : ℤ) - 22) = 15 := by\n  intro a b q r h₀ h₁ h₂\n  have hq : q ≤ 44 := by nlinarith\n  have hs : a + b < 2 * q + 2 := by\n    by_contra h\n    push Not at h\n    nlinarith [sq_nonneg ((a:ℤ) - b), sq_nonneg (a+b)]\n  have hq2 : q = 44 := by\n    interval_cases q <;> omega\n  subst hq2\n  have hr : r = 41 := by omega\n  subst hr\n  have hz : ((a:ℤ)-22)^2+((b:ℤ)-22)^2=1009 := by\n    have := congrArg (Nat.cast : ℕ→ℤ) h₁\n    push_cast at this\n    nlinarith\n  have ha : a ≤ 53 := by\n    by_contra h\n    have : (32:ℤ) ≤ (a:ℤ) - 22 := by omega\n    nlinarith [sq_nonneg ((b:ℤ)-22)]\n  have hb : b ≤ 53 := by\n    by_contra h\n    have : (32:ℤ) ≤ (b:ℤ) - 22 := by omega\n    nlinarith [sq_nonneg ((a:ℤ)-22)]\n  have key : (a = 50 ∧ b = 37) ∨ (a = 37 ∧ b = 50) ∨ (a = 50 ∧ b = 7) ∨ (a = 7 ∧ b = 50) := by\n    interval_cases a <;> interval_cases b <;> omega\n  rcases key with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> norm_num [abs_of_nonneg, abs_of_nonpos]\n"
+}

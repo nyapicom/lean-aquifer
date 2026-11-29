@@ -1,0 +1,111 @@
+{
+ "task": "mf_imo_1983_p6",
+ "condition": "aquifer",
+ "model": "sonnet",
+ "returncode": 0,
+ "wall_seconds": 29.7,
+ "stderr": "",
+ "result": {
+  "duration_api_ms": 17844,
+  "stop_reason": "end_turn",
+  "session_id": "c0f58952-a0a1-4d24-a308-a3d23360941b",
+  "total_cost_usd": 0.055991900000000004,
+  "usage": {
+   "input_tokens": 8,
+   "cache_creation_input_tokens": 6217,
+   "cache_read_input_tokens": 23279,
+   "output_tokens": 2878,
+   "output_tokens_details": {
+    "thinking_tokens": 519
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 6217,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 867,
+     "cache_read_input_tokens": 7709,
+     "cache_creation_input_tokens": 1520,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 1520
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "modelUsage": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 8,
+    "outputTokens": 2878,
+    "cacheReadInputTokens": 23279,
+    "cacheCreationInputTokens": 6217,
+    "webSearchRequests": 0,
+    "costUSD": 0.055991900000000004,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 519,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 6217,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+   "spawned": 0,
+   "requested": {
+    "background": 0,
+    "foreground": 0,
+    "unset": 0
+   },
+   "started_in_background": 0,
+   "max_depth": 0,
+   "spawned_by_subagents": 0,
+   "completed": 0,
+   "failed": 0,
+   "killed": {
+    "parent": 0,
+    "user": 0,
+    "system": 0
+   },
+   "refused": {
+    "depth_limit": 0,
+    "concurrency_limit": 0,
+    "budget": 0
+   },
+   "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 4,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The theorem is proved, and the `check` tool accepts the file. It uses only the standard axioms and has no `sorry`. The only warnings are unused-variable lints on the hypotheses.\n\nThe proof first substitutes x = (b+c−a)/2, y = (a+c−b)/2, z = (a+b−c)/2. The triangle inequalities make these positive, and a = y+z, b = z+x, c = x+y. The inequality becomes a degree-4 statement in x, y, z > 0, which `nlinarith` proves from products of the variables and squares of quadratic differences. The result is carried back to a, b, c with `ring_nf` and `linarith`.\n\nA direct `nlinarith` call on a, b, c did not work, which is why the substitution is needed.\n\n```lean\nimport Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (a b c : ℝ) (h₀ : 0 < a ∧ 0 < b ∧ 0 < c) (h₁ : c < a + b) (h₂ : b < a + c) (h₃ : a < b + c), 0 ≤ a^2 * b * (a - b) + b^2 * c * (b - c) + c^2 * a * (c - a) := by\n  intro a b c ⟨ha, hb, hc⟩ h₁ h₂ h₃\n  have key : ∀ x y z : ℝ, 0 < x → 0 < y → 0 < z → 0 ≤ (y+z)^2*(z+x)*(y-x) + (z+x)^2*(x+y)*(z-y) + (x+y)^2*(y+z)*(x-z) := by\n    intro x y z hx hy hz\n    nlinarith [mul_pos hx hy, mul_pos hy hz, mul_pos hx hz, sq_nonneg (x^2-y*z), sq_nonneg (y^2-x*z), sq_nonneg (z^2-x*y), sq_nonneg (x*y-y*z), sq_nonneg (y*z-z*x), sq_nonneg (z*x-x*y), sq_nonneg (x^2-x*y), sq_nonneg (y^2-y*z), sq_nonneg (z^2-z*x), sq_nonneg (x^2-x*z), sq_nonneg (y^2-y*x), sq_nonneg (z^2-z*y)]\n  have := key ((b+c-a)/2) ((a+c-b)/2) ((a+b-c)/2) (by linarith) (by linarith) (by linarith)\n  ring_nf at this ⊢\n  linarith\n```",
+  "ttft_ms": 2355,
+  "type": "result",
+  "duration_ms": 28428,
+  "uuid": "1e892439-67f5-4785-99a3-3aae24a502dc",
+  "ttft_stream_ms": 569,
+  "time_to_request_ms": 20,
+  "first_content_frame_ms": 569,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+ },
+ "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (a b c : ℝ) (h₀ : 0 < a ∧ 0 < b ∧ 0 < c) (h₁ : c < a + b) (h₂ : b < a + c) (h₃ : a < b + c), 0 ≤ a^2 * b * (a - b) + b^2 * c * (b - c) + c^2 * a * (c - a) := by\n  intro a b c ⟨ha, hb, hc⟩ h₁ h₂ h₃\n  have key : ∀ x y z : ℝ, 0 < x → 0 < y → 0 < z → 0 ≤ (y+z)^2*(z+x)*(y-x) + (z+x)^2*(x+y)*(z-y) + (x+y)^2*(y+z)*(x-z) := by\n    intro x y z hx hy hz\n    nlinarith [mul_pos hx hy, mul_pos hy hz, mul_pos hx hz, sq_nonneg (x^2-y*z), sq_nonneg (y^2-x*z), sq_nonneg (z^2-x*y), sq_nonneg (x*y-y*z), sq_nonneg (y*z-z*x), sq_nonneg (z*x-x*y), sq_nonneg (x^2-x*y), sq_nonneg (y^2-y*z), sq_nonneg (z^2-z*x), sq_nonneg (x^2-x*z), sq_nonneg (y^2-y*x), sq_nonneg (z^2-z*y)]\n  have := key ((b+c-a)/2) ((a+c-b)/2) ((a+b-c)/2) (by linarith) (by linarith) (by linarith)\n  ring_nf at this ⊢\n  linarith\n"
+}

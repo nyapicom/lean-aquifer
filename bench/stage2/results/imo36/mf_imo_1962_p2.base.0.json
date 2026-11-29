@@ -1,0 +1,111 @@
+{
+ "task": "mf_imo_1962_p2",
+ "condition": "base",
+ "model": "sonnet",
+ "returncode": 0,
+ "wall_seconds": 36.4,
+ "stderr": "",
+ "result": {
+  "duration_api_ms": 22080,
+  "stop_reason": "end_turn",
+  "session_id": "066e774e-2db9-4ecf-b5e5-f7c64bc5e2df",
+  "total_cost_usd": 0.0627264,
+  "usage": {
+   "input_tokens": 6,
+   "cache_creation_input_tokens": 6218,
+   "cache_read_input_tokens": 16324,
+   "output_tokens": 3621,
+   "output_tokens_details": {
+    "thinking_tokens": 1009
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 6218,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 1109,
+     "cache_read_input_tokens": 7652,
+     "cache_creation_input_tokens": 1578,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 1578
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "modelUsage": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 6,
+    "outputTokens": 3621,
+    "cacheReadInputTokens": 16324,
+    "cacheCreationInputTokens": 6218,
+    "webSearchRequests": 0,
+    "costUSD": 0.0627264,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 1009,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 6218,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+   "spawned": 0,
+   "requested": {
+    "background": 0,
+    "foreground": 0,
+    "unset": 0
+   },
+   "started_in_background": 0,
+   "max_depth": 0,
+   "spawned_by_subagents": 0,
+   "completed": 0,
+   "failed": 0,
+   "killed": {
+    "parent": 0,
+    "user": 0,
+    "system": 0
+   },
+   "refused": {
+    "depth_limit": 0,
+    "concurrency_limit": 0,
+    "budget": 0
+   },
+   "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 3,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The proof below passes `check` with only the standard axioms. The only messages are unused-variable warnings on `h₀`, `h₁` and `h₂`. These are harmless.\n\nThe idea is to set a = √(3 − x) and b = √(x + 1), so a² + b² = 4, and write d = a − b > 1/2.\n\n- **Lower bound:** −1 ≤ x follows directly from `h₁`.\n- **Rewriting 1 − x:** Since a² − b² = 2 − 2x, we get 1 − x = d·(a + b)/2, which is positive.\n- **The squared bound:** 8(1 − x) = 4d(a + b), and (a + b)² = 8 − d². So (8(1 − x))² = 16·d²(8 − d²).\n- **Range of d²:** We have d² > 1/4. Also d² ≤ a² + b² = 4, since ab ≥ 0.\n- **Finishing:** The product d²(8 − d²) − 31/16 factors as (d² − 1/4)(31/4 − d²), which is positive on this range. Hence (8(1 − x))² > 31, so √31 < 8(1 − x), which rearranges to the goal.\n\n```lean\nimport Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (x : ℝ) (h₀ : 0 ≤ 3 - x) (h₁ : 0 ≤ x + 1) (h₂ : 1 / 2 < Real.sqrt (3 - x) - Real.sqrt (x + 1)), -1 ≤ x ∧ x < 1 - Real.sqrt 31 / 8 := by\n  intro x h₀ h₁ h₂\n  refine ⟨by linarith, ?_⟩\n  have ha := Real.sq_sqrt h₀\n  have hb := Real.sq_sqrt h₁\n  have ha0 := Real.sqrt_nonneg (3 - x)\n  have hb0 := Real.sqrt_nonneg (x + 1)\n  set a := Real.sqrt (3 - x)\n  set b := Real.sqrt (x + 1)\n  have hd : 1/2 < a - b := h₂\n  have hs : 0 < a + b := by linarith\n  have hx : 1 - x = (a - b) * (a + b) / 2 := by nlinarith\n  have hpos : 0 < 1 - x := by rw [hx]; positivity\n  have hsq : 31 < (8 * (1 - x))^2 := by\n    have h8 : (a - b)^2 + (a + b)^2 = 8 := by nlinarith\n    have ht : (a-b)^2 > 1/4 := by nlinarith\n    have ht4 : (a-b)^2 ≤ 4 := by nlinarith [mul_nonneg ha0 hb0]\n    have : (8 * (1 - x))^2 = 16 * ((a-b)^2 * (8 - (a-b)^2)) := by\n      rw [hx]; have : (a+b)^2 = 8 - (a-b)^2 := by linarith\n      rw [← this]; ring\n    rw [this]; nlinarith\n  have : Real.sqrt 31 < 8 * (1 - x) := (Real.sqrt_lt' (by linarith)).2 hsq\n  linarith\n```",
+  "ttft_ms": 6566,
+  "type": "result",
+  "duration_ms": 35050,
+  "uuid": "52f8eaee-edf0-401c-83b8-2eaa29750335",
+  "ttft_stream_ms": 533,
+  "time_to_request_ms": 20,
+  "first_content_frame_ms": 533,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+ },
+ "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (x : ℝ) (h₀ : 0 ≤ 3 - x) (h₁ : 0 ≤ x + 1) (h₂ : 1 / 2 < Real.sqrt (3 - x) - Real.sqrt (x + 1)), -1 ≤ x ∧ x < 1 - Real.sqrt 31 / 8 := by\n  intro x h₀ h₁ h₂\n  refine ⟨by linarith, ?_⟩\n  have ha := Real.sq_sqrt h₀\n  have hb := Real.sq_sqrt h₁\n  have ha0 := Real.sqrt_nonneg (3 - x)\n  have hb0 := Real.sqrt_nonneg (x + 1)\n  set a := Real.sqrt (3 - x)\n  set b := Real.sqrt (x + 1)\n  have hd : 1/2 < a - b := h₂\n  have hs : 0 < a + b := by linarith\n  have hx : 1 - x = (a - b) * (a + b) / 2 := by nlinarith\n  have hpos : 0 < 1 - x := by rw [hx]; positivity\n  have hsq : 31 < (8 * (1 - x))^2 := by\n    have h8 : (a - b)^2 + (a + b)^2 = 8 := by nlinarith\n    have ht : (a-b)^2 > 1/4 := by nlinarith\n    have ht4 : (a-b)^2 ≤ 4 := by nlinarith [mul_nonneg ha0 hb0]\n    have : (8 * (1 - x))^2 = 16 * ((a-b)^2 * (8 - (a-b)^2)) := by\n      rw [hx]; have : (a+b)^2 = 8 - (a-b)^2 := by linarith\n      rw [← this]; ring\n    rw [this]; nlinarith\n  have : Real.sqrt 31 < 8 * (1 - x) := (Real.sqrt_lt' (by linarith)).2 hsq\n  linarith\n"
+}

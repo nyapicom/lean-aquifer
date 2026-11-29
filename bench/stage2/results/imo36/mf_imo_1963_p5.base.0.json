@@ -1,0 +1,111 @@
+{
+ "task": "mf_imo_1963_p5",
+ "condition": "base",
+ "model": "sonnet",
+ "returncode": 0,
+ "wall_seconds": 29.3,
+ "stderr": "",
+ "result": {
+  "duration_api_ms": 19143,
+  "stop_reason": "end_turn",
+  "session_id": "96873d5f-cf0a-41c9-8680-9bb44f09ce62",
+  "total_cost_usd": 0.0571767,
+  "usage": {
+   "input_tokens": 6,
+   "cache_creation_input_tokens": 5236,
+   "cache_read_input_tokens": 15707,
+   "output_tokens": 3465,
+   "output_tokens_details": {
+    "thinking_tokens": 455
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 5236,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 1091,
+     "cache_read_input_tokens": 7109,
+     "cache_creation_input_tokens": 1139,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 1139
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "modelUsage": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 6,
+    "outputTokens": 3465,
+    "cacheReadInputTokens": 15707,
+    "cacheCreationInputTokens": 5236,
+    "webSearchRequests": 0,
+    "costUSD": 0.0571767,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 455,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 5236,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+   "spawned": 0,
+   "requested": {
+    "background": 0,
+    "foreground": 0,
+    "unset": 0
+   },
+   "started_in_background": 0,
+   "max_depth": 0,
+   "spawned_by_subagents": 0,
+   "completed": 0,
+   "failed": 0,
+   "killed": {
+    "parent": 0,
+    "user": 0,
+    "system": 0
+   },
+   "refused": {
+    "depth_limit": 0,
+    "concurrency_limit": 0,
+    "budget": 0
+   },
+   "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 3,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The proof passes the `check` tool with only the standard axioms.\n\nThe idea: write x = π/7. Since 2x = π − 5x, we have cos(2π/7) = −cos 5x, so the goal becomes cos x + cos 3x + cos 5x = 1/2. Multiplying by 2 sin x turns each term into a difference of sines (via `sin_add` and `sin_sub`). The sum telescopes to sin 6x, which equals sin x because 6x = π − x. Since sin x > 0, dividing by it gives the result.\n\n```lean\nimport Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : Real.cos (π / 7) - Real.cos (2 * π / 7) + Real.cos (3 * π / 7) = 1 / 2 := by\n  have hs : 0 < Real.sin (π / 7) := Real.sin_pos_of_pos_of_lt_pi (by positivity) (by linarith [Real.pi_pos])\n  have h2 : Real.cos (2 * π / 7) = - Real.cos (5 * (π / 7)) := by\n    rw [← Real.cos_pi_sub]; congr 1; ring\n  have h6 : Real.sin (6 * (π / 7)) = Real.sin (π / 7) := by\n    rw [← Real.sin_pi_sub]; congr 1; ring\n  have e1 : 2 * Real.sin (π/7) * Real.cos (π/7) = Real.sin (2 * (π/7)) := by\n    rw [Real.sin_two_mul]\n  have e3 : 2 * Real.sin (π/7) * Real.cos (3*(π/7)) = Real.sin (4*(π/7)) - Real.sin (2*(π/7)) := by\n    have a : Real.sin (4*(π/7)) = Real.sin (3*(π/7) + π/7) := by congr 1; ring\n    have b : Real.sin (2*(π/7)) = Real.sin (3*(π/7) - π/7) := by congr 1; ring\n    rw [a, b, Real.sin_add, Real.sin_sub]; ring\n  have e5 : 2 * Real.sin (π/7) * Real.cos (5*(π/7)) = Real.sin (6*(π/7)) - Real.sin (4*(π/7)) := by\n    have a : Real.sin (6*(π/7)) = Real.sin (5*(π/7) + π/7) := by congr 1; ring\n    have b : Real.sin (4*(π/7)) = Real.sin (5*(π/7) - π/7) := by congr 1; ring\n    rw [a, b, Real.sin_add, Real.sin_sub]; ring\n  rw [h2]\n  have : Real.sin (π/7) * (Real.cos (π / 7) - -Real.cos (5 * (π / 7)) + Real.cos (3 * π / 7) - 1/2) = 0 := by\n    have h3 : Real.cos (3 * π / 7) = Real.cos (3*(π/7)) := by congr 1; ring\n    rw [h3]\n    nlinarith [e1, e3, e5, h6]\n  rcases mul_eq_zero.mp this with h | h\n  · linarith\n  · linarith\n```",
+  "ttft_ms": 3499,
+  "type": "result",
+  "duration_ms": 27983,
+  "uuid": "3f630539-a371-4f93-87f2-a1d419330bf7",
+  "ttft_stream_ms": 561,
+  "time_to_request_ms": 20,
+  "first_content_frame_ms": 561,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+ },
+ "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : Real.cos (π / 7) - Real.cos (2 * π / 7) + Real.cos (3 * π / 7) = 1 / 2 := by\n  have hs : 0 < Real.sin (π / 7) := Real.sin_pos_of_pos_of_lt_pi (by positivity) (by linarith [Real.pi_pos])\n  have h2 : Real.cos (2 * π / 7) = - Real.cos (5 * (π / 7)) := by\n    rw [← Real.cos_pi_sub]; congr 1; ring\n  have h6 : Real.sin (6 * (π / 7)) = Real.sin (π / 7) := by\n    rw [← Real.sin_pi_sub]; congr 1; ring\n  have e1 : 2 * Real.sin (π/7) * Real.cos (π/7) = Real.sin (2 * (π/7)) := by\n    rw [Real.sin_two_mul]\n  have e3 : 2 * Real.sin (π/7) * Real.cos (3*(π/7)) = Real.sin (4*(π/7)) - Real.sin (2*(π/7)) := by\n    have a : Real.sin (4*(π/7)) = Real.sin (3*(π/7) + π/7) := by congr 1; ring\n    have b : Real.sin (2*(π/7)) = Real.sin (3*(π/7) - π/7) := by congr 1; ring\n    rw [a, b, Real.sin_add, Real.sin_sub]; ring\n  have e5 : 2 * Real.sin (π/7) * Real.cos (5*(π/7)) = Real.sin (6*(π/7)) - Real.sin (4*(π/7)) := by\n    have a : Real.sin (6*(π/7)) = Real.sin (5*(π/7) + π/7) := by congr 1; ring\n    have b : Real.sin (4*(π/7)) = Real.sin (5*(π/7) - π/7) := by congr 1; ring\n    rw [a, b, Real.sin_add, Real.sin_sub]; ring\n  rw [h2]\n  have : Real.sin (π/7) * (Real.cos (π / 7) - -Real.cos (5 * (π / 7)) + Real.cos (3 * π / 7) - 1/2) = 0 := by\n    have h3 : Real.cos (3 * π / 7) = Real.cos (3*(π/7)) := by congr 1; ring\n    rw [h3]\n    nlinarith [e1, e3, e5, h6]\n  rcases mul_eq_zero.mp this with h | h\n  · linarith\n  · linarith\n"
+}

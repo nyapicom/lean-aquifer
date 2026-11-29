@@ -1,0 +1,111 @@
+{
+ "task": "mf_imo_1966_p4",
+ "condition": "base",
+ "model": "sonnet",
+ "returncode": 0,
+ "wall_seconds": 47.3,
+ "stderr": "",
+ "result": {
+  "duration_api_ms": 34333,
+  "stop_reason": "end_turn",
+  "session_id": "75c9dac7-d793-43db-ae80-030179ee38e2",
+  "total_cost_usd": 0.1025771,
+  "usage": {
+   "input_tokens": 10,
+   "cache_creation_input_tokens": 10058,
+   "cache_read_input_tokens": 37851,
+   "output_tokens": 5854,
+   "output_tokens_details": {
+    "thinking_tokens": 819
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 10058,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 1213,
+     "cache_read_input_tokens": 11686,
+     "cache_creation_input_tokens": 1384,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 1384
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "modelUsage": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 10,
+    "outputTokens": 5854,
+    "cacheReadInputTokens": 37851,
+    "cacheCreationInputTokens": 10058,
+    "webSearchRequests": 0,
+    "costUSD": 0.1025771,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 819,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 10058,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+   "spawned": 0,
+   "requested": {
+    "background": 0,
+    "foreground": 0,
+    "unset": 0
+   },
+   "started_in_background": 0,
+   "max_depth": 0,
+   "spawned_by_subagents": 0,
+   "completed": 0,
+   "failed": 0,
+   "killed": {
+    "parent": 0,
+    "user": 0,
+    "system": 0
+   },
+   "refused": {
+    "depth_limit": 0,
+    "concurrency_limit": 0,
+    "budget": 0
+   },
+   "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 5,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The proof passes the `check` tool with only the standard axioms (trust level L1); the only messages are two unused-variable warnings on the theorem's own binders.\n\nThe idea is the identity 1/sin(2y) = 1/tan y − 1/tan(2y), applied with y = 2^(k−1)·x, so the sum telescopes. The proof has three steps:\n\n1. **Non-vanishing.** `h₀` gives sin(2^k·x) ≠ 0 for every k. For k = 0 it uses `h₀ 1` with m replaced by 2m.\n2. **Key identity.** If sin y ≠ 0 and sin 2y ≠ 0, then 1/sin 2y = 1/tan y − 1/tan 2y. I rewrote tan as sin/cos, expanded the double angles, and closed it with `field_simp; ring`.\n3. **Induction.** I induct on n and drop `h₁`, because the identity also holds for n = 0, where both sides are 0.\n\n```lean\nimport Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (n : ℕ) (x : ℝ) (h₀ : ∀ k : ℕ, 0 < k → ∀ m : ℤ, x ≠ m * π / 2 ^ k) (h₁ : 0 < n), (∑ k ∈ Finset.Icc 1 n, 1 / Real.sin (2 ^ k * x)) = 1 / Real.tan x - 1 / Real.tan (2 ^ n * x) := by\n  intro n x h₀ h₁\n  clear h₁\n  have hs : ∀ k : ℕ, Real.sin (2 ^ k * x) ≠ 0 := by\n    intro k hk\n    rw [Real.sin_eq_zero_iff] at hk\n    obtain ⟨m, hm⟩ := hk\n    rcases Nat.eq_zero_or_pos k with rfl | hk0\n    · apply h₀ 1 one_pos (2 * m)\n      push_cast\n      simp at hm\n      linarith\n    · apply h₀ k hk0 m\n      rw [eq_div_iff (by positivity)]\n      have : (2:ℝ)^k ≠ 0 := by positivity\n      field_simp at hm ⊢\n      linarith\n  have key : ∀ y : ℝ, Real.sin y ≠ 0 → Real.sin (2 * y) ≠ 0 → 1 / Real.sin (2 * y) = 1 / Real.tan y - 1 / Real.tan (2 * y) := by\n    intro y h1 h2\n    have hc : Real.cos y ≠ 0 := by\n      intro hc\n      apply h2\n      rw [Real.sin_two_mul, hc]; ring\n    rw [Real.tan_eq_sin_div_cos, Real.tan_eq_sin_div_cos, one_div_div, one_div_div]\n    rw [Real.sin_two_mul, Real.cos_two_mul]\n    have h3 : Real.sin y * Real.cos y ≠ 0 := mul_ne_zero h1 hc\n    field_simp\n    ring\n  induction n with\n  | zero => simp\n  | succ m ih =>\n    have e : (2:ℝ) ^ (m + 1) * x = 2 * (2 ^ m * x) := by ring\n    rw [Finset.sum_Icc_succ_top (by omega), ih]\n    have := key (2 ^ m * x) (hs m) (by rw [← e]; exact hs (m+1))\n    rw [← e] at this\n    rw [this]; ring\n```",
+  "ttft_ms": 3893,
+  "type": "result",
+  "duration_ms": 46167,
+  "uuid": "178b001e-0f2a-4949-b379-19b4ea404425",
+  "ttft_stream_ms": 722,
+  "time_to_request_ms": 89,
+  "first_content_frame_ms": 722,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+ },
+ "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (n : ℕ) (x : ℝ) (h₀ : ∀ k : ℕ, 0 < k → ∀ m : ℤ, x ≠ m * π / 2 ^ k) (h₁ : 0 < n), (∑ k ∈ Finset.Icc 1 n, 1 / Real.sin (2 ^ k * x)) = 1 / Real.tan x - 1 / Real.tan (2 ^ n * x) := by\n  intro n x h₀ h₁\n  clear h₁\n  have hs : ∀ k : ℕ, Real.sin (2 ^ k * x) ≠ 0 := by\n    intro k hk\n    rw [Real.sin_eq_zero_iff] at hk\n    obtain ⟨m, hm⟩ := hk\n    rcases Nat.eq_zero_or_pos k with rfl | hk0\n    · apply h₀ 1 one_pos (2 * m)\n      push_cast\n      simp at hm\n      linarith\n    · apply h₀ k hk0 m\n      rw [eq_div_iff (by positivity)]\n      have : (2:ℝ)^k ≠ 0 := by positivity\n      field_simp at hm ⊢\n      linarith\n  have key : ∀ y : ℝ, Real.sin y ≠ 0 → Real.sin (2 * y) ≠ 0 → 1 / Real.sin (2 * y) = 1 / Real.tan y - 1 / Real.tan (2 * y) := by\n    intro y h1 h2\n    have hc : Real.cos y ≠ 0 := by\n      intro hc\n      apply h2\n      rw [Real.sin_two_mul, hc]; ring\n    rw [Real.tan_eq_sin_div_cos, Real.tan_eq_sin_div_cos, one_div_div, one_div_div]\n    rw [Real.sin_two_mul, Real.cos_two_mul]\n    have h3 : Real.sin y * Real.cos y ≠ 0 := mul_ne_zero h1 hc\n    field_simp\n    ring\n  induction n with\n  | zero => simp\n  | succ m ih =>\n    have e : (2:ℝ) ^ (m + 1) * x = 2 * (2 ^ m * x) := by ring\n    rw [Finset.sum_Icc_succ_top (by omega), ih]\n    have := key (2 ^ m * x) (hs m) (by rw [← e]; exact hs (m+1))\n    rw [← e] at this\n    rw [this]; ring\n"
+}

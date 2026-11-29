@@ -1,0 +1,111 @@
+{
+ "task": "mf_imo_1959_p1",
+ "condition": "base",
+ "model": "sonnet",
+ "returncode": 0,
+ "wall_seconds": 14.1,
+ "stderr": "",
+ "result": {
+  "duration_api_ms": 6682,
+  "stop_reason": "end_turn",
+  "session_id": "f7d7f930-51d3-4012-9222-32605852a6e8",
+  "total_cost_usd": 0.0243142,
+  "usage": {
+   "input_tokens": 4,
+   "cache_creation_input_tokens": 3394,
+   "cache_read_input_tokens": 8602,
+   "output_tokens": 987,
+   "output_tokens_details": {
+    "thinking_tokens": 179
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 3394,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 433,
+     "cache_read_input_tokens": 5590,
+     "cache_creation_input_tokens": 816,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 816
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "modelUsage": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 4,
+    "outputTokens": 987,
+    "cacheReadInputTokens": 8602,
+    "cacheCreationInputTokens": 3394,
+    "webSearchRequests": 0,
+    "costUSD": 0.0243142,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 179,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 3394,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+   "spawned": 0,
+   "requested": {
+    "background": 0,
+    "foreground": 0,
+    "unset": 0
+   },
+   "started_in_background": 0,
+   "max_depth": 0,
+   "spawned_by_subagents": 0,
+   "completed": 0,
+   "failed": 0,
+   "killed": {
+    "parent": 0,
+    "user": 0,
+    "system": 0
+   },
+   "refused": {
+    "depth_limit": 0,
+    "concurrency_limit": 0,
+    "budget": 0
+   },
+   "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 2,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The proof passes the `check` tool. The only message is a warning that `h₀` is unused.\n\nThe idea: let d be the gcd. Then d divides both 2·(21n+4) = 42n+8 and 3·(14n+3) = 42n+9. So d divides their difference, which is 1, and therefore d = 1.\n\n```lean\nimport Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (n : ℕ) (h₀ : 0 < n), Nat.gcd (21*n + 4) (14*n + 3) = 1 := by\n  intro n _\n  have h1 : Nat.gcd (21*n + 4) (14*n + 3) ∣ 2*(21*n+4) := Dvd.dvd.mul_left (Nat.gcd_dvd_left _ _) _\n  have h2 : Nat.gcd (21*n + 4) (14*n + 3) ∣ 3*(14*n+3) := Dvd.dvd.mul_left (Nat.gcd_dvd_right _ _) _\n  have h3 := Nat.dvd_sub h2 h1\n  have : 3*(14*n+3) - 2*(21*n+4) = 1 := by omega\n  rw [this] at h3\n  exact Nat.dvd_one.mp h3\n```",
+  "ttft_ms": 2094,
+  "type": "result",
+  "duration_ms": 12709,
+  "uuid": "18270ae8-edd2-49d0-8664-cff01d7ba656",
+  "ttft_stream_ms": 721,
+  "time_to_request_ms": 83,
+  "first_content_frame_ms": 721,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+ },
+ "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (n : ℕ) (h₀ : 0 < n), Nat.gcd (21*n + 4) (14*n + 3) = 1 := by\n  intro n _\n  have h1 : Nat.gcd (21*n + 4) (14*n + 3) ∣ 2*(21*n+4) := Dvd.dvd.mul_left (Nat.gcd_dvd_left _ _) _\n  have h2 : Nat.gcd (21*n + 4) (14*n + 3) ∣ 3*(14*n+3) := Dvd.dvd.mul_left (Nat.gcd_dvd_right _ _) _\n  have h3 := Nat.dvd_sub h2 h1\n  have : 3*(14*n+3) - 2*(21*n+4) = 1 := by omega\n  rw [this] at h3\n  exact Nat.dvd_one.mp h3\n"
+}

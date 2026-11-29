@@ -1,0 +1,111 @@
+{
+ "task": "mf_imo_1984_p2",
+ "condition": "aquifer",
+ "model": "sonnet",
+ "returncode": 0,
+ "wall_seconds": 14.7,
+ "stderr": "",
+ "result": {
+  "duration_api_ms": 8516,
+  "stop_reason": "end_turn",
+  "session_id": "73b59ce7-2249-4e2c-9c55-64651047b49e",
+  "total_cost_usd": 0.0314454,
+  "usage": {
+   "input_tokens": 4,
+   "cache_creation_input_tokens": 4612,
+   "cache_read_input_tokens": 8694,
+   "output_tokens": 1212,
+   "output_tokens_details": {
+    "thinking_tokens": 440
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 4612,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 427,
+     "cache_read_input_tokens": 5682,
+     "cache_creation_input_tokens": 1942,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 1942
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "modelUsage": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 4,
+    "outputTokens": 1212,
+    "cacheReadInputTokens": 8694,
+    "cacheCreationInputTokens": 4612,
+    "webSearchRequests": 0,
+    "costUSD": 0.0314454,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 440,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 4612,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+   "spawned": 0,
+   "requested": {
+    "background": 0,
+    "foreground": 0,
+    "unset": 0
+   },
+   "started_in_background": 0,
+   "max_depth": 0,
+   "spawned_by_subagents": 0,
+   "completed": 0,
+   "failed": 0,
+   "killed": {
+    "parent": 0,
+    "user": 0,
+    "system": 0
+   },
+   "refused": {
+    "depth_limit": 0,
+    "concurrency_limit": 0,
+    "budget": 0
+   },
+   "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 2,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The proof passed the `check` tool with no errors, only linter warnings.\n\nApproach: assume `a + b < 19`. Then `a` and `b` are each between 1 and 17, so `interval_cases` splits the problem into finitely many pairs. In every case `omega` closes the goal, using the hypotheses and the bounds directly. The `norm_num at h₄` fallback was never needed.\n\n```lean\nimport Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (a b : ℤ) (h₀ : 0 < a ∧ 0 < b) (h₁ : ¬7 ∣ a) (h₂ : ¬7 ∣ b) (h₃ : ¬7 ∣ a + b) (h₄ : 7 ^ 7 ∣ (a + b) ^ 7 - a ^ 7 - b ^ 7), 19 ≤ a + b := by\n  intro a b h₀ h₁ h₂ h₃ h₄\n  by_contra h\n  obtain ⟨ha, hb⟩ := h₀\n  have : a ≤ 17 := by omega\n  have : b ≤ 17 := by omega\n  interval_cases a <;> interval_cases b <;> first | omega | (norm_num at h₄)\n```",
+  "ttft_ms": 4095,
+  "type": "result",
+  "duration_ms": 13366,
+  "uuid": "e00ceff0-857c-404d-a3e5-9ef75208ecfb",
+  "ttft_stream_ms": 619,
+  "time_to_request_ms": 36,
+  "first_content_frame_ms": 619,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+ },
+ "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (a b : ℤ) (h₀ : 0 < a ∧ 0 < b) (h₁ : ¬7 ∣ a) (h₂ : ¬7 ∣ b) (h₃ : ¬7 ∣ a + b) (h₄ : 7 ^ 7 ∣ (a + b) ^ 7 - a ^ 7 - b ^ 7), 19 ≤ a + b := by\n  intro a b h₀ h₁ h₂ h₃ h₄\n  by_contra h\n  obtain ⟨ha, hb⟩ := h₀\n  have : a ≤ 17 := by omega\n  have : b ≤ 17 := by omega\n  interval_cases a <;> interval_cases b <;> first | omega | (norm_num at h₄)\n"
+}

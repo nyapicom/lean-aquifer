@@ -1,0 +1,111 @@
+{
+ "task": "mf_imo_1960_p2",
+ "condition": "base",
+ "model": "sonnet",
+ "returncode": 0,
+ "wall_seconds": 23.8,
+ "stderr": "",
+ "result": {
+  "duration_api_ms": 9181,
+  "stop_reason": "end_turn",
+  "session_id": "47271c8b-fc5d-4d25-99d9-c623b8fcf051",
+  "total_cost_usd": 0.0325686,
+  "usage": {
+   "input_tokens": 4,
+   "cache_creation_input_tokens": 4230,
+   "cache_read_input_tokens": 8706,
+   "output_tokens": 1477,
+   "output_tokens_details": {
+    "thinking_tokens": 314
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 4230,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 663,
+     "cache_read_input_tokens": 5694,
+     "cache_creation_input_tokens": 1548,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 1548
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "modelUsage": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 4,
+    "outputTokens": 1477,
+    "cacheReadInputTokens": 8706,
+    "cacheCreationInputTokens": 4230,
+    "webSearchRequests": 0,
+    "costUSD": 0.0325686,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 314,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 4230,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+   "spawned": 0,
+   "requested": {
+    "background": 0,
+    "foreground": 0,
+    "unset": 0
+   },
+   "started_in_background": 0,
+   "max_depth": 0,
+   "spawned_by_subagents": 0,
+   "completed": 0,
+   "failed": 0,
+   "killed": {
+    "parent": 0,
+    "user": 0,
+    "system": 0
+   },
+   "refused": {
+    "depth_limit": 0,
+    "concurrency_limit": 0,
+    "budget": 0
+   },
+   "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 2,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The proof passes the `check` tool. The only messages are unused-variable warnings, and the axioms are the standard ones.\n\nLet s = √(1+2x), so s ≥ 0 and x = (s²−1)/2. Then 4x² = (s²−1)² = (1−s)²(1+s)². Since (1−s)² ≠ 0, the fraction in h₂ simplifies to (1+s)².\n\nThe inequality becomes (1+s)² < s² + 8, which gives s < 7/2. Hence 1+2x < 49/4, so x < 45/8. The bound −1/2 ≤ x follows directly from h₀.\n\n```lean\nimport Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (x : ℝ) (h₀ : 0 ≤ 1 + 2 * x) (h₁ : (1 - Real.sqrt (1 + 2 * x))^2 ≠ 0) (h₂ : (4 * x^2) / (1 - Real.sqrt (1 + 2*x))^2 < 2*x + 9) (h₃ : x ≠ 0), -(1 / 2) ≤ x ∧ x < 45 / 8 := by\n  intro x h₀ h₁ h₂ h₃\n  have hs : Real.sqrt (1 + 2*x) ^ 2 = 1 + 2*x := Real.sq_sqrt h₀\n  have hs0 := Real.sqrt_nonneg (1 + 2*x)\n  set s := Real.sqrt (1 + 2*x)\n  have key : 4 * x^2 / (1 - s)^2 = (1 + s)^2 := by\n    rw [div_eq_iff h₁]\n    have : x = (s^2 - 1)/2 := by linarith\n    rw [this]; ring\n  rw [key] at h₂\n  refine ⟨by linarith, ?_⟩\n  have : s < 7/2 := by nlinarith\n  nlinarith\n```",
+  "ttft_ms": 3175,
+  "type": "result",
+  "duration_ms": 22495,
+  "uuid": "c8134f60-7450-4845-b9c5-b4c327fb9b2b",
+  "ttft_stream_ms": 790,
+  "time_to_request_ms": 38,
+  "first_content_frame_ms": 791,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+ },
+ "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (x : ℝ) (h₀ : 0 ≤ 1 + 2 * x) (h₁ : (1 - Real.sqrt (1 + 2 * x))^2 ≠ 0) (h₂ : (4 * x^2) / (1 - Real.sqrt (1 + 2*x))^2 < 2*x + 9) (h₃ : x ≠ 0), -(1 / 2) ≤ x ∧ x < 45 / 8 := by\n  intro x h₀ h₁ h₂ h₃\n  have hs : Real.sqrt (1 + 2*x) ^ 2 = 1 + 2*x := Real.sq_sqrt h₀\n  have hs0 := Real.sqrt_nonneg (1 + 2*x)\n  set s := Real.sqrt (1 + 2*x)\n  have key : 4 * x^2 / (1 - s)^2 = (1 + s)^2 := by\n    rw [div_eq_iff h₁]\n    have : x = (s^2 - 1)/2 := by linarith\n    rw [this]; ring\n  rw [key] at h₂\n  refine ⟨by linarith, ?_⟩\n  have : s < 7/2 := by nlinarith\n  nlinarith\n"
+}

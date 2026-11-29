@@ -1,0 +1,111 @@
+{
+ "task": "mf_imo_1965_p1",
+ "condition": "base",
+ "model": "sonnet",
+ "returncode": 0,
+ "wall_seconds": 46.3,
+ "stderr": "",
+ "result": {
+  "duration_api_ms": 35373,
+  "stop_reason": "end_turn",
+  "session_id": "d4728cf0-12d9-492f-9edc-0dc8f1785d8e",
+  "total_cost_usd": 0.0993912,
+  "usage": {
+   "input_tokens": 6,
+   "cache_creation_input_tokens": 9292,
+   "cache_read_input_tokens": 18812,
+   "output_tokens": 6033,
+   "output_tokens_details": {
+    "thinking_tokens": 2197
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 9292,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 1557,
+     "cache_read_input_tokens": 10054,
+     "cache_creation_input_tokens": 2250,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 2250
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "modelUsage": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 6,
+    "outputTokens": 6033,
+    "cacheReadInputTokens": 18812,
+    "cacheCreationInputTokens": 9292,
+    "webSearchRequests": 0,
+    "costUSD": 0.0993912,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 2197,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 9292,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+   "spawned": 0,
+   "requested": {
+    "background": 0,
+    "foreground": 0,
+    "unset": 0
+   },
+   "started_in_background": 0,
+   "max_depth": 0,
+   "spawned_by_subagents": 0,
+   "completed": 0,
+   "failed": 0,
+   "killed": {
+    "parent": 0,
+    "user": 0,
+    "system": 0
+   },
+   "refused": {
+    "depth_limit": 0,
+    "concurrency_limit": 0,
+    "budget": 0
+   },
+   "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 3,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The proof below passes `check` with only the standard axioms. The only warnings are linter notes: `push_neg` is deprecated, and the named hypotheses `h₀`–`h₃` are reported as unreferenced because the proof uses the `intro`'d copies.\n\nThe idea: suppose the conclusion fails, so `x < π/4` or `x > 7π/4`.\n\n1. Write `s = sin x` and `c = cos x`. Then `sin 2x = 2sc`, and `1 + 2sc = (c+s)²` and `1 − 2sc = (c−s)²`.\n2. Whenever `c + s ≥ 0` and `c − s ≥ 0`, the two square roots are `c+s` and `c−s`. Their difference is `2s`, so the middle expression is `|2s|`.\n3. If `x < π/4`, then `0 ≤ sin x < cos x`. The middle expression becomes `2s`, and `h₂` gives `2c ≤ 2s`, a contradiction.\n4. If `x > 7π/4`, put `y = 2π − x` in `[0, π/4)`. The same inequalities hold for `y`, which give `0 ≤ −sin x < cos x`. The middle expression becomes `|2s| = −2s`, and `h₂` gives `2c ≤ −2s`, a contradiction.\n\nThe second hypothesis `h₃` is never needed.\n\n```lean\nimport Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (x : ℝ) (h₀ : 0 ≤ x) (h₁ : x ≤ 2 * π) (h₂ : 2 * Real.cos x ≤ abs (Real.sqrt (1 + Real.sin (2 * x)) - Real.sqrt (1 - Real.sin (2 * x)))) (h₃ : abs (Real.sqrt (1 + Real.sin (2 * x)) - Real.sqrt (1 - Real.sin (2 * x))) ≤ Real.sqrt 2), π / 4 ≤ x ∧ x ≤ 7 * π / 4 := by\n  intro x h0 h1 h2 h3\n  by_contra hn\n  have hs : Real.sin (2*x) = 2 * Real.sin x * Real.cos x := Real.sin_two_mul x\n  have key : ∀ s c : ℝ, s^2+c^2=1 → 0 ≤ c+s → 0 ≤ c-s →\n      Real.sqrt (1+2*s*c) - Real.sqrt (1-2*s*c) = 2*s := by\n    intro s c h a b\n    have e1 : 1+2*s*c=(c+s)^2 := by nlinarith\n    have e2 : 1-2*s*c=(c-s)^2 := by nlinarith\n    rw [e1,e2, Real.sqrt_sq a, Real.sqrt_sq b]; ring\n  rw [hs] at h2\n  have hsc := Real.sin_sq_add_cos_sq x\n  rcases not_and_or.mp hn with h | h\n  · push_neg at h\n    have hsin : 0 ≤ Real.sin x := Real.sin_nonneg_of_nonneg_of_le_pi h0 (by linarith [Real.pi_pos])\n    have hlt : Real.sin x < Real.cos x := by\n      rw [← Real.cos_pi_div_two_sub]\n      exact Real.cos_lt_cos_of_nonneg_of_le_pi h0 (by linarith [Real.pi_pos]) (by linarith)\n    have := key _ _ hsc (by linarith) (by linarith)\n    rw [this, abs_of_nonneg (by linarith)] at h2\n    linarith\n  · push_neg at h\n    have hy : 0 ≤ Real.sin (2*π-x) := Real.sin_nonneg_of_nonneg_of_le_pi (by linarith) (by linarith [Real.pi_pos])\n    have hlt : Real.sin (2*π-x) < Real.cos (2*π-x) := by\n      rw [← Real.cos_pi_div_two_sub]\n      exact Real.cos_lt_cos_of_nonneg_of_le_pi (by linarith) (by linarith [Real.pi_pos]) (by linarith)\n    rw [Real.sin_two_pi_sub] at hy hlt\n    rw [Real.cos_two_pi_sub] at hlt\n    have := key _ _ hsc (by linarith) (by linarith)\n    rw [this, abs_of_nonpos (by linarith)] at h2\n    linarith\n```",
+  "ttft_ms": 15910,
+  "type": "result",
+  "duration_ms": 45031,
+  "uuid": "48c0508f-f603-4398-97fd-afc9407cd00c",
+  "ttft_stream_ms": 624,
+  "time_to_request_ms": 19,
+  "first_content_frame_ms": 624,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+ },
+ "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (x : ℝ) (h₀ : 0 ≤ x) (h₁ : x ≤ 2 * π) (h₂ : 2 * Real.cos x ≤ abs (Real.sqrt (1 + Real.sin (2 * x)) - Real.sqrt (1 - Real.sin (2 * x)))) (h₃ : abs (Real.sqrt (1 + Real.sin (2 * x)) - Real.sqrt (1 - Real.sin (2 * x))) ≤ Real.sqrt 2), π / 4 ≤ x ∧ x ≤ 7 * π / 4 := by\n  intro x h0 h1 h2 h3\n  by_contra hn\n  have hs : Real.sin (2*x) = 2 * Real.sin x * Real.cos x := Real.sin_two_mul x\n  have key : ∀ s c : ℝ, s^2+c^2=1 → 0 ≤ c+s → 0 ≤ c-s →\n      Real.sqrt (1+2*s*c) - Real.sqrt (1-2*s*c) = 2*s := by\n    intro s c h a b\n    have e1 : 1+2*s*c=(c+s)^2 := by nlinarith\n    have e2 : 1-2*s*c=(c-s)^2 := by nlinarith\n    rw [e1,e2, Real.sqrt_sq a, Real.sqrt_sq b]; ring\n  rw [hs] at h2\n  have hsc := Real.sin_sq_add_cos_sq x\n  rcases not_and_or.mp hn with h | h\n  · push_neg at h\n    have hsin : 0 ≤ Real.sin x := Real.sin_nonneg_of_nonneg_of_le_pi h0 (by linarith [Real.pi_pos])\n    have hlt : Real.sin x < Real.cos x := by\n      rw [← Real.cos_pi_div_two_sub]\n      exact Real.cos_lt_cos_of_nonneg_of_le_pi h0 (by linarith [Real.pi_pos]) (by linarith)\n    have := key _ _ hsc (by linarith) (by linarith)\n    rw [this, abs_of_nonneg (by linarith)] at h2\n    linarith\n  · push_neg at h\n    have hy : 0 ≤ Real.sin (2*π-x) := Real.sin_nonneg_of_nonneg_of_le_pi (by linarith) (by linarith [Real.pi_pos])\n    have hlt : Real.sin (2*π-x) < Real.cos (2*π-x) := by\n      rw [← Real.cos_pi_div_two_sub]\n      exact Real.cos_lt_cos_of_nonneg_of_le_pi (by linarith) (by linarith [Real.pi_pos]) (by linarith)\n    rw [Real.sin_two_pi_sub] at hy hlt\n    rw [Real.cos_two_pi_sub] at hlt\n    have := key _ _ hsc (by linarith) (by linarith)\n    rw [this, abs_of_nonpos (by linarith)] at h2\n    linarith\n"
+}

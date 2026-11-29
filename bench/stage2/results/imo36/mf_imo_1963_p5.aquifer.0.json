@@ -1,0 +1,111 @@
+{
+ "task": "mf_imo_1963_p5",
+ "condition": "aquifer",
+ "model": "sonnet",
+ "returncode": 0,
+ "wall_seconds": 28.1,
+ "stderr": "",
+ "result": {
+  "duration_api_ms": 14369,
+  "stop_reason": "end_turn",
+  "session_id": "6c43ca01-300d-4dc5-a8d6-4d39963557c6",
+  "total_cost_usd": 0.0414378,
+  "usage": {
+   "input_tokens": 4,
+   "cache_creation_input_tokens": 4165,
+   "cache_read_input_tokens": 8598,
+   "output_tokens": 2391,
+   "output_tokens_details": {
+    "thinking_tokens": 494
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 4165,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 1022,
+     "cache_read_input_tokens": 5586,
+     "cache_creation_input_tokens": 1591,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 1591
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "modelUsage": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 4,
+    "outputTokens": 2391,
+    "cacheReadInputTokens": 8598,
+    "cacheCreationInputTokens": 4165,
+    "webSearchRequests": 0,
+    "costUSD": 0.0414378,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 494,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 4165,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+   "spawned": 0,
+   "requested": {
+    "background": 0,
+    "foreground": 0,
+    "unset": 0
+   },
+   "started_in_background": 0,
+   "max_depth": 0,
+   "spawned_by_subagents": 0,
+   "completed": 0,
+   "failed": 0,
+   "killed": {
+    "parent": 0,
+    "user": 0,
+    "system": 0
+   },
+   "refused": {
+    "depth_limit": 0,
+    "concurrency_limit": 0,
+    "budget": 0
+   },
+   "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 2,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The proof compiles with the `check` tool. The only message is a missing-docstring style warning, and the axioms are the standard ones.\n\n**Idea:** write x = π/7. Since 5x = π − 2x, cos 2x = −cos 5x, so the sum is cos x + cos 3x + cos 5x. Multiplying each term by 2 sin x gives a telescoping sum that equals sin 6x. Since 6x = π − x, sin 6x = sin x. Then sin x · (2·(sum) − 1) = 0 and sin x > 0, so the sum is 1/2.\n\n```lean\nimport Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : Real.cos (π / 7) - Real.cos (2 * π / 7) + Real.cos (3 * π / 7) = 1 / 2 := by\n  set x := π / 7 with hx\n  have e2 : 2 * π / 7 = 2 * x := by rw [hx]; ring\n  have e3 : 3 * π / 7 = 3 * x := by rw [hx]; ring\n  rw [e2, e3]\n  have h1 : Real.cos (2 * x) = - Real.cos (5 * x) := by\n    have : 5 * x = π - 2 * x := by rw [hx]; ring\n    rw [this, Real.cos_pi_sub]; ring\n  have h6 : Real.sin (6 * x) = Real.sin x := by\n    have : 6 * x = π - x := by rw [hx]; ring\n    rw [this, Real.sin_pi_sub]\n  have a1 : Real.sin (2 * x) = 2 * Real.cos x * Real.sin x := by\n    rw [Real.sin_two_mul]; ring\n  have a3 : Real.sin (4 * x) - Real.sin (2 * x) = 2 * Real.cos (3 * x) * Real.sin x := by\n    have p : 4 * x = 3 * x + x := by ring\n    have q : 2 * x = 3 * x - x := by ring\n    rw [p, q, Real.sin_add, Real.sin_sub]; ring_nf\n  have a5 : Real.sin (6 * x) - Real.sin (4 * x) = 2 * Real.cos (5 * x) * Real.sin x := by\n    have p : 6 * x = 5 * x + x := by ring\n    have q : 4 * x = 5 * x - x := by ring\n    rw [p, q, Real.sin_add, Real.sin_sub]; ring_nf\n  have hs : 0 < Real.sin x := by\n    apply Real.sin_pos_of_pos_of_lt_pi\n    · rw [hx]; positivity\n    · rw [hx]; linarith [Real.pi_pos]\n  have : Real.sin x * (2 * (Real.cos x - Real.cos (2 * x) + Real.cos (3 * x)) - 1) = 0 := by\n    rw [h1]; nlinarith\n  rcases mul_eq_zero.mp this with h | h\n  · linarith\n  · linarith\n```",
+  "ttft_ms": 4378,
+  "type": "result",
+  "duration_ms": 26830,
+  "uuid": "41f00427-a527-4c12-ac79-eece1bfdbacc",
+  "ttft_stream_ms": 667,
+  "time_to_request_ms": 20,
+  "first_content_frame_ms": 667,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+ },
+ "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : Real.cos (π / 7) - Real.cos (2 * π / 7) + Real.cos (3 * π / 7) = 1 / 2 := by\n  set x := π / 7 with hx\n  have e2 : 2 * π / 7 = 2 * x := by rw [hx]; ring\n  have e3 : 3 * π / 7 = 3 * x := by rw [hx]; ring\n  rw [e2, e3]\n  have h1 : Real.cos (2 * x) = - Real.cos (5 * x) := by\n    have : 5 * x = π - 2 * x := by rw [hx]; ring\n    rw [this, Real.cos_pi_sub]; ring\n  have h6 : Real.sin (6 * x) = Real.sin x := by\n    have : 6 * x = π - x := by rw [hx]; ring\n    rw [this, Real.sin_pi_sub]\n  have a1 : Real.sin (2 * x) = 2 * Real.cos x * Real.sin x := by\n    rw [Real.sin_two_mul]; ring\n  have a3 : Real.sin (4 * x) - Real.sin (2 * x) = 2 * Real.cos (3 * x) * Real.sin x := by\n    have p : 4 * x = 3 * x + x := by ring\n    have q : 2 * x = 3 * x - x := by ring\n    rw [p, q, Real.sin_add, Real.sin_sub]; ring_nf\n  have a5 : Real.sin (6 * x) - Real.sin (4 * x) = 2 * Real.cos (5 * x) * Real.sin x := by\n    have p : 6 * x = 5 * x + x := by ring\n    have q : 4 * x = 5 * x - x := by ring\n    rw [p, q, Real.sin_add, Real.sin_sub]; ring_nf\n  have hs : 0 < Real.sin x := by\n    apply Real.sin_pos_of_pos_of_lt_pi\n    · rw [hx]; positivity\n    · rw [hx]; linarith [Real.pi_pos]\n  have : Real.sin x * (2 * (Real.cos x - Real.cos (2 * x) + Real.cos (3 * x)) - 1) = 0 := by\n    rw [h1]; nlinarith\n  rcases mul_eq_zero.mp this with h | h\n  · linarith\n  · linarith\n"
+}

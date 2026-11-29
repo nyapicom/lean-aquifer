@@ -1,0 +1,111 @@
+{
+ "task": "mf_imo_1988_p6",
+ "condition": "aquifer",
+ "model": "sonnet",
+ "returncode": 0,
+ "wall_seconds": 60.8,
+ "stderr": "",
+ "result": {
+  "duration_api_ms": 42339,
+  "stop_reason": "end_turn",
+  "session_id": "da3345cc-f43f-4ebe-8beb-3a0f68f7513f",
+  "total_cost_usd": 0.12471439999999999,
+  "usage": {
+   "input_tokens": 12,
+   "cache_creation_input_tokens": 12923,
+   "cache_read_input_tokens": 46484,
+   "output_tokens": 6835,
+   "output_tokens_details": {
+    "thinking_tokens": 1737
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 12923,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 1766,
+     "cache_read_input_tokens": 13567,
+     "cache_creation_input_tokens": 2368,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 2368
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "modelUsage": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 12,
+    "outputTokens": 6835,
+    "cacheReadInputTokens": 46484,
+    "cacheCreationInputTokens": 12923,
+    "webSearchRequests": 0,
+    "costUSD": 0.12471439999999999,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 1737,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 12923,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+   "spawned": 0,
+   "requested": {
+    "background": 0,
+    "foreground": 0,
+    "unset": 0
+   },
+   "started_in_background": 0,
+   "max_depth": 0,
+   "spawned_by_subagents": 0,
+   "completed": 0,
+   "failed": 0,
+   "killed": {
+    "parent": 0,
+    "user": 0,
+    "system": 0
+   },
+   "refused": {
+    "depth_limit": 0,
+    "concurrency_limit": 0,
+    "budget": 0
+   },
+   "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 6,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The `check` tool accepted the proof with only the standard axioms. This is IMO 1988 Problem 6, and I proved it by Vieta jumping with strong induction on `a + b`, in a helper lemma `key`.\n\nThe lemma shows that if `a² + b² = k(ab + 1)`, then `k` is a perfect square. The two main steps are:\n- **Base cases:** `a = 0` gives `k = b²`. `a = b` forces `k ≤ 1`.\n- **Descent step:** for `0 < a < b`, the other root `c = k·a − b` is a natural number with `c < a`, so the induction hypothesis applies to `(c, a)`.\n\nThe main theorem takes `k` from the divisibility hypothesis, applies `key` and converts to the real-number statement. The only warnings left are about the unused names `h₀` and `h₁`.\n\n```lean\nimport Mathlib\n\nopen Real Nat Topology Rat\n\nlemma key (k : ℕ) : ∀ s a b : ℕ, a + b = s → a ≤ b → a*a+b*b = k*(a*b+1) → ∃ d : ℕ, d*d = k := by\n  intro s\n  induction s using Nat.strong_induction_on with\n  | _ s ih =>\n    intro a b hs hab h\n    rcases Nat.eq_zero_or_pos a with rfl | ha\n    · exact ⟨b, by simpa using h⟩\n    rcases hab.eq_or_lt with rfl | hlt\n    · have : k ≤ 1 := by\n        by_contra hk\n        push Not at hk\n        nlinarith [Nat.mul_le_mul_left (a*a) hk]\n      interval_cases k\n      · exact ⟨0, rfl⟩\n      · exact ⟨1, rfl⟩\n    · have hz : (a:ℤ)*a+b*b = k*(a*b+1) := by exact_mod_cast h\n      have hc : 0 ≤ (k:ℤ)*a - b := by\n        by_contra hneg\n        push Not at hneg\n        have e : ((k:ℤ)*a-b)*((k:ℤ)*a-b) + a*a = k*(a*((k:ℤ)*a-b)+1) := by linear_combination hz\n        have hp : 0 < (k:ℤ)*(a*((k:ℤ)*a-b)+1) := by\n          rw [← e]; have : (0:ℤ) < a := by exact_mod_cast ha\n          nlinarith [mul_self_nonneg ((k:ℤ)*a-b), mul_pos this this]\n        have h1 : (a:ℤ)*((k:ℤ)*a-b)+1 ≤ 0 := by\n          have : (1:ℤ) ≤ a := by exact_mod_cast ha\n          nlinarith\n        have : (0:ℤ) ≤ k := by positivity\n        nlinarith [mul_nonpos_of_nonneg_of_nonpos this h1]\n      obtain ⟨c, hcc⟩ := Int.eq_ofNat_of_zero_le hc\n      have e : ((c:ℤ))*c + a*a = k*(a*c+1) := by rw [← hcc]; linear_combination hz\n      have e' : c*c+a*a = k*(a*c+1) := by exact_mod_cast e\n      have hcb : (c:ℤ)*b = a*a - k := by rw [← hcc]; linear_combination (-1:ℤ)*hz\n      have hca : c < a := by\n        by_contra hge\n        push Not at hge\n        have : (a:ℤ) ≤ c := by exact_mod_cast hge\n        have hl : (a:ℤ) < b := by exact_mod_cast hlt\n        have : (0:ℤ) ≤ k := by positivity\n        nlinarith\n      exact ih (c+a) (by omega) c a rfl hca.le (by rw [mul_comm c a]; exact e')\n\ntheorem task : ∀ (a b : ℕ) (h₀ : 0 < a ∧ 0 < b) (h₁ : a * b + 1 ∣ a ^ 2 + b ^ 2), ∃ x : ℕ, (x ^ 2 : ℝ) = (a ^ 2 + b ^ 2) / (a * b + 1) := by\n  intro a b h₀ h₁\n  obtain ⟨k, hk⟩ := h₁\n  have hk' : a*a+b*b = k*(a*b+1) := by nlinarith\n  have hd : ∃ d : ℕ, d*d = k := by\n    rcases le_total a b with h | h\n    · exact key k _ a b rfl h hk'\n    · exact key k _ b a rfl h (by nlinarith)\n  obtain ⟨d, hd⟩ := hd\n  refine ⟨d, ?_⟩\n  have hpos : (a:ℝ)*b+1 ≠ 0 := by positivity\n  rw [eq_div_iff hpos]\n  have : ((a^2+b^2 : ℕ):ℝ) = (((a*b+1)*k : ℕ):ℝ) := by rw [hk]\n  push_cast at this\n  rw [this, ← hd]; push_cast; ring\n```",
+  "ttft_ms": 1150,
+  "type": "result",
+  "duration_ms": 59385,
+  "uuid": "6fc4b65f-2692-432c-979f-25d0af300c79",
+  "ttft_stream_ms": 734,
+  "time_to_request_ms": 113,
+  "first_content_frame_ms": 734,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+ },
+ "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\n\nlemma key (k : ℕ) : ∀ s a b : ℕ, a + b = s → a ≤ b → a*a+b*b = k*(a*b+1) → ∃ d : ℕ, d*d = k := by\n  intro s\n  induction s using Nat.strong_induction_on with\n  | _ s ih =>\n    intro a b hs hab h\n    rcases Nat.eq_zero_or_pos a with rfl | ha\n    · exact ⟨b, by simpa using h⟩\n    rcases hab.eq_or_lt with rfl | hlt\n    · have : k ≤ 1 := by\n        by_contra hk\n        push Not at hk\n        nlinarith [Nat.mul_le_mul_left (a*a) hk]\n      interval_cases k\n      · exact ⟨0, rfl⟩\n      · exact ⟨1, rfl⟩\n    · have hz : (a:ℤ)*a+b*b = k*(a*b+1) := by exact_mod_cast h\n      have hc : 0 ≤ (k:ℤ)*a - b := by\n        by_contra hneg\n        push Not at hneg\n        have e : ((k:ℤ)*a-b)*((k:ℤ)*a-b) + a*a = k*(a*((k:ℤ)*a-b)+1) := by linear_combination hz\n        have hp : 0 < (k:ℤ)*(a*((k:ℤ)*a-b)+1) := by\n          rw [← e]; have : (0:ℤ) < a := by exact_mod_cast ha\n          nlinarith [mul_self_nonneg ((k:ℤ)*a-b), mul_pos this this]\n        have h1 : (a:ℤ)*((k:ℤ)*a-b)+1 ≤ 0 := by\n          have : (1:ℤ) ≤ a := by exact_mod_cast ha\n          nlinarith\n        have : (0:ℤ) ≤ k := by positivity\n        nlinarith [mul_nonpos_of_nonneg_of_nonpos this h1]\n      obtain ⟨c, hcc⟩ := Int.eq_ofNat_of_zero_le hc\n      have e : ((c:ℤ))*c + a*a = k*(a*c+1) := by rw [← hcc]; linear_combination hz\n      have e' : c*c+a*a = k*(a*c+1) := by exact_mod_cast e\n      have hcb : (c:ℤ)*b = a*a - k := by rw [← hcc]; linear_combination (-1:ℤ)*hz\n      have hca : c < a := by\n        by_contra hge\n        push Not at hge\n        have : (a:ℤ) ≤ c := by exact_mod_cast hge\n        have hl : (a:ℤ) < b := by exact_mod_cast hlt\n        have : (0:ℤ) ≤ k := by positivity\n        nlinarith\n      exact ih (c+a) (by omega) c a rfl hca.le (by rw [mul_comm c a]; exact e')\n\ntheorem task : ∀ (a b : ℕ) (h₀ : 0 < a ∧ 0 < b) (h₁ : a * b + 1 ∣ a ^ 2 + b ^ 2), ∃ x : ℕ, (x ^ 2 : ℝ) = (a ^ 2 + b ^ 2) / (a * b + 1) := by\n  intro a b h₀ h₁\n  obtain ⟨k, hk⟩ := h₁\n  have hk' : a*a+b*b = k*(a*b+1) := by nlinarith\n  have hd : ∃ d : ℕ, d*d = k := by\n    rcases le_total a b with h | h\n    · exact key k _ a b rfl h hk'\n    · exact key k _ b a rfl h (by nlinarith)\n  obtain ⟨d, hd⟩ := hd\n  refine ⟨d, ?_⟩\n  have hpos : (a:ℝ)*b+1 ≠ 0 := by positivity\n  rw [eq_div_iff hpos]\n  have : ((a^2+b^2 : ℕ):ℝ) = (((a*b+1)*k : ℕ):ℝ) := by rw [hk]\n  push_cast at this\n  rw [this, ← hd]; push_cast; ring\n"
+}

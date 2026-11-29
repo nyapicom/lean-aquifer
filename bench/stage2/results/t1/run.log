@@ -1,0 +1,37 @@
+Imo2017P6_imo2017_p6 base run0: 286.4s, turns=4, tools={'mcp__aquifer__check': 3}, final_file=yes
+Imo2017P6_imo2017_p6 aquifer run0: 270.0s, turns=5, tools={'mcp__aquifer__check': 4}, final_file=yes
+Usa2003P6_usa2003_p6 base run0: 1200.0s, turns=None, tools={'mcp__aquifer__check': 1}, final_file=no
+Usa2003P6_usa2003_p6 base run0: 326.1s, turns=2, tools={'mcp__aquifer__check': 1}, final_file=yes
+Usa2003P6_usa2003_p6 aquifer run0: 1288.5s, turns=None, tools={'mcp__aquifer__resolve': 1, 'mcp__aquifer__search': 2, 'mcp__aquifer__check': 28, 'bash': 1}, final_file=no
+ZerosOnesAndTwos_ones_and_twos base run0: 42.4s, turns=3, tools={'mcp__aquifer__check': 2}, final_file=yes
+ZerosOnesAndTwos_ones_and_twos aquifer run0: 38.9s, turns=3, tools={'mcp__aquifer__check': 2}, final_file=yes
+ZerosOnesAndTwos_zeroes_and_ones base run0: 46.7s, turns=3, tools={'mcp__aquifer__check': 2}, final_file=yes
+ZerosOnesAndTwos_zeroes_and_ones aquifer run0: 37.4s, turns=3, tools={'mcp__aquifer__check': 2}, final_file=yes
+Usa1983P5_usa1983_p5 base run0: 125.5s, turns=4, tools={'mcp__aquifer__check': 3}, final_file=yes
+Usa1983P5_usa1983_p5 aquifer run0: 65.4s, turns=4, tools={'mcp__aquifer__resolve': 1, 'mcp__aquifer__check': 2}, final_file=yes
+Imo1985P6_imo1985_p6 base run0: 3300.9s, turns=4, tools={'mcp__aquifer__check': 3}, final_file=yes
+Imo1985P6_imo1985_p6 aquifer run0: 144.5s (wall 146.6s), turns=5, tools={'mcp__aquifer__resolve': 1, 'mcp__aquifer__check': 3}, final_file=yes
+Imo2009P6_imo2009_p6 base run0: 600.0s (wall 601.9s), turns=8, tools={'mcp__aquifer__check': 7}, final_file=yes
+Imo2009P6_imo2009_p6 aquifer run0: 550.7s (wall 553.7s), turns=6, tools={'mcp__aquifer__search': 3, 'mcp__aquifer__resolve': 1, 'mcp__aquifer__check': 1}, final_file=no
+Imo2021P2_imo2021_p2 base run0: 0.5s (wall 1.9s), turns=1, tools={}, final_file=no
+Imo2021P2_imo2021_p2 aquifer run0: 0.5s (wall 1.8s), turns=1, tools={}, final_file=no
+Imo2009P6_imo2009_p6 aquifer run0: 917.4s (wall 921.5s), turns=9, tools={'mcp__aquifer__search': 1, 'mcp__aquifer__resolve': 1, 'mcp__aquifer__check': 6}, final_file=yes
+Imo2021P2_imo2021_p2 base run0: 228.0s (wall 229.5s), turns=6, tools={'mcp__aquifer__check': 5}, final_file=yes
+Imo2021P2_imo2021_p2 aquifer run0: 250.3s (wall 251.9s), turns=12, tools={'mcp__aquifer__resolve': 1, 'mcp__aquifer__check': 10}, final_file=yes
+Usa2022P1_usa2022_p1 base run0: 314.9s (wall 316.5s), turns=5, tools={'mcp__aquifer__check': 4}, final_file=yes
+Usa2022P1_usa2022_p1 aquifer run0: 242.0s (wall 243.5s), turns=7, tools={'mcp__aquifer__resolve': 1, 'mcp__aquifer__check': 5}, final_file=yes
+Usa2020P6_usa2020_p6 base run0: 405.3s (wall 407.4s), turns=4, tools={'mcp__aquifer__check': 3}, final_file=yes
+Usa2020P6_usa2020_p6 aquifer run0: 542.7s (wall 544.1s), turns=4, tools={'mcp__aquifer__check': 3}, final_file=yes
+Usa2002P5_usa2002_p5 base run0: 316.1s (wall 317.5s), turns=5, tools={'mcp__aquifer__check': 4}, final_file=yes
+Usa2002P5_usa2002_p5 aquifer run0: 213.3s (wall 216.5s), turns=4, tools={'mcp__aquifer__check': 3}, final_file=yes
+Usa2008P6_usa2008_p6 base run0: 138.3s (wall 139.7s), turns=5, tools={'mcp__aquifer__check': 4}, final_file=yes
+Usa2008P6_usa2008_p6 aquifer run0: 185.5s (wall 187.0s), turns=9, tools={'mcp__aquifer__check': 8}, final_file=yes
+Usa1980P3_usa1980_p3 base run0: 57.0s (wall 58.5s), turns=3, tools={'mcp__aquifer__check': 2}, final_file=yes
+Usa1980P3_usa1980_p3 aquifer run0: 83.6s (wall 85.1s), turns=2, tools={'mcp__aquifer__check': 1}, final_file=yes
+Usa1997P3_usa1997_p3 base run0: 106.6s (wall 108.0s), turns=5, tools={'mcp__aquifer__check': 4}, final_file=yes
+Usa1997P3_usa1997_p3 aquifer run0: 123.2s (wall 124.7s), turns=4, tools={'mcp__aquifer__resolve': 1, 'mcp__aquifer__check': 2}, final_file=yes
+Usa2009P6_usa2009_p6 base run0: 99.0s (wall 100.4s), turns=3, tools={'mcp__aquifer__check': 2}, final_file=yes
+Usa2009P6_usa2009_p6 aquifer run0: 173.6s (wall 175.1s), turns=7, tools={'mcp__aquifer__resolve': 1, 'mcp__aquifer__check': 5}, final_file=yes
+Imo1983P5_imo1983_p5 base run0: 54.3s (wall 55.8s), turns=2, tools={'mcp__aquifer__check': 1}, final_file=yes
+Imo1983P5_imo1983_p5 aquifer run0: 96.6s (wall 98.1s), turns=3, tools={'mcp__aquifer__check': 2}, final_file=yes
+usage limit reached at Imo1985P4_imo1985_p4 base run0: You've hit your 5-hour limit · resets 2am (Asia/Tokyo)

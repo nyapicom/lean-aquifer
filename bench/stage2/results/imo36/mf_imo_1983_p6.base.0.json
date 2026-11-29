@@ -1,0 +1,111 @@
+{
+ "task": "mf_imo_1983_p6",
+ "condition": "base",
+ "model": "sonnet",
+ "returncode": 0,
+ "wall_seconds": 25.5,
+ "stderr": "",
+ "result": {
+  "duration_api_ms": 17065,
+  "stop_reason": "end_turn",
+  "session_id": "f1f1caff-0738-4071-9cdf-62d6f870b28f",
+  "total_cost_usd": 0.053640999999999994,
+  "usage": {
+   "input_tokens": 8,
+   "cache_creation_input_tokens": 6209,
+   "cache_read_input_tokens": 23090,
+   "output_tokens": 2648,
+   "output_tokens_details": {
+    "thinking_tokens": 339
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 6209,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 804,
+     "cache_read_input_tokens": 7805,
+     "cache_creation_input_tokens": 1416,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 1416
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "modelUsage": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 8,
+    "outputTokens": 2648,
+    "cacheReadInputTokens": 23090,
+    "cacheCreationInputTokens": 6209,
+    "webSearchRequests": 0,
+    "costUSD": 0.053640999999999994,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 339,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 6209,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+   "spawned": 0,
+   "requested": {
+    "background": 0,
+    "foreground": 0,
+    "unset": 0
+   },
+   "started_in_background": 0,
+   "max_depth": 0,
+   "spawned_by_subagents": 0,
+   "completed": 0,
+   "failed": 0,
+   "killed": {
+    "parent": 0,
+    "user": 0,
+    "system": 0
+   },
+   "refused": {
+    "depth_limit": 0,
+    "concurrency_limit": 0,
+    "budget": 0
+   },
+   "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 4,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The proof below passed `check` with only the standard axioms (L1). The only messages were unused-variable warnings.\n\nThe idea is the usual triangle substitution. Set x = (b+c−a)/2, y = (c+a−b)/2 and z = (a+b−c)/2. The triangle inequalities make all three positive, and a = y+z, b = z+x, c = x+y.\n\nThe lemma `key` proves the inequality in x, y, z by `nlinarith` with squared-difference hints. It is then applied to those three values, and `convert ... using 1` followed by `ring` closes the goal.\n\n```lean\nimport Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (a b c : ℝ) (h₀ : 0 < a ∧ 0 < b ∧ 0 < c) (h₁ : c < a + b) (h₂ : b < a + c) (h₃ : a < b + c), 0 ≤ a^2 * b * (a - b) + b^2 * c * (b - c) + c^2 * a * (c - a) := by\n  rintro a b c ⟨ha, hb, hc⟩ h₁ h₂ h₃\n  have key : ∀ x y z : ℝ, 0 < x → 0 < y → 0 < z → 0 ≤ (y+z)^2*(z+x)*(y-x) + (z+x)^2*(x+y)*(z-y) + (x+y)^2*(y+z)*(x-z) := by\n    intro x y z hx hy hz\n    nlinarith [mul_pos hx hy, mul_pos hy hz, mul_pos hx hz, sq_nonneg (x*x-y*z), sq_nonneg (y*y-z*x), sq_nonneg (z*z-x*y), sq_nonneg (x*y-y*z), sq_nonneg (y*z-z*x), sq_nonneg (z*x-x*y), sq_nonneg (x^2-x*y), sq_nonneg (y^2-y*z), sq_nonneg (z^2-z*x), sq_nonneg (x^2-x*z), sq_nonneg (y^2-y*x), sq_nonneg (z^2-z*y)]\n  have := key ((b+c-a)/2) ((c+a-b)/2) ((a+b-c)/2) (by linarith) (by linarith) (by linarith)\n  convert this using 1\n  ring\n```",
+  "ttft_ms": 1987,
+  "type": "result",
+  "duration_ms": 24297,
+  "uuid": "31f1f759-aaef-4508-8aca-3e243627fe68",
+  "ttft_stream_ms": 766,
+  "time_to_request_ms": 18,
+  "first_content_frame_ms": 766,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+ },
+ "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (a b c : ℝ) (h₀ : 0 < a ∧ 0 < b ∧ 0 < c) (h₁ : c < a + b) (h₂ : b < a + c) (h₃ : a < b + c), 0 ≤ a^2 * b * (a - b) + b^2 * c * (b - c) + c^2 * a * (c - a) := by\n  rintro a b c ⟨ha, hb, hc⟩ h₁ h₂ h₃\n  have key : ∀ x y z : ℝ, 0 < x → 0 < y → 0 < z → 0 ≤ (y+z)^2*(z+x)*(y-x) + (z+x)^2*(x+y)*(z-y) + (x+y)^2*(y+z)*(x-z) := by\n    intro x y z hx hy hz\n    nlinarith [mul_pos hx hy, mul_pos hy hz, mul_pos hx hz, sq_nonneg (x*x-y*z), sq_nonneg (y*y-z*x), sq_nonneg (z*z-x*y), sq_nonneg (x*y-y*z), sq_nonneg (y*z-z*x), sq_nonneg (z*x-x*y), sq_nonneg (x^2-x*y), sq_nonneg (y^2-y*z), sq_nonneg (z^2-z*x), sq_nonneg (x^2-x*z), sq_nonneg (y^2-y*x), sq_nonneg (z^2-z*y)]\n  have := key ((b+c-a)/2) ((c+a-b)/2) ((a+b-c)/2) (by linarith) (by linarith) (by linarith)\n  convert this using 1\n  ring\n"
+}

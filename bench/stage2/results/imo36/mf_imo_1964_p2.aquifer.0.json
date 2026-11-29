@@ -1,0 +1,111 @@
+{
+ "task": "mf_imo_1964_p2",
+ "condition": "aquifer",
+ "model": "sonnet",
+ "returncode": 0,
+ "wall_seconds": 17.8,
+ "stderr": "",
+ "result": {
+  "duration_api_ms": 7321,
+  "stop_reason": "end_turn",
+  "session_id": "ec215d44-002b-4595-abf7-932f8cbd1a46",
+  "total_cost_usd": 0.0292002,
+  "usage": {
+   "input_tokens": 4,
+   "cache_creation_input_tokens": 4096,
+   "cache_read_input_tokens": 8682,
+   "output_tokens": 1194,
+   "output_tokens_details": {
+    "thinking_tokens": 0
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 4096,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 594,
+     "cache_read_input_tokens": 5670,
+     "cache_creation_input_tokens": 1438,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 1438
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "modelUsage": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 4,
+    "outputTokens": 1194,
+    "cacheReadInputTokens": 8682,
+    "cacheCreationInputTokens": 4096,
+    "webSearchRequests": 0,
+    "costUSD": 0.0292002,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 0,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 4096,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+   "spawned": 0,
+   "requested": {
+    "background": 0,
+    "foreground": 0,
+    "unset": 0
+   },
+   "started_in_background": 0,
+   "max_depth": 0,
+   "spawned_by_subagents": 0,
+   "completed": 0,
+   "failed": 0,
+   "killed": {
+    "parent": 0,
+    "user": 0,
+    "system": 0
+   },
+   "refused": {
+    "depth_limit": 0,
+    "concurrency_limit": 0,
+    "budget": 0
+   },
+   "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 2,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The proof passes the `check` tool with only standard axioms. The inequality is Schur's inequality of degree 1. A single `nlinarith` call closes it, using hint terms built from the triangle-inequality differences, squares of pairwise differences, and positivity products. The only warnings are linter notes about unused hypothesis names.\n\n```lean\nimport Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (a b c : ℝ) (h₀ : 0 < a ∧ 0 < b ∧ 0 < c) (h₁ : c < a + b) (h₂ : b < a + c) (h₃ : a < b + c), a^2 * (b + c - a) + b^2 * (c + a - b) + c^2 * (a + b - c) ≤ 3 * a * b * c := by\n  intro a b c h₀ h₁ h₂ h₃\n  obtain ⟨ha, hb, hc⟩ := h₀\n  nlinarith [mul_pos (sub_pos.2 h₁) (sub_pos.2 h₂), mul_pos (sub_pos.2 h₂) (sub_pos.2 h₃), mul_pos (sub_pos.2 h₁) (sub_pos.2 h₃), sq_nonneg (a-b), sq_nonneg (b-c), sq_nonneg (c-a), mul_pos ha hb, mul_pos hb hc, mul_pos ha hc, mul_nonneg ha.le (sq_nonneg (b-c)), mul_nonneg hb.le (sq_nonneg (c-a)), mul_nonneg hc.le (sq_nonneg (a-b)), mul_self_nonneg (a+b-c), mul_self_nonneg (a-b+c)]\n```",
+  "ttft_ms": 1443,
+  "type": "result",
+  "duration_ms": 16548,
+  "uuid": "2209615b-223a-45b4-bb41-6c9668ac6642",
+  "ttft_stream_ms": 707,
+  "time_to_request_ms": 155,
+  "first_content_frame_ms": 707,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+ },
+ "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (a b c : ℝ) (h₀ : 0 < a ∧ 0 < b ∧ 0 < c) (h₁ : c < a + b) (h₂ : b < a + c) (h₃ : a < b + c), a^2 * (b + c - a) + b^2 * (c + a - b) + c^2 * (a + b - c) ≤ 3 * a * b * c := by\n  intro a b c h₀ h₁ h₂ h₃\n  obtain ⟨ha, hb, hc⟩ := h₀\n  nlinarith [mul_pos (sub_pos.2 h₁) (sub_pos.2 h₂), mul_pos (sub_pos.2 h₂) (sub_pos.2 h₃), mul_pos (sub_pos.2 h₁) (sub_pos.2 h₃), sq_nonneg (a-b), sq_nonneg (b-c), sq_nonneg (c-a), mul_pos ha hb, mul_pos hb hc, mul_pos ha hc, mul_nonneg ha.le (sq_nonneg (b-c)), mul_nonneg hb.le (sq_nonneg (c-a)), mul_nonneg hc.le (sq_nonneg (a-b)), mul_self_nonneg (a+b-c), mul_self_nonneg (a-b+c)]\n"
+}

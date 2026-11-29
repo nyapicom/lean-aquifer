@@ -1,0 +1,111 @@
+{
+ "task": "mf_imo_1984_p6",
+ "condition": "base",
+ "model": "sonnet",
+ "returncode": 0,
+ "wall_seconds": 81.5,
+ "stderr": "",
+ "result": {
+  "duration_api_ms": 63821,
+  "stop_reason": "end_turn",
+  "session_id": "be564cff-f092-408a-8fec-a0134a4febe8",
+  "total_cost_usd": 0.16346499999999997,
+  "usage": {
+   "input_tokens": 6,
+   "cache_creation_input_tokens": 13133,
+   "cache_read_input_tokens": 20910,
+   "output_tokens": 10883,
+   "output_tokens_details": {
+    "thinking_tokens": 3277
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 13133,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 2816,
+     "cache_read_input_tokens": 12201,
+     "cache_creation_input_tokens": 3944,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 3944
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "modelUsage": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 6,
+    "outputTokens": 10883,
+    "cacheReadInputTokens": 20910,
+    "cacheCreationInputTokens": 13133,
+    "webSearchRequests": 0,
+    "costUSD": 0.16346499999999997,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 3277,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 13133,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+   "spawned": 0,
+   "requested": {
+    "background": 0,
+    "foreground": 0,
+    "unset": 0
+   },
+   "started_in_background": 0,
+   "max_depth": 0,
+   "spawned_by_subagents": 0,
+   "completed": 0,
+   "failed": 0,
+   "killed": {
+    "parent": 0,
+    "user": 0,
+    "system": 0
+   },
+   "refused": {
+    "depth_limit": 0,
+    "concurrency_limit": 0,
+    "budget": 0
+   },
+   "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 3,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The theorem is proved, and the `check` tool accepts it with only the standard axioms. Its remaining output was warnings: `push_neg` is deprecated, and the binders `h₀`–`h₅` are flagged as unused after `intro`.\n\nThe proof follows the standard argument (IMO 1984 Problem 6):\n\n1. From `a*d = b*c` and `a < b < c`, we get `a + d > b + c`, so `k > m`. Write `k = m + t` with `t ≥ 1`, and `m = n + 2` (since `b + c ≥ 8`).\n2. Write `b = a + 2u`. Substituting into `a*2^k = a² + a*d = a² + b*c = a² + b*2^m − b²` gives `u(a+u) = 2^n · (a + 2u − a·2^t)`, so `2^n ∣ u(a+u)`.\n3. `a` is odd, so `u` and `a+u` have opposite parity, and `2^n` divides one of them. The bounds `u < 2^n` and `a+u < 2^(n+1)` (from `b < c` and `b + c = 2^m`) force `a + u = 2^n`.\n4. Cancelling `2^n` in the equation from step 2 gives `a·2^t = 2^n`. Since `a` is odd, it is coprime to `2^n` and divides it, so `a = 1`.\n\n```lean\nimport Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (a b c d k m : ℕ) (h₀ : 0 < a ∧ 0 < b ∧ 0 < c ∧ 0 < d) (h₁ : Odd a ∧ Odd b ∧ Odd c ∧ Odd d) (h₂ : a < b ∧ b < c ∧ c < d) (h₃ : a * d = b * c) (h₄ : a + d = 2^k) (h₅ : b + c = 2^m), a = 1 := by\n  intro a b c d k m h₀ h₁ h₂ h₃ h₄ h₅\n  obtain ⟨ha, hb, hc, hd⟩ := h₀\n  obtain ⟨oa, ob, oc, od⟩ := h₁\n  obtain ⟨hab, hbc, hcd⟩ := h₂\n  have hlt : b + c < a + d := by\n    by_contra h\n    push_neg at h\n    have h1 : a * (a + d) ≤ a * (b + c) := Nat.mul_le_mul_left _ h\n    have h2 : 0 < (b - a) * (c - a) := Nat.mul_pos (by omega) (by omega)\n    obtain ⟨x, hx⟩ : ∃ x, b = a + x := ⟨b - a, by omega⟩\n    obtain ⟨y, hy⟩ : ∃ y, c = a + y := ⟨c - a, by omega⟩\n    subst hx hy\n    have : a + x - a = x := by omega\n    have : a + y - a = y := by omega\n    simp only [*] at h2\n    nlinarith\n  rw [h₄, h₅] at hlt\n  have hmk : m < k := (Nat.pow_lt_pow_iff_right (by norm_num)).1 hlt\n  obtain ⟨t, rfl⟩ : ∃ t, k = m + t := ⟨k - m, by omega⟩\n  have ht : 1 ≤ t := by omega\n  have hm : 3 ≤ m := by\n    by_contra h\n    push_neg at h\n    have : 2 ^ m ≤ 2 ^ 2 := Nat.pow_le_pow_right (by norm_num) (by omega)\n    obtain ⟨p, hp⟩ := oa\n    obtain ⟨q, hq⟩ := ob\n    omega\n  obtain ⟨n, rfl⟩ : ∃ n, m = n + 2 := ⟨m - 2, by omega⟩\n  obtain ⟨u, hu⟩ : ∃ u, b = a + 2 * u := by\n    obtain ⟨p, hp⟩ := oa\n    obtain ⟨q, hq⟩ := ob\n    exact ⟨q - p, by omega⟩\n  have hupos : 0 < u := by omega\n  have key : a * 2 ^ (n + 2 + t) + b ^ 2 = a ^ 2 + b * 2 ^ (n + 2) := by\n    rw [← h₄, ← h₅]; nlinarith\n  have keyz : (u : ℤ) * (a + u) = 2 ^ n * (a + 2 * u - a * 2 ^ t) := by\n    have := congrArg (fun x : ℕ => (x : ℤ)) key\n    simp only [Nat.cast_add, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat] at this\n    rw [hu] at this\n    push_cast at this\n    rw [pow_add, pow_add] at this\n    nlinarith\n  have hdvd : 2 ^ n ∣ u * (a + u) := by\n    have : ((2 ^ n : ℕ) : ℤ) ∣ ((u * (a + u) : ℕ) : ℤ) := by\n      push_cast\n      exact ⟨_, keyz⟩\n    exact Int.natCast_dvd_natCast.1 this\n  have hbu : u < 2 ^ n := by\n    have : 2 ^ (n + 2) = 4 * 2 ^ n := by ring\n    omega\n  have hau : a + u < 2 ^ (n + 1) := by\n    have : 2 ^ (n + 2) = 2 * 2 ^ (n + 1) := by ring\n    omega\n  have hcase : 2 ^ n ∣ a + u := by\n    have hnu : ¬ 2 ∣ (a + u) ∨ ¬ 2 ∣ u := by\n      obtain ⟨p, hp⟩ := oa\n      omega\n    rcases hnu with h | h\n    · have hc2 : Nat.Coprime (2 ^ n) (a + u) :=\n        Nat.Coprime.pow_left _ ((Nat.Prime.coprime_iff_not_dvd Nat.prime_two).2 h)\n      exact absurd (hc2.dvd_of_dvd_mul_right hdvd) (fun h' => by\n        have := Nat.le_of_dvd hupos h'\n        omega)\n    · have hc2 : Nat.Coprime (2 ^ n) u :=\n        Nat.Coprime.pow_left _ ((Nat.Prime.coprime_iff_not_dvd Nat.prime_two).2 h)\n      exact hc2.dvd_of_dvd_mul_left hdvd\n  obtain ⟨s, hs⟩ := hcase\n  have hs1 : s = 1 := by\n    have : 2 ^ (n + 1) = 2 * 2 ^ n := by ring\n    have hp : 0 < 2 ^ n := by positivity\n    rcases s with _ | _ | s\n    · omega\n    · rfl\n    · nlinarith\n  subst hs1\n  have hau2 : a + u = 2 ^ n := by omega\n  have e : (a : ℤ) * 2 ^ t = 2 ^ n := by\n    have hp : (0:ℤ) < 2 ^ n := by positivity\n    have : (a + u : ℤ) = 2 ^ n := by exact_mod_cast hau2\n    rw [this] at keyz\n    have : (u : ℤ) = a + 2 * u - a * 2 ^ t := by\n      apply mul_left_cancel₀ hp.ne'\n      linarith\n    linarith\n  have e2 : a * 2 ^ t = 2 ^ n := by exact_mod_cast e\n  have hdv : a ∣ 2 ^ n := ⟨2 ^ t, e2.symm⟩\n  have hcop : Nat.Coprime a (2 ^ n) :=\n    Nat.Coprime.pow_right _ ((Nat.coprime_comm).1 ((Nat.Prime.coprime_iff_not_dvd Nat.prime_two).2 (by\n      obtain ⟨p, hp⟩ := oa; omega)))\n  exact Nat.Coprime.eq_one_of_dvd hcop hdv\n```",
+  "ttft_ms": 24758,
+  "type": "result",
+  "duration_ms": 80292,
+  "uuid": "7798d9e9-99ee-4201-a1a9-42d45e754efe",
+  "ttft_stream_ms": 587,
+  "time_to_request_ms": 19,
+  "first_content_frame_ms": 587,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+ },
+ "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (a b c d k m : ℕ) (h₀ : 0 < a ∧ 0 < b ∧ 0 < c ∧ 0 < d) (h₁ : Odd a ∧ Odd b ∧ Odd c ∧ Odd d) (h₂ : a < b ∧ b < c ∧ c < d) (h₃ : a * d = b * c) (h₄ : a + d = 2^k) (h₅ : b + c = 2^m), a = 1 := by\n  intro a b c d k m h₀ h₁ h₂ h₃ h₄ h₅\n  obtain ⟨ha, hb, hc, hd⟩ := h₀\n  obtain ⟨oa, ob, oc, od⟩ := h₁\n  obtain ⟨hab, hbc, hcd⟩ := h₂\n  have hlt : b + c < a + d := by\n    by_contra h\n    push_neg at h\n    have h1 : a * (a + d) ≤ a * (b + c) := Nat.mul_le_mul_left _ h\n    have h2 : 0 < (b - a) * (c - a) := Nat.mul_pos (by omega) (by omega)\n    obtain ⟨x, hx⟩ : ∃ x, b = a + x := ⟨b - a, by omega⟩\n    obtain ⟨y, hy⟩ : ∃ y, c = a + y := ⟨c - a, by omega⟩\n    subst hx hy\n    have : a + x - a = x := by omega\n    have : a + y - a = y := by omega\n    simp only [*] at h2\n    nlinarith\n  rw [h₄, h₅] at hlt\n  have hmk : m < k := (Nat.pow_lt_pow_iff_right (by norm_num)).1 hlt\n  obtain ⟨t, rfl⟩ : ∃ t, k = m + t := ⟨k - m, by omega⟩\n  have ht : 1 ≤ t := by omega\n  have hm : 3 ≤ m := by\n    by_contra h\n    push_neg at h\n    have : 2 ^ m ≤ 2 ^ 2 := Nat.pow_le_pow_right (by norm_num) (by omega)\n    obtain ⟨p, hp⟩ := oa\n    obtain ⟨q, hq⟩ := ob\n    omega\n  obtain ⟨n, rfl⟩ : ∃ n, m = n + 2 := ⟨m - 2, by omega⟩\n  obtain ⟨u, hu⟩ : ∃ u, b = a + 2 * u := by\n    obtain ⟨p, hp⟩ := oa\n    obtain ⟨q, hq⟩ := ob\n    exact ⟨q - p, by omega⟩\n  have hupos : 0 < u := by omega\n  have key : a * 2 ^ (n + 2 + t) + b ^ 2 = a ^ 2 + b * 2 ^ (n + 2) := by\n    rw [← h₄, ← h₅]; nlinarith\n  have keyz : (u : ℤ) * (a + u) = 2 ^ n * (a + 2 * u - a * 2 ^ t) := by\n    have := congrArg (fun x : ℕ => (x : ℤ)) key\n    simp only [Nat.cast_add, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat] at this\n    rw [hu] at this\n    push_cast at this\n    rw [pow_add, pow_add] at this\n    nlinarith\n  have hdvd : 2 ^ n ∣ u * (a + u) := by\n    have : ((2 ^ n : ℕ) : ℤ) ∣ ((u * (a + u) : ℕ) : ℤ) := by\n      push_cast\n      exact ⟨_, keyz⟩\n    exact Int.natCast_dvd_natCast.1 this\n  have hbu : u < 2 ^ n := by\n    have : 2 ^ (n + 2) = 4 * 2 ^ n := by ring\n    omega\n  have hau : a + u < 2 ^ (n + 1) := by\n    have : 2 ^ (n + 2) = 2 * 2 ^ (n + 1) := by ring\n    omega\n  have hcase : 2 ^ n ∣ a + u := by\n    have hnu : ¬ 2 ∣ (a + u) ∨ ¬ 2 ∣ u := by\n      obtain ⟨p, hp⟩ := oa\n      omega\n    rcases hnu with h | h\n    · have hc2 : Nat.Coprime (2 ^ n) (a + u) :=\n        Nat.Coprime.pow_left _ ((Nat.Prime.coprime_iff_not_dvd Nat.prime_two).2 h)\n      exact absurd (hc2.dvd_of_dvd_mul_right hdvd) (fun h' => by\n        have := Nat.le_of_dvd hupos h'\n        omega)\n    · have hc2 : Nat.Coprime (2 ^ n) u :=\n        Nat.Coprime.pow_left _ ((Nat.Prime.coprime_iff_not_dvd Nat.prime_two).2 h)\n      exact hc2.dvd_of_dvd_mul_left hdvd\n  obtain ⟨s, hs⟩ := hcase\n  have hs1 : s = 1 := by\n    have : 2 ^ (n + 1) = 2 * 2 ^ n := by ring\n    have hp : 0 < 2 ^ n := by positivity\n    rcases s with _ | _ | s\n    · omega\n    · rfl\n    · nlinarith\n  subst hs1\n  have hau2 : a + u = 2 ^ n := by omega\n  have e : (a : ℤ) * 2 ^ t = 2 ^ n := by\n    have hp : (0:ℤ) < 2 ^ n := by positivity\n    have : (a + u : ℤ) = 2 ^ n := by exact_mod_cast hau2\n    rw [this] at keyz\n    have : (u : ℤ) = a + 2 * u - a * 2 ^ t := by\n      apply mul_left_cancel₀ hp.ne'\n      linarith\n    linarith\n  have e2 : a * 2 ^ t = 2 ^ n := by exact_mod_cast e\n  have hdv : a ∣ 2 ^ n := ⟨2 ^ t, e2.symm⟩\n  have hcop : Nat.Coprime a (2 ^ n) :=\n    Nat.Coprime.pow_right _ ((Nat.coprime_comm).1 ((Nat.Prime.coprime_iff_not_dvd Nat.prime_two).2 (by\n      obtain ⟨p, hp⟩ := oa; omega)))\n  exact Nat.Coprime.eq_one_of_dvd hcop hdv\n"
+}

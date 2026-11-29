@@ -1,0 +1,111 @@
+{
+ "task": "mf_imo_1966_p5",
+ "condition": "base",
+ "model": "sonnet",
+ "returncode": 0,
+ "wall_seconds": 31.6,
+ "stderr": "",
+ "result": {
+  "duration_api_ms": 22102,
+  "stop_reason": "end_turn",
+  "session_id": "0c1a11e5-9971-41de-b35d-2a7d445f7e2c",
+  "total_cost_usd": 0.07111880000000001,
+  "usage": {
+   "input_tokens": 4,
+   "cache_creation_input_tokens": 7339,
+   "cache_read_input_tokens": 9048,
+   "output_tokens": 4085,
+   "output_tokens_details": {
+    "thinking_tokens": 708
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 7339,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 1902,
+     "cache_read_input_tokens": 6036,
+     "cache_creation_input_tokens": 4315,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 4315
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "modelUsage": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 4,
+    "outputTokens": 4085,
+    "cacheReadInputTokens": 9048,
+    "cacheCreationInputTokens": 7339,
+    "webSearchRequests": 0,
+    "costUSD": 0.07111880000000001,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 708,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 7339,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+   "spawned": 0,
+   "requested": {
+    "background": 0,
+    "foreground": 0,
+    "unset": 0
+   },
+   "started_in_background": 0,
+   "max_depth": 0,
+   "spawned_by_subagents": 0,
+   "completed": 0,
+   "failed": 0,
+   "killed": {
+    "parent": 0,
+    "user": 0,
+    "system": 0
+   },
+   "refused": {
+    "depth_limit": 0,
+    "concurrency_limit": 0,
+    "budget": 0
+   },
+   "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 2,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The proof passes the `check` tool. The only messages are unused-variable warnings, and the theorem uses only the standard axioms.\n\nWrite p = a 1 − a 2, q = a 2 − a 3 and r = a 3 − a 4, all positive. Rewriting the absolute values with the given ordering turns the four equations into linear ones in `x 1, …, x 4`. Subtracting consecutive pairs gives three relations:\n\n- (h₉ − h₁₀) gives p·(x 2 + x 3 + x 4 − x 1) = 0, so x 1 = x 2 + x 3 + x 4.\n- (h₁₀ − h₁₁) gives q·(x 3 + x 4 − x 1 − x 2) = 0, so x 3 + x 4 = x 1 + x 2.\n- (h₁₁ − h₁₂) gives r·(x 4 − x 1 − x 2 − x 3) = 0, so x 4 = x 1 + x 2 + x 3.\n\nSince p, q and r are nonzero, each bracket vanishes. Adding the first and third relations gives x 2 + x 3 = 0, and subtracting them gives x 1 = x 4. The second relation then gives x 2 = x 3, so both are 0. Substituting back into h₉ gives (a 1 − a 4)·x 4 = 1, so x 1 = x 4 = 1 / |a 1 − a 4|.\n\n```lean\nimport Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (x a : ℕ → ℝ) (h₀ : a 1 ≠ a 2) (h₁ : a 1 ≠ a 3) (h₂ : a 1 ≠ a 4) (h₃ : a 2 ≠ a 3) (h₄ : a 2 ≠ a 4) (h₅ : a 3 ≠ a 4) (h₆ : a 1 > a 2) (h₇ : a 2 > a 3) (h₈ : a 3 > a 4) (h₉ : abs (a 1 - a 2) * x 2 + abs (a 1 - a 3) * x 3 + abs (a 1 - a 4) * x 4 = 1) (h₁₀ : abs (a 2 - a 1) * x 1 + abs (a 2 - a 3) * x 3 + abs (a 2 - a 4) * x 4 = 1) (h₁₁ : abs (a 3 - a 1) * x 1 + abs (a 3 - a 2) * x 2 + abs (a 3 - a 4) * x 4 = 1) (h₁₂ : abs (a 4 - a 1) * x 1 + abs (a 4 - a 2) * x 2 + abs (a 4 - a 3) * x 3 = 1), x 2 = 0 ∧ x 3 = 0 ∧ x 1 = 1 / abs (a 1 - a 4) ∧ x 4 = 1 / abs (a 1 - a 4) := by\n  intro x a h₀ h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ h₁₀ h₁₁ h₁₂\n  rw [abs_of_pos (by linarith : a 1 - a 2 > 0), abs_of_pos (by linarith : a 1 - a 3 > 0), abs_of_pos (by linarith : a 1 - a 4 > 0)] at h₉\n  rw [abs_of_neg (by linarith : a 2 - a 1 < 0), abs_of_pos (by linarith : a 2 - a 3 > 0), abs_of_pos (by linarith : a 2 - a 4 > 0)] at h₁₀\n  rw [abs_of_neg (by linarith : a 3 - a 1 < 0), abs_of_neg (by linarith : a 3 - a 2 < 0), abs_of_pos (by linarith : a 3 - a 4 > 0)] at h₁₁\n  rw [abs_of_neg (by linarith : a 4 - a 1 < 0), abs_of_neg (by linarith : a 4 - a 2 < 0), abs_of_neg (by linarith : a 4 - a 3 < 0)] at h₁₂\n  have e1 : (a 1 - a 2) * (x 2 + x 3 + x 4 - x 1) = 0 := by nlinarith\n  have e2 : (a 2 - a 3) * (x 3 + x 4 - x 1 - x 2) = 0 := by nlinarith\n  have e3 : (a 3 - a 4) * (x 4 - x 1 - x 2 - x 3) = 0 := by nlinarith\n  have f1 := (mul_eq_zero.mp e1).resolve_left (by linarith)\n  have f2 := (mul_eq_zero.mp e2).resolve_left (by linarith)\n  have f3 := (mul_eq_zero.mp e3).resolve_left (by linarith)\n  have hx2 : x 2 = 0 := by linarith\n  have hx3 : x 3 = 0 := by linarith\n  have hx14 : x 1 = x 4 := by linarith\n  rw [abs_of_pos (by linarith : a 1 - a 4 > 0)]\n  have hp : a 1 - a 4 ≠ 0 := by linarith\n  refine ⟨hx2, hx3, ?_, ?_⟩\n  · rw [eq_div_iff hp]; rw [hx2, hx3, ← hx14] at h₉; linarith\n  · rw [eq_div_iff hp]; rw [hx2, hx3] at h₉; linarith\n```",
+  "ttft_ms": 5710,
+  "type": "result",
+  "duration_ms": 30333,
+  "uuid": "0acec8be-1cad-4da3-b5bb-1a569501571c",
+  "ttft_stream_ms": 740,
+  "time_to_request_ms": 124,
+  "first_content_frame_ms": 740,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+ },
+ "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (x a : ℕ → ℝ) (h₀ : a 1 ≠ a 2) (h₁ : a 1 ≠ a 3) (h₂ : a 1 ≠ a 4) (h₃ : a 2 ≠ a 3) (h₄ : a 2 ≠ a 4) (h₅ : a 3 ≠ a 4) (h₆ : a 1 > a 2) (h₇ : a 2 > a 3) (h₈ : a 3 > a 4) (h₉ : abs (a 1 - a 2) * x 2 + abs (a 1 - a 3) * x 3 + abs (a 1 - a 4) * x 4 = 1) (h₁₀ : abs (a 2 - a 1) * x 1 + abs (a 2 - a 3) * x 3 + abs (a 2 - a 4) * x 4 = 1) (h₁₁ : abs (a 3 - a 1) * x 1 + abs (a 3 - a 2) * x 2 + abs (a 3 - a 4) * x 4 = 1) (h₁₂ : abs (a 4 - a 1) * x 1 + abs (a 4 - a 2) * x 2 + abs (a 4 - a 3) * x 3 = 1), x 2 = 0 ∧ x 3 = 0 ∧ x 1 = 1 / abs (a 1 - a 4) ∧ x 4 = 1 / abs (a 1 - a 4) := by\n  intro x a h₀ h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ h₁₀ h₁₁ h₁₂\n  rw [abs_of_pos (by linarith : a 1 - a 2 > 0), abs_of_pos (by linarith : a 1 - a 3 > 0), abs_of_pos (by linarith : a 1 - a 4 > 0)] at h₉\n  rw [abs_of_neg (by linarith : a 2 - a 1 < 0), abs_of_pos (by linarith : a 2 - a 3 > 0), abs_of_pos (by linarith : a 2 - a 4 > 0)] at h₁₀\n  rw [abs_of_neg (by linarith : a 3 - a 1 < 0), abs_of_neg (by linarith : a 3 - a 2 < 0), abs_of_pos (by linarith : a 3 - a 4 > 0)] at h₁₁\n  rw [abs_of_neg (by linarith : a 4 - a 1 < 0), abs_of_neg (by linarith : a 4 - a 2 < 0), abs_of_neg (by linarith : a 4 - a 3 < 0)] at h₁₂\n  have e1 : (a 1 - a 2) * (x 2 + x 3 + x 4 - x 1) = 0 := by nlinarith\n  have e2 : (a 2 - a 3) * (x 3 + x 4 - x 1 - x 2) = 0 := by nlinarith\n  have e3 : (a 3 - a 4) * (x 4 - x 1 - x 2 - x 3) = 0 := by nlinarith\n  have f1 := (mul_eq_zero.mp e1).resolve_left (by linarith)\n  have f2 := (mul_eq_zero.mp e2).resolve_left (by linarith)\n  have f3 := (mul_eq_zero.mp e3).resolve_left (by linarith)\n  have hx2 : x 2 = 0 := by linarith\n  have hx3 : x 3 = 0 := by linarith\n  have hx14 : x 1 = x 4 := by linarith\n  rw [abs_of_pos (by linarith : a 1 - a 4 > 0)]\n  have hp : a 1 - a 4 ≠ 0 := by linarith\n  refine ⟨hx2, hx3, ?_, ?_⟩\n  · rw [eq_div_iff hp]; rw [hx2, hx3, ← hx14] at h₉; linarith\n  · rw [eq_div_iff hp]; rw [hx2, hx3] at h₉; linarith\n"
+}

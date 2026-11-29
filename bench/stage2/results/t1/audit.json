@@ -1,0 +1,2698 @@
+[
+ {
+  "file": "Imo1983P5_imo1983_p5.aquifer.0.json",
+  "task": "Imo1983P5_imo1983_p5",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "gg"
+  ],
+  "name": "gg_eq",
+  "type": "∀ (n : ℕ), gg n = n % 2 + 3 * gg (n / 2)",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 1
+ },
+ {
+  "file": "Imo1983P5_imo1983_p5.aquifer.0.json",
+  "task": "Imo1983P5_imo1983_p5",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "gg"
+  ],
+  "name": "gg_ap",
+  "type": "∀ (s a b c : ℕ), a + c = s → gg a + gg c = 2 * gg b → a = c",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 1
+ },
+ {
+  "file": "Imo1983P5_imo1983_p5.aquifer.0.json",
+  "task": "Imo1983P5_imo1983_p5",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "gg"
+  ],
+  "name": "gg_bound",
+  "type": "∀ (k n : ℕ), n < 2 ^ k → 2 * gg n + 1 ≤ 3 ^ k",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 1
+ },
+ {
+  "file": "Imo1983P5_imo1983_p5.aquifer.0.json",
+  "task": "Imo1983P5_imo1983_p5",
+  "condition": "aquifer",
+  "candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo1994P3",
+    "name": "Imo1994P3.ones_eq_zero",
+    "new_goals": 1,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo1987P6",
+    "name": "Imo1987P6.zero_of_le_sub_pos",
+    "new_goals": 3,
+    "specificity": 3,
+    "same_problem": false
+   }
+  ],
+  "file_constants": [
+   "gg"
+  ],
+  "name": "gg.eq_1",
+  "type": "gg 0 = 0",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo1994P3",
+    "name": "Imo1994P3.ones_eq_zero",
+    "new_goals": 1,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo1987P6",
+    "name": "Imo1987P6.zero_of_le_sub_pos",
+    "new_goals": 3,
+    "specificity": 3,
+    "same_problem": false
+   }
+  ],
+  "unfolded_file_constants_left": 1
+ },
+ {
+  "file": "Imo1983P5_imo1983_p5.aquifer.0.json",
+  "task": "Imo1983P5_imo1983_p5",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "gg",
+   "gg.match_1"
+  ],
+  "name": "gg.eq_def",
+  "type": "∀ (x : ℕ),\n  gg x =\n    match x with\n    | 0 => 0\n    | n.succ => (n + 1) % 2 + 3 * gg ((n + 1) / 2)",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 1
+ },
+ {
+  "file": "Imo1983P5_imo1983_p5.aquifer.0.json",
+  "task": "Imo1983P5_imo1983_p5",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "gg"
+  ],
+  "name": "gg.eq_2",
+  "type": "∀ (n : ℕ), gg n.succ = (n + 1) % 2 + 3 * gg ((n + 1) / 2)",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 1
+ },
+ {
+  "file": "Imo1983P5_imo1983_p5.base.0.json",
+  "task": "Imo1983P5_imo1983_p5",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "ff"
+  ],
+  "name": "ff_key",
+  "type": "∀ (n a b c : ℕ), a + c = n → ff a + ff c = 2 * ff b → a = c",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 1
+ },
+ {
+  "file": "Imo1983P5_imo1983_p5.base.0.json",
+  "task": "Imo1983P5_imo1983_p5",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "ff"
+  ],
+  "name": "ff_bound",
+  "type": "∀ (m k : ℕ), k < 2 ^ m → 2 * ff k + 1 ≤ 3 ^ m",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 1
+ },
+ {
+  "file": "Imo1983P5_imo1983_p5.base.0.json",
+  "task": "Imo1983P5_imo1983_p5",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "ff"
+  ],
+  "name": "ff_step",
+  "type": "∀ (n : ℕ), ff n = 3 * ff (n / 2) + n % 2",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 1
+ },
+ {
+  "file": "Imo1983P5_imo1983_p5.base.0.json",
+  "task": "Imo1983P5_imo1983_p5",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "ff"
+  ],
+  "name": "ff.eq_1",
+  "type": "∀ (n : ℕ), ff n = if n = 0 then 0 else 3 * ff (n / 2) + n % 2",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 1
+ },
+ {
+  "file": "Imo1983P5_imo1983_p5.base.0.json",
+  "task": "Imo1983P5_imo1983_p5",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "ff"
+  ],
+  "name": "ff.eq_def",
+  "type": "∀ (n : ℕ), ff n = if n = 0 then 0 else 3 * ff (n / 2) + n % 2",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 1
+ },
+ {
+  "file": "Imo2009P6_imo2009_p6.aquifer.0.json",
+  "task": "Imo2009P6_imo2009_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "GoodSeq"
+  ],
+  "name": "goodSeq_of_le",
+  "type": "∀ {ι : Type u_1} (f : ι → ℤ) (M : Finset ℤ) (l : List ι) (t : ℤ),\n  (∀ z ∈ l, 0 < f z) → (∀ m ∈ M, m ≤ t) → GoodSeq f t l M",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2009P6_imo2009_p6.aquifer.0.json",
+  "task": "Imo2009P6_imo2009_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "GoodSeq"
+  ],
+  "name": "GoodSeq.eq_2",
+  "type": "∀ {ι : Type u_1} (f : ι → ℤ) (x : ℤ) (x_1 : Finset ℤ) (y : ι) (l : List ι),\n  GoodSeq f x (y :: l) x_1 = (x + f y ∉ x_1 ∧ GoodSeq f (x + f y) l x_1)",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2009P6_imo2009_p6.aquifer.0.json",
+  "task": "Imo2009P6_imo2009_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "GoodSeq"
+  ],
+  "name": "goodSeq_ins",
+  "type": "∀ {ι : Type u_1} [DecidableEq ι] (f : ι → ℤ) (x : ι) (M M' : Finset ℤ) (m0 : ℤ),\n  (∀ m ∈ M, m = m0 ∨ m ∈ M') →\n    ∀ (ρ : List ι) (t : ℤ),\n      (∀ m ∈ M, t < m → m0 ≤ m) →\n        t + f x ≤ m0 →\n          (∀ z ∈ ρ, 0 < f z ∧ f z < f x) →\n            GoodSeq f (t + f x) ρ M' → t + f x + (List.map f ρ).sum ∉ M → ∃ l, l.Perm (x :: ρ) ∧ GoodSeq f t l M",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2009P6_imo2009_p6.aquifer.0.json",
+  "task": "Imo2009P6_imo2009_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "GoodSeq"
+  ],
+  "name": "goodSeq_take",
+  "type": "∀ {ι : Type u_1} (f : ι → ℤ) (M : Finset ℤ) (l : List ι) (t : ℤ),\n  GoodSeq f t l M → ∀ k < l.length, t + (List.map f (List.take (k + 1) l)).sum ∉ M",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2009P6_imo2009_p6.aquifer.0.json",
+  "task": "Imo2009P6_imo2009_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [],
+  "name": "sum_fin_filter",
+  "type": "∀ (n : ℕ) (L : List ℤ), L.length = n → ∀ (i : Fin n), ∑ j with j ≤ i, L.getD (↑j) 0 = (List.take (↑i + 1) L).sum"
+ },
+ {
+  "file": "Imo2009P6_imo2009_p6.aquifer.0.json",
+  "task": "Imo2009P6_imo2009_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "GoodSeq"
+  ],
+  "name": "GoodSeq.eq_1",
+  "type": "∀ {ι : Type u_1} (f : ι → ℤ) (x : ℤ) (x_1 : Finset ℤ), GoodSeq f x [] x_1 = True",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2009P6_imo2009_p6.aquifer.0.json",
+  "task": "Imo2009P6_imo2009_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "GoodSeq"
+  ],
+  "name": "main_aux",
+  "type": "∀ {ι : Type u_1} [inst : DecidableEq ι] (f : ι → ℤ),\n  Function.Injective f →\n    (∀ (i : ι), 0 < f i) →\n      ∀ (k : ℕ) (S : Finset ι) (t : ℤ) (M : Finset ℤ),\n        S.card = k →\n          {m ∈ M | t < m}.card < S.card → t + ∑ i ∈ S, f i ∉ M → ∃ l, l.Nodup ∧ l.toFinset = S ∧ GoodSeq f t l M",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2009P6_imo2009_p6.aquifer.0.json",
+  "task": "Imo2009P6_imo2009_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "GoodSeq"
+  ],
+  "name": "goodSeq_swap",
+  "type": "∀ {ι : Type u_1} (f : ι → ℤ) (M M' : Finset ℤ) (m0 : ℤ),\n  (∀ m ∈ M, m = m0 ∨ m ∈ M') → ∀ (l : List ι) (T : ℤ), (∀ z ∈ l, 0 < f z) → m0 ≤ T → GoodSeq f T l M' → GoodSeq f T l M",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2009P6_imo2009_p6.aquifer.0.json",
+  "task": "Imo2009P6_imo2009_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [],
+  "name": "sum_take_eq",
+  "type": "∀ (L : List ℤ), ∀ m ≤ L.length, (List.take m L).sum = ∑ k ∈ Finset.range m, L.getD k 0"
+ },
+ {
+  "file": "Imo2009P6_imo2009_p6.base.0.json",
+  "task": "Imo2009P6_imo2009_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "G"
+  ],
+  "name": "mirror",
+  "type": "∀ (l : List ℤ) (M N : Finset ℤ), G 0 l M → 0 ∉ M → (∀ x ∈ N, l.sum - x ∈ M) → G 0 l.reverse N",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2009P6_imo2009_p6.base.0.json",
+  "task": "Imo2009P6_imo2009_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "G"
+  ],
+  "name": "G_cons",
+  "type": "∀ (q z : ℤ) (l : List ℤ) (M : Finset ℤ), G q (z :: l) M ↔ q + z ∉ M ∧ G (q + z) l M",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2009P6_imo2009_p6.base.0.json",
+  "task": "Imo2009P6_imo2009_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "G"
+  ],
+  "name": "ins",
+  "type": "∀ (c : ℤ) (M M' : Finset ℤ) (mx : ℤ),\n  (∀ m ∈ M, m ≤ mx) →\n    (∀ m ∈ M, m ≠ mx → m ∈ M') →\n      ∀ (b : List ℤ) (q : ℤ), (∀ x ∈ b, 0 < x ∧ x < c) → G q b M' → q + b.sum + c ∉ M → ∃ l, l.Perm (c :: b) ∧ G q l M",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2009P6_imo2009_p6.base.0.json",
+  "task": "Imo2009P6_imo2009_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [],
+  "name": "sum_list",
+  "type": "∀ (l : List ℤ), l.Nodup → l.sum = l.toFinset.sum id"
+ },
+ {
+  "file": "Imo2009P6_imo2009_p6.base.0.json",
+  "task": "Imo2009P6_imo2009_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "G"
+  ],
+  "name": "G_nil",
+  "type": "∀ (q : ℤ) (M : Finset ℤ), G q [] M",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.aquifer.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "MM"
+  ],
+  "name": "MM_linpow",
+  "type": "∀ (a b : ℤ) (d : ℕ), (fun x y => (a * x + b * y) ^ d) ∈ MM d",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.aquifer.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [],
+  "name": "euler",
+  "type": "∀ (f c : ℤ), c ≠ 0 → IsCoprime f c → f ^ (2 * c.natAbs.totient) ≡ 1 [ZMOD c]"
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.aquifer.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "MM"
+  ],
+  "name": "MM_prod",
+  "type": "∀ (S : Finset (ℤ × ℤ)), (∏ s ∈ S, fun x y => s.2 * x - s.1 * y) ∈ MM S.card",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.aquifer.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "MM"
+  ],
+  "name": "MM_pow",
+  "type": "∀ {n : ℕ} {f : ℤ → ℤ → ℤ}, f ∈ MM n → ∀ (k : ℕ), f ^ k ∈ MM (n * k)",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.aquifer.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "MM"
+  ],
+  "name": "aux",
+  "type": "∀ (S : Finset (ℤ × ℤ)), (∀ s ∈ S, IsCoprime s.1 s.2) → ∃ n, 0 < n ∧ Even n ∧ ∃ F ∈ MM n, ∀ s ∈ S, F s.1 s.2 = 1",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.aquifer.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "MM"
+  ],
+  "name": "MM_mul",
+  "type": "∀ {n m : ℕ} {f g : ℤ → ℤ → ℤ}, f ∈ MM n → g ∈ MM m → f * g ∈ MM (n + m)",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.aquifer.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "MM"
+  ],
+  "name": "MM_hom",
+  "type": "∀ {n : ℕ} {f : ℤ → ℤ → ℤ}, f ∈ MM n → ∀ (l x y : ℤ), f (l * x) (l * y) = l ^ n * f x y",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.aquifer.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "MM"
+  ],
+  "name": "MM_cong",
+  "type": "∀ {n : ℕ} {f : ℤ → ℤ → ℤ}, f ∈ MM n → ∀ (L x y x' y' : ℤ), x ≡ x' [ZMOD L] → y ≡ y' [ZMOD L] → f x y ≡ f x' y' [ZMOD L]",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.aquifer.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "MM"
+  ],
+  "name": "MM_one",
+  "type": "1 ∈ MM 0",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.aquifer.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "MM"
+  ],
+  "name": "MM_sum",
+  "type": "∀ {n : ℕ} {f : ℤ → ℤ → ℤ}, f ∈ MM n → ∃ a, ∀ (x y : ℤ), f x y = ∑ i ∈ Finset.range (n + 1), a i * x ^ i * y ^ (n - i)",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.aquifer.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [],
+  "name": "key",
+  "type": "∀ (s p : ℤ × ℤ),\n  IsCoprime s.1 s.2 →\n    IsCoprime p.1 p.2 →\n      ∃ l b c,\n        p.1 = l * s.1 + b * (s.2 * p.1 - s.1 * p.2) ∧\n          p.2 = l * s.2 + c * (s.2 * p.1 - s.1 * p.2) ∧ IsCoprime l (s.2 * p.1 - s.1 * p.2)"
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.aquifer.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "MM"
+  ],
+  "name": "MM_lin",
+  "type": "∀ (a b : ℤ), (fun x y => a * x + b * y) ∈ MM 1",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.base.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "Vn"
+  ],
+  "name": "step",
+  "type": "∀ (S : Finset (ℤ × ℤ)),\n  (∀ s ∈ S, IsCoprime s.1 s.2) →\n    ∀ (t : ℤ × ℤ),\n      IsCoprime t.1 t.2 →\n        ∀ (n : ℕ),\n          0 < n →\n            Even n → ∀ f ∈ Vn n, (∀ s ∈ S, f s = 1) → ∃ n', 0 < n' ∧ Even n' ∧ ∃ F ∈ Vn n', F t = 1 ∧ ∀ s ∈ S, F s = 1",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.base.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "Vn"
+  ],
+  "name": "coprime_step",
+  "type": "∀ {n : ℕ} {f : ℤ × ℤ → ℤ},\n  f ∈ Vn n → ∀ {s t : ℤ × ℤ}, IsCoprime s.1 s.2 → IsCoprime t.1 t.2 → f s = 1 → IsCoprime (f t) (s.1 * t.2 - s.2 * t.1)",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.base.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [],
+  "name": "euler",
+  "type": "∀ (c q : ℤ), q ≠ 0 → IsCoprime c q → ∀ (m : ℕ), ∃ e, m < e ∧ q ∣ c ^ e - 1"
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.base.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [],
+  "name": "same_pt",
+  "type": "∀ {s t : ℤ × ℤ}, IsCoprime s.1 s.2 → IsCoprime t.1 t.2 → s.1 * t.2 - s.2 * t.1 = 0 → t = s ∨ t = -s"
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.base.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "Vn"
+  ],
+  "name": "Vn_lin",
+  "type": "∀ (u v : ℤ), (fun s => u * s.1 + v * s.2) ∈ Vn 1",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.base.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "Vn"
+  ],
+  "name": "claim",
+  "type": "∀ (S : Finset (ℤ × ℤ)), (∀ s ∈ S, IsCoprime s.1 s.2) → ∃ n, 0 < n ∧ Even n ∧ ∃ f ∈ Vn n, ∀ s ∈ S, f s = 1",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.base.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "Vn"
+  ],
+  "name": "Vn_rep",
+  "type": "∀ {n : ℕ} {f : ℤ × ℤ → ℤ},\n  f ∈ Vn n → ∃ a, ∀ (s : ℤ × ℤ), f s = ∑ i ∈ Finset.range (n + 1), a i * s.1 ^ i * s.2 ^ (n - i)",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.base.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "Vn"
+  ],
+  "name": "Vn_cong",
+  "type": "∀ {n : ℕ} {f : ℤ × ℤ → ℤ}, f ∈ Vn n → ∀ (d : ℤ) (r r' : ℤ × ℤ), d ∣ r.1 - r'.1 → d ∣ r.2 - r'.2 → d ∣ f r - f r'",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.base.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "Vn"
+  ],
+  "name": "Vn_neg",
+  "type": "∀ {n : ℕ} {f : ℤ × ℤ → ℤ}, f ∈ Vn n → ∀ (s : ℤ × ℤ), f (-s) = (-1) ^ n * f s",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.base.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "Vn"
+  ],
+  "name": "Vn_prod",
+  "type": "∀ (S : Finset (ℤ × ℤ)), ∃ P ∈ Vn #S, ∀ (r : ℤ × ℤ), P r = ∏ s ∈ S, (s.1 * r.2 - s.2 * r.1)",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.base.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "Vn"
+  ],
+  "name": "Vn_hom",
+  "type": "∀ {n : ℕ} {f : ℤ × ℤ → ℤ}, f ∈ Vn n → ∀ (c : ℤ) (s : ℤ × ℤ), f (c * s.1, c * s.2) = c ^ n * f s",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.base.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "Vn"
+  ],
+  "name": "Vn_pow",
+  "type": "∀ {a : ℕ} {f : ℤ × ℤ → ℤ}, f ∈ Vn a → ∀ (E : ℕ), f ^ E ∈ Vn (a * E)",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.base.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "Vn"
+  ],
+  "name": "Vn_one",
+  "type": "1 ∈ Vn 0",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2017P6_imo2017_p6.base.0.json",
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "Vn"
+  ],
+  "name": "Vn_mul",
+  "type": "∀ {a b c : ℕ} {f g : ℤ × ℤ → ℤ}, f ∈ Vn a → g ∈ Vn b → a + b = c → f * g ∈ Vn c",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Imo2021P2_imo2021_p2.aquifer.0.json",
+  "task": "Imo2021P2_imo2021_p2",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [],
+  "name": "F_int",
+  "type": "∀ (u : ℝ),\n  0 < u →\n    MeasureTheory.IntegrableOn (fun r => (1 - Real.exp (-(r * u))) * r ^ (-5 / 4)) (Set.Ioi 0) MeasureTheory.volume"
+ },
+ {
+  "file": "Imo2021P2_imo2021_p2.aquifer.0.json",
+  "task": "Imo2021P2_imo2021_p2",
+  "condition": "aquifer",
+  "candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2012P6",
+    "name": "Usa2012P6.subsetSum_eq_of_card_eq",
+    "new_goals": 6,
+    "specificity": 5,
+    "same_problem": false
+   }
+  ],
+  "file_constants": [
+   "F"
+  ],
+  "name": "sumF",
+  "type": "∀ (n : ℕ) (a : Fin n → Fin n → ℝ),\n  ∑ i, ∑ j, F (a i j ^ 2) = ∫ (r : ℝ) in Set.Ioi 0, ∑ i, ∑ j, (1 - Real.exp (-(r * a i j ^ 2))) * r ^ (-5 / 4)",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2012P6",
+    "name": "Usa2012P6.subsetSum_eq_of_card_eq",
+    "new_goals": 6,
+    "specificity": 5,
+    "same_problem": false
+   }
+  ],
+  "unfolded_file_constants_left": 2
+ },
+ {
+  "file": "Imo2021P2_imo2021_p2.aquifer.0.json",
+  "task": "Imo2021P2_imo2021_p2",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "F"
+  ],
+  "name": "F_scale",
+  "type": "∀ (u : ℝ), 0 < u → F u = u ^ (1 / 4) * F 1",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 2
+ },
+ {
+  "file": "Imo2021P2_imo2021_p2.aquifer.0.json",
+  "task": "Imo2021P2_imo2021_p2",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "F"
+  ],
+  "name": "F_sqrt",
+  "type": "∀ (t : ℝ), F (t ^ 2) = F 1 * √|t|",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 2
+ },
+ {
+  "file": "Imo2021P2_imo2021_p2.aquifer.0.json",
+  "task": "Imo2021P2_imo2021_p2",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "F",
+   "F._proof_1",
+   "F._proof_2"
+  ],
+  "name": "F.eq_1",
+  "type": "∀ (u : ℝ), F u = ∫ (r : ℝ) in Set.Ioi 0, (1 - Real.exp (-(r * u))) * r ^ (-5 / 4)",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 2
+ },
+ {
+  "file": "Imo2021P2_imo2021_p2.aquifer.0.json",
+  "task": "Imo2021P2_imo2021_p2",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [],
+  "name": "F_int'",
+  "type": "∀ (u : ℝ),\n  0 ≤ u →\n    MeasureTheory.IntegrableOn (fun r => (1 - Real.exp (-(r * u))) * r ^ (-5 / 4)) (Set.Ioi 0) MeasureTheory.volume"
+ },
+ {
+  "file": "Imo2021P2_imo2021_p2.aquifer.0.json",
+  "task": "Imo2021P2_imo2021_p2",
+  "condition": "aquifer",
+  "candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.codexDyadicWeights_pos",
+    "new_goals": 2,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.bisectLengths_pos",
+    "new_goals": 3,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.pieceLengths_pos",
+    "new_goals": 3,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.zipWith_diff_pos_of_pairwise",
+    "new_goals": 3,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.Refines.pos",
+    "new_goals": 5,
+    "specificity": 3,
+    "same_problem": false
+   }
+  ],
+  "file_constants": [
+   "F"
+  ],
+  "name": "F_pos",
+  "type": "0 < F 1",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.codexDyadicWeights_pos",
+    "new_goals": 2,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.bisectLengths_pos",
+    "new_goals": 3,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.pieceLengths_pos",
+    "new_goals": 3,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.zipWith_diff_pos_of_pairwise",
+    "new_goals": 3,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.Refines.pos",
+    "new_goals": 5,
+    "specificity": 3,
+    "same_problem": false
+   }
+  ],
+  "unfolded_file_constants_left": 2
+ },
+ {
+  "file": "Imo2021P2_imo2021_p2.aquifer.0.json",
+  "task": "Imo2021P2_imo2021_p2",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [],
+  "name": "key",
+  "type": "∀ (n : ℕ) (x : Fin n → ℝ) (r : ℝ),\n  0 ≤ r → ∑ i, ∑ j, Real.exp (-r * (x i + x j) ^ 2) ≤ ∑ i, ∑ j, Real.exp (-r * (x i - x j) ^ 2)"
+ },
+ {
+  "file": "Imo2021P2_imo2021_p2.aquifer.0.json",
+  "task": "Imo2021P2_imo2021_p2",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [],
+  "name": "G_int",
+  "type": "MeasureTheory.IntegrableOn (fun s => (1 - Real.exp (-s)) * s ^ (-5 / 4)) (Set.Ioi 0) MeasureTheory.volume"
+ },
+ {
+  "file": "Imo2021P2_imo2021_p2.aquifer.0.json",
+  "task": "Imo2021P2_imo2021_p2",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [],
+  "name": "F_eq",
+  "type": "∀ (u : ℝ),\n  0 < u →\n    ∀ r ∈ Set.Ioi 0,\n      (1 - Real.exp (-(r * u))) * r ^ (-5 / 4) = u ^ (5 / 4) * (fun s => (1 - Real.exp (-s)) * s ^ (-5 / 4)) (u * r)"
+ },
+ {
+  "file": "Imo2021P2_imo2021_p2.base.0.json",
+  "task": "Imo2021P2_imo2021_p2",
+  "condition": "base",
+  "candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2018P2",
+    "name": "Usa2018P2.l_nonneg",
+    "new_goals": 4,
+    "specificity": 3,
+    "same_problem": false
+   }
+  ],
+  "file_constants": [
+   "gg"
+  ],
+  "name": "gg_nonneg",
+  "type": "∀ {u : ℝ}, 0 < u → 0 ≤ gg u",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2018P2",
+    "name": "Usa2018P2.l_nonneg",
+    "new_goals": 4,
+    "specificity": 3,
+    "same_problem": false
+   }
+  ],
+  "unfolded_file_constants_left": 2
+ },
+ {
+  "file": "Imo2021P2_imo2021_p2.base.0.json",
+  "task": "Imo2021P2_imo2021_p2",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "ff"
+  ],
+  "name": "ff_int",
+  "type": "∀ (t : ℝ), MeasureTheory.IntegrableOn (ff t) (Set.Ioi 0) MeasureTheory.volume",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 2
+ },
+ {
+  "file": "Imo2021P2_imo2021_p2.base.0.json",
+  "task": "Imo2021P2_imo2021_p2",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "ff",
+   "GG"
+  ],
+  "name": "ff_val",
+  "type": "∀ (t : ℝ), ∫ (s : ℝ) in Set.Ioi 0, ff t s = √|t| * GG",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 2
+ },
+ {
+  "file": "Imo2021P2_imo2021_p2.base.0.json",
+  "task": "Imo2021P2_imo2021_p2",
+  "condition": "base",
+  "candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.codexDyadicWeights_pos",
+    "new_goals": 2,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.bisectLengths_pos",
+    "new_goals": 3,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.pieceLengths_pos",
+    "new_goals": 3,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.zipWith_diff_pos_of_pairwise",
+    "new_goals": 3,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.Refines.pos",
+    "new_goals": 5,
+    "specificity": 3,
+    "same_problem": false
+   }
+  ],
+  "file_constants": [
+   "GG"
+  ],
+  "name": "GG_pos",
+  "type": "0 < GG",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.codexDyadicWeights_pos",
+    "new_goals": 2,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.bisectLengths_pos",
+    "new_goals": 3,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.pieceLengths_pos",
+    "new_goals": 3,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.zipWith_diff_pos_of_pairwise",
+    "new_goals": 3,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.Refines.pos",
+    "new_goals": 5,
+    "specificity": 3,
+    "same_problem": false
+   }
+  ],
+  "unfolded_file_constants_left": 2
+ },
+ {
+  "file": "Imo2021P2_imo2021_p2.base.0.json",
+  "task": "Imo2021P2_imo2021_p2",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "ff",
+   "gg._proof_1",
+   "gg._proof_2"
+  ],
+  "name": "ff.eq_1",
+  "type": "∀ (t s : ℝ), ff t s = (1 - Real.exp (-(s * t ^ 2))) * s ^ (-(5 / 4))",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 2
+ },
+ {
+  "file": "Imo2021P2_imo2021_p2.base.0.json",
+  "task": "Imo2021P2_imo2021_p2",
+  "condition": "base",
+  "candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2012P6",
+    "name": "Usa2012P6.subsetSum_eq_of_card_eq",
+    "new_goals": 6,
+    "specificity": 5,
+    "same_problem": false
+   }
+  ],
+  "file_constants": [],
+  "name": "sumeq",
+  "type": "∀ (n : ℕ) (c : ℝ) (E : Fin n → Fin n → ℝ), ∑ i, ∑ j, (1 - E i j) * c = (↑n * ↑n - ∑ i, ∑ j, E i j) * c"
+ },
+ {
+  "file": "Imo2021P2_imo2021_p2.base.0.json",
+  "task": "Imo2021P2_imo2021_p2",
+  "condition": "base",
+  "candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.codexDyadicWeights_pos",
+    "new_goals": 2,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.bisectLengths_pos",
+    "new_goals": 3,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.pieceLengths_pos",
+    "new_goals": 3,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.zipWith_diff_pos_of_pairwise",
+    "new_goals": 3,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.Refines.pos",
+    "new_goals": 5,
+    "specificity": 3,
+    "same_problem": false
+   }
+  ],
+  "file_constants": [
+   "gg"
+  ],
+  "name": "gg_pos",
+  "type": "∀ {u : ℝ}, 0 < u → 0 < gg u",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.codexDyadicWeights_pos",
+    "new_goals": 2,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.bisectLengths_pos",
+    "new_goals": 3,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.pieceLengths_pos",
+    "new_goals": 3,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.zipWith_diff_pos_of_pairwise",
+    "new_goals": 3,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2026P3",
+    "name": "Imo2026P3.Refines.pos",
+    "new_goals": 5,
+    "specificity": 3,
+    "same_problem": false
+   }
+  ],
+  "unfolded_file_constants_left": 2
+ },
+ {
+  "file": "Imo2021P2_imo2021_p2.base.0.json",
+  "task": "Imo2021P2_imo2021_p2",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [],
+  "name": "key",
+  "type": "∀ (n : ℕ) (x : Fin n → ℝ) (s : ℝ),\n  0 ≤ s → ∑ i, ∑ j, Real.exp (-(s * (x i + x j) ^ 2)) ≤ ∑ i, ∑ j, Real.exp (-(s * (x i - x j) ^ 2))"
+ },
+ {
+  "file": "Imo2021P2_imo2021_p2.base.0.json",
+  "task": "Imo2021P2_imo2021_p2",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "gg"
+  ],
+  "name": "gg_int",
+  "type": "MeasureTheory.IntegrableOn gg (Set.Ioi 0) MeasureTheory.volume",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 2
+ },
+ {
+  "file": "Imo2021P2_imo2021_p2.base.0.json",
+  "task": "Imo2021P2_imo2021_p2",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [],
+  "name": "exp_neg_lt",
+  "type": "∀ {u : ℝ}, 0 < u → Real.exp (-u) < 1"
+ },
+ {
+  "file": "Imo2021P2_imo2021_p2.base.0.json",
+  "task": "Imo2021P2_imo2021_p2",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "gg"
+  ],
+  "name": "ff_eq",
+  "type": "∀ {b s : ℝ}, 0 < b → 0 < s → (1 - Real.exp (-(s * b))) * s ^ (-(5 / 4)) = b ^ (5 / 4) * gg (b * s)",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 2
+ },
+ {
+  "file": "Usa1983P5_usa1983_p5.aquifer.0.json",
+  "task": "Usa1983P5_usa1983_p5",
+  "condition": "aquifer",
+  "candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa1983P5",
+    "name": "Usa1983P5.dvd_or_dvd_of_oddPart_eq",
+    "new_goals": 0,
+    "specificity": 5,
+    "same_problem": true
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Russia1995P10",
+    "name": "Russia1995P10.russia1995_p10",
+    "new_goals": 2,
+    "specificity": 5,
+    "same_problem": false
+   }
+  ],
+  "file_constants": [],
+  "name": "oddpart",
+  "type": "∀ (a b : ℕ), a ≠ 0 → b ≠ 0 → a / 2 ^ a.factorization 2 = b / 2 ^ b.factorization 2 → a ∣ b ∨ b ∣ a"
+ },
+ {
+  "file": "Usa1983P5_usa1983_p5.aquifer.0.json",
+  "task": "Usa1983P5_usa1983_p5",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [],
+  "name": "key",
+  "type": "∀ (q r : ℚ), q.den ∣ r.den → q ≠ r → 1 / ↑r.den ≤ |q - r|"
+ },
+ {
+  "file": "Usa1997P3_usa1997_p3.aquifer.0.json",
+  "task": "Usa1997P3_usa1997_p3",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "reach"
+  ],
+  "name": "reach.eq_1",
+  "type": "∀ (x x_1 : ℤ), reach 0 x x_1 = (x == 0 && x_1 == 0)",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa1997P3_usa1997_p3.aquifer.0.json",
+  "task": "Usa1997P3_usa1997_p3",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "reach"
+  ],
+  "name": "reach_all",
+  "type": "∀ (N : ℕ) (m k : ℤ), m.natAbs + k.natAbs ≤ N → m % 3 = k % 3 → ∃ f, reach f m k = true",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa1997P3_usa1997_p3.aquifer.0.json",
+  "task": "Usa1997P3_usa1997_p3",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "reach"
+  ],
+  "name": "reach.eq_2",
+  "type": "∀ (x x_1 : ℤ) (f : ℕ),\n  reach f.succ x x_1 =\n    (x == 0 && x_1 == 0 || reach f (((5 * x + 6 * x_1) % 10 - x) / 2) (((5 * x + 6 * x_1) % 10 - x_1) / 5))",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa1997P3_usa1997_p3.aquifer.0.json",
+  "task": "Usa1997P3_usa1997_p3",
+  "condition": "aquifer",
+  "candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa1997P3",
+    "name": "Usa1997P3.good_unique",
+    "new_goals": 3,
+    "specificity": 4,
+    "same_problem": true
+   }
+  ],
+  "file_constants": [],
+  "name": "uniq_aux",
+  "type": "∀ (N : ℕ) (D : Polynomial ℤ),\n  D.natDegree ≤ N → (∀ (i : ℕ), |D.coeff i| ≤ 9) → Polynomial.eval (-2) D = 0 → Polynomial.eval (-5) D = 0 → D = 0"
+ },
+ {
+  "file": "Usa1997P3_usa1997_p3.aquifer.0.json",
+  "task": "Usa1997P3_usa1997_p3",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "reach"
+  ],
+  "name": "reach_ex",
+  "type": "∀ (f : ℕ) (m k : ℤ),\n  reach f m k = true →\n    m % 3 = k % 3 →\n      ∃ Q, (∀ (i : ℕ), 0 ≤ Q.coeff i ∧ Q.coeff i ≤ 9) ∧ Polynomial.eval (-2) Q = m ∧ Polynomial.eval (-5) Q = k",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa1997P3_usa1997_p3.base.0.json",
+  "task": "Usa1997P3_usa1997_p3",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "stp"
+  ],
+  "name": "boxL",
+  "type": "∀ m ∈ Finset.Icc (-12) 12, ∀ k ∈ Finset.Icc (-7) 7, 3 ∣ m - k → ∃ N ∈ Finset.range 60, stp^[N] (m, k) = (0, 0)",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa1997P3_usa1997_p3.base.0.json",
+  "task": "Usa1997P3_usa1997_p3",
+  "condition": "base",
+  "candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2014P4",
+    "name": "Usa2014P4.mirror_injective",
+    "new_goals": 1,
+    "specificity": 4,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2014P4",
+    "name": "Usa2014P4.rot_injective",
+    "new_goals": 1,
+    "specificity": 4,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2014P4",
+    "name": "Usa2014P4.transl_injective",
+    "new_goals": 2,
+    "specificity": 4,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2007P4",
+    "name": "Usa2007P4.eq_of_dw_eq_zero",
+    "new_goals": 5,
+    "specificity": 4,
+    "same_problem": false
+   }
+  ],
+  "file_constants": [
+   "stp"
+  ],
+  "name": "stp.eq_1",
+  "type": "∀ (p : ℤ × ℤ), stp p = (((5 * p.1 + 6 * p.2) % 10 - p.1) / 2, ((5 * p.1 + 6 * p.2) % 10 - p.2) / 5)",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2014P4",
+    "name": "Usa2014P4.mirror_injective",
+    "new_goals": 1,
+    "specificity": 4,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2014P4",
+    "name": "Usa2014P4.rot_injective",
+    "new_goals": 1,
+    "specificity": 4,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2014P4",
+    "name": "Usa2014P4.transl_injective",
+    "new_goals": 2,
+    "specificity": 4,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2007P4",
+    "name": "Usa2007P4.eq_of_dw_eq_zero",
+    "new_goals": 5,
+    "specificity": 4,
+    "same_problem": false
+   }
+  ],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa1997P3_usa1997_p3.base.0.json",
+  "task": "Usa1997P3_usa1997_p3",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "PP"
+  ],
+  "name": "mainL",
+  "type": "∀ (μ : ℕ) (m k : ℤ), m.natAbs + k.natAbs = μ → 3 ∣ m - k → PP m k",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa1997P3_usa1997_p3.base.0.json",
+  "task": "Usa1997P3_usa1997_p3",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "stp",
+   "PP"
+  ],
+  "name": "reachL",
+  "type": "∀ (N : ℕ) (m k : ℤ), stp^[N] (m, k) = (0, 0) → PP m k",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa1997P3_usa1997_p3.base.0.json",
+  "task": "Usa1997P3_usa1997_p3",
+  "condition": "base",
+  "candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa1976P3",
+    "name": "Usa1976P3.eq_zero_of_forall_two_pow_dvd",
+    "new_goals": 1,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "formal-conjectures",
+    "module": "FormalConjectures.Wikipedia.Buchi",
+    "name": "Buchi.buchi_problem_M5",
+    "new_goals": 2,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa1976P3",
+    "name": "Usa1976P3.eq_zero_of_solution_aux",
+    "new_goals": 4,
+    "specificity": 3,
+    "same_problem": false
+   }
+  ],
+  "file_constants": [],
+  "name": "uniqL",
+  "type": "∀ (i : ℕ) (D : ℤ[X]),\n  (∀ (j : ℕ), |D.coeff j| ≤ 9) → Polynomial.eval (-2) D = 0 → Polynomial.eval (-5) D = 0 → D.coeff i = 0"
+ },
+ {
+  "file": "Usa1997P3_usa1997_p3.base.0.json",
+  "task": "Usa1997P3_usa1997_p3",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "PP",
+   "stp"
+  ],
+  "name": "stepL",
+  "type": "∀ (m k : ℤ), PP (stp (m, k)).1 (stp (m, k)).2 → PP m k",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2002P5_usa2002_p5.aquifer.0.json",
+  "task": "Usa2002P5_usa2002_p5",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "RR"
+  ],
+  "name": "RR_chain",
+  "type": "∀ (a b : ℤ),\n  Relation.ReflTransGen RR a b →\n    0 < a → ∃ k n, n 0 = a ∧ n k = b ∧ (∀ i ≤ k, 0 < n i) ∧ ∀ i < k, n i + n (i + 1) ∣ n i * n (i + 1)",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2002P5_usa2002_p5.aquifer.0.json",
+  "task": "Usa2002P5_usa2002_p5",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "RR"
+  ],
+  "name": "RR_symm",
+  "type": "∀ {x y : ℤ}, RR x y → RR y x",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2002P5_usa2002_p5.aquifer.0.json",
+  "task": "Usa2002P5_usa2002_p5",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "RR"
+  ],
+  "name": "RR_scale",
+  "type": "∀ {x y : ℤ} (c : ℤ), 0 < c → Relation.ReflTransGen RR x y → Relation.ReflTransGen RR (c * x) (c * y)",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2002P5_usa2002_p5.aquifer.0.json",
+  "task": "Usa2002P5_usa2002_p5",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "RR"
+  ],
+  "name": "RR_conn",
+  "type": "∀ (n : ℕ), 3 ≤ n → Relation.ReflTransGen RR (↑n) 3",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2002P5_usa2002_p5.aquifer.0.json",
+  "task": "Usa2002P5_usa2002_p5",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "RR"
+  ],
+  "name": "RR_rsymm",
+  "type": "∀ {x y : ℤ}, Relation.ReflTransGen RR x y → Relation.ReflTransGen RR y x",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2002P5_usa2002_p5.aquifer.0.json",
+  "task": "Usa2002P5_usa2002_p5",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [
+   "RR"
+  ],
+  "name": "RR_odd",
+  "type": "∀ (n j : ℤ), n = 2 * j + 1 → 1 ≤ j → Relation.ReflTransGen RR n (n + 1)",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2002P5_usa2002_p5.base.0.json",
+  "task": "Usa2002P5_usa2002_p5",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "RR"
+  ],
+  "name": "Rsymm",
+  "type": "∀ {x y : ℤ}, RR x y → RR y x",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2002P5_usa2002_p5.base.0.json",
+  "task": "Usa2002P5_usa2002_p5",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "TT"
+  ],
+  "name": "toChain",
+  "type": "∀ (a : ℤ),\n  0 < a → ∀ {b : ℤ}, TT a b → ∃ k n, n 0 = a ∧ n k = b ∧ (∀ i ≤ k, 0 < n i) ∧ ∀ i < k, n i + n (i + 1) ∣ n i * n (i + 1)",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2002P5_usa2002_p5.base.0.json",
+  "task": "Usa2002P5_usa2002_p5",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "TT"
+  ],
+  "name": "Tsymm",
+  "type": "∀ {x y : ℤ}, TT x y → TT y x",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2002P5_usa2002_p5.base.0.json",
+  "task": "Usa2002P5_usa2002_p5",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "TT"
+  ],
+  "name": "twoL",
+  "type": "∀ (d j : ℤ), 0 < j → d = 2 * j + 1 → TT d (d + 2)",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2002P5_usa2002_p5.base.0.json",
+  "task": "Usa2002P5_usa2002_p5",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "TT"
+  ],
+  "name": "e3",
+  "type": "∀ (d : ℤ), 0 < d → TT (d + 1) (d * (d + 1))",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2002P5_usa2002_p5.base.0.json",
+  "task": "Usa2002P5_usa2002_p5",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "TT"
+  ],
+  "name": "from3",
+  "type": "∀ (n : ℕ), 3 ≤ n → TT 3 ↑n",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2002P5_usa2002_p5.base.0.json",
+  "task": "Usa2002P5_usa2002_p5",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "TT"
+  ],
+  "name": "mkT",
+  "type": "∀ {x y q : ℤ}, 0 < x → 0 < y → x * y = (x + y) * q → TT x y",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2002P5_usa2002_p5.base.0.json",
+  "task": "Usa2002P5_usa2002_p5",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "TT"
+  ],
+  "name": "dbl",
+  "type": "∀ (d j : ℤ), 0 < j → d = 2 * j + 1 → TT (d * (d + 1)) (2 * (d * (d + 1)))",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2002P5_usa2002_p5.base.0.json",
+  "task": "Usa2002P5_usa2002_p5",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "TT"
+  ],
+  "name": "stepL",
+  "type": "∀ (d j : ℤ), 0 < j → d = 2 * j + 1 → TT d (d + 1)",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2003P6_usa2003_p6.base.0.json",
+  "task": "Usa2003P6_usa2003_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "R",
+   "T"
+  ],
+  "name": "s5",
+  "type": "∀ (a0 a1 a2 a3 a4 a5 : ℕ), R (T a0 a1 a2 a3 a4 (a4.dist a0)) → R (T a0 a1 a2 a3 a4 a5)",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2003P6",
+    "name": "Usa2003P6.usa2003_p6",
+    "new_goals": 1,
+    "specificity": 4,
+    "same_problem": true
+   }
+  ],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2003P6_usa2003_p6.base.0.json",
+  "task": "Usa2003P6_usa2003_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "mu"
+  ],
+  "name": "mu_cyc",
+  "type": "∀ (a b c : ℕ), mu b c a = mu a b c",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2003P6_usa2003_p6.base.0.json",
+  "task": "Usa2003P6_usa2003_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "R",
+   "T"
+  ],
+  "name": "cyc",
+  "type": "∀ (a b c p q r : ℕ), R (T b q c r a p) → R (T a p b q c r)",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2003P6",
+    "name": "Usa2003P6.usa2003_p6",
+    "new_goals": 1,
+    "specificity": 4,
+    "same_problem": true
+   }
+  ],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2003P6_usa2003_p6.base.0.json",
+  "task": "Usa2003P6_usa2003_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "stp"
+  ],
+  "name": "stp.eq_1",
+  "type": "∀ (g : ZMod 6 → ℕ) (j : ZMod 6), stp g j = Function.update g j ((g (j - 1)).dist (g (j + 1)))",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2003P6_usa2003_p6.base.0.json",
+  "task": "Usa2003P6_usa2003_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "R",
+   "T"
+  ],
+  "name": "R_zero",
+  "type": "R (T 0 0 0 0 0 0)",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2003P6",
+    "name": "Usa2003P6.usa2003_p6",
+    "new_goals": 1,
+    "specificity": 4,
+    "same_problem": true
+   }
+  ],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2003P6_usa2003_p6.base.0.json",
+  "task": "Usa2003P6_usa2003_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "stp"
+  ],
+  "name": "fold_rot",
+  "type": "∀ (k : ZMod 6) (l : List (ZMod 6)) (f : ZMod 6 → ℕ),\n  List.foldl stp (fun x => f (x + k)) l = fun x => List.foldl stp f (List.map (fun x => x + k) l) (x + k)",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2003P6_usa2003_p6.base.0.json",
+  "task": "Usa2003P6_usa2003_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "R",
+   "T"
+  ],
+  "name": "s2",
+  "type": "∀ (a0 a1 a2 a3 a4 a5 : ℕ), R (T a0 a1 (a1.dist a3) a3 a4 a5) → R (T a0 a1 a2 a3 a4 a5)",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2003P6",
+    "name": "Usa2003P6.usa2003_p6",
+    "new_goals": 1,
+    "specificity": 4,
+    "same_problem": true
+   }
+  ],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2003P6_usa2003_p6.base.0.json",
+  "task": "Usa2003P6_usa2003_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "R",
+   "T"
+  ],
+  "name": "s1",
+  "type": "∀ (a0 a1 a2 a3 a4 a5 : ℕ), R (T a0 (a0.dist a2) a2 a3 a4 a5) → R (T a0 a1 a2 a3 a4 a5)",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2003P6",
+    "name": "Usa2003P6.usa2003_p6",
+    "new_goals": 1,
+    "specificity": 4,
+    "same_problem": true
+   }
+  ],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2003P6_usa2003_p6.base.0.json",
+  "task": "Usa2003P6_usa2003_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "R",
+   "T"
+  ],
+  "name": "mid_c",
+  "type": "∀ (a b c p q r : ℕ),\n  R (T ((c.dist a).dist (a.dist b)) (a.dist b) ((a.dist b).dist (b.dist c)) (b.dist c) c (c.dist a)) → R (T a p b q c r)",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2003P6",
+    "name": "Usa2003P6.usa2003_p6",
+    "new_goals": 1,
+    "specificity": 4,
+    "same_problem": true
+   }
+  ],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2003P6_usa2003_p6.base.0.json",
+  "task": "Usa2003P6_usa2003_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "R",
+   "T"
+  ],
+  "name": "zeroE",
+  "type": "∀ (p q r : ℕ), R (T 0 p 0 q 0 r)",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2003P6",
+    "name": "Usa2003P6.usa2003_p6",
+    "new_goals": 1,
+    "specificity": 4,
+    "same_problem": true
+   }
+  ],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2003P6_usa2003_p6.base.0.json",
+  "task": "Usa2003P6_usa2003_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "R",
+   "T"
+  ],
+  "name": "s3",
+  "type": "∀ (a0 a1 a2 a3 a4 a5 : ℕ), R (T a0 a1 a2 (a2.dist a4) a4 a5) → R (T a0 a1 a2 a3 a4 a5)",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2003P6",
+    "name": "Usa2003P6.usa2003_p6",
+    "new_goals": 1,
+    "specificity": 4,
+    "same_problem": true
+   }
+  ],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2003P6_usa2003_p6.base.0.json",
+  "task": "Usa2003P6_usa2003_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "R"
+  ],
+  "name": "R_rot",
+  "type": "∀ (k : ZMod 6) (f : ZMod 6 → ℕ), (R fun x => f (x + k)) → R f",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2003P6",
+    "name": "Usa2003P6.usa2003_p6",
+    "new_goals": 1,
+    "specificity": 4,
+    "same_problem": true
+   }
+  ],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2003P6_usa2003_p6.base.0.json",
+  "task": "Usa2003P6_usa2003_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "R",
+   "stp"
+  ],
+  "name": "R_move",
+  "type": "∀ (f : ZMod 6 → ℕ) (j : ZMod 6), R (stp f j) → R f",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2003P6",
+    "name": "Usa2003P6.usa2003_p6",
+    "new_goals": 1,
+    "specificity": 4,
+    "same_problem": true
+   }
+  ],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2003P6_usa2003_p6.base.0.json",
+  "task": "Usa2003P6_usa2003_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "mu",
+   "R",
+   "T"
+  ],
+  "name": "main",
+  "type": "∀ (n a b c : ℕ), mu a b c = n → (a + b + c) % 2 = 1 → ∀ (p q r : ℕ), R (T a p b q c r)",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2003P6",
+    "name": "Usa2003P6.usa2003_p6",
+    "new_goals": 1,
+    "specificity": 4,
+    "same_problem": true
+   }
+  ],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2003P6_usa2003_p6.base.0.json",
+  "task": "Usa2003P6_usa2003_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "R",
+   "T"
+  ],
+  "name": "s0",
+  "type": "∀ (a0 a1 a2 a3 a4 a5 : ℕ), R (T (a5.dist a1) a1 a2 a3 a4 a5) → R (T a0 a1 a2 a3 a4 a5)",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2003P6",
+    "name": "Usa2003P6.usa2003_p6",
+    "new_goals": 1,
+    "specificity": 4,
+    "same_problem": true
+   }
+  ],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2003P6_usa2003_p6.base.0.json",
+  "task": "Usa2003P6_usa2003_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "R",
+   "T"
+  ],
+  "name": "toD",
+  "type": "∀ (a b c p q r : ℕ), R (T a (a.dist b) b (b.dist c) c (c.dist a)) → R (T a p b q c r)",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2003P6",
+    "name": "Usa2003P6.usa2003_p6",
+    "new_goals": 1,
+    "specificity": 4,
+    "same_problem": true
+   }
+  ],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2003P6_usa2003_p6.base.0.json",
+  "task": "Usa2003P6_usa2003_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "R",
+   "T"
+  ],
+  "name": "z_ab",
+  "type": "∀ (c p q r : ℕ), R (T 0 p 0 q c r)",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2003P6",
+    "name": "Usa2003P6.usa2003_p6",
+    "new_goals": 1,
+    "specificity": 4,
+    "same_problem": true
+   }
+  ],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2003P6_usa2003_p6.base.0.json",
+  "task": "Usa2003P6_usa2003_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "R",
+   "T"
+  ],
+  "name": "s4",
+  "type": "∀ (a0 a1 a2 a3 a4 a5 : ℕ), R (T a0 a1 a2 a3 (a3.dist a5) a5) → R (T a0 a1 a2 a3 a4 a5)",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2003P6",
+    "name": "Usa2003P6.usa2003_p6",
+    "new_goals": 1,
+    "specificity": 4,
+    "same_problem": true
+   }
+  ],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2003P6_usa2003_p6.base.0.json",
+  "task": "Usa2003P6_usa2003_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "stp"
+  ],
+  "name": "stp_rot",
+  "type": "∀ (k : ZMod 6) (f : ZMod 6 → ℕ) (j : ZMod 6), stp (fun x => f (x + k)) j = fun x => stp f (j + k) (x + k)",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2003P6_usa2003_p6.base.0.json",
+  "task": "Usa2003P6_usa2003_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "R",
+   "T"
+  ],
+  "name": "z_ac",
+  "type": "∀ (b p q r : ℕ), R (T 0 p b q 0 r)",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2003P6",
+    "name": "Usa2003P6.usa2003_p6",
+    "new_goals": 1,
+    "specificity": 4,
+    "same_problem": true
+   }
+  ],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2003P6_usa2003_p6.base.0.json",
+  "task": "Usa2003P6_usa2003_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "R",
+   "T"
+  ],
+  "name": "mid_b",
+  "type": "∀ (a b c p q r : ℕ),\n  R (T ((c.dist a).dist (a.dist b)) (a.dist b) b (b.dist c) ((b.dist c).dist (c.dist a)) (c.dist a)) → R (T a p b q c r)",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2003P6",
+    "name": "Usa2003P6.usa2003_p6",
+    "new_goals": 1,
+    "specificity": 4,
+    "same_problem": true
+   }
+  ],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2020P6_usa2020_p6.aquifer.0.json",
+  "task": "Usa2020P6_usa2020_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [],
+  "name": "sum_ite_ge",
+  "type": "∀ (n Q : ℕ),\n  Q ≤ n → ∀ (g : ℕ → ℝ), (∑ i ∈ Finset.range n, if n - Q ≤ i then g i else 0) = ∑ i ∈ Finset.range Q, g (n - 1 - i)"
+ },
+ {
+  "file": "Usa2020P6_usa2020_p6.aquifer.0.json",
+  "task": "Usa2020P6_usa2020_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [],
+  "name": "lemB",
+  "type": "∀ (n : ℕ),\n  2 ≤ n →\n    ∀ (y : ℕ → ℝ),\n      (∀ (i : ℕ), i + 1 < n → y (i + 1) ≤ y i) →\n        ∑ i ∈ Finset.range n, y i = 0 →\n          ∑ i ∈ Finset.range n, y i ^ 2 = 1 →\n            ∀ (p : ℕ),\n              1 ≤ p → p + 1 ≤ n → 2 / √(↑n - 1) * √(↑p * (↑n - ↑p) / ↑n) ≤ ∑ i ∈ Finset.range p, (y i - y (n - 1 - i))"
+ },
+ {
+  "file": "Usa2020P6_usa2020_p6.aquifer.0.json",
+  "task": "Usa2020P6_usa2020_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [],
+  "name": "keyA",
+  "type": "∀ (n : ℕ),\n  2 ≤ n →\n    ∀ (f w : ℕ → ℝ) (c : ℝ),\n      0 ≤ c →\n        (∀ (i : ℕ), i + 1 < n → f (i + 1) ≤ f i) →\n          ∑ i ∈ Finset.range n, f i = 0 →\n            ∑ i ∈ Finset.range n, f i ^ 2 = 1 →\n              ∑ i ∈ Finset.range n, w i = 0 →\n                (∀ (Q : ℕ), 1 ≤ Q → Q + 1 ≤ n → c * √(↑Q * (↑n - ↑Q) / ↑n) ≤ ∑ i ∈ Finset.range Q, w i) →\n                  c ≤ ∑ i ∈ Finset.range n, f i * w i"
+ },
+ {
+  "file": "Usa2020P6_usa2020_p6.aquifer.0.json",
+  "task": "Usa2020P6_usa2020_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [],
+  "name": "cs_part",
+  "type": "∀ (n : ℕ) (f : ℕ → ℝ),\n  ∑ i ∈ Finset.range n, f i = 0 →\n    ∑ i ∈ Finset.range n, f i ^ 2 = 1 →\n      ∀ (Q : ℕ), 1 ≤ Q → Q + 1 ≤ n → ∑ i ∈ Finset.range Q, f i ≤ √(↑Q * (↑n - ↑Q) / ↑n)"
+ },
+ {
+  "file": "Usa2020P6_usa2020_p6.aquifer.0.json",
+  "task": "Usa2020P6_usa2020_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [],
+  "name": "Z_eq",
+  "type": "∀ (n Q : ℕ),\n  Q ≤ n →\n    ∀ (y : ℕ → ℝ),\n      ∑ i ∈ Finset.range n, y i * ((if i < Q then 1 else 0) - if n - Q ≤ i then 1 else 0) =\n        ∑ i ∈ Finset.range Q, (y i - y (n - 1 - i))"
+ },
+ {
+  "file": "Usa2020P6_usa2020_p6.aquifer.0.json",
+  "task": "Usa2020P6_usa2020_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [],
+  "name": "sum_ite_lt",
+  "type": "∀ (n Q : ℕ), Q ≤ n → ∀ (g : ℕ → ℝ), (∑ i ∈ Finset.range n, if i < Q then g i else 0) = ∑ i ∈ Finset.range Q, g i"
+ },
+ {
+  "file": "Usa2020P6_usa2020_p6.aquifer.0.json",
+  "task": "Usa2020P6_usa2020_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [],
+  "name": "M_ineq",
+  "type": "∀ (n p Q : ℕ),\n  2 ≤ n →\n    1 ≤ p →\n      p + 1 ≤ n →\n        1 ≤ Q →\n          Q + 1 ≤ n → 2 / √(↑n - 1) * √(↑p * (↑n - ↑p) / ↑n) * √(↑Q * (↑n - ↑Q) / ↑n) ≤ ↑(min Q p) - ↑(Q - (n - p))"
+ },
+ {
+  "file": "Usa2020P6_usa2020_p6.aquifer.0.json",
+  "task": "Usa2020P6_usa2020_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [],
+  "name": "W_closed",
+  "type": "∀ (n p Q : ℕ),\n  ∑ i ∈ Finset.range Q, ((if i < p then 1 else 0) - if n - p ≤ i then 1 else 0) = ↑(min Q p) - ↑(Q - (n - p))"
+ },
+ {
+  "file": "Usa2020P6_usa2020_p6.aquifer.0.json",
+  "task": "Usa2020P6_usa2020_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [],
+  "name": "core",
+  "type": "∀ (n M T : ℝ), 2 ≤ n → 1 ≤ M → M ≤ n → 0 ≤ T → 4 * T ≤ n ^ 2 → 4 * T * (M * (n - M)) ≤ M ^ 2 * (n - 1) * n ^ 2"
+ },
+ {
+  "file": "Usa2020P6_usa2020_p6.aquifer.0.json",
+  "task": "Usa2020P6_usa2020_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [],
+  "name": "abel_sum",
+  "type": "∀ (f w : ℕ → ℝ) (N : ℕ),\n  ∑ i ∈ Finset.range (N + 1), f i * w i =\n    ∑ k ∈ Finset.range N, (f k - f (k + 1)) * ∑ i ∈ Finset.range (k + 1), w i + f N * ∑ i ∈ Finset.range (N + 1), w i"
+ },
+ {
+  "file": "Usa2020P6_usa2020_p6.aquifer.0.json",
+  "task": "Usa2020P6_usa2020_p6",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [],
+  "name": "main_nat",
+  "type": "∀ (n : ℕ),\n  2 ≤ n →\n    ∀ (x y : ℕ → ℝ),\n      (∀ (i : ℕ), i + 1 < n → x (i + 1) ≤ x i) →\n        (∀ (i : ℕ), i + 1 < n → y (i + 1) ≤ y i) →\n          ∑ i ∈ Finset.range n, x i = 0 →\n            ∑ i ∈ Finset.range n, y i = 0 →\n              ∑ i ∈ Finset.range n, x i ^ 2 = 1 →\n                ∑ i ∈ Finset.range n, y i ^ 2 = 1 →\n                  2 / √(↑n - 1) ≤ ∑ i ∈ Finset.range n, (x i * y i - x i * y (n - 1 - i))"
+ },
+ {
+  "file": "Usa2020P6_usa2020_p6.base.0.json",
+  "task": "Usa2020P6_usa2020_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "w"
+  ],
+  "name": "L1",
+  "type": "∀ (X : ℕ → ℝ) (N : ℕ),\n  (∀ k < N, X (k + 1) ≤ X k) →\n    ∑ i ∈ Finset.range (N + 1), X i = 0 →\n      ∑ i ∈ Finset.range (N + 1), X i ^ 2 = 1 → 1 ≤ ∑ l ∈ Finset.range N, (X l - X (l + 1)) * w N (l + 1)",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2020P6_usa2020_p6.base.0.json",
+  "task": "Usa2020P6_usa2020_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "hh"
+  ],
+  "name": "L2",
+  "type": "∀ (X : ℕ → ℝ) (N : ℕ),\n  ∑ i ∈ Finset.range (N + 1), X i = 0 →\n    ∀ k < N,\n      ∑ i ∈ Finset.range (k + 1), (X i - X (N - i)) = ∑ l ∈ Finset.range N, (X l - X (l + 1)) * hh N (k + 1) (l + 1)",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2020P6_usa2020_p6.base.0.json",
+  "task": "Usa2020P6_usa2020_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [],
+  "name": "cs_prefix",
+  "type": "∀ (X : ℕ → ℝ) (N j : ℕ),\n  j ≤ N + 1 →\n    ∑ i ∈ Finset.range (N + 1), X i = 0 →\n      ∑ i ∈ Finset.range (N + 1), X i ^ 2 = 1 → (∑ i ∈ Finset.range j, X i) ^ 2 * (↑N + 1) ≤ ↑j * (↑N + 1 - ↑j)"
+ },
+ {
+  "file": "Usa2020P6_usa2020_p6.base.0.json",
+  "task": "Usa2020P6_usa2020_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [],
+  "name": "refl_sum",
+  "type": "∀ (X : ℕ → ℝ) (N k : ℕ),\n  k ≤ N → ∑ i ∈ Finset.range (k + 1), X (N - i) + ∑ i ∈ Finset.range (N - k), X i = ∑ i ∈ Finset.range (N + 1), X i"
+ },
+ {
+  "file": "Usa2020P6_usa2020_p6.base.0.json",
+  "task": "Usa2020P6_usa2020_p6",
+  "condition": "base",
+  "candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2018P2",
+    "name": "Usa2018P2.l_nonneg",
+    "new_goals": 4,
+    "specificity": 3,
+    "same_problem": false
+   }
+  ],
+  "file_constants": [
+   "w"
+  ],
+  "name": "w_nonneg",
+  "type": "∀ (N j : ℕ), 0 ≤ w N j",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2018P2",
+    "name": "Usa2018P2.l_nonneg",
+    "new_goals": 4,
+    "specificity": 3,
+    "same_problem": false
+   }
+  ],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2020P6_usa2020_p6.base.0.json",
+  "task": "Usa2020P6_usa2020_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [],
+  "name": "sum_ite_lt",
+  "type": "∀ (j M : ℕ), (∑ i ∈ Finset.range M, if i < j then 1 else 0) = ↑(min j M)"
+ },
+ {
+  "file": "Usa2020P6_usa2020_p6.base.0.json",
+  "task": "Usa2020P6_usa2020_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "w",
+   "hh"
+  ],
+  "name": "key",
+  "type": "∀ (N j m : ℕ), 1 ≤ N → 1 ≤ j → j ≤ N → 1 ≤ m → m ≤ N → 2 / √↑N * w N j * w N m ≤ hh N j m",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "Usa2020P6_usa2020_p6.base.0.json",
+  "task": "Usa2020P6_usa2020_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [],
+  "name": "refl2",
+  "type": "∀ (g : ℕ → ℝ) (N : ℕ), ∑ i ∈ Finset.range (N + 1), g (N - i) = ∑ i ∈ Finset.range (N + 1), g i"
+ },
+ {
+  "file": "Usa2020P6_usa2020_p6.base.0.json",
+  "task": "Usa2020P6_usa2020_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [],
+  "name": "core",
+  "type": "∀ (N : ℕ),\n  1 ≤ N →\n    ∀ (X Y : ℕ → ℝ),\n      (∀ k < N, X (k + 1) ≤ X k) →\n        (∀ k < N, Y (k + 1) ≤ Y k) →\n          ∑ i ∈ Finset.range (N + 1), X i = 0 →\n            ∑ i ∈ Finset.range (N + 1), Y i = 0 →\n              ∑ i ∈ Finset.range (N + 1), X i ^ 2 = 1 →\n                ∑ i ∈ Finset.range (N + 1), Y i ^ 2 = 1 →\n                  2 / √↑N ≤ ∑ i ∈ Finset.range (N + 1), (X i * Y i - X i * Y (N - i))"
+ },
+ {
+  "file": "Usa2020P6_usa2020_p6.base.0.json",
+  "task": "Usa2020P6_usa2020_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [],
+  "name": "abel_sum",
+  "type": "∀ (X Z : ℕ → ℝ) (N : ℕ),\n  ∑ i ∈ Finset.range (N + 1), X i * Z i =\n    X N * ∑ i ∈ Finset.range (N + 1), Z i + ∑ k ∈ Finset.range N, (X k - X (k + 1)) * ∑ i ∈ Finset.range (k + 1), Z i"
+ },
+ {
+  "file": "Usa2020P6_usa2020_p6.base.0.json",
+  "task": "Usa2020P6_usa2020_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [],
+  "name": "key4",
+  "type": "∀ (J M a N : ℝ),\n  1 ≤ N →\n    0 ≤ J →\n      J ≤ N + 1 →\n        0 ≤ M →\n          M ≤ N + 1 →\n            1 ≤ a →\n              a ≤ J →\n                a + J ≤ N + 1 →\n                  a ≤ M →\n                    a + M ≤ N + 1 →\n                      a = J ∨ a + J = N + 1 ∨ a = M ∨ a + M = N + 1 →\n                        4 * (J * (N + 1 - J)) * (M * (N + 1 - M)) ≤ N * (N + 1) ^ 2 * a ^ 2"
+ },
+ {
+  "file": "Usa2020P6_usa2020_p6.base.0.json",
+  "task": "Usa2020P6_usa2020_p6",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [],
+  "name": "sum_mul_ite",
+  "type": "∀ (X : ℕ → ℝ) (j M : ℕ), j ≤ M → (∑ i ∈ Finset.range M, X i * if i < j then 1 else 0) = ∑ i ∈ Finset.range j, X i"
+ },
+ {
+  "file": "Usa2022P1_usa2022_p1.aquifer.0.json",
+  "task": "Usa2022P1_usa2022_p1",
+  "condition": "aquifer",
+  "candidates": [
+   {
+    "corpus": "formal-conjectures",
+    "module": "FormalConjectures.WrittenOnTheWallII.GraphConjecture315",
+    "name": "WrittenOnTheWallII.GraphConjecture315.conjecture315",
+    "new_goals": 6,
+    "specificity": 4,
+    "same_problem": false
+   },
+   {
+    "corpus": "formal-conjectures",
+    "module": "FormalConjectures.WrittenOnTheWallII.GraphConjecture316",
+    "name": "WrittenOnTheWallII.GraphConjecture316.conjecture316",
+    "new_goals": 6,
+    "specificity": 4,
+    "same_problem": false
+   },
+   {
+    "corpus": "formal-conjectures",
+    "module": "FormalConjectures.WrittenOnTheWallII.GraphConjecture322",
+    "name": "WrittenOnTheWallII.GraphConjecture322.conjecture322",
+    "new_goals": 7,
+    "specificity": 4,
+    "same_problem": false
+   },
+   {
+    "corpus": "formal-conjectures",
+    "module": "FormalConjectures.WrittenOnTheWallII.GraphConjecture314",
+    "name": "WrittenOnTheWallII.GraphConjecture314.conjecture314",
+    "new_goals": 8,
+    "specificity": 4,
+    "same_problem": false
+   }
+  ],
+  "file_constants": [],
+  "name": "cnt",
+  "type": "∀ (m : ℕ) (i j i' j' : Fin (m + 1)), {σ | σ i = j}.card = {σ | σ i' = j'}.card"
+ },
+ {
+  "file": "Usa2022P1_usa2022_p1.aquifer.0.json",
+  "task": "Usa2022P1_usa2022_p1",
+  "condition": "aquifer",
+  "candidates": [
+   {
+    "corpus": "formal-conjectures",
+    "module": "FormalConjectures.Wikipedia.LanderParkinAndSelfridgeConjecture",
+    "name": "LanderParkinSelfridge.lander_parkin_selfridge",
+    "new_goals": 8,
+    "specificity": 6,
+    "same_problem": false
+   }
+  ],
+  "file_constants": [],
+  "name": "swapR",
+  "type": "∀ (m : ℕ) (color : Fin (m + 1) × Fin (m + 1) → Fin 2) (v : Fin 2) (x y : Fin (m + 1)) (τ : Equiv.Perm (Fin (m + 1))),\n  {i | color (i, τ i) = v}.card ≤ {i | color (i, (Equiv.swap x y * τ) i) = v}.card + 2"
+ },
+ {
+  "file": "Usa2022P1_usa2022_p1.aquifer.0.json",
+  "task": "Usa2022P1_usa2022_p1",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [],
+  "name": "sumR",
+  "type": "∀ (m : ℕ) (color : Fin (m + 1) × Fin (m + 1) → Fin 2) (v : Fin 2),\n  (m + 1) * ∑ σ, {i | color (i, σ i) = v}.card = (m + 1).factorial * {s | color s = v}.card"
+ },
+ {
+  "file": "Usa2022P1_usa2022_p1.base.0.json",
+  "task": "Usa2022P1_usa2022_p1",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [],
+  "name": "match_exists'",
+  "type": "∀ (n k : ℕ),\n  k + 1 ≤ n →\n    ∀ (P : Fin n × Fin n → Prop) [inst : DecidablePred P],\n      k * n < #(Finset.filter P Finset.univ) → ∃ S, #S = k + 1 ∧ ∃ f, Set.InjOn f ↑S ∧ ∀ i ∈ S, P (i, f i)"
+ },
+ {
+  "file": "Usa2022P1_usa2022_p1.base.0.json",
+  "task": "Usa2022P1_usa2022_p1",
+  "condition": "base",
+  "candidates": [
+   {
+    "corpus": "formal-conjectures",
+    "module": "FormalConjectures.Wikipedia.LanderParkinAndSelfridgeConjecture",
+    "name": "LanderParkinSelfridge.lander_parkin_selfridge",
+    "new_goals": 8,
+    "specificity": 6,
+    "same_problem": false
+   }
+  ],
+  "file_constants": [],
+  "name": "Z_swap",
+  "type": "∀ {n : ℕ} (c : Fin n × Fin n → Fin 2) (h : Equiv.Perm (Fin n)) (x y : Fin n),\n  #{i | c (i, h i) = 0} ≤ #{i | c (i, (Equiv.swap x y * h) i) = 0} + 2"
+ },
+ {
+  "file": "Usa2022P1_usa2022_p1.base.0.json",
+  "task": "Usa2022P1_usa2022_p1",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [],
+  "name": "cs",
+  "type": "∀ (n : ℕ) (p : Fin n → Prop) [inst : DecidablePred p], #(Finset.filter p Finset.univ) + #{i | ¬p i} = n"
+ },
+ {
+  "file": "Usa2022P1_usa2022_p1.base.0.json",
+  "task": "Usa2022P1_usa2022_p1",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [],
+  "name": "match_exists",
+  "type": "∀ (k d : ℕ) (P : Fin (k + 1 + d) × Fin (k + 1 + d) → Prop) [inst : DecidablePred P],\n  k * (k + 1 + d) < #(Finset.filter P Finset.univ) → ∃ S, #S = k + 1 ∧ ∃ f, Set.InjOn f ↑S ∧ ∀ i ∈ S, P (i, f i)"
+ },
+ {
+  "file": "Usa2022P1_usa2022_p1.base.0.json",
+  "task": "Usa2022P1_usa2022_p1",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [],
+  "name": "extend_perm",
+  "type": "∀ (n : ℕ) (S : Finset (Fin n)) (g : Fin n → Fin n), Set.InjOn g ↑S → ∃ σ, ∀ i ∈ S, σ i = g i"
+ },
+ {
+  "file": "Usa2022P1_usa2022_p1.base.0.json",
+  "task": "Usa2022P1_usa2022_p1",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [],
+  "name": "ivt",
+  "type": "∀ (n a : ℕ) (c : Fin n × Fin n → Fin 2) (f1 f2 : Equiv.Perm (Fin n)),\n  a ≤ #{i | c (i, f1 i) = 0} →\n    #{i | c (i, f2 i) = 0} ≤ a + 1 → ∃ h, a ≤ #{i | c (i, h i) = 0} ∧ #{i | c (i, h i) = 0} ≤ a + 1"
+ },
+ {
+  "file": "ZerosOnesAndTwos_ones_and_twos.aquifer.0.json",
+  "task": "ZerosOnesAndTwos_ones_and_twos",
+  "condition": "aquifer",
+  "candidates": [],
+  "file_constants": [],
+  "name": "key",
+  "type": "∀ (n : ℕ), ∃ m, (∀ e ∈ Nat.digits 10 m, e = 1 ∨ e = 2) ∧ 2 ^ n ∣ m ∧ (Nat.digits 10 m).length = n"
+ },
+ {
+  "file": "ZerosOnesAndTwos_zeroes_and_ones.base.0.json",
+  "task": "ZerosOnesAndTwos_zeroes_and_ones",
+  "condition": "base",
+  "candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2025P4",
+    "name": "Imo2025P4.answer_pos",
+    "new_goals": 1,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2025P4",
+    "name": "Imo2025P4.pos_of_mem_S",
+    "new_goals": 1,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2026P2",
+    "name": "Usa2026P2.IsPow2.pos",
+    "new_goals": 1,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2025P4",
+    "name": "Imo2025P4.pos_of_mem_divisors_erase_one",
+    "new_goals": 2,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa1983P5",
+    "name": "Usa1983P5.pos_of_mem_Icc_one",
+    "new_goals": 2,
+    "specificity": 3,
+    "same_problem": false
+   }
+  ],
+  "file_constants": [
+   "RR"
+  ],
+  "name": "RR_pos",
+  "type": "∀ (d : ℕ), 0 < d → 0 < RR d",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2025P4",
+    "name": "Imo2025P4.answer_pos",
+    "new_goals": 1,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2025P4",
+    "name": "Imo2025P4.pos_of_mem_S",
+    "new_goals": 1,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa2026P2",
+    "name": "Usa2026P2.IsPow2.pos",
+    "new_goals": 1,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2025P4",
+    "name": "Imo2025P4.pos_of_mem_divisors_erase_one",
+    "new_goals": 2,
+    "specificity": 3,
+    "same_problem": false
+   },
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Usa1983P5",
+    "name": "Usa1983P5.pos_of_mem_Icc_one",
+    "new_goals": 2,
+    "specificity": 3,
+    "same_problem": false
+   }
+  ],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "ZerosOnesAndTwos_zeroes_and_ones.base.0.json",
+  "task": "ZerosOnesAndTwos_zeroes_and_ones",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "RR"
+  ],
+  "name": "RR.eq_1",
+  "type": "∀ (m : ℕ), RR m = ∑ t ∈ Finset.range m, 10 ^ t",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "ZerosOnesAndTwos_zeroes_and_ones.base.0.json",
+  "task": "ZerosOnesAndTwos_zeroes_and_ones",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "RR"
+  ],
+  "name": "key",
+  "type": "∀ (n : ℕ), 0 < n → ∃ i d, 0 < d ∧ n ∣ 10 ^ i * RR d",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "ZerosOnesAndTwos_zeroes_and_ones.base.0.json",
+  "task": "ZerosOnesAndTwos_zeroes_and_ones",
+  "condition": "base",
+  "candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2011P1",
+    "name": "Imo2011P1.mem_pair",
+    "new_goals": 1,
+    "specificity": 5,
+    "same_problem": false
+   }
+  ],
+  "file_constants": [],
+  "name": "pow_digits",
+  "type": "∀ (i x : ℕ), (∀ e ∈ Nat.digits 10 x, e = 0 ∨ e = 1) → ∀ e ∈ Nat.digits 10 (10 ^ i * x), e = 0 ∨ e = 1"
+ },
+ {
+  "file": "ZerosOnesAndTwos_zeroes_and_ones.base.0.json",
+  "task": "ZerosOnesAndTwos_zeroes_and_ones",
+  "condition": "base",
+  "candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2011P1",
+    "name": "Imo2011P1.mem_pair",
+    "new_goals": 1,
+    "specificity": 5,
+    "same_problem": false
+   }
+  ],
+  "file_constants": [
+   "RR"
+  ],
+  "name": "RR_digits",
+  "type": "∀ (m e : ℕ), e ∈ Nat.digits 10 (RR m) → e = 0 ∨ e = 1",
+  "unfolded_candidates": [
+   {
+    "corpus": "compfiles",
+    "module": "Compfiles.Imo2011P1",
+    "name": "Imo2011P1.mem_pair",
+    "new_goals": 1,
+    "specificity": 5,
+    "same_problem": false
+   }
+  ],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "ZerosOnesAndTwos_zeroes_and_ones.base.0.json",
+  "task": "ZerosOnesAndTwos_zeroes_and_ones",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "RR"
+  ],
+  "name": "RR_add",
+  "type": "∀ (i d : ℕ), RR (i + d) = RR i + 10 ^ i * RR d",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ },
+ {
+  "file": "ZerosOnesAndTwos_zeroes_and_ones.base.0.json",
+  "task": "ZerosOnesAndTwos_zeroes_and_ones",
+  "condition": "base",
+  "candidates": [],
+  "file_constants": [
+   "RR"
+  ],
+  "name": "RR_succ",
+  "type": "∀ (m : ℕ), RR (m + 1) = 1 + 10 * RR m",
+  "unfolded_candidates": [],
+  "unfolded_file_constants_left": 0
+ }
+]

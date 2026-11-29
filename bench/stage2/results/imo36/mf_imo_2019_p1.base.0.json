@@ -1,0 +1,111 @@
+{
+ "task": "mf_imo_2019_p1",
+ "condition": "base",
+ "model": "sonnet",
+ "returncode": 0,
+ "wall_seconds": 44.2,
+ "stderr": "",
+ "result": {
+  "duration_api_ms": 32788,
+  "stop_reason": "end_turn",
+  "session_id": "3b4f9ca5-ebcf-471b-9f0b-4b992083540b",
+  "total_cost_usd": 0.0807189,
+  "usage": {
+   "input_tokens": 6,
+   "cache_creation_input_tokens": 7124,
+   "cache_read_input_tokens": 17309,
+   "output_tokens": 5048,
+   "output_tokens_details": {
+    "thinking_tokens": 1650
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 7124,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 1333,
+     "cache_read_input_tokens": 8667,
+     "cache_creation_input_tokens": 1469,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 1469
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "modelUsage": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 6,
+    "outputTokens": 5048,
+    "cacheReadInputTokens": 17309,
+    "cacheCreationInputTokens": 7124,
+    "webSearchRequests": 0,
+    "costUSD": 0.0807189,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 1650,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 7124,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+   "spawned": 0,
+   "requested": {
+    "background": 0,
+    "foreground": 0,
+    "unset": 0
+   },
+   "started_in_background": 0,
+   "max_depth": 0,
+   "spawned_by_subagents": 0,
+   "completed": 0,
+   "failed": 0,
+   "killed": {
+    "parent": 0,
+    "user": 0,
+    "system": 0
+   },
+   "refused": {
+    "depth_limit": 0,
+    "concurrency_limit": 0,
+    "budget": 0
+   },
+   "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 3,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The proof checks with the `check` tool. It reports no errors and uses only the standard axioms.\n\n**Reading the statement.** Since the `∃ c` part doesn't depend on `z`, the right-hand side says either `f` is identically 0 or `f z = 2z + c` for some constant `c`.\n\n**Reverse direction.**\n- If `f = 0`, both sides of the equation are 0.\n- If `f z = 2z + c`, both sides equal `4(a+b) + 3c`.\n- The proof splits on whether `f` is identically 0.\n\n**Forward direction.**\n1. Comparing the equation at `(a+1, b-1)` and `(a, b)` shows `f(b) - f(b-1)` is the same constant `d` for every `b`.\n2. Induction on `n` then gives `f n = e + d·n`, where `e = f 0`.\n3. Plugging this form into the equation at `(0,0)` and `(1,0)` gives `2e = d·e` and `d² = 2d`. So `d = 0` or `d = 2`.\n4. If `d = 0`, then `e = 0` and `f = 0`. If `d = 2`, then `f z = 2z + e`.\n\n```lean\nimport Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (f : ℤ → ℤ), ((∀ a b, f (2 * a) + (2 * f b) = f (f (a + b))) ↔ (∀ z, f z = 0 \\/ ∃ c, ∀ z, f z = 2 * z + c)) := by\n  intro f\n  constructor\n  · intro h\n    have key : ∀ b, f 2 - f 0 = 2 * (f b - f (b-1)) := by\n      intro b\n      have h1 := h 1 (b-1)\n      have h2 := h 0 b\n      have e : (1:ℤ) + (b-1) = 0 + b := by ring\n      rw [e] at h1\n      simp at h1 h2\n      linarith\n    obtain ⟨d, hd⟩ : ∃ d, f 2 - f 0 = 2 * d := ⟨f 1 - f 0, key 1 |>.trans (by simp)⟩\n    have step : ∀ b, f b = f (b-1) + d := by\n      intro b; have := key b; linarith\n    have lin0 : ∀ n, f n = f 0 + d * n := by\n      intro n\n      induction n using Int.induction_on with\n      | zero => simp\n      | succ i ih => have := step (i+1); simp at this; rw [this, ih]; ring\n      | pred i ih =>\n        linarith [step (-(i:ℤ)), ih]\n    obtain ⟨e, he⟩ : ∃ e, f 0 = e := ⟨_, rfl⟩\n    have lin : ∀ n, f n = e + d * n := by\n      intro n; rw [lin0 n, he]\n    have H := fun a b => h a b\n    simp only [lin] at H\n    have h0 := H 0 0\n    have h1 := H 1 0\n    have h0' : 2 * e = d * e := by nlinarith\n    have hd2 : d * d = 2 * d := by nlinarith\n    intro z\n    have : d = 0 ∨ d = 2 := by\n      have : d * (d - 2) = 0 := by linarith\n      rcases mul_eq_zero.mp this with h | h\n      · left; exact h\n      · right; linarith\n    rcases this with h | h\n    · left\n      subst h\n      rw [lin z]\n      simp at h0'\n      simp; omega\n    · right\n      refine ⟨e, ?_⟩\n      intro z; rw [lin z, h]; ring\n  · intro h a b\n    by_cases h0 : ∀ z, f z = 0\n    · simp [h0]\n    · obtain ⟨z, hz⟩ := not_forall.mp h0\n      obtain ⟨c, hc⟩ := (h z).resolve_left hz\n      simp only [hc]; ring\n```",
+  "ttft_ms": 10771,
+  "type": "result",
+  "duration_ms": 42868,
+  "uuid": "489b25b0-cdec-4728-b8c5-f44ae6fe4854",
+  "ttft_stream_ms": 779,
+  "time_to_request_ms": 133,
+  "first_content_frame_ms": 779,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+ },
+ "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (f : ℤ → ℤ), ((∀ a b, f (2 * a) + (2 * f b) = f (f (a + b))) ↔ (∀ z, f z = 0 \\/ ∃ c, ∀ z, f z = 2 * z + c)) := by\n  intro f\n  constructor\n  · intro h\n    have key : ∀ b, f 2 - f 0 = 2 * (f b - f (b-1)) := by\n      intro b\n      have h1 := h 1 (b-1)\n      have h2 := h 0 b\n      have e : (1:ℤ) + (b-1) = 0 + b := by ring\n      rw [e] at h1\n      simp at h1 h2\n      linarith\n    obtain ⟨d, hd⟩ : ∃ d, f 2 - f 0 = 2 * d := ⟨f 1 - f 0, key 1 |>.trans (by simp)⟩\n    have step : ∀ b, f b = f (b-1) + d := by\n      intro b; have := key b; linarith\n    have lin0 : ∀ n, f n = f 0 + d * n := by\n      intro n\n      induction n using Int.induction_on with\n      | zero => simp\n      | succ i ih => have := step (i+1); simp at this; rw [this, ih]; ring\n      | pred i ih =>\n        linarith [step (-(i:ℤ)), ih]\n    obtain ⟨e, he⟩ : ∃ e, f 0 = e := ⟨_, rfl⟩\n    have lin : ∀ n, f n = e + d * n := by\n      intro n; rw [lin0 n, he]\n    have H := fun a b => h a b\n    simp only [lin] at H\n    have h0 := H 0 0\n    have h1 := H 1 0\n    have h0' : 2 * e = d * e := by nlinarith\n    have hd2 : d * d = 2 * d := by nlinarith\n    intro z\n    have : d = 0 ∨ d = 2 := by\n      have : d * (d - 2) = 0 := by linarith\n      rcases mul_eq_zero.mp this with h | h\n      · left; exact h\n      · right; linarith\n    rcases this with h | h\n    · left\n      subst h\n      rw [lin z]\n      simp at h0'\n      simp; omega\n    · right\n      refine ⟨e, ?_⟩\n      intro z; rw [lin z, h]; ring\n  · intro h a b\n    by_cases h0 : ∀ z, f z = 0\n    · simp [h0]\n    · obtain ⟨z, hz⟩ := not_forall.mp h0\n      obtain ⟨c, hc⟩ := (h z).resolve_left hz\n      simp only [hc]; ring\n"
+}

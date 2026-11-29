@@ -1,0 +1,168 @@
+{
+ "task": "Usa1980P3_usa1980_p3",
+ "condition": "base",
+ "model": "sonnet",
+ "returncode": 0,
+ "wall_seconds": 58.5,
+ "session_seconds": 57.0,
+ "stderr": "",
+ "mcp_status": {
+  "aquifer": "connected"
+ },
+ "tool_calls": {
+  "mcp__aquifer__check": 2
+ },
+ "calls": [
+  {
+   "id": "toolu_01EKVBGjkdRqE6j3tXW1aP13",
+   "name": "mcp__aquifer__check",
+   "input": {
+    "file": "import Mathlib\ntheorem task : ∀ (x y z A B C : ℝ),\n  (∃ (k : ℤ), A + B + C = ↑k * Real.pi) →\n    x * Real.sin A + y * Real.sin B + z * Real.sin C = 0 →\n      x ^ 2 * Real.sin (2 * A) + y ^ 2 * Real.sin (2 * B) + z ^ 2 * Real.sin (2 * C) = 0 →\n        ∀ (n : ℕ), x ^ n * Real.sin (↑n * A) + y ^ n * Real.sin (↑n * B) + z ^ n * Real.sin (↑n * C) = 0 := by\n  intro x y z A B C ⟨k, hk⟩ h1 h2\n  have key : ∀ (r t : ℝ) (n:ℕ), (((r:ℂ) * Complex.exp (t*Complex.I))^n).im = r^n * Real.sin (n*t) := by\n    intro r t n\n    rw [mul_pow, ← Complex.exp_nat_mul]\n    have : (n:ℂ) * (t*Complex.I) = ((n*t:ℝ):ℂ) * Complex.I := by push_cast; ring\n    rw [this, ← Complex.ofReal_pow, Complex.im_ofReal_mul, Complex.exp_ofReal_mul_I_im]\n  set u : ℂ := (x:ℂ) * Complex.exp (A*Complex.I) with hu\n  set v : ℂ := (y:ℂ) * Complex.exp (B*Complex.I) with hv\n  set w : ℂ := (z:ℂ) * Complex.exp (C*Complex.I) with hw\n  have hP : ∀ n : ℕ, (u^n+v^n+w^n).im = x ^ n * Real.sin (↑n * A) + y ^ n * Real.sin (↑n * B) + z ^ n * Real.sin (↑n * C) := by\n    intro n\n    simp only [Complex.add_im, hu, hv, hw, key]\n  have e1 : (u+v+w).im = 0 := by\n    have := hP 1\n    simp only [pow_one, Nat.cast_one, one_mul] at this\n    rw [this]; exact h1\n  have p2 : (u^2+v^2+w^2).im = 0 := by\n    rw [hP 2]; push_cast; exact h2\n  have e2 : (u*v+v*w+w*u).im = 0 := by\n    have : u*v+v*w+w*u = ((u+v+w)^2 - (u^2+v^2+w^2))/2 := by ring\n    rw [this]\n    simp [Complex.div_ofNat_im, pow_two, e1, p2]\n  have e3 : (u*v*w).im = 0 := by\n    have : u*v*w = ((x*y*z:ℝ):ℂ) * Complex.exp (((A+B+C:ℝ):ℂ)*Complex.I) := by\n      simp only [hu, hv, hw]; push_cast\n      have : Complex.exp (((A:ℂ)+B+C)*Complex.I) = Complex.exp (A*Complex.I) * Complex.exp (B*Complex.I) * Complex.exp (C*Complex.I) := by\n        rw [add_mul, add_mul, Complex.exp_add, Complex.exp_add]\n      rw [this]; ring\n    rw [this, Complex.im_ofReal_mul, Complex.exp_ofReal_mul_I_im, hk, Real.sin_int_mul_pi]\n    simp\n  have main : ∀ n : ℕ, (u^n+v^n+w^n).im = 0 := by\n    intro n\n    induction n using Nat.strong_induction_on with\n    | _ n ih =>\n      match n, ih with\n      | 0, _ => simp\n      | 1, _ => simpa using e1\n      | 2, _ => exact p2\n      | m+3, ih =>\n        have : u^(m+3)+v^(m+3)+w^(m+3) = (u+v+w)*(u^(m+2)+v^(m+2)+w^(m+2)) - (u*v+v*w+w*u)*(u^(m+1)+v^(m+1)+w^(m+1)) + (u*v*w)*(u^m+v^m+w^m) := by ring\n        rw [this]\n        simp [Complex.mul_im, e1, e2, e3, ih m (by omega), ih (m+1) (by omega), ih (m+2) (by omega)]\n  intro n\n  rw [← hP n]; exact main n"
+   },
+   "is_error": false,
+   "result_excerpt": "[{\"type\": \"text\", \"text\": \"{\\n  \\\"decls\\\": [\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"def\\\",\\n      \\\"name\\\": \\\"task.match_1\\\",\\n      \\\"trust\\\": \\\"L1\\\"\\n    },\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"sorryAx\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"task\\\",\\n      \\\"trust\\\": \\\"rejected\\\"\\n    },\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"def\\\",\\n      \\\"name\\\": \\\"task.match_2\\\",\\n      \\\"trust\\\": \\\"L1\\\"\\n    }\\n  ],\\n  \\\"messages\\\": [\\n    {\\n      \\\"column\\\": 36,\\n      \\\"line\\\": 25,\\n      \\\"severity\\\": \\\"error\\\",\\n      \\\"text\\\": \\\"unsolved goals\\\\nx y z A B C : ℝ\\\\nk : ℤ\\\\nhk : A + B + C = ↑k * Real.pi\\\\nh1 : x * Real.sin A + y * Real.sin B + z * Real.sin C = 0\\\\nh2 : x ^ 2 * Real.sin (2 * A) + y ^ 2 * Real.sin (2 * B) + z ^ 2 * Real.sin (2 * C) = 0\\\\nkey : ∀ (r t : ℝ) (n : ℕ), ((↑r * Complex.exp (↑t * Complex.I)) ^ n).im = r ^ n * Real.sin (↑n * t)\\\\nu : ℂ := ↑x * Complex.exp (↑A * Complex.I)\\\\nhu : u = ↑x * Complex.exp (↑A * Complex.I)\\\\nv : ℂ := ↑y * Complex.exp (↑B * Complex.I)\\\\nhv : v = ↑y * Complex.exp (↑B * Complex.I)\\\\nw : ℂ := ↑z * Complex.exp (↑C * Complex.I)\\\\nhw : w = ↑z * Complex.exp (↑C * Complex.I)\\\\nhP :\\\\n  ∀ (n : ℕ),\\\\n    (u ^ n + v ^ n + w ^ n).im = x ^ n * Real.sin (↑n * A) ",
+   "check": {
+    "passed": false,
+    "error": null,
+    "errors": 1,
+    "sorry": true
+   }
+  },
+  {
+   "id": "toolu_01T4wWwunXrqTjaGHoarFbiJ",
+   "name": "mcp__aquifer__check",
+   "input": {
+    "file": "import Mathlib\ntheorem task : ∀ (x y z A B C : ℝ),\n  (∃ (k : ℤ), A + B + C = ↑k * Real.pi) →\n    x * Real.sin A + y * Real.sin B + z * Real.sin C = 0 →\n      x ^ 2 * Real.sin (2 * A) + y ^ 2 * Real.sin (2 * B) + z ^ 2 * Real.sin (2 * C) = 0 →\n        ∀ (n : ℕ), x ^ n * Real.sin (↑n * A) + y ^ n * Real.sin (↑n * B) + z ^ n * Real.sin (↑n * C) = 0 := by\n  intro x y z A B C ⟨k, hk⟩ h1 h2\n  have key : ∀ (r t : ℝ) (n:ℕ), (((r:ℂ) * Complex.exp (t*Complex.I))^n).im = r^n * Real.sin (n*t) := by\n    intro r t n\n    rw [mul_pow, ← Complex.exp_nat_mul]\n    have : (n:ℂ) * (t*Complex.I) = ((n*t:ℝ):ℂ) * Complex.I := by push_cast; ring\n    rw [this, ← Complex.ofReal_pow, Complex.im_ofReal_mul, Complex.exp_ofReal_mul_I_im]\n  set u : ℂ := (x:ℂ) * Complex.exp (A*Complex.I) with hu\n  set v : ℂ := (y:ℂ) * Complex.exp (B*Complex.I) with hv\n  set w : ℂ := (z:ℂ) * Complex.exp (C*Complex.I) with hw\n  have hP : ∀ n : ℕ, (u^n+v^n+w^n).im = x ^ n * Real.sin (↑n * A) + y ^ n * Real.sin (↑n * B) + z ^ n * Real.sin (↑n * C) := by\n    intro n\n    simp only [Complex.add_im, hu, hv, hw, key]\n  have e1 : (u+v+w).im = 0 := by\n    have := hP 1\n    simp only [pow_one, Nat.cast_one, one_mul] at this\n    rw [this]; exact h1\n  have p2 : (u^2+v^2+w^2).im = 0 := by\n    rw [hP 2]; push_cast; exact h2\n  have e2 : (u*v+v*w+w*u).im = 0 := by\n    have : u*v+v*w+w*u = ((u+v+w)^2 - (u^2+v^2+w^2))/2 := by ring\n    rw [this, Complex.div_ofNat_im, Complex.sub_im, pow_two, Complex.mul_im, e1, p2]\n    simp\n  have e3 : (u*v*w).im = 0 := by\n    have : u*v*w = ((x*y*z:ℝ):ℂ) * Complex.exp (((A+B+C:ℝ):ℂ)*Complex.I) := by\n      simp only [hu, hv, hw]; push_cast\n      have : Complex.exp (((A:ℂ)+B+C)*Complex.I) = Complex.exp (A*Complex.I) * Complex.exp (B*Complex.I) * Complex.exp (C*Complex.I) := by\n        rw [add_mul, add_mul, Complex.exp_add, Complex.exp_add]\n      rw [this]; ring\n    rw [this, Complex.im_ofReal_mul, Complex.exp_ofReal_mul_I_im, hk, Real.sin_int_mul_pi]\n    simp\n  have main : ∀ n : ℕ, (u^n+v^n+w^n).im = 0 := by\n    intro n\n    induction n using Nat.strong_induction_on with\n    | _ n ih =>\n      match n, ih with\n      | 0, _ => simp\n      | 1, _ => simpa using e1\n      | 2, _ => exact p2\n      | m+3, ih =>\n        have : u^(m+3)+v^(m+3)+w^(m+3) = (u+v+w)*(u^(m+2)+v^(m+2)+w^(m+2)) - (u*v+v*w+w*u)*(u^(m+1)+v^(m+1)+w^(m+1)) + (u*v*w)*(u^m+v^m+w^m) := by ring\n        rw [this, Complex.add_im, Complex.sub_im, Complex.mul_im, Complex.mul_im, Complex.mul_im, e1, e2, e3, ih m (by omega), ih (m+1) (by omega), ih (m+2) (by omega)]\n        simp\n  intro n\n  rw [← hP n]; exact main n"
+   },
+   "is_error": false,
+   "result_excerpt": "[{\"type\": \"text\", \"text\": \"{\\n  \\\"decls\\\": [\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"def\\\",\\n      \\\"name\\\": \\\"task.match_1\\\",\\n      \\\"trust\\\": \\\"L1\\\"\\n    },\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"task\\\",\\n      \\\"trust\\\": \\\"L1\\\"\\n    },\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"def\\\",\\n      \\\"name\\\": \\\"task.match_2\\\",\\n      \\\"trust\\\": \\\"L1\\\"\\n    }\\n  ],\\n  \\\"messages\\\": [],\\n  \\\"ok\\\": true,\\n  \\\"passed\\\": true\\n}\"}]",
+   "check": {
+    "passed": true,
+    "error": null,
+    "errors": 0,
+    "sorry": false
+   }
+  }
+ ],
+ "result": {
+  "duration_api_ms": 33167,
+  "stop_reason": "end_turn",
+  "session_id": "0767fef5-7228-4d5e-8f05-c4be452dab34",
+  "total_cost_usd": 0.0988019,
+  "usage": {
+   "input_tokens": 6,
+   "cache_creation_input_tokens": 8464,
+   "cache_read_input_tokens": 12739,
+   "output_tokens": 6366,
+   "output_tokens_details": {
+    "thinking_tokens": 1047
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 8464,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 2044,
+     "cache_read_input_tokens": 7648,
+     "cache_creation_input_tokens": 1996,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 1996
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "modelUsage": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 6,
+    "outputTokens": 6366,
+    "cacheReadInputTokens": 12739,
+    "cacheCreationInputTokens": 8464,
+    "webSearchRequests": 0,
+    "costUSD": 0.0988019,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 1047,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 8464,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+   "spawned": 0,
+   "requested": {
+    "background": 0,
+    "foreground": 0,
+    "unset": 0
+   },
+   "started_in_background": 0,
+   "max_depth": 0,
+   "spawned_by_subagents": 0,
+   "completed": 0,
+   "failed": 0,
+   "killed": {
+    "parent": 0,
+    "user": 0,
+    "system": 0
+   },
+   "refused": {
+    "depth_limit": 0,
+    "concurrency_limit": 0,
+    "budget": 0
+   },
+   "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 3,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The proof compiles with `check` and uses only the standard axioms.\n\n**Approach.** Set u = x·e^{iA}, v = y·e^{iB} and w = z·e^{iC} in ℂ. The quantity we want to show is zero is the imaginary part of uⁿ + vⁿ + wⁿ.\n\n- **e1 = u+v+w.** Its imaginary part is x·sin A + y·sin B + z·sin C, which is 0 by the first hypothesis.\n- **p2 = u²+v²+w².** Its imaginary part is 0 by the second hypothesis.\n- **e2 = uv+vw+wu.** We have 2·e2 = e1² − p2, and both terms have zero imaginary part, so e2 does too.\n- **e3 = uvw.** It equals xyz·e^{i(A+B+C)} = xyz·e^{ikπ}, which is real because sin(kπ) = 0.\n- **Recurrence.** The power sums satisfy p(n+3) = e1·p(n+2) − e2·p(n+1) + e3·p(n). Since e1, e2 and e3 all have zero imaginary part, strong induction gives zero imaginary part for every n. The base cases are n = 0 (where p₀ = 3), 1 and 2.\n\n```lean\nimport Mathlib\ntheorem task : ∀ (x y z A B C : ℝ),\n  (∃ (k : ℤ), A + B + C = ↑k * Real.pi) →\n    x * Real.sin A + y * Real.sin B + z * Real.sin C = 0 →\n      x ^ 2 * Real.sin (2 * A) + y ^ 2 * Real.sin (2 * B) + z ^ 2 * Real.sin (2 * C) = 0 →\n        ∀ (n : ℕ), x ^ n * Real.sin (↑n * A) + y ^ n * Real.sin (↑n * B) + z ^ n * Real.sin (↑n * C) = 0 := by\n  intro x y z A B C ⟨k, hk⟩ h1 h2\n  have key : ∀ (r t : ℝ) (n:ℕ), (((r:ℂ) * Complex.exp (t*Complex.I))^n).im = r^n * Real.sin (n*t) := by\n    intro r t n\n    rw [mul_pow, ← Complex.exp_nat_mul]\n    have : (n:ℂ) * (t*Complex.I) = ((n*t:ℝ):ℂ) * Complex.I := by push_cast; ring\n    rw [this, ← Complex.ofReal_pow, Complex.im_ofReal_mul, Complex.exp_ofReal_mul_I_im]\n  set u : ℂ := (x:ℂ) * Complex.exp (A*Complex.I) with hu\n  set v : ℂ := (y:ℂ) * Complex.exp (B*Complex.I) with hv\n  set w : ℂ := (z:ℂ) * Complex.exp (C*Complex.I) with hw\n  have hP : ∀ n : ℕ, (u^n+v^n+w^n).im = x ^ n * Real.sin (↑n * A) + y ^ n * Real.sin (↑n * B) + z ^ n * Real.sin (↑n * C) := by\n    intro n\n    simp only [Complex.add_im, hu, hv, hw, key]\n  have e1 : (u+v+w).im = 0 := by\n    have := hP 1\n    simp only [pow_one, Nat.cast_one, one_mul] at this\n    rw [this]; exact h1\n  have p2 : (u^2+v^2+w^2).im = 0 := by\n    rw [hP 2]; push_cast; exact h2\n  have e2 : (u*v+v*w+w*u).im = 0 := by\n    have : u*v+v*w+w*u = ((u+v+w)^2 - (u^2+v^2+w^2))/2 := by ring\n    rw [this, Complex.div_ofNat_im, Complex.sub_im, pow_two, Complex.mul_im, e1, p2]\n    simp\n  have e3 : (u*v*w).im = 0 := by\n    have : u*v*w = ((x*y*z:ℝ):ℂ) * Complex.exp (((A+B+C:ℝ):ℂ)*Complex.I) := by\n      simp only [hu, hv, hw]; push_cast\n      have : Complex.exp (((A:ℂ)+B+C)*Complex.I) = Complex.exp (A*Complex.I) * Complex.exp (B*Complex.I) * Complex.exp (C*Complex.I) := by\n        rw [add_mul, add_mul, Complex.exp_add, Complex.exp_add]\n      rw [this]; ring\n    rw [this, Complex.im_ofReal_mul, Complex.exp_ofReal_mul_I_im, hk, Real.sin_int_mul_pi]\n    simp\n  have main : ∀ n : ℕ, (u^n+v^n+w^n).im = 0 := by\n    intro n\n    induction n using Nat.strong_induction_on with\n    | _ n ih =>\n      match n, ih with\n      | 0, _ => simp\n      | 1, _ => simpa using e1\n      | 2, _ => exact p2\n      | m+3, ih =>\n        have : u^(m+3)+v^(m+3)+w^(m+3) = (u+v+w)*(u^(m+2)+v^(m+2)+w^(m+2)) - (u*v+v*w+w*u)*(u^(m+1)+v^(m+1)+w^(m+1)) + (u*v*w)*(u^m+v^m+w^m) := by ring\n        rw [this, Complex.add_im, Complex.sub_im, Complex.mul_im, Complex.mul_im, Complex.mul_im, e1, e2, e3, ih m (by omega), ih (m+1) (by omega), ih (m+2) (by omega)]\n        simp\n  intro n\n  rw [← hP n]; exact main n\n```",
+  "ttft_ms": 7756,
+  "type": "result",
+  "duration_ms": 57038,
+  "uuid": "2fc67faf-b71e-460c-ac5f-a6798ee1aac4",
+  "ttft_stream_ms": 757,
+  "time_to_request_ms": 96,
+  "first_content_frame_ms": 757,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "model_usage_since_last_result": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 6,
+    "outputTokens": 6366,
+    "cacheReadInputTokens": 12739,
+    "cacheCreationInputTokens": 8464,
+    "webSearchRequests": 0,
+    "costUSD": 0.0988019,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 1047,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 8464,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+ },
+ "final_file": "import Mathlib\ntheorem task : ∀ (x y z A B C : ℝ),\n  (∃ (k : ℤ), A + B + C = ↑k * Real.pi) →\n    x * Real.sin A + y * Real.sin B + z * Real.sin C = 0 →\n      x ^ 2 * Real.sin (2 * A) + y ^ 2 * Real.sin (2 * B) + z ^ 2 * Real.sin (2 * C) = 0 →\n        ∀ (n : ℕ), x ^ n * Real.sin (↑n * A) + y ^ n * Real.sin (↑n * B) + z ^ n * Real.sin (↑n * C) = 0 := by\n  intro x y z A B C ⟨k, hk⟩ h1 h2\n  have key : ∀ (r t : ℝ) (n:ℕ), (((r:ℂ) * Complex.exp (t*Complex.I))^n).im = r^n * Real.sin (n*t) := by\n    intro r t n\n    rw [mul_pow, ← Complex.exp_nat_mul]\n    have : (n:ℂ) * (t*Complex.I) = ((n*t:ℝ):ℂ) * Complex.I := by push_cast; ring\n    rw [this, ← Complex.ofReal_pow, Complex.im_ofReal_mul, Complex.exp_ofReal_mul_I_im]\n  set u : ℂ := (x:ℂ) * Complex.exp (A*Complex.I) with hu\n  set v : ℂ := (y:ℂ) * Complex.exp (B*Complex.I) with hv\n  set w : ℂ := (z:ℂ) * Complex.exp (C*Complex.I) with hw\n  have hP : ∀ n : ℕ, (u^n+v^n+w^n).im = x ^ n * Real.sin (↑n * A) + y ^ n * Real.sin (↑n * B) + z ^ n * Real.sin (↑n * C) := by\n    intro n\n    simp only [Complex.add_im, hu, hv, hw, key]\n  have e1 : (u+v+w).im = 0 := by\n    have := hP 1\n    simp only [pow_one, Nat.cast_one, one_mul] at this\n    rw [this]; exact h1\n  have p2 : (u^2+v^2+w^2).im = 0 := by\n    rw [hP 2]; push_cast; exact h2\n  have e2 : (u*v+v*w+w*u).im = 0 := by\n    have : u*v+v*w+w*u = ((u+v+w)^2 - (u^2+v^2+w^2))/2 := by ring\n    rw [this, Complex.div_ofNat_im, Complex.sub_im, pow_two, Complex.mul_im, e1, p2]\n    simp\n  have e3 : (u*v*w).im = 0 := by\n    have : u*v*w = ((x*y*z:ℝ):ℂ) * Complex.exp (((A+B+C:ℝ):ℂ)*Complex.I) := by\n      simp only [hu, hv, hw]; push_cast\n      have : Complex.exp (((A:ℂ)+B+C)*Complex.I) = Complex.exp (A*Complex.I) * Complex.exp (B*Complex.I) * Complex.exp (C*Complex.I) := by\n        rw [add_mul, add_mul, Complex.exp_add, Complex.exp_add]\n      rw [this]; ring\n    rw [this, Complex.im_ofReal_mul, Complex.exp_ofReal_mul_I_im, hk, Real.sin_int_mul_pi]\n    simp\n  have main : ∀ n : ℕ, (u^n+v^n+w^n).im = 0 := by\n    intro n\n    induction n using Nat.strong_induction_on with\n    | _ n ih =>\n      match n, ih with\n      | 0, _ => simp\n      | 1, _ => simpa using e1\n      | 2, _ => exact p2\n      | m+3, ih =>\n        have : u^(m+3)+v^(m+3)+w^(m+3) = (u+v+w)*(u^(m+2)+v^(m+2)+w^(m+2)) - (u*v+v*w+w*u)*(u^(m+1)+v^(m+1)+w^(m+1)) + (u*v*w)*(u^m+v^m+w^m) := by ring\n        rw [this, Complex.add_im, Complex.sub_im, Complex.mul_im, Complex.mul_im, Complex.mul_im, e1, e2, e3, ih m (by omega), ih (m+1) (by omega), ih (m+2) (by omega)]\n        simp\n  intro n\n  rw [← hP n]; exact main n\n"
+}

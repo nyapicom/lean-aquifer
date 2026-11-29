@@ -1,0 +1,111 @@
+{
+ "task": "mf_imo_1981_p6",
+ "condition": "aquifer",
+ "model": "sonnet",
+ "returncode": 0,
+ "wall_seconds": 83.7,
+ "stderr": "",
+ "result": {
+  "duration_api_ms": 41724,
+  "stop_reason": "end_turn",
+  "session_id": "958ff015-7790-446c-a6de-5558e912f5aa",
+  "total_cost_usd": 0.06538010000000001,
+  "usage": {
+   "input_tokens": 6,
+   "cache_creation_input_tokens": 6975,
+   "cache_read_input_tokens": 16681,
+   "output_tokens": 3580,
+   "output_tokens_details": {
+    "thinking_tokens": 970
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 6975,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 1056,
+     "cache_read_input_tokens": 7945,
+     "cache_creation_input_tokens": 2042,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 2042
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "modelUsage": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 6,
+    "outputTokens": 3580,
+    "cacheReadInputTokens": 16681,
+    "cacheCreationInputTokens": 6975,
+    "webSearchRequests": 0,
+    "costUSD": 0.06538010000000001,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 970,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 6975,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+   "spawned": 0,
+   "requested": {
+    "background": 0,
+    "foreground": 0,
+    "unset": 0
+   },
+   "started_in_background": 0,
+   "max_depth": 0,
+   "spawned_by_subagents": 0,
+   "completed": 0,
+   "failed": 0,
+   "killed": {
+    "parent": 0,
+    "user": 0,
+    "system": 0
+   },
+   "refused": {
+    "depth_limit": 0,
+    "concurrency_limit": 0,
+    "budget": 0
+   },
+   "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 3,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The proof below passed the `check` tool, with no errors or `sorry`. The only messages were linter warnings about unused hypothesis names in the theorem statement.\n\nThe idea is to find closed forms for `f 1`, `f 2` and `f 3`, then relate `f 4` to `g`:\n\n- `f 1 y = y + 2`, by induction on `y`.\n- `f 2 y = 2 * y + 3`, by induction on `y`.\n- `f 3 y + 3 = 2 ^ (y + 3)`, by induction on `y`.\n- `f 4 y + 3 = g (y + 2)`, by induction on `y`. The base case uses `f 4 0 = f 3 1 = 13` and `g 2 = 16`.\n\nTaking `y = 1981` gives `f 4 1981 + 3 = g 1983`, and `omega` finishes the subtraction.\n\n```lean\nimport Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (f : ℕ → ℕ → ℕ) (g : ℕ → ℕ) (h₀ : ∀ y, f 0 y = y + 1) (h₁ : ∀ x, f (x + 1) 0 = f x 1) (h₂ : ∀ x y, f (x + 1) (y + 1) = f x (f (x + 1) y)) (h₃ : g 0 = 2) (h₄ : ∀ n, g (n + 1) = 2^(g n)), f 4 1981 = g 1983 - 3 := by\n  intro f g h₀ h₁ h₂ h₃ h₄\n  have f1 : ∀ y, f 1 y = y + 2 := by\n    intro y\n    induction y with\n    | zero => rw [h₁, h₀]\n    | succ n ih => rw [h₂, h₀, ih]\n  have f2 : ∀ y, f 2 y = 2 * y + 3 := by\n    intro y\n    induction y with\n    | zero => rw [h₁, f1]\n    | succ n ih => rw [h₂, f1, ih]; ring\n  have f3 : ∀ y, f 3 y + 3 = 2 ^ (y + 3) := by\n    intro y\n    induction y with\n    | zero => rw [h₁, f2]; norm_num\n    | succ n ih =>\n      have e : f 3 (n+1) = 2 * f 3 n + 3 := by rw [h₂, f2]\n      rw [e, show n + 1 + 3 = (n + 3) + 1 by ring, pow_succ]; omega\n  have f4 : ∀ y, f 4 y + 3 = g (y + 2) := by\n    intro y\n    induction y with\n    | zero =>\n      rw [h₁]\n      have := f3 1\n      have e : g 2 = 16 := by\n        rw [h₄, h₄, h₃]; norm_num\n      rw [e]; norm_num at this ⊢; omega\n    | succ n ih =>\n      rw [h₂, f3, show n + 1 + 2 = (n + 2) + 1 by ring, h₄, ← ih]\n  have := f4 1981\n  norm_num at this\n  omega\n```",
+  "ttft_ms": 4333,
+  "type": "result",
+  "duration_ms": 49736,
+  "uuid": "df1ae239-e278-4259-9d69-664a5138331b",
+  "ttft_stream_ms": 548,
+  "time_to_request_ms": 19,
+  "first_content_frame_ms": 548,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+ },
+ "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (f : ℕ → ℕ → ℕ) (g : ℕ → ℕ) (h₀ : ∀ y, f 0 y = y + 1) (h₁ : ∀ x, f (x + 1) 0 = f x 1) (h₂ : ∀ x y, f (x + 1) (y + 1) = f x (f (x + 1) y)) (h₃ : g 0 = 2) (h₄ : ∀ n, g (n + 1) = 2^(g n)), f 4 1981 = g 1983 - 3 := by\n  intro f g h₀ h₁ h₂ h₃ h₄\n  have f1 : ∀ y, f 1 y = y + 2 := by\n    intro y\n    induction y with\n    | zero => rw [h₁, h₀]\n    | succ n ih => rw [h₂, h₀, ih]\n  have f2 : ∀ y, f 2 y = 2 * y + 3 := by\n    intro y\n    induction y with\n    | zero => rw [h₁, f1]\n    | succ n ih => rw [h₂, f1, ih]; ring\n  have f3 : ∀ y, f 3 y + 3 = 2 ^ (y + 3) := by\n    intro y\n    induction y with\n    | zero => rw [h₁, f2]; norm_num\n    | succ n ih =>\n      have e : f 3 (n+1) = 2 * f 3 n + 3 := by rw [h₂, f2]\n      rw [e, show n + 1 + 3 = (n + 3) + 1 by ring, pow_succ]; omega\n  have f4 : ∀ y, f 4 y + 3 = g (y + 2) := by\n    intro y\n    induction y with\n    | zero =>\n      rw [h₁]\n      have := f3 1\n      have e : g 2 = 16 := by\n        rw [h₄, h₄, h₃]; norm_num\n      rw [e]; norm_num at this ⊢; omega\n    | succ n ih =>\n      rw [h₂, f3, show n + 1 + 2 = (n + 2) + 1 by ring, h₄, ← ih]\n  have := f4 1981\n  norm_num at this\n  omega\n"
+}

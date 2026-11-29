@@ -1,0 +1,111 @@
+{
+ "task": "mf_imo_1961_p1",
+ "condition": "aquifer",
+ "model": "sonnet",
+ "returncode": 0,
+ "wall_seconds": 18.6,
+ "stderr": "",
+ "result": {
+  "duration_api_ms": 8256,
+  "stop_reason": "end_turn",
+  "session_id": "88523796-69e9-46f0-978f-2c7eed0d483b",
+  "total_cost_usd": 0.0331491,
+  "usage": {
+   "input_tokens": 4,
+   "cache_creation_input_tokens": 4714,
+   "cache_read_input_tokens": 8751,
+   "output_tokens": 1341,
+   "output_tokens_details": {
+    "thinking_tokens": 184
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 4714,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 654,
+     "cache_read_input_tokens": 5739,
+     "cache_creation_input_tokens": 1987,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 1987
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "modelUsage": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 4,
+    "outputTokens": 1341,
+    "cacheReadInputTokens": 8751,
+    "cacheCreationInputTokens": 4714,
+    "webSearchRequests": 0,
+    "costUSD": 0.0331491,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 184,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 4714,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+   "spawned": 0,
+   "requested": {
+    "background": 0,
+    "foreground": 0,
+    "unset": 0
+   },
+   "started_in_background": 0,
+   "max_depth": 0,
+   "spawned_by_subagents": 0,
+   "completed": 0,
+   "failed": 0,
+   "killed": {
+    "parent": 0,
+    "user": 0,
+    "system": 0
+   },
+   "refused": {
+    "depth_limit": 0,
+    "concurrency_limit": 0,
+    "budget": 0
+   },
+   "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 2,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The proof passed the `check` tool with only standard axioms. The only messages were linter warnings about unused hypothesis names.\n\nThe argument:\n- **`0 < a`:** `a = x + y + z` and all three are positive.\n- **`b² < a²`:** `a² = b² + 2(xy + yz + zx)`, and the cross terms are positive.\n- **`a² < 3b²`:** `3b² − a² = (x−y)² + (y−z)² + (z−x)²`, which is positive because `x ≠ y`.\n\nThe hypothesis `x * y = z ^ 2` is not needed.\n\n```lean\nimport Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (x y z a b : ℝ) (h₀ : 0 < x ∧ 0 < y ∧ 0 < z) (h₁ : x ≠ y) (h₂ : y ≠ z) (h₃ : z ≠ x) (h₄ : x + y + z = a) (h₅ : x ^ 2 + y ^ 2 + z ^ 2 = b ^ 2) (h₆ : x * y = z ^ 2), 0 < a ∧ b ^ 2 < a ^ 2 ∧ a ^ 2 < 3 * b ^ 2 := by\n  intro x y z a b h₀ h₁ h₂ h₃ h₄ h₅ h₆\n  obtain ⟨hx, hy, hz⟩ := h₀\n  have hs : 0 < (x - y) ^ 2 := by\n    have : x - y ≠ 0 := sub_ne_zero.mpr h₁\n    positivity\n  subst h₄\n  refine ⟨by linarith, ?_, ?_⟩\n  · nlinarith [mul_pos hx hy, mul_pos hy hz, mul_pos hz hx]\n  · nlinarith [sq_nonneg (y - z), sq_nonneg (z - x)]\n```",
+  "ttft_ms": 2148,
+  "type": "result",
+  "duration_ms": 17245,
+  "uuid": "8ac65720-a330-458f-8d51-7e73852dfd1f",
+  "ttft_stream_ms": 728,
+  "time_to_request_ms": 128,
+  "first_content_frame_ms": 728,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+ },
+ "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (x y z a b : ℝ) (h₀ : 0 < x ∧ 0 < y ∧ 0 < z) (h₁ : x ≠ y) (h₂ : y ≠ z) (h₃ : z ≠ x) (h₄ : x + y + z = a) (h₅ : x ^ 2 + y ^ 2 + z ^ 2 = b ^ 2) (h₆ : x * y = z ^ 2), 0 < a ∧ b ^ 2 < a ^ 2 ∧ a ^ 2 < 3 * b ^ 2 := by\n  intro x y z a b h₀ h₁ h₂ h₃ h₄ h₅ h₆\n  obtain ⟨hx, hy, hz⟩ := h₀\n  have hs : 0 < (x - y) ^ 2 := by\n    have : x - y ≠ 0 := sub_ne_zero.mpr h₁\n    positivity\n  subst h₄\n  refine ⟨by linarith, ?_, ?_⟩\n  · nlinarith [mul_pos hx hy, mul_pos hy hz, mul_pos hz hx]\n  · nlinarith [sq_nonneg (y - z), sq_nonneg (z - x)]\n"
+}

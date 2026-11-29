@@ -1,0 +1,111 @@
+{
+ "task": "mf_imo_1974_p5",
+ "condition": "base",
+ "model": "sonnet",
+ "returncode": 0,
+ "wall_seconds": 23.6,
+ "stderr": "",
+ "result": {
+  "duration_api_ms": 11401,
+  "stop_reason": "end_turn",
+  "session_id": "ed9d633e-3fdb-4062-b6a4-ea9e0f495a7d",
+  "total_cost_usd": 0.0381084,
+  "usage": {
+   "input_tokens": 4,
+   "cache_creation_input_tokens": 4166,
+   "cache_read_input_tokens": 8664,
+   "output_tokens": 2057,
+   "output_tokens_details": {
+    "thinking_tokens": 212
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 4166,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 1032,
+     "cache_read_input_tokens": 5652,
+     "cache_creation_input_tokens": 1526,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 1526
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "modelUsage": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 4,
+    "outputTokens": 2057,
+    "cacheReadInputTokens": 8664,
+    "cacheCreationInputTokens": 4166,
+    "webSearchRequests": 0,
+    "costUSD": 0.0381084,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 212,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 4166,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+   "spawned": 0,
+   "requested": {
+    "background": 0,
+    "foreground": 0,
+    "unset": 0
+   },
+   "started_in_background": 0,
+   "max_depth": 0,
+   "spawned_by_subagents": 0,
+   "completed": 0,
+   "failed": 0,
+   "killed": {
+    "parent": 0,
+    "user": 0,
+    "system": 0
+   },
+   "refused": {
+    "depth_limit": 0,
+    "concurrency_limit": 0,
+    "budget": 0
+   },
+   "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 2,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The proof below passed the `check` tool, with only unused-variable warnings for `h₀` and `h₁`.\n\n**Lower bound (1 < s).** Each term is larger than the same numerator over a + b + c + d, because the denominator on the left is smaller. For example, a/(a+b+d) > a/(a+b+c+d). The four smaller fractions sum to exactly 1, so s > 1.\n\n**Upper bound (s < 2).** Each denominator is larger than a two-variable one, so the terms pair up:\n- a/(a+b+d) < a/(a+b) and b/(a+b+c) < b/(a+b), which sum to 1.\n- c/(b+c+d) < c/(c+d) and d/(a+c+d) < d/(c+d), which sum to 1.\n\nSo s < 2.\n\n```lean\nimport Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (a b c d s : ℝ) (h₀ : 0 < a ∧ 0 < b ∧ 0 < c ∧ 0 < d) (h₁ : s = a / (a + b + d) + b / (a + b + c) + c / (b + c + d) + d / (a + c + d)), 1 < s ∧ s < 2 := by\n  intro a b c d s ⟨ha, hb, hc, hd⟩ h\n  subst h\n  constructor\n  · have h1 : a / (a+b+c+d) < a / (a+b+d) := div_lt_div_of_pos_left ha (by positivity) (by linarith)\n    have h2 : b / (a+b+c+d) < b / (a+b+c) := div_lt_div_of_pos_left hb (by positivity) (by linarith)\n    have h3 : c / (a+b+c+d) < c / (b+c+d) := div_lt_div_of_pos_left hc (by positivity) (by linarith)\n    have h4 : d / (a+b+c+d) < d / (a+c+d) := div_lt_div_of_pos_left hd (by positivity) (by linarith)\n    have e : a / (a+b+c+d) + b / (a+b+c+d) + c / (a+b+c+d) + d / (a+b+c+d) = 1 := by\n      field_simp\n    linarith\n  · have h1 : a / (a+b+d) < a / (a+b) := div_lt_div_of_pos_left ha (by positivity) (by linarith)\n    have h2 : b / (a+b+c) < b / (a+b) := div_lt_div_of_pos_left hb (by positivity) (by linarith)\n    have h3 : c / (b+c+d) < c / (c+d) := div_lt_div_of_pos_left hc (by positivity) (by linarith)\n    have h4 : d / (a+c+d) < d / (c+d) := div_lt_div_of_pos_left hd (by positivity) (by linarith)\n    have e1 : a / (a+b) + b / (a+b) = 1 := by\n      field_simp\n    have e2 : c / (c+d) + d / (c+d) = 1 := by\n      field_simp\n    linarith\n```",
+  "ttft_ms": 1981,
+  "type": "result",
+  "duration_ms": 22328,
+  "uuid": "8e8ea385-530b-44ba-bf94-ed81655e5390",
+  "ttft_stream_ms": 565,
+  "time_to_request_ms": 19,
+  "first_content_frame_ms": 565,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+ },
+ "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (a b c d s : ℝ) (h₀ : 0 < a ∧ 0 < b ∧ 0 < c ∧ 0 < d) (h₁ : s = a / (a + b + d) + b / (a + b + c) + c / (b + c + d) + d / (a + c + d)), 1 < s ∧ s < 2 := by\n  intro a b c d s ⟨ha, hb, hc, hd⟩ h\n  subst h\n  constructor\n  · have h1 : a / (a+b+c+d) < a / (a+b+d) := div_lt_div_of_pos_left ha (by positivity) (by linarith)\n    have h2 : b / (a+b+c+d) < b / (a+b+c) := div_lt_div_of_pos_left hb (by positivity) (by linarith)\n    have h3 : c / (a+b+c+d) < c / (b+c+d) := div_lt_div_of_pos_left hc (by positivity) (by linarith)\n    have h4 : d / (a+b+c+d) < d / (a+c+d) := div_lt_div_of_pos_left hd (by positivity) (by linarith)\n    have e : a / (a+b+c+d) + b / (a+b+c+d) + c / (a+b+c+d) + d / (a+b+c+d) = 1 := by\n      field_simp\n    linarith\n  · have h1 : a / (a+b+d) < a / (a+b) := div_lt_div_of_pos_left ha (by positivity) (by linarith)\n    have h2 : b / (a+b+c) < b / (a+b) := div_lt_div_of_pos_left hb (by positivity) (by linarith)\n    have h3 : c / (b+c+d) < c / (c+d) := div_lt_div_of_pos_left hc (by positivity) (by linarith)\n    have h4 : d / (a+c+d) < d / (c+d) := div_lt_div_of_pos_left hd (by positivity) (by linarith)\n    have e1 : a / (a+b) + b / (a+b) = 1 := by\n      field_simp\n    have e2 : c / (c+d) + d / (c+d) = 1 := by\n      field_simp\n    linarith\n"
+}
