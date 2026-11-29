@@ -28,11 +28,12 @@ class LexicalIndex:
                         if not page.get("ok"):
                             raise ValueError(page.get("error", "lexical catalog unavailable"))
                         for d in page["docs"]:
-                            shown = d["name"]
+                            shown = d["name"] + " " + d["type"]
                             if self.denied and set(d.get("sources") or []) & self.denied:
-                                shown = shown.split(".", 1)[-1]
+                                prefix = d["name"].split(".", 1)[0] + "."
+                                shown = shown.replace(prefix, "")
                             db.execute("INSERT INTO corpus VALUES (?,?,?)",
-                                       (d["name"], json.dumps(d), terms(shown + " " + d["type"])))
+                                       (d["name"], json.dumps(d), terms(shown)))
                         if page["done"]:
                             break
                         start = page["next"]

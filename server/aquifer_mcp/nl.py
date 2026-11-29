@@ -55,8 +55,10 @@ def hide_denied(docs: list[dict], denied: set[str]) -> list[dict]:
     out = []
     for d in docs:
         if denied and set(d.get("sources") or []) & denied:
-            short = d["name"].split(".", 1)[-1]
-            d = dict(d, module_doc="", sources=[], words=name_words(short), sym_name=short)
+            prefix, _, short = d["name"].partition(".")
+            # the names of the module's own definitions in the type name the problem as well
+            ty = (d.get("type") or "").replace(prefix + ".", "")
+            d = dict(d, module_doc="", sources=[], words=name_words(short), sym_name=short, type=ty)
         out.append(d)
     return out
 
