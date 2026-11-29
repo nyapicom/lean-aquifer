@@ -14,6 +14,8 @@ Protocol: one JSON object per line on stdin, one per line on stdout, in order.
   {"op": "check", "file": "<Lean file>"}
   {"op": "expand", "name": "…"}   or   {"op": "expand", "id": "v0:stmt:…"}
   {"op": "statement_text", "name": "…"}   (the type with full names, for building tasks)
+  {"op": "audit", "file": "<Lean file>"}
+  {"op": "proof_stats", "name": "…"}   (bench: corpus-local constants the proof uses, transitively)   (bench: search each theorem of the file, ADR 0011 §6)
 Every response has "ok": true/false; on false, "error" says why.
 -/
 import Aquifer.Serve.Elab
@@ -205,6 +207,78 @@ def Server.statementText (s : Server) (req : Json) : IO Json := do
       ("local_constants", toJson (used.map toString))]
   | .error e => return err e
 
+/-- Benchmark analysis (ADR 0011 §6): for each theorem a solver wrote in `file` (except `task`),
+the constants defined in the file that its statement uses, and the `search` candidates for its
+statement as written and with those definitions unfolded (delta, then beta). -/
+def Server.audit (s : Server) (req : Json) : IO Json := do
+  let some src := (req.getObjValAs? String "file").toOption | return err "missing \"file\""
+  let limit := (req.getObjValAs? Nat "limit").toOption.getD 5
+  let opts := maxHeartbeats.set ({} : Options) s.heartbeats
+  let r ← match ← checkFile s.env src opts with
+    | .error e => return err e
+    | .ok r => pure r
+  let fileConsts : NameSet := r.env.constants.map₂.foldl (fun acc n _ => acc.insert n) {}
+  let cands (env : Environment) (t : Expr) : IO Json := do
+    match ← runMeta env s.heartbeats (searchGoal s.tree s.spec s.index.entries t limit) with
+    | .error e => return Json.mkObj [("error", e)]
+    | .ok cs => return Json.arr <| cs.map fun c =>
+        let e := s.index.entries[c.idx]!
+        Json.mkObj [("name", toString e.name), ("module", toString e.module), ("corpus", e.corpus),
+          ("new_goals", c.newGoals), ("specificity", c.specificity)]
+  let mut out := #[]
+  for (n, ci) in r.env.constants.map₂.toList do
+    if n.isInternal || n == `task then continue
+    unless ci matches .thmInfo _ do continue
+    let used := ci.type.getUsedConstants.filter fileConsts.contains
+    let pp ← match ← runMeta r.env s.heartbeats (do return toString (← ppExpr ci.type)) with
+      | .ok t => pure t | .error e => pure s!"<pp failed: {e}>"
+    let direct ← cands r.env ci.type
+    let mut row : List (String × Json) := [("name", toString n), ("type", pp),
+      ("file_constants", toJson (used.map toString)), ("candidates", direct)]
+    unless used.isEmpty do
+      let unfolded ← runMeta r.env s.heartbeats do
+        let e ← Meta.deltaExpand ci.type fileConsts.contains
+        let e ← instantiateMVars (e.headBeta)
+        let e := e.replace fun x => if x.isHeadBetaTarget then some x.headBeta else none
+        return (e, (e.getUsedConstants.filter fileConsts.contains).size)
+      match unfolded with
+      | .ok (e, left) =>
+        row := row ++ [("unfolded_file_constants_left", toJson left), ("unfolded_candidates", ← cands r.env e)]
+      | .error e => row := row ++ [("unfolded_error", Json.str e)]
+    out := out.push (Json.mkObj row)
+  return Json.mkObj [("ok", true), ("passed", r.ok), ("theorems", Json.arr out)]
+
+/-- Benchmark analysis (ADR 0011 §6): how much corpus-local work a proof stands on — the
+corpus-local theorems and definitions its proof uses transitively, and whether it uses `sorryAx`. -/
+def Server.proofStats (s : Server) (req : Json) : IO Json := do
+  let some n := (req.getObjValAs? String "name").toOption | return err "missing \"name\""
+  let root := n.toName
+  let some _ := s.env.find? root | return err "constant not found"
+  let mut seen : NameSet := {}
+  let mut stack : List Name := [root]
+  let mut thms := 0
+  let mut defs := 0
+  let mut usesSorry := false
+  while !stack.isEmpty do
+    match stack with
+    | [] => break
+    | c :: rest =>
+      stack := rest
+      if seen.contains c then continue
+      seen := seen.insert c
+      if c == ``sorryAx then usesSorry := true
+      if c != root && !s.isLocal c then continue
+      let some ci := s.env.find? c | continue
+      if c != root then
+        if ci matches .thmInfo _ then thms := thms + 1
+        else if ci matches .defnInfo _ then defs := defs + 1
+      let used := ci.type.getUsedConstants ++
+        (ci.value? (allowOpaque := true) |>.map (·.getUsedConstants) |>.getD #[])
+      stack := used.toList ++ stack
+  let stmtLocal := ((s.env.find? root).map (·.type.getUsedConstants.filter s.isLocal)).getD #[]
+  return Json.mkObj [("ok", true), ("local_theorems", thms), ("local_defs", defs),
+    ("uses_sorry", usesSorry), ("statement_local_constants", toJson (stmtLocal.map toString))]
+
 def Server.handle (s : Server) (line : String) : IO Json := do
   let some req := (Json.parse line).toOption | return err "invalid JSON"
   match (req.getObjValAs? String "op").toOption with
@@ -216,6 +290,8 @@ def Server.handle (s : Server) (line : String) : IO Json := do
   | some "check" => s.check req
   | some "expand" => s.expand req
   | some "statement_text" => s.statementText req
+  | some "audit" => s.audit req
+  | some "proof_stats" => s.proofStats req
   | some op => return err s!"unknown op: {op}"
   | none => return err "missing \"op\""
 

@@ -29,6 +29,8 @@ structure CheckResult where
   messages : Array Json
   /-- New theorems and definitions with their axioms. -/
   decls : Array Json
+  /-- The environment after the file (for `audit`). -/
+  env : Environment
 
 /-- Does `n` use one of `forbidden`, directly or through other constants? Library constants (from
 modules whose root is in `libraryRoots`) are not traversed: they cannot depend on corpus
@@ -91,6 +93,6 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
       ("kind", Json.str (if ci matches .thmInfo _ then "theorem" else "def")),
       ("axioms", toJson (axs.map toString))]
     decls := decls.push <| Json.mkObj (extra ++ base)
-  return .ok { ok, messages, decls }
+  return .ok { ok, messages, decls, env := cmd.env }
 
 end Aquifer.Serve
