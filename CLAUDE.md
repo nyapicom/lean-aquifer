@@ -6,6 +6,8 @@
 - npm に公開する場合: `@nyapicom/aquifer`（無スコープの `aquifer` は無関係な既存パッケージが使用中なので使わない）
 
 このファイルは Claude Code 向けの仕様・決定事項・作業指示。人間向けの説明は省略している。
+独立レビュー（2026-11-29、Codex）: [段階2の評価と再開時のフィードバック](docs/reviews/2026-11-29-independent-review.md)。ユーザーの依頼で保存したレビュー。再開時に読み、指摘を確認してから次の実験を進めること。提案は未採択であり、既存の決定を自動的に変更するものではない。
+その後の開発引き継ぎ: [Codexの変更・検証結果・残作業](docs/reviews/2026-11-29-codex-handoff.md)。レビューの一部はADR 0012として採用・実装した。再開時はこちらも確認すること。
 設計の元ドキュメント: https://claude.ai/artifact/MKiNGbk4xb3TcdFNCYKXVE（2026-11-27 時点の内容をここに統合済み。食い違えばこのファイルを優先）
 
 ---
@@ -89,6 +91,7 @@ AI（主利用者）が Lean 4 + Mathlib 上の検証済み定義・主張・証
   - `L1` = 標準公理のみ（`propext`, `Classical.choice`, `Quot.sound`）
   - `L2` = `Lean.ofReduceBool` などを含む（`native_decide`）
   - 上記以外 = 登録を拒否
+  - 段階2の暫定運用（ADR 0012）: native公理の出自・計算の検証が未実装のため、該当する証明は `unverified` として扱い、成功判定・goal検索の適用候補から除外する。公理名だけでL2を付与しない。L2の正式な受理は検証手段の実装後。
 - 登録時の自動検査:
   - 仮定が矛盾していないか
   - 主張が空虚に真になっていないか（量化の範囲が空など）
@@ -109,12 +112,14 @@ AI（主利用者）が Lean 4 + Mathlib 上の検証済み定義・主張・証
 | `resolve` | stmt_id（クライアントで計算）または {source_text, mathlib_commit, imports, opens} | 登録の有無、同値類の代表、既存の証明の有無 |
 | `search` | goal（Expr またはテキスト）、pattern（Loogle 形式）、nl | 候補 [{stmt_id, type, trust, fidelity, imports, apply_hint}] |
 | `check` | lean_file, mathlib_commit | {ok, errors[], axioms[]}。数秒での応答を目標とする |
+| `verify` | lean_file, declaration | 完成ファイルを自身のimportでコンパイルし、指定定理の公理・trustを監査（段階2、ADR 0012） |
 | `attempt` | 登録: {stmt_id, strategy, stuck_goals, rejected_counterexamples, model} / 検索: stmt_id | 登録結果、または過去の試行の一覧 |
 | `submit` | definitions/statements/proofs, sources, provenance | 検証結果と付与された ID、warnings |
 | `expand` | id, known（mathlib_commit / モジュール集合 / ID 集合） | known に含まれない依存定義を依存順に、各 nl_summary 付きで |
 
 - `resolve` で文字列を受け付けるのは補助的な経路。基本は、クライアントが手元でエラボレーションして ID を計算する（`open`・記法・import の違いで別の項になるのを避けるため）。
 - `search` が goal を受け取ったときは、`exact` / `apply` でそのまま使える候補を、必要な import とともに優先して返す。
+- 段階2（ADR 0012）: MCPの `check` は既定で未解決ゴールの候補を提示する（`suggest=False` で停止可）。閉じる候補は証明項をカーネル検査し `proof_checked` を付ける。完成ファイルは常駐環境とは別に `verify` へ通す。
 
 ## 8. Mathlib の版への追従
 

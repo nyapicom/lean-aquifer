@@ -1,0 +1,135 @@
+{
+  "indexed": 6861,
+  "keys_sha256": "81bab2c482861f82592df037ea7cf7e023483900b60bd2ffebbb210b2a2d149f",
+  "rows": [
+    {
+      "task": "SumChoosePow4",
+      "reference": "Usa2025P5.dvd_sum_of_even",
+      "lexical": [
+        "Usa2025P5.dvd_sum_of_even",
+        "Usa2025P5.usa2025_p5",
+        "Usa2025P5.even_of_dvd"
+      ],
+      "type_search": [
+        "Usa2025P5.dvd_sum_of_even"
+      ]
+    },
+    {
+      "task": "MonicQuadArith",
+      "reference": "Imo2023P3.backward_main",
+      "lexical": [
+        "Imo2023P3.backward_main",
+        "Imo2023P3.backward_bounded",
+        "Imo2023P3.backward_unbounded"
+      ],
+      "type_search": []
+    },
+    {
+      "task": "GoodSeqTen",
+      "reference": "Usa2012P3.exists_good_seq_of_nine_le",
+      "lexical": [
+        "Usa2012P3.exists_good_seq_of_nine_le",
+        "Usa2012P3.usa2012_p3",
+        "Usa2012P3.small_case"
+      ],
+      "type_search": [
+        "Usa2012P3.exists_good_seq_of_nine_le"
+      ]
+    },
+    {
+      "task": "FuncEqValueAtOne",
+      "reference": "Usa2018P2.forward",
+      "lexical": [
+        "Usa2018P2.g_linear_mid_exp",
+        "Usa2018P2.usa2018_p2",
+        "Usa2018P2.hfn_jensen"
+      ],
+      "type_search": []
+    },
+    {
+      "task": "DigitComplement",
+      "reference": "Usa1992P1.lemma4",
+      "lexical": [
+        "Usa1992P1.lemma4",
+        "Usa1992P1.digits_sum",
+        "Usa2026P4.nines_sub_correction"
+      ],
+      "type_search": []
+    },
+    {
+      "task": "PowerSumDiv25",
+      "reference": "Usa2018P3.pow_pred_dvd_sum_pow_Icc",
+      "lexical": [
+        "Usa2018P3.pow_pred_dvd_sum_pow_Icc",
+        "Usa2018P3.sum_range_pow_eq_sum_Icc",
+        "Usa1986P1.not_all_divisible_of_three"
+      ],
+      "type_search": []
+    },
+    {
+      "task": "NotSquareSix",
+      "reference": "UK2024R1P4.not_square_ge_five",
+      "lexical": [
+        "Usa2005P2.usa2005_p2",
+        "Usa1986P3.ge_337",
+        "Imo2025P4.coprime_ten"
+      ],
+      "type_search": []
+    },
+    {
+      "task": "ManyPrimeFactorsDvd",
+      "reference": "Imo2000P5.exists_dvd_two_pow_add_one",
+      "lexical": [
+        "Imo2000P5.increase_prime_factors",
+        "Imo2000P5.exists_dvd_two_pow_add_one",
+        "Imo2000P5.imo2000_p5"
+      ],
+      "type_search": []
+    },
+    {
+      "task": "FourSumsDivide",
+      "reference": "Imo2011P1.classify",
+      "lexical": [
+        "Imo2011P1.classify",
+        "Usa1986P1.eq_of_dvd",
+        "Usa1999P3.usa1999_p3"
+      ],
+      "type_search": [
+        "Imo2011P1.mem_pair"
+      ]
+    },
+    {
+      "task": "FuncEq1998Bound",
+      "reference": "Imo1998P6.f_1998_ge",
+      "lexical": [
+        "Imo1998P6.f_1998_ge",
+        "Imo1998P6.f_1998_eq",
+        "Imo1998P6.imo1998_p6_mem"
+      ],
+      "type_search": []
+    },
+    {
+      "task": "SquareMeanBound",
+      "reference": "Usa1986P3.ge_337",
+      "lexical": [
+        "Usa1986P3.ge_337",
+        "Imo1967P6.key_eq",
+        "Imo1967P6.closed_form"
+      ],
+      "type_search": []
+    },
+    {
+      "task": "FourthPowerSubset",
+      "reference": "Imo1985P4.generalized",
+      "lexical": [
+        "Imo1985P4.generalized",
+        "Imo1985P4.imo1985_p4",
+        "Imo1985P4.sqrt_divisors_subset"
+      ],
+      "type_search": [
+        "Imo1985P4.imo1985_p4",
+        "Imo1985P4.generalized"
+      ]
+    }
+  ]
+}

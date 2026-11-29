@@ -11,4 +11,5 @@
 - `result`: Claude Code の結果（`duration_ms`、トークン数、最後の回答の全文）
 - `calls`: ツールの呼び出しごとの入力・結果の抜粋（1,500 文字まで）・`check` の合否
 - `final_file`: 回答の Lean ファイル
-- `summary.json`: `verify.py` の判定（成功の基準は verify.py の冒頭）
+- `summary.json`: 実験当時の常駐環境による採点（ADR 0011）
+- `summary-compiled.json`: 各提出ファイルのimportと元の課題の型を使った再採点（ADR 0012）。`seconds`・トークン数・費用は当時のセッションの値。

@@ -1,0 +1,396 @@
+{
+  "purpose": "selected integration cases, not a benchmark of general utility",
+  "cases": [
+    {
+      "case": "closed_goal",
+      "source": "import Mathlib\n\ntheorem task : ∀ n : ℕ, Nat.Coprime (21 * n + 4) (14 * n + 3) := by\n  sorry\n",
+      "seconds": 0.12,
+      "check_passed": false,
+      "suggestions": [
+        {
+          "at": "sorry",
+          "candidates": [
+            {
+              "axioms": [
+                "propext",
+                "Classical.choice",
+                "Quot.sound"
+              ],
+              "corpus": "compfiles",
+              "hint": "exact fun n => Imo1959P1.imo1959_p1 n",
+              "id": "v0:stmt:6jc5kkfirf5bp3yly3ru3mxqecrcr3dnoxcjiho7rx7qvc5zkpyq",
+              "import": "Compfiles.Imo1959P1",
+              "module": "Compfiles.Imo1959P1",
+              "name": "Imo1959P1.imo1959_p1",
+              "new_goals": 0,
+              "proof_checked": true,
+              "role": "problem",
+              "sources": [
+                "imo:1959:1"
+              ],
+              "status": "proved",
+              "trust": "L1",
+              "type": "∀ (n : ℕ), (21 * n + 4).Coprime (14 * n + 3)"
+            },
+            {
+              "axioms": [
+                "propext",
+                "Classical.choice",
+                "Quot.sound"
+              ],
+              "corpus": "compfiles",
+              "hint": "apply Imo1991P3.coprimeSet1_pairwise",
+              "id": "v0:stmt:q26oqti5uvkg2yved6egkkiqnfribkdksj5keoxg4ewlipo27kla",
+              "import": "Compfiles.Imo1991P3",
+              "module": "Compfiles.Imo1991P3",
+              "name": "Imo1991P3.coprimeSet1_pairwise",
+              "new_goals": 3,
+              "proof_checked": false,
+              "role": "auxiliary",
+              "sources": [
+                "imo:1991:3"
+              ],
+              "status": "proved",
+              "trust": "L1",
+              "type": "∀ a ∈ Imo1991P3.coprimeSet1, ∀ b ∈ Imo1991P3.coprimeSet1, a ≠ b → a.gcd b = 1"
+            },
+            {
+              "axioms": [
+                "propext",
+                "Classical.choice",
+                "Quot.sound"
+              ],
+              "corpus": "compfiles",
+              "hint": "apply Imo1991P3.coprimeSet2_pairwise",
+              "id": "v0:stmt:hv6kwxd5nsus62dt632dw2ab3rk7e7mvizzzisdjjs7ug22tuvba",
+              "import": "Compfiles.Imo1991P3",
+              "module": "Compfiles.Imo1991P3",
+              "name": "Imo1991P3.coprimeSet2_pairwise",
+              "new_goals": 3,
+              "proof_checked": false,
+              "role": "auxiliary",
+              "sources": [
+                "imo:1991:3"
+              ],
+              "status": "proved",
+              "trust": "L1",
+              "type": "∀ a ∈ Imo1991P3.coprimeSet2, ∀ b ∈ Imo1991P3.coprimeSet2, a ≠ b → a.gcd b = 1"
+            }
+          ],
+          "goal": "∀ (n : ℕ), (21 * n + 4).Coprime (14 * n + 3)",
+          "line": 4
+        }
+      ],
+      "final_file": "import Mathlib\nimport Compfiles.Imo1959P1\n\ntheorem task : ∀ n : ℕ, Nat.Coprime (21 * n + 4) (14 * n + 3) := by\n  exact fun n => Imo1959P1.imo1959_p1 n\n",
+      "selected": "Imo1959P1.imo1959_p1",
+      "missing_import_verification": {
+        "ok": true,
+        "passed": false,
+        "compiled": false,
+        "phase": "compile",
+        "diagnostics": "/var/folders/xt/6wzvw03j0gs7dvjv3gxp4xtr0000gn/T/aquifer-verify-n2k5yb6f/AquiferVerify3fdde6fac35449058b1752c506ba0de0.lean:4:17: error(lean.unknownIdentifier): Unknown identifier `Imo1959P1.imo1959_p1`\n"
+      },
+      "verification": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "name": "task",
+        "ok": true,
+        "passed": true,
+        "trust": "L1",
+        "type": "∀ (n : ℕ), (21 * n + 4).Coprime (14 * n + 3)",
+        "uses_forbidden": false,
+        "compiled": true,
+        "verification": "compiled_file"
+      }
+    },
+    {
+      "case": "local_definition",
+      "source": "import Mathlib\n\ntheorem task (n : ℕ) : Nat.Coprime (21 * (n + 1) + 4) (14 * (n + 1) + 3) := by\n  let m := n + 1\n  change Nat.Coprime (21 * m + 4) (14 * m + 3)\n  sorry\n",
+      "seconds": 0.02,
+      "check_passed": false,
+      "suggestions": [
+        {
+          "at": "sorry",
+          "candidates": [
+            {
+              "axioms": [
+                "propext",
+                "Classical.choice",
+                "Quot.sound"
+              ],
+              "corpus": "compfiles",
+              "hint": "exact Imo1959P1.imo1959_p1 m",
+              "id": "v0:stmt:6jc5kkfirf5bp3yly3ru3mxqecrcr3dnoxcjiho7rx7qvc5zkpyq",
+              "import": "Compfiles.Imo1959P1",
+              "module": "Compfiles.Imo1959P1",
+              "name": "Imo1959P1.imo1959_p1",
+              "new_goals": 0,
+              "proof_checked": true,
+              "role": "problem",
+              "sources": [
+                "imo:1959:1"
+              ],
+              "status": "proved",
+              "trust": "L1",
+              "type": "∀ (n : ℕ), (21 * n + 4).Coprime (14 * n + 3)"
+            },
+            {
+              "axioms": [
+                "propext",
+                "Classical.choice",
+                "Quot.sound"
+              ],
+              "corpus": "compfiles",
+              "hint": "apply Imo1991P3.coprimeSet1_pairwise",
+              "id": "v0:stmt:q26oqti5uvkg2yved6egkkiqnfribkdksj5keoxg4ewlipo27kla",
+              "import": "Compfiles.Imo1991P3",
+              "module": "Compfiles.Imo1991P3",
+              "name": "Imo1991P3.coprimeSet1_pairwise",
+              "new_goals": 3,
+              "proof_checked": false,
+              "role": "auxiliary",
+              "sources": [
+                "imo:1991:3"
+              ],
+              "status": "proved",
+              "trust": "L1",
+              "type": "∀ a ∈ Imo1991P3.coprimeSet1, ∀ b ∈ Imo1991P3.coprimeSet1, a ≠ b → a.gcd b = 1"
+            },
+            {
+              "axioms": [
+                "propext",
+                "Classical.choice",
+                "Quot.sound"
+              ],
+              "corpus": "compfiles",
+              "hint": "apply Imo1991P3.coprimeSet2_pairwise",
+              "id": "v0:stmt:hv6kwxd5nsus62dt632dw2ab3rk7e7mvizzzisdjjs7ug22tuvba",
+              "import": "Compfiles.Imo1991P3",
+              "module": "Compfiles.Imo1991P3",
+              "name": "Imo1991P3.coprimeSet2_pairwise",
+              "new_goals": 3,
+              "proof_checked": false,
+              "role": "auxiliary",
+              "sources": [
+                "imo:1991:3"
+              ],
+              "status": "proved",
+              "trust": "L1",
+              "type": "∀ a ∈ Imo1991P3.coprimeSet2, ∀ b ∈ Imo1991P3.coprimeSet2, a ≠ b → a.gcd b = 1"
+            }
+          ],
+          "goal": "(21 * m + 4).Coprime (14 * m + 3)",
+          "line": 6
+        }
+      ],
+      "final_file": "import Mathlib\nimport Compfiles.Imo1959P1\n\ntheorem task (n : ℕ) : Nat.Coprime (21 * (n + 1) + 4) (14 * (n + 1) + 3) := by\n  let m := n + 1\n  change Nat.Coprime (21 * m + 4) (14 * m + 3)\n  exact Imo1959P1.imo1959_p1 m\n",
+      "selected": "Imo1959P1.imo1959_p1",
+      "missing_import_verification": {
+        "ok": true,
+        "passed": false,
+        "compiled": false,
+        "phase": "compile",
+        "diagnostics": "/var/folders/xt/6wzvw03j0gs7dvjv3gxp4xtr0000gn/T/aquifer-verify-u6cocy8h/AquiferVerifyb0299bab67464043a0d20d3f7d576394.lean:6:8: error(lean.unknownIdentifier): Unknown identifier `Imo1959P1.imo1959_p1`\n"
+      },
+      "verification": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "name": "task",
+        "ok": true,
+        "passed": true,
+        "trust": "L1",
+        "type": "∀ (n : ℕ), (21 * (n + 1) + 4).Coprime (14 * (n + 1) + 3)",
+        "uses_forbidden": false,
+        "compiled": true,
+        "verification": "compiled_file"
+      }
+    },
+    {
+      "case": "tactic_error",
+      "source": "import Mathlib\n\ntheorem task (n : ℕ) : Nat.Coprime (21 * n + 4) (14 * n + 3) := by\n  exact True.intro\n",
+      "seconds": 0.013,
+      "check_passed": false,
+      "suggestions": [
+        {
+          "at": "error",
+          "candidates": [
+            {
+              "axioms": [
+                "propext",
+                "Classical.choice",
+                "Quot.sound"
+              ],
+              "corpus": "compfiles",
+              "hint": "exact Imo1959P1.imo1959_p1 n",
+              "id": "v0:stmt:6jc5kkfirf5bp3yly3ru3mxqecrcr3dnoxcjiho7rx7qvc5zkpyq",
+              "import": "Compfiles.Imo1959P1",
+              "module": "Compfiles.Imo1959P1",
+              "name": "Imo1959P1.imo1959_p1",
+              "new_goals": 0,
+              "proof_checked": true,
+              "role": "problem",
+              "sources": [
+                "imo:1959:1"
+              ],
+              "status": "proved",
+              "trust": "L1",
+              "type": "∀ (n : ℕ), (21 * n + 4).Coprime (14 * n + 3)"
+            },
+            {
+              "axioms": [
+                "propext",
+                "Classical.choice",
+                "Quot.sound"
+              ],
+              "corpus": "compfiles",
+              "hint": "apply Imo1991P3.coprimeSet1_pairwise",
+              "id": "v0:stmt:q26oqti5uvkg2yved6egkkiqnfribkdksj5keoxg4ewlipo27kla",
+              "import": "Compfiles.Imo1991P3",
+              "module": "Compfiles.Imo1991P3",
+              "name": "Imo1991P3.coprimeSet1_pairwise",
+              "new_goals": 3,
+              "proof_checked": false,
+              "role": "auxiliary",
+              "sources": [
+                "imo:1991:3"
+              ],
+              "status": "proved",
+              "trust": "L1",
+              "type": "∀ a ∈ Imo1991P3.coprimeSet1, ∀ b ∈ Imo1991P3.coprimeSet1, a ≠ b → a.gcd b = 1"
+            },
+            {
+              "axioms": [
+                "propext",
+                "Classical.choice",
+                "Quot.sound"
+              ],
+              "corpus": "compfiles",
+              "hint": "apply Imo1991P3.coprimeSet2_pairwise",
+              "id": "v0:stmt:hv6kwxd5nsus62dt632dw2ab3rk7e7mvizzzisdjjs7ug22tuvba",
+              "import": "Compfiles.Imo1991P3",
+              "module": "Compfiles.Imo1991P3",
+              "name": "Imo1991P3.coprimeSet2_pairwise",
+              "new_goals": 3,
+              "proof_checked": false,
+              "role": "auxiliary",
+              "sources": [
+                "imo:1991:3"
+              ],
+              "status": "proved",
+              "trust": "L1",
+              "type": "∀ a ∈ Imo1991P3.coprimeSet2, ∀ b ∈ Imo1991P3.coprimeSet2, a ≠ b → a.gcd b = 1"
+            }
+          ],
+          "goal": "(21 * n + 4).Coprime (14 * n + 3)",
+          "line": 4
+        }
+      ],
+      "final_file": "import Mathlib\nimport Compfiles.Imo1959P1\n\ntheorem task (n : ℕ) : Nat.Coprime (21 * n + 4) (14 * n + 3) := by\n  exact Imo1959P1.imo1959_p1 n\n",
+      "selected": "Imo1959P1.imo1959_p1",
+      "missing_import_verification": {
+        "ok": true,
+        "passed": false,
+        "compiled": false,
+        "phase": "compile",
+        "diagnostics": "/var/folders/xt/6wzvw03j0gs7dvjv3gxp4xtr0000gn/T/aquifer-verify-njfy6zne/AquiferVerify75e47e4497e440c684075ad87d981d07.lean:4:8: error(lean.unknownIdentifier): Unknown identifier `Imo1959P1.imo1959_p1`\n"
+      },
+      "verification": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "name": "task",
+        "ok": true,
+        "passed": true,
+        "trust": "L1",
+        "type": "∀ (n : ℕ), (21 * n + 4).Coprime (14 * n + 3)",
+        "uses_forbidden": false,
+        "compiled": true,
+        "verification": "compiled_file"
+      }
+    },
+    {
+      "case": "hard_result_with_hypotheses",
+      "source": "import Mathlib\n\ntheorem task (n : ℕ) (hn : 0 < n) : n + 1 ∣ ∑ i ∈ Finset.range (n + 1), n.choose i ^ 4 := by\n  have hk : Even (4 : ℕ) := by decide\n  sorry\n",
+      "seconds": 0.022,
+      "check_passed": false,
+      "suggestions": [
+        {
+          "at": "sorry",
+          "candidates": [
+            {
+              "axioms": [
+                "propext",
+                "Classical.choice",
+                "Quot.sound"
+              ],
+              "corpus": "compfiles",
+              "hint": "exact Usa2025P5.dvd_sum_of_even hk n hn",
+              "id": "v0:stmt:rnjobavanydhhvjlqfno6wvrd3vuukohvtl4em77mafr77g4df7a",
+              "import": "Compfiles.Usa2025P5",
+              "module": "Compfiles.Usa2025P5",
+              "name": "Usa2025P5.dvd_sum_of_even",
+              "new_goals": 0,
+              "proof_checked": true,
+              "role": "auxiliary",
+              "sources": [
+                "usamo:2025:5"
+              ],
+              "status": "proved",
+              "trust": "L1",
+              "type": "∀ {k : ℕ}, Even k → ∀ (n : ℕ), 0 < n → n + 1 ∣ ∑ i ∈ Finset.range (n + 1), n.choose i ^ k"
+            }
+          ],
+          "goal": "n + 1 ∣ ∑ i ∈ Finset.range (n + 1), n.choose i ^ 4",
+          "line": 5
+        }
+      ],
+      "final_file": "import Mathlib\nimport Compfiles.Usa2025P5\n\ntheorem task (n : ℕ) (hn : 0 < n) : n + 1 ∣ ∑ i ∈ Finset.range (n + 1), n.choose i ^ 4 := by\n  have hk : Even (4 : ℕ) := by decide\n  exact Usa2025P5.dvd_sum_of_even hk n hn\n",
+      "selected": "Usa2025P5.dvd_sum_of_even",
+      "missing_import_verification": {
+        "ok": true,
+        "passed": false,
+        "compiled": false,
+        "phase": "compile",
+        "diagnostics": "/var/folders/xt/6wzvw03j0gs7dvjv3gxp4xtr0000gn/T/aquifer-verify-hli09l6l/AquiferVerify846dec2c5bf34d8884fd40eaa06b3438.lean:5:8: error(lean.unknownIdentifier): Unknown identifier `Usa2025P5.dvd_sum_of_even`\n"
+      },
+      "verification": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "name": "task",
+        "ok": true,
+        "passed": true,
+        "trust": "L1",
+        "type": "∀ (n : ℕ), 0 < n → n + 1 ∣ ∑ i ∈ Finset.range (n + 1), n.choose i ^ 4",
+        "uses_forbidden": false,
+        "compiled": true,
+        "verification": "compiled_file"
+      }
+    }
+  ],
+  "ping": {
+    "ok": true,
+    "statements": 6867
+  },
+  "startup_seconds": 37.09,
+  "negative_query": {
+    "candidates": [],
+    "ok": true
+  },
+  "source_sha256": {
+    "lean/Aquifer/Serve/Search.lean": "9d6cf02f04225a91c96d1572a85d008c94ee51ae15cb654fede5502e602cca51",
+    "lean/Aquifer/Serve/Check.lean": "17ae7508827bf08fea91147ed8ade3dc85c505c3693e9cdd2d0995993be079f9",
+    "lean/AquiferServe.lean": "99831b2d43668c99a66cfc2483f377bf47bfc023f8999df77977e0e8fc541ce5",
+    "server/aquifer_mcp/verify.py": "2e2312838155b1a50bbb065ab72c47b36ccbe977319b0ffd55fa9676360e89b9"
+  }
+}

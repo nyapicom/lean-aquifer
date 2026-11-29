@@ -1,0 +1,987 @@
+[
+  {
+    "task": "DigitComplement",
+    "record": "DigitComplement.base.0.json",
+    "key_lemma": "Usa1992P1.lemma4",
+    "initial_candidates": [],
+    "outcome": "no_failed_check"
+  },
+  {
+    "task": "FourSumsDivide",
+    "record": "FourSumsDivide.base.0.json",
+    "key_lemma": "Imo2011P1.classify",
+    "initial_candidates": [
+      {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "corpus": "compfiles",
+        "hint": "apply Imo2011P1.mem_pair",
+        "id": "v0:stmt:gytaznxbitk44vhmtu5gf2u573yijyftorukx3fabk2ihtvvrcaa",
+        "import": "Compfiles.Imo2011P1",
+        "module": "Compfiles.Imo2011P1",
+        "name": "Imo2011P1.mem_pair",
+        "new_goals": 1,
+        "proof_checked": false,
+        "role": "auxiliary",
+        "sources": [
+          "imo:2011:1"
+        ],
+        "status": "proved",
+        "trust": "L1",
+        "type": "∀ {x u v : ℕ}, x ∈ {u, v} → x = u ∨ x = v"
+      }
+    ],
+    "call_index": 0,
+    "input_sha256": "4868314858ee202aa363bd24d9b79d5572267bbdc909b03026f80c783f421f28",
+    "elapsed_seconds": 1.482,
+    "errors": [
+      {
+        "column": 4,
+        "line": 24,
+        "severity": "error",
+        "text": "omega could not prove the goal:\na possible counterexample may satisfy the constraints\n  n ≥ 6\n  0 ≤ l ≤ 3\n  j ≥ 0\n  i ≥ 0\n  i - j ≤ -1\n  g ≥ 0\n  g - i ≤ -1\n  g + i - j ≥ 1\n  g + i ≥ 0\n  g + i ≥ 0\n  2*g + i - j ≥ 0\n  5*g + 2*i - 3*j ≤ 0\nwhere\n g := ↑b\n i := ↑c\n j := ↑d\n l := ↑k\n n := ↑m"
+      }
+    ],
+    "suggestions": [
+      {
+        "at": "error",
+        "candidates": [],
+        "goal": "False",
+        "line": 24,
+        "outcome": "no_candidate"
+      }
+    ],
+    "outcome": "no_suggestion"
+  },
+  {
+    "task": "FourthPowerSubset",
+    "record": "FourthPowerSubset.base.0.json",
+    "key_lemma": "Imo1985P4.generalized",
+    "initial_candidates": [
+      {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "corpus": "compfiles",
+        "hint": "apply Imo1985P4.imo1985_p4",
+        "id": "v0:stmt:fzizgndblsrxzbboqncplnk75tkdbbwtrheiu4skurdch4x5qxpa",
+        "import": "Compfiles.Imo1985P4",
+        "module": "Compfiles.Imo1985P4",
+        "name": "Imo1985P4.imo1985_p4",
+        "new_goals": 2,
+        "proof_checked": false,
+        "role": "problem",
+        "sources": [
+          "imo:1985:4"
+        ],
+        "status": "proved",
+        "trust": "L1",
+        "type": "∀ (M : Finset ℕ),\n  M.card = 1985 →\n    (∀ m ∈ M, 0 < m) → (∀ m ∈ M, ∀ n ∈ m.primeFactors, n ≤ 23) → ∃ M' ⊆ M, M'.card = 4 ∧ ∃ k, M'.prod id = k ^ 4"
+      },
+      {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "corpus": "compfiles",
+        "hint": "apply Imo1985P4.generalized",
+        "id": "v0:stmt:wpmig2fdynvcwpmrcc6gddqwnyfdrwkw2ukyb76lbbet56fmuvqq",
+        "import": "Compfiles.Imo1985P4",
+        "module": "Compfiles.Imo1985P4",
+        "name": "Imo1985P4.generalized",
+        "new_goals": 3,
+        "proof_checked": false,
+        "role": "auxiliary",
+        "sources": [
+          "imo:1985:4"
+        ],
+        "status": "proved",
+        "trust": "L1",
+        "type": "∀ (M : Finset ℕ) (k : ℕ),\n  3 * 2 ^ (k + 1) + 1 ≤ M.card →\n    (∀ m ∈ M, 0 < m) →\n      (∀ m ∈ M, ∀ (n : ℕ), Nat.Prime n ∧ n ∣ m → n ≤ Nat.nth Nat.Prime k) →\n        ∃ M' ⊆ M, M'.card = 4 ∧ ∃ k, M'.prod id = k ^ 4"
+      }
+    ],
+    "call_index": 0,
+    "input_sha256": "0844397faa7776a60d32380642fec664ed7d7716543208f0e2662eda204829df",
+    "elapsed_seconds": 0.399,
+    "errors": [
+      {
+        "column": 171,
+        "line": 13,
+        "severity": "error",
+        "text": "unsolved goals\nn : ℕ\nh0 : n ≠ 0\nhs : Sm n\nh2 : n.factorization 2 % 2 = 0\nh3 : n.factorization 3 % 2 = 0\nh5 : n.factorization 5 % 2 = 0\np : ℕ\n⊢ 2 * (n.factorization 2 / 2 * (Nat.factorization 2) p) + 2 * (n.factorization 3 / 2 * (Nat.factorization 3) p) +\n      2 * (n.factorization 5 / 2 * (Nat.factorization 5) p) =\n    2 *\n      (n.factorization 2 / 2 * (Nat.factorization 2) p + n.factorization 3 / 2 * (Nat.factorization 3) p +\n        n.factorization 5 / 2 * (Nat.factorization 5) p)"
+      },
+      {
+        "column": 8,
+        "line": 24,
+        "severity": "error",
+        "text": "omega could not prove the goal:\na possible counterexample may satisfy the constraints\n  j ≥ 1\n  i ≥ 0\n  g ≥ 0\n  g + i ≥ 1\n  d ≥ 0\n  d + g + i ≥ 0\n  c ≥ 0\n  b ≥ 0\n  a ≥ 0\n  a + g + i ≥ 0\nwhere\n a := ↑(n.factorization 2) / 2\n b := ↑(n.factorization 3) / 2\n c := ↑(n.factorization 5) / 2\n d := ↑(n.factorization 2 / 2) * ↑((Nat.factorization 2) 2)\n g := ↑(n.factorization 3 / 2) * ↑((Nat.factorization 3) 2)\n i := ↑(n.factorization 5 / 2) * ↑((Nat.factorization 5) 2)\n j := ↑n / 2"
+      }
+    ],
+    "suggestions": [
+      {
+        "at": "sorry",
+        "candidates": [
+          {
+            "axioms": [
+              "propext",
+              "Classical.choice",
+              "Quot.sound"
+            ],
+            "corpus": "compfiles",
+            "hint": "apply Imo2025P4.two_dvd_of_two_dvd_psi",
+            "id": "v0:stmt:appqcrndfdt7ufqvhls23ntoyzs7xmxaxdynjxvyslkaewjkaoqq",
+            "import": "Compfiles.Imo2025P4",
+            "module": "Compfiles.Imo2025P4",
+            "name": "Imo2025P4.two_dvd_of_two_dvd_psi",
+            "new_goals": 2,
+            "proof_checked": false,
+            "role": "auxiliary",
+            "sources": [
+              "imo:2025:4"
+            ],
+            "status": "proved",
+            "trust": "L1",
+            "type": "∀ {x : ℕ}, x ∈ Imo2025P4.S → 2 ∣ Imo2025P4.ψ x → 2 ∣ x"
+          }
+        ],
+        "goal": "2 ∣ n",
+        "line": 31,
+        "outcome": "matched"
+      },
+      {
+        "at": "sorry",
+        "candidates": [],
+        "goal": "0 =\n  2 *\n    (n.factorization 2 / 2 * (Nat.factorization 2) p + n.factorization 3 / 2 * (Nat.factorization 3) p +\n      n.factorization 5 / 2 * (Nat.factorization 5) p)",
+        "line": 32,
+        "outcome": "no_candidate"
+      },
+      {
+        "at": "sorry",
+        "candidates": [],
+        "goal": "n.factorization p =\n  2 *\n    (n.factorization 2 / 2 * (Nat.factorization 2) p + n.factorization 3 / 2 * (Nat.factorization 3) p +\n      n.factorization 5 / 2 * (Nat.factorization 5) p)",
+        "line": 33,
+        "outcome": "no_candidate"
+      },
+      {
+        "at": "error",
+        "candidates": [],
+        "goal": "((2 ^ (n.factorization 2 / 2) * 3 ^ (n.factorization 3 / 2) * 5 ^ (n.factorization 5 / 2)) ^ 2).factorization p =\n  2 *\n    (n.factorization 2 / 2 * (Nat.factorization 2) p + n.factorization 3 / 2 * (Nat.factorization 3) p +\n      n.factorization 5 / 2 * (Nat.factorization 5) p)",
+        "line": 13,
+        "outcome": "no_candidate"
+      },
+      {
+        "at": "error",
+        "candidates": [],
+        "goal": "n.factorization 2 =\n  2 *\n    (n.factorization 2 / 2 + n.factorization 3 / 2 * (Nat.factorization 3) 2 +\n      n.factorization 5 / 2 * (Nat.factorization 5) 2)",
+        "line": 24,
+        "outcome": "no_candidate"
+      }
+    ],
+    "outcome": "partial_only"
+  },
+  {
+    "task": "FuncEq1998Bound",
+    "record": "FuncEq1998Bound.base.0.json",
+    "key_lemma": "Imo1998P6.f_1998_ge",
+    "initial_candidates": [],
+    "call_index": 0,
+    "input_sha256": "1c7dbf983dcd493fe52151a38d606f574683ad9c15a9181ffd8c407f8aaeb84e",
+    "elapsed_seconds": 0.198,
+    "errors": [
+      {
+        "column": 6,
+        "line": 74,
+        "severity": "error",
+        "text": "No goals to be solved"
+      }
+    ],
+    "suggestions": [
+      {
+        "at": "sorry",
+        "candidates": [],
+        "goal": "100 < ↑(f 1998)",
+        "line": 75,
+        "outcome": "no_candidate"
+      },
+      {
+        "at": "error",
+        "candidates": [],
+        "goal": "↑(f 1) ^ (k + 1) * ↑(f (x ^ (k + 1 + 1))) = ↑(f x) ^ (k + 1 + 1)",
+        "line": 72,
+        "outcome": "no_candidate"
+      }
+    ],
+    "outcome": "no_suggestion"
+  },
+  {
+    "task": "FuncEqValueAtOne",
+    "record": "FuncEqValueAtOne.base.0.json",
+    "key_lemma": "Usa2018P2.forward",
+    "initial_candidates": [],
+    "call_index": 0,
+    "input_sha256": "31f8d1bbd1cf39c0894aa08ec70b6bc7a6c01f927df3ba8647a1c4fa9392652a",
+    "elapsed_seconds": 0.395,
+    "errors": [
+      {
+        "column": 43,
+        "line": 18,
+        "severity": "error",
+        "text": "unexpected token '→'; expected term"
+      },
+      {
+        "column": 41,
+        "line": 8,
+        "severity": "error",
+        "text": "unsolved goals\nf : ℝ → ℝ\nhpos : ∀ (x : ℝ), 0 < x → 0 < f x\nhf : ∀ (x y z : ℝ), 0 < x → 0 < y → 0 < z → x * y * z = 1 → f (x + 1 / y) + f (y + 1 / z) + f (z + 1 / x) = 1\na b c : ℝ\nha : 0 < a\nhb : 0 < b\nhc : 0 < c\nthis : f (a / b + 1 / (b / c)) + f (b / c + 1 / (c / a)) + f (c / a + 1 / (a / b)) = 1\ne1 : a / b + 1 / (b / c) = (a + c) / b\n⊢ b + a = a + b"
+      },
+      {
+        "column": 41,
+        "line": 9,
+        "severity": "error",
+        "text": "unsolved goals\nf : ℝ → ℝ\nhpos : ∀ (x : ℝ), 0 < x → 0 < f x\nhf : ∀ (x y z : ℝ), 0 < x → 0 < y → 0 < z → x * y * z = 1 → f (x + 1 / y) + f (y + 1 / z) + f (z + 1 / x) = 1\na b c : ℝ\nha : 0 < a\nhb : 0 < b\nhc : 0 < c\nthis : f (a / b + 1 / (b / c)) + f (b / c + 1 / (c / a)) + f (c / a + 1 / (a / b)) = 1\ne1 : a / b + 1 / (b / c) = (a + c) / b\ne2 : b / c + 1 / (c / a) = (a + b) / c\n⊢ c + b = b + c"
+      },
+      {
+        "column": 40,
+        "line": 18,
+        "severity": "error",
+        "text": "failed to synthesize instance of type class\n  OfNat (Matroid ?m.517) 0\nnumerals are polymorphic in Lean, but the numeral `0` cannot be used in a context where the expected type is\n  Matroid ?m.517\ndue to the absence of the instance above\n\nHint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command."
+      },
+      {
+        "column": 87,
+        "line": 11,
+        "severity": "error",
+        "text": "unsolved goals\ncase tri\nf : ℝ → ℝ\nhpos : ∀ (x : ℝ), 0 < x → 0 < f x\nhf : ∀ (x y z : ℝ), 0 < x → 0 < y → 0 < z → x * y * z = 1 → f (x + 1 / y) + f (y + 1 / z) + f (z + 1 / x) = 1\nH : ∀ (a b c : ℝ), 0 < a → 0 < b → 0 < c → f ((a + c) / b) + f ((a + b) / c) + f ((b + c) / a) = 1\nM : ℕ\nhM : 3 ≤ M\nN : ℕ\nhN : N = 2 * M\nhNr : ↑N = 2 * ↑M\nj : ℕ\nhj : N = j + 2\nhjr : ↑N = ↑j + 2\nP : ℕ → ℝ := fun k => f ((↑N - ↑k) / ↑k)\n⊢ ∀ (k l m : ℕ), 0 < k → 0 < l → sorry <m sorry\n\nf : ℝ → ℝ\nhpos : ∀ (x : ℝ), 0 < x → 0 < f x\nhf : ∀ (x y z : ℝ), 0 < x → 0 < y → 0 < z → x * y * z = 1 → f (x + 1 / y) + f (y + 1 / z) + f (z + 1 / x) = 1\nH : ∀ (a b c : ℝ), 0 < a → 0 < b → 0 < c → f ((a + c) / b) + f ((a + b) / c) + f ((b + c) / a) = 1\nM : ℕ\nhM : 3 ≤ M\nN : ℕ\nhN : N = 2 * M\nhNr : ↑N = 2 * ↑M\nj : ℕ\nhj : N = j + 2\nhjr : ↑N = ↑j + 2\nP : ℕ → ℝ := fun k => f ((↑N - ↑k) / ↑k)\ntri : ∀ (k l m : ℕ), 0 < k → 0 < l → sorry <m sorry\n⊢ (2 * ↑M - 3) * (2 * f 1 - 1) ≤ 1 ∧ (2 * ↑M - 3) * (1 - 4 * f 1) ≤ 1"
+      },
+      {
+        "column": 185,
+        "line": 2,
+        "severity": "error",
+        "text": "unsolved goals\nf : ℝ → ℝ\nhpos : ∀ (x : ℝ), 0 < x → 0 < f x\nhf : ∀ (x y z : ℝ), 0 < x → 0 < y → 0 < z → x * y * z = 1 → f (x + 1 / y) + f (y + 1 / z) + f (z + 1 / x) = 1\nH : ∀ (a b c : ℝ), 0 < a → 0 < b → 0 < c → f ((a + c) / b) + f ((a + b) / c) + f ((b + c) / a) = 1\nkey : ∀ (M : ℕ), 3 ≤ M → (2 * ↑M - 3) * (2 * f 1 - 1) ≤ 1 ∧ (2 * ↑M - 3) * (1 - 4 * f 1) ≤ 1\n⊢ 1 / 4 ≤ f 1 ∧ f 1 ≤ 1 / 2"
+      }
+    ],
+    "suggestions": [
+      {
+        "at": "error",
+        "candidates": [],
+        "goal": "(2 * ↑M - 3) * (2 * f 1 - 1) ≤ 1 ∧ (2 * ↑M - 3) * (1 - 4 * f 1) ≤ 1",
+        "line": 18,
+        "outcome": "no_candidate"
+      },
+      {
+        "at": "error",
+        "candidates": [],
+        "goal": "b / c + 1 / (c / a) = (a + b) / c",
+        "line": 8,
+        "outcome": "no_candidate"
+      },
+      {
+        "at": "error",
+        "candidates": [],
+        "goal": "c / a + 1 / (a / b) = (b + c) / a",
+        "line": 9,
+        "outcome": "no_candidate"
+      },
+      {
+        "at": "error",
+        "candidates": [],
+        "goal": "∀ (M : ℕ), 3 ≤ M → (2 * ↑M - 3) * (2 * f 1 - 1) ≤ 1 ∧ (2 * ↑M - 3) * (1 - 4 * f 1) ≤ 1",
+        "line": 11,
+        "outcome": "no_candidate"
+      },
+      {
+        "at": "error",
+        "candidates": [],
+        "goal": "∀ (f : ℝ → ℝ),\n  (∀ (x : ℝ), 0 < x → 0 < f x) →\n    (∀ (x y z : ℝ), 0 < x → 0 < y → 0 < z → x * y * z = 1 → f (x + 1 / y) + f (y + 1 / z) + f (z + 1 / x) = 1) →\n      1 / 4 ≤ f 1 ∧ f 1 ≤ 1 / 2",
+        "line": 2,
+        "outcome": "no_candidate"
+      }
+    ],
+    "outcome": "no_suggestion"
+  },
+  {
+    "task": "GoodSeqTen",
+    "record": "GoodSeqTen.base.0.json",
+    "key_lemma": "Usa2012P3.exists_good_seq_of_nine_le",
+    "initial_candidates": [
+      {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "corpus": "compfiles",
+        "hint": "apply Usa2012P3.exists_good_seq_of_nine_le",
+        "id": "v0:stmt:o436cfiii7aams5awvkz45jp3cbzvg5ekjrl2wz2xph26p4o2u6q",
+        "import": "Compfiles.Usa2012P3",
+        "module": "Compfiles.Usa2012P3",
+        "name": "Usa2012P3.exists_good_seq_of_nine_le",
+        "new_goals": 1,
+        "proof_checked": false,
+        "role": "auxiliary",
+        "sources": [
+          "usamo:2012:3"
+        ],
+        "status": "proved",
+        "trust": "L1",
+        "type": "∀ {n : ℕ}, 9 ≤ n → ∃ a, (∀ (i : ℕ), 1 ≤ i → a i ≠ 0) ∧ ∀ (k : ℕ), 1 ≤ k → ∑ j ∈ Finset.Icc 1 n, ↑j * a (j * k) = 0"
+      }
+    ],
+    "call_index": 0,
+    "input_sha256": "114f0b73787b8612ca907d819f78dde3968020b4f6c46ad1a5623d72cc8a502f",
+    "elapsed_seconds": 2.017,
+    "errors": [
+      {
+        "column": 21,
+        "line": 29,
+        "severity": "error",
+        "text": "typeclass instance problem is stuck\n  Fact (Nat.Prime ?m.376)\n\nNote: Lean will not try to resolve this typeclass instance problem because the type argument to `Fact` contains metavariables. This argument must be fully determined before Lean will try to resolve the typeclass.\n\nHint: Adding type annotations and supplying implicit arguments to functions can give Lean more information for typeclass resolution. For example, if you have a variable `x` that you intend to be a `Nat`, but Lean reports it as having an unresolved type like `?m`, replacing `x` with `(x : Nat)` can get typeclass resolution un-stuck."
+      },
+      {
+        "column": 6,
+        "line": 30,
+        "severity": "error",
+        "text": "Tactic `apply` failed: could not unify the conclusion of `@padicValNat.eq_zero_of_not_dvd`\n  multiplicity ?a ?b = 0\nwith the goal\n  padicValNat p j = 0\n\nNote: The full type of `@padicValNat.eq_zero_of_not_dvd` is\n  ∀ {α : Type ?u.135} [inst : Monoid α] {a b : α}, ¬a ∣ b → multiplicity a b = 0\n\ncase neg\nn : ℕ\nhn : 10 ≤ n\np : ℕ\nhp : Nat.Prime p\nhp1 : n / 2 < p\nhp2 : p ≤ 2 * (n / 2)\nhpn : n < 2 * p\nhpn' : p ≤ n\nq : ℕ\nhq : Nat.Prime q\nhq1 : n.sqrt < q\nhq2 : q ≤ 2 * n.sqrt\nhs3 : 3 ≤ n.sqrt\nhss : n.sqrt * n.sqrt ≤ n\nhnq : n < q * q\nhqn : q ≤ n\nhqp : q ≠ p\nthis✝ : Fact (Nat.Prime p)\nthis : Fact (Nat.Prime q)\nj : ℕ\nh1 : 1 ≤ j\nh2 : j ≤ n\nh : ¬j = p\n⊢ padicValNat p j = 0"
+      },
+      {
+        "column": 10,
+        "line": 44,
+        "severity": "error",
+        "text": "Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  multiplicity ?m.471 (q * i)\nin the target expression\n  padicValNat q (q * i) = 1\n\ncase pos\nn : ℕ\nhn : 10 ≤ n\np : ℕ\nhp : Nat.Prime p\nhp1 : n / 2 < p\nhp2 : p ≤ 2 * (n / 2)\nhpn : n < 2 * p\nhpn' : p ≤ n\nq : ℕ\nhq : Nat.Prime q\nhq1 : n.sqrt < q\nhq2 : q ≤ 2 * n.sqrt\nhs3 : 3 ≤ n.sqrt\nhss : n.sqrt * n.sqrt ≤ n\nhnq : n < q * q\nhqn : q ≤ n\nhqp : q ≠ p\nthis✝ : Fact (Nat.Prime p)\nthis : Fact (Nat.Prime q)\nhvp : ∀ (j : ℕ), 1 ≤ j → j ≤ n → padicValNat p j = if j = p then 1 else 0\ni : ℕ\nh1 : 1 ≤ q * i\nh2 : q * i ≤ n\nhi : i < q\nhi0 : i ≠ 0\n⊢ padicValNat q (q * i) = 1"
+      },
+      {
+        "column": 6,
+        "line": 46,
+        "severity": "error",
+        "text": "Type mismatch\n  padicValNat.eq_zero_of_not_dvd h\nhas type\n  multiplicity q j = 0\nbut is expected to have type\n  padicValNat q j = 0"
+      },
+      {
+        "column": 8,
+        "line": 92,
+        "severity": "error",
+        "text": "Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  IsCoprime ↑?m.1019 ↑?m.1020\nin the target expression\n  IsCoprime (↑p) g\n\nn : ℕ\nhn : 10 ≤ n\np : ℕ\nhp : Nat.Prime p\nhp1 : n / 2 < p\nhp2 : p ≤ 2 * (n / 2)\nhpn : n < 2 * p\nhpn' : p ≤ n\nq : ℕ\nhq : Nat.Prime q\nhq1 : n.sqrt < q\nhq2 : q ≤ 2 * n.sqrt\nhs3 : 3 ≤ n.sqrt\nhss : n.sqrt * n.sqrt ≤ n\nhnq : n < q * q\nhqn : q ≤ n\nhqp : q ≠ p\nthis✝ : Fact (Nat.Prime p)\nthis : Fact (Nat.Prime q)\nhvp : ∀ (j : ℕ), 1 ≤ j → j ≤ n → padicValNat p j = if j = p then 1 else 0\nhvq : ∀ (j : ℕ), 1 ≤ j → j ≤ n → padicValNat q j = if q ∣ j then 1 else 0\nhqnp : ¬q ∣ p\nm : ℕ := n / q\nhm : m = n / q\nhfilt : {j ∈ Icc 1 n | q ∣ j} = image (fun i => q * i) (Icc 1 m)\nhgsum : ∀ (N : ℕ), (∑ i ∈ Icc 1 N, ↑i) * 2 = ↑N * (↑N + 1)\ng : ℤ := ∑ j ∈ Icc 1 n, if q ∣ j then ↑j else 0\nhg : g = ∑ j ∈ Icc 1 n, if q ∣ j then ↑j else 0\nhg2 : g = ↑q * ∑ i ∈ Icc 1 m, ↑i\nhmq : m * q ≤ n\nhm1 : 1 ≤ m\nhmp : m + 1 < p\nhgpos : 0 < g\n⊢ IsCoprime (↑p) g"
+      }
+    ],
+    "suggestions": [
+      {
+        "at": "sorry",
+        "candidates": [
+          {
+            "axioms": [
+              "propext",
+              "Classical.choice",
+              "Quot.sound"
+            ],
+            "corpus": "compfiles",
+            "hint": "apply Usa2012P3.exists_good_seq_of_nine_le",
+            "id": "v0:stmt:o436cfiii7aams5awvkz45jp3cbzvg5ekjrl2wz2xph26p4o2u6q",
+            "import": "Compfiles.Usa2012P3",
+            "module": "Compfiles.Usa2012P3",
+            "name": "Usa2012P3.exists_good_seq_of_nine_le",
+            "new_goals": 1,
+            "proof_checked": false,
+            "role": "auxiliary",
+            "sources": [
+              "usamo:2012:3"
+            ],
+            "status": "proved",
+            "trust": "L1",
+            "type": "∀ {n : ℕ}, 9 ≤ n → ∃ a, (∀ (i : ℕ), 1 ≤ i → a i ≠ 0) ∧ ∀ (k : ℕ), 1 ≤ k → ∑ j ∈ Finset.Icc 1 n, ↑j * a (j * k) = 0"
+          }
+        ],
+        "goal": "∃ a, (∀ (i : ℕ), 1 ≤ i → a i ≠ 0) ∧ ∀ (k : ℕ), 1 ≤ k → ∑ j ∈ Icc 1 n, ↑j * a (j * k) = 0",
+        "line": 94,
+        "outcome": "matched"
+      },
+      {
+        "at": "error",
+        "candidates": [
+          {
+            "axioms": [
+              "propext",
+              "Classical.choice",
+              "Quot.sound"
+            ],
+            "corpus": "compfiles",
+            "hint": "apply Imo1981P3.NatPredicate.eq_imp_1",
+            "id": "v0:stmt:h7bvuv2diyv2yfmto22jgv7its73buobsadinvtbh3iopjxnxt2a",
+            "import": "Compfiles.Imo1981P3",
+            "module": "Compfiles.Imo1981P3",
+            "name": "Imo1981P3.NatPredicate.eq_imp_1",
+            "new_goals": 2,
+            "proof_checked": false,
+            "role": "auxiliary",
+            "sources": [
+              "imo:1981:3"
+            ],
+            "status": "proved",
+            "trust": "L1",
+            "type": "∀ {N n : ℕ}, Imo1981P3.NatPredicate N n n → n = 1"
+          },
+          {
+            "axioms": [
+              "propext",
+              "Classical.choice",
+              "Quot.sound"
+            ],
+            "corpus": "compfiles",
+            "hint": "apply Imo2024P2.Condition.a_eq_one",
+            "id": "v0:stmt:fkea6f57mqzqkbwpi3pemwa66i67buiqvh5tmvrio56zvjtveirq",
+            "import": "Compfiles.Imo2024P2",
+            "module": "Compfiles.Imo2024P2",
+            "name": "Imo2024P2.Condition.a_eq_one",
+            "new_goals": 2,
+            "proof_checked": false,
+            "role": "auxiliary",
+            "sources": [
+              "imo:2024:2"
+            ],
+            "status": "proved",
+            "trust": "L1",
+            "type": "∀ {a b : ℕ}, Imo2024P2.Condition a b → a = 1"
+          },
+          {
+            "axioms": [
+              "propext",
+              "Classical.choice",
+              "Quot.sound"
+            ],
+            "corpus": "compfiles",
+            "hint": "apply Imo2024P2.Condition.b_eq_one",
+            "id": "v0:stmt:gz2u7t4lvj7f2inrnwy7gk3ok254upetwiaazlrw6ajoxc5arxqa",
+            "import": "Compfiles.Imo2024P2",
+            "module": "Compfiles.Imo2024P2",
+            "name": "Imo2024P2.Condition.b_eq_one",
+            "new_goals": 2,
+            "proof_checked": false,
+            "role": "auxiliary",
+            "sources": [
+              "imo:2024:2"
+            ],
+            "status": "proved",
+            "trust": "L1",
+            "type": "∀ {a b : ℕ}, Imo2024P2.Condition a b → b = 1"
+          }
+        ],
+        "goal": "padicValNat j j = 1",
+        "line": 29,
+        "outcome": "matched"
+      },
+      {
+        "at": "error",
+        "candidates": [
+          {
+            "axioms": [
+              "propext",
+              "Classical.choice",
+              "Quot.sound"
+            ],
+            "corpus": "compfiles",
+            "hint": "apply Imo1994P3.ones_eq_zero",
+            "id": "v0:stmt:oyhisa5abwlcne6sepvzif3qcld3ugmbp6hab26zla4s54xke2ba",
+            "import": "Compfiles.Imo1994P3",
+            "module": "Compfiles.Imo1994P3",
+            "name": "Imo1994P3.ones_eq_zero",
+            "new_goals": 1,
+            "proof_checked": false,
+            "role": "auxiliary",
+            "sources": [
+              "imo:1994:3"
+            ],
+            "status": "proved",
+            "trust": "L1",
+            "type": "∀ {m : ℕ}, Imo1994P3.ones m = 0 → m = 0"
+          },
+          {
+            "axioms": [
+              "propext",
+              "Classical.choice",
+              "Quot.sound"
+            ],
+            "corpus": "compfiles",
+            "hint": "apply Imo1987P6.zero_of_le_sub_pos",
+            "id": "v0:stmt:6nmqgtmduraht46szhokpummpab7sc3ubz7bv75iakuf3ax2z2hq",
+            "import": "Compfiles.Imo1987P6",
+            "module": "Compfiles.Imo1987P6",
+            "name": "Imo1987P6.zero_of_le_sub_pos",
+            "new_goals": 3,
+            "proof_checked": false,
+            "role": "auxiliary",
+            "sources": [
+              "imo:1987:6"
+            ],
+            "status": "proved",
+            "trust": "L1",
+            "type": "∀ {a b : ℕ}, b ≠ 0 → a ≤ a - b → a = 0"
+          }
+        ],
+        "goal": "padicValNat p j = 0",
+        "line": 30,
+        "outcome": "matched"
+      },
+      {
+        "at": "error",
+        "candidates": [
+          {
+            "axioms": [
+              "propext",
+              "Classical.choice",
+              "Quot.sound"
+            ],
+            "corpus": "compfiles",
+            "hint": "apply Imo1981P3.NatPredicate.eq_imp_1",
+            "id": "v0:stmt:h7bvuv2diyv2yfmto22jgv7its73buobsadinvtbh3iopjxnxt2a",
+            "import": "Compfiles.Imo1981P3",
+            "module": "Compfiles.Imo1981P3",
+            "name": "Imo1981P3.NatPredicate.eq_imp_1",
+            "new_goals": 2,
+            "proof_checked": false,
+            "role": "auxiliary",
+            "sources": [
+              "imo:1981:3"
+            ],
+            "status": "proved",
+            "trust": "L1",
+            "type": "∀ {N n : ℕ}, Imo1981P3.NatPredicate N n n → n = 1"
+          },
+          {
+            "axioms": [
+              "propext",
+              "Classical.choice",
+              "Quot.sound"
+            ],
+            "corpus": "compfiles",
+            "hint": "apply Imo2024P2.Condition.a_eq_one",
+            "id": "v0:stmt:fkea6f57mqzqkbwpi3pemwa66i67buiqvh5tmvrio56zvjtveirq",
+            "import": "Compfiles.Imo2024P2",
+            "module": "Compfiles.Imo2024P2",
+            "name": "Imo2024P2.Condition.a_eq_one",
+            "new_goals": 2,
+            "proof_checked": false,
+            "role": "auxiliary",
+            "sources": [
+              "imo:2024:2"
+            ],
+            "status": "proved",
+            "trust": "L1",
+            "type": "∀ {a b : ℕ}, Imo2024P2.Condition a b → a = 1"
+          },
+          {
+            "axioms": [
+              "propext",
+              "Classical.choice",
+              "Quot.sound"
+            ],
+            "corpus": "compfiles",
+            "hint": "apply Imo2024P2.Condition.b_eq_one",
+            "id": "v0:stmt:gz2u7t4lvj7f2inrnwy7gk3ok254upetwiaazlrw6ajoxc5arxqa",
+            "import": "Compfiles.Imo2024P2",
+            "module": "Compfiles.Imo2024P2",
+            "name": "Imo2024P2.Condition.b_eq_one",
+            "new_goals": 2,
+            "proof_checked": false,
+            "role": "auxiliary",
+            "sources": [
+              "imo:2024:2"
+            ],
+            "status": "proved",
+            "trust": "L1",
+            "type": "∀ {a b : ℕ}, Imo2024P2.Condition a b → b = 1"
+          }
+        ],
+        "goal": "padicValNat q (q * i) = 1",
+        "line": 44,
+        "outcome": "matched"
+      },
+      {
+        "at": "error",
+        "candidates": [
+          {
+            "axioms": [
+              "propext",
+              "Classical.choice",
+              "Quot.sound"
+            ],
+            "corpus": "compfiles",
+            "hint": "apply Imo1994P3.ones_eq_zero",
+            "id": "v0:stmt:oyhisa5abwlcne6sepvzif3qcld3ugmbp6hab26zla4s54xke2ba",
+            "import": "Compfiles.Imo1994P3",
+            "module": "Compfiles.Imo1994P3",
+            "name": "Imo1994P3.ones_eq_zero",
+            "new_goals": 1,
+            "proof_checked": false,
+            "role": "auxiliary",
+            "sources": [
+              "imo:1994:3"
+            ],
+            "status": "proved",
+            "trust": "L1",
+            "type": "∀ {m : ℕ}, Imo1994P3.ones m = 0 → m = 0"
+          },
+          {
+            "axioms": [
+              "propext",
+              "Classical.choice",
+              "Quot.sound"
+            ],
+            "corpus": "compfiles",
+            "hint": "apply Imo1987P6.zero_of_le_sub_pos",
+            "id": "v0:stmt:6nmqgtmduraht46szhokpummpab7sc3ubz7bv75iakuf3ax2z2hq",
+            "import": "Compfiles.Imo1987P6",
+            "module": "Compfiles.Imo1987P6",
+            "name": "Imo1987P6.zero_of_le_sub_pos",
+            "new_goals": 3,
+            "proof_checked": false,
+            "role": "auxiliary",
+            "sources": [
+              "imo:1987:6"
+            ],
+            "status": "proved",
+            "trust": "L1",
+            "type": "∀ {a b : ℕ}, b ≠ 0 → a ≤ a - b → a = 0"
+          }
+        ],
+        "goal": "padicValNat q j = 0",
+        "line": 46,
+        "outcome": "matched"
+      },
+      {
+        "at": "error",
+        "candidates": [
+          {
+            "axioms": [
+              "propext",
+              "Classical.choice",
+              "Quot.sound"
+            ],
+            "corpus": "compfiles",
+            "hint": "apply Imo1996P4.coprime",
+            "id": "v0:stmt:7gambqhhkcl4v6onkbwg22rufddqz2xznq6srqpr75ps4r6mg3wq",
+            "import": "Compfiles.Imo1996P4",
+            "module": "Compfiles.Imo1996P4",
+            "name": "Imo1996P4.coprime",
+            "new_goals": 1,
+            "proof_checked": false,
+            "role": "auxiliary",
+            "sources": [
+              "imo:1996:4"
+            ],
+            "status": "proved",
+            "trust": "L1",
+            "type": "∀ {n : ℤ} {p : ℕ}, Nat.Prime p → ¬↑p ∣ n → IsCoprime (↑p) n"
+          }
+        ],
+        "goal": "IsCoprime (↑p) g",
+        "line": 92,
+        "outcome": "matched"
+      }
+    ],
+    "outcome": "partial_only"
+  },
+  {
+    "task": "ManyPrimeFactorsDvd",
+    "record": "ManyPrimeFactorsDvd.base.0.json",
+    "key_lemma": "Imo2000P5.exists_dvd_two_pow_add_one",
+    "initial_candidates": [],
+    "call_index": 0,
+    "input_sha256": "ffc44232da556fe2523aa05abac0110046e99e276b0878b580737b3ca12bcc8b",
+    "elapsed_seconds": 8.307,
+    "errors": [
+      {
+        "column": 14,
+        "line": 67,
+        "severity": "error",
+        "text": "unsolved goals\na : ℕ\n⊢ Nat.Prime 3"
+      },
+      {
+        "column": 6,
+        "line": 99,
+        "severity": "error",
+        "text": "Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  2 ^ 3 ^ (k + 1) + 1\nin the target expression\n  n ∣ 2 ^ n + 1\n\nk n : ℕ\nhn : 2 ^ 3 ^ (k + 1) + 1 = n\nh : 3 ^ (k + 1 + 1) ∣ n\ns : ℕ\nhs : n = 3 ^ (k + 1) * s\nhodd : Odd s\nthis : n ∣ 2 ^ n + 1\n⊢ n ∣ 2 ^ n + 1"
+      }
+    ],
+    "suggestions": [
+      {
+        "at": "sorry",
+        "candidates": [
+          {
+            "axioms": [
+              "propext",
+              "Classical.choice",
+              "Quot.sound"
+            ],
+            "corpus": "compfiles",
+            "hint": "apply Imo2023P1.isPrimePow_dividable",
+            "id": "v0:stmt:vk4plxc2tdom6ofql47zcikbevgafcocs7w6nknhl7howw6ayi7q",
+            "import": "Compfiles.Imo2023P1",
+            "module": "Compfiles.Imo2023P1",
+            "name": "Imo2023P1.isPrimePow_dividable",
+            "new_goals": 3,
+            "proof_checked": false,
+            "role": "auxiliary",
+            "sources": [
+              "imo:2023:1"
+            ],
+            "status": "proved",
+            "trust": "L1",
+            "type": "∀ {n : ℕ}, IsPrimePow n → Imo2023P1.Dividable n"
+          }
+        ],
+        "goal": "2 ^ 3 ^ a + 1 ∣ (2 ^ 3 ^ a) ^ 3 + 1",
+        "line": 75,
+        "outcome": "matched"
+      },
+      {
+        "at": "error",
+        "candidates": [],
+        "goal": "3 ∈ (2 ^ 3 ^ 1 + 1).primeFactors",
+        "line": 67,
+        "outcome": "no_candidate"
+      },
+      {
+        "at": "error",
+        "candidates": [
+          {
+            "axioms": [
+              "propext",
+              "Classical.choice",
+              "Quot.sound"
+            ],
+            "corpus": "compfiles",
+            "hint": "apply Imo2023P1.isPrimePow_dividable",
+            "id": "v0:stmt:vk4plxc2tdom6ofql47zcikbevgafcocs7w6nknhl7howw6ayi7q",
+            "import": "Compfiles.Imo2023P1",
+            "module": "Compfiles.Imo2023P1",
+            "name": "Imo2023P1.isPrimePow_dividable",
+            "new_goals": 3,
+            "proof_checked": false,
+            "role": "auxiliary",
+            "sources": [
+              "imo:2023:1"
+            ],
+            "status": "proved",
+            "trust": "L1",
+            "type": "∀ {n : ℕ}, IsPrimePow n → Imo2023P1.Dividable n"
+          }
+        ],
+        "goal": "n ∣ 2 ^ n + 1",
+        "line": 99,
+        "outcome": "matched"
+      }
+    ],
+    "outcome": "partial_only"
+  },
+  {
+    "task": "MonicQuadArith",
+    "record": "MonicQuadArith.base.0.json",
+    "key_lemma": "Imo2023P3.backward_main",
+    "initial_candidates": [],
+    "call_index": 0,
+    "input_sha256": "87b0c38cfaad770064824402f8f0bced95c4e6bf776ef0674944caff02094fea",
+    "elapsed_seconds": 2.012,
+    "errors": [
+      {
+        "column": 59,
+        "line": 33,
+        "severity": "error",
+        "text": "omega could not prove the goal:\na possible counterexample may satisfy the constraints\n  l ≥ 1\n  l - m ≥ 1\n  j ≥ 0\n  j - k ≥ 1\n  j - l ≥ 1\n  g - j ≥ 1\n  e ≥ 0\n  d ≥ 0\nwhere\n d := b\n e := c\n g := a i\n j := ↑n\n k := a (i + 3)\n l := if a (i + 2) ≤ 0 then 0 else a (i + 2)\n m := a (i + 1 + 1)"
+      }
+    ],
+    "suggestions": [
+      {
+        "at": "sorry",
+        "candidates": [],
+        "goal": "∃ d, 0 ≤ d ∧ ∀ (m : ℕ), a (m + 1) = a m + d",
+        "line": 136,
+        "outcome": "no_candidate"
+      },
+      {
+        "at": "error",
+        "candidates": [],
+        "goal": "a (i + 1 + 1) = ↑(a (i + 2)).toNat",
+        "line": 33,
+        "outcome": "no_candidate"
+      }
+    ],
+    "outcome": "no_suggestion"
+  },
+  {
+    "task": "NotSquareSix",
+    "record": "NotSquareSix.base.0.json",
+    "key_lemma": "UK2024R1P4.not_square_ge_five",
+    "initial_candidates": [],
+    "call_index": 0,
+    "input_sha256": "f868bb22b8f5cae0924cc2d25e8219988032ca3a7b5751590dc88f46b9718140",
+    "elapsed_seconds": 1.46,
+    "errors": [
+      {
+        "column": 31,
+        "line": 16,
+        "severity": "error",
+        "text": "Unknown constant `Nat.coprime_two_right_iff_odd.mpr`"
+      }
+    ],
+    "suggestions": [
+      {
+        "at": "error",
+        "candidates": [],
+        "goal": "False",
+        "line": 15,
+        "outcome": "no_candidate"
+      }
+    ],
+    "outcome": "no_suggestion"
+  },
+  {
+    "task": "PowerSumDiv25",
+    "record": "PowerSumDiv25.base.0.json",
+    "key_lemma": "Usa2018P3.pow_pred_dvd_sum_pow_Icc",
+    "initial_candidates": [],
+    "outcome": "no_failed_check"
+  },
+  {
+    "task": "SquareMeanBound",
+    "record": "SquareMeanBound.base.0.json",
+    "key_lemma": "Usa1986P3.ge_337",
+    "initial_candidates": [],
+    "outcome": "no_failed_check"
+  },
+  {
+    "task": "SumChoosePow4",
+    "record": "SumChoosePow4.base.0.json",
+    "key_lemma": "Usa2025P5.dvd_sum_of_even",
+    "initial_candidates": [
+      {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "corpus": "compfiles",
+        "hint": "apply Usa2025P5.dvd_sum_of_even",
+        "id": "v0:stmt:rnjobavanydhhvjlqfno6wvrd3vuukohvtl4em77mafr77g4df7a",
+        "import": "Compfiles.Usa2025P5",
+        "module": "Compfiles.Usa2025P5",
+        "name": "Usa2025P5.dvd_sum_of_even",
+        "new_goals": 1,
+        "proof_checked": false,
+        "role": "auxiliary",
+        "sources": [
+          "usamo:2025:5"
+        ],
+        "status": "proved",
+        "trust": "L1",
+        "type": "∀ {k : ℕ}, Even k → ∀ (n : ℕ), 0 < n → n + 1 ∣ ∑ i ∈ Finset.range (n + 1), n.choose i ^ k"
+      }
+    ],
+    "call_index": 0,
+    "input_sha256": "8eeadc39d07a8f92b05cb3333b29d03b2da675c08a8fd4d9971a60e5ba51b403",
+    "elapsed_seconds": 0.613,
+    "errors": [
+      {
+        "column": 12,
+        "line": 10,
+        "severity": "error",
+        "text": "Unknown constant `Finset.range_succ`"
+      },
+      {
+        "column": 81,
+        "line": 9,
+        "severity": "error",
+        "text": "unsolved goals\np k : ℕ\nh : ¬p ∣ k + 1\n⊢ ∏ i ∈ Finset.range (k + 1) with ¬p ∣ i + 1, (↑i + 1) = (↑k + 1) * ∏ i ∈ Finset.range k with ¬p ∣ i + 1, (↑i + 1)"
+      },
+      {
+        "column": 12,
+        "line": 12,
+        "severity": "error",
+        "text": "Unknown constant `Finset.range_succ`"
+      },
+      {
+        "column": 67,
+        "line": 11,
+        "severity": "error",
+        "text": "unsolved goals\np k : ℕ\nh : p ∣ k + 1\n⊢ ∏ i ∈ Finset.range (k + 1) with ¬p ∣ i + 1, (↑i + 1) = ∏ i ∈ Finset.range k with ¬p ∣ i + 1, (↑i + 1)"
+      },
+      {
+        "column": 12,
+        "line": 14,
+        "severity": "error",
+        "text": "Unknown constant `Finset.range_succ`"
+      },
+      {
+        "column": 95,
+        "line": 13,
+        "severity": "error",
+        "text": "unsolved goals\np m k : ℕ\nh : ¬p ∣ k + 1\n⊢ ∏ i ∈ Finset.range (k + 1) with ¬p ∣ i + 1, (↑m - (↑i + 1)) =\n    (↑m - (↑k + 1)) * ∏ i ∈ Finset.range k with ¬p ∣ i + 1, (↑m - (↑i + 1))"
+      },
+      {
+        "column": 12,
+        "line": 16,
+        "severity": "error",
+        "text": "Unknown constant `Finset.range_succ`"
+      },
+      {
+        "column": 73,
+        "line": 15,
+        "severity": "error",
+        "text": "unsolved goals\np m k : ℕ\nh : p ∣ k + 1\n⊢ ∏ i ∈ Finset.range (k + 1) with ¬p ∣ i + 1, (↑m - (↑i + 1)) = ∏ i ∈ Finset.range k with ¬p ∣ i + 1, (↑m - (↑i + 1))"
+      },
+      {
+        "column": 8,
+        "line": 51,
+        "severity": "error",
+        "text": "ring failed, ring expressions not equal\np M m : ℕ\nhp : 0 < p\nhm : m = p * M\nk : ℕ\nhk : k + 1 < m\nhM : 0 < M\nh1 : ↑((m - 1).choose (k + 1)) * (↑k + 1) = ↑((m - 1).choose k) * (↑m - 1 - ↑k)\nhd : p ∣ k + 1\nj : ℕ\nih✝ : k < m → ↑((m - 1).choose k) * Uf p k = ↑((M - 1).choose j) * Vf p m k\nih : ↑((m - 1).choose k) * Uf p k = ↑((M - 1).choose j) * Vf p m k\nhj : (k + 1) / p = j + 1\nhpj : p * (j + 1) = k + 1\nhjM : j + 1 < M\nh2 : ↑((M - 1).choose (j + 1)) * (↑j + 1) = ↑((M - 1).choose j) * (↑M - 1 - ↑j)\nhpZ : ↑p * (↑j + 1) = ↑k + 1\nhmZ : ↑m = ↑p * ↑M\nhp0 : ↑p ≠ 0\n⊢ ↑p * ↑((m - 1).choose (k + 1)) + ↑p * ↑((m - 1).choose (k + 1)) * ↑j + ↑p * ↑j * ↑((m - 1).choose k) +\n                  ↑p * ↑((m - 1).choose k) -\n                ↑p * ↑((m - 1).choose k) * ↑M -\n              ↑((m - 1).choose (k + 1)) -\n            ↑((m - 1).choose (k + 1)) * ↑k -\n          ↑((m - 1).choose k) +\n        ↑((m - 1).choose k) * ↑m -\n      ↑((m - 1).choose k) * ↑k =\n    0"
+      }
+    ],
+    "suggestions": [
+      {
+        "at": "error",
+        "candidates": [],
+        "goal": "Uf p (k + 1) = Uf p k * (↑k + 1)",
+        "line": 10,
+        "outcome": "no_candidate"
+      },
+      {
+        "at": "error",
+        "candidates": [],
+        "goal": "Uf p (k + 1) = Uf p k * (↑k + 1)",
+        "line": 9,
+        "outcome": "no_candidate"
+      },
+      {
+        "at": "error",
+        "candidates": [],
+        "goal": "Uf p (k + 1) = Uf p k",
+        "line": 12,
+        "outcome": "no_candidate"
+      },
+      {
+        "at": "error",
+        "candidates": [],
+        "goal": "Uf p (k + 1) = Uf p k",
+        "line": 11,
+        "outcome": "no_candidate"
+      },
+      {
+        "at": "error",
+        "candidates": [],
+        "goal": "Vf p m (k + 1) = Vf p m k * (↑m - (↑k + 1))",
+        "line": 14,
+        "outcome": "no_candidate"
+      },
+      {
+        "at": "error",
+        "candidates": [],
+        "goal": "Vf p m (k + 1) = Vf p m k * (↑m - (↑k + 1))",
+        "line": 13,
+        "outcome": "no_candidate"
+      }
+    ],
+    "outcome": "no_suggestion"
+  }
+]

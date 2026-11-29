@@ -14,6 +14,7 @@ CLAUDE.md の決定を覆す ADR は、状態を `Accepted` にしてから CLAU
 
 | # | 題 | 状態 |
 |---|---|---|
+| [0012](0012-workstate-reuse-and-final-verification.md) | 作業状態からの再利用と、完成ファイルの検証 | Accepted |
 | [0001](0001-id-and-mathlib-version.md) | ID と Mathlib の版の関係（方式は ADR 0007 で A に決定） | Accepted |
 | [0002](0002-l1-instance-canonicalization.md) | L1 におけるインスタンスの正準化と defeq 検査 | Accepted |
 | [0003](0003-expr-export-pipeline.md) | 複数ツールチェーンからの Expr の書き出しと正規化の実行場所 | Accepted |

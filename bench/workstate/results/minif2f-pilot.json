@@ -1,0 +1,331 @@
+{
+  "warmup_seconds": 57.713962915935554,
+  "rows": [
+    {
+      "task": "mathd_numbertheory_483",
+      "goal": "∀ (a : ℕ → ℕ)\n  (h₀ : a 1 = 1)\n  (h₁ : a 2 = 1)\n  (h₂ : ∀ n, a (n + 2) = a (n + 1) + a n), (a 100) % 4 = 3",
+      "opens": [
+        "BigOperators",
+        "Real",
+        "Nat",
+        "Topology",
+        "Rat"
+      ],
+      "arms": {
+        "none": {
+          "hits": [],
+          "passed_check": false,
+          "seconds": 0.151,
+          "errors": [
+            "not a positivity goal"
+          ]
+        },
+        "type": {
+          "hits": [
+            "Imo1990P3.imo_1990_p3_forward"
+          ],
+          "passed_check": false,
+          "seconds": 0.044,
+          "errors": [
+            "not a positivity goal"
+          ]
+        },
+        "lexical": {
+          "hits": [
+            "Imo2004P3.pair_general",
+            "Imo2017P3.core_ineq",
+            "Imo2022P6.NordicSquare.Good.hills_independent"
+          ],
+          "passed_check": false,
+          "seconds": 0.04,
+          "errors": [
+            "not a positivity goal"
+          ]
+        },
+        "auto": {
+          "hits": [
+            "Imo1990P3.imo_1990_p3_forward",
+            "Imo2004P3.pair_general",
+            "Imo2017P3.core_ineq"
+          ],
+          "passed_check": false,
+          "seconds": 0.064,
+          "errors": [
+            "not a positivity goal"
+          ]
+        }
+      },
+      "source_sha256": "635b888d2b743ed4cde8acaa3f79e39925ad6e5f1be36883d07b366b1dabc016"
+    },
+    {
+      "task": "induction_1pxpownlt1pnx",
+      "goal": "∀ (x : ℝ)\n  (n : ℕ)\n  (h₀ : -1 < x)\n  (h₁ : 0 < n), (1 + ↑n*x) ≤ (1 + x)^(n:ℕ)",
+      "opens": [
+        "BigOperators",
+        "Real",
+        "Nat",
+        "Topology",
+        "Rat"
+      ],
+      "arms": {
+        "none": {
+          "hits": [],
+          "passed_check": false,
+          "seconds": 0.024,
+          "errors": [
+            "not a positivity goal"
+          ]
+        },
+        "type": {
+          "hits": [],
+          "passed_check": false,
+          "seconds": 0.033,
+          "errors": [
+            "not a positivity goal"
+          ]
+        },
+        "lexical": {
+          "hits": [
+            "Imo2017P3.core_ineq",
+            "Usa1972P4.main_inequality",
+            "Imo2012P2.aux₄"
+          ],
+          "passed_check": false,
+          "seconds": 0.079,
+          "errors": [
+            "not a positivity goal"
+          ]
+        },
+        "auto": {
+          "hits": [
+            "Imo2017P3.core_ineq",
+            "Usa1972P4.main_inequality",
+            "Imo2012P2.aux₄"
+          ],
+          "passed_check": false,
+          "seconds": 0.097,
+          "errors": [
+            "not a positivity goal"
+          ]
+        }
+      },
+      "source_sha256": "aa01e47bbef4526acc3b08466d77313115ab9d932c9602fffeacb02d77458e3a"
+    },
+    {
+      "task": "mathd_algebra_158",
+      "goal": "∀ (a : ℕ)\n  (h₀ : Even a)\n  (h₁ : ∑ k ∈ Finset.range 8, (2 * k + 1) - ∑ k ∈ Finset.range 5, (a + 2 * k) = (4:ℤ)), a = 8",
+      "opens": [
+        "BigOperators",
+        "Real",
+        "Nat",
+        "Topology",
+        "Rat"
+      ],
+      "arms": {
+        "none": {
+          "hits": [],
+          "passed_check": false,
+          "seconds": 0.047,
+          "errors": [
+            "not a positivity goal"
+          ]
+        },
+        "type": {
+          "hits": [],
+          "passed_check": false,
+          "seconds": 0.197,
+          "errors": [
+            "not a positivity goal"
+          ]
+        },
+        "lexical": {
+          "hits": [
+            "Usa1973P2.a_add_2_mod_8_eq",
+            "Imo2016P5.prod_P_fst",
+            "Imo2016P5.prod_repair_P"
+          ],
+          "passed_check": false,
+          "seconds": 0.038,
+          "errors": [
+            "maximum recursion depth has been reached\nuse `set_option maxRecDepth <num>` to increase limit\nuse `set_option diagnostics true` to get diagnostic information"
+          ]
+        },
+        "auto": {
+          "hits": [
+            "Usa1973P2.a_add_2_mod_8_eq",
+            "Imo2016P5.prod_P_fst",
+            "Imo2016P5.prod_repair_P"
+          ],
+          "passed_check": false,
+          "seconds": 0.197,
+          "errors": [
+            "maximum recursion depth has been reached\nuse `set_option maxRecDepth <num>` to increase limit\nuse `set_option diagnostics true` to get diagnostic information"
+          ]
+        }
+      },
+      "source_sha256": "aac16bba8775e098caa41eed4744e07f17c72d93007c210975cf9a1eacd5fcc0"
+    },
+    {
+      "task": "amc12_2001_p5",
+      "goal": "Finset.prod (Finset.filter (fun x => ¬ Even x) (Finset.range 10000)) (id : ℕ → ℕ) = ((Nat.factorial 10000)) / ((2^5000) * ((Nat.factorial 5000)))",
+      "opens": [
+        "BigOperators",
+        "Real",
+        "Nat",
+        "Topology",
+        "Rat"
+      ],
+      "arms": {
+        "none": {
+          "hits": [],
+          "passed_check": false,
+          "seconds": 0.038,
+          "errors": [
+            "Tactic `simp` failed with a nested error:\nmaximum recursion depth has been reached\nuse `set_option maxRecDepth <num>` to increase limit\nuse `set_option diagnostics true` to get diagnostic information"
+          ]
+        },
+        "type": {
+          "hits": [],
+          "passed_check": false,
+          "seconds": 0.165,
+          "errors": [
+            "Tactic `simp` failed with a nested error:\nmaximum recursion depth has been reached\nuse `set_option maxRecDepth <num>` to increase limit\nuse `set_option diagnostics true` to get diagnostic information"
+          ]
+        },
+        "lexical": {
+          "hits": [
+            "Imo2004P3.biUnion_image_swap",
+            "Usa2025P5.filter_dvd_succ_range",
+            "Imo2004P3.biUnion_image_translate"
+          ],
+          "passed_check": false,
+          "seconds": 0.032,
+          "errors": [
+            "maximum recursion depth has been reached\nuse `set_option maxRecDepth <num>` to increase limit\nuse `set_option diagnostics true` to get diagnostic information"
+          ]
+        },
+        "auto": {
+          "hits": [
+            "Imo2004P3.biUnion_image_swap",
+            "Usa2025P5.filter_dvd_succ_range",
+            "Imo2004P3.biUnion_image_translate"
+          ],
+          "passed_check": false,
+          "seconds": 0.16,
+          "errors": [
+            "maximum recursion depth has been reached\nuse `set_option maxRecDepth <num>` to increase limit\nuse `set_option diagnostics true` to get diagnostic information"
+          ]
+        }
+      },
+      "source_sha256": "d893591246b588e9e12a9ff66decb87cc3ee2cd1635cf199135917cd823af5b9"
+    },
+    {
+      "task": "mathd_algebra_148",
+      "goal": "∀ (c : ℝ)\n  (f : ℝ → ℝ)\n  (h₀ : ∀ x, f x = c * x^3 - 9 * x + 3)\n  (h₁ : f 2 = 9), c = 3",
+      "opens": [
+        "BigOperators",
+        "Real",
+        "Nat",
+        "Topology",
+        "Rat"
+      ],
+      "arms": {
+        "none": {
+          "hits": [],
+          "passed_check": false,
+          "seconds": 0.011,
+          "errors": [
+            "not a positivity goal"
+          ]
+        },
+        "type": {
+          "hits": [],
+          "passed_check": false,
+          "seconds": 0.02,
+          "errors": [
+            "not a positivity goal"
+          ]
+        },
+        "lexical": {
+          "hits": [
+            "Imo2017P3.core_ineq",
+            "Imo2006P3.proof₁",
+            "Imo2006P3.proof₂"
+          ],
+          "passed_check": false,
+          "seconds": 0.033,
+          "errors": [
+            "not a positivity goal"
+          ]
+        },
+        "auto": {
+          "hits": [
+            "Imo2017P3.core_ineq",
+            "Imo2006P3.proof₁",
+            "Imo2006P3.proof₂"
+          ],
+          "passed_check": false,
+          "seconds": 0.043,
+          "errors": [
+            "not a positivity goal"
+          ]
+        }
+      },
+      "source_sha256": "d52f28e688baa3b425ea7f4c543d2a2dfb3a47b158bce53970b476bde19edc9a"
+    },
+    {
+      "task": "mathd_algebra_342",
+      "goal": "∀ (a d: ℝ)\n  (h₀ : ∑ k ∈ (Finset.range 5), (a + k * d) = 70)\n  (h₁ : ∑ k ∈ (Finset.range 10), (a + k * d) = 210), a = 42/5",
+      "opens": [
+        "BigOperators",
+        "Real",
+        "Nat",
+        "Topology",
+        "Rat"
+      ],
+      "arms": {
+        "none": {
+          "hits": [],
+          "passed_check": false,
+          "seconds": 0.036,
+          "errors": [
+            "not a positivity goal"
+          ]
+        },
+        "type": {
+          "hits": [],
+          "passed_check": false,
+          "seconds": 0.134,
+          "errors": [
+            "not a positivity goal"
+          ]
+        },
+        "lexical": {
+          "hits": [
+            "Imo2017P3.core_ineq",
+            "Imo2003P5.imo2003_p5_equality",
+            "Usa1989P5.usa1989_p5"
+          ],
+          "passed_check": false,
+          "seconds": 0.047,
+          "errors": [
+            "not a positivity goal"
+          ]
+        },
+        "auto": {
+          "hits": [
+            "Imo2017P3.core_ineq",
+            "Imo2003P5.imo2003_p5_equality",
+            "Usa1989P5.usa1989_p5"
+          ],
+          "passed_check": false,
+          "seconds": 0.156,
+          "errors": [
+            "not a positivity goal"
+          ]
+        }
+      },
+      "source_sha256": "cfe9c19d048bbc6ee92a0634ebaec46a6185aab7e09367c13e4239060bc0b920"
+    }
+  ]
+}
