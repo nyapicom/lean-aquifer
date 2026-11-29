@@ -1,0 +1,89 @@
+[
+  {
+    "task": "numbertheory_3pow2pownm1mod2pownp3eq2pownp2",
+    "outcome": "no_suggestion",
+    "call_index": 0,
+    "file": "import Mathlib\n\nopen BigOperators Real Nat Topology Rat\ntheorem task : ∀ (n : ℕ)\n  (h₀ : 0 < n), (3^(2^n) - 1) % (2^(n + 3)) = 2^(n + 2) := by\n  intro n h₀\n  have key : ∀ n : ℕ, 1 ≤ n → ∃ k, 3^(2^n) = 1 + 2^(n+2)*(2*k+1) := by\n    intro n hn\n    induction n, hn using Nat.le_induction with\n    | base => exact ⟨0, by norm_num⟩\n    | succ n hn ih =>\n      obtain ⟨k, hk⟩ := ih\n      refine ⟨k + 2^n*(2*k+1)^2, ?_⟩\n      rw [pow_succ, pow_mul, hk]\n      ring\n  obtain ⟨k, hk⟩ := key n h₀\n  rw [hk]\n  have : 1 + 2^(n+2)*(2*k+1) - 1 = 2^(n+2) + 2^(n+3)*k := by\n    rw [pow_succ 2 (n+2)]; omega\n  rw [this, Nat.add_mul_mod_self_left]\n  apply Nat.mod_eq_of_lt\n  exact Nat.pow_lt_pow_right (by norm_num) (by omega)",
+    "sha256": "737aeddb4984f92b4e39094861c3b35aed64d49cba7cb0d12866f01983a6a7c1",
+    "sites": [
+      {
+        "at": "error",
+        "candidates": [],
+        "goal": "1 + 2 ^ (n + 2) * (2 * k + 1) - 1 = 2 ^ (n + 2) + 2 ^ (n + 2) * 2 * k",
+        "line": 19,
+        "outcome": "no_candidate"
+      }
+    ]
+  },
+  {
+    "task": "amc12b_2021_p18",
+    "outcome": "partial_only",
+    "call_index": 0,
+    "file": "import Mathlib\n\nopen BigOperators Real Nat Topology Rat\ntheorem task : ∀ (z : ℂ)\n  (h₀ : 12 * Complex.normSq z = 2 * Complex.normSq (z + 2) + Complex.normSq (z^2 + 1) + 31), z + 6 / z = -2 := by\n  intro z h₀\n  obtain ⟨a, b⟩ := z\n  simp [Complex.normSq_apply, pow_two] at h₀\n  have h1 : (a*a-b*b+2*a+6)^2 + (2*a*b+2*b)^2 = 0 := by nlinarith [h₀]\n  have ha : a*a-b*b+2*a+6 = 0 := by nlinarith [sq_nonneg (a*a-b*b+2*a+6), sq_nonneg (2*a*b+2*b)]\n  have hb : 2*a*b+2*b = 0 := by nlinarith [sq_nonneg (a*a-b*b+2*a+6), sq_nonneg (2*a*b+2*b)]\n  have hz : (⟨a, b⟩ : ℂ)^2 + 2*⟨a, b⟩ + 6 = 0 := by\n    apply Complex.ext <;> simp [pow_two] <;> nlinarith\n  have hne : (⟨a, b⟩ : ℂ) ≠ 0 := by\n    intro h\n    rw [h] at hz\n    norm_num at hz\n  field_simp\n  linear_combination hz",
+    "sha256": "a3ad7d27e61443c77df10f359f1c7dd2e3c34e444014504086326f74e7d5e541",
+    "sites": [
+      {
+        "at": "error",
+        "candidates": [
+          {
+            "axioms": [
+              "propext",
+              "Classical.choice",
+              "Quot.sound"
+            ],
+            "corpus": "compfiles",
+            "hint": "apply Imo2001P1.aux₀",
+            "id": "v0:stmt:rcd2hpq7ylnk73fkt37mm6ip6vflihlb2gdqdnt6pmsijvk4wqza",
+            "import": "Compfiles.Imo2001P1",
+            "module": "Compfiles.Imo2001P1",
+            "name": "Imo2001P1.aux₀",
+            "new_goals": 3,
+            "proof_checked": false,
+            "remaining_conditions": [
+              "ℝ",
+              "∃ k, (a * a - b * b + 2 * a + 6) ^ 2 + (2 * a * b + 2 * b) ^ 2 = ?y * ↑k",
+              "|(a * a - b * b + 2 * a + 6) ^ 2 + (2 * a * b + 2 * b) ^ 2| < ?y"
+            ],
+            "role": "auxiliary",
+            "sources": [
+              "imo:2001:1"
+            ],
+            "status": "proved",
+            "trust": "L1",
+            "type": "∀ {x y : ℝ}, (∃ k, x = y * ↑k) → |x| < y → x = 0"
+          },
+          {
+            "axioms": [
+              "propext",
+              "Classical.choice",
+              "Quot.sound"
+            ],
+            "corpus": "compfiles",
+            "hint": "apply Imo2023P2.aux₇",
+            "id": "v0:stmt:rcd2hpq7ylnk73fkt37mm6ip6vflihlb2gdqdnt6pmsijvk4wqza",
+            "import": "Compfiles.Imo2023P2",
+            "module": "Compfiles.Imo2023P2",
+            "name": "Imo2023P2.aux₇",
+            "new_goals": 3,
+            "proof_checked": false,
+            "remaining_conditions": [
+              "ℝ",
+              "∃ k, (a * a - b * b + 2 * a + 6) ^ 2 + (2 * a * b + 2 * b) ^ 2 = ?y * ↑k",
+              "|(a * a - b * b + 2 * a + 6) ^ 2 + (2 * a * b + 2 * b) ^ 2| < ?y"
+            ],
+            "role": "auxiliary",
+            "sources": [
+              "imo:2023:2"
+            ],
+            "status": "proved",
+            "trust": "L1",
+            "type": "∀ {x y : ℝ}, (∃ k, x = y * ↑k) → |x| < y → x = 0"
+          }
+        ],
+        "goal": "(a * a - b * b + 2 * a + 6) ^ 2 + (2 * a * b + 2 * b) ^ 2 = 0",
+        "line": 9,
+        "outcome": "matched"
+      }
+    ]
+  }
+]
