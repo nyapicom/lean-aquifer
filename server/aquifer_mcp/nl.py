@@ -17,8 +17,8 @@ import sqlite3
 
 from .lexical import terms
 
-# bm25 weights for: words, doc, dep_docs, module_doc, type
-WEIGHTS = (3.0, 4.0, 1.5, 1.0, 0.5)
+# bm25 weights for: words, summary, doc, dep_docs, module_doc, type
+WEIGHTS = (3.0, 5.0, 4.0, 1.5, 1.0, 0.5)
 RRF_K = 20
 SYM_WEIGHT = 1.0
 STOP = set("a an and are as at be by for from has have in into is it its of on or that the then "
@@ -41,7 +41,7 @@ def fts_query(text: str) -> str:
 
 
 def snippet(doc: dict, n: int = 300) -> str:
-    for k in ("doc", "module_doc"):
+    for k in ("summary", "doc", "module_doc"):
         t = " ".join((doc.get(k) or "").split())
         if t:
             return t if len(t) <= n else t[:n] + " …"
@@ -64,8 +64,10 @@ def hide_denied(docs: list[dict], denied: set[str]) -> list[dict]:
 
 
 class NLIndex:
-    def __init__(self, denied_sources: set[str] | None = None):
+    def __init__(self, denied_sources: set[str] | None = None, summaries: dict[str, str] | None = None):
         self.denied = set(denied_sources or [])
+        # AI-written summaries by statement name (retrieval aids, not verified; ADR 0014)
+        self.summaries = dict(summaries or {})
         self.db = None
         self.lock = asyncio.Lock()
 
@@ -83,16 +85,17 @@ class NLIndex:
 
     def load(self, docs: list[dict]) -> None:
         db = sqlite3.connect(":memory:")
-        db.execute("CREATE VIRTUAL TABLE nl USING fts5(name UNINDEXED, raw UNINDEXED, words, doc, "
+        db.execute("CREATE VIRTUAL TABLE nl USING fts5(name UNINDEXED, raw UNINDEXED, words, summary, doc, "
                    "dep_docs, module_doc, type, tokenize='porter unicode61 remove_diacritics 2')")
         # identifiers, numbers and symbols of the name and type (formulas in a query)
         db.execute("CREATE VIRTUAL TABLE sym USING fts5(name UNINDEXED, tokens)")
         for d in docs:
-            db.execute("INSERT INTO nl VALUES (?,?,?,?,?,?,?)",
+            summary = self.summaries.get(d["name"], "")
+            db.execute("INSERT INTO nl VALUES (?,?,?,?,?,?,?,?)",
                        (d["name"], json.dumps({k: d.get(k) for k in (
                            "name", "id", "corpus", "module", "role", "status", "trust", "axioms",
-                           "sources", "type", "doc", "module_doc")}),
-                        d.get("words", name_words(d["name"])), d.get("doc") or "",
+                           "sources", "type", "doc", "module_doc")} | {"summary": summary}),
+                        d.get("words", name_words(d["name"])), summary, d.get("doc") or "",
                         "\n".join(d.get("dep_docs") or []), d.get("module_doc") or "", d.get("type") or ""))
             db.execute("INSERT INTO sym VALUES (?,?)", (d["name"], terms(d.get("sym_name", d["name"]) + " " + (d.get("type") or ""))))
         db.commit()
@@ -132,7 +135,30 @@ class NLIndex:
             out.append({"name": d["name"], "id": d.get("id"), "type": d.get("type"), "status": d.get("status"),
                         "trust": d.get("trust"), "corpus": d.get("corpus"), "role": d.get("role"),
                         "import": d.get("module"), "sources": d.get("sources"), "about": snippet(d),
+                        "about_is_ai_summary": bool(d.get("summary")),
                         "match": "natural_language"})
             if len(out) >= limit:
                 break
         return out
+
+
+def load_summaries(paths: list[str]) -> dict[str, str]:
+    """`summarize.py` output files (one JSON object per line: name, summary, model, date)."""
+    out = {}
+    for p in paths:
+        with open(p) as f:
+            for line in f:
+                r = json.loads(line)
+                out[r["name"]] = r["summary"]
+    return out
+
+
+def goal_query(goal: dict) -> str:
+    """A natural-language query from an open goal of `check` (ADR 0014): the goal's text, the
+    words of the solver's own definitions it mentions, and their docstrings. The solver does not
+    have to write a query: what it already wrote is the query."""
+    parts = [goal.get("goal", "")]
+    for c in goal.get("local_constants", []):
+        parts.append(name_words(c.get("name", "")))
+        parts.append(c.get("doc", ""))
+    return " ".join(p for p in parts if p)

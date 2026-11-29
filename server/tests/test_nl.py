@@ -97,3 +97,28 @@ class DeniedSourceTests(unittest.IsolatedAsyncioTestCase):
         idx.denied = {"usamo:2022:1"}
         self.assertEqual(await idx.search(lean, "Usa2022P1", 3, set()), [])
         self.assertTrue(await idx.search(lean, "colorCount", 3, set()))
+
+
+class CheckByMeaningTests(unittest.IsolatedAsyncioTestCase):
+    async def test_failed_check_gets_results_related_to_own_definitions(self):
+        check_result = {"ok": True, "passed": False, "messages": [], "decls": [], "open_goals": [
+            {"line": 9, "at": "sorry", "goal": "(MM n * MM m) ≤ MM (n + m)",
+             "local_constants": [{"name": "MM", "doc": "Homogeneous polynomials of degree n in two variables"}]}]}
+
+        async def request(req):
+            return dict(check_result) if req["op"] == "check" else page(DOCS)
+
+        lean = SimpleNamespace(request=AsyncMock(side_effect=request))
+        with patch.object(main, "lean", lean, create=True), patch.object(main, "nl_index", NLIndex()), \
+                patch.dict(os.environ, {"AQUIFER_NL_SEARCH": "on", "AQUIFER_CHECK_SUGGESTIONS": "on"}):
+            r = await main.check("file")
+        self.assertNotIn("open_goals", r)
+        self.assertEqual(r["related_by_meaning"][0]["line"], 9)
+        self.assertEqual(r["related_by_meaning"][0]["results"][0]["name"], "Imo2017P6.HForm.eval_mul")
+
+    async def test_summaries_are_searchable(self):
+        lean = SimpleNamespace(request=AsyncMock(return_value=page(DOCS)))
+        idx = NLIndex(summaries={"Usa1986P3.ge_337": "A lower bound for n when (n+1)(2n+1)/6 is a perfect square."})
+        r = await idx.search(lean, "lower bound perfect square", 1)
+        self.assertEqual(r[0]["name"], "Usa1986P3.ge_337")
+        self.assertTrue(r[0]["about_is_ai_summary"])

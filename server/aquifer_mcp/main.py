@@ -18,7 +18,7 @@ from mcp.server.fastmcp import FastMCP
 
 from .attempts import Attempts
 from .lexical import LexicalIndex
-from .nl import NLIndex
+from .nl import NLIndex, goal_query, load_summaries
 from .lean import LeanServer
 from .verify import verify_file
 
@@ -181,10 +181,33 @@ async def check(file: str, suggest: bool = True) -> dict:
     computation has not been authenticated, "rejected": `sorry` or other axioms).
     Failed checks can include stored results for open goals. `proof_checked` means the proof
     term was kernel checked in that local context; use its `hint` at the indicated line.
+    `related_by_meaning` lists proved results related in meaning to an open goal and to your own
+    definitions (natural-language search); they are not applied: read the type before using one.
     Set `suggest=False` to skip retrieval. This is a resident-environment check: final files
     should also be compiled with their declared imports."""
     enabled = suggest and os.environ.get("AQUIFER_CHECK_SUGGESTIONS", "on") != "off"
-    return await lean.request({"op": "check", "file": file, "suggest": enabled})
+    by_meaning = enabled and os.environ.get("AQUIFER_NL_SEARCH") != "off" and \
+        os.environ.get("AQUIFER_CHECK_NL_SUGGESTIONS", "on") != "off"
+    r = await lean.request({"op": "check", "file": file, "suggest": enabled, "goal_text": by_meaning})
+    goals = r.pop("open_goals", None) if isinstance(r, dict) else None
+    if by_meaning and goals and not r.get("passed"):
+        # Natural-language suggestions (ADR 0014): stored results related in meaning to an open
+        # goal, found from the goal and the file's own definitions. Not applied to the goal.
+        shown = {c["name"] for s in r.get("suggestions", []) for c in s.get("candidates", [])}
+        related = []
+        try:
+            for g in goals[:3]:
+                found = [x for x in await nl_index.search(lean, goal_query(g), 3, proved_only=True)
+                         if x["name"] not in shown]
+                shown |= {x["name"] for x in found}
+                if found:
+                    related.append({"line": g["line"], "at": g["at"], "results": [
+                        {k: x.get(k) for k in ("name", "type", "about", "import", "trust")} for x in found]})
+        except (ValueError, sqlite3.Error) as exc:
+            r["related_error"] = str(exc)
+        if related:
+            r["related_by_meaning"] = related
+    return r
 
 
 @mcp.tool()
@@ -252,6 +275,8 @@ def main() -> None:
                    help="file of names hidden from the index (benchmarks, ADR 0011)")
     p.add_argument("--deny-source", action="append", default=[],
                    help="source ID whose lookup returns nothing (benchmarks, ADR 0011)")
+    p.add_argument("--nl-summaries", action="append", default=[],
+                   help="AI-written statement summaries for the natural-language search (ADR 0014)")
     p.add_argument("--attempts", required=True)
     a = p.parse_args()
     args = ["--modules", a.modules]
@@ -263,6 +288,7 @@ def main() -> None:
     for f in a.exclude:
         args += ["--exclude", os.path.abspath(f)]
     nl_index.denied = set(a.deny_source)
+    nl_index.summaries = load_summaries(a.nl_summaries)
     lexical.denied = set(a.deny_source)
     for sid in a.deny_source:
         args += ["--deny-source", sid]

@@ -1,0 +1,3739 @@
+{
+ "summaries": 0,
+ "runs": [
+  {
+   "run": "t1/Imo1983P5_imo1983_p5.aquifer.0.json",
+   "task": "Imo1983P5_imo1983_p5",
+   "failed_checks": 1,
+   "checks": [
+    {
+     "goals": 2,
+     "found": [
+      {
+       "line": 67,
+       "local_constants": [
+        "gg"
+       ],
+       "results": [
+        [
+         "Green92.trace_example",
+         false
+        ],
+        [
+         "Rule30.centerColumn_prefix",
+         false
+        ],
+        [
+         "Usa2013P3.sum_weights",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 63,
+       "local_constants": [
+        "gg"
+       ],
+       "results": [
+        [
+         "Imo1990P4.Nat.toPNat_mul_toPNat",
+         false
+        ],
+        [
+         "Imo1990P4.Nat.toPNat_coe",
+         false
+        ],
+        [
+         "Imo1990P4.Nat.Primes.val_toPNat",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": false
+  },
+  {
+   "run": "t1/Imo1983P5_imo1983_p5.base.0.json",
+   "task": "Imo1983P5_imo1983_p5",
+   "failed_checks": 0,
+   "checks": [],
+   "hit": false
+  },
+  {
+   "run": "t1/Imo1985P6_imo1985_p6.aquifer.0.json",
+   "task": "Imo1985P6_imo1985_p6",
+   "failed_checks": 2,
+   "checks": [
+    {
+     "goals": 6,
+     "found": [
+      {
+       "line": 82,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2018P2.g_linear_mid_exp",
+         false
+        ],
+        [
+         "Usa2011P1.AMGM",
+         false
+        ],
+        [
+         "Usa1985P2.eq_of_region1",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 85,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2013P3.xor_eq_false_iff",
+         false
+        ],
+        [
+         "OeisA6697.count_false_morphism",
+         false
+        ],
+        [
+         "OeisA6697.count_false_finiteWord",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 86,
+       "local_constants": [],
+       "results": [
+        [
+         "Imo1985P6.imo_1985_p6_nnreal",
+         true
+        ],
+        [
+         "Imo2014P1.lemma0",
+         false
+        ],
+        [
+         "Imo1994P3.imo1994_p3b",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 6,
+     "found": [
+      {
+       "line": 117,
+       "local_constants": [],
+       "results": [
+        [
+         "Imo1985P6.imo_1985_p6_nnreal",
+         true
+        ],
+        [
+         "Imo2014P1.lemma0",
+         false
+        ],
+        [
+         "Imo1994P3.imo1994_p3b",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 122,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2013P3.xor_eq_false_iff",
+         false
+        ],
+        [
+         "OeisA6697.count_false_morphism",
+         false
+        ],
+        [
+         "OeisA6697.count_false_finiteWord",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 123,
+       "local_constants": [],
+       "results": [
+        [
+         "Imo2026P5.absurd_lt",
+         false
+        ],
+        [
+         "Imo1994P5.imo1994_p5",
+         false
+        ],
+        [
+         "Imo1985P6.aux_unique_nhds",
+         true
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": true
+  },
+  {
+   "run": "t1/Imo1985P6_imo1985_p6.base.0.json",
+   "task": "Imo1985P6_imo1985_p6",
+   "failed_checks": 2,
+   "checks": [
+    {
+     "goals": 6,
+     "found": [
+      {
+       "line": 46,
+       "local_constants": [],
+       "results": [
+        [
+         "Imo1985P6.imo_1985_p6_nnreal",
+         true
+        ],
+        [
+         "Imo2014P1.lemma0",
+         false
+        ],
+        [
+         "Imo1994P3.imo1994_p3b",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 54,
+       "local_constants": [],
+       "results": [
+        [
+         "Imo2020P6.exists_between_and_separated",
+         false
+        ],
+        [
+         "Erdos1038.erdos_1038.variants.sup_lowerBound",
+         false
+        ],
+        [
+         "Imo1994P5.imo1994_p5",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 68,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2013P3.xor_eq_false_iff",
+         false
+        ],
+        [
+         "OeisA6697.count_false_morphism",
+         false
+        ],
+        [
+         "OeisA6697.count_false_finiteWord",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 1,
+     "found": [
+      {
+       "line": 68,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2013P3.xor_eq_false_iff",
+         false
+        ],
+        [
+         "OeisA6697.count_false_morphism",
+         false
+        ],
+        [
+         "OeisA6697.count_false_finiteWord",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": true
+  },
+  {
+   "run": "t1/Imo2009P6_imo2009_p6.aquifer.0.json",
+   "task": "Imo2009P6_imo2009_p6",
+   "failed_checks": 3,
+   "checks": [
+    {
+     "goals": 6,
+     "found": [
+      {
+       "line": 9,
+       "local_constants": [
+        "GoodSeq"
+       ],
+       "results": [
+        [
+         "Erdos1209.seq_zero_spec",
+         false
+        ],
+        [
+         "Usa1972P3.is_good_seq_iff_hasEven_hasFive",
+         false
+        ],
+        [
+         "Usa2018P6.list_prod_perms_apply_of_forall_fix",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 16,
+       "local_constants": [
+        "GoodSeq"
+       ],
+       "results": [
+        [
+         "Usa2018P6.list_prod_perms_apply_of_forall_fix",
+         false
+        ],
+        [
+         "Usa2017P2.list_map_sum_eq_sum_range",
+         false
+        ],
+        [
+         "Usa2018P6.list_prod_swap_apply_of_not_mem",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 64,
+       "local_constants": [
+        "GoodSeq"
+       ],
+       "results": [
+        [
+         "Imo1988P2.count_good",
+         false
+        ],
+        [
+         "Usa1972P3.card_good_balance",
+         false
+        ],
+        [
+         "Usa1972P3.is_good_seq_iff_hasEven_hasFive",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 2,
+     "found": [
+      {
+       "line": 9,
+       "local_constants": [
+        "GoodSeq"
+       ],
+       "results": [
+        [
+         "Erdos1209.seq_zero_spec",
+         false
+        ],
+        [
+         "Usa1972P3.is_good_seq_iff_hasEven_hasFive",
+         false
+        ],
+        [
+         "Usa2018P6.list_prod_perms_apply_of_forall_fix",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 16,
+       "local_constants": [
+        "GoodSeq"
+       ],
+       "results": [
+        [
+         "Usa2018P6.list_prod_perms_apply_of_forall_fix",
+         false
+        ],
+        [
+         "Usa2017P2.list_map_sum_eq_sum_range",
+         false
+        ],
+        [
+         "Usa2018P6.list_prod_swap_apply_of_not_mem",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 2,
+     "found": [
+      {
+       "line": 12,
+       "local_constants": [
+        "GoodSeq"
+       ],
+       "results": [
+        [
+         "Imo2020P3.list_sum_eq_toFinset_sum",
+         false
+        ],
+        [
+         "Usa2024P2.Good.card",
+         false
+        ],
+        [
+         "Usa2010P6.upper_filter_length_eq_card",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 79,
+       "local_constants": [
+        "GoodSeq"
+       ],
+       "results": [
+        [
+         "Usa2012P3.exists_good_seq_of_nine_le",
+         false
+        ],
+        [
+         "Usa2017P2.list_sum_take_eq_sum_range",
+         false
+        ],
+        [
+         "Usa1972P3.is_good_seq_iff_hasEven_hasFive",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": false
+  },
+  {
+   "run": "t1/Imo2009P6_imo2009_p6.base.0.json",
+   "task": "Imo2009P6_imo2009_p6",
+   "failed_checks": 5,
+   "checks": [
+    {
+     "goals": 0,
+     "found": []
+    },
+    {
+     "goals": 0,
+     "found": []
+    },
+    {
+     "goals": 1,
+     "found": [
+      {
+       "line": 8,
+       "local_constants": [
+        "G"
+       ],
+       "results": [
+        [
+         "Usa2025P6.CirclePartition.mem_image_skipMap",
+         false
+        ],
+        [
+         "Imo2014P6.exists_maximal_valid",
+         false
+        ],
+        [
+         "Imo1986P6.AltPath.snoc",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": false
+  },
+  {
+   "run": "t1/Imo2017P6_imo2017_p6.aquifer.0.json",
+   "task": "Imo2017P6_imo2017_p6",
+   "failed_checks": 0,
+   "checks": [],
+   "hit": false
+  },
+  {
+   "run": "t1/Imo2017P6_imo2017_p6.base.0.json",
+   "task": "Imo2017P6_imo2017_p6",
+   "failed_checks": 0,
+   "checks": [],
+   "hit": false
+  },
+  {
+   "run": "t1/Imo2021P2_imo2021_p2.aquifer.0.json",
+   "task": "Imo2021P2_imo2021_p2",
+   "failed_checks": 6,
+   "checks": [
+    {
+     "goals": 0,
+     "found": []
+    },
+    {
+     "goals": 2,
+     "found": [
+      {
+       "line": 9,
+       "local_constants": [],
+       "results": [
+        [
+         "VoronovskajaTypeFormula.integrableOn_one_sub_cdf_gaussianReal_pow",
+         false
+        ],
+        [
+         "NLSCritical.LocalSchwartzSolution.L10_loc",
+         false
+        ],
+        [
+         "VoronovskajaTypeFormula.integrableOn_one_sub_cdf_gaussianReal_rpow",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 24,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa1985P2.quartic_eq",
+         false
+        ],
+        [
+         "Usa1985P2.region2_key",
+         false
+        ],
+        [
+         "Imo2006P3.mid_ineq",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 4,
+     "found": [
+      {
+       "line": 5,
+       "local_constants": [],
+       "results": [
+        [
+         "VoronovskajaTypeFormula.integrableOn_one_sub_cdf_gaussianReal_pow",
+         false
+        ],
+        [
+         "VoronovskajaTypeFormula.integrableOn_one_sub_cdf_gaussianReal_rpow",
+         false
+        ],
+        [
+         "NLSCritical.LocalSchwartzSolution.L10_loc",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 38,
+       "local_constants": [],
+       "results": [
+        [
+         "VoronovskajaTypeFormula.bezierBias_eq_sub",
+         false
+        ],
+        [
+         "Imo1988P4.root_Ioi",
+         false
+        ],
+        [
+         "Romania1998P12.exp_strict_anti'",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 24,
+       "local_constants": [],
+       "results": [
+        [
+         "VoronovskajaTypeFormula.integrableOn_one_sub_cdf_gaussianReal_pow",
+         false
+        ],
+        [
+         "VoronovskajaTypeFormula.integrableOn_one_sub_cdf_gaussianReal_rpow",
+         false
+        ],
+        [
+         "NLSCritical.LocalSchwartzSolution.L10_loc",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": false
+  },
+  {
+   "run": "t1/Imo2021P2_imo2021_p2.base.0.json",
+   "task": "Imo2021P2_imo2021_p2",
+   "failed_checks": 4,
+   "checks": [
+    {
+     "goals": 6,
+     "found": [
+      {
+       "line": 9,
+       "local_constants": [],
+       "results": [
+        [
+         "Romania1998P12.exp_strict_anti'",
+         false
+        ],
+        [
+         "Romania1998P12.exp_strict_mono'",
+         false
+        ],
+        [
+         "Romania1998P12.exp_characterization",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 14,
+       "local_constants": [],
+       "results": [
+        [
+         "Romania1998P12.exp_strict_anti'",
+         false
+        ],
+        [
+         "Romania1998P12.exp_strict_mono'",
+         false
+        ],
+        [
+         "Romania1998P12.exp_characterization",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 61,
+       "local_constants": [
+        "ff"
+       ],
+       "results": [
+        [
+         "VoronovskajaTypeFormula.integrableOn_one_sub_cdf_gaussianReal_pow",
+         false
+        ],
+        [
+         "VoronovskajaTypeFormula.integrableOn_one_sub_cdf_gaussianReal_rpow",
+         false
+        ],
+        [
+         "NLSCritical.LocalSchwartzSolution.L10_loc",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 0,
+     "found": []
+    },
+    {
+     "goals": 1,
+     "found": [
+      {
+       "line": 86,
+       "local_constants": [
+        "ff",
+        "GG"
+       ],
+       "results": [
+        [
+         "VoronovskajaTypeFormula.bezierBias_eq_sub",
+         false
+        ],
+        [
+         "Usa2013P3.bv_ff",
+         false
+        ],
+        [
+         "Imo1988P4.root_Ioi",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": false
+  },
+  {
+   "run": "t1/Usa1980P3_usa1980_p3.aquifer.0.json",
+   "task": "Usa1980P3_usa1980_p3",
+   "failed_checks": 0,
+   "checks": [],
+   "hit": false
+  },
+  {
+   "run": "t1/Usa1980P3_usa1980_p3.base.0.json",
+   "task": "Usa1980P3_usa1980_p3",
+   "failed_checks": 1,
+   "checks": [
+    {
+     "goals": 1,
+     "found": [
+      {
+       "line": 25,
+       "local_constants": [],
+       "results": [
+        [
+         "OpenQuantumProblem13.Qubit.re_mul_conj",
+         false
+        ],
+        [
+         "Imo1974P3.im_sum",
+         false
+        ],
+        [
+         "Imo1974P3.im_pow",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": false
+  },
+  {
+   "run": "t1/Usa1983P5_usa1983_p5.aquifer.0.json",
+   "task": "Usa1983P5_usa1983_p5",
+   "failed_checks": 1,
+   "checks": [
+    {
+     "goals": 5,
+     "found": [
+      {
+       "line": 60,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa1990P4.finite_and_ncard_IVSet",
+         false
+        ],
+        [
+         "Usa1990P4.ncard_biUnion",
+         false
+        ],
+        [
+         "Erdos1069.richLines_finite",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 15,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2013P3.xor_eq_false_iff",
+         false
+        ],
+        [
+         "OeisA6697.count_false_morphism",
+         false
+        ],
+        [
+         "OeisA6697.count_false_finiteWord",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 40,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2023P5.trygub_top",
+         false
+        ],
+        [
+         "Usa1973P5.usa1973_p5",
+         false
+        ],
+        [
+         "Usa1983P5.one_div_den_le_abs_rat",
+         true
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": true
+  },
+  {
+   "run": "t1/Usa1983P5_usa1983_p5.base.0.json",
+   "task": "Usa1983P5_usa1983_p5",
+   "failed_checks": 2,
+   "checks": [
+    {
+     "goals": 4,
+     "found": [
+      {
+       "line": 9,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa1983P5.one_div_den_le_abs_rat",
+         true
+        ],
+        [
+         "Usa1983P5.one_div_den_le_dist_of_dvd_den",
+         true
+        ],
+        [
+         "Usa1983P5.den_mem_denoms",
+         true
+        ]
+       ]
+      },
+      {
+       "line": 58,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2024P6.exists_perm_eq",
+         false
+        ],
+        [
+         "Imo1979P2.inter_of_three",
+         false
+        ],
+        [
+         "Imo2014P6.Line.eq_of_two_mem",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 64,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2013P3.xor_eq_false_iff",
+         false
+        ],
+        [
+         "OeisA6697.count_false_morphism",
+         false
+        ],
+        [
+         "OeisA6697.count_false_finiteWord",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 1,
+     "found": [
+      {
+       "line": 58,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2013P3.xor_eq_false_iff",
+         false
+        ],
+        [
+         "OeisA6697.count_false_morphism",
+         false
+        ],
+        [
+         "OeisA6697.count_false_finiteWord",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": true
+  },
+  {
+   "run": "t1/Usa1997P3_usa1997_p3.aquifer.0.json",
+   "task": "Usa1997P3_usa1997_p3",
+   "failed_checks": 1,
+   "checks": [
+    {
+     "goals": 4,
+     "found": [
+      {
+       "line": 30,
+       "local_constants": [
+        "reach"
+       ],
+       "results": [
+        [
+         "Usa1997P3.coeff_polyOfDigits",
+         true
+        ],
+        [
+         "Usa2019P3.coeff_stable",
+         false
+        ],
+        [
+         "Usa1995P4.clearCoeff_spec",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 44,
+       "local_constants": [
+        "reach"
+       ],
+       "results": [
+        [
+         "Usa2021P3.Reach.trans",
+         false
+        ],
+        [
+         "Imo2024P5.Path.firstMonster_isSome",
+         false
+        ],
+        [
+         "Usa2021P3.Reach.brecOn",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 70,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa1997P3.eval_polyOfDigits_cons",
+         true
+        ],
+        [
+         "Usa2002P3.exists_root_of_eval_mul_neg",
+         false
+        ],
+        [
+         "Imo1974P6.setOf_eval_eq_one",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": true
+  },
+  {
+   "run": "t1/Usa1997P3_usa1997_p3.base.0.json",
+   "task": "Usa1997P3_usa1997_p3",
+   "failed_checks": 2,
+   "checks": [
+    {
+     "goals": 0,
+     "found": []
+    },
+    {
+     "goals": 1,
+     "found": [
+      {
+       "line": 14,
+       "local_constants": [
+        "stp"
+       ],
+       "results": [
+        [
+         "Usa1997P3.coeff_polyOfDigits",
+         true
+        ],
+        [
+         "Usa2019P3.coeff_stable",
+         false
+        ],
+        [
+         "Usa1988P5.coeff_comp_X_sq",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": true
+  },
+  {
+   "run": "t1/Usa2002P5_usa2002_p5.aquifer.0.json",
+   "task": "Usa2002P5_usa2002_p5",
+   "failed_checks": 1,
+   "checks": [
+    {
+     "goals": 3,
+     "found": [
+      {
+       "line": 36,
+       "local_constants": [
+        "RR"
+       ],
+       "results": [
+        [
+         "Imo1996P1.imo1996_p1_a",
+         false
+        ],
+        [
+         "Imo1996P1.imo1996_p1_b",
+         false
+        ],
+        [
+         "Imo1996P1.reach_three",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 80,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2002P5.exists_seq_of_linked",
+         true
+        ],
+        [
+         "Imo1995P4.aux₂",
+         false
+        ],
+        [
+         "Imo2026P4.find_cut",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 76,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2002P5.exists_seq_of_linked",
+         true
+        ],
+        [
+         "Imo1995P4.aux₂",
+         false
+        ],
+        [
+         "Imo1998P4.imo1998_p4",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": true
+  },
+  {
+   "run": "t1/Usa2002P5_usa2002_p5.base.0.json",
+   "task": "Usa2002P5_usa2002_p5",
+   "failed_checks": 2,
+   "checks": [
+    {
+     "goals": 4,
+     "found": [
+      {
+       "line": 34,
+       "local_constants": [
+        "TT"
+       ],
+       "results": [
+        [
+         "Usa2013P3.bv_tt",
+         false
+        ],
+        [
+         "Imo2016P5.v_neg_iff",
+         false
+        ],
+        [
+         "Imo2016P5.u_neg_iff",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 38,
+       "local_constants": [
+        "TT"
+       ],
+       "results": [
+        [
+         "Usa2013P3.bv_tt",
+         false
+        ],
+        [
+         "DegreeSequencesTriangleFree.lemma2_d",
+         false
+        ],
+        [
+         "imo2020_p2",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 43,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2002P5.exists_seq_of_linked",
+         true
+        ],
+        [
+         "Imo1995P4.aux₂",
+         false
+        ],
+        [
+         "Imo1998P4.imo1998_p4",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 1,
+     "found": [
+      {
+       "line": 106,
+       "local_constants": [
+        "TT"
+       ],
+       "results": [
+        [
+         "Usa2002P5.exists_seq_of_linked",
+         true
+        ],
+        [
+         "Usa2013P3.bv_tt",
+         false
+        ],
+        [
+         "Imo1995P4.aux₂",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": true
+  },
+  {
+   "run": "t1/Usa2003P6_usa2003_p6.aquifer.0.json",
+   "task": "Usa2003P6_usa2003_p6",
+   "failed_checks": 13,
+   "checks": [
+    {
+     "goals": 2,
+     "found": [
+      {
+       "line": 18,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2011P2.zmod5_cases",
+         false
+        ],
+        [
+         "Usa2002P6.mem_patRowTearing",
+         false
+        ],
+        [
+         "Selfridge.IsPseudoSelfridge.mod_5",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 38,
+       "local_constants": [
+        "stp"
+       ],
+       "results": [
+        [
+         "Imo2001P5.Setup.dist_sum",
+         false
+        ],
+        [
+         "Imo2001P5.Setup.BP_by_AB",
+         false
+        ],
+        [
+         "cospherical_or_collinear_of_mul_dist_eq_mul_dist_of_sbtw",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 1,
+     "found": [
+      {
+       "line": 11,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2011P2.zmod5_cases",
+         false
+        ],
+        [
+         "Selfridge.IsPseudoSelfridge.mod_5",
+         false
+        ],
+        [
+         "Usa1986P1.prime_lt_thirteen_ne_two",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 2,
+     "found": [
+      {
+       "line": 24,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2011P2.zmod5_cases",
+         false
+        ],
+        [
+         "Usa1979P3.sum_univ_zmod3",
+         false
+        ],
+        [
+         "Imo2017P6.two_not_dvd_quad_zmod",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 46,
+       "local_constants": [
+        "Good",
+        "stp",
+        "Iv"
+       ],
+       "results": [
+        [
+         "Usa1990P4.IV.cons_iff",
+         false
+        ],
+        [
+         "Imo2000P4.good_mono",
+         false
+        ],
+        [
+         "Usa1990P4.IV_descend",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": false
+  },
+  {
+   "run": "t1/Usa2003P6_usa2003_p6.base.0.json",
+   "task": "Usa2003P6_usa2003_p6",
+   "failed_checks": 0,
+   "checks": [],
+   "hit": false
+  },
+  {
+   "run": "t1/Usa2008P6_usa2008_p6.aquifer.0.json",
+   "task": "Usa2008P6_usa2008_p6",
+   "failed_checks": 5,
+   "checks": [
+    {
+     "goals": 2,
+     "found": [
+      {
+       "line": 11,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2008P6.even_card_filter_iff",
+         true
+        ],
+        [
+         "Usa2008P6.sum_neighbor_mul_comm",
+         true
+        ],
+        [
+         "Usa1995P5.sum_degree_neighborFinset_eq_card",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 4,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2008P6.even_card_filter_iff",
+         true
+        ],
+        [
+         "Usa2008P6.sum_neighbor_mul_comm",
+         true
+        ],
+        [
+         "Usa1995P5.sum_degree_neighborFinset_eq_card",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 3,
+     "found": [
+      {
+       "line": 18,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2008P3.chi_eq",
+         false
+        ],
+        [
+         "PebblingNumberConjecture.IsPebblingMove.refl",
+         false
+        ],
+        [
+         "Usa2013P3.card_range4",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 21,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2013P3.xor_eq_false_iff",
+         false
+        ],
+        [
+         "OeisA6697.count_false_morphism",
+         false
+        ],
+        [
+         "OeisA6697.count_false_finiteWord",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 9,
+       "local_constants": [],
+       "results": [
+        [
+         "NavierStokes.divergence_add",
+         false
+        ],
+        [
+         "Usamo2025P4.usa2025_p4",
+         false
+        ],
+        [
+         "Usamo2025P4.p4_reduction",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 6,
+     "found": [
+      {
+       "line": 16,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2008P6.even_card_filter_iff",
+         true
+        ],
+        [
+         "Usa1995P5.sum_degree_neighborFinset_eq_card",
+         false
+        ],
+        [
+         "Usa1995P5.card_far_add_sum_degree",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 35,
+       "local_constants": [],
+       "results": [
+        [
+         "Imo1971P6.totalSum_transpose_eq",
+         false
+        ],
+        [
+         "Imo2004P3.rect_transpose",
+         false
+        ],
+        [
+         "Imo2004P3.tileable_transpose",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 42,
+       "local_constants": [],
+       "results": [
+        [
+         "OpenQuantumProblem35.maximallyMixed_apply",
+         false
+        ],
+        [
+         "NavierStokes.divergence_add",
+         false
+        ],
+        [
+         "InscribedSquare.IsRectangle.diagonal_lengths_eq",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": true
+  },
+  {
+   "run": "t1/Usa2008P6_usa2008_p6.base.0.json",
+   "task": "Usa2008P6_usa2008_p6",
+   "failed_checks": 2,
+   "checks": [
+    {
+     "goals": 2,
+     "found": [
+      {
+       "line": 9,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2008P6.lap_apply",
+         true
+        ],
+        [
+         "Usa2008P6.even_card_filter_iff",
+         true
+        ],
+        [
+         "Usa2008P6.sum_neighbor_mul_comm",
+         true
+        ]
+       ]
+      },
+      {
+       "line": 36,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2013P3.xor_eq_false_iff",
+         false
+        ],
+        [
+         "OeisA6697.count_false_morphism",
+         false
+        ],
+        [
+         "OeisA6697.count_false_finiteWord",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 2,
+     "found": [
+      {
+       "line": 59,
+       "local_constants": [],
+       "results": [
+        [
+         "PebblingNumberConjecture.IsPebblingMove.refl",
+         false
+        ],
+        [
+         "Usa2008P3.chi_eq",
+         false
+        ],
+        [
+         "Usa1985P1.usa1985_p1",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 71,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2008P6.sum_neighbor_mul_comm",
+         true
+        ],
+        [
+         "Usa1995P5.card_far_add_sum_degree",
+         false
+        ],
+        [
+         "Usa2008P6.even_card_filter_iff",
+         true
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": true
+  },
+  {
+   "run": "t1/Usa2009P6_usa2009_p6.aquifer.0.json",
+   "task": "Usa2009P6_usa2009_p6",
+   "failed_checks": 3,
+   "checks": [
+    {
+     "goals": 2,
+     "found": [
+      {
+       "line": 16,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2006P3.factor_dvd_of_root",
+         false
+        ],
+        [
+         "Usa2006P3.Fs_cast",
+         false
+        ],
+        [
+         "Usa1977P1.eval_map_geomSum",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 83,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2004P2.even_split",
+         false
+        ],
+        [
+         "Usa2009P6.normalized",
+         true
+        ],
+        [
+         "Imo1996P6.sum_bivalued",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 2,
+     "found": [
+      {
+       "line": 15,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2006P3.eval_factor",
+         false
+        ],
+        [
+         "Usa2006P3.eval_prod_factors",
+         false
+        ],
+        [
+         "Usa1988P5.good_transport",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 16,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2006P3.factor_dvd_of_root",
+         false
+        ],
+        [
+         "Usa2006P3.Fs_cast",
+         false
+        ],
+        [
+         "Usa1977P1.eval_map_geomSum",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 1,
+     "found": [
+      {
+       "line": 4,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2006P3.eval_factor",
+         false
+        ],
+        [
+         "Imo2023P3.eval_upper",
+         false
+        ],
+        [
+         "Usa1975P3.eval_prod_X_sub_C_neg_one",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": true
+  },
+  {
+   "run": "t1/Usa2009P6_usa2009_p6.base.0.json",
+   "task": "Usa2009P6_usa2009_p6",
+   "failed_checks": 1,
+   "checks": [
+    {
+     "goals": 1,
+     "found": [
+      {
+       "line": 21,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2009P6.normalized",
+         true
+        ],
+        [
+         "Imo2000P4.bucket_of_ne",
+         false
+        ],
+        [
+         "Usa2024P4.sum_rowRed",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": true
+  },
+  {
+   "run": "t1/Usa2020P6_usa2020_p6.aquifer.0.json",
+   "task": "Usa2020P6_usa2020_p6",
+   "failed_checks": 1,
+   "checks": [
+    {
+     "goals": 2,
+     "found": [
+      {
+       "line": 41,
+       "local_constants": [],
+       "results": [
+        [
+         "Imo1996P6.sum_bivalued",
+         false
+        ],
+        [
+         "Imo2022P3.dvd_sub_of_good_of_good",
+         false
+        ],
+        [
+         "Imo2000P5.exists_new_prime_factor",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 128,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2010P3.ineq_ee",
+         false
+        ],
+        [
+         "Usa2010P3.ineq_oe",
+         false
+        ],
+        [
+         "Usa2010P3.ineq_eo",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": false
+  },
+  {
+   "run": "t1/Usa2020P6_usa2020_p6.base.0.json",
+   "task": "Usa2020P6_usa2020_p6",
+   "failed_checks": 2,
+   "checks": [
+    {
+     "goals": 6,
+     "found": [
+      {
+       "line": 41,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2020P6.abel_nonneg",
+         true
+        ],
+        [
+         "Usa2016P2.sum_range_mod_add_ge",
+         false
+        ],
+        [
+         "Imo1999P3.sum_range_sub_eq_triangular",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 62,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2016P2.sum_range_period",
+         false
+        ],
+        [
+         "Usa2020P6.abel_nonneg",
+         true
+        ],
+        [
+         "Imo2003P5.sum_sq_diff",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 131,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2001P3.usa2001_p3_lemma",
+         false
+        ],
+        [
+         "Usa2001P3.usa2001_p3",
+         false
+        ],
+        [
+         "Imo2006P3.proof₁",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 4,
+     "found": [
+      {
+       "line": 42,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2020P6.abel_nonneg",
+         true
+        ],
+        [
+         "Usa2016P2.sum_range_mod_add_ge",
+         false
+        ],
+        [
+         "Imo1999P3.sum_range_sub_eq_triangular",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 62,
+       "local_constants": [],
+       "results": [
+        [
+         "Imo1979P1.lemma4",
+         false
+        ],
+        [
+         "Imo2003P5.sum_sq_diff",
+         false
+        ],
+        [
+         "Imo2022P5.mylemma_43",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 274,
+       "local_constants": [],
+       "results": [
+        [
+         "Imo1997P3.S_one_add_S_revPerm",
+         false
+        ],
+        [
+         "Imo1976P2.Fin.val_orderSucc_of_notTop",
+         false
+        ],
+        [
+         "Imo1997P3.imo1997_p3",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": true
+  },
+  {
+   "run": "t1/Usa2022P1_usa2022_p1.aquifer.0.json",
+   "task": "Usa2022P1_usa2022_p1",
+   "failed_checks": 3,
+   "checks": [
+    {
+     "goals": 1,
+     "found": [
+      {
+       "line": 51,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa1998P4.rectColor_colRect",
+         false
+        ],
+        [
+         "Usa1998P4.rectColor_rowRect",
+         false
+        ],
+        [
+         "Usa1998P4.sum_ite_eq_double",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 4,
+     "found": [
+      {
+       "line": 117,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa1988P5.coeff_mul_two",
+         false
+        ],
+        [
+         "Imo2012P4.imo2012_p4",
+         false
+        ],
+        [
+         "Imo2013P5.f_pos_of_pos",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 118,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2013P3.xor_eq_false_iff",
+         false
+        ],
+        [
+         "OeisA6697.count_false_morphism",
+         false
+        ],
+        [
+         "OeisA6697.count_false_finiteWord",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 119,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2012P2.mem_filter_color",
+         false
+        ],
+        [
+         "Imo1979P2.one_color",
+         false
+        ],
+        [
+         "Usa2022P1.exists_cells_of_intermediate_transversal",
+         true
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 1,
+     "found": [
+      {
+       "line": 142,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2012P2.disjoint_color",
+         false
+        ],
+        [
+         "Usa2012P2.mem_filter_color",
+         false
+        ],
+        [
+         "Imo1992P3.EdgeColoring.mk.inj",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": true
+  },
+  {
+   "run": "t1/Usa2022P1_usa2022_p1.base.0.json",
+   "task": "Usa2022P1_usa2022_p1",
+   "failed_checks": 2,
+   "checks": [
+    {
+     "goals": 5,
+     "found": [
+      {
+       "line": 179,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2012P2.disjoint_color",
+         false
+        ],
+        [
+         "Imo1979P2.one_color",
+         false
+        ],
+        [
+         "Usa2022P1.exists_intermediate_transversal_of_card_bounds",
+         true
+        ]
+       ]
+      },
+      {
+       "line": 180,
+       "local_constants": [],
+       "results": [
+        [
+         "Imo1979P2.one_color",
+         false
+        ],
+        [
+         "Usa2022P1.exists_cells_of_intermediate_transversal",
+         true
+        ],
+        [
+         "Usa2012P2.mem_filter_color",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 43,
+       "local_constants": [],
+       "results": [
+        [
+         "Erdos949.erdos_949.variants.sidon",
+         false
+        ],
+        [
+         "Usa2024P2.dvd_complement_mod_add",
+         false
+        ],
+        [
+         "Imo2017P3.core_ineq",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 6,
+     "found": [
+      {
+       "line": 189,
+       "local_constants": [],
+       "results": [
+        [
+         "Imo1976P3.main_nat",
+         false
+        ],
+        [
+         "Imo2022P1.List.splitBy_append'",
+         false
+        ],
+        [
+         "Imo1987P6.key_lemma'",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 187,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2012P2.disjoint_color",
+         false
+        ],
+        [
+         "Imo1979P2.one_color",
+         false
+        ],
+        [
+         "Usa2022P1.exists_intermediate_transversal_of_card_bounds",
+         true
+        ]
+       ]
+      },
+      {
+       "line": 193,
+       "local_constants": [],
+       "results": [
+        [
+         "Erdos872.erdos_872.trivial_upper_bound",
+         false
+        ],
+        [
+         "Imo1976P3.main_nat",
+         false
+        ],
+        [
+         "Imo2022P1.List.splitBy_append'",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": true
+  },
+  {
+   "run": "t1/ZerosOnesAndTwos_ones_and_twos.aquifer.0.json",
+   "task": "ZerosOnesAndTwos_ones_and_twos",
+   "failed_checks": 1,
+   "checks": [
+    {
+     "goals": 1,
+     "found": [
+      {
+       "line": 8,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2019P3.const_lt_of_linear_stable",
+         false
+        ],
+        [
+         "Usa1988P1.not_ten_dvd_num",
+         false
+        ],
+        [
+         "Usa2005P6.construction",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": false
+  },
+  {
+   "run": "t1/ZerosOnesAndTwos_ones_and_twos.base.0.json",
+   "task": "ZerosOnesAndTwos_ones_and_twos",
+   "failed_checks": 1,
+   "checks": [
+    {
+     "goals": 1,
+     "found": [
+      {
+       "line": 9,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2019P3.const_lt_of_linear_stable",
+         false
+        ],
+        [
+         "Usa1988P1.not_ten_dvd_num",
+         false
+        ],
+        [
+         "Usa2005P6.construction",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": false
+  },
+  {
+   "run": "t1/ZerosOnesAndTwos_zeroes_and_ones.aquifer.0.json",
+   "task": "ZerosOnesAndTwos_zeroes_and_ones",
+   "failed_checks": 1,
+   "checks": [
+    {
+     "goals": 1,
+     "found": [
+      {
+       "line": 57,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa1982P4.usa1982_p4_lemma",
+         false
+        ],
+        [
+         "Imo2026P3.CodexMod3.exists_real_signing",
+         false
+        ],
+        [
+         "ZerosOnesAndTwos.ones_and_twos",
+         true
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": true
+  },
+  {
+   "run": "t1/ZerosOnesAndTwos_zeroes_and_ones.base.0.json",
+   "task": "ZerosOnesAndTwos_zeroes_and_ones",
+   "failed_checks": 1,
+   "checks": [
+    {
+     "goals": 1,
+     "found": [
+      {
+       "line": 75,
+       "local_constants": [
+        "RR"
+       ],
+       "results": [
+        [
+         "Imo1978P3.wythoff_unique",
+         false
+        ],
+        [
+         "Imo1978P3.imo1978_p3",
+         false
+        ],
+        [
+         "Usa2015P5.not_p_dvd_e",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": false
+  },
+  {
+   "run": "eval2/Imo2009P6_imo2009_p6.current.0.json",
+   "task": "Imo2009P6_imo2009_p6",
+   "failed_checks": 4,
+   "checks": [
+    {
+     "goals": 3,
+     "found": [
+      {
+       "line": 10,
+       "local_constants": [],
+       "results": [
+        [
+         "Imo2022P1.List.blocks_drop_take",
+         false
+        ],
+        [
+         "Imo2022P1.List.blocks_drop",
+         false
+        ],
+        [
+         "Erdos231.containsAbelianSquare_iff",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 115,
+       "local_constants": [],
+       "results": [
+        [
+         "Erdos231.containsAbelianSquare_iff",
+         false
+        ],
+        [
+         "Imo2022P1.List.blocks_drop_take",
+         false
+        ],
+        [
+         "Imo2022P1.List.blocks_drop",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 39,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2013P3.xor_eq_false_iff",
+         false
+        ],
+        [
+         "OeisA6697.count_false_morphism",
+         false
+        ],
+        [
+         "OeisA6697.count_false_finiteWord",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 1,
+     "found": [
+      {
+       "line": 10,
+       "local_constants": [],
+       "results": [
+        [
+         "Imo2022P1.List.blocks_drop_take",
+         false
+        ],
+        [
+         "Imo2022P1.List.blocks_drop",
+         false
+        ],
+        [
+         "Erdos231.containsAbelianSquare_iff",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 3,
+     "found": [
+      {
+       "line": 6,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2017P2.list_sum_take_eq_sum_range",
+         false
+        ],
+        [
+         "Usa2017P2.pureId",
+         false
+        ],
+        [
+         "Erdos231.containsAbelianSquare_iff",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 27,
+       "local_constants": [],
+       "results": [
+        [
+         "Imo2022P1.Row.chainLeft_eq_chainLeft_ofFn",
+         false
+        ],
+        [
+         "Imo2022P1.Row.ofFn_operation_eq_operation_ofFn",
+         false
+        ],
+        [
+         "Imo2022P1.Row.chainRight_eq_chainRight_ofFn",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 49,
+       "local_constants": [],
+       "results": [
+        [
+         "Erdos1056.erdos_1056.variants.k3",
+         false
+        ],
+        [
+         "Imo2009P6.prefix_extendPerm",
+         true
+        ],
+        [
+         "Usa2025P5.choose_mul_prod_filter_eq",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": true
+  },
+  {
+   "run": "eval2/Imo2009P6_imo2009_p6.current_nl.0.json",
+   "task": "Imo2009P6_imo2009_p6",
+   "failed_checks": 4,
+   "checks": [
+    {
+     "goals": 2,
+     "found": [
+      {
+       "line": 51,
+       "local_constants": [
+        "GoodL"
+       ],
+       "results": [
+        [
+         "Imo2020P3.list_sum_eq_toFinset_sum",
+         false
+        ],
+        [
+         "Usa2010P6.upper_filter_length_eq_card",
+         false
+        ],
+        [
+         "Usa2025P2.good_derivative",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 83,
+       "local_constants": [
+        "PP"
+       ],
+       "results": [
+        [
+         "Imo2025P4.sort_take_three_eq_of_first_three",
+         false
+        ],
+        [
+         "Usa2024P6.sum_sigma_erase",
+         false
+        ],
+        [
+         "Imo2025P4.ThreeMinDivisors.mems",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 2,
+     "found": [
+      {
+       "line": 28,
+       "local_constants": [
+        "GoodL",
+        "PP"
+       ],
+       "results": [
+        [
+         "Imo2020P3.list_sum_eq_toFinset_sum",
+         false
+        ],
+        [
+         "Usa2010P6.upper_filter_length_eq_card",
+         false
+        ],
+        [
+         "Usa1990P4.IV.nodup",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 34,
+       "local_constants": [
+        "GoodL"
+       ],
+       "results": [
+        [
+         "Imo2020P3.list_sum_eq_toFinset_sum",
+         false
+        ],
+        [
+         "Usa2010P6.upper_filter_length_eq_card",
+         false
+        ],
+        [
+         "Usa2025P2.good_derivative",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 4,
+     "found": [
+      {
+       "line": 24,
+       "local_constants": [
+        "GoodL",
+        "PP"
+       ],
+       "results": [
+        [
+         "Imo2020P3.list_sum_eq_toFinset_sum",
+         false
+        ],
+        [
+         "Usa2010P6.upper_filter_length_eq_card",
+         false
+        ],
+        [
+         "Usa2025P2.good_derivative",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 65,
+       "local_constants": [
+        "PP",
+        "GoodL"
+       ],
+       "results": [
+        [
+         "Usa1987P5.good_iff",
+         false
+        ],
+        [
+         "Imo2022P3.good_of_good_of_good",
+         false
+        ],
+        [
+         "Imo2022P3.good_comm",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 144,
+       "local_constants": [
+        "GoodL"
+       ],
+       "results": [
+        [
+         "Imo2026P3.surplus_eq_pairUp",
+         false
+        ],
+        [
+         "Imo2026P3.indexedDiffs_getD",
+         false
+        ],
+        [
+         "Imo1986P6.pair_sum_zero",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": false
+  },
+  {
+   "run": "eval2/Imo2017P6_imo2017_p6.current.0.json",
+   "task": "Imo2017P6_imo2017_p6",
+   "failed_checks": 3,
+   "checks": [
+    {
+     "goals": 4,
+     "found": [
+      {
+       "line": 138,
+       "local_constants": [],
+       "results": [
+        [
+         "Imo2024P2.dvd_pow_iff_of_dvd_sub",
+         false
+        ],
+        [
+         "Usa2008P5.move_lemma",
+         false
+        ],
+        [
+         "Imo2006P5.Int.add_eq_add_of_natAbs_eq_of_natAbs_eq",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 68,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa1989P3.usa1989_p3",
+         false
+        ],
+        [
+         "Usa2001P5.not_prime_dvd_three",
+         false
+        ],
+        [
+         "Imo1961P2.weitzenbock_identity",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 73,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa1995P1.digit_add_mul_eq",
+         false
+        ],
+        [
+         "Usa2025P5.choose_cast_zmod",
+         false
+        ],
+        [
+         "Imo1961P2.weitzenbock_identity",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 1,
+     "found": [
+      {
+       "line": 23,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2008P5.move_lemma",
+         false
+        ],
+        [
+         "Imo2006P5.Int.add_eq_add_of_natAbs_eq_of_natAbs_eq",
+         false
+        ],
+        [
+         "Usa2006P5.natAbs_two_pow",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 2,
+     "found": [
+      {
+       "line": 68,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa1989P3.usa1989_p3",
+         false
+        ],
+        [
+         "Usa2001P5.not_prime_dvd_three",
+         false
+        ],
+        [
+         "Imo1961P2.weitzenbock_identity",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 73,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa1995P1.digit_add_mul_eq",
+         false
+        ],
+        [
+         "Usa2025P5.choose_cast_zmod",
+         false
+        ],
+        [
+         "Imo1961P2.weitzenbock_identity",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": false
+  },
+  {
+   "run": "eval2/Imo2017P6_imo2017_p6.current_nl.0.json",
+   "task": "Imo2017P6_imo2017_p6",
+   "failed_checks": 1,
+   "checks": [
+    {
+     "goals": 3,
+     "found": [
+      {
+       "line": 139,
+       "local_constants": [
+        "V"
+       ],
+       "results": [
+        [
+         "Usa1997P3.step_props",
+         false
+        ],
+        [
+         "Usa2006P5.natAbs_two_pow",
+         false
+        ],
+        [
+         "Usa2008P5.move_lemma",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 153,
+       "local_constants": [
+        "V"
+       ],
+       "results": [
+        [
+         "Imo2012P5.Imo2012P5Cfg.SphereWithKK'LL'.K'_mem",
+         false
+        ],
+        [
+         "Imo2012P5.Imo2012P5Cfg.SphereWithKK'LL'.K_mem",
+         false
+        ],
+        [
+         "Usa2022P6.exists_terminal_cover",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 166,
+       "local_constants": [
+        "V"
+       ],
+       "results": [
+        [
+         "Imo1990P4.just_for_fun.f_one_eq_one",
+         false
+        ],
+        [
+         "Imo2017P3.phase_geom",
+         false
+        ],
+        [
+         "Imo1990P4.just_for_fun.f_chain",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": false
+  },
+  {
+   "run": "eval2/Imo2021P2_imo2021_p2.current.0.json",
+   "task": "Imo2021P2_imo2021_p2",
+   "failed_checks": 1,
+   "checks": [
+    {
+     "goals": 1,
+     "found": [
+      {
+       "line": 40,
+       "local_constants": [],
+       "results": [
+        [
+         "Imo2021P2.imo2021_p2_finset_version",
+         true
+        ],
+        [
+         "Imo2021P2.decrease_sum",
+         true
+        ],
+        [
+         "Imo2025P5.bazza_invariant",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": true
+  },
+  {
+   "run": "eval2/Imo2021P2_imo2021_p2.current_nl.0.json",
+   "task": "Imo2021P2_imo2021_p2",
+   "failed_checks": 4,
+   "checks": [
+    {
+     "goals": 1,
+     "found": [
+      {
+       "line": 12,
+       "local_constants": [
+        "hh"
+       ],
+       "results": [
+        [
+         "VoronovskajaTypeFormula.integrableOn_one_sub_cdf_gaussianReal_pow",
+         false
+        ],
+        [
+         "VoronovskajaTypeFormula.integrableOn_one_sub_cdf_gaussianReal_rpow",
+         false
+        ],
+        [
+         "NLSCritical.LocalSchwartzSolution.L10_loc",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 1,
+     "found": [
+      {
+       "line": 52,
+       "local_constants": [],
+       "results": [
+        [
+         "Imo1959P3.sq_b_mul_cos",
+         false
+        ],
+        [
+         "Imo1959P3.formedQuadratic_cos_two_mul",
+         false
+        ],
+        [
+         "Imo1962P4.cos_sum_equiv",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 6,
+     "found": [
+      {
+       "line": 7,
+       "local_constants": [
+        "hh"
+       ],
+       "results": [
+        [
+         "VoronovskajaTypeFormula.integrableOn_one_sub_cdf_gaussianReal_pow",
+         false
+        ],
+        [
+         "VoronovskajaTypeFormula.integrableOn_one_sub_cdf_gaussianReal_rpow",
+         false
+        ],
+        [
+         "NLSCritical.LocalSchwartzSolution.L10_loc",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 12,
+       "local_constants": [
+        "CC"
+       ],
+       "results": [
+        [
+         "Imo2022P6.gapCells_gapOfPair",
+         false
+        ],
+        [
+         "Imo2022P6.gapOfPair_eq_horiz",
+         false
+        ],
+        [
+         "Imo2022P6.card_decPair",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 16,
+       "local_constants": [
+        "CC"
+       ],
+       "results": [
+        [
+         "VoronovskajaTypeFormula.bezierBias_eq_sub",
+         false
+        ],
+        [
+         "Imo1959P3.sq_b_mul_cos",
+         false
+        ],
+        [
+         "Imo1962P4.cos_sum_equiv",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": false
+  },
+  {
+   "run": "eval2/Usa2002P5_usa2002_p5.current.0.json",
+   "task": "Usa2002P5_usa2002_p5",
+   "failed_checks": 2,
+   "checks": [
+    {
+     "goals": 2,
+     "found": [
+      {
+       "line": 77,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2002P5.exists_seq_of_linked",
+         true
+        ],
+        [
+         "Imo1995P4.aux₂",
+         false
+        ],
+        [
+         "Imo1987P6.dyadic",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 76,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2002P5.exists_seq_of_linked",
+         true
+        ],
+        [
+         "Imo1995P4.aux₂",
+         false
+        ],
+        [
+         "Imo1998P4.imo1998_p4",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 4,
+     "found": [
+      {
+       "line": 16,
+       "local_constants": [
+        "SR"
+       ],
+       "results": [
+        [
+         "Usa2002P5.exists_seq_of_linked",
+         true
+        ],
+        [
+         "Imo1995P4.aux₂",
+         false
+        ],
+        [
+         "Imo1987P6.dyadic",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 18,
+       "local_constants": [
+        "SR"
+       ],
+       "results": [
+        [
+         "OeisA375439.a_eq",
+         false
+        ],
+        [
+         "OeisA368626.a_eq",
+         false
+        ],
+        [
+         "OeisA368628.a_eq",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 22,
+       "local_constants": [
+        "SR"
+       ],
+       "results": [
+        [
+         "OeisA368626.a_eq",
+         false
+        ],
+        [
+         "OeisA368628.a_eq",
+         false
+        ],
+        [
+         "OeisA368629.a_eq",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": true
+  },
+  {
+   "run": "eval2/Usa2002P5_usa2002_p5.current_nl.0.json",
+   "task": "Usa2002P5_usa2002_p5",
+   "failed_checks": 1,
+   "checks": [
+    {
+     "goals": 2,
+     "found": [
+      {
+       "line": 63,
+       "local_constants": [
+        "rr"
+       ],
+       "results": [
+        [
+         "Imo1996P1.imo1996_p1_b",
+         false
+        ],
+        [
+         "Imo1996P1.imo1996_p1_c",
+         false
+        ],
+        [
+         "Imo1996P1.imo1996_p1_a",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 73,
+       "local_constants": [
+        "rr"
+       ],
+       "results": [
+        [
+         "Imo1996P1.imo1996_p1_b",
+         false
+        ],
+        [
+         "Imo1996P1.imo1996_p1_c",
+         false
+        ],
+        [
+         "Imo1996P1.imo1996_p1_a",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": false
+  },
+  {
+   "run": "eval2/Usa2003P6_usa2003_p6.current.0.json",
+   "task": "Usa2003P6_usa2003_p6",
+   "failed_checks": 2,
+   "checks": [
+    {
+     "goals": 6,
+     "found": [
+      {
+       "line": 87,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2003P6.foldl_bridge",
+         true
+        ],
+        [
+         "Usa2003P6.foldl_comp_add",
+         true
+        ],
+        [
+         "Usa2003P6.par_foldl",
+         true
+        ]
+       ]
+      },
+      {
+       "line": 32,
+       "local_constants": [],
+       "results": [
+        [
+         "Imo2000P3.sum_update",
+         false
+        ],
+        [
+         "Usa2004P4.orderIso_update",
+         false
+        ],
+        [
+         "Usa1999P5.exists_second_setup",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 35,
+       "local_constants": [],
+       "results": [
+        [
+         "Imo2000P3.sum_update",
+         false
+        ],
+        [
+         "Usa2004P4.orderIso_update",
+         false
+        ],
+        [
+         "Imo2019P5.headsZ_update",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 3,
+     "found": [
+      {
+       "line": 81,
+       "local_constants": [
+        "Z"
+       ],
+       "results": [
+        [
+         "Bulgaria1998P6.sq_mod_four_of_odd",
+         false
+        ],
+        [
+         "Usa2013P3.qon_eval",
+         false
+        ],
+        [
+         "Usa2013P3.pon_eval",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 85,
+       "local_constants": [
+        "Z"
+       ],
+       "results": [
+        [
+         "Bulgaria1998P6.sq_mod_four_of_odd",
+         false
+        ],
+        [
+         "Usa2013P3.qon_eval",
+         false
+        ],
+        [
+         "Usa2013P3.pon_eval",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 98,
+       "local_constants": [],
+       "results": [
+        [
+         "OeisA102722.a_sum_4",
+         false
+        ],
+        [
+         "Usa2011P2.zmod5_sum",
+         false
+        ],
+        [
+         "Imo1988P3.recurrence_step",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": true
+  },
+  {
+   "run": "eval2/Usa2003P6_usa2003_p6.current_nl.0.json",
+   "task": "Usa2003P6_usa2003_p6",
+   "failed_checks": 8,
+   "checks": [
+    {
+     "goals": 1,
+     "found": [
+      {
+       "line": 13,
+       "local_constants": [],
+       "results": [
+        [
+         "Imo2007P6.min_total_degree",
+         false
+        ],
+        [
+         "Imo2007P6.zeros",
+         false
+        ],
+        [
+         "Arxiv.«math.0608009».isPoissonEndomorphism_one_iff",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 1,
+     "found": [
+      {
+       "line": 34,
+       "local_constants": [
+        "smT",
+        "runT",
+        "ND0T",
+        "St",
+        "decT",
+        "stepT"
+       ],
+       "results": [
+        [
+         "Imo2025P6.b_st_bounds_valid",
+         false
+        ],
+        [
+         "Imo2025P6.M_st_eq_rect",
+         false
+        ],
+        [
+         "Imo2025P6.b_st_props",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 1,
+     "found": [
+      {
+       "line": 28,
+       "local_constants": [
+        "St",
+        "runT",
+        "St.mk"
+       ],
+       "results": [
+        [
+         "Usa2017P5.dist_scale",
+         false
+        ],
+        [
+         "Imo2025P6.mem_M_st_iff_fiber",
+         false
+        ],
+        [
+         "cospherical_or_collinear_of_mul_dist_eq_mul_dist_of_sbtw",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": false
+  },
+  {
+   "run": "eval2/Usa2020P6_usa2020_p6.current.0.json",
+   "task": "Usa2020P6_usa2020_p6",
+   "failed_checks": 3,
+   "checks": [
+    {
+     "goals": 3,
+     "found": [
+      {
+       "line": 42,
+       "local_constants": [],
+       "results": [
+        [
+         "Erdos346.erdos_346.variants.sum_range_f",
+         false
+        ],
+        [
+         "Usa1985P5.sum_indicator_left",
+         false
+        ],
+        [
+         "Usa1998P4.sum_ite_eq_double",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 37,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa1980P2.sum_min_step",
+         false
+        ],
+        [
+         "Usa1980P2.sum_min_closed",
+         false
+        ],
+        [
+         "Usa2014P6.usa2014_p6",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 84,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2020P6.abel_nonneg",
+         true
+        ],
+        [
+         "Imo2003P5.sum_sq_diff",
+         false
+        ],
+        [
+         "Imo2003P5.sum_sq_range",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 1,
+     "found": [
+      {
+       "line": 141,
+       "local_constants": [
+        "w"
+       ],
+       "results": [
+        [
+         "Usa2000P6.key_identity",
+         false
+        ],
+        [
+         "Usa2013P4.min_eq_of_conds",
+         false
+        ],
+        [
+         "Usa1980P2.sum_min_step",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 5,
+     "found": [
+      {
+       "line": 205,
+       "local_constants": [],
+       "results": [
+        [
+         "Imo2005P6.arith_core",
+         false
+        ],
+        [
+         "Usa2002P6.usa2002_p6",
+         false
+        ],
+        [
+         "Imo1995P4.aux₂",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 205,
+       "local_constants": [],
+       "results": [
+        [
+         "Imo2007P5.bad_exists_descent",
+         false
+        ],
+        [
+         "Imo2007P5.generalized_imo2007_p5",
+         false
+        ],
+        [
+         "Imo2026P5.absurd_lt",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 200,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2020P6.abel_nonneg",
+         true
+        ],
+        [
+         "Imo2003P5.sum_sq_range",
+         false
+        ],
+        [
+         "Imo2003P5.sum_range_id_real",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": true
+  },
+  {
+   "run": "eval2/Usa2020P6_usa2020_p6.current_nl.0.json",
+   "task": "Usa2020P6_usa2020_p6",
+   "failed_checks": 1,
+   "checks": [
+    {
+     "goals": 5,
+     "found": [
+      {
+       "line": 36,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2020P6.abel_nonneg",
+         true
+        ],
+        [
+         "Usa2016P2.sum_range_period",
+         false
+        ],
+        [
+         "Imo1979P1.lemma3",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 73,
+       "local_constants": [],
+       "results": [
+        [
+         "Imo2010P6.bounded_below_aux",
+         false
+        ],
+        [
+         "Imo2010P6.res_eventually_t_step_eq",
+         false
+        ],
+        [
+         "Imo2010P6.res_eventually_step_eq",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 72,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa1980P2.sum_min_step",
+         false
+        ],
+        [
+         "Usa2000P6.key_identity",
+         false
+        ],
+        [
+         "Usa1980P2.sum_min_closed",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": true
+  },
+  {
+   "run": "eval2/Usa2022P1_usa2022_p1.current.0.json",
+   "task": "Usa2022P1_usa2022_p1",
+   "failed_checks": 1,
+   "checks": [
+    {
+     "goals": 3,
+     "found": [
+      {
+       "line": 75,
+       "local_constants": [
+        "fcnt"
+       ],
+       "results": [
+        [
+         "Usa2013P3.xor_eq_false_iff",
+         false
+        ],
+        [
+         "OeisA6697.count_false_morphism",
+         false
+        ],
+        [
+         "OeisA6697.count_false_finiteWord",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 100,
+       "local_constants": [
+        "fcnt"
+       ],
+       "results": [
+        [
+         "Usa2012P2.mem_filter_color",
+         false
+        ],
+        [
+         "Imo1979P2.one_color",
+         false
+        ],
+        [
+         "Usa2022P1.exists_cells_of_intermediate_transversal",
+         true
+        ]
+       ]
+      },
+      {
+       "line": 41,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa1998P4.sum_ite_eq_double",
+         false
+        ],
+        [
+         "Usa1998P4.rectColor_colRect",
+         false
+        ],
+        [
+         "Usa1998P4.rectColor_rowRect",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": true
+  },
+  {
+   "run": "eval2/Usa2022P1_usa2022_p1.current_nl.0.json",
+   "task": "Usa2022P1_usa2022_p1",
+   "failed_checks": 4,
+   "checks": [
+    {
+     "goals": 5,
+     "found": [
+      {
+       "line": 29,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2013P3.xor_eq_false_iff",
+         false
+        ],
+        [
+         "OeisA6697.count_false_morphism",
+         false
+        ],
+        [
+         "OeisA6697.count_false_finiteWord",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 38,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2012P2.disjoint_color",
+         false
+        ],
+        [
+         "Imo1992P3.EdgeColoring.mk.inj",
+         false
+        ],
+        [
+         "Usa2012P2.mem_filter_color",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 75,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2022P1.colorCount_swap_ge_sub_two",
+         true
+        ],
+        [
+         "Usa2022P1.colorCount_swap_le_add_two",
+         true
+        ],
+        [
+         "Usa2018P6.commute_c_of_mem",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 2,
+     "found": [
+      {
+       "line": 25,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2022P1.colorCount_swap_ge_sub_two",
+         true
+        ],
+        [
+         "Usa2022P1.colorCount_swap_le_add_two",
+         true
+        ],
+        [
+         "Usa2018P6.commute_c_of_mem",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 39,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2022P1.colorCount_swap_ge_sub_two",
+         true
+        ],
+        [
+         "Usa2022P1.colorCount_swap_le_add_two",
+         true
+        ],
+        [
+         "Usa2018P6.commute_c_of_mem",
+         false
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "goals": 2,
+     "found": [
+      {
+       "line": 8,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2022P1.colorCount_swap_ge_sub_two",
+         true
+        ],
+        [
+         "Usa2022P1.colorCount_swap_le_add_two",
+         true
+        ],
+        [
+         "Usa2018P6.commute_c_of_mem",
+         false
+        ]
+       ]
+      },
+      {
+       "line": 22,
+       "local_constants": [],
+       "results": [
+        [
+         "Usa2022P1.colorCount_swap_ge_sub_two",
+         true
+        ],
+        [
+         "Usa2022P1.colorCount_swap_le_add_two",
+         true
+        ],
+        [
+         "Usa2018P6.commute_c_of_mem",
+         false
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "hit": true
+  }
+ ]
+}

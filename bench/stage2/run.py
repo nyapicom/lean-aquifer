@@ -46,6 +46,8 @@ proof, end with your best attempt in the same form."""
 
 # Conditions of ADR 0014 evaluation 2 (natural-language search on or off, everything else current)
 CURRENT = ("current", "current_nl")
+# AI-written statement summaries for the natural-language search (ADR 0014)
+NL_SUMMARIES = os.path.join(WORK, "serve/nl-summaries-compfiles.ndjson")
 
 
 def mcp_config(condition: str, exclude_file: str | None = None, deny_sources: list[str] | None = None) -> dict:
@@ -79,7 +81,8 @@ def mcp_config(condition: str, exclude_file: str | None = None, deny_sources: li
         "command": "uv",
         "args": ["run", "--directory", os.path.join(ROOT, "server"), "python", "-m", "aquifer_mcp.main",
                  "--project", f"{WORK}/served", "--serve-bin", SERVE_BIN, "--modules", modules,
-                 *corpora, "--attempts", os.path.join(tempfile.gettempdir(), "aquifer-bench-attempts.sqlite")]}}}
+                 *corpora, *(["--nl-summaries", NL_SUMMARIES] if condition == "current_nl" and os.path.exists(NL_SUMMARIES) else []),
+                 "--attempts", os.path.join(tempfile.gettempdir(), "aquifer-bench-attempts.sqlite")]}}}
 
 
 def tools(condition: str) -> list[str]:

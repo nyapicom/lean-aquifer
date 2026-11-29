@@ -169,6 +169,38 @@ def Server.suggestions (s : Server) (sites : Array GoalSite) (maxSites : Nat := 
       ++ (if includeEmpty then [("outcome", Json.str outcome)] else []))
   return out
 
+/-- The open goals of a checked file as text (at most `maxSites`), each with the constants
+defined in the file that the goal or its hypotheses mention, and their docstrings. -/
+def openGoals (r : CheckResult) (maxSites : Nat := 6) : IO (Array Json) := do
+  let fileConsts : NameSet := r.env.constants.map₂.foldl (fun acc n _ => acc.insert n) {}
+  let mut out := #[]
+  let mut seen : Std.HashSet String := {}
+  for site in r.sites do
+    if out.size ≥ maxSites then break
+    let res ← try
+        some <$> site.ctx.runMetaM site.lctx do
+          let ty ← instantiateMVars site.type
+          let shown := toString (← ppExpr ty)
+          let mut used := ty.getUsedConstants
+          for d in site.lctx do
+            unless d.isImplementationDetail do
+              used := used ++ (← instantiateMVars d.type).getUsedConstants
+          let locals := used.foldl (fun acc c =>
+            if fileConsts.contains c && !c.isInternal && !acc.contains c then acc.push c else acc) #[]
+          return (shown, locals)
+      catch _ => pure none
+    let some (shown, locals) := res | continue
+    if seen.contains shown then continue
+    seen := seen.insert shown
+    let mut ls := #[]
+    for c in locals.toList.take 8 do
+      let doc := (← findDocString? r.env c).getD ""
+      ls := ls.push <| Json.mkObj [("name", toString c), ("doc", doc)]
+    out := out.push <| Json.mkObj [("line", site.line), ("at", site.kind),
+      ("goal", if shown.length > 600 then (shown.take 600).toString else shown),
+      ("local_constants", Json.arr ls)]
+  return out
+
 def Server.check (s : Server) (req : Json) : IO Json := do
   let some src := (req.getObjValAs? String "file").toOption | return err "missing \"file\""
   let opts := maxHeartbeats.set ({} : Options) s.heartbeats
@@ -184,8 +216,13 @@ def Server.check (s : Server) (req : Json) : IO Json := do
     let suggest := (req.getObjValAs? Bool "suggest").toOption.getD false
     let trace := (req.getObjValAs? Bool "trace_goals").toOption.getD false
     let sugg ← if suggest && !r.ok then s.suggestions r.sites (includeEmpty := trace) else pure #[]
+    -- "goal_text": the open goals as text with the file's own definitions they mention, for the
+    -- natural-language suggestions of the MCP layer (ADR 0014)
+    let wantText := (req.getObjValAs? Bool "goal_text").toOption.getD false
+    let goals ← if wantText && !r.ok then openGoals r else pure #[]
     return Json.mkObj ([("ok", Json.bool true), ("passed", Json.bool r.ok), ("messages", Json.arr r.messages),
-      ("decls", Json.arr decls)] ++ (if sugg.isEmpty then [] else [("suggestions", Json.arr sugg)]))
+      ("decls", Json.arr decls)] ++ (if sugg.isEmpty then [] else [("suggestions", Json.arr sugg)])
+      ++ (if goals.isEmpty then [] else [("open_goals", Json.arr goals)]))
 
 /-- Corpus-local definitions a statement depends on, dependencies first (Mathlib and core
 constants are not expanded: they are named only). -/
