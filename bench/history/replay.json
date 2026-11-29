@@ -1,0 +1,22 @@
+[
+  {
+    "task": 1,
+    "call_index": 1,
+    "sha256": "f3acb30a5c7383fe01d2c6e8c44b20c87d51ef935a7a3a3a265af1149491640f",
+    "suggestions": [],
+    "messages": [
+      {
+        "column": 22,
+        "line": 7,
+        "severity": "error",
+        "text": "failed to synthesize instance of type class\n  HSMul M (Set α) ?m.74\n\nHint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command."
+      },
+      {
+        "column": 8,
+        "line": 8,
+        "severity": "error",
+        "text": "failed to synthesize instance of type class\n  HSMul M (Set β) ?m.89\n\nHint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command."
+      }
+    ]
+  }
+]

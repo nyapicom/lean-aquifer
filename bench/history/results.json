@@ -1,0 +1,480 @@
+{
+  "setup_seconds": 5.54,
+  "indexed": 279,
+  "rows": [
+    {
+      "task": 1,
+      "arm": "control",
+      "wall_seconds": 15.4,
+      "file": "import Mathlib.Topology.Bornology.Absorbs\nimport Mathlib.GroupTheory.GroupAction.Hom\nopen Set\ntheorem task : ∀ {M α β F : Type*} [Bornology M] [SMul M α] [SMul M β] [FunLike F α β] [MulActionHomClass F M α β] {s : Set α} {t : Set α} {f : F}, Absorbs M s t → Absorbs M (f '' s) (f '' t) := by\n  intro M α β F _ _ _ _ _ s t f h\n  refine h.eventually.mono fun a ha => ?_\n  rintro _ ⟨x, hx, rfl⟩\n  obtain ⟨y, hy, rfl⟩ := ha hx\n  exact ⟨f y, mem_image_of_mem f hy, (map_smul f a y).symm⟩\n",
+      "audit": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "name": "historical_target",
+        "ok": true,
+        "passed": true,
+        "trust": "L1",
+        "type": "∀ {M : Type u_1} {α : Type u_2} {β : Type u_3} {F : Type u_4} [inst : Bornology M] [inst_1 : SMul M α]\n  [inst_2 : SMul M β] [inst_3 : FunLike F α β] [MulActionHomClass F M α β] {s t : Set α} {f : F},\n  Absorbs M s t → Absorbs M (⇑f '' s) (⇑f '' t)",
+        "uses_forbidden": false,
+        "compiled": true,
+        "verification": "compiled_file"
+      },
+      "calls": [
+        {
+          "name": "mcp__aquifer__text",
+          "input": {
+            "query": "Absorbs"
+          },
+          "result_excerpt": "[{\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"15\"}, {\"type\": \"text\", \"text\": \"We say that `A` *absorbs* `B` if for sufficiently large `a : M`, we have `B ⊆ a • A`.\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"38\"}, {\"type\": \"text\", \"text\": \"absorbs, absorbent\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"52\"}, {\"type\": \"text\", \"text\": \"/-- A set `s` absorbs another set `t` if `t` is contained in all scalings of `s`\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"54\"}, {\"type\": \"text\", \"text\": \"def Absorbs (s t : Set α) : Prop :=\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"57\"}, {\"type\": \"text\", \"text\": \"/-- A set is *absorbent* if it absorbs every singleton. -/\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"59\"}, {\"type\": \"text\", \"text\": \"  ∀ x, Absorbs M s {x}\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"63\"}, {\"type\": \"text\", \"text\": \"namespace Absorbs\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"69\"}, {\"type\": \"text\", \"text\": \"protected lemma empty : Absorbs M s ∅ := by simp [Absorbs]\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"71\"}, {\"type\": \"text\", \"text",
+          "check": null
+        },
+        {
+          "name": "mcp__aquifer__check",
+          "input": {
+            "file": "import Mathlib.Topology.Bornology.Absorbs\nimport Mathlib.GroupTheory.GroupAction.Hom\nopen Set\ntheorem task : ∀ {M α β F : Type*} [Bornology M] [SMul M α] [SMul M β] [FunLike F α β] [MulActionHomClass F M α β] {s : Set α} {t : Set α} {f : F}, Absorbs M s t → Absorbs M (f '' s) (f '' t) := by\n  intro M α β F _ _ _ _ _ s t f h\n  refine h.eventually.mono fun a ha => ?_\n  rintro _ ⟨x, hx, rfl⟩\n  obtain ⟨y, hy, rfl⟩ := ha hx\n  exact ⟨y, mem_image_of_mem f hy, map_smul f a y⟩"
+          },
+          "result_excerpt": "[{\"type\": \"text\", \"text\": \"{\\n  \\\"decls\\\": [\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"sorryAx\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"task\\\",\\n      \\\"trust\\\": \\\"rejected\\\"\\n    }\\n  ],\\n  \\\"messages\\\": [\\n    {\\n      \\\"column\\\": 9,\\n      \\\"line\\\": 9,\\n      \\\"severity\\\": \\\"error\\\",\\n      \\\"text\\\": \\\"Application type mismatch: The argument\\\\n  y\\\\nhas type\\\\n  α\\\\nof sort `Type u_2` but is expected to have type\\\\n  β\\\\nof sort `Type u_3` in the application\\\\n  Exists.intro y\\\"\\n    }\\n  ],\\n  \\\"ok\\\": true,\\n  \\\"passed\\\": false\\n}\"}]",
+          "check": {
+            "passed": false,
+            "error": null,
+            "errors": 1,
+            "sorry": true
+          }
+        },
+        {
+          "name": "mcp__aquifer__check",
+          "input": {
+            "file": "import Mathlib.Topology.Bornology.Absorbs\nimport Mathlib.GroupTheory.GroupAction.Hom\nopen Set\ntheorem task : ∀ {M α β F : Type*} [Bornology M] [SMul M α] [SMul M β] [FunLike F α β] [MulActionHomClass F M α β] {s : Set α} {t : Set α} {f : F}, Absorbs M s t → Absorbs M (f '' s) (f '' t) := by\n  intro M α β F _ _ _ _ _ s t f h\n  refine h.eventually.mono fun a ha => ?_\n  rintro _ ⟨x, hx, rfl⟩\n  obtain ⟨y, hy, rfl⟩ := ha hx\n  exact ⟨f y, mem_image_of_mem f hy, (map_smul f a y)⟩"
+          },
+          "result_excerpt": "[{\"type\": \"text\", \"text\": \"{\\n  \\\"decls\\\": [\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"sorryAx\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"task\\\",\\n      \\\"trust\\\": \\\"rejected\\\"\\n    }\\n  ],\\n  \\\"messages\\\": [\\n    {\\n      \\\"column\\\": 37,\\n      \\\"line\\\": 9,\\n      \\\"severity\\\": \\\"error\\\",\\n      \\\"text\\\": \\\"Application type mismatch: The argument\\\\n  map_smul f a y\\\\nhas type\\\\n  f (a • y) = a • f y\\\\nbut is expected to have type\\\\n  (fun x => a • x) (f y) = f ((fun x => a • x) y)\\\\nin the application\\\\n  ⟨mem_image_of_mem (⇑f) hy, map_smul f a y⟩\\\"\\n    }\\n  ],\\n  \\\"ok\\\": true,\\n  \\\"passed\\\": false\\n}\"}]",
+          "check": {
+            "passed": false,
+            "error": null,
+            "errors": 1,
+            "sorry": true
+          }
+        },
+        {
+          "name": "mcp__aquifer__check",
+          "input": {
+            "file": "import Mathlib.Topology.Bornology.Absorbs\nimport Mathlib.GroupTheory.GroupAction.Hom\nopen Set\ntheorem task : ∀ {M α β F : Type*} [Bornology M] [SMul M α] [SMul M β] [FunLike F α β] [MulActionHomClass F M α β] {s : Set α} {t : Set α} {f : F}, Absorbs M s t → Absorbs M (f '' s) (f '' t) := by\n  intro M α β F _ _ _ _ _ s t f h\n  refine h.eventually.mono fun a ha => ?_\n  rintro _ ⟨x, hx, rfl⟩\n  obtain ⟨y, hy, rfl⟩ := ha hx\n  exact ⟨f y, mem_image_of_mem f hy, (map_smul f a y).symm⟩"
+          },
+          "result_excerpt": "[{\"type\": \"text\", \"text\": \"{\\n  \\\"decls\\\": [\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"task\\\",\\n      \\\"trust\\\": \\\"L1\\\"\\n    }\\n  ],\\n  \\\"messages\\\": [],\\n  \\\"ok\\\": true,\\n  \\\"passed\\\": true\\n}\"}]",
+          "check": {
+            "passed": true,
+            "error": null,
+            "errors": 0,
+            "sorry": false
+          }
+        }
+      ],
+      "usage": {
+        "input_tokens": 10,
+        "cache_creation_input_tokens": 7447,
+        "cache_read_input_tokens": 22700,
+        "output_tokens": 1582,
+        "output_tokens_details": {
+          "thinking_tokens": 144
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 7447,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 347,
+            "cache_read_input_tokens": 6981,
+            "cache_creation_input_tokens": 466,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 466
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "cost": 0.047898,
+      "model": {
+        "claude-sonnet-5-5": {
+          "inputTokens": 10,
+          "outputTokens": 1582,
+          "cacheReadInputTokens": 22700,
+          "cacheCreationInputTokens": 7447,
+          "webSearchRequests": 0,
+          "costUSD": 0.047898,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 144,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 7447,
+          "canonicalModel": "claude-sonnet-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      }
+    },
+    {
+      "task": 1,
+      "arm": "aquifer",
+      "wall_seconds": 14.3,
+      "file": "import Mathlib.Topology.Bornology.Absorbs\nimport Mathlib.GroupTheory.GroupAction.Hom\nopen Set\ntheorem task : ∀ {M α β F : Type*} [Bornology M] [SMul M α] [SMul M β] [FunLike F α β] [MulActionHomClass F M α β] {s : Set α} {t : Set α} {f : F}, Absorbs M s t → Absorbs M (f '' s) (f '' t) := by\n  intro M α β F _ _ _ _ _ s t f h\n  open scoped Pointwise in\n  filter_upwards [h.eventually] with a ha\n  intro y hy\n  obtain ⟨x, hx, rfl⟩ := hy\n  obtain ⟨z, hz, rfl⟩ := ha hx\n  exact ⟨f z, ⟨z, hz, rfl⟩, (map_smul f a z).symm⟩\n",
+      "audit": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "name": "historical_target",
+        "ok": true,
+        "passed": true,
+        "trust": "L1",
+        "type": "∀ {M : Type u_1} {α : Type u_2} {β : Type u_3} {F : Type u_4} [inst : Bornology M] [inst_1 : SMul M α]\n  [inst_2 : SMul M β] [inst_3 : FunLike F α β] [MulActionHomClass F M α β] {s t : Set α} {f : F},\n  Absorbs M s t → Absorbs M (⇑f '' s) (⇑f '' t)",
+        "uses_forbidden": false,
+        "compiled": true,
+        "verification": "compiled_file"
+      },
+      "calls": [
+        {
+          "name": "mcp__aquifer__text",
+          "input": {
+            "query": "Absorbs"
+          },
+          "result_excerpt": "[{\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"15\"}, {\"type\": \"text\", \"text\": \"We say that `A` *absorbs* `B` if for sufficiently large `a : M`, we have `B ⊆ a • A`.\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"38\"}, {\"type\": \"text\", \"text\": \"absorbs, absorbent\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"52\"}, {\"type\": \"text\", \"text\": \"/-- A set `s` absorbs another set `t` if `t` is contained in all scalings of `s`\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"54\"}, {\"type\": \"text\", \"text\": \"def Absorbs (s t : Set α) : Prop :=\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"57\"}, {\"type\": \"text\", \"text\": \"/-- A set is *absorbent* if it absorbs every singleton. -/\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"59\"}, {\"type\": \"text\", \"text\": \"  ∀ x, Absorbs M s {x}\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"63\"}, {\"type\": \"text\", \"text\": \"namespace Absorbs\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"69\"}, {\"type\": \"text\", \"text\": \"protected lemma empty : Absorbs M s ∅ := by simp [Absorbs]\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"71\"}, {\"type\": \"text\", \"text",
+          "check": null
+        },
+        {
+          "name": "mcp__aquifer__check",
+          "input": {
+            "file": "import Mathlib.Topology.Bornology.Absorbs\nimport Mathlib.GroupTheory.GroupAction.Hom\nopen Set\ntheorem task : ∀ {M α β F : Type*} [Bornology M] [SMul M α] [SMul M β] [FunLike F α β] [MulActionHomClass F M α β] {s : Set α} {t : Set α} {f : F}, Absorbs M s t → Absorbs M (f '' s) (f '' t) := by\n  intro M α β F _ _ _ _ _ s t f h\n  filter_upwards [h.eventually] with a ha\n  calc f '' t ⊆ f '' (a • s) := image_mono ha\n    _ = a • f '' s := by\n      ext y; simp only [mem_image, mem_smul_set, map_smul]\n      constructor\n      · rintro ⟨_, ⟨x, hx, rfl⟩, rfl⟩; exact ⟨f x, ⟨x, hx, rfl⟩, by simp⟩\n      · rintro ⟨_, ⟨x, hx, rfl⟩, rfl⟩; exact ⟨a • x, ⟨x, hx, rfl⟩, by simp⟩"
+          },
+          "result_excerpt": "[{\"type\": \"text\", \"text\": \"{\\n  \\\"decls\\\": [\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"sorryAx\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"task\\\",\\n      \\\"trust\\\": \\\"rejected\\\"\\n    }\\n  ],\\n  \\\"messages\\\": [\\n    {\\n      \\\"column\\\": 22,\\n      \\\"line\\\": 7,\\n      \\\"severity\\\": \\\"error\\\",\\n      \\\"text\\\": \\\"failed to synthesize instance of type class\\\\n  HSMul M (Set α) ?m.74\\\\n\\\\nHint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.\\\"\\n    },\\n    {\\n      \\\"column\\\": 8,\\n      \\\"line\\\": 8,\\n      \\\"severity\\\": \\\"error\\\",\\n      \\\"text\\\": \\\"failed to synthesize instance of type class\\\\n  HSMul M (Set β) ?m.89\\\\n\\\\nHint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.\\\"\\n    }\\n  ],\\n  \\\"ok\\\": true,\\n  \\\"passed\\\": false\\n}\"}]",
+          "check": {
+            "passed": false,
+            "error": null,
+            "errors": 2,
+            "sorry": true
+          }
+        },
+        {
+          "name": "mcp__aquifer__check",
+          "input": {
+            "file": "import Mathlib.Topology.Bornology.Absorbs\nimport Mathlib.GroupTheory.GroupAction.Hom\nopen Set\ntheorem task : ∀ {M α β F : Type*} [Bornology M] [SMul M α] [SMul M β] [FunLike F α β] [MulActionHomClass F M α β] {s : Set α} {t : Set α} {f : F}, Absorbs M s t → Absorbs M (f '' s) (f '' t) := by\n  intro M α β F _ _ _ _ _ s t f h\n  open scoped Pointwise in\n  filter_upwards [h.eventually] with a ha\n  intro y hy\n  obtain ⟨x, hx, rfl⟩ := hy\n  obtain ⟨z, hz, rfl⟩ := ha hx\n  exact ⟨f z, ⟨z, hz, rfl⟩, (map_smul f a z).symm⟩"
+          },
+          "result_excerpt": "[{\"type\": \"text\", \"text\": \"{\\n  \\\"decls\\\": [\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"task\\\",\\n      \\\"trust\\\": \\\"L1\\\"\\n    }\\n  ],\\n  \\\"messages\\\": [],\\n  \\\"ok\\\": true,\\n  \\\"passed\\\": true\\n}\"}]",
+          "check": {
+            "passed": true,
+            "error": null,
+            "errors": 0,
+            "sorry": false
+          }
+        }
+      ],
+      "usage": {
+        "input_tokens": 8,
+        "cache_creation_input_tokens": 7327,
+        "cache_read_input_tokens": 16452,
+        "output_tokens": 1521,
+        "output_tokens_details": {
+          "thinking_tokens": 230
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 7327,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 395,
+            "cache_read_input_tokens": 6615,
+            "cache_creation_input_tokens": 712,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 712
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "cost": 0.0461792,
+      "model": {
+        "claude-sonnet-5-5": {
+          "inputTokens": 8,
+          "outputTokens": 1521,
+          "cacheReadInputTokens": 16452,
+          "cacheCreationInputTokens": 7327,
+          "webSearchRequests": 0,
+          "costUSD": 0.0461792,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 230,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 7327,
+          "canonicalModel": "claude-sonnet-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      }
+    },
+    {
+      "task": 2,
+      "arm": "aquifer",
+      "wall_seconds": 12.3,
+      "file": "import Mathlib.Topology.Bornology.Absorbs\nimport Mathlib.GroupTheory.GroupAction.Hom\nopen Set\ntheorem task : ∀ {M α β F : Type*} [Bornology M] [SMul M α] [SMul M β] [FunLike F α β] [MulActionHomClass F M α β] {s : Set α} {f : F}, Function.Surjective f → Absorbent M s → Absorbent M (f '' s) := by\n  intro M α β F _ _ _ _ _ s f hf hs y\n  obtain ⟨x, rfl⟩ := hf y\n  filter_upwards [hs x] with a ha\n  intro z hz\n  rw [Set.mem_singleton_iff] at hz\n  subst hz\n  obtain ⟨w, hw, hwx⟩ := ha (Set.mem_singleton _)\n  exact ⟨f w, ⟨w, hw, rfl⟩, by rw [← hwx, map_smul]⟩\n",
+      "audit": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "name": "historical_target",
+        "ok": true,
+        "passed": true,
+        "trust": "L1",
+        "type": "∀ {M : Type u_1} {α : Type u_2} {β : Type u_3} {F : Type u_4} [inst : Bornology M] [inst_1 : SMul M α]\n  [inst_2 : SMul M β] [inst_3 : FunLike F α β] [MulActionHomClass F M α β] {s : Set α} {f : F},\n  Function.Surjective ⇑f → Absorbent M s → Absorbent M (⇑f '' s)",
+        "uses_forbidden": false,
+        "compiled": true,
+        "verification": "compiled_file"
+      },
+      "calls": [
+        {
+          "name": "mcp__aquifer__text",
+          "input": {
+            "query": "Absorbent"
+          },
+          "result_excerpt": "[{\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"38\"}, {\"type\": \"text\", \"text\": \"absorbs, absorbent\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"57\"}, {\"type\": \"text\", \"text\": \"/-- A set is *absorbent* if it absorbs every singleton. -/\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"58\"}, {\"type\": \"text\", \"text\": \"def Absorbent (s : Set α) : Prop :=\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"213\"}, {\"type\": \"text\", \"text\": \"namespace Absorbent\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"219\"}, {\"type\": \"text\", \"text\": \"protected theorem mono (ht : Absorbent M s) (hsub : s ⊆ t) : Absorbent M t := fun x ↦\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"222\"}, {\"type\": \"text\", \"text\": \"theorem _root_.absorbent_iff_forall_absorbs_singleton : Absorbent M s ↔ ∀ x, Absorbs M s {x} := .rfl\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"224\"}, {\"type\": \"text\", \"text\": \"protected theorem absorbs (hs : Absorbent M s) {x : α} : Absorbs M s {x} := hs x\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"226\"}, {\"type\": \"text\", \"text\": \"theorem absorbs_finite (hs : Absorbent M s) (ht : t.Finite) : Absorbs M s t := by\"}, {\"type\": \"",
+          "check": null
+        },
+        {
+          "name": "mcp__aquifer__read",
+          "input": {
+            "module": "Mathlib.Topology.Bornology.Absorbs",
+            "line": 1
+          },
+          "result_excerpt": "{\"result\":\"/-\\nCopyright (c) 2020 Jean Lo, Yury Kudryashov. All rights reserved.\\nReleased under Apache 2.0 license as described in the file LICENSE.\\nAuthors: Jean Lo, Yury Kudryashov\\n-/\\nmodule\\n\\npublic import Mathlib.Algebra.Ring.Action.Pointwise.Set\\npublic import Mathlib.Topology.Bornology.Basic\\n\\n/-!\\n# Absorption of sets\\n\\nLet `M` act on `α`, let `A` and `B` be sets in `α`.\\nWe say that `A` *absorbs* `B` if for sufficiently large `a : M`, we have `B ⊆ a • A`.\\nFormally, \\\"for sufficiently large `a : M`\\\" means \\\"for all but a bounded set of `a`\\\".\\n\\nTraditionally, this definition is formulated\\nfor the action of a (semi)normed ring on a module over that ring.\\n\\nWe formulate it in a more general settings for two reasons:\\n\\n- this way we don't have to depend on metric spaces, normed rings etc;\\n- some proofs look nicer with this definition than with something like\\n  `∃ r : ℝ, ∀ a : R, r ≤ ‖a‖ → B ⊆ a • A`.\\n\\nIf `M` is a `GroupWithZero` (e.g., a division ring),\\nthe sets absorbing a given set form a filter, see `Filter.absorbing`.\\n\\n## Implementation notes\\n\\nFor now, all theorems assume that we deal with (a generalization of) a module over a division ring.\\nSome lemmas have multiplicative versions for `MulDistribMulAction`s.\\nThey can be added later when someone needs them.\\n\\n## Keywords\\n\\nabsorbs, absorbent\\n-/\\n\\n@[expose] public section\\n\\nassert_not_exists Real\\n\\nopen Set Bornology Filter\\nopen scoped Pointwise\\n\\nsection Defs\\n\\nvariable (M : Type*) {α ",
+          "check": null
+        },
+        {
+          "name": "mcp__aquifer__text",
+          "input": {
+            "query": "Absorbs.image"
+          },
+          "result_excerpt": "(mcp__aquifer__text completed with no output)",
+          "check": null
+        },
+        {
+          "name": "mcp__aquifer__check",
+          "input": {
+            "file": "import Mathlib.Topology.Bornology.Absorbs\nimport Mathlib.GroupTheory.GroupAction.Hom\nopen Set\ntheorem task : ∀ {M α β F : Type*} [Bornology M] [SMul M α] [SMul M β] [FunLike F α β] [MulActionHomClass F M α β] {s : Set α} {f : F}, Function.Surjective f → Absorbent M s → Absorbent M (f '' s) := by\n  intro M α β F _ _ _ _ _ s f hf hs y\n  obtain ⟨x, rfl⟩ := hf y\n  filter_upwards [hs x] with a ha\n  intro z hz\n  rw [Set.mem_singleton_iff] at hz\n  subst hz\n  obtain ⟨w, hw, hwx⟩ := ha (Set.mem_singleton _)\n  exact ⟨f w, ⟨w, hw, rfl⟩, by rw [← hwx, map_smul]⟩"
+          },
+          "result_excerpt": "[{\"type\": \"text\", \"text\": \"{\\n  \\\"decls\\\": [\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"task\\\",\\n      \\\"trust\\\": \\\"L1\\\"\\n    }\\n  ],\\n  \\\"messages\\\": [],\\n  \\\"ok\\\": true,\\n  \\\"passed\\\": true\\n}\"}]",
+          "check": {
+            "passed": true,
+            "error": null,
+            "errors": 0,
+            "sorry": false
+          }
+        }
+      ],
+      "usage": {
+        "input_tokens": 8,
+        "cache_creation_input_tokens": 5171,
+        "cache_read_input_tokens": 16486,
+        "output_tokens": 1158,
+        "output_tokens_details": {
+          "thinking_tokens": 71
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 5171,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 468,
+            "cache_read_input_tokens": 6061,
+            "cache_creation_input_tokens": 575,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 575
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "cost": 0.033928599999999996,
+      "model": {
+        "claude-sonnet-5-5": {
+          "inputTokens": 8,
+          "outputTokens": 1158,
+          "cacheReadInputTokens": 16486,
+          "cacheCreationInputTokens": 5171,
+          "webSearchRequests": 0,
+          "costUSD": 0.033928599999999996,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 71,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 5171,
+          "canonicalModel": "claude-sonnet-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      }
+    },
+    {
+      "task": 2,
+      "arm": "control",
+      "wall_seconds": 15.1,
+      "file": "import Mathlib.Topology.Bornology.Absorbs\nimport Mathlib.GroupTheory.GroupAction.Hom\nopen Set\ntheorem task : ∀ {M α β F : Type*} [Bornology M] [SMul M α] [SMul M β] [FunLike F α β] [MulActionHomClass F M α β] {s : Set α} {f : F}, Function.Surjective f → Absorbent M s → Absorbent M (f '' s) := by\n  intro M α β F _ _ _ _ _ s f hf hs y\n  obtain ⟨x, rfl⟩ := hf y\n  filter_upwards [hs x] with a ha\n  intro z hz\n  rw [Set.mem_singleton_iff] at hz\n  subst hz\n  obtain ⟨w, hw, hwx⟩ := ha (Set.mem_singleton x)\n  have h : a • w = x := hwx\n  exact ⟨f w, ⟨w, hw, rfl⟩, by show a • f w = f x; rw [← map_smul, h]⟩\n",
+      "audit": {
+        "axioms": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "name": "historical_target",
+        "ok": true,
+        "passed": true,
+        "trust": "L1",
+        "type": "∀ {M : Type u_1} {α : Type u_2} {β : Type u_3} {F : Type u_4} [inst : Bornology M] [inst_1 : SMul M α]\n  [inst_2 : SMul M β] [inst_3 : FunLike F α β] [MulActionHomClass F M α β] {s : Set α} {f : F},\n  Function.Surjective ⇑f → Absorbent M s → Absorbent M (⇑f '' s)",
+        "uses_forbidden": false,
+        "compiled": true,
+        "verification": "compiled_file"
+      },
+      "calls": [
+        {
+          "name": "mcp__aquifer__text",
+          "input": {
+            "query": "Absorbent"
+          },
+          "result_excerpt": "[{\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"38\"}, {\"type\": \"text\", \"text\": \"absorbs, absorbent\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"57\"}, {\"type\": \"text\", \"text\": \"/-- A set is *absorbent* if it absorbs every singleton. -/\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"58\"}, {\"type\": \"text\", \"text\": \"def Absorbent (s : Set α) : Prop :=\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"213\"}, {\"type\": \"text\", \"text\": \"namespace Absorbent\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"219\"}, {\"type\": \"text\", \"text\": \"protected theorem mono (ht : Absorbent M s) (hsub : s ⊆ t) : Absorbent M t := fun x ↦\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"222\"}, {\"type\": \"text\", \"text\": \"theorem _root_.absorbent_iff_forall_absorbs_singleton : Absorbent M s ↔ ∀ x, Absorbs M s {x} := .rfl\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"224\"}, {\"type\": \"text\", \"text\": \"protected theorem absorbs (hs : Absorbent M s) {x : α} : Absorbs M s {x} := hs x\"}, {\"type\": \"text\", \"text\": \"Mathlib.Topology.Bornology.Absorbs\"}, {\"type\": \"text\", \"text\": \"226\"}, {\"type\": \"text\", \"text\": \"theorem absorbs_finite (hs : Absorbent M s) (ht : t.Finite) : Absorbs M s t := by\"}, {\"type\": \"",
+          "check": null
+        },
+        {
+          "name": "mcp__aquifer__read",
+          "input": {
+            "module": "Mathlib.Topology.Bornology.Absorbs",
+            "line": 1
+          },
+          "result_excerpt": "{\"result\":\"/-\\nCopyright (c) 2020 Jean Lo, Yury Kudryashov. All rights reserved.\\nReleased under Apache 2.0 license as described in the file LICENSE.\\nAuthors: Jean Lo, Yury Kudryashov\\n-/\\nmodule\\n\\npublic import Mathlib.Algebra.Ring.Action.Pointwise.Set\\npublic import Mathlib.Topology.Bornology.Basic\\n\\n/-!\\n# Absorption of sets\\n\\nLet `M` act on `α`, let `A` and `B` be sets in `α`.\\nWe say that `A` *absorbs* `B` if for sufficiently large `a : M`, we have `B ⊆ a • A`.\\nFormally, \\\"for sufficiently large `a : M`\\\" means \\\"for all but a bounded set of `a`\\\".\\n\\nTraditionally, this definition is formulated\\nfor the action of a (semi)normed ring on a module over that ring.\\n\\nWe formulate it in a more general settings for two reasons:\\n\\n- this way we don't have to depend on metric spaces, normed rings etc;\\n- some proofs look nicer with this definition than with something like\\n  `∃ r : ℝ, ∀ a : R, r ≤ ‖a‖ → B ⊆ a • A`.\\n\\nIf `M` is a `GroupWithZero` (e.g., a division ring),\\nthe sets absorbing a given set form a filter, see `Filter.absorbing`.\\n\\n## Implementation notes\\n\\nFor now, all theorems assume that we deal with (a generalization of) a module over a division ring.\\nSome lemmas have multiplicative versions for `MulDistribMulAction`s.\\nThey can be added later when someone needs them.\\n\\n## Keywords\\n\\nabsorbs, absorbent\\n-/\\n\\n@[expose] public section\\n\\nassert_not_exists Real\\n\\nopen Set Bornology Filter\\nopen scoped Pointwise\\n\\nsection Defs\\n\\nvariable (M : Type*) {α ",
+          "check": null
+        },
+        {
+          "name": "mcp__aquifer__text",
+          "input": {
+            "query": "Absorbs.image"
+          },
+          "result_excerpt": "(mcp__aquifer__text completed with no output)",
+          "check": null
+        },
+        {
+          "name": "mcp__aquifer__check",
+          "input": {
+            "file": "import Mathlib.Topology.Bornology.Absorbs\nimport Mathlib.GroupTheory.GroupAction.Hom\nopen Set\ntheorem task : ∀ {M α β F : Type*} [Bornology M] [SMul M α] [SMul M β] [FunLike F α β] [MulActionHomClass F M α β] {s : Set α} {f : F}, Function.Surjective f → Absorbent M s → Absorbent M (f '' s) := by\n  intro M α β F _ _ _ _ _ s f hf hs y\n  obtain ⟨x, rfl⟩ := hf y\n  filter_upwards [hs x] with a ha\n  intro z hz\n  rw [Set.mem_singleton_iff] at hz\n  subst hz\n  obtain ⟨w, hw, hwx⟩ := ha (Set.mem_singleton x)\n  exact ⟨f w, ⟨w, hw, rfl⟩, by rw [← map_smul, hwx]⟩"
+          },
+          "result_excerpt": "[{\"type\": \"text\", \"text\": \"{\\n  \\\"decls\\\": [\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"sorryAx\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"task\\\",\\n      \\\"trust\\\": \\\"rejected\\\"\\n    }\\n  ],\\n  \\\"messages\\\": [\\n    {\\n      \\\"column\\\": 35,\\n      \\\"line\\\": 12,\\n      \\\"severity\\\": \\\"error\\\",\\n      \\\"text\\\": \\\"Tactic `rewrite` failed: Did not find an occurrence of the pattern\\\\n  ?c • ?f ?x\\\\nin the target expression\\\\n  (fun x => a • x) (f w) = f x\\\\n\\\\nM : Type u_1\\\\nα : Type u_2\\\\nβ : Type u_3\\\\nF : Type u_4\\\\ninst✝⁴ : Bornology M\\\\ninst✝³ : SMul M α\\\\ninst✝² : SMul M β\\\\ninst✝¹ : FunLike F α β\\\\ninst✝ : MulActionHomClass F M α β\\\\ns : Set α\\\\nf : F\\\\nhf : Function.Surjective ⇑f\\\\nhs : Absorbent M s\\\\nx : α\\\\na : M\\\\nha : {x} ⊆ a • s\\\\nw : α\\\\nhw : w ∈ s\\\\nhwx : (fun x => a • x) w = x\\\\n⊢ (fun x => a • x) (f w) = f x\\\"\\n    }\\n  ],\\n  \\\"ok\\\": true,\\n  \\\"passed\\\": false\\n}\"}]",
+          "check": {
+            "passed": false,
+            "error": null,
+            "errors": 1,
+            "sorry": true
+          }
+        },
+        {
+          "name": "mcp__aquifer__check",
+          "input": {
+            "file": "import Mathlib.Topology.Bornology.Absorbs\nimport Mathlib.GroupTheory.GroupAction.Hom\nopen Set\ntheorem task : ∀ {M α β F : Type*} [Bornology M] [SMul M α] [SMul M β] [FunLike F α β] [MulActionHomClass F M α β] {s : Set α} {f : F}, Function.Surjective f → Absorbent M s → Absorbent M (f '' s) := by\n  intro M α β F _ _ _ _ _ s f hf hs y\n  obtain ⟨x, rfl⟩ := hf y\n  filter_upwards [hs x] with a ha\n  intro z hz\n  rw [Set.mem_singleton_iff] at hz\n  subst hz\n  obtain ⟨w, hw, hwx⟩ := ha (Set.mem_singleton x)\n  have h : a • w = x := hwx\n  exact ⟨f w, ⟨w, hw, rfl⟩, by show a • f w = f x; rw [← map_smul, h]⟩"
+          },
+          "result_excerpt": "[{\"type\": \"text\", \"text\": \"{\\n  \\\"decls\\\": [\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"task\\\",\\n      \\\"trust\\\": \\\"L1\\\"\\n    }\\n  ],\\n  \\\"messages\\\": [],\\n  \\\"ok\\\": true,\\n  \\\"passed\\\": true\\n}\"}]",
+          "check": {
+            "passed": true,
+            "error": null,
+            "errors": 0,
+            "sorry": false
+          }
+        }
+      ],
+      "usage": {
+        "input_tokens": 10,
+        "cache_creation_input_tokens": 6080,
+        "cache_read_input_tokens": 22682,
+        "output_tokens": 1631,
+        "output_tokens_details": {
+          "thinking_tokens": 73
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 6080,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 508,
+            "cache_read_input_tokens": 6836,
+            "cache_creation_input_tokens": 546,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 546
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "cost": 0.042918200000000004,
+      "model": {
+        "claude-sonnet-5-5": {
+          "inputTokens": 10,
+          "outputTokens": 1631,
+          "cacheReadInputTokens": 22682,
+          "cacheCreationInputTokens": 6080,
+          "webSearchRequests": 0,
+          "costUSD": 0.042918200000000004,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 73,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 6080,
+          "canonicalModel": "claude-sonnet-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      }
+    }
+  ]
+}

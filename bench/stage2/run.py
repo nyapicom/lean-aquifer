@@ -99,11 +99,14 @@ def final_lean(text: str) -> str | None:
 
 
 def run_one(task: dict, condition: str, model: str, max_turns: int, timeout: int,
-            *, config: dict | None = None, allowed_tools: list[str] | None = None) -> dict:
+            *, config: dict | None = None, allowed_tools: list[str] | None = None,
+            prompt_override: str | None = None) -> dict:
     header = "import Mathlib\n\nopen " + " ".join(task["opens"]) if task.get("opens") else "import Mathlib"
     prompt = PROMPT.format(header=header, statement=task["statement"])
     if task.get("context"):
         prompt = task["context"] + "\n\n" + prompt
+    if prompt_override is not None:
+        prompt = prompt_override
     with tempfile.TemporaryDirectory(prefix="aquifer-bench-") as d:
         cfg = os.path.join(d, ".mcp-bench.json")
         exclude = None
