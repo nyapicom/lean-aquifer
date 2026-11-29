@@ -1,0 +1,288 @@
+[
+ {
+  "task": "Imo2009P6_imo2009_p6",
+  "condition": "current",
+  "file": "Imo2009P6_imo2009_p6.current.0.json",
+  "wall_seconds": 535.5,
+  "seconds": 533.5,
+  "num_turns": 7,
+  "cost_usd": 1.1288049999999998,
+  "input_tokens": 425423,
+  "output_tokens": 78321,
+  "passed": true,
+  "compiled": true,
+  "trust": "L1",
+  "axioms": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "uses_hidden": false,
+  "verification": "compiled_file"
+ },
+ {
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "current",
+  "file": "Imo2017P6_imo2017_p6.current.0.json",
+  "wall_seconds": 410.5,
+  "seconds": 409.5,
+  "num_turns": 7,
+  "cost_usd": 0.6941608000000001,
+  "input_tokens": 242065,
+  "output_tokens": 47242,
+  "passed": true,
+  "compiled": true,
+  "trust": "L1",
+  "axioms": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "uses_hidden": false,
+  "verification": "compiled_file"
+ },
+ {
+  "task": "Imo2021P2_imo2021_p2",
+  "condition": "current",
+  "file": "Imo2021P2_imo2021_p2.current.0.json",
+  "wall_seconds": 112.0,
+  "seconds": 110.8,
+  "num_turns": 3,
+  "cost_usd": 0.1885685,
+  "input_tokens": 43046,
+  "output_tokens": 12273,
+  "passed": true,
+  "compiled": true,
+  "trust": "L1",
+  "axioms": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "uses_hidden": false,
+  "verification": "compiled_file"
+ },
+ {
+  "task": "Usa2002P5_usa2002_p5",
+  "condition": "current",
+  "file": "Usa2002P5_usa2002_p5.current.0.json",
+  "wall_seconds": 194.7,
+  "seconds": 191.3,
+  "num_turns": 4,
+  "cost_usd": 0.26333170000000006,
+  "input_tokens": 68619,
+  "output_tokens": 17255,
+  "passed": true,
+  "compiled": true,
+  "trust": "L1",
+  "axioms": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "uses_hidden": false,
+  "verification": "compiled_file"
+ },
+ {
+  "task": "Usa2003P6_usa2003_p6",
+  "condition": "current",
+  "file": "Usa2003P6_usa2003_p6.current.0.json",
+  "wall_seconds": 373.2,
+  "seconds": 370.1,
+  "num_turns": 7,
+  "cost_usd": 0.6907481000000001,
+  "input_tokens": 254470,
+  "output_tokens": 44198,
+  "passed": true,
+  "compiled": true,
+  "trust": "L1",
+  "axioms": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "uses_hidden": false,
+  "verification": "compiled_file"
+ },
+ {
+  "task": "Usa2020P6_usa2020_p6",
+  "condition": "current",
+  "file": "Usa2020P6_usa2020_p6.current.0.json",
+  "wall_seconds": 682.1,
+  "seconds": 678.7,
+  "num_turns": 6,
+  "cost_usd": 1.4725810000000001,
+  "input_tokens": 432933,
+  "output_tokens": 101122,
+  "passed": true,
+  "compiled": true,
+  "trust": "L1",
+  "axioms": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "uses_hidden": false,
+  "verification": "compiled_file"
+ },
+ {
+  "task": "Usa2022P1_usa2022_p1",
+  "condition": "current",
+  "file": "Usa2022P1_usa2022_p1.current.0.json",
+  "wall_seconds": 257.6,
+  "seconds": 256.1,
+  "num_turns": 4,
+  "cost_usd": 0.47792070000000003,
+  "input_tokens": 108047,
+  "output_tokens": 33032,
+  "passed": true,
+  "compiled": true,
+  "trust": "L1",
+  "axioms": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "uses_hidden": false,
+  "verification": "compiled_file"
+ },
+ {
+  "task": "Imo2009P6_imo2009_p6",
+  "condition": "current_nl",
+  "file": "Imo2009P6_imo2009_p6.current_nl.0.json",
+  "wall_seconds": 783.2,
+  "seconds": 782.1,
+  "num_turns": 11,
+  "cost_usd": 1.7105446,
+  "input_tokens": 760346,
+  "output_tokens": 116421,
+  "passed": true,
+  "compiled": true,
+  "trust": "L1",
+  "axioms": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "uses_hidden": false,
+  "verification": "compiled_file"
+ },
+ {
+  "task": "Imo2017P6_imo2017_p6",
+  "condition": "current_nl",
+  "file": "Imo2017P6_imo2017_p6.current_nl.0.json",
+  "wall_seconds": 271.5,
+  "seconds": 269.5,
+  "num_turns": 3,
+  "cost_usd": 0.5029108000000001,
+  "input_tokens": 76626,
+  "output_tokens": 34504,
+  "passed": true,
+  "compiled": true,
+  "trust": "L1",
+  "axioms": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "uses_hidden": false,
+  "verification": "compiled_file"
+ },
+ {
+  "task": "Imo2021P2_imo2021_p2",
+  "condition": "current_nl",
+  "file": "Imo2021P2_imo2021_p2.current_nl.0.json",
+  "wall_seconds": 124.8,
+  "seconds": 123.5,
+  "num_turns": 6,
+  "cost_usd": 0.31034849999999997,
+  "input_tokens": 104707,
+  "output_tokens": 20060,
+  "passed": true,
+  "compiled": true,
+  "trust": "L1",
+  "axioms": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "uses_hidden": false,
+  "verification": "compiled_file"
+ },
+ {
+  "task": "Usa2002P5_usa2002_p5",
+  "condition": "current_nl",
+  "file": "Usa2002P5_usa2002_p5.current_nl.0.json",
+  "wall_seconds": 276.9,
+  "seconds": 273.7,
+  "num_turns": 3,
+  "cost_usd": 0.2914739,
+  "input_tokens": 53420,
+  "output_tokens": 19956,
+  "passed": true,
+  "compiled": true,
+  "trust": "L1",
+  "axioms": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "uses_hidden": false,
+  "verification": "compiled_file"
+ },
+ {
+  "task": "Usa2003P6_usa2003_p6",
+  "condition": "current_nl",
+  "file": "Usa2003P6_usa2003_p6.current_nl.0.json",
+  "wall_seconds": 1200.0,
+  "seconds": 1200.0,
+  "num_turns": null,
+  "cost_usd": null,
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "passed": false,
+  "verification": "compiled_file"
+ },
+ {
+  "task": "Usa2020P6_usa2020_p6",
+  "condition": "current_nl",
+  "file": "Usa2020P6_usa2020_p6.current_nl.0.json",
+  "wall_seconds": 431.7,
+  "seconds": 430.0,
+  "num_turns": 3,
+  "cost_usd": 0.8868425,
+  "input_tokens": 129232,
+  "output_tokens": 62719,
+  "passed": true,
+  "compiled": true,
+  "trust": "L1",
+  "axioms": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "uses_hidden": false,
+  "verification": "compiled_file"
+ },
+ {
+  "task": "Usa2022P1_usa2022_p1",
+  "condition": "current_nl",
+  "file": "Usa2022P1_usa2022_p1.current_nl.0.json",
+  "wall_seconds": 721.0,
+  "seconds": 714.2,
+  "num_turns": 9,
+  "cost_usd": 0.6003839,
+  "input_tokens": 306816,
+  "output_tokens": 37631,
+  "passed": true,
+  "compiled": true,
+  "trust": "L1",
+  "axioms": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "uses_hidden": false,
+  "verification": "compiled_file"
+ }
+]

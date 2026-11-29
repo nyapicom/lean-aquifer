@@ -1,0 +1,2 @@
+Usa2022P1_usa2022_p1.current_nl.0.json: the model searched the hidden module's name ('Usa2022P1 transversal colorCount'); the NL and lexical indexes still indexed module-name words of the denied source. Fixed in the commit after f211ec9; rerun.
+Usa2022P1_usa2022_p1.current_nl.0.rerun1.json: query 'Usa2022P1' (lexical mode was ignored; NL search) still found the module through the full names of its definitions in the type text. Fixed by also removing the module prefix from types; rerun.

@@ -73,7 +73,8 @@ async def main() -> None:
                 row["errors"] = [header.get("error") or f"imports outside condition: {header['outside_environment']}"]
             else:
                 target = "aquifer_verify_task"
-                audit = await verify_file(project, binary, check, target, t.get("hidden", []))
+                audit = await verify_file(project, binary, check, target, t.get("hidden", []),
+                                          timeout=float(os.environ.get("AQUIFER_VERIFY_TIMEOUT", "120")))
                 if not audit.get("ok"):
                     raise RuntimeError(f"{f}: audit incomplete: {audit}")
                 row.update(passed=audit["passed"], compiled=audit["compiled"], trust=audit.get("trust"),
