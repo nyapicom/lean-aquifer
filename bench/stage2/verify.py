@@ -29,7 +29,8 @@ async def main() -> None:
     summary_path = sys.argv[3] if len(sys.argv) > 3 else os.path.join(out_dir, "summary-compiled.json")
     runs = sorted(f for f in os.listdir(out_dir) if f.endswith(".json") and f.count(".") == 3)
     modules = {"base": "Mathlib", "aquifer": "Mathlib,AquiferServed",
-               "current": "Mathlib,AquiferServed", "current_nl": "Mathlib,AquiferServed"}
+               "current": "Mathlib,AquiferServed", "current_nl": "Mathlib,AquiferServed",
+               "current_nl_strong": "Mathlib,AquiferServed"}
     runs.sort(key=lambda f: f.split(".")[1])
     binary = os.path.join(ROOT, "lean/.lake/build/bin/aquifer-serve")
     project = os.path.join(WORK, "served")

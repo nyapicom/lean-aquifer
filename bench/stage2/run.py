@@ -45,7 +45,14 @@ proof, end with your best attempt in the same form."""
 
 
 # Conditions of ADR 0014 evaluation 2 (natural-language search on or off, everything else current)
-CURRENT = ("current", "current_nl")
+CURRENT = ("current", "current_nl", "current_nl_strong")
+NL_CONDITIONS = ("current_nl", "current_nl_strong")
+# ADR 0014 evaluation 3, condition C: the task prompt itself asks for searching
+STRONG = """
+
+Before proving each lemma or intermediate step yourself, check whether a stored result already \
+gives it: use `search` with `query` (a plain-English description of what you need) or with \
+`goal`, and read the suggestions that failed `check` calls return."""
 # AI-written statement summaries for the natural-language search (ADR 0014)
 NL_SUMMARIES = [os.path.join(WORK, "serve/nl-summaries-compfiles.ndjson"),
                 os.path.join(WORK, "serve/nl-descriptions-compfiles.ndjson")]
@@ -68,7 +75,7 @@ def mcp_config(condition: str, exclude_file: str | None = None, deny_sources: li
             corpora += ["--deny-source", sid]
     if condition in CURRENT:  # evaluation 2 of ADR 0014: the current tools, with or without `query`
         env = {"AQUIFER_MCP_INSTRUCTIONS": "on", "AQUIFER_CHECK_SUGGESTIONS": "on",
-               "AQUIFER_LEXICAL_SEARCH": "on", "AQUIFER_NL_SEARCH": "on" if condition == "current_nl" else "off",
+               "AQUIFER_LEXICAL_SEARCH": "on", "AQUIFER_NL_SEARCH": "on" if condition in NL_CONDITIONS else "off",
                "AQUIFER_MCP_TOOLS": "resolve,search,get,expand,check,verify"}
     return {"mcpServers": {"aquifer": {
         # the condition without Aquifer gets only `check` and not the usage instructions (ADR 0011)
@@ -82,7 +89,7 @@ def mcp_config(condition: str, exclude_file: str | None = None, deny_sources: li
         "command": "uv",
         "args": ["run", "--directory", os.path.join(ROOT, "server"), "python", "-m", "aquifer_mcp.main",
                  "--project", f"{WORK}/served", "--serve-bin", SERVE_BIN, "--modules", modules,
-                 *corpora, *[x for f in NL_SUMMARIES if condition == "current_nl" and os.path.exists(f)
+                 *corpora, *[x for f in NL_SUMMARIES if condition in NL_CONDITIONS and os.path.exists(f)
                              for x in ("--nl-summaries", f)],
                  "--attempts", os.path.join(tempfile.gettempdir(), "aquifer-bench-attempts.sqlite")]}}}
 
@@ -119,6 +126,8 @@ def run_one(task: dict, condition: str, model: str, max_turns: int, timeout: int
             prompt_override: str | None = None) -> dict:
     header = "import Mathlib\n\nopen " + " ".join(task["opens"]) if task.get("opens") else "import Mathlib"
     prompt = PROMPT.format(header=header, statement=task["statement"])
+    if condition == "current_nl_strong":
+        prompt += STRONG
     if task.get("context"):
         prompt = task["context"] + "\n\n" + prompt
     if prompt_override is not None:
