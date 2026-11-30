@@ -1,7 +1,16 @@
 """Write a natural-language summary of each stored statement with a model (ADR 0014 §summaries).
 
-Usage: server/.venv/bin/python -I bench/nl/summarize.py <docs.json> <out summaries.ndjson>
-           [--corpus compfiles] [--batch 40] [--model sonnet]
+Usage: server/.venv/bin/python -I bench/nl/summarize.py <docs.json> <out.ndjson>
+           [--corpus compfiles] [--batch 40] [--model sonnet] [--kind all|uses] [--only-in summaries.ndjson]
+           [--skip-in summaries.ndjson]
+
+--kind all writes three kinds of descriptions per statement (the search should match how a solver
+looks for a lemma, not only what the lemma says):
+  summary: what it asserts;
+  uses:    two or three queries a solver would type when it needs it ("to show ... when ...");
+  names:   the usual names of the fact or technique (e.g. "rearrangement inequality").
+--kind uses writes only uses and names (for statements that already have a summary; restrict with
+--only-in, or leave those out with --skip-in).
 
 <docs.json> is the list of `nl_page` documents (NLIndex.fetch). For each statement of the corpus,
 the model sees its name, type, docstring and the docstrings of the definitions it uses (not the
@@ -20,6 +29,28 @@ import os
 import re
 import subprocess
 import sys
+
+PROMPT_ALL = """Below are statements from a library of Lean 4 theorems (Mathlib notation). Another \
+AI proving theorems will search this library in plain English when it needs a lemma. For each \
+statement write:
+- "summary": one or two sentences in plain mathematical English saying what it asserts (key \
+objects and conclusion, the general idea rather than every hypothesis);
+- "uses": two or three short search queries that a prover would type when this lemma is what it \
+needs, phrased from the prover's side: what it wants to show or where it is stuck (e.g. "bound a \
+sum of products of two sorted sequences over all permutations", "show n^4 + 4k^4 is not prime"). \
+Vary them: the goal it closes, the step of a proof it performs, the situation where it applies;
+- "names": the usual names of the fact, identity or technique if any (e.g. "rearrangement \
+inequality", "Sophie Germain identity", "pigeonhole principle"), otherwise an empty list.
+Do not mention competitions, years, problem numbers or Lean identifiers. If a statement uses a \
+definition specific to the library, use that definition's meaning from its description.
+
+{items}
+
+Answer with one JSON object mapping each item number (as a string) to an object with keys \
+"summary", "uses", "names", and nothing else."""
+
+PROMPT_USES = PROMPT_ALL.replace(PROMPT_ALL[PROMPT_ALL.index('- "summary"'):PROMPT_ALL.index('- "uses"')], "") \
+    .replace('"summary", "uses", "names", and nothing else', '"uses", "names", and nothing else')
 
 PROMPT = """Below are statements from a library of Lean 4 theorems (Mathlib notation). For each, \
 write one or two sentences in plain mathematical English saying what it asserts, the way a \
@@ -49,8 +80,19 @@ def main() -> None:
     ap.add_argument("--corpus", default="compfiles")
     ap.add_argument("--batch", type=int, default=40)
     ap.add_argument("--model", default="sonnet")
+    ap.add_argument("--kind", choices=["summary", "all", "uses"], default="summary")
+    ap.add_argument("--only-in", default=None)
+    ap.add_argument("--skip-in", default=None)
     a = ap.parse_args()
     docs = [d for d in json.load(open(a.docs)) if d.get("corpus") == a.corpus]
+    names_in = lambda p: {json.loads(l)["name"] for l in open(p)} if p and os.path.exists(p) else set()
+    if a.only_in:
+        keep = names_in(a.only_in)
+        docs = [d for d in docs if d["name"] in keep]
+    if a.skip_in:
+        drop = names_in(a.skip_in)
+        docs = [d for d in docs if d["name"] not in drop]
+    template = {"summary": PROMPT, "all": PROMPT_ALL, "uses": PROMPT_USES}[a.kind]
     done = set()
     if os.path.exists(a.out):
         done = {json.loads(l)["name"] for l in open(a.out)}
@@ -58,7 +100,7 @@ def main() -> None:
     print(f"{len(docs)} statements, {len(todo)} to summarize", flush=True)
     for k in range(0, len(todo), a.batch):
         batch = todo[k:k + a.batch]
-        prompt = PROMPT.format(items="\n\n".join(item(i, d) for i, d in enumerate(batch)))
+        prompt = template.format(items="\n\n".join(item(i, d) for i, d in enumerate(batch)))
         p = subprocess.run(["claude", "-p", prompt, "--output-format", "json", "--model", a.model,
                             "--tools", "", "--no-session-persistence"],
                            capture_output=True, text=True, timeout=900, cwd="/tmp")
@@ -81,12 +123,25 @@ def main() -> None:
         date = datetime.date.today().isoformat()
         with open(a.out, "a") as f:
             for i, d in enumerate(batch):
-                s = got.get(str(i))
-                if not isinstance(s, str) or not s.strip():
-                    continue
-                s = " ".join(s.split())
-                f.write(json.dumps({"name": d["name"], "summary": s, "model": a.model, "date": date,
-                                    "flag": bool(BANNED.search(s))}, ensure_ascii=False) + "\n")
+                g = got.get(str(i))
+                if a.kind == "summary":
+                    if not isinstance(g, str) or not g.strip():
+                        continue
+                    rec = {"summary": " ".join(g.split())}
+                else:
+                    if not isinstance(g, dict):
+                        continue
+                    rec = {"uses": [" ".join(str(u).split()) for u in g.get("uses") or [] if str(u).strip()],
+                           "names": [" ".join(str(u).split()) for u in g.get("names") or [] if str(u).strip()]}
+                    if a.kind == "all":
+                        if not isinstance(g.get("summary"), str) or not g["summary"].strip():
+                            continue
+                        rec["summary"] = " ".join(g["summary"].split())
+                    if not rec["uses"]:
+                        continue
+                text = json.dumps(rec, ensure_ascii=False)
+                f.write(json.dumps({"name": d["name"], **rec, "model": a.model, "date": date,
+                                    "flag": bool(BANNED.search(text))}, ensure_ascii=False) + "\n")
                 done.add(d["name"])
         print(f"{min(k + a.batch, len(todo))}/{len(todo)} (written {len(done)})", flush=True)
     print("SUMMARIES DONE", flush=True)

@@ -122,3 +122,13 @@ class CheckByMeaningTests(unittest.IsolatedAsyncioTestCase):
         r = await idx.search(lean, "lower bound perfect square", 1)
         self.assertEqual(r[0]["name"], "Usa1986P3.ge_337")
         self.assertTrue(r[0]["about_is_ai_summary"])
+
+
+class UsesTests(unittest.IsolatedAsyncioTestCase):
+    async def test_use_case_queries_and_names_are_searchable(self):
+        lean = SimpleNamespace(request=AsyncMock(return_value=page(DOCS)))
+        idx = NLIndex(summaries={"Usa1986P3.ge_337": {
+            "summary": "A lower bound on n.", "uses": ["bound n from below when a ratio is a square"],
+            "names": ["square pyramidal ratio"]}})
+        self.assertEqual((await idx.search(lean, "pyramidal", 1))[0]["name"], "Usa1986P3.ge_337")
+        self.assertEqual((await idx.search(lean, "ratio is a square", 1))[0]["name"], "Usa1986P3.ge_337")

@@ -17,8 +17,8 @@ import sqlite3
 
 from .lexical import terms
 
-# bm25 weights for: words, summary, doc, dep_docs, module_doc, type
-WEIGHTS = (3.0, 5.0, 4.0, 1.5, 1.0, 0.5)
+# bm25 weights for: words, summary, uses (use-case queries and usual names), doc, dep_docs, module_doc, type
+WEIGHTS = (3.0, 5.0, 5.0, 4.0, 1.5, 1.0, 0.5)
 RRF_K = 20
 SYM_WEIGHT = 1.0
 STOP = set("a an and are as at be by for from has have in into is it its of on or that the then "
@@ -64,9 +64,10 @@ def hide_denied(docs: list[dict], denied: set[str]) -> list[dict]:
 
 
 class NLIndex:
-    def __init__(self, denied_sources: set[str] | None = None, summaries: dict[str, str] | None = None):
+    def __init__(self, denied_sources: set[str] | None = None, summaries: dict | None = None):
         self.denied = set(denied_sources or [])
-        # AI-written summaries by statement name (retrieval aids, not verified; ADR 0014)
+        # AI-written descriptions by statement name: a summary string, or a dict with "summary",
+        # "uses" and "names" (retrieval aids, not verified; ADR 0014)
         self.summaries = dict(summaries or {})
         self.db = None
         self.lock = asyncio.Lock()
@@ -85,17 +86,21 @@ class NLIndex:
 
     def load(self, docs: list[dict]) -> None:
         db = sqlite3.connect(":memory:")
-        db.execute("CREATE VIRTUAL TABLE nl USING fts5(name UNINDEXED, raw UNINDEXED, words, summary, doc, "
+        db.execute("CREATE VIRTUAL TABLE nl USING fts5(name UNINDEXED, raw UNINDEXED, words, summary, uses, doc, "
                    "dep_docs, module_doc, type, tokenize='porter unicode61 remove_diacritics 2')")
         # identifiers, numbers and symbols of the name and type (formulas in a query)
         db.execute("CREATE VIRTUAL TABLE sym USING fts5(name UNINDEXED, tokens)")
         for d in docs:
-            summary = self.summaries.get(d["name"], "")
-            db.execute("INSERT INTO nl VALUES (?,?,?,?,?,?,?,?)",
+            desc = self.summaries.get(d["name"], "")
+            if isinstance(desc, str):
+                desc = {"summary": desc}
+            summary = desc.get("summary", "")
+            uses = "\n".join(list(desc.get("uses") or []) + list(desc.get("names") or []))
+            db.execute("INSERT INTO nl VALUES (?,?,?,?,?,?,?,?,?)",
                        (d["name"], json.dumps({k: d.get(k) for k in (
                            "name", "id", "corpus", "module", "role", "status", "trust", "axioms",
                            "sources", "type", "doc", "module_doc")} | {"summary": summary}),
-                        d.get("words", name_words(d["name"])), summary, d.get("doc") or "",
+                        d.get("words", name_words(d["name"])), summary, uses, d.get("doc") or "",
                         "\n".join(d.get("dep_docs") or []), d.get("module_doc") or "", d.get("type") or ""))
             db.execute("INSERT INTO sym VALUES (?,?)", (d["name"], terms(d.get("sym_name", d["name"]) + " " + (d.get("type") or ""))))
         db.commit()
@@ -142,14 +147,18 @@ class NLIndex:
         return out
 
 
-def load_summaries(paths: list[str]) -> dict[str, str]:
-    """`summarize.py` output files (one JSON object per line: name, summary, model, date)."""
-    out = {}
+def load_summaries(paths: list[str]) -> dict[str, dict]:
+    """`summarize.py` output files (one JSON object per line: name, and summary and/or uses and
+    names, with model and date). Files are merged per name; later files add to earlier ones."""
+    out: dict[str, dict] = {}
     for p in paths:
         with open(p) as f:
             for line in f:
                 r = json.loads(line)
-                out[r["name"]] = r["summary"]
+                d = out.setdefault(r["name"], {})
+                for k in ("summary", "uses", "names"):
+                    if r.get(k):
+                        d[k] = r[k]
     return out
 
 
