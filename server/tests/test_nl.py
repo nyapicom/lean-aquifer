@@ -132,3 +132,12 @@ class UsesTests(unittest.IsolatedAsyncioTestCase):
             "names": ["square pyramidal ratio"]}})
         self.assertEqual((await idx.search(lean, "pyramidal", 1))[0]["name"], "Usa1986P3.ge_337")
         self.assertEqual((await idx.search(lean, "ratio is a square", 1))[0]["name"], "Usa1986P3.ge_337")
+
+    async def test_competition_names_removed_from_hidden_descriptions(self):
+        from aquifer_mcp.nl import hide_denied
+        docs = [{"name": "Usa2025P6.main", "type": "True", "module": "Compfiles.Usa2025P6", "status": "proved",
+                 "doc": "", "module_doc": "", "dep_docs": [], "sources": ["usamo:2025:6"]}]
+        idx = NLIndex(summaries={"Usa2025P6.main": {"summary": "cake cutting", "uses": [], "names": ["USAMO 2025 Problem 6"]}})
+        idx.load(hide_denied(docs, {"usamo:2025:6"}))
+        self.assertEqual(await idx.search(None, "USAMO", 3), [])
+        self.assertTrue(await idx.search(None, "cake cutting", 3))

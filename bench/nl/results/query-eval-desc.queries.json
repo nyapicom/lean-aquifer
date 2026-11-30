@@ -1,0 +1,212 @@
+{
+ "Imo2017P6_imo2017_p6": [
+  "For a finite set of coprime integer pairs (a,b), existence of a single integer combination x*a + y*b = 1 (Bezout identity for gcd = 1)",
+  "Chinese remainder theorem for pairwise coprime integers: finding an integer congruent to prescribed residues modulo different moduli",
+  "Dirichlet's theorem on primes in arithmetic progressions, or existence of infinitely many primes congruent to a given residue",
+  "Euler's totient theorem: if gcd(a,m)=1 then a^φ(m) ≡ 1 mod m",
+  "If gcd(a,b)=1 then gcd(a^k,b^m)=1, and IsCoprime of powers (IsCoprime.pow)"
+ ],
+ "Usa2003P6_usa2003_p6": [
+  "For the sequence of operations replacing a value at position j by the absolute difference of its two neighbours on a cycle of length 6, show that if all entries are even (or after a transformation) the sum parity is preserved or reduced",
+  "natural number absolute difference parity: Nat.dist a b is even iff a + b is even, or (a - b) mod 2 equals (a + b) mod 2",
+  "sum of a function over ZMod 6 equals the sum over Fin 6 or over the range 0..5 (Fintype.sum equivalence ZMod n with Fin n)",
+  "descent argument: if a natural-number-valued quantity strictly decreases under a step until it reaches zero, then some finite sequence of steps reaches the zero state (well-founded induction on a measure)",
+  "2003^2003 is odd, and sum of a function over a finite type is odd implies some value is odd; also Function.update applied to a function and its evaluation lemmas (update_self, update_of_ne)"
+ ],
+ "ZerosOnesAndTwos_ones_and_twos": [
+  "Given n, there is a number with exactly n digits, each 1 or 2, that is divisible by 2^n (constructed by induction, appending a digit 1 or 2 in front)",
+  "If 2^n divides a number m, then 2^(n+1) divides m + 2^n * 10^n * d, where d is 1 or 2 chosen by the parity of m/2^n",
+  "Nat.digits of a + b * 10^k, where a < 10^k: the digits are the digits of a (padded) followed by the digits of b",
+  "Nat.digits 10 (a + 10^k * b) membership: Nat.digits_append or Nat.digits_add_two_add_one",
+  "The parity of (m / 2^n + 5^n * d) depends on d: 5^n is odd, so d = 1 and d = 2 give different parities mod 2"
+ ],
+ "ZerosOnesAndTwos_zeroes_and_ones": [
+  "Pigeonhole principle: among any n+1 natural numbers, two are congruent modulo n (or finitely many residues give a collision in an infinite sequence)",
+  "For any positive n, there exist two distinct powers of 10 congruent modulo n, i.e. 10^a ≡ 10^b mod n with a < b",
+  "Digits of a sum of distinct powers of 10 are all 0 or 1 (Nat.digits of ∑ 10^i over a finset)",
+  "Existence of a positive multiple of n whose decimal digits are only 0 and 1, via the subset sum of powers of 10 with residues mod n",
+  "Nat.digits of a number, and digits of a natural number multiplied by or added to powers of 10 (digits_append_zeroes, digits_add_two_add_one)"
+ ],
+ "Usa1983P5_usa1983_p5": [
+  "finiteness of set of rationals with bounded denominator in a bounded interval",
+  "rationals in an interval of length 1/n with denominator at most n: two distinct fractions a/b and c/d differ by at least 1/(bd)",
+  "difference of two distinct rationals q1, q2 satisfies |q1 - q2| ≥ 1/(q1.den * q2.den)",
+  "Set.ncard bound via injective map into a finite set or Finset.card_le_card_of_injOn",
+  "Set.Finite.ncard equals Finset card; Set.ncard_le_ncard for subset with finite superset"
+ ],
+ "Imo1985P6_imo1985_p6": [
+  "recurrence f(n+1)=f(n)(f(n)+1/n) with f 1 x = x: f n is a polynomial in x, hence continuous, and monotone in x on x ≥ 0",
+  "if 0 < f n a < 1 then f(n+1) a = f n a * (f n a + 1/n) is positive, and f n a < f(n+1) a iff f n a + 1/n > 1",
+  "uniqueness of a real number satisfying a family of inequalities, by squeezing between nested intervals or showing two solutions are equal via a strict monotonicity argument",
+  "intermediate value theorem: a continuous function on a closed interval that changes sign has a zero",
+  "intersection of nested closed intervals of reals, or supremum of a set bounded above, gives an element satisfying all constraints"
+ ],
+ "Imo2009P6_imo2009_p6": [
+  "Existing result: for n distinct positive integers there is an ordering whose partial sums avoid a given finite set of size n-1 (grasshopper problem, jumps avoiding bad points)",
+  "Lemma: a sum over Fin n with j ≤ i of a (p j) equals a sum over the first i+1 elements of a permutation; Finset.sum over Iic in Fin n",
+  "Induction on n for permutations of Fin n: extending or restricting an equiv Perm (Fin (n+1)) to Fin n, Equiv.Perm.decomposeFin or Fin.succAbove",
+  "Pigeonhole principle: Finset.exists_ne_map_eq_of_card_lt_of_maps_to or finite set with card less than n has an element not in image",
+  "Sum of a Finset of positive integers over Fin n is strictly monotone in prefix; partial sums of positive terms strictly increasing along Fin n"
+ ],
+ "Imo2021P2_imo2021_p2": [
+  "Prove that for real numbers a, b the function sqrt|a-b| ≤ sqrt|a+b| fails in general, but sum over i,j of sqrt|x_i - x_j| ≤ sum of sqrt|x_i + x_j|: positive definiteness of kernel e^{-t|x-y|} or sqrt|x| as a conditionally negative definite kernel",
+  "Integral representation sqrt|a| = c * ∫_0^∞ (1 - exp(-t a^2)) / t^{3/2} dt, i.e. square root as an integral of Gaussian-type functions",
+  "Gaussian sum ∑_i ∑_j exp(-t (x_i - x_j)^2) ≥ 0 positive semidefinite, and ∑_{i,j} exp(-t (x_i + x_j)^2) ≥ 0 via a Gram matrix / sum of squares",
+  "Sum over i,j of f(x_i) f(x_j) exp(2 t x_i x_j) ≥ 0 using power series of exp with nonnegative coefficients (Schur product, sum of squares of sums)",
+  "Integral comparison: if integrand is pointwise ≤ then integral is ≤ (integral_mono), and interchange of finite sum with integral (integral_finset_sum) for improper integrals on Ioi 0"
+ ],
+ "Usa2022P1_usa2022_p1": [
+  "a finite set of cells in a grid with no two sharing a row or column: existence of a partial permutation matrix / system of distinct representatives (Hall's marriage theorem)",
+  "König's theorem: in a bipartite graph the maximum matching size equals the minimum vertex cover size",
+  "Hall's theorem for bipartite graphs in Lean Mathlib: Finset.card_biUnion_le_card_of_... Hall marriage theorem statement for indexed families of finsets",
+  "pigeonhole: if a subset of an n×n grid has more than k·n cells then it cannot be covered by k rows and columns, or a set of cells with at least (n-1)*k+1 elements has k cells in distinct rows and columns",
+  "Fintype.card of subtype with color = 0 plus card of subtype color = 1 equals total card (Fintype.card_subtype_compl, card of Fin n × Fin n = n^2)"
+ ],
+ "Usa2020P6_usa2020_p6": [
+  "Cauchy-Schwarz inequality for finite sums over Fin n: (∑ a_i b_i)^2 ≤ (∑ a_i^2)(∑ b_i^2)",
+  "Rearrangement inequality: for monotone (antitone) sequences x and y, sum x_i y_i ≥ sum x_i y_{σ(i)} for any permutation σ",
+  "Chebyshev sum inequality for antitone functions on Fin n: n * ∑ f_i g_i ≥ (∑ f_i)(∑ g_i)",
+  "Sum over Fin n is invariant under reversal Fin.rev: ∑ i, f (Fin.rev i) = ∑ i, f i",
+  "Antitone sequence with sum zero: partial sums bounds, e.g. sum of the first k terms is nonnegative and ≤ sqrt(k(n-k)/n) times the norm; Abel summation by parts for Fin n sums"
+ ],
+ "Usa2002P5_usa2002_p5": [
+  "If a and b are integers greater than 2, then a and a+1 can be connected by a chain of positive integers where consecutive terms x, y satisfy x+y divides x*y",
+  "For positive integers x and y, x+y divides x*y when x = m*(m+k)*d and y = k*(m+k)*d style parametrization (x+y | xy characterization via gcd)",
+  "If x+y divides x*y for positive integers, then for any positive c, c*x + c*y divides c*x * c*y (scaling preserves the divisibility relation)",
+  "Transitivity/symmetry of a reachability relation: constructing a finite sequence ℕ → ℤ from a chain, concatenating two sequences with indices k1 and k2 (existence of path via relation reflexive transitive closure)",
+  "Induction on integers n ≥ 3: relation Relation.ReflTransGen holds between n and n+1, and hence between any two integers greater than 2"
+ ],
+ "Usa2008P6_usa2008_p6": [
+  "The set of solutions is the kernel of a linear map over a finite field: the solution set of a homogeneous system of linear equations over ZMod 2 is a subspace",
+  "A finite-dimensional vector space over ZMod 2 has cardinality 2^(finrank)",
+  "Fintype.card of a submodule over a finite field equals q ^ finrank",
+  "The parity condition 'number of neighbors u with x u = x v is even' can be rewritten as a linear equation over ZMod 2 using x u + x v + 1",
+  "A nonempty affine subspace (solution set of linear system A x = b) over a finite field has cardinality a power of the field size"
+ ],
+ "Usa1980P3_usa1980_p3": [
+  "Newton's identities: power sums p_n = x^n e^{iA}+... satisfy a linear recurrence in terms of elementary symmetric polynomials e1,e2,e3 of three complex numbers",
+  "If a+b+c = 0 and a^2+b^2+c^2 = 0 for complex numbers then e1 = e2 = 0 and all power sums p_n = 3 e3-type recurrence p_{n+3} = e1 p_{n+2} - e2 p_{n+1} + e3 p_n",
+  "Imaginary part of (x * exp(i A))^n equals x^n * sin(n A); Complex.exp and De Moivre formula (cos θ + i sin θ)^n = cos(nθ) + i sin(nθ)",
+  "If A+B+C = k*pi then exp(i A) * exp(i B) * exp(i C) is real (equals (-1)^k), so the product of the three complex numbers u v w is real",
+  "Complex number whose power sums p_1 and p_2 have zero imaginary part and e1 real implies elementary symmetric polynomials e1,e2 are real; strong induction on n for a three-term linear recurrence vanishing"
+ ],
+ "Usa1997P3_usa1997_p3": [
+  "Polynomial over integers: if P(-2)=P(-5) with digit coefficients, relation between evaluation at a and b: (a - b) divides P(a) - P(b)",
+  "Existence and uniqueness of base -b representation of integers (negative base expansion with digits 0..b-1)",
+  "Polynomial.eval of a polynomial at x equals eval of its divByMonic (X - C x) times (X - x) plus constant coefficient; eval x p ≡ coeff 0 mod x",
+  "Strong induction on integers using division with remainder: n = r + m*k with 0 ≤ r < |m|, descending to smaller absolute value",
+  "Polynomial ℤ equality from coefficients: ext, and a polynomial with eval at a equal to zero is divisible by X - C a"
+ ],
+ "Usa2009P6_usa2009_p6": [
+  "If s and t are rational sequences with (s i - s j)*(t i - t j) an integer for all i j, and s is not constant, show there is a rational r with (s i - s j)*r integer for all i j",
+  "For a set of rationals whose pairwise differences generate a subgroup of Q, the subgroup is cyclic (finitely generated subgroup of the rationals is cyclic / equals gcd times integers)",
+  "A rational number x with x*y integer for all y in a set of rationals; gcd of rationals: existence of a generator d such that the additive subgroup generated by a set of rationals equals d*Z",
+  "If a*b is an integer and c*b is an integer for nonzero b, deduce relation between differences via a = (s i - s 0) and b = (t i - t 0) with products (s i - s 0)(t j - t 0) integer from polarization identity",
+  "Subgroup of ℚ generated by finitely many elements is cyclic; AddSubgroup.closure of finite set in ℚ equals zmultiples of some element"
+ ],
+ "Imo1983P5_imo1983_p5": [
+  "A set of numbers whose base-3 representation uses only digits 0 and 1 contains no 3-term arithmetic progression (x+z=2y)",
+  "Cardinality of the set of natural numbers below n whose ternary digits are all 0 or 1 equals 2^k when n=3^k",
+  "Finset.card of image of an injective map from subsets of range k (sum of 3^i over subset) is 2^k",
+  "Digits of a natural number in base 3: Nat.digits uniqueness, and a sum of digits d_i*3^i with d_i in {0,1} is determined by its digits",
+  "If x+z=2y with ternary digits of x and z in {0,1}, then adding digitwise has no carries so digits of x and z are equal, hence x=z"
+ ],
+ "Imo1985P4_imo1985_p4": [
+  "Pigeonhole principle: among more than 2^k elements classified by a parity vector, two share the same classification (Finset.exists_ne_map_eq_of_card_lt_of_maps_to)",
+  "If two natural numbers have the same parity of every prime exponent (squarefree parts equal), then their product is a perfect square",
+  "Finset.card of primes ≤ 23 is 9, and a number whose prime factors are all ≤ 23 has factorization determined by primes in Finset.filter Nat.Prime (Finset.range 24)",
+  "Repeatedly extract disjoint pairs from a finite set when the set is large: if card > 2^9 + 2 then remove a pair, induction/iteration on Finset with card bound",
+  "Product of two perfect squares is a perfect square; a*b = k^2 and c*d = l^2 with a*b*c*d = (k*l)^2 and fourth power condition when pair products are squares with same squarefree class"
+ ],
+ "Imo1989P5_imo1989_p5": [
+  "Existence of arbitrarily long run of consecutive composite numbers: n! + 2 through n! + n are not prime",
+  "If 2 ≤ k ≤ n then k divides n! + k",
+  "A natural number that is not prime and not prime power: if k divides m with 1 < k < m and m not equal k, relation to IsPrimePow",
+  "IsPrimePow n implies n = p^k with p prime and k > 0; characterization of prime powers",
+  "If a prime power p^k divides n! + k's factorization, i.e. if m = k * (n!/k + 1) with both factors coprime or greater than 1 then m is not a prime power"
+ ],
+ "Usa2004P2_usa2004_p2": [
+  "subgroup of integers closed under subtraction is an ideal: if S contains a and b then contains a-b, hence S is an AddSubgroup of ℤ",
+  "Bezout: gcd of finite family of integers is an integer linear combination, Finset.gcd of a over univ equals sum of c i * a i",
+  "Finset.gcd univ a = 1 implies exists coefficients c with sum c i * a i = 1",
+  "an additive subgroup of ℤ containing 1 is the whole of ℤ (or contains every integer multiple of its elements)",
+  "if 0 ∈ S and x ∈ S and x - y ∈ S for all y in S then -x ∈ S; closure of a set under x-y with 0 yields negation and addition"
+ ],
+ "Usa1979P3_usa1979_p3": [
+  "uniformOfFinset measure of a set equals card of filtered finset divided by card of univ",
+  "For the residue counts N0,N1,N2 of a function into ZMod 3 summing to n, the count of triples with sum divisible by 3 equals N0^3 + N1^3 + N2^3 + 6 N0 N1 N2",
+  "Power mean / Hölder inequality: for nonnegative x,y,z, x^3+y^3+z^3+6xyz ≥ (x+y+z)^3/4 given x+y+z fixed",
+  "Cardinality of the set of functions Fin 3 → Fin n satisfying a predicate, via Fintype.piFinset or product of fibers, card of filter on Pi type",
+  "Finset.card of univ for Fin 3 → Fin n equals n^3, and Finset.sum over a partition by residue modulo 3 (Finset.card_eq_sum_card_fiberwise)"
+ ],
+ "Usa1982P2_usa1982_p2": [
+  "Newton identity: for x+y+z=0, power sums p_k = x^k+y^k+z^k satisfy p_{k+3} = e2*p_{k+1} + e3*p_k (with e1=0), expressed via e2=xy+yz+zx and e3=xyz",
+  "Power sums p_2 = -2(xy+yz+zx), p_3 = 3xyz when x+y+z=0, and p_5 = -5 xy z (xy+yz+zx)",
+  "Polynomial identity in two variables: if a polynomial in real x,y vanishes for all real x,y then all its coefficients are zero (MvPolynomial.funext or Polynomial.funext)",
+  "Evaluate identity at specific values such as x=1,y=1,z=-2 or x=1,y=-1,z=0 to get necessary conditions on m,n with parity cases (Even.neg_pow, Odd.neg_pow)",
+  "Binomial expansion of (x+y)^k and (-(x+y))^k, add_pow, and comparing coefficients of x^k y^l in polynomial identity"
+ ],
+ "Usa2001P5_usa2001_p5": [
+  "If a set S of integers satisfies x^2 - y ∈ S for all x,y in S, then for any x in S, x^2 - x ∈ S and also x^2 - (x^2 - y) = y... show closure facts like y ∈ S implies x^2 - (x^2 - y) = y",
+  "Integers a and b are coprime iff there exist integers u, v with a*u + b*v = 1 (Bezout, Int.gcd_eq_one_iff_coprime)",
+  "If gcd(a,b)=1 then gcd(a^2, b^2)=1, i.e. IsCoprime powers (IsCoprime.pow)",
+  "A set of integers closed under subtraction-like operations and containing 0 and 1 (or all multiples of d) is all of ℤ; characterization of subgroup/ideal of ℤ generated by coprime elements",
+  "Coprime integers a,b: every integer n can be written as a*u + b*v; Int.gcd_eq_gcd_ab"
+ ],
+ "Usa2026P6_usa2026_p6": [
+  "Euler totient function phi(n) is even for n ≥ 3, and phi(n) is divisible by 2^k when n has k distinct odd prime factors",
+  "Fibonacci numbers: identity F(n+1)^2 - F(n+1)F(n) - F(n)^2 = (-1)^n and its converse via Vieta jumping on x^2 - kxy - y^2 = ±1",
+  "Vieta jumping: descent on positive integer solutions of a quadratic form a^2 + b^2 + 1 = k(ab+1)",
+  "Totient of n is at most n-1 with equality iff n is prime; phi(n) divides n-1 implies structure (Lehmer-type)",
+  "If a^2+b^2+1 is divisible by ab+1 then the quotient is a specific value; (ab+1) ∣ a^2+b^2+1 implications for Fibonacci pairs"
+ ],
+ "Imo1969P1_imo1969_p1": [
+  "Sophie Germain identity: n^4 + 4k^4 is composite, factors as (n^2+2k^2+2nk)(n^2+2k^2-2nk)",
+  "For a = 4k^4 with k>1, n^4 + 4k^4 = (n^2 - 2nk + 2k^2)(n^2 + 2nk + 2k^2) in naturals or integers",
+  "A natural number that is a product of two factors both greater than 1 is not prime (Nat.not_prime_mul)",
+  "A strictly monotone function ℕ → ℕ has infinite range, so the set {4*k^4 | k ≥ 2} is infinite (Set.infinite_of_injective_forall_mem)",
+  "Natural number n^2 + 2k^2 - 2nk = (n-k)^2 + k^2 is at least k^2 > 1, so factor greater than 1 when k ≥ 2"
+ ],
+ "Imo1987P6_imo1987_p6": [
+  "If k^2+k+p is prime for all k up to floor(sqrt(p/3)), then k^2+k+p is prime for all k up to p-2 (Euler prime-generating polynomial, Rabinowitsch criterion)",
+  "Smallest prime factor q of a composite number n satisfies q^2 ≤ n",
+  "If a prime q divides i^2+i+p and q is small, then reduce i modulo q to get a smaller index j with q dividing j^2+j+p",
+  "Symmetry of the quadratic: (p-1-k)^2+(p-1-k)+p relates to k^2+k+p, or (−1−k)^2+(−1−k)=k^2+k",
+  "Nat.Prime iff no prime divisor p with p*p ≤ n (Nat.prime_def_minFac or Nat.minFac_sq_le_self)"
+ ],
+ "Usa2008P1_usa2008_p1": [
+  "If a, b are coprime natural numbers then there exist ... product of pairwise coprime numbers each greater than 1 can be extended: given pairwise coprime integers k_i > 1 with product equal to 1 + m(m+1), construct a new number coprime to all of them",
+  "If N = 1 + m(m+1) = m^2+m+1, then (N + m')... : for n = m(m+1)+1, the number 1 + (n)(n+1) ... where n = m^2+m+1 and n^2+n+1 is coprime to n (gcd(n, n^2+n+1)=1)",
+  "Nat.Coprime of a and a^2+a+1, gcd(a, a*(a+1)+1) = 1",
+  "Product over Fin (n+1) via Fin.prod_univ_castSucc or Fin.prod_univ_succ splitting off last factor",
+  "Pairwise coprime family extended by Fin.snoc / Fin.lastCases: coprime of Finset.prod with a number implies coprime with each factor (Nat.Coprime.prod_left)"
+ ],
+ "Usa2014P6_usa2014_p6": [
+  "If a prime p divides both a+i and b+j for every pair i,j in 0..n, then a grid of (n+1)x(n+1) consecutive integers pairs has gcd>1; Chinese remainder theorem for assigning distinct primes to residues of a+i and b+j",
+  "Product of n+1 pairwise coprime-ish factors: if m is divisible by n+1 distinct primes then m ≥ product of the first n+1 primes",
+  "Lower bound on the primorial: product of the first n primes is at least (c n)^n, or p_k ≥ k (lower bound for the k-th prime) ",
+  "Pigeonhole: among n+1 consecutive integers, each prime p divides at most ceil((n+1)/p) of them",
+  "A positive integer divisible by k distinct primes is at least k! or at least the product of the first k primes"
+ ],
+ "Imo1974P6_imo1974_p6": [
+  "If P(k)^2 = 1 then P(k) = 1 or P(k) = -1; number of integer roots of a nonzero polynomial over ℤ is at most its natDegree (card roots ≤ natDegree)",
+  "If P(a)=1 and P(b)=-1 for integers a,b then (a-b) divides P(a)-P(b)=2, so |a-b| ≤ 2",
+  "Polynomial over integers: a - b divides P.eval a - P.eval b (Int.sub_dvd or Polynomial.sub_dvd_eval_sub)",
+  "Cardinality of the set of roots of a nonzero polynomial over an integral domain is at most its degree (Polynomial.card_roots', Polynomial.card_roots_sub_C)",
+  "Set.ncard of union of two sets is at most the sum of ncards (Set.ncard_union_le), and ncard of a set of integers contained in a bounded interval Icc a b is at most b-a+1"
+ ],
+ "Imo1979P2_imo1979_p2": [
+  "Finite case check: a statement over Fin 5 → Bool and Fin 5 → Fin 5 → Bool can be proved by decide (Fintype decidable ∀ over functions)",
+  "Pigeonhole: in a function from Fin 5 to Bool, some value occurs at least 3 times",
+  "Fin n addition wraps around: i + 1 in Fin 5 and cyclic successor properties",
+  "If no two cyclically adjacent entries in a cycle of odd length 5 can be all equal to a given Bool value, then the sequence cannot be constant, and an odd cycle has two adjacent equal elements when coloured by Bool",
+  "Bool case analysis: a function Fin 5 → Bool is determined by its values and ∀ over Fin 5 can be unfolded via Fin.forall_fin_succ"
+ ],
+ "Imo1987P3_imo1987_p3": [
+  "pigeonhole principle: among k^n integer vectors with entries in {0,...,k-1}, two distinct ones have close values of the linear form (Dirichlet-type approximation)",
+  "pigeonhole principle for a function from a finite set to a smaller set of intervals: if card of the domain exceeds the number of boxes, two elements map to the same box",
+  "Cauchy-Schwarz inequality for finite sums: |∑ a_i x_i| ≤ sqrt(∑ a_i^2) sqrt(∑ x_i^2), or the bound ∑ x_i ≤ sqrt(n) sqrt(∑ x_i^2)",
+  "the sum of |x_i| over Fin n is at most sqrt n times the square root of the sum of squares",
+  "cardinality of the set of functions Fin n → Fin k equals k^n, and Finset.pi / Fintype.card_fun"
+ ]
+}

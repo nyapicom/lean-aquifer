@@ -19,6 +19,9 @@ from .lexical import terms
 
 # bm25 weights for: words, summary, uses (use-case queries and usual names), doc, dep_docs, module_doc, type
 WEIGHTS = (3.0, 5.0, 5.0, 4.0, 1.5, 1.0, 0.5)
+# competition names and problem numbers, removed from the descriptions of a hidden problem
+COMPETITION = re.compile(r"\b(IMO|USAMO|USA(?:MO)?|olympiads?|competitions?|(?:19|20)\d\d\s+Problem\s+\d+|"
+                         r"Problem\s+\d+)\b", re.I)
 RRF_K = 20
 SYM_WEIGHT = 1.0
 STOP = set("a an and are as at be by for from has have in into is it its of on or that the then "
@@ -58,7 +61,8 @@ def hide_denied(docs: list[dict], denied: set[str]) -> list[dict]:
             prefix, _, short = d["name"].partition(".")
             # the names of the module's own definitions in the type name the problem as well
             ty = (d.get("type") or "").replace(prefix + ".", "")
-            d = dict(d, module_doc="", sources=[], words=name_words(short), sym_name=short, type=ty)
+            d = dict(d, module_doc="", sources=[], words=name_words(short), sym_name=short, type=ty,
+                     hidden_problem=True)
         out.append(d)
     return out
 
@@ -96,6 +100,9 @@ class NLIndex:
                 desc = {"summary": desc}
             summary = desc.get("summary", "")
             uses = "\n".join(list(desc.get("uses") or []) + list(desc.get("names") or []))
+            if d.get("hidden_problem"):
+                # AI-written descriptions occasionally name the competition (ADR 0014)
+                summary, uses = COMPETITION.sub(" ", summary), COMPETITION.sub(" ", uses)
             db.execute("INSERT INTO nl VALUES (?,?,?,?,?,?,?,?,?)",
                        (d["name"], json.dumps({k: d.get(k) for k in (
                            "name", "id", "corpus", "module", "role", "status", "trust", "axioms",

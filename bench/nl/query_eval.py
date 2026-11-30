@@ -57,18 +57,11 @@ def ask_model(statement: str, model: str) -> list[str]:
 
 
 def hidden_view(docs: list[dict], task: dict) -> list[dict]:
-    """The documents as the solver of `task` may see them (see the module docstring)."""
-    mod_words = name_words(task["module"].removeprefix("Compfiles."))
-    out = []
-    for d in docs:
-        if d["name"] in task["hidden"]:
-            continue
-        if d.get("module") == task["module"]:
-            d = dict(d, module_doc="", sources=[],
-                     words=name_words(d["name"]).replace(mod_words, " ", 1),
-                     sym_name=d["name"].split(".", 1)[-1])
-        out.append(d)
-    return out
+    """The documents as the solver of `task` may see them: as the served index with the task's
+    theorem excluded and its source denied (`hide_denied`: no problem text, no module name in the
+    name or type, no competition names in AI-written descriptions)."""
+    from aquifer_mcp.nl import hide_denied
+    return hide_denied([d for d in docs if d["name"] not in task["hidden"]], set(task.get("deny_sources", [])))
 
 
 async def main() -> None:
@@ -76,8 +69,12 @@ async def main() -> None:
     ap.add_argument("--tasks", default=str(ROOT / "bench/stage2/tasks-t1.jsonl"))
     ap.add_argument("--out", default=str(ROOT / "bench/nl/results/query-eval.json"))
     ap.add_argument("--model", default="sonnet")
+    ap.add_argument("--summaries", action="append", default=[],
+                    help="AI-written descriptions (summarize.py output) to index")
     a = ap.parse_args()
     tasks = [json.loads(l) for l in open(a.tasks)]
+    from aquifer_mcp.nl import load_summaries
+    summaries = load_summaries(a.summaries)
     qpath = Path(a.out).with_suffix(".queries.json")
     queries = json.load(open(qpath)) if qpath.exists() else {}
     for t in tasks:
@@ -100,7 +97,7 @@ async def main() -> None:
 
     rows, totals = [], {k: 0 for k in PARTS}
     for t in tasks:
-        idx = NLIndex()
+        idx = NLIndex(summaries=summaries)
         idx.load(hidden_view(docs, t))
         named = [q for q in queries[t["task"]] if re.search(r"\b(19|20)\d\d\b|\b(imo|usamo|usa)\b", q, re.I)]
         per = {"task": t["task"], "module": t["module"], "queries": [], "names_competition": named}
@@ -126,7 +123,7 @@ async def main() -> None:
     n = len(rows)
     summary = {k: f"{v}/{n}" for k, v in totals.items()}
     print("tasks with a same-module lemma in the top 5 of some query:", summary)
-    json.dump({"top": TOP, "summary": summary, "tasks": rows}, open(a.out, "w"), ensure_ascii=False, indent=1)
+    json.dump({"top": TOP, "descriptions": len(summaries), "summary": summary, "tasks": rows}, open(a.out, "w"), ensure_ascii=False, indent=1)
 
 
 asyncio.run(main())
