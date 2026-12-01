@@ -17,21 +17,23 @@
 | 段階 1（解析） | 主張の完全一致の重複は小さい（コーパス内 0.3%）。同じ問題の別々の形式化は正規化ではほぼ一致せず、出典では束ねられる | [ADR 0007](decisions/0007-stage1-findings-and-direction.md)〜[0009](decisions/0009-l2-minimal.md)、`bench/stage1/` |
 | 段階 2（読み取り専用 MCP） | 基盤の補題は見つかれば効く（T4 で約 22% 短縮、評価 3 で採用した実行は 41〜147 秒）。ただし AI が自分から検索を呼ぶかが律速。独立に選んだ課題では効果が見えていない | [ADR 0010](decisions/0010-stage2-read-only-mcp.md)〜[0014](decisions/0014-natural-language-search.md)、`bench/stage2/`、`bench/workstate/`、`bench/history/` |
 | ドッグフーディング | USAMO 1988 P4 を証明（verify L1）。決め手の Mathlib の補題が検索で出なかったので、Mathlib の docstring を言葉の検索に載せた（同じ問い合わせで 1 位になった） | [記録](../dogfood/log/2026-12-01-usa1988p4.md) |
+| ドッグフーディング | IMO 2025 P2 を座標計算で証明（verify L1）。前回のメモは使えず（分野が違う）、Aquifer のコーパスからの再利用も 0 件。検索で見つけた Mathlib の `orthocenter_mem_altitude` は使った | [記録](../dogfood/log/2026-12-01-imo2025p2.md) |
 
 ## 現在地
 
 - 動いているもの: MCP の `search`（goal・出典・言葉。言葉の検索は `AQUIFER_NL_MATHLIB=on` で Mathlib の docstring も対象）、`check`（未解決ゴールへの候補、カーネル検査済みの証明項）、`verify`、`get`・`expand`・`resolve`、試行の記録。
-- 証明済み: `dogfood/Usa1988P4.lean`。メモ: `dogfood/Memo/Triangle.lean`（1 件）。
+- 証明済み: `dogfood/Usa1988P4.lean`、`dogfood/Imo2025P2.lean`。メモ: `dogfood/Memo/Triangle.lean`（1 件）、`dogfood/Memo/Plane.lean`（2 件）。
 - 起動: `python3 dogfood/mcp_config.py` → `claude --mcp-config dogfood/mcp.local.json`。
 
 ## 次の作業
 
-1. **IMO 2025 P2 を証明する**（ADR 0015 の 2 問目）。USAMO 1988 P4 のメモ（内心・弧の中点）を使い回せるかを見る。
-2. 前回の記録に残った改修の候補（詰まった順に手を付ける）:
-   1. メモの収録と import の解決（作業ファイルからメモを import できない。メモが検索に出ない）
-   2. `check` で未知の識別子に、正しい名前の候補を出す
-   3. 作業ファイルとコーパス（Compfiles）の同名の宣言の衝突の扱い（Q-EXT-3）
-   4. `check` / `verify` の `file` 引数が中身であることを説明に書く
+1. 2 問の記録に残った改修の候補（詰まった順に手を付ける）:
+   1. メモの収録と import の解決（作業ファイルからメモを import できない。メモが検索に出ない。2 問続けて補題を写した）
+   2. MCP を付けずに始めたセッションでも道具を呼べる CLI（IMO 2025 P2 では場当たりのドライバで代用した）
+   3. `check` で未知の識別子に、正しい名前の候補を出す
+   4. 作業ファイルとコーパス（Compfiles）の同名の宣言の衝突の扱い（Q-EXT-3）
+   5. `check` / `verify` の `file` 引数が中身であることを説明に書く
+2. 次の対象を選ぶ（ADR 0015）。メモ（平面の座標系、内心・弧の中点）が使えそうな幾何の問題を選ぶと、メモの再利用を確かめられる。
 
 ## 保留中（測定）
 
