@@ -19,11 +19,12 @@
 | ドッグフーディング | USAMO 1988 P4 を証明（verify L1）。決め手の Mathlib の補題が検索で出なかったので、Mathlib の docstring を言葉の検索に載せた（同じ問い合わせで 1 位になった） | [記録](../dogfood/log/2026-12-01-usa1988p4.md) |
 | ドッグフーディング | IMO 2025 P2 を座標計算で証明（verify L1）。前回のメモは使えず（分野が違う）、Aquifer のコーパスからの再利用も 0 件。検索で見つけた Mathlib の `orthocenter_mem_altitude` は使った | [記録](../dogfood/log/2026-12-01-imo2025p2.md) |
 | ドッグフーディング | Bulgaria 1998 P2 を座標計算で証明（verify L1）。メモ（`exists_plane_coords`）を import して使い、メモの再利用が初めて起きた。ただしメモを知らずに書いた最初の問い合わせでは出ず、`Set.up_*` が並んだ | [記録](../dogfood/log/2026-12-02-bulgaria1998p2.md) |
+| ドッグフーディング | formal-conjectures に移った 1 問目。規則（AMS 11 の Erdős 問題を番号順）で 2〜12 を飛ばし、Erdős 16 `variant.erdos` を被覆合同式で証明（verify L1、1 セッション）。言葉の検索 1 位の Compfiles の補題（`Usa1982P4.some_useful_mod_lemma`）を使った。`check` の `related_by_meaning` に分野の違う幾何のメモが並んだ | [記録](../dogfood/log/2026-12-02-erdos16-variant.md) |
 
 ## 現在地
 
 - 動いているもの: MCP の `search`（goal・出典・言葉。言葉の検索は `AQUIFER_NL_MATHLIB=on` で Mathlib の docstring も対象）、`check`（未解決ゴールへの候補、カーネル検査済みの証明項）、`verify`、`get`・`expand`・`resolve`、試行の記録。
-- 証明済み: `dogfood/Usa1988P4.lean`、`dogfood/Imo2025P2.lean`、`dogfood/Bulgaria1998P2.lean`。メモ: `dogfood/Memo/Triangle.lean`（1 件）、`dogfood/Memo/Plane.lean`（3 件。座標の枠 `exists_plane_frame` を追加）。
+- 証明済み: `dogfood/Usa1988P4.lean`、`dogfood/Imo2025P2.lean`、`dogfood/Bulgaria1998P2.lean`、`dogfood/Erdos16Variant.lean`。メモ: `dogfood/Memo/Triangle.lean`（1 件）、`dogfood/Memo/Plane.lean`（3 件。座標の枠 `exists_plane_frame` を追加）。
 - メモの収録: `python3 dogfood/memo_sync.py` で、作業ファイルから `import AquiferMemo.<分野>` でき、`search` にコーパス `memo` として出る。起動中のサーバーは次の呼び出しで読み込み直す（[記録](../dogfood/log/2026-12-01-memo-sync.md)）。
 - 起動: `python3 dogfood/mcp_config.py` → `claude --mcp-config dogfood/mcp.local.json`。
 - 検索の回帰テスト: `server/.venv/bin/python dogfood/search_regress.py`（記録から集めた 7 件、7/7）。
@@ -32,8 +33,9 @@
 
 進め方は 改修 → 使用 → 改修（[dogfood/README.md](../dogfood/README.md)）。その上に、3 問ごとのループ自体の見直しを置いた（[ADR 0018](decisions/0018-loop-review.md)、1 回目は [dogfood/reviews/2026-12-02.md](../dogfood/reviews/2026-12-02.md)）。
 
-1. **使用: 題材を formal-conjectures に移す**（ADR 0018 の 3）。規則: `category research solved` で証明が `sorry` の主張のうち、最も多い分野 AMS 11（数論）の Erdős 問題を、問題番号の小さい順に見て、数セッションで形式化できそうな最初のものを取る（読んで見込みがないものは理由を記録して飛ばす）。以後、同じ分野の主張を続け、メモの使用率を数える。
-2. 改修の候補（詰まった順。小さいものはその場で直す）:
+1. **改修: `check` の `related_by_meaning` に分野の違うメモが混ざる**（Erdős 16 の記録の friction）。数論のゴールに幾何のメモが上位に並んだ。メモの優先（2026-12-02 の改修）が関係の薄いメモまで押し上げていないかを調べ、回帰テストに数論の例を足す。
+2. **使用: formal-conjectures の 2 問目**（ADR 0018 の 3）。規則: `category research solved`・AMS 11・証明が `sorry` の Erdős 問題を番号順に見て、数セッションで形式化できそうな最初のものを取る（見込みがないものは理由を記録して飛ばす）。1 問目の Erdős 16 までは見た（[記録](../dogfood/log/2026-12-02-erdos16-variant.md)の表）。次は 16 の残り（`variant.romanoff` など）と 17 以降。メモの使用率を数える。
+3. 改修の候補（詰まった順。小さいものはその場で直す）:
    1. ~~`check` / `verify` がパスを受け付ける~~（2026-12-02 済み）
    2. ~~言葉の検索で別名が上位に来る~~（2026-12-02 済み。別名を索引から外し、メモを優先。回帰テスト 7/7）
    3. MCP が使えないセッションでも道具を呼べる CLI
