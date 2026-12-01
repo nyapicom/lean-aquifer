@@ -48,3 +48,8 @@ formal-conjectures の `category research solved`・AMS 11・証明が `sorry` �
 - 修正: 加点は、語の順位（上位 50）に既に入っているメモだけにした（`server/aquifer_mcp/nl.py`）
 - 回帰テスト: この問い合わせ（`forbid_prefix: AquiferMemo.`、上位 3）と、使った補題の問い合わせを追加。修正前 8/9（幾何のメモが 1・2 位）、修正後 9/9。既存 7 件の順位は変わらず
 - 起動中の MCP サーバーには、再接続するまで反映されない
+
+## 5 追記: 外部の証明が既にあった（同じ日）
+- 公開を検討して formal-conjectures の Issue・PR を調べたところ、`erdos_16.variant.erdos` には PR #6957（2026-10-09 マージ）で `formal_proof using lean4 at "https://github.com/anatoliiohorodnyk/lean-fc-proofs/…"` が付いていた。本題の `erdos_16` にも `formal_proof`（danielchin/proofs）がある。served の版 `ea8e3e19`（2026-11-26）にも両方入っている
+- つまり今回の主張は、本体が `sorry` でも、外部に Lean の証明がリンクされていた。規則（証明が `sorry`）はこの属性を見ておらず、Aquifer も `unproven` とだけ返した。投稿はしない
+- 対応: 選び方の規則に「`formal_proof` 属性があるものは飛ばす」を足した（ADR 0018 の追記）。取り込みで `formal_proof` の URL を保存し、`search` / `get` で「外部に未検証の証明あり」と返す改修を候補に入れた（開発計画）
