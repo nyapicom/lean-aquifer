@@ -82,6 +82,21 @@ def proof_body(corpus: str, module: str, name: str) -> str | None:
     return None
 
 
+def lean_source(file: str) -> tuple[str | None, dict | None]:
+    """`file` is the text of a Lean file or the absolute path of a `.lean` file.
+    Returns (source, None) or (None, error response)."""
+    if "\n" in file or not file.strip().endswith(".lean"):
+        return file, None
+    path = os.path.expanduser(file.strip())
+    if not os.path.isabs(path):
+        return None, {"ok": False, "passed": False,
+                      "error": f"relative path {file!r}: pass an absolute path or the file's text"}
+    try:
+        return open(path, encoding="utf-8").read(), None
+    except OSError as exc:
+        return None, {"ok": False, "passed": False, "error": f"cannot read {path}: {exc}"}
+
+
 def ref(id_or_name: str) -> dict:
     return {"id": id_or_name} if id_or_name.startswith("v0:stmt:") else {"name": id_or_name}
 
@@ -174,7 +189,8 @@ async def expand(id_or_name: str) -> dict:
 
 @mcp.tool()
 async def check(file: str, suggest: bool = True) -> dict:
-    """Elaborate a Lean file against the served Mathlib (in seconds). Imports must be modules of
+    """Elaborate a Lean file against the served Mathlib (in seconds). `file` is the file's text
+    or the absolute path of a `.lean` file (line numbers refer to that file). Imports must be modules of
     the served environment (e.g. `import Mathlib`). Returns `passed`, the messages (errors with
     line/column), and each new declaration with its axioms and trust level ("L1": standard axioms
     only, "unverified": native-shaped or legacy native axioms whose
@@ -188,6 +204,9 @@ async def check(file: str, suggest: bool = True) -> dict:
     enabled = suggest and os.environ.get("AQUIFER_CHECK_SUGGESTIONS", "on") != "off"
     by_meaning = enabled and os.environ.get("AQUIFER_NL_SEARCH") != "off" and \
         os.environ.get("AQUIFER_CHECK_NL_SUGGESTIONS", "on") != "off"
+    file, error = lean_source(file)
+    if error:
+        return error
     r = await lean.request({"op": "check", "file": file, "suggest": enabled, "goal_text": by_meaning})
     goals = r.pop("open_goals", None) if isinstance(r, dict) else None
     if by_meaning and goals and not r.get("passed"):
@@ -214,11 +233,15 @@ async def check(file: str, suggest: bool = True) -> dict:
 async def verify(file: str, declaration: str = "task") -> dict:
     """Verify a final Lean file using only its declared imports, then audit the compiled theorem.
 
+    `file` is the file's text or the absolute path of a `.lean` file.
     Use `check` while developing; use this before delivering a standalone file. `declaration`
     is the fully qualified theorem name (default `task`). Reports compilation errors, axioms,
     trust and `passed`. Unauthenticated native axioms are not accepted.
     This runs ordinary Lean in a fresh process, not an independent kernel or an OS sandbox.
     """
+    file, error = lean_source(file)
+    if error:
+        return error
     # Do not keep a large resident corpus in memory while compiling a final artifact.
     async with lean.lock:
         await lean.stop()

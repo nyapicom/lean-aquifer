@@ -37,6 +37,30 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await main.verify("source", "Example.task"), {"passed": True})
         self.assertFalse(server.lock.locked())
 
+    async def test_check_and_verify_accept_an_absolute_path(self):
+        import tempfile
+        server = SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(return_value={"ok": True}),
+                                 lock=asyncio.Lock(), stop=AsyncMock(), project="project", serve_bin="binary")
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "Work.lean")
+            open(path, "w").write("import Mathlib\ntheorem x : True := trivial\n")
+            with patch.object(main, "lean", server, create=True), \
+                    patch.object(main, "verify_file", AsyncMock(return_value={"passed": True})) as vf, \
+                    patch.dict("os.environ", {"AQUIFER_CHECK_SUGGESTIONS": "off"}):
+                await main.check(path)
+                server.request.assert_awaited_with({"op": "check", "file": open(path).read(),
+                                                    "suggest": False, "goal_text": False})
+                await main.verify(path, "x")
+                vf.assert_awaited_with("project", "binary", open(path).read(), "x")
+                missing = await main.check(os.path.join(d, "Missing.lean"))
+                self.assertFalse(missing["ok"])
+                relative = await main.verify("Work.lean", "x")
+                self.assertIn("absolute path", relative["error"])
+                # one-line sources that are not paths are passed through
+                await main.check("theorem y : True := trivial")
+                server.request.assert_awaited_with({"op": "check", "file": "theorem y : True := trivial",
+                                                    "suggest": False, "goal_text": False})
+
 
 if __name__ == "__main__":
     unittest.main()
