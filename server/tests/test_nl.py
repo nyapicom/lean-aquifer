@@ -62,6 +62,66 @@ class NLTests(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse((await main.search(query="homogeneous polynomial"))["ok"])
 
 
+MATHLIB = [
+    {"name": "Affine.Triangle.dist_southPole_point_eq_dist_southPole_incenter", "kind": "theorem",
+     "module": "Mathlib.Geometry.Euclidean.Angle.Incenter",
+     "doc": "The **incenter-excenter lemma**, **trillium theorem**, **trident lemma** or **south pole theorem**: "
+            "given a triangle ABC, suppose the angle bisector from A through the incenter I meets the circumcircle "
+            "again at S. Then SB = SI (= SC, by applying this lemma again)."},
+    {"name": "Affine.Simplex.southPole", "kind": "definition", "module": "Mathlib.Geometry.Euclidean.Incenter.SouthPole",
+     "doc": "The south pole of a simplex with respect to a given vertex is the second intersection with the "
+            "circumsphere of the line through that vertex and the incenter."},
+]
+
+
+def mathlib_lean(served=DOCS):
+    async def request(req):
+        if req["op"] == "nl_page":
+            return page(served)
+        if req["op"] == "mathlib_doc_page":
+            return page(MATHLIB)
+        if req["op"] == "decl_brief":
+            return {"ok": True, "decls": [{"name": n, "type": "dist (t.southPole i₁) (t.points i₂) = …",
+                                           "module": "Mathlib.Geometry.Euclidean.Angle.Incenter",
+                                           "kind": "theorem" if "dist" in n else "definition",
+                                           **({"axioms": ["propext"], "trust": "L1", "status": "proved"}
+                                              if "dist" in n else {})} for n in req["names"]]}
+        raise AssertionError(req)
+    return SimpleNamespace(request=AsyncMock(side_effect=request))
+
+
+class MathlibDocTests(unittest.IsolatedAsyncioTestCase):
+    async def test_mathlib_docstrings_found_by_the_usual_name(self):
+        lean = mathlib_lean()
+        res = await NLIndex(mathlib=True).search(
+            lean, "circumcenter of incenter and two vertices lies on the circumcircle (incenter-excenter lemma)",
+            3, proved_only=True)
+        top = res[0]
+        self.assertEqual(top["name"], "Affine.Triangle.dist_southPole_point_eq_dist_southPole_incenter")
+        self.assertEqual((top["corpus"], top["trust"], top["status"]), ("mathlib", "L1", "proved"))
+        self.assertTrue(top["type"] and top["axioms"])  # printed when shown
+        # a definition is not a proved result
+        self.assertNotIn("Affine.Simplex.southPole", [r["name"] for r in res])
+        res = await NLIndex(mathlib=True).search(lean, "south pole second intersection circumsphere", 3)
+        self.assertIn("Affine.Simplex.southPole", [r["name"] for r in res])
+
+    async def test_off_by_default(self):
+        lean = mathlib_lean()
+        self.assertEqual(await NLIndex().search(lean, "trillium theorem", 3), [])
+        self.assertNotIn("mathlib_doc_page", [c.args[0]["op"] for c in lean.request.await_args_list])
+
+    def test_description_says_so_only_when_enabled(self):
+        tool = main.mcp._tool_manager._tools["search"]
+        saved = tool.description
+        self.assertIn("Mathlib itself is not indexed", saved)
+        try:
+            main.describe_nl_mathlib()
+            self.assertIn('corpus: "mathlib"', tool.description)
+            self.assertNotIn("Mathlib itself is not indexed", tool.description)
+        finally:
+            tool.description = saved
+
+
 class StripTests(unittest.TestCase):
     def test_no_trace_of_query_when_disabled(self):
         import copy

@@ -1,0 +1,46 @@
+{
+ "top": 5,
+ "mathlib_docs": 90593,
+ "variants": {
+  "before": {
+   "tasks": "28/30",
+   "queries": "72/150",
+   "mathlib_results_in_top5": 0,
+   "dogfood_ranks": [
+    null,
+    null,
+    null
+   ]
+  },
+  "phrases": {
+   "tasks": "30/30",
+   "queries": "84/150",
+   "mathlib_results_in_top5": 0,
+   "dogfood_ranks": [
+    null,
+    null,
+    null
+   ]
+  },
+  "mathlib": {
+   "tasks": "29/30",
+   "queries": "83/150",
+   "mathlib_results_in_top5": 229,
+   "dogfood_ranks": [
+    6,
+    1,
+    1
+   ]
+  },
+  "mathlib+phrases": {
+   "tasks": "29/30",
+   "queries": "84/150",
+   "mathlib_results_in_top5": 279,
+   "dogfood_ranks": [
+    1,
+    2,
+    1
+   ]
+  }
+ }
+}

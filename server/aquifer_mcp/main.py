@@ -255,6 +255,18 @@ def strip_nl() -> None:
             tool.parameters.get("properties", {}).pop(p, None)
 
 
+def describe_nl_mathlib() -> None:
+    """With Mathlib's docstrings in the natural-language search, say so in the tool description."""
+    tool = mcp._tool_manager._tools.get("search")
+    if tool:
+        tool.description = tool.description.replace(
+            "`proved_only` keeps proved statements only.",
+            "`proved_only` keeps proved statements only. Mathlib theorems and definitions are\n"
+            "      matched by their docstrings too (`corpus: \"mathlib\"`).").replace(
+            "Mathlib itself is not indexed; use `exact?` / Loogle for Mathlib lemmas.",
+            "`goal` search does not cover Mathlib; use `exact?` / Loogle for Mathlib lemmas by type.")
+
+
 def main() -> None:
     global lean, attempts
     if os.environ.get("AQUIFER_NL_SEARCH") == "off":
@@ -289,6 +301,12 @@ def main() -> None:
         args += ["--exclude", os.path.abspath(f)]
     nl_index.denied = set(a.deny_source)
     nl_index.summaries = load_summaries(a.nl_summaries)
+    # Mathlib's docstrings in the natural-language search; off by default so that the recorded
+    # benchmark conditions (ADR 0011/0014) stay as they were
+    nl_index.mathlib = os.environ.get("AQUIFER_NL_MATHLIB", "off") == "on" and \
+        os.environ.get("AQUIFER_NL_SEARCH") != "off"
+    if nl_index.mathlib:
+        describe_nl_mathlib()
     lexical.denied = set(a.deny_source)
     for sid in a.deny_source:
         args += ["--deny-source", sid]

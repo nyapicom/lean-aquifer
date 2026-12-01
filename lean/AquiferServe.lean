@@ -17,6 +17,8 @@ Protocol: one JSON object per line on stdin, one per line on stdout, in order.
   {"op": "audit", "file": "<Lean file>"}
   {"op": "proof_stats", "name": "…"}   (bench: corpus-local constants the proof uses, transitively)   (bench: search each theorem of the file, ADR 0011 §6)
   {"op": "inspect", "name": "…", "forbidden": [...]}   (audit an imported compiled theorem)
+  {"op": "mathlib_doc_page", "start": 0}   (Mathlib declarations with docstrings, for the NL search)
+  {"op": "decl_brief", "names": ["…"]}   (type, module, axioms and trust of any declaration)
 Every response has "ok": true/false; on false, "error" says why.
 -/
 import Aquifer.Serve.Elab
@@ -411,10 +413,70 @@ def Server.nlPage (s : Server) (req : Json) : IO Json := do
   return Json.mkObj [("ok", true), ("docs", Json.arr docs), ("next", toJson stop),
     ("done", stop == s.index.entries.size)]
 
-def Server.handle (s : Server) (line : String) : IO Json := do
+/-- The declarations of the imported Mathlib modules, in module order and declaration order
+(deterministic), without internal and private names. Mathlib is not a corpus of the index; this
+catalogue only feeds the natural-language search (dogfooding, 2026-12-01: the incenter–excenter
+lemma of Mathlib was not found by a query naming it). -/
+def mathlibDecls (env : Environment) : Array (Name × Name) := Id.run do
+  let mut out := #[]
+  for i in [0:env.header.moduleNames.size] do
+    let m := env.header.moduleNames[i]!
+    unless (`Mathlib).isPrefixOf m do continue
+    for c in env.header.moduleData[i]!.constNames do
+      if c.isInternalDetail || isPrivateName c then continue
+      out := out.push (c, m)
+  return out
+
+/-- Mathlib theorems and definitions with a docstring, `size` catalogue positions a page (default
+4096): name, module, kind and docstring (at most 800 characters). The type is not printed here
+(too slow for the whole of Mathlib); `decl_brief` prints it for the results shown. -/
+def Server.mathlibDocPage (s : Server) (decls : Array (Name × Name)) (req : Json) : IO Json := do
+  let start := (req.getObjValAs? Nat "start").toOption.getD 0
+  let stop := min (start + (req.getObjValAs? Nat "size").toOption.getD 4096) decls.size
+  let mut docs := #[]
+  for i in [start:stop] do
+    let (c, m) := decls[i]!
+    let some ci := s.env.find? c | continue
+    let kind ← match ci with
+      | .thmInfo _ => pure "theorem"
+      | .defnInfo _ | .inductInfo _ | .opaqueInfo _ =>
+        if isInstanceCore s.env c then continue else pure "definition"
+      | _ => continue
+    let some d ← findDocString? s.env c | continue
+    let d := if d.length > 800 then (d.take 800).toString ++ " …" else d
+    docs := docs.push <| Json.mkObj [("name", toString c), ("module", toString m),
+      ("kind", kind), ("doc", d)]
+  return Json.mkObj [("ok", true), ("docs", Json.arr docs), ("next", toJson stop),
+    ("done", stop == decls.size)]
+
+/-- Type, module, kind, axioms and trust of any declaration of the environment (not only indexed
+statements): the results of the natural-language search that come from Mathlib. -/
+def Server.declBrief (s : Server) (req : Json) : IO Json := do
+  let .ok names := req.getObjValAs? (Array String) "names" | return err "missing names"
+  let mut out := #[]
+  for name in names do
+    let n := name.toName
+    let some ci := s.env.find? n | continue
+    let module := (s.env.getModuleIdxFor? n).map fun i => toString s.env.header.moduleNames[i.toNat]!
+    let mut b := Json.mkObj [("name", name), ("type", ← s.ppType n), ("module", toJson module),
+      ("kind", if ci matches .thmInfo _ then "theorem" else "definition")]
+    if ci matches .thmInfo _ then
+      match ← runMeta s.env s.heartbeats (collectAxioms n) with
+      | .ok axs =>
+        let trust := axiomTrust s.env axs
+        b := b |>.setObjVal! "axioms" (toJson (axs.map toString)) |>.setObjVal! "trust" trust
+          |>.setObjVal! "status" (if axs.contains ``sorryAx then "unproven" else
+            if trust == "L1" || trust == "L2" then "proved" else "unverified")
+      | .error _ => b := b.setObjVal! "status" "unknown"
+    out := out.push b
+  return Json.mkObj [("ok", true), ("decls", Json.arr out)]
+
+def Server.handle (s : Server) (decls : Thunk (Array (Name × Name))) (line : String) : IO Json := do
   let some req := (Json.parse line).toOption | return err "invalid JSON"
   match (req.getObjValAs? String "op").toOption with
   | some "nl_page" => s.nlPage req
+  | some "mathlib_doc_page" => s.mathlibDocPage decls.get req
+  | some "decl_brief" => s.declBrief req
   | some "lexical_page" =>
     let start := (req.getObjValAs? Nat "start").toOption.getD 0
     let stop := min (start + 128) s.index.entries.size
@@ -483,6 +545,7 @@ unsafe def main (args : List String) : IO UInt32 := do
     deniedSources := argValues args "--deny-source" }
   IO.eprintln s!"aquifer-serve: {modules} imported, {index.entries.size} statements, \
     {localSet.size} corpus-local constants, ready in {(← IO.monoMsNow) - t0} ms"
+  let decls : Thunk (Array (Name × Name)) := Thunk.mk fun _ => mathlibDecls env
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout
   repeat
@@ -490,7 +553,7 @@ unsafe def main (args : List String) : IO UInt32 := do
     if line.isEmpty then break
     let line := line.trimAsciiEnd.toString
     if line.isEmpty then continue
-    let resp ← try s.handle line catch e => pure (err s!"internal error: {e}")
+    let resp ← try s.handle decls line catch e => pure (err s!"internal error: {e}")
     stdout.putStrLn resp.compress
     stdout.flush
   return 0
