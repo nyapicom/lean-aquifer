@@ -1,0 +1,246 @@
+{
+ "task": "Imo2021P2_imo2021_p2",
+ "condition": "current_nl_strong",
+ "model": "sonnet",
+ "returncode": 0,
+ "wall_seconds": 159.0,
+ "session_seconds": 156.5,
+ "stderr": "",
+ "mcp_status": {
+  "aquifer": "connected"
+ },
+ "tool_calls": {
+  "mcp__aquifer__check": 5
+ },
+ "calls": [
+  {
+   "id": "toolu_01KNUpjVv7D94JK38Z23MZNq",
+   "name": "mcp__aquifer__check",
+   "input": {
+    "file": "import Mathlib\nopen MeasureTheory Set\n\nnoncomputable def G (s : ℝ) : ℝ := (1 - Real.exp (-s)) * s ^ (-(5/4:ℝ))\n\nlemma G_meas : Measurable G := by unfold G; fun_prop\n\nlemma G_nonneg {s : ℝ} (hs : 0 < s) : 0 ≤ G s := by\n  unfold G\n  have : Real.exp (-s) ≤ 1 := by rw [Real.exp_le_one_iff]; linarith\n  have := Real.rpow_nonneg hs.le (-(5/4:ℝ))\n  apply mul_nonneg <;> linarith\n\nlemma G_int : IntegrableOn G (Ioi 0) := by\n  have h1 : IntegrableOn G (Ioc 0 1) := by\n    have hi : IntegrableOn (fun s : ℝ => s ^ (-(1/4:ℝ))) (Ioc 0 1) := by\n      have := intervalIntegral.intervalIntegrable_rpow' (a := 0) (b := 1) (r := -(1/4:ℝ)) (by norm_num)\n      exact (intervalIntegrable_iff_integrableOn_Ioc_of_le zero_le_one).1 this\n    refine Integrable.mono' hi G_meas.aestronglyMeasurable ?_\n    filter_upwards [ae_restrict_mem measurableSet_Ioc] with s hs\n    have h0 := G_nonneg hs.1\n    rw [Real.norm_eq_abs, abs_of_nonneg h0]\n    have e := Real.add_one_le_exp (-s)\n    have : s ^ (-(1/4:ℝ)) = s * s ^ (-(5/4:ℝ)) := by\n      rw [← Real.rpow_one_add' hs.1.le (by norm_num)]; norm_num\n    rw [this]; unfold G\n    apply mul_le_mul_of_nonneg_right (by linarith) (Real.rpow_nonneg hs.1.le _)\n  have h2 : IntegrableOn G (Ioi 1) := by\n    have hi : IntegrableOn (fun s : ℝ => s ^ (-(5/4:ℝ))) (Ioi 1) :=\n      integrableOn_Ioi_rpow_of_lt (by norm_num) one_pos\n    refine Integrable.mono' hi G_meas.aestronglyMeasurable ?_\n    filter_upwards [ae_restrict_mem measurableSet_Ioi] with s hs\n    have hs0 : (0:ℝ) < s := lt_trans one_pos hs\n    have h0 := G_nonneg hs0\n    rw [Real.norm_eq_abs, abs_of_nonneg h0]\n    unfold G\n    have : 0 < Real.exp (-s) := Real.exp_pos _\n    have := Real.rpow_nonneg hs0.le (-(5/4:ℝ))\n    nlinarith\n  have := h1.union h2\n  rwa [Ioc_union_Ioi_eq_Ioi zero_le_one] at this\n\nlemma G_pos : 0 < ∫ s in Ioi (0:ℝ), G s := by\n  rw [setIntegral_pos_iff_support_of_nonneg_ae]\n  · have : Function.support G ∩ Ioi 0 = Ioi 0 := by\n      ext s\n      simp only [mem_inter_iff, Function.mem_support, mem_Ioi]\n      constructor\n      · exact fun h => h.2\n      · intro hs\n        refine ⟨?_, hs⟩\n        have : Real.exp (-s) < 1 := by rw [Real.exp_lt_one]; linarith\n        unfold G\n        have := Real.rpow_pos_of_pos hs (-(5/4:ℝ))\n        apply mul_ne_zero <;> [linarith; exact this.ne']\n    rw [this]; simp\n  · filter_upwards [ae_restrict_mem measurableSet_Ioi] with s hs using G_nonneg hs\n  · exact G_int\n\nnoncomputable def H (d t : ℝ) : ℝ := (1 - Real.exp (-(t * d^2))) * t ^ (-(5/4:ℝ))\n\nlemma H_eq {c t : ℝ} (hc : 0 < c) (ht : 0 < t) : (1 - Real.exp (-(t * c))) * t ^ (-(5/4:ℝ)) = c ^ (5/4:ℝ) * G (c * t) := by\n  unfold G\n  rw [Real.mul_rpow hc.le ht.le, mul_comm t c]\n  have : c ^ (5/4:ℝ) * c ^ (-(5/4:ℝ)) = 1 := by\n    rw [← Real.rpow_add hc]; simp\n  calc _ = (c ^ (5/4:ℝ) * c ^ (-(5/4:ℝ))) * ((1 - Real.exp (-(c * t))) * t ^ (-(5/4:ℝ))) := by rw [this]; ring\n    _ = _ := by ring\n\nlemma H_int {d : ℝ} : IntegrableOn (H d) (Ioi 0) := by\n  by_cases hd : d = 0\n  · subst hd; simp [H]\n  have hc : 0 < d^2 := by positivity\n  have h : IntegrableOn (fun t => G (d^2 * t)) (Ioi 0) := by\n    rw [integrableOn_Ioi_comp_mul_left_iff G 0 hc]\n    simpa using G_int\n  have := h.const_mul ((d^2) ^ (5/4:ℝ))\n  refine this.congr_fun (fun t ht => ?_) measurableSet_Ioi\n  exact (H_eq hc ht).symm\n\nlemma H_val (d : ℝ) : ∫ t in Ioi (0:ℝ), H d t = (∫ s in Ioi (0:ℝ), G s) * √|d| := by\n  by_cases hd : d = 0\n  · subst hd; simp [H]\n  have hc : 0 < d^2 := by positivity\n  have : ∫ t in Ioi (0:ℝ), H d t = ∫ t in Ioi (0:ℝ), (d^2) ^ (5/4:ℝ) * G (d^2 * t) :=\n    setIntegral_congr_fun measurableSet_Ioi (fun t ht => H_eq hc ht)\n  rw [this, integral_const_mul, integral_comp_mul_left_Ioi G 0 hc]\n  simp only [mul_zero, smul_eq_mul]\n  have h5 : (d^2) ^ (5/4:ℝ) = (d^2) ^ (1/4:ℝ) * d^2 := by\n    rw [show (5/4:ℝ) = 1/4 + 1 by norm_num, Real.rpow_add hc]; simp\n  have h4 : (d^2) ^ (1/4:ℝ) = √|d| := by\n    rw [Real.sqrt_eq_rpow, ← sq_abs d, ← Real.rpow_natCast, ← Real.rpow_mul (abs_nonneg d)]\n    norm_num\n  rw [h5, h4]\n  field_simp\n\nlemma key (n : ℕ) (x a : Fin n → ℝ) (c : ℝ) (hc : 0 ≤ c) :\n    0 ≤ ∑ i, ∑ j, a i * a j * Real.sinh (c * x i * x j) := by\n  have h : HasSum (fun k : ℕ => c^(2*k+1) / ((2*k+1).factorial : ℝ) * (∑ i, a i * x i ^ (2*k+1))^2)\n      (∑ i, ∑ j, a i * a j * Real.sinh (c * x i * x j)) := by\n    refine hasSum_sum.2 ?_ |>.congr_fun ?_ \n    all_goals sorry\n  exact h.nonneg (fun k => by positivity)\n"
+   },
+   "is_error": false,
+   "result_excerpt": "[{\"type\": \"text\", \"text\": \"{\\n  \\\"decls\\\": [\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"H_val\\\",\\n      \\\"trust\\\": \\\"L1\\\"\\n    },\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"sorryAx\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"H_int\\\",\\n      \\\"trust\\\": \\\"rejected\\\"\\n    },\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"def\\\",\\n      \\\"name\\\": \\\"H\\\",\\n      \\\"trust\\\": \\\"L1\\\"\\n    },\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"H_eq\\\",\\n      \\\"trust\\\": \\\"L1\\\"\\n    },\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"sorryAx\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"key\\\",\\n      \\\"trust\\\": \\\"rejected\\\"\\n    },\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"sorryAx\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"G_pos\\\",\\n      \\\"trust\\\": \\\"rejected\\\"\\n    },\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n",
+   "check": {
+    "passed": false,
+    "error": null,
+    "errors": 5,
+    "sorry": true,
+    "suggested": [
+     "Usa2018P2.f_lt_one"
+    ],
+    "related_by_meaning": [
+     "Romania1998P12.exp_strict_mono'",
+     "Romania1998P12.exp_strict_anti'",
+     "Bugeaud01.problem_10_3_of_waldschmidt",
+     "VoronovskajaTypeFormula.integrableOn_one_sub_cdf_gaussianReal_pow",
+     "VoronovskajaTypeFormula.integrableOn_one_sub_cdf_gaussianReal_rpow",
+     "NLSCritical.LocalSchwartzSolution.L10_loc"
+    ]
+   }
+  },
+  {
+   "id": "toolu_015eRi5DQqJNADtkAvy4LUXj",
+   "name": "mcp__aquifer__check",
+   "input": {
+    "file": "import Mathlib\nopen MeasureTheory Set\n\nlemma key (n : ℕ) (x a : Fin n → ℝ) (c : ℝ) (hc : 0 ≤ c) :\n    0 ≤ ∑ i, ∑ j, a i * a j * Real.sinh (c * x i * x j) := by\n  have h : HasSum (fun k : ℕ => ∑ i, ∑ j, a i * a j * ((c * x i * x j)^(2*k+1) / ((2*k+1).factorial : ℝ)))\n      (∑ i, ∑ j, a i * a j * Real.sinh (c * x i * x j)) :=\n    hasSum_sum (fun i _ => hasSum_sum (fun j _ => (Real.hasSum_sinh (c * x i * x j)).mul_left (a i * a j)))\n  have e : ∀ k : ℕ, (∑ i, ∑ j, a i * a j * ((c * x i * x j)^(2*k+1) / ((2*k+1).factorial : ℝ)))\n      = c^(2*k+1) / ((2*k+1).factorial : ℝ) * (∑ i, a i * x i ^ (2*k+1))^2 := by\n    intro k\n    rw [sq, Finset.sum_mul_sum, Finset.mul_sum]\n    refine Finset.sum_congr rfl (fun i _ => ?_)\n    rw [Finset.mul_sum]\n    refine Finset.sum_congr rfl (fun j _ => ?_)\n    rw [mul_pow, mul_pow]; ring\n  simp_rw [e] at h\n  exact h.nonneg (fun k => by positivity)\n"
+   },
+   "is_error": false,
+   "result_excerpt": "[{\"type\": \"text\", \"text\": \"{\\n  \\\"decls\\\": [\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"key\\\",\\n      \\\"trust\\\": \\\"L1\\\"\\n    }\\n  ],\\n  \\\"messages\\\": [],\\n  \\\"ok\\\": true,\\n  \\\"passed\\\": true\\n}\"}]",
+   "check": {
+    "passed": true,
+    "error": null,
+    "errors": 0,
+    "sorry": false,
+    "suggested": [],
+    "related_by_meaning": []
+   }
+  },
+  {
+   "id": "toolu_01AWEjDMHMJDnUEtFn3AvRPC",
+   "name": "mcp__aquifer__check",
+   "input": {
+    "file": "import Mathlib\nopen MeasureTheory Set\n\nnoncomputable def G (s : ℝ) : ℝ := (1 - Real.exp (-s)) * s ^ (-(5/4:ℝ))\nnoncomputable def H (d t : ℝ) : ℝ := (1 - Real.exp (-(t * d^2))) * t ^ (-(5/4:ℝ))\nlemma G_pos : 0 < ∫ s in Ioi (0:ℝ), G s := by sorry\nlemma H_int {d : ℝ} : IntegrableOn (H d) (Ioi 0) := by sorry\nlemma H_val (d : ℝ) : ∫ t in Ioi (0:ℝ), H d t = (∫ s in Ioi (0:ℝ), G s) * √|d| := by sorry\nlemma key (n : ℕ) (x a : Fin n → ℝ) (c : ℝ) (hc : 0 ≤ c) :\n    0 ≤ ∑ i, ∑ j, a i * a j * Real.sinh (c * x i * x j) := by sorry\n\nlemma pw (n : ℕ) (x : Fin n → ℝ) (t : ℝ) (ht : 0 ≤ t) :\n    ∑ i, ∑ j, Real.exp (-(t * (x i + x j)^2)) ≤ ∑ i, ∑ j, Real.exp (-(t * (x i - x j)^2)) := by\n  have k := key n x (fun i => Real.exp (-(t * x i ^ 2))) (2*t) (by positivity)\n  have e : ∀ u v : ℝ, Real.exp (-(t*(u-v)^2)) - Real.exp (-(t*(u+v)^2)) =\n      2 * (Real.exp (-(t * u ^ 2)) * Real.exp (-(t * v ^ 2)) * Real.sinh (2*t*u*v)) := by\n    intro u v\n    rw [Real.sinh_eq, ← Real.exp_add, ← Real.exp_add, ← Real.exp_add]\n    have h1 : -(t*(u-v)^2) = (-(t*u^2) + -(t*v^2)) + 2*t*u*v := by ring\n    have h2 : -(t*(u+v)^2) = (-(t*u^2) + -(t*v^2)) + -(2*t*u*v) := by ring\n    rw [h1, h2]; ring\n  have : 0 ≤ ∑ i, ∑ j, (Real.exp (-(t * (x i - x j)^2)) - Real.exp (-(t * (x i + x j)^2))) := by\n    simp_rw [e, ← Finset.mul_sum]\n    positivity\n  simp_rw [Finset.sum_sub_distrib] at this\n  linarith\n\nlemma sumint (n : ℕ) (f : Fin n → Fin n → ℝ) :\n    IntegrableOn (fun t => ∑ i, ∑ j, H (f i j) t) (Ioi 0) ∧\n    (∫ s in Ioi (0:ℝ), G s) * ∑ i, ∑ j, √|f i j| = ∫ t in Ioi (0:ℝ), ∑ i, ∑ j, H (f i j) t := by\n  constructor\n  · exact integrable_finset_sum _ (fun i _ => integrable_finset_sum _ (fun j _ => H_int))\n  · rw [integral_finset_sum _ (fun i _ => integrable_finset_sum _ (fun j _ => H_int))]\n    rw [Finset.mul_sum]\n    refine Finset.sum_congr rfl (fun i _ => ?_)\n    rw [integral_finset_sum _ (fun j _ => H_int), Finset.mul_sum]\n    refine Finset.sum_congr rfl (fun j _ => ?_)\n    rw [H_val]\n\ntheorem task : ∀ (n : ℕ) (x : Fin n → ℝ), ∑ i : Fin n, ∑ j : Fin n, √|x i - x j| ≤ ∑ i : Fin n, ∑ j : Fin n, √|x i + x j| := by\n  intro n x\n  obtain ⟨h1, e1⟩ := sumint n (fun i j => x i - x j)\n  obtain ⟨h2, e2⟩ := sumint n (fun i j => x i + x j)\n  refine le_of_mul_le_mul_left ?_ G_pos\n  rw [e1, e2]\n  refine setIntegral_mono_on h1 h2 measurableSet_Ioi (fun t ht => ?_)\n  have ht' : (0:ℝ) < t := ht\n  have hp := pw n x t ht'.le\n  have hr := Real.rpow_nonneg ht'.le (-(5/4:ℝ))\n  simp only [H]\n  simp_rw [← Finset.sum_mul]\n  apply mul_le_mul_of_nonneg_right _ hr\n  simp only [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin]\n  linarith\n"
+   },
+   "is_error": false,
+   "result_excerpt": "[{\"type\": \"text\", \"text\": \"{\\n  \\\"decls\\\": [\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"sorryAx\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"H_val\\\",\\n      \\\"trust\\\": \\\"rejected\\\"\\n    },\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"sorryAx\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"pw\\\",\\n      \\\"trust\\\": \\\"rejected\\\"\\n    },\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"sorryAx\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"task\\\",\\n      \\\"trust\\\": \\\"rejected\\\"\\n    },\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"sorryAx\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"H_int\\\",\\n      \\\"trust\\\": \\\"rejected\\\"\\n    },\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"def\\\",\\n      \\\"name\\\": \\\"H\\\",\\n      \\\"trust\\\": \\\"L1\\\"\\n    },\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"sorryAx\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"key\\\",\\n      \\\"trust\\\": \\\"rejected\\\"\\n    },\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"sorryAx\\\",\\n        \\\"Classical.",
+   "check": {
+    "passed": false,
+    "error": null,
+    "errors": 3,
+    "sorry": true,
+    "suggested": [
+     "Imo2026P3.codexDyadicWeights_pos",
+     "Imo2026P3.bisectLengths_pos",
+     "Imo2026P3.pieceLengths_pos",
+     "Usa2018P2.l_nonneg"
+    ],
+    "related_by_meaning": [
+     "Imo1988P4.root_Ioi",
+     "VoronovskajaTypeFormula.bezierBias_eq_sub",
+     "Imo2020P4.aux_pow",
+     "VoronovskajaTypeFormula.integrableOn_one_sub_cdf_gaussianReal_pow",
+     "VoronovskajaTypeFormula.integrableOn_one_sub_cdf_gaussianReal_rpow",
+     "NLSCritical.LocalSchwartzSolution.L10_loc"
+    ]
+   }
+  },
+  {
+   "id": "toolu_01YTCoMoqZFygGyZhzkVCfZq",
+   "name": "mcp__aquifer__check",
+   "input": {
+    "file": "import Mathlib\nopen MeasureTheory\n#check @integral_finsetSum\n#check @integrable_finsetSum\n#check @MeasureTheory.integrable_finset_sum\n#check @IntegrableOn.sum",
+    "suggest": false
+   },
+   "is_error": false,
+   "result_excerpt": "[{\"type\": \"text\", \"text\": \"{\\n  \\\"decls\\\": [],\\n  \\\"messages\\\": [\\n    {\\n      \\\"column\\\": 0,\\n      \\\"line\\\": 3,\\n      \\\"severity\\\": \\\"info\\\",\\n      \\\"text\\\": \\\"@integral_finsetSum : ∀ {α : Type u_1} {G : Type u_2} [inst : NormedAddCommGroup G] [inst_1 : NormedSpace ℝ G]\\\\n  {m : MeasurableSpace α} {μ : Measure α} {ι : Type u_3} (s : Finset ι) {f : ι → α → G},\\\\n  (∀ i ∈ s, Integrable (f i) μ) → ∫ (a : α), ∑ i ∈ s, f i a ∂μ = ∑ i ∈ s, ∫ (a : α), f i a ∂μ\\\"\\n    },\\n    {\\n      \\\"column\\\": 0,\\n      \\\"line\\\": 4,\\n      \\\"severity\\\": \\\"info\\\",\\n      \\\"text\\\": \\\"@integrable_finsetSum : ∀ {α : Type u_1} {m : MeasurableSpace α} {μ : Measure α} {ε' : Type u_2}\\\\n  [inst : TopologicalSpace ε'] [inst_1 : ESeminormedAddCommMonoid ε'] [ContinuousAdd ε'] {ι : Type u_3} (s : Finset ι)\\\\n  {f : ι → α → ε'}, (∀ i ∈ s, Integrable (f i) μ) → Integrable (fun a => ∑ i ∈ s, f i a) μ\\\"\\n    },\\n    {\\n      \\\"column\\\": 8,\\n      \\\"line\\\": 5,\\n      \\\"severity\\\": \\\"error\\\",\\n      \\\"text\\\": \\\"Unknown identifier `MeasureTheory.integrable_finset_sum`\\\"\\n    },\\n    {\\n      \\\"column\\\": 8,\\n      \\\"line\\\": 6,\\n      \\\"severity\\\": \\\"error\\\",\\n      \\\"text\\\": \\\"Unknown constant `MeasureTheory.IntegrableOn.sum`\\\"\\n    }\\n  ],\\n  \\\"ok\\\": true,\\n  \\\"passed\\\": false\\n}\"}]",
+   "check": {
+    "passed": false,
+    "error": null,
+    "errors": 2,
+    "sorry": false,
+    "suggested": [],
+    "related_by_meaning": []
+   }
+  },
+  {
+   "id": "toolu_017BUubnvYX31qPpKRMFxVE4",
+   "name": "mcp__aquifer__check",
+   "input": {
+    "file": "import Mathlib\nopen MeasureTheory Set\n\nnoncomputable def G (s : ℝ) : ℝ := (1 - Real.exp (-s)) * s ^ (-(5/4:ℝ))\n\nlemma G_meas : Measurable G := by unfold G; fun_prop\n\nlemma G_nonneg {s : ℝ} (hs : 0 < s) : 0 ≤ G s := by\n  unfold G\n  have : Real.exp (-s) ≤ 1 := by rw [Real.exp_le_one_iff]; linarith\n  have := Real.rpow_nonneg hs.le (-(5/4:ℝ))\n  apply mul_nonneg <;> linarith\n\nlemma G_int : IntegrableOn G (Ioi 0) := by\n  have h1 : IntegrableOn G (Ioc 0 1) := by\n    have hi : IntegrableOn (fun s : ℝ => s ^ (-(1/4:ℝ))) (Ioc 0 1) := by\n      have := intervalIntegral.intervalIntegrable_rpow' (a := 0) (b := 1) (r := -(1/4:ℝ)) (by norm_num)\n      exact (intervalIntegrable_iff_integrableOn_Ioc_of_le zero_le_one).1 this\n    refine Integrable.mono' hi G_meas.aestronglyMeasurable ?_\n    filter_upwards [ae_restrict_mem measurableSet_Ioc] with s hs\n    have h0 := G_nonneg hs.1\n    rw [Real.norm_eq_abs, abs_of_nonneg h0]\n    have e := Real.add_one_le_exp (-s)\n    have : s ^ (-(1/4:ℝ)) = s * s ^ (-(5/4:ℝ)) := by\n      rw [← Real.rpow_one_add' hs.1.le (by norm_num)]; norm_num\n    rw [this]; unfold G\n    apply mul_le_mul_of_nonneg_right (by linarith) (Real.rpow_nonneg hs.1.le _)\n  have h2 : IntegrableOn G (Ioi 1) := by\n    have hi : IntegrableOn (fun s : ℝ => s ^ (-(5/4:ℝ))) (Ioi 1) :=\n      integrableOn_Ioi_rpow_of_lt (by norm_num) one_pos\n    refine Integrable.mono' hi G_meas.aestronglyMeasurable ?_\n    filter_upwards [ae_restrict_mem measurableSet_Ioi] with s hs\n    have hs0 : (0:ℝ) < s := lt_trans one_pos hs\n    have h0 := G_nonneg hs0\n    rw [Real.norm_eq_abs, abs_of_nonneg h0]\n    unfold G\n    have : 0 < Real.exp (-s) := Real.exp_pos _\n    have := Real.rpow_nonneg hs0.le (-(5/4:ℝ))\n    nlinarith\n  have := h1.union h2\n  rwa [Ioc_union_Ioi_eq_Ioi zero_le_one] at this\n\nlemma G_pos : 0 < ∫ s in Ioi (0:ℝ), G s := by\n  rw [setIntegral_pos_iff_support_of_nonneg_ae]\n  · have : Function.support G ∩ Ioi 0 = Ioi 0 := by\n      ext s\n      simp only [mem_inter_iff, Function.mem_support, mem_Ioi]\n      constructor\n      · exact fun h => h.2\n      · intro hs\n        refine ⟨?_, hs⟩\n        have : Real.exp (-s) < 1 := by\n          have := Real.exp_lt_exp.2 (show -s < 0 by linarith)\n          simpa using this\n        unfold G\n        have := Real.rpow_pos_of_pos hs (-(5/4:ℝ))\n        apply mul_ne_zero <;> [linarith; exact this.ne']\n    rw [this]; simp\n  · filter_upwards [ae_restrict_mem measurableSet_Ioi] with s hs using G_nonneg hs\n  · exact G_int\n\nnoncomputable def H (d t : ℝ) : ℝ := (1 - Real.exp (-(t * d^2))) * t ^ (-(5/4:ℝ))\n\nlemma H_eq {c t : ℝ} (hc : 0 < c) (ht : 0 < t) : (1 - Real.exp (-(t * c))) * t ^ (-(5/4:ℝ)) = c ^ (5/4:ℝ) * G (c * t) := by\n  unfold G\n  rw [Real.mul_rpow hc.le ht.le, mul_comm t c]\n  have : c ^ (5/4:ℝ) * c ^ (-(5/4:ℝ)) = 1 := by\n    rw [← Real.rpow_add hc]; simp\n  calc _ = (c ^ (5/4:ℝ) * c ^ (-(5/4:ℝ))) * ((1 - Real.exp (-(c * t))) * t ^ (-(5/4:ℝ))) := by rw [this]; ring\n    _ = _ := by ring\n\nlemma H_int {d : ℝ} : IntegrableOn (H d) (Ioi 0) := by\n  by_cases hd : d = 0\n  · subst hd\n    have : H 0 = fun _ => 0 := by funext t; simp [H]\n    rw [this]; exact integrableOn_zero\n  have hc : 0 < d^2 := by positivity\n  have h : IntegrableOn (fun t => G (d^2 * t)) (Ioi 0) := by\n    rw [integrableOn_Ioi_comp_mul_left_iff G 0 hc]\n    simpa using G_int\n  have := h.const_mul ((d^2) ^ (5/4:ℝ))\n  exact IntegrableOn.congr_fun this (fun t ht => (H_eq hc ht).symm) measurableSet_Ioi\n\nlemma H_val (d : ℝ) : ∫ t in Ioi (0:ℝ), H d t = (∫ s in Ioi (0:ℝ), G s) * √|d| := by\n  by_cases hd : d = 0\n  · subst hd; simp [H]\n  have hc : 0 < d^2 := by positivity\n  have : ∫ t in Ioi (0:ℝ), H d t = ∫ t in Ioi (0:ℝ), (d^2) ^ (5/4:ℝ) * G (d^2 * t) :=\n    setIntegral_congr_fun measurableSet_Ioi (fun t ht => H_eq hc ht)\n  rw [this, integral_const_mul, integral_comp_mul_left_Ioi G 0 hc]\n  simp only [mul_zero, smul_eq_mul]\n  have h5 : (d^2) ^ (5/4:ℝ) = (d^2) ^ (1/4:ℝ) * d^2 := by\n    rw [show (5/4:ℝ) = 1/4 + 1 by norm_num, Real.rpow_add hc]; simp\n  have h4 : (d^2) ^ (1/4:ℝ) = √|d| := by\n    rw [Real.sqrt_eq_rpow, ← sq_abs d, ← Real.rpow_natCast, ← Real.rpow_mul (abs_nonneg d)]\n    norm_num\n  rw [h5, h4]\n  field_simp\n\nlemma key (n : ℕ) (x a : Fin n → ℝ) (c : ℝ) (hc : 0 ≤ c) :\n    0 ≤ ∑ i, ∑ j, a i * a j * Real.sinh (c * x i * x j) := by\n  have h : HasSum (fun k : ℕ => ∑ i, ∑ j, a i * a j * ((c * x i * x j)^(2*k+1) / ((2*k+1).factorial : ℝ)))\n      (∑ i, ∑ j, a i * a j * Real.sinh (c * x i * x j)) :=\n    hasSum_sum (fun i _ => hasSum_sum (fun j _ => (Real.hasSum_sinh (c * x i * x j)).mul_left (a i * a j)))\n  have e : ∀ k : ℕ, (∑ i, ∑ j, a i * a j * ((c * x i * x j)^(2*k+1) / ((2*k+1).factorial : ℝ)))\n      = c^(2*k+1) / ((2*k+1).factorial : ℝ) * (∑ i, a i * x i ^ (2*k+1))^2 := by\n    intro k\n    rw [sq, Finset.sum_mul_sum, Finset.mul_sum]\n    refine Finset.sum_congr rfl (fun i _ => ?_)\n    rw [Finset.mul_sum]\n    refine Finset.sum_congr rfl (fun j _ => ?_)\n    rw [mul_pow, mul_pow]; ring\n  simp_rw [e] at h\n  exact h.nonneg (fun k => by positivity)\n\nlemma pw (n : ℕ) (x : Fin n → ℝ) (t : ℝ) (ht : 0 ≤ t) :\n    ∑ i, ∑ j, Real.exp (-(t * (x i + x j)^2)) ≤ ∑ i, ∑ j, Real.exp (-(t * (x i - x j)^2)) := by\n  have k := key n x (fun i => Real.exp (-(t * x i ^ 2))) (2*t) (by positivity)\n  have e : ∀ u v : ℝ, Real.exp (-(t*(u-v)^2)) - Real.exp (-(t*(u+v)^2)) =\n      2 * (Real.exp (-(t * u ^ 2)) * Real.exp (-(t * v ^ 2)) * Real.sinh (2*t*u*v)) := by\n    intro u v\n    have h1 : -(t*(u-v)^2) = (-(t*u^2) + -(t*v^2)) + 2*t*u*v := by ring\n    have h2 : -(t*(u+v)^2) = (-(t*u^2) + -(t*v^2)) + -(2*t*u*v) := by ring\n    rw [h1, h2, Real.sinh_eq]\n    simp only [Real.exp_add]; ring\n  have : 0 ≤ ∑ i, ∑ j, (Real.exp (-(t * (x i - x j)^2)) - Real.exp (-(t * (x i + x j)^2))) := by\n    simp_rw [e, ← Finset.mul_sum]\n    positivity\n  simp_rw [Finset.sum_sub_distrib] at this\n  linarith\n\nlemma sumint (n : ℕ) (f : Fin n → Fin n → ℝ) :\n    IntegrableOn (fun t => ∑ i, ∑ j, H (f i j) t) (Ioi 0) ∧\n    (∫ s in Ioi (0:ℝ), G s) * ∑ i, ∑ j, √|f i j| = ∫ t in Ioi (0:ℝ), ∑ i, ∑ j, H (f i j) t := by\n  constructor\n  · exact integrable_finsetSum _ (fun i _ => integrable_finsetSum _ (fun j _ => H_int))\n  · rw [integral_finsetSum _ (fun i _ => integrable_finsetSum _ (fun j _ => H_int))]\n    rw [Finset.mul_sum]\n    refine Finset.sum_congr rfl (fun i _ => ?_)\n    rw [integral_finsetSum _ (fun j _ => H_int), Finset.mul_sum]\n    refine Finset.sum_congr rfl (fun j _ => ?_)\n    rw [H_val]\n\ntheorem task : ∀ (n : ℕ) (x : Fin n → ℝ), ∑ i : Fin n, ∑ j : Fin n, √|x i - x j| ≤ ∑ i : Fin n, ∑ j : Fin n, √|x i + x j| := by\n  intro n x\n  obtain ⟨h1, e1⟩ := sumint n (fun i j => x i - x j)\n  obtain ⟨h2, e2⟩ := sumint n (fun i j => x i + x j)\n  refine le_of_mul_le_mul_left ?_ G_pos\n  rw [e1, e2]\n  refine setIntegral_mono_on h1 h2 measurableSet_Ioi (fun t ht => ?_)\n  have ht' : (0:ℝ) < t := ht\n  have hp := pw n x t ht'.le\n  have hr := Real.rpow_nonneg ht'.le (-(5/4:ℝ))\n  simp only [H]\n  simp_rw [← Finset.sum_mul]\n  apply mul_le_mul_of_nonneg_right _ hr\n  simp only [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin]\n  linarith\n",
+    "suggest": false
+   },
+   "is_error": false,
+   "result_excerpt": "[{\"type\": \"text\", \"text\": \"{\\n  \\\"decls\\\": [\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"H_val\\\",\\n      \\\"trust\\\": \\\"L1\\\"\\n    },\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"pw\\\",\\n      \\\"trust\\\": \\\"L1\\\"\\n    },\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"task\\\",\\n      \\\"trust\\\": \\\"L1\\\"\\n    },\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"H_int\\\",\\n      \\\"trust\\\": \\\"L1\\\"\\n    },\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"def\\\",\\n      \\\"name\\\": \\\"H\\\",\\n      \\\"trust\\\": \\\"L1\\\"\\n    },\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"H_eq\\\",\\n      \\\"trust\\\": \\\"L1\\\"\\n    },\\n    {\\n      \\\"axioms\\\": [\\n        \\\"propext\\\",\\n        \\\"Classical.choice\\\",\\n        \\\"Quot.sound\\\"\\n      ],\\n      \\\"kind\\\": \\\"theorem\\\",\\n      \\\"name\\\": \\\"key\\\",\\n      \\\"trust\\\": \\\"L1\\\"\\n    },\\n    {\\n      \\\"axioms\\\": [\\",
+   "check": {
+    "passed": true,
+    "error": null,
+    "errors": 0,
+    "sorry": false,
+    "suggested": [],
+    "related_by_meaning": []
+   }
+  }
+ ],
+ "result": {
+  "duration_api_ms": 124021,
+  "stop_reason": "end_turn",
+  "session_id": "2206c7c2-d998-4895-ad58-65c1e405d554",
+  "total_cost_usd": 0.3614264,
+  "usage": {
+   "input_tokens": 12,
+   "cache_creation_input_tokens": 31462,
+   "cache_read_input_tokens": 106344,
+   "output_tokens": 22492,
+   "output_tokens_details": {
+    "thinking_tokens": 7548
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 31462,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 5008,
+     "cache_read_input_tokens": 29194,
+     "cache_creation_input_tokens": 5638,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 5638
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "modelUsage": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 12,
+    "outputTokens": 22492,
+    "cacheReadInputTokens": 106344,
+    "cacheCreationInputTokens": 31462,
+    "webSearchRequests": 0,
+    "costUSD": 0.3614264,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 7548,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 31462,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+   "spawned": 0,
+   "requested": {
+    "background": 0,
+    "foreground": 0,
+    "unset": 0
+   },
+   "started_in_background": 0,
+   "max_depth": 0,
+   "spawned_by_subagents": 0,
+   "completed": 0,
+   "failed": 0,
+   "killed": {
+    "parent": 0,
+    "user": 0,
+    "system": 0
+   },
+   "refused": {
+    "depth_limit": 0,
+    "concurrency_limit": 0,
+    "budget": 0
+   },
+   "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 6,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "The proof compiles with `check` and uses only the standard axioms. I did not run `verify` on the final file.\n\nThe idea is an integral representation of the square root. For c > 0, ∫₀^∞ (1 − e^{−tc}) t^{−5/4} dt = C·c^{1/4}, where C = ∫₀^∞ (1 − e^{−s}) s^{−5/4} ds is positive and finite. With c = d², this gives √|d| = (1/C)·∫₀^∞ (1 − e^{−t d²}) t^{−5/4} dt, which also holds for d = 0.\n\nThe inequality then reduces to a pointwise one. For each t ≥ 0, ∑ᵢⱼ e^{−t(xᵢ+xⱼ)²} ≤ ∑ᵢⱼ e^{−t(xᵢ−xⱼ)²}. Write aᵢ = e^{−t xᵢ²}. The difference of the two sides is 2∑ᵢⱼ aᵢaⱼ sinh(2t xᵢxⱼ). Expanding sinh as a power series turns this into a sum of terms (2t)^{2k+1}/(2k+1)! · (∑ᵢ aᵢ xᵢ^{2k+1})², each of which is nonnegative.\n\nThe Lean file has these lemmas:\n- `G_int`, `G_pos`: integrability and positivity of C.\n- `H_eq`, `H_int`, `H_val`: the scaling identity.\n- `key`, `pw`: the series argument.\n- `sumint`: exchanging the finite sums with the integral.\n\n```lean\nimport Mathlib\nopen MeasureTheory Set\n\nnoncomputable def G (s : ℝ) : ℝ := (1 - Real.exp (-s)) * s ^ (-(5/4:ℝ))\n\nlemma G_meas : Measurable G := by unfold G; fun_prop\n\nlemma G_nonneg {s : ℝ} (hs : 0 < s) : 0 ≤ G s := by\n  unfold G\n  have : Real.exp (-s) ≤ 1 := by rw [Real.exp_le_one_iff]; linarith\n  have := Real.rpow_nonneg hs.le (-(5/4:ℝ))\n  apply mul_nonneg <;> linarith\n\nlemma G_int : IntegrableOn G (Ioi 0) := by\n  have h1 : IntegrableOn G (Ioc 0 1) := by\n    have hi : IntegrableOn (fun s : ℝ => s ^ (-(1/4:ℝ))) (Ioc 0 1) := by\n      have := intervalIntegral.intervalIntegrable_rpow' (a := 0) (b := 1) (r := -(1/4:ℝ)) (by norm_num)\n      exact (intervalIntegrable_iff_integrableOn_Ioc_of_le zero_le_one).1 this\n    refine Integrable.mono' hi G_meas.aestronglyMeasurable ?_\n    filter_upwards [ae_restrict_mem measurableSet_Ioc] with s hs\n    have h0 := G_nonneg hs.1\n    rw [Real.norm_eq_abs, abs_of_nonneg h0]\n    have e := Real.add_one_le_exp (-s)\n    have : s ^ (-(1/4:ℝ)) = s * s ^ (-(5/4:ℝ)) := by\n      rw [← Real.rpow_one_add' hs.1.le (by norm_num)]; norm_num\n    rw [this]; unfold G\n    apply mul_le_mul_of_nonneg_right (by linarith) (Real.rpow_nonneg hs.1.le _)\n  have h2 : IntegrableOn G (Ioi 1) := by\n    have hi : IntegrableOn (fun s : ℝ => s ^ (-(5/4:ℝ))) (Ioi 1) :=\n      integrableOn_Ioi_rpow_of_lt (by norm_num) one_pos\n    refine Integrable.mono' hi G_meas.aestronglyMeasurable ?_\n    filter_upwards [ae_restrict_mem measurableSet_Ioi] with s hs\n    have hs0 : (0:ℝ) < s := lt_trans one_pos hs\n    have h0 := G_nonneg hs0\n    rw [Real.norm_eq_abs, abs_of_nonneg h0]\n    unfold G\n    have : 0 < Real.exp (-s) := Real.exp_pos _\n    have := Real.rpow_nonneg hs0.le (-(5/4:ℝ))\n    nlinarith\n  have := h1.union h2\n  rwa [Ioc_union_Ioi_eq_Ioi zero_le_one] at this\n\nlemma G_pos : 0 < ∫ s in Ioi (0:ℝ), G s := by\n  rw [setIntegral_pos_iff_support_of_nonneg_ae]\n  · have : Function.support G ∩ Ioi 0 = Ioi 0 := by\n      ext s\n      simp only [mem_inter_iff, Function.mem_support, mem_Ioi]\n      constructor\n      · exact fun h => h.2\n      · intro hs\n        refine ⟨?_, hs⟩\n        have : Real.exp (-s) < 1 := by\n          have := Real.exp_lt_exp.2 (show -s < 0 by linarith)\n          simpa using this\n        unfold G\n        have := Real.rpow_pos_of_pos hs (-(5/4:ℝ))\n        apply mul_ne_zero <;> [linarith; exact this.ne']\n    rw [this]; simp\n  · filter_upwards [ae_restrict_mem measurableSet_Ioi] with s hs using G_nonneg hs\n  · exact G_int\n\nnoncomputable def H (d t : ℝ) : ℝ := (1 - Real.exp (-(t * d^2))) * t ^ (-(5/4:ℝ))\n\nlemma H_eq {c t : ℝ} (hc : 0 < c) (ht : 0 < t) : (1 - Real.exp (-(t * c))) * t ^ (-(5/4:ℝ)) = c ^ (5/4:ℝ) * G (c * t) := by\n  unfold G\n  rw [Real.mul_rpow hc.le ht.le, mul_comm t c]\n  have : c ^ (5/4:ℝ) * c ^ (-(5/4:ℝ)) = 1 := by\n    rw [← Real.rpow_add hc]; simp\n  calc _ = (c ^ (5/4:ℝ) * c ^ (-(5/4:ℝ))) * ((1 - Real.exp (-(c * t))) * t ^ (-(5/4:ℝ))) := by rw [this]; ring\n    _ = _ := by ring\n\nlemma H_int {d : ℝ} : IntegrableOn (H d) (Ioi 0) := by\n  by_cases hd : d = 0\n  · subst hd\n    have : H 0 = fun _ => 0 := by funext t; simp [H]\n    rw [this]; exact integrableOn_zero\n  have hc : 0 < d^2 := by positivity\n  have h : IntegrableOn (fun t => G (d^2 * t)) (Ioi 0) := by\n    rw [integrableOn_Ioi_comp_mul_left_iff G 0 hc]\n    simpa using G_int\n  have := h.const_mul ((d^2) ^ (5/4:ℝ))\n  exact IntegrableOn.congr_fun this (fun t ht => (H_eq hc ht).symm) measurableSet_Ioi\n\nlemma H_val (d : ℝ) : ∫ t in Ioi (0:ℝ), H d t = (∫ s in Ioi (0:ℝ), G s) * √|d| := by\n  by_cases hd : d = 0\n  · subst hd; simp [H]\n  have hc : 0 < d^2 := by positivity\n  have : ∫ t in Ioi (0:ℝ), H d t = ∫ t in Ioi (0:ℝ), (d^2) ^ (5/4:ℝ) * G (d^2 * t) :=\n    setIntegral_congr_fun measurableSet_Ioi (fun t ht => H_eq hc ht)\n  rw [this, integral_const_mul, integral_comp_mul_left_Ioi G 0 hc]\n  simp only [mul_zero, smul_eq_mul]\n  have h5 : (d^2) ^ (5/4:ℝ) = (d^2) ^ (1/4:ℝ) * d^2 := by\n    rw [show (5/4:ℝ) = 1/4 + 1 by norm_num, Real.rpow_add hc]; simp\n  have h4 : (d^2) ^ (1/4:ℝ) = √|d| := by\n    rw [Real.sqrt_eq_rpow, ← sq_abs d, ← Real.rpow_natCast, ← Real.rpow_mul (abs_nonneg d)]\n    norm_num\n  rw [h5, h4]\n  field_simp\n\nlemma key (n : ℕ) (x a : Fin n → ℝ) (c : ℝ) (hc : 0 ≤ c) :\n    0 ≤ ∑ i, ∑ j, a i * a j * Real.sinh (c * x i * x j) := by\n  have h : HasSum (fun k : ℕ => ∑ i, ∑ j, a i * a j * ((c * x i * x j)^(2*k+1) / ((2*k+1).factorial : ℝ)))\n      (∑ i, ∑ j, a i * a j * Real.sinh (c * x i * x j)) :=\n    hasSum_sum (fun i _ => hasSum_sum (fun j _ => (Real.hasSum_sinh (c * x i * x j)).mul_left (a i * a j)))\n  have e : ∀ k : ℕ, (∑ i, ∑ j, a i * a j * ((c * x i * x j)^(2*k+1) / ((2*k+1).factorial : ℝ)))\n      = c^(2*k+1) / ((2*k+1).factorial : ℝ) * (∑ i, a i * x i ^ (2*k+1))^2 := by\n    intro k\n    rw [sq, Finset.sum_mul_sum, Finset.mul_sum]\n    refine Finset.sum_congr rfl (fun i _ => ?_)\n    rw [Finset.mul_sum]\n    refine Finset.sum_congr rfl (fun j _ => ?_)\n    rw [mul_pow, mul_pow]; ring\n  simp_rw [e] at h\n  exact h.nonneg (fun k => by positivity)\n\nlemma pw (n : ℕ) (x : Fin n → ℝ) (t : ℝ) (ht : 0 ≤ t) :\n    ∑ i, ∑ j, Real.exp (-(t * (x i + x j)^2)) ≤ ∑ i, ∑ j, Real.exp (-(t * (x i - x j)^2)) := by\n  have k := key n x (fun i => Real.exp (-(t * x i ^ 2))) (2*t) (by positivity)\n  have e : ∀ u v : ℝ, Real.exp (-(t*(u-v)^2)) - Real.exp (-(t*(u+v)^2)) =\n      2 * (Real.exp (-(t * u ^ 2)) * Real.exp (-(t * v ^ 2)) * Real.sinh (2*t*u*v)) := by\n    intro u v\n    have h1 : -(t*(u-v)^2) = (-(t*u^2) + -(t*v^2)) + 2*t*u*v := by ring\n    have h2 : -(t*(u+v)^2) = (-(t*u^2) + -(t*v^2)) + -(2*t*u*v) := by ring\n    rw [h1, h2, Real.sinh_eq]\n    simp only [Real.exp_add]; ring\n  have : 0 ≤ ∑ i, ∑ j, (Real.exp (-(t * (x i - x j)^2)) - Real.exp (-(t * (x i + x j)^2))) := by\n    simp_rw [e, ← Finset.mul_sum]\n    positivity\n  simp_rw [Finset.sum_sub_distrib] at this\n  linarith\n\nlemma sumint (n : ℕ) (f : Fin n → Fin n → ℝ) :\n    IntegrableOn (fun t => ∑ i, ∑ j, H (f i j) t) (Ioi 0) ∧\n    (∫ s in Ioi (0:ℝ), G s) * ∑ i, ∑ j, √|f i j| = ∫ t in Ioi (0:ℝ), ∑ i, ∑ j, H (f i j) t := by\n  constructor\n  · exact integrable_finsetSum _ (fun i _ => integrable_finsetSum _ (fun j _ => H_int))\n  · rw [integral_finsetSum _ (fun i _ => integrable_finsetSum _ (fun j _ => H_int))]\n    rw [Finset.mul_sum]\n    refine Finset.sum_congr rfl (fun i _ => ?_)\n    rw [integral_finsetSum _ (fun j _ => H_int), Finset.mul_sum]\n    refine Finset.sum_congr rfl (fun j _ => ?_)\n    rw [H_val]\n\ntheorem task : ∀ (n : ℕ) (x : Fin n → ℝ), ∑ i : Fin n, ∑ j : Fin n, √|x i - x j| ≤ ∑ i : Fin n, ∑ j : Fin n, √|x i + x j| := by\n  intro n x\n  obtain ⟨h1, e1⟩ := sumint n (fun i j => x i - x j)\n  obtain ⟨h2, e2⟩ := sumint n (fun i j => x i + x j)\n  refine le_of_mul_le_mul_left ?_ G_pos\n  rw [e1, e2]\n  refine setIntegral_mono_on h1 h2 measurableSet_Ioi (fun t ht => ?_)\n  have ht' : (0:ℝ) < t := ht\n  have hp := pw n x t ht'.le\n  have hr := Real.rpow_nonneg ht'.le (-(5/4:ℝ))\n  simp only [H]\n  simp_rw [← Finset.sum_mul]\n  apply mul_le_mul_of_nonneg_right _ hr\n  simp only [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin]\n  linarith\n```",
+  "ttft_ms": 41179,
+  "type": "result",
+  "duration_ms": 156540,
+  "uuid": "f11364a1-6376-4c4f-bb74-038478f20040",
+  "ttft_stream_ms": 804,
+  "time_to_request_ms": 147,
+  "first_content_frame_ms": 804,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "model_usage_since_last_result": {
+   "claude-sonnet-5-5": {
+    "inputTokens": 12,
+    "outputTokens": 22492,
+    "cacheReadInputTokens": 106344,
+    "cacheCreationInputTokens": 31462,
+    "webSearchRequests": 0,
+    "costUSD": 0.3614264,
+    "contextWindow": 1000000,
+    "maxOutputTokens": 128000,
+    "thinkingTokens": 7548,
+    "cacheCreationEphemeral5mInputTokens": 0,
+    "cacheCreationEphemeral1hInputTokens": 31462,
+    "canonicalModel": "claude-sonnet-5-5",
+    "provider": "firstParty",
+    "costBasis": "list"
+   }
+  },
+  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+ },
+ "final_file": "import Mathlib\nopen MeasureTheory Set\n\nnoncomputable def G (s : ℝ) : ℝ := (1 - Real.exp (-s)) * s ^ (-(5/4:ℝ))\n\nlemma G_meas : Measurable G := by unfold G; fun_prop\n\nlemma G_nonneg {s : ℝ} (hs : 0 < s) : 0 ≤ G s := by\n  unfold G\n  have : Real.exp (-s) ≤ 1 := by rw [Real.exp_le_one_iff]; linarith\n  have := Real.rpow_nonneg hs.le (-(5/4:ℝ))\n  apply mul_nonneg <;> linarith\n\nlemma G_int : IntegrableOn G (Ioi 0) := by\n  have h1 : IntegrableOn G (Ioc 0 1) := by\n    have hi : IntegrableOn (fun s : ℝ => s ^ (-(1/4:ℝ))) (Ioc 0 1) := by\n      have := intervalIntegral.intervalIntegrable_rpow' (a := 0) (b := 1) (r := -(1/4:ℝ)) (by norm_num)\n      exact (intervalIntegrable_iff_integrableOn_Ioc_of_le zero_le_one).1 this\n    refine Integrable.mono' hi G_meas.aestronglyMeasurable ?_\n    filter_upwards [ae_restrict_mem measurableSet_Ioc] with s hs\n    have h0 := G_nonneg hs.1\n    rw [Real.norm_eq_abs, abs_of_nonneg h0]\n    have e := Real.add_one_le_exp (-s)\n    have : s ^ (-(1/4:ℝ)) = s * s ^ (-(5/4:ℝ)) := by\n      rw [← Real.rpow_one_add' hs.1.le (by norm_num)]; norm_num\n    rw [this]; unfold G\n    apply mul_le_mul_of_nonneg_right (by linarith) (Real.rpow_nonneg hs.1.le _)\n  have h2 : IntegrableOn G (Ioi 1) := by\n    have hi : IntegrableOn (fun s : ℝ => s ^ (-(5/4:ℝ))) (Ioi 1) :=\n      integrableOn_Ioi_rpow_of_lt (by norm_num) one_pos\n    refine Integrable.mono' hi G_meas.aestronglyMeasurable ?_\n    filter_upwards [ae_restrict_mem measurableSet_Ioi] with s hs\n    have hs0 : (0:ℝ) < s := lt_trans one_pos hs\n    have h0 := G_nonneg hs0\n    rw [Real.norm_eq_abs, abs_of_nonneg h0]\n    unfold G\n    have : 0 < Real.exp (-s) := Real.exp_pos _\n    have := Real.rpow_nonneg hs0.le (-(5/4:ℝ))\n    nlinarith\n  have := h1.union h2\n  rwa [Ioc_union_Ioi_eq_Ioi zero_le_one] at this\n\nlemma G_pos : 0 < ∫ s in Ioi (0:ℝ), G s := by\n  rw [setIntegral_pos_iff_support_of_nonneg_ae]\n  · have : Function.support G ∩ Ioi 0 = Ioi 0 := by\n      ext s\n      simp only [mem_inter_iff, Function.mem_support, mem_Ioi]\n      constructor\n      · exact fun h => h.2\n      · intro hs\n        refine ⟨?_, hs⟩\n        have : Real.exp (-s) < 1 := by\n          have := Real.exp_lt_exp.2 (show -s < 0 by linarith)\n          simpa using this\n        unfold G\n        have := Real.rpow_pos_of_pos hs (-(5/4:ℝ))\n        apply mul_ne_zero <;> [linarith; exact this.ne']\n    rw [this]; simp\n  · filter_upwards [ae_restrict_mem measurableSet_Ioi] with s hs using G_nonneg hs\n  · exact G_int\n\nnoncomputable def H (d t : ℝ) : ℝ := (1 - Real.exp (-(t * d^2))) * t ^ (-(5/4:ℝ))\n\nlemma H_eq {c t : ℝ} (hc : 0 < c) (ht : 0 < t) : (1 - Real.exp (-(t * c))) * t ^ (-(5/4:ℝ)) = c ^ (5/4:ℝ) * G (c * t) := by\n  unfold G\n  rw [Real.mul_rpow hc.le ht.le, mul_comm t c]\n  have : c ^ (5/4:ℝ) * c ^ (-(5/4:ℝ)) = 1 := by\n    rw [← Real.rpow_add hc]; simp\n  calc _ = (c ^ (5/4:ℝ) * c ^ (-(5/4:ℝ))) * ((1 - Real.exp (-(c * t))) * t ^ (-(5/4:ℝ))) := by rw [this]; ring\n    _ = _ := by ring\n\nlemma H_int {d : ℝ} : IntegrableOn (H d) (Ioi 0) := by\n  by_cases hd : d = 0\n  · subst hd\n    have : H 0 = fun _ => 0 := by funext t; simp [H]\n    rw [this]; exact integrableOn_zero\n  have hc : 0 < d^2 := by positivity\n  have h : IntegrableOn (fun t => G (d^2 * t)) (Ioi 0) := by\n    rw [integrableOn_Ioi_comp_mul_left_iff G 0 hc]\n    simpa using G_int\n  have := h.const_mul ((d^2) ^ (5/4:ℝ))\n  exact IntegrableOn.congr_fun this (fun t ht => (H_eq hc ht).symm) measurableSet_Ioi\n\nlemma H_val (d : ℝ) : ∫ t in Ioi (0:ℝ), H d t = (∫ s in Ioi (0:ℝ), G s) * √|d| := by\n  by_cases hd : d = 0\n  · subst hd; simp [H]\n  have hc : 0 < d^2 := by positivity\n  have : ∫ t in Ioi (0:ℝ), H d t = ∫ t in Ioi (0:ℝ), (d^2) ^ (5/4:ℝ) * G (d^2 * t) :=\n    setIntegral_congr_fun measurableSet_Ioi (fun t ht => H_eq hc ht)\n  rw [this, integral_const_mul, integral_comp_mul_left_Ioi G 0 hc]\n  simp only [mul_zero, smul_eq_mul]\n  have h5 : (d^2) ^ (5/4:ℝ) = (d^2) ^ (1/4:ℝ) * d^2 := by\n    rw [show (5/4:ℝ) = 1/4 + 1 by norm_num, Real.rpow_add hc]; simp\n  have h4 : (d^2) ^ (1/4:ℝ) = √|d| := by\n    rw [Real.sqrt_eq_rpow, ← sq_abs d, ← Real.rpow_natCast, ← Real.rpow_mul (abs_nonneg d)]\n    norm_num\n  rw [h5, h4]\n  field_simp\n\nlemma key (n : ℕ) (x a : Fin n → ℝ) (c : ℝ) (hc : 0 ≤ c) :\n    0 ≤ ∑ i, ∑ j, a i * a j * Real.sinh (c * x i * x j) := by\n  have h : HasSum (fun k : ℕ => ∑ i, ∑ j, a i * a j * ((c * x i * x j)^(2*k+1) / ((2*k+1).factorial : ℝ)))\n      (∑ i, ∑ j, a i * a j * Real.sinh (c * x i * x j)) :=\n    hasSum_sum (fun i _ => hasSum_sum (fun j _ => (Real.hasSum_sinh (c * x i * x j)).mul_left (a i * a j)))\n  have e : ∀ k : ℕ, (∑ i, ∑ j, a i * a j * ((c * x i * x j)^(2*k+1) / ((2*k+1).factorial : ℝ)))\n      = c^(2*k+1) / ((2*k+1).factorial : ℝ) * (∑ i, a i * x i ^ (2*k+1))^2 := by\n    intro k\n    rw [sq, Finset.sum_mul_sum, Finset.mul_sum]\n    refine Finset.sum_congr rfl (fun i _ => ?_)\n    rw [Finset.mul_sum]\n    refine Finset.sum_congr rfl (fun j _ => ?_)\n    rw [mul_pow, mul_pow]; ring\n  simp_rw [e] at h\n  exact h.nonneg (fun k => by positivity)\n\nlemma pw (n : ℕ) (x : Fin n → ℝ) (t : ℝ) (ht : 0 ≤ t) :\n    ∑ i, ∑ j, Real.exp (-(t * (x i + x j)^2)) ≤ ∑ i, ∑ j, Real.exp (-(t * (x i - x j)^2)) := by\n  have k := key n x (fun i => Real.exp (-(t * x i ^ 2))) (2*t) (by positivity)\n  have e : ∀ u v : ℝ, Real.exp (-(t*(u-v)^2)) - Real.exp (-(t*(u+v)^2)) =\n      2 * (Real.exp (-(t * u ^ 2)) * Real.exp (-(t * v ^ 2)) * Real.sinh (2*t*u*v)) := by\n    intro u v\n    have h1 : -(t*(u-v)^2) = (-(t*u^2) + -(t*v^2)) + 2*t*u*v := by ring\n    have h2 : -(t*(u+v)^2) = (-(t*u^2) + -(t*v^2)) + -(2*t*u*v) := by ring\n    rw [h1, h2, Real.sinh_eq]\n    simp only [Real.exp_add]; ring\n  have : 0 ≤ ∑ i, ∑ j, (Real.exp (-(t * (x i - x j)^2)) - Real.exp (-(t * (x i + x j)^2))) := by\n    simp_rw [e, ← Finset.mul_sum]\n    positivity\n  simp_rw [Finset.sum_sub_distrib] at this\n  linarith\n\nlemma sumint (n : ℕ) (f : Fin n → Fin n → ℝ) :\n    IntegrableOn (fun t => ∑ i, ∑ j, H (f i j) t) (Ioi 0) ∧\n    (∫ s in Ioi (0:ℝ), G s) * ∑ i, ∑ j, √|f i j| = ∫ t in Ioi (0:ℝ), ∑ i, ∑ j, H (f i j) t := by\n  constructor\n  · exact integrable_finsetSum _ (fun i _ => integrable_finsetSum _ (fun j _ => H_int))\n  · rw [integral_finsetSum _ (fun i _ => integrable_finsetSum _ (fun j _ => H_int))]\n    rw [Finset.mul_sum]\n    refine Finset.sum_congr rfl (fun i _ => ?_)\n    rw [integral_finsetSum _ (fun j _ => H_int), Finset.mul_sum]\n    refine Finset.sum_congr rfl (fun j _ => ?_)\n    rw [H_val]\n\ntheorem task : ∀ (n : ℕ) (x : Fin n → ℝ), ∑ i : Fin n, ∑ j : Fin n, √|x i - x j| ≤ ∑ i : Fin n, ∑ j : Fin n, √|x i + x j| := by\n  intro n x\n  obtain ⟨h1, e1⟩ := sumint n (fun i j => x i - x j)\n  obtain ⟨h2, e2⟩ := sumint n (fun i j => x i + x j)\n  refine le_of_mul_le_mul_left ?_ G_pos\n  rw [e1, e2]\n  refine setIntegral_mono_on h1 h2 measurableSet_Ioi (fun t ht => ?_)\n  have ht' : (0:ℝ) < t := ht\n  have hp := pw n x t ht'.le\n  have hr := Real.rpow_nonneg ht'.le (-(5/4:ℝ))\n  simp only [H]\n  simp_rw [← Finset.sum_mul]\n  apply mul_le_mul_of_nonneg_right _ hr\n  simp only [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin]\n  linarith\n"
+}
