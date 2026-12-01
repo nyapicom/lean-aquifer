@@ -201,3 +201,26 @@ class UsesTests(unittest.IsolatedAsyncioTestCase):
         idx.load(hide_denied(docs, {"usamo:2025:6"}))
         self.assertEqual(await idx.search(None, "USAMO", 3), [])
         self.assertTrue(await idx.search(None, "cake cutting", 3))
+
+
+class MemoAndAliasTests(unittest.IsolatedAsyncioTestCase):
+    async def test_memo_entry_is_not_buried_and_aliases_are_not_indexed(self):
+        from aquifer_mcp.nl import is_alias
+        memo = {"name": "AquiferMemo.exists_plane_coords", "type": "...", "module": "AquiferMemo.Plane",
+                "corpus": "memo", "status": "proved", "module_doc": "", "dep_docs": [],
+                "doc": "In a two-dimensional real inner product space, every unit vector has a unit vector "
+                       "orthogonal to it, and the two are coordinates: every vector is a combination of them. "
+                       "Use it to turn a plane geometry problem into coordinates."}
+        short = [{"name": f"Orthonormal.inner_{i}", "type": "", "module": "M", "corpus": "compfiles",
+                  "status": "proved", "module_doc": "", "dep_docs": [],
+                  "doc": "Inner product of combinations of orthonormal vectors."} for i in range(6)]
+        idx = NLIndex()
+        idx.load(DOCS + short + [memo])
+        res = await idx.search(None, "coordinates in a two-dimensional plane: orthonormal vectors, "
+                                     "every vector is a combination of two orthonormal vectors", 5)
+        self.assertIn("AquiferMemo.exists_plane_coords", [r["name"] for r in res][:3])
+        # without a memo the extra term is absent: an unrelated query gives no memo
+        res = await idx.search(None, "lower bound perfect square", 3)
+        self.assertNotIn("AquiferMemo.exists_plane_coords", [r["name"] for r in res][:1])
+        self.assertTrue(is_alias({"doc": "**Alias** of `SetSemiring.ofSet_empty`."}))
+        self.assertFalse(is_alias({"doc": "The orthocenter lies in the altitudes."}))

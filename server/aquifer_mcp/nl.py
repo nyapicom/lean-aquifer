@@ -24,6 +24,11 @@ COMPETITION = re.compile(r"\b(IMO|USAMO|USA(?:MO)?|olympiads?|competitions?|(?:1
                          r"Problem\s+\d+)\b", re.I)
 RRF_K = 20
 SYM_WEIGHT = 1.0
+# the solver's own memo (ADR 0016: own reuse first): its best word matches get a second
+# rank-fusion term, so that a memo entry is not buried under Mathlib results with shorter
+# docstrings (dogfooding 2026-12-02). Only the top MEMO_DEPTH memo matches count.
+MEMO_WEIGHT = 1.0
+MEMO_DEPTH = 3
 # adjacent word pairs of the query found adjacent in a document: usual names are phrases
 # ("incenter-excenter lemma", "angle bisector", "sum of two squares")
 PHRASE_WEIGHT = 1.0
@@ -82,6 +87,13 @@ def hide_denied(docs: list[dict], denied: set[str]) -> list[dict]:
     return out
 
 
+def is_alias(d: dict) -> bool:
+    """Mathlib's alias declarations (docstring "**Alias** of `X`."): the docstring says nothing
+    but the target's name, and being short it outranks real results (dogfooding 2026-12-02:
+    "set up coordinates" returned `Set.up_*`). The target is indexed with its own docstring."""
+    return (d.get("doc") or "").lstrip().startswith("**Alias**")
+
+
 def mathlib_doc(d: dict) -> dict:
     """A Mathlib declaration with a docstring (`mathlib_doc_page`) as a search document. Its type is
     printed only when it is shown (`decl_brief`): printing all of Mathlib takes too long."""
@@ -103,6 +115,7 @@ class NLIndex:
         # "uses" and "names" (retrieval aids, not verified; ADR 0014)
         self.summaries = dict(summaries or {})
         self.db = None
+        self.memo: list[str] = []
         self.version = None  # the corpus version (`LeanServer.refresh`) the index was built from
         self.lock = asyncio.Lock()
 
@@ -142,6 +155,7 @@ class NLIndex:
                         "\n".join(d.get("dep_docs") or []), d.get("module_doc") or "", d.get("type") or ""))
             db.execute("INSERT INTO sym VALUES (?,?)", (d["name"], terms(d.get("sym_name", d["name"]) + " " + (d.get("type") or ""))))
         db.commit()
+        self.memo = [d["name"] for d in docs if d.get("corpus") == "memo"]
         if self.db is not None:
             self.db.close()
         self.db = db
@@ -150,7 +164,8 @@ class NLIndex:
         docs = hide_denied(await self.fetch(lean), self.denied)
         if self.mathlib:
             served = {d["name"] for d in docs}
-            docs += [mathlib_doc(d) for d in await self.fetch(lean, "mathlib_doc_page") if d["name"] not in served]
+            docs += [mathlib_doc(d) for d in await self.fetch(lean, "mathlib_doc_page")
+                     if d["name"] not in served and not is_alias(d)]
         self.load(docs)
 
     async def search(self, lean, query: str, limit: int, proved_only: bool = False,
@@ -171,6 +186,12 @@ class NLIndex:
             for r, (name,) in enumerate(self.db.execute(
                     f"SELECT name FROM nl WHERE nl MATCH ? ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?", (q, depth))):
                 scores[name] = scores.get(name, 0) + 1 / (RRF_K + r + 1)
+            if self.memo:
+                marks = ", ".join("?" * len(self.memo))
+                for r, (name,) in enumerate(self.db.execute(
+                        f"SELECT name FROM nl WHERE nl MATCH ? AND name IN ({marks}) "
+                        f"ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?", (q, *self.memo, MEMO_DEPTH))):
+                    scores[name] = scores.get(name, 0) + MEMO_WEIGHT / (RRF_K + r + 1)
         pq = phrase_query(query) if "phrases" in parts else ""
         if pq:
             w = ", ".join(str(x) for x in WEIGHTS)
