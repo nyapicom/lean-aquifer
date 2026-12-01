@@ -111,7 +111,11 @@ def check_summary(text: str) -> dict:
             body = json.loads(body[0]["text"])
         return {"passed": body.get("passed"), "error": body.get("error"),
                 "errors": sum(m.get("severity") == "error" for m in body.get("messages", [])),
-                "sorry": any("sorryAx" in d.get("axioms", []) for d in body.get("decls", []))}
+                "sorry": any("sorryAx" in d.get("axioms", []) for d in body.get("decls", [])),
+                # what the check put in front of the solver (ADR 0012 / 0014)
+                "suggested": [c.get("name") for s in body.get("suggestions", []) for c in s.get("candidates", [])],
+                "related_by_meaning": [x.get("name") for s in body.get("related_by_meaning", [])
+                                       for x in s.get("results", [])]}
     except (json.JSONDecodeError, KeyError, IndexError, TypeError):
         return {"unparsed": True}
 
