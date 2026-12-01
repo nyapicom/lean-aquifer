@@ -7,7 +7,7 @@ import sys
 
 # Wall-clock limit of one request. Heartbeats do not bound everything (interpreted `#eval`, big
 # numbers in the kernel), so a request that takes longer kills the process; the next request
-# restarts it (about 12 s). CLAUDE.md §7: `check` should answer within seconds.
+# restarts it (about 12 s). AGENTS.md §7: `check` should answer within seconds.
 TIMEOUT = float(os.environ.get("AQUIFER_REQUEST_TIMEOUT", "60"))
 
 

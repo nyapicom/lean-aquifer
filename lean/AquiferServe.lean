@@ -41,7 +41,7 @@ structure Server where
 
 def err (msg : String) : Json := Json.mkObj [("ok", false), ("error", msg)]
 
-/-- Brief view of an entry (CLAUDE.md §2 invariant 7: small by default). -/
+/-- Brief view of an entry (AGENTS.md §2 invariant 7: small by default). -/
 def Server.brief (s : Server) (i : Nat) : IO Json := do
   let e := s.index.entries[i]!
   let id := e.h0.map v0Id

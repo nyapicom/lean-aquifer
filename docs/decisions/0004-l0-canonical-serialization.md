@@ -2,7 +2,7 @@
 
 - 状態: Accepted（2026-11-27）
 - 日付: 2026-11-27
-- 関連: CLAUDE.md §4・§5、ADR 0001（解析用キー `a0` / `c0`）、ADR 0003（正規化器の Lean を固定）、Q-NORM-1
+- 関連: AGENTS.md §4・§5、ADR 0001（解析用キー `a0` / `c0`）、ADR 0003（正規化器の Lean を固定）、Q-NORM-1
 
 ## 背景
 
@@ -20,12 +20,12 @@
 |---|---|---|
 | mdata の除去 | `Expr.mdata` を中身で置き換える | カーネルは mdata を見ない |
 | 束縛変数名の消去 | `lam` / `forallE` / `letE` の名前を消す（de Bruijn 添字だけが残る） | α 同値 |
-| binder info の消去 | implicit / instImplicit などをすべて default にする | カーネルは binder info を見ない（CLAUDE.md §5 の L0） |
+| binder info の消去 | implicit / instImplicit などをすべて default にする | カーネルは binder info を見ない（AGENTS.md §5 の L0） |
 | `letE` の nonDep フラグ | false にそろえる | カーネルにとって意味を持たない最適化の印 |
 | universe パラメータの振り直し | 式の中で最初に現れた順（前順・左から右）に 0, 1, 2, … と番号を振る。現れないパラメータは捨てる | 名前の付け替えは同一の主張 |
 | universe レベルの正規化 | 振り直した後に `Level.normalize` をかける | カーネルのレベル同値（`Level.isEquiv`）と同じ基準。Q-NORM-1 の L0 側の答え |
 
-注意: binder info を消すので、「`{a : Prop}` と `(a : Prop)` だけが違う主張」は同じキーになる。これは CLAUDE.md §5 の L0 の定義どおりで、
+注意: binder info を消すので、「`{a : Prop}` と `(a : Prop)` だけが違う主張」は同じキーになる。これは AGENTS.md §5 の L0 の定義どおりで、
 呼び出し方（どの引数を明示するか）は ID の対象外とする。呼び出し方は、検索結果の `apply_hint` などで別に返す。
 
 ### 2. 正準直列化
@@ -70,9 +70,9 @@ Expr は内部で部分式を共有した DAG なので、木として素直に�
 - ダイジェスト = SHA-256（全体のバイト列）
 - 表記 = `<キーの種類>:<対象の種類>:<base32>`。base32 は RFC 4648 のアルファベットを小文字にし、パディングを付けない（52 文字）
   - 例: `a0:stmt:...`。段階 1 の解析用キーで、公開 ID ではない（ADR 0001）。公開 ID の `v1:` は、v1 の凍結時に別途決める
-- SHA-256 と base32 は、外部ライブラリに頼らず Lean で実装する（クライアントとサーバーで同じ実装を使うため。CLAUDE.md §4）。標準のテストベクタで検証する
+- SHA-256 と base32 は、外部ライブラリに頼らず Lean で実装する（クライアントとサーバーで同じ実装を使うため。AGENTS.md §4）。標準のテストベクタで検証する
 
-### 4. 決定性のテスト（CLAUDE.md §13）
+### 4. 決定性のテスト（AGENTS.md §13）
 
 - 同じ入力からは常に同じキーになる
 - 束縛変数名・binder info・mdata・nonDep・universe パラメータ名・メモリ上の共有の仕方だけが違う入力は、同じキーになる

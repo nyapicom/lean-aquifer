@@ -1,5 +1,5 @@
 /-
-Golden tests (CLAUDE.md §13, ADR 0004 §4). These values are frozen: if one changes, the key of
+Golden tests (AGENTS.md §13, ADR 0004 §4). These values are frozen: if one changes, the key of
 every statement may have changed. That is only acceptable together with a bump of the
 serialization format version or of the normalizer's Lean (Q-NORM-5), recorded in an ADR.
 -/

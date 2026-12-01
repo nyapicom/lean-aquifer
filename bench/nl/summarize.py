@@ -16,7 +16,7 @@ looks for a lemma, not only what the lemma says):
 the model sees its name, type, docstring and the docstrings of the definitions it uses (not the
 module's problem text) and writes one or two sentences on what it asserts, without competition
 names, years, problem numbers or Lean names. Output lines: {"name", "summary", "model", "date"}
-(provenance, CLAUDE.md §2 invariant 6). Finished names are skipped, so the run can be resumed;
+(provenance, AGENTS.md §2 invariant 6). Finished names are skipped, so the run can be resumed;
 a usage-limit message stops it without writing anything for that batch.
 
 The summaries are retrieval aids only: they are not verified and never count as evidence of what a

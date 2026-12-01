@@ -1,5 +1,5 @@
 /-
-L2 normalization, minimal version (CLAUDE.md §5, ADR 0009). Runs after L1.
+L2 normalization, minimal version (AGENTS.md §5, ADR 0009). Runs after L1.
 
 1. Unfold corpus-local, non-recursive definitions that are not unknowns (e.g. answers given by a
    definition: `solution_set := {…}`, predicates such as `IsGood`). Definitional, checked by the
@@ -10,7 +10,7 @@ L2 normalization, minimal version (CLAUDE.md §5, ADR 0009). Runs after L1.
    `T = T'` produced by `simp` is checked by the kernel.
 
 The lemma set is part of the normalizer's version: changing it changes `h2` keys (equivalence
-classes are derived data and are recomputed, CLAUDE.md §2 invariant 5).
+classes are derived data and are recomputed, AGENTS.md §2 invariant 5).
 -/
 import Lean
 import Aquifer.Core.L1

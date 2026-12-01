@@ -1,6 +1,6 @@
 /-
 SHA-256 (FIPS 180-4) in pure Lean, so that clients and the server hash with the same code
-(CLAUDE.md §4). Checked against standard test vectors in `AquiferTest.Hashing`.
+(AGENTS.md §4). Checked against standard test vectors in `AquiferTest.Hashing`.
 -/
 
 namespace Aquifer.Sha256

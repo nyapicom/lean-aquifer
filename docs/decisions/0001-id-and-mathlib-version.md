@@ -2,11 +2,11 @@
 
 - 状態: Accepted（2026-11-27）
 - 日付: 2026-11-27
-- 関連: CLAUDE.md §4, §8, §10 段階 1
+- 関連: AGENTS.md §4, §8, §10 段階 1
 
 ## 背景
 
-CLAUDE.md §4 は `canonical_bytes = 正規化器の版 ‖ mathlib_commit ‖ 正規化済み Expr` とし、
+AGENTS.md §4 は `canonical_bytes = 正規化器の版 ‖ mathlib_commit ‖ 正規化済み Expr` とし、
 Lean core / Mathlib の定数は名前で参照する（意味は mathlib_commit で固定）と定めている。
 
 この定義には次の問題がある。
@@ -71,4 +71,4 @@ Lean core / Mathlib の定数は名前で参照する（意味は mathlib_commit
   （lean4export 形式、または独自の JSON）。正規化とハッシュは書き出した後に一つの実装で行う。
   → `docs/open-questions.md` Q-ID-2
 - ハッシュ計算の対象が Mathlib の定数まで広がるので、段階 1 の計算量が増える。
-- 採用時には CLAUDE.md §4（canonical_bytes の定義）と §8（port リンクの発行条件）を更新する。
+- 採用時には AGENTS.md §4（canonical_bytes の定義）と §8（port リンクの発行条件）を更新する。

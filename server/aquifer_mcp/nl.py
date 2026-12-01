@@ -195,7 +195,7 @@ class NLIndex:
 
     @staticmethod
     async def describe_mathlib(lean, out: list[dict], proved_only: bool) -> list[dict]:
-        """Type, axioms and trust of the Mathlib results shown (CLAUDE.md §2 invariant 4)."""
+        """Type, axioms and trust of the Mathlib results shown (AGENTS.md §2 invariant 4)."""
         names = [r["name"] for r in out if r["corpus"] == "mathlib"]
         if not names:
             return out

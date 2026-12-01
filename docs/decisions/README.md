@@ -1,12 +1,12 @@
 # ADR（Architecture Decision Records）
 
-設計判断はすべてここに `NNNN-短い名前.md` として記録する（CLAUDE.md §13）。
-CLAUDE.md の決定を覆す ADR は、状態を `Accepted` にしてから CLAUDE.md を更新する。
+設計判断はすべてここに `NNNN-短い名前.md` として記録する（AGENTS.md §13）。
+AGENTS.md の決定を覆す ADR は、状態を `Accepted` にしてから AGENTS.md を更新する。
 
 ## 状態
 
-- `Proposed` — 草案。レビュー待ち。CLAUDE.md にはまだ反映しない
-- `Accepted` — 採用。CLAUDE.md に反映済み
+- `Proposed` — 草案。レビュー待ち。AGENTS.md にはまだ反映しない
+- `Accepted` — 採用。AGENTS.md に反映済み
 - `Superseded by NNNN` — 後の ADR で置き換え
 - `Rejected` — 不採用（理由を残す）
 
@@ -14,11 +14,6 @@ CLAUDE.md の決定を覆す ADR は、状態を `Accepted` にしてから CLAU
 
 | # | 題 | 状態 |
 |---|---|---|
-| [0016](0016-memoization-base-policy.md) | Lean のメモ化基盤としての方針（初期値、細かく回して改善する） | Accepted |
-| [0015](0015-dogfooding-hard-theorems.md) | 難しい定理を自分で証明しながら直す期間（ドッグフーディング） | Accepted |
-| [0014](0014-natural-language-search.md) | 自然言語での検索 | Accepted |
-| [0013](0013-historical-reuse-opportunities.md) | 履歴から再利用機会を測る比較条件 | Accepted |
-| [0012](0012-workstate-reuse-and-final-verification.md) | 作業状態からの再利用と、完成ファイルの検証 | Accepted |
 | [0001](0001-id-and-mathlib-version.md) | ID と Mathlib の版の関係（方式は ADR 0007 で A に決定） | Accepted |
 | [0002](0002-l1-instance-canonicalization.md) | L1 におけるインスタンスの正準化と defeq 検査 | Accepted |
 | [0003](0003-expr-export-pipeline.md) | 複数ツールチェーンからの Expr の書き出しと正規化の実行場所 | Accepted |
@@ -29,6 +24,13 @@ CLAUDE.md の決定を覆す ADR は、状態を `Accepted` にしてから CLAU
 | [0008](0008-source-identifiers.md) | 出典の識別子と自動付与 | Accepted |
 | [0009](0009-l2-minimal.md) | L2 の最小版（局所定義の展開と固定の補題集合）、カーネル検査の時間制限 | Accepted |
 | [0010](0010-stage2-read-only-mcp.md) | 段階 2: 読み取り専用の MCP の構成（提供する版を 1 つ、暫定 ID `v0`、常駐の Lean プロセス） | Accepted |
+| [0011](0011-stage2-measurement.md) | 段階 2 の計測の設計 | Accepted |
+| [0012](0012-workstate-reuse-and-final-verification.md) | 作業状態からの再利用と、完成ファイルの検証 | Accepted |
+| [0013](0013-historical-reuse-opportunities.md) | 履歴から再利用機会を測る比較条件 | Accepted |
+| [0014](0014-natural-language-search.md) | 自然言語での検索 | Accepted |
+| [0015](0015-dogfooding-hard-theorems.md) | 難しい定理を自分で証明しながら直す期間（ドッグフーディング） | Accepted |
+| [0016](0016-memoization-base-policy.md) | Lean のメモ化基盤としての方針（初期値、細かく回して改善する） | Accepted |
+| [0017](0017-document-layout.md) | 文書の構成: AGENTS.md を共通の入口・仕様にする | Accepted |
 
 ## 雛形
 
@@ -37,7 +39,7 @@ CLAUDE.md の決定を覆す ADR は、状態を `Accepted` にしてから CLAU
 
 - 状態: Proposed
 - 日付: YYYY-MM-DD
-- 関連: CLAUDE.md §x, ADR NNNN
+- 関連: AGENTS.md §x, ADR NNNN
 
 ## 背景
 ## 選択肢

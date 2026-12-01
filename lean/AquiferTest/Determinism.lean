@@ -1,5 +1,5 @@
 /-
-Determinism tests for L0 + serialization (ADR 0004 §4, CLAUDE.md §13):
+Determinism tests for L0 + serialization (ADR 0004 §4, AGENTS.md §13):
 inputs that differ only in what L0 erases get the same key; different statements get different keys.
 -/
 import Aquifer.Core.Key

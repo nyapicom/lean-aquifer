@@ -6,7 +6,7 @@
 lake-packages/
 build/
 
-# 大きいデータはコミットしない（CLAUDE.md §13）
+# 大きいデータはコミットしない（AGENTS.md §13）
 store/
 ingest/corpora/
 ingest/work/
