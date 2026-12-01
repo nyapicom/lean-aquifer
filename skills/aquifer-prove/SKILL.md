@@ -1,0 +1,126 @@
+---
+name: aquifer-prove
+description: "DRAFT (dogfooding, 2026-12). Prove a Lean 4 + Mathlib theorem with the Aquifer MCP tools: search stored results before proving, keep proved helper lemmas as reusable memo entries, record stuck attempts, and log friction with Aquifer itself. Use for multi-session proofs of hard theorems."
+license: Apache-2.0
+---
+
+# Proving with Aquifer (draft)
+
+Adapted from the proving cycle of [lean4-skills](https://github.com/cameronfreer/lean4-skills)
+(MIT, commit 3f913c6: `prove` command, `sorry-filling` and `cycle-engine` references). What this
+skill adds: Aquifer is searched as a store of results *including your own earlier ones*, every
+proved helper lemma becomes a memo entry for later sessions, and every step is logged so that
+Aquifer can be improved from what actually happened. This is a draft for dogfooding, not a
+decision (no ADR yet).
+
+## Principles
+
+1. **Search before prove — and search your memo first.** A result you or another solver already
+   proved costs one `exact`. Search Aquifer (your memo and the stored corpora), then Mathlib.
+2. **State before prove.** Write a helper fact as a top-level `lemma` with `sorry` and a
+   docstring *before* proving it. The statement is the unit of reuse; a `have` buried in a proof
+   is not found again.
+3. **The statement is the contract.** Never change the target theorem's statement. A helper's
+   statement may change only while no other proof uses it.
+4. **Lean decides.** Only `check` / `verify` passing with standard axioms counts. Search results,
+   AI-written descriptions and attempts are hints.
+5. **Log as you go.** Record tool calls that mattered, queries, outcomes and friction in the
+   session log (below). The log is how Aquifer learns what to fix.
+
+## Tools
+
+| Need | Tool |
+|---|---|
+| A stored result that closes this exact goal | `search(goal=...)` — unifies with the conclusion, gives `hint` |
+| A stored result I can describe in words (own definitions, a known lemma, a technique) | `search(query=..., proved_only=True)` |
+| Is this statement already stored, under any name? | `resolve(statement=...)` |
+| Everything stored about a named problem | `search(source="imo:2025:2")` |
+| Read a candidate | `get(name)`, with `fields=["proof_body"]` to see how it was proved; `expand` for its definitions |
+| Elaborate my file; candidates for open goals | `check(file)` — read `suggestions` and `related_by_meaning` |
+| Final standalone compile and axiom audit | `verify(file, declaration)` |
+| Earlier failed approaches for a statement | `attempt_list(stmt_id)`; record with `attempt_record` |
+| Mathlib | `exact?`, `apply?`, `rw?`, Loogle-style `#find`, `#check`; Mathlib is not indexed by Aquifer |
+
+Query writing: describe *what you want to show and where you are stuck*, in mathematical English,
+with the objects named by their usual names ("circumcenter of the triangle formed by the
+incenter and two vertices lies on the circumcircle", "midpoint of arc BC is equidistant from B,
+C and the incenter"). Add the usual name of the fact if you know one ("incenter–excenter lemma").
+Do not paste Lean syntax into `query`; use `goal` for that.
+
+## Cycle
+
+Work in one file per target (the *work file*) plus one memo file per topic (see Memo). Each cycle:
+
+### 1. Plan
+- `attempt_list` for the target, `search(source=...)` if it has a source ID, and 2–3
+  `search(query=...)` on the main idea of the intended proof. Read promising hits with `get`.
+- Write an informal proof sketch as a comment at the top of the work file (5–15 lines).
+- Turn the sketch into helper lemmas: each a top-level `lemma` with a docstring and `sorry`,
+  and the target proved from them (`check` must pass apart from the `sorry`s). This skeleton is
+  the plan; it shows which steps are reusable facts.
+
+### 2. Work (one `sorry` at a time)
+For the chosen `sorry`:
+1. `check` the file; read the goal, `suggestions` and `related_by_meaning` for that line.
+2. Trivial goal (`rfl`, `simp`, `ring`, `linarith`, `nlinarith`, `positivity`, `omega`, `norm_num`,
+   `field_simp`, `grind`, `aesop`): try it directly, skip search.
+3. Otherwise search: `search(goal=...)` with the goal as a closed proposition, then 1–2
+   `search(query=...)` in words. Then Mathlib (`exact?`, `apply?`).
+4. Write at most 3 candidate proofs; `check` each. Keep the shortest that passes.
+5. A step that needs a new fact: add it as a new helper lemma (docstring + `sorry`) rather than
+   a long `have`. Search for it before proving it.
+6. When a helper is proved, move it to the memo file (see Memo).
+
+### 3. Stuck
+A `sorry` is stuck when: the same approach failed 2–3 times, the same error came back twice, or
+two searches for it found nothing usable. Then:
+1. `attempt_record` the failed strategy and the stuck goals (so no later session repeats it).
+2. Search again with a *different description*: the goal's meaning, the technique you would
+   use on paper, the special case you are in.
+3. Re-plan: split the step into smaller helpers, generalize it (a general lemma is often easier
+   and more reusable), or check the helper is true (small cases, `decide`, a counterexample).
+4. If the helper turns out false, fix the helper's statement (never the target's) and record why.
+
+### 4. Checkpoint
+- `check` the work file and the memo file. No new errors, `sorry` count did not grow.
+- Commit the work file, memo file and session log (only these files).
+
+### 5. Finish
+- `verify` the work file (fresh compile with its own imports, axioms audited). Only `L1` trust
+  counts as proved.
+- Final log entry: what was reused, what was searched for and not found, what Aquifer should
+  have offered.
+
+## Memo
+
+The memo is how a proof becomes reusable. A memo entry is a proved, top-level lemma with:
+- a docstring saying what it states in words and **when one would need it** (the way a prover
+  would search for it: "to show three circumcenters lie on one circle", not only "Lemma 3");
+- a general statement where it costs little (drop hypotheses the proof does not use; state it
+  for any triangle, not for the problem's points);
+- no dependency on the target's local definitions unless they are part of the meaning.
+
+Keep memo files by topic (e.g. `Memo/Triangle.lean`), separate from the work file, so later
+targets import them. Until Aquifer can index a workspace without a rebuild, record each new
+entry in the session log; making new memo entries searchable is one of the things this
+dogfooding is meant to drive.
+
+## Session log
+
+Append to `log/<date>-<target>.md` (one file per session), one entry per significant step:
+
+```
+## <time> <step>
+- goal / helper: <name, one line>
+- tools: search(query="…") → <top names, used or not and why>; check → <result>
+- outcome: proved | stuck | split into … | statement fixed (why)
+- friction: <what Aquifer should have done; missing result, bad ranking, slow, confusing output>
+```
+
+`friction` is the most valuable field. Write it whenever a tool was not the help it could have
+been, even if the step succeeded another way.
+
+## Not in this draft (from lean4-skills, add if needed)
+Autonomous multi-cycle mode with stop budgets, deep mode with snapshots and rollback, disproof
+engine, golf/refactor passes, the run store. Commands and LSP tools (lean-lsp-mcp) are not
+assumed; `check` covers diagnostics and goals.
