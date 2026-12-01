@@ -14,6 +14,7 @@ CLAUDE.md の決定を覆す ADR は、状態を `Accepted` にしてから CLAU
 
 | # | 題 | 状態 |
 |---|---|---|
+| [0016](0016-memoization-base-policy.md) | Lean のメモ化基盤としての方針（初期値、細かく回して改善する） | Accepted |
 | [0015](0015-dogfooding-hard-theorems.md) | 難しい定理を自分で証明しながら直す期間（ドッグフーディング） | Accepted |
 | [0014](0014-natural-language-search.md) | 自然言語での検索 | Accepted |
 | [0013](0013-historical-reuse-opportunities.md) | 履歴から再利用機会を測る比較条件 | Accepted |

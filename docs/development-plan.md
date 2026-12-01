@@ -52,3 +52,4 @@ GPT-Astra と Claude は対等なメイン開発者である。どちらも設�
 - 自然言語検索の評価2を完了（[ADR 0014](decisions/0014-natural-language-search.md)）。7問×2条件で成功は7/7と6/7、`query` の使用は2回、自然言語検索による採用は0回。採用の1回は候補提示（ADR 0012）による。評価中に、伏せた問題のモジュール名から補題を引ける抜け道を2つ見つけて塞いだ（1b80ff6、3577c94）。次の候補は、`check` 失敗時に、ファイル内の自前の定義・補題の名前とdocstringから自然言語検索を自動でかけること。
 - 自然言語検索の評価3を完了（ADR 0014）。説明文（要約・使う場面・呼び名）を全Compfilesに付けた。10問×3条件で、基盤の補題の採用はA 0・B 2・C（検索を指示）4。採用した実行は41〜147秒（Aは207〜537秒）、USAMO 2003 P6はCだけが成功。採用はすべてAIが自分で言葉で問い合わせた経路で、`check` 失敗時の自動の自然言語候補による採用は0。
 - 方向を変えた（[ADR 0015](decisions/0015-dogfooding-hard-theorems.md)）: 難しい定理をAquiferで証明しながら改修を入れる期間。手順は `skills/aquifer-prove/`（lean4-skills を参考にした下書き）、対象は USAMO 1988 P4 → IMO 2025 P2、作業と記録は `dogfood/`。効果の測定ではない。起動は `claude --mcp-config dogfood/mcp.local.json`。
+- メモ化基盤の方針を初期値として採用（[ADR 0016](decisions/0016-memoization-base-policy.md)）。本質は細かく回して改善すること。ADR に現状との差の表がある。どこから作るかは ADR 0015 の証明で詰まった順に決める。
