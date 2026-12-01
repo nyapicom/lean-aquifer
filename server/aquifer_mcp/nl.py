@@ -103,6 +103,7 @@ class NLIndex:
         # "uses" and "names" (retrieval aids, not verified; ADR 0014)
         self.summaries = dict(summaries or {})
         self.db = None
+        self.version = None  # the corpus version (`LeanServer.refresh`) the index was built from
         self.lock = asyncio.Lock()
 
     async def fetch(self, lean, op: str = "nl_page") -> list[dict]:
@@ -155,8 +156,11 @@ class NLIndex:
     async def search(self, lean, query: str, limit: int, proved_only: bool = False,
                      parts: tuple[str, ...] = ("words", "symbols", "phrases")) -> list[dict]:
         async with self.lock:
-            if self.db is None:
+            # an index loaded directly (`load`, benchmarks) has no server to compare with
+            version = self.version if lean is None else await lean.refresh()
+            if self.db is None or self.version != version:
                 await self.build(lean)
+                self.version = version
         # Reciprocal rank fusion of the word ranking and the symbol ranking: a description in
         # words and a formula in the same query both count.
         depth = max(50, limit * 4)

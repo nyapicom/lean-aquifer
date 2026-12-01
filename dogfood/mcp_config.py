@@ -5,7 +5,8 @@ Usage: python3 dogfood/mcp_config.py            -> dogfood/mcp.local.json (machi
 
 The served environment of the stage 2 measurements (Mathlib + Compfiles + formal-conjectures,
 natural-language search with the AI-written descriptions and Mathlib's docstrings), with nothing hidden, the usage
-instructions on, and attempts kept in dogfood/attempts.sqlite across sessions.
+instructions on, and attempts kept in dogfood/attempts.sqlite across sessions. With the memo synced
+(`python3 dogfood/memo_sync.py`), also the memo as the corpus "memo" and the module `AquiferMemo`.
 """
 import json
 import os
@@ -22,6 +23,17 @@ server["env"]["AQUIFER_MCP_TOOLS"] = "resolve,search,get,expand,check,verify,att
 server["env"]["AQUIFER_NL_MATHLIB"] = "on"
 args = server["args"]
 args[args.index("--attempts") + 1] = os.path.join(HERE, "attempts.sqlite")
+# the memo (dogfood/Memo, synced by memo_sync.py): importable as `AquiferMemo.<File>` and searchable
+# as the corpus "memo"; the server reloads when memo_sync.py rewrites the memo files
+serve = os.path.join(HERE, "..", "ingest", "work", "serve")
+if os.path.exists(os.path.join(serve, "memo-keys.ndjson")):
+    i = args.index("--modules") + 1
+    args[i] += ",AquiferMemo"
+    served = args[args.index("--project") + 1]
+    j = args.index("--attempts")
+    args[j:j] = ["--corpus", "memo", os.path.abspath(os.path.join(serve, "memo-keys.ndjson")),
+                 os.path.abspath(os.path.join(serve, "memo-sources.ndjson")), served,
+                 "--local", os.path.abspath(os.path.join(serve, "memo-local.ndjson"))]
 out = os.path.join(HERE, "mcp.local.json")
 json.dump(cfg, open(out, "w"), indent=1)
 print(out)

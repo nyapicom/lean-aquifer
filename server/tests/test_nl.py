@@ -31,7 +31,7 @@ class NLTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(fts_query("the a of"), "")
 
     async def test_definition_docstrings_bridge_own_definitions(self):
-        lean = SimpleNamespace(request=AsyncMock(return_value=page(DOCS)))
+        lean = SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(return_value=page(DOCS)))
         idx = NLIndex()
         res = await idx.search(lean, "homogeneous polynomials multiplicative evaluation", 3)
         self.assertEqual(res[0]["name"], "Imo2017P6.HForm.eval_mul")
@@ -46,14 +46,14 @@ class NLTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(lean.request.await_count, 1)  # built once
 
     async def test_failed_page_is_an_error_and_retried(self):
-        lean = SimpleNamespace(request=AsyncMock(side_effect=[{"ok": False, "error": "x"}, page(DOCS)]))
+        lean = SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(side_effect=[{"ok": False, "error": "x"}, page(DOCS)]))
         idx = NLIndex()
         with self.assertRaises(ValueError):
             await idx.search(lean, "polynomial", 1)
         self.assertTrue(await idx.search(lean, "polynomial", 1))
 
     async def test_tool_query_and_switch(self):
-        lean = SimpleNamespace(request=AsyncMock(return_value=page(DOCS)))
+        lean = SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(return_value=page(DOCS)))
         with patch.object(main, "lean", lean, create=True), patch.object(main, "nl_index", NLIndex()):
             r = await main.search(query="homogeneous polynomial")
             self.assertTrue(r["ok"])
@@ -87,7 +87,7 @@ def mathlib_lean(served=DOCS):
                                            **({"axioms": ["propext"], "trust": "L1", "status": "proved"}
                                               if "dist" in n else {})} for n in req["names"]]}
         raise AssertionError(req)
-    return SimpleNamespace(request=AsyncMock(side_effect=request))
+    return SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(side_effect=request))
 
 
 class MathlibDocTests(unittest.IsolatedAsyncioTestCase):
@@ -141,7 +141,7 @@ class DeniedSourceTests(unittest.IsolatedAsyncioTestCase):
     async def test_module_name_of_denied_source_is_not_searchable(self):
         docs = [{"name": "Usa2022P1.exists_transversal", "type": "Usa2022P1.colorCount c = 1", "module": "Compfiles.Usa2022P1",
                  "status": "proved", "doc": "", "module_doc": "", "dep_docs": [], "sources": ["usamo:2022:1"]}]
-        lean = SimpleNamespace(request=AsyncMock(return_value=page(docs)))
+        lean = SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(return_value=page(docs)))
         idx = NLIndex({"usamo:2022:1"})
         self.assertEqual(await idx.search(lean, "Usa2022P1", 3), [])
         self.assertEqual(await idx.search(lean, "usa 2022 p1", 3), [])
@@ -152,7 +152,7 @@ class DeniedSourceTests(unittest.IsolatedAsyncioTestCase):
         from aquifer_mcp.lexical import LexicalIndex
         doc = {"name": "Usa2022P1.exists_transversal", "type": "Usa2022P1.colorCount c = 1",
                "module": "Compfiles.Usa2022P1", "sources": ["usamo:2022:1"]}
-        lean = SimpleNamespace(request=AsyncMock(return_value={"ok": True, "docs": [doc], "next": 1, "done": True}))
+        lean = SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(return_value={"ok": True, "docs": [doc], "next": 1, "done": True}))
         idx = LexicalIndex()
         idx.denied = {"usamo:2022:1"}
         self.assertEqual(await idx.search(lean, "Usa2022P1", 3, set()), [])
@@ -168,7 +168,7 @@ class CheckByMeaningTests(unittest.IsolatedAsyncioTestCase):
         async def request(req):
             return dict(check_result) if req["op"] == "check" else page(DOCS)
 
-        lean = SimpleNamespace(request=AsyncMock(side_effect=request))
+        lean = SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(side_effect=request))
         with patch.object(main, "lean", lean, create=True), patch.object(main, "nl_index", NLIndex()), \
                 patch.dict(os.environ, {"AQUIFER_NL_SEARCH": "on", "AQUIFER_CHECK_SUGGESTIONS": "on"}):
             r = await main.check("file")
@@ -177,7 +177,7 @@ class CheckByMeaningTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r["related_by_meaning"][0]["results"][0]["name"], "Imo2017P6.HForm.eval_mul")
 
     async def test_summaries_are_searchable(self):
-        lean = SimpleNamespace(request=AsyncMock(return_value=page(DOCS)))
+        lean = SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(return_value=page(DOCS)))
         idx = NLIndex(summaries={"Usa1986P3.ge_337": "A lower bound for n when (n+1)(2n+1)/6 is a perfect square."})
         r = await idx.search(lean, "lower bound perfect square", 1)
         self.assertEqual(r[0]["name"], "Usa1986P3.ge_337")
@@ -186,7 +186,7 @@ class CheckByMeaningTests(unittest.IsolatedAsyncioTestCase):
 
 class UsesTests(unittest.IsolatedAsyncioTestCase):
     async def test_use_case_queries_and_names_are_searchable(self):
-        lean = SimpleNamespace(request=AsyncMock(return_value=page(DOCS)))
+        lean = SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(return_value=page(DOCS)))
         idx = NLIndex(summaries={"Usa1986P3.ge_337": {
             "summary": "A lower bound on n.", "uses": ["bound n from below when a ratio is a square"],
             "names": ["square pyramidal ratio"]}})

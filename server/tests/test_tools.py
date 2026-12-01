@@ -1,4 +1,5 @@
 import asyncio
+import os
 import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -8,7 +9,7 @@ from aquifer_mcp import main
 
 class ToolTests(unittest.IsolatedAsyncioTestCase):
     async def test_check_suggestions_default_and_opt_out(self):
-        server = SimpleNamespace(request=AsyncMock(return_value={"ok": True}))
+        server = SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(return_value={"ok": True}))
         with patch.object(main, "lean", server, create=True):
             with patch.dict("os.environ", {"AQUIFER_CHECK_SUGGESTIONS": "on", "AQUIFER_NL_SEARCH": "on"}):
                 await main.check("source")
@@ -39,3 +40,25 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReloadTests(unittest.IsolatedAsyncioTestCase):
+    async def test_changed_corpus_file_restarts_and_rebuilds(self):
+        import tempfile
+        from aquifer_mcp.lean import LeanServer
+        from aquifer_mcp.nl import NLIndex
+        with tempfile.TemporaryDirectory() as d:
+            keys = os.path.join(d, "memo-keys.ndjson")
+            open(keys, "w").write("a\n")
+            lean = LeanServer(d, "serve", [], watch=[keys])
+            lean.stop = AsyncMock()
+            v1 = await lean.refresh()
+            self.assertEqual(await lean.refresh(), v1)
+            lean.stop.assert_not_called()
+            idx = NLIndex()
+            idx.version, idx.db = v1, object()
+            os.utime(keys, ns=(1, 1))  # the memo was synced
+            v2 = await lean.refresh()
+            self.assertNotEqual(v1, v2)
+            lean.stop.assert_awaited_once()
+            self.assertNotEqual(idx.version, v2)  # the index is rebuilt at its next search

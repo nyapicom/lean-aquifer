@@ -12,12 +12,30 @@ TIMEOUT = float(os.environ.get("AQUIFER_REQUEST_TIMEOUT", "60"))
 
 
 class LeanServer:
-    def __init__(self, project: str, serve_bin: str, args: list[str]):
+    def __init__(self, project: str, serve_bin: str, args: list[str], watch: list[str] | None = None):
         self.project = project  # the served Lake project (its LEAN_PATH covers Mathlib and the corpora)
         self.serve_bin = serve_bin
         self.cmd = ["lake", "env", serve_bin, *args]
         self.proc: asyncio.subprocess.Process | None = None
         self.lock = asyncio.Lock()
+        # corpus files (keys, corpus-local names): when one changes (e.g. `dogfood/memo_sync.py`
+        # added a memo entry), the process is restarted and the derived indexes are rebuilt
+        self.watch = list(watch or [])
+        self.version = self._stamp()
+
+    def _stamp(self) -> tuple:
+        return tuple(os.stat(p).st_mtime_ns if os.path.exists(p) else None for p in self.watch)
+
+    async def refresh(self) -> tuple:
+        """The version of the corpus files; if they changed, the process restarts on the next
+        request. Indexes built from the process compare this version with the one they were built
+        from."""
+        stamp = self._stamp()
+        if stamp != self.version:
+            async with self.lock:
+                await self.stop()
+            self.version = stamp
+        return self.version
 
     async def start(self) -> None:
         self.proc = await asyncio.create_subprocess_exec(
@@ -37,6 +55,7 @@ class LeanServer:
         self.proc = None
 
     async def request(self, req: dict) -> dict:
+        await self.refresh()
         async with self.lock:  # one request at a time: responses come back in order
             if self.proc is None or self.proc.returncode is not None:
                 await self.start()

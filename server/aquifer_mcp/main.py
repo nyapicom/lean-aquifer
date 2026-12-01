@@ -310,7 +310,8 @@ def main() -> None:
     lexical.denied = set(a.deny_source)
     for sid in a.deny_source:
         args += ["--deny-source", sid]
-    lean = LeanServer(os.path.abspath(a.project), os.path.abspath(a.serve_bin), args)
+    watch = [os.path.abspath(k) for _, k, _, _ in a.corpus] + [os.path.abspath(f) for f in a.local]
+    lean = LeanServer(os.path.abspath(a.project), os.path.abspath(a.serve_bin), args, watch)
     attempts = Attempts(a.attempts)
     mcp.run()
 

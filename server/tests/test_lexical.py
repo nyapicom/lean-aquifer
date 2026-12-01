@@ -12,7 +12,7 @@ class LexicalTests(unittest.IsolatedAsyncioTestCase):
             doc = {"name": name, "type": "Even n", "module": "Sample"}
             return {"ok": True, "docs": [doc], "next": 1, "done": done}
 
-        lean = SimpleNamespace(request=AsyncMock(side_effect=[
+        lean = SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(side_effect=[
             page("A", False), {"ok": False}, page("A", False), page("B", True)]))
         index = LexicalIndex()
         with self.assertRaises(ValueError):
@@ -25,7 +25,7 @@ class LexicalTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(lean.request.await_count, 4)
 
     async def test_auto_skips_lexical_when_proof_checked(self):
-        server = SimpleNamespace(request=AsyncMock(return_value={
+        server = SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(return_value={
             "ok": True, "candidates": [{"proof_checked": True, "name": "A"}]}))
         with patch.object(main, "lean", server, create=True), patch.object(main.lexical, "search", new_callable=AsyncMock) as search:
             result = await main.search("True")

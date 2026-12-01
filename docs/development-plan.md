@@ -23,17 +23,20 @@
 
 - 動いているもの: MCP の `search`（goal・出典・言葉。言葉の検索は `AQUIFER_NL_MATHLIB=on` で Mathlib の docstring も対象）、`check`（未解決ゴールへの候補、カーネル検査済みの証明項）、`verify`、`get`・`expand`・`resolve`、試行の記録。
 - 証明済み: `dogfood/Usa1988P4.lean`、`dogfood/Imo2025P2.lean`。メモ: `dogfood/Memo/Triangle.lean`（1 件）、`dogfood/Memo/Plane.lean`（2 件）。
+- メモの収録: `python3 dogfood/memo_sync.py` で、作業ファイルから `import AquiferMemo.<分野>` でき、`search` にコーパス `memo` として出る。起動中のサーバーは次の呼び出しで読み込み直す（[記録](../dogfood/log/2026-12-01-memo-sync.md)）。
 - 起動: `python3 dogfood/mcp_config.py` → `claude --mcp-config dogfood/mcp.local.json`。
 
 ## 次の作業
 
-1. 2 問の記録に残った改修の候補（詰まった順に手を付ける）:
-   1. メモの収録と import の解決（作業ファイルからメモを import できない。メモが検索に出ない。2 問続けて補題を写した）
+進め方は 改修 → 使用（1 問）→ 改修（[dogfood/README.md](../dogfood/README.md)）。
+
+1. **次の問題を 1 問解く（使用）**。今回の改修（メモの収録）を使う。メモを知らずに書いた問い合わせでメモが出るかを見る。
+2. 記録に残った改修の候補（詰まった順に手を付ける）:
+   1. ~~メモの収録と import の解決~~（2026-12-01 済み。自動収録・重複の束ね・来歴は未実装）
    2. MCP が使えないセッションでも道具を呼べる CLI（IMO 2025 P2 では MCP の道具が見えず、場当たりのドライバで代用した。スリープで接続が切れた可能性がある）
    3. `check` で未知の識別子に、正しい名前の候補を出す
    4. 作業ファイルとコーパス（Compfiles）の同名の宣言の衝突の扱い（Q-EXT-3）
    5. `check` / `verify` の `file` 引数が中身であることを説明に書く
-2. 次の対象を選ぶ（ADR 0015）。メモ（平面の座標系、内心・弧の中点）が使えそうな幾何の問題を選ぶと、メモの再利用を確かめられる。
 
 ## 保留中（測定）
 

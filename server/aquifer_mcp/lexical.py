@@ -14,11 +14,13 @@ class LexicalIndex:
         # benchmarks (ADR 0011): the module part of a denied source's names is not indexed
         self.denied: set[str] = set()
         self.db = None
+        self.version = None  # the corpus version (`LeanServer.refresh`) the index was built from
         self.lock = asyncio.Lock()
 
     async def search(self, lean, goal, limit, exclude):
         async with self.lock:
-            if self.db is None:
+            version = await lean.refresh()
+            if self.db is None or self.version != version:
                 db = sqlite3.connect(":memory:")
                 try:
                     db.execute("CREATE VIRTUAL TABLE corpus USING fts5(name UNINDEXED, doc UNINDEXED, tokens)")
@@ -38,7 +40,10 @@ class LexicalIndex:
                             break
                         start = page["next"]
                     db.commit()
+                    if self.db is not None:
+                        self.db.close()
                     self.db = db
+                    self.version = version
                 except BaseException:
                     db.close()
                     raise

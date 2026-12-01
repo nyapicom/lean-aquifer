@@ -100,10 +100,12 @@ The memo is how a proof becomes reusable. A memo entry is a proved, top-level le
   for any triangle, not for the problem's points);
 - no dependency on the target's local definitions unless they are part of the meaning.
 
-Keep memo files by topic (e.g. `Memo/Triangle.lean`), separate from the work file, so later
-targets import them. Until Aquifer can index a workspace without a rebuild, record each new
-entry in the session log; making new memo entries searchable is one of the things this
-dogfooding is meant to drive.
+Keep memo files by topic in `dogfood/Memo/` (e.g. `Memo/Triangle.lean`, namespace `AquiferMemo`),
+separate from the work file. After adding or changing an entry, run `python3 dogfood/memo_sync.py`
+(builds the memo in the served project, about a minute): a work file can then
+`import AquiferMemo.Triangle` (in `check` and `verify`), and the entry is found by `search` as
+corpus `memo`. A running MCP server picks the change up at its next call (it restarts its Lean
+process and rebuilds its indexes, about a minute once). Record each new entry in the session log too.
 
 ## Session log
 
