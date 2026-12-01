@@ -27,22 +27,22 @@
 - 証明済み: `dogfood/Usa1988P4.lean`、`dogfood/Imo2025P2.lean`、`dogfood/Bulgaria1998P2.lean`、`dogfood/Erdos16Variant.lean`。メモ: `dogfood/Memo/Triangle.lean`（1 件）、`dogfood/Memo/Plane.lean`（3 件。座標の枠 `exists_plane_frame` を追加）。
 - メモの収録: `python3 dogfood/memo_sync.py` で、作業ファイルから `import AquiferMemo.<分野>` でき、`search` にコーパス `memo` として出る。起動中のサーバーは次の呼び出しで読み込み直す（[記録](../dogfood/log/2026-12-01-memo-sync.md)）。
 - 起動: `python3 dogfood/mcp_config.py` → `claude --mcp-config dogfood/mcp.local.json`。
-- 検索の回帰テスト: `server/.venv/bin/python dogfood/search_regress.py`（記録から集めた 7 件、7/7）。
+- 検索の回帰テスト: `server/.venv/bin/python dogfood/search_regress.py`（記録から集めた 9 件、9/9）。
 
 ## 次の作業
 
 進め方は 改修 → 使用 → 改修（[dogfood/README.md](../dogfood/README.md)）。その上に、3 問ごとのループ自体の見直しを置いた（[ADR 0018](decisions/0018-loop-review.md)、1 回目は [dogfood/reviews/2026-12-02.md](../dogfood/reviews/2026-12-02.md)）。
 
-1. **改修: `check` の `related_by_meaning` に分野の違うメモが混ざる**（Erdős 16 の記録の friction）。数論のゴールに幾何のメモが上位に並んだ。メモの優先（2026-12-02 の改修）が関係の薄いメモまで押し上げていないかを調べ、回帰テストに数論の例を足す。
-2. **使用: formal-conjectures の 2 問目**（ADR 0018 の 3）。規則: `category research solved`・AMS 11・証明が `sorry` の Erdős 問題を番号順に見て、数セッションで形式化できそうな最初のものを取る（見込みがないものは理由を記録して飛ばす）。1 問目の Erdős 16 までは見た（[記録](../dogfood/log/2026-12-02-erdos16-variant.md)の表）。次は 16 の残り（`variant.romanoff` など）と 17 以降。メモの使用率を数える。
-3. 改修の候補（詰まった順。小さいものはその場で直す）:
+1. **使用: formal-conjectures の 2 問目**（ADR 0018 の 3）。規則: `category research solved`・AMS 11・証明が `sorry` の Erdős 問題を番号順に見て、数セッションで形式化できそうな最初のものを取る（見込みがないものは理由を記録して飛ばす）。1 問目の Erdős 16 までは見た（[記録](../dogfood/log/2026-12-02-erdos16-variant.md)の表）。次は 16 の残り（`variant.romanoff` など）と 17 以降。メモの使用率を数える。
+2. 改修の候補（詰まった順。小さいものはその場で直す）:
    1. ~~`check` / `verify` がパスを受け付ける~~（2026-12-02 済み）
    2. ~~言葉の検索で別名が上位に来る~~（2026-12-02 済み。別名を索引から外し、メモを優先。回帰テスト 7/7）
    3. MCP が使えないセッションでも道具を呼べる CLI
    4. `check` で未知の識別子に、正しい名前の候補を出す
    5. 作業ファイルとコーパス（Compfiles）の同名の宣言の衝突の扱い（Q-EXT-3）
    6. メモの自動収録・重複の束ね・来歴、使われないメモの整理（ADR 0016・0018）
-   7. MCP サーバーのコードを変えたら、起動中のセッションでは再接続が要る（今回のパスの受け付けは次の起動から有効）
+   7. ~~`check` の `related_by_meaning` に分野の違うメモが混ざる~~（2026-12-02 済み。メモの加点を、語の順位の上位 50 に入ったメモだけにした。回帰テスト 9/9）
+   8. MCP サーバーのコードを変えたら、起動中のセッションでは再接続が要る（今回のパスの受け付けは次の起動から有効）
 
 ## 保留中（測定）
 

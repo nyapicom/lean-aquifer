@@ -26,7 +26,9 @@ RRF_K = 20
 SYM_WEIGHT = 1.0
 # the solver's own memo (ADR 0016: own reuse first): its best word matches get a second
 # rank-fusion term, so that a memo entry is not buried under Mathlib results with shorter
-# docstrings (dogfooding 2026-12-02). Only the top MEMO_DEPTH memo matches count.
+# docstrings (dogfooding 2026-12-02). Only the top MEMO_DEPTH memo matches count, and only those
+# already in the word ranking: a memo entry that matches one incidental word of the query (a
+# variable name such as `Q` in a goal) is not raised (dogfooding 2026-12-02, Erdős 16).
 MEMO_WEIGHT = 1.0
 MEMO_DEPTH = 3
 # adjacent word pairs of the query found adjacent in a document: usual names are phrases
@@ -186,11 +188,12 @@ class NLIndex:
             for r, (name,) in enumerate(self.db.execute(
                     f"SELECT name FROM nl WHERE nl MATCH ? ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?", (q, depth))):
                 scores[name] = scores.get(name, 0) + 1 / (RRF_K + r + 1)
-            if self.memo:
-                marks = ", ".join("?" * len(self.memo))
+            memo = [m for m in self.memo if m in scores]
+            if memo:
+                marks = ", ".join("?" * len(memo))
                 for r, (name,) in enumerate(self.db.execute(
                         f"SELECT name FROM nl WHERE nl MATCH ? AND name IN ({marks}) "
-                        f"ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?", (q, *self.memo, MEMO_DEPTH))):
+                        f"ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?", (q, *memo, MEMO_DEPTH))):
                     scores[name] = scores.get(name, 0) + MEMO_WEIGHT / (RRF_K + r + 1)
         pq = phrase_query(query) if "phrases" in parts else ""
         if pq:

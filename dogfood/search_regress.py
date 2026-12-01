@@ -4,7 +4,7 @@ Usage: server/.venv/bin/python dogfood/search_regress.py [--config dogfood/mcp.l
 
 Each line of the set is a natural-language query that came up while proving (with the log it came
 from), the names that should be found (`expect`: any of them within the top `within`), and
-optionally name prefixes that must not appear in the top `forbid_within`. The server is started
+optionally (or only) name prefixes that must not appear in the top `forbid_within`. The server is started
 from the MCP configuration (`python3 dogfood/mcp_config.py`), so this checks the same tools the
 prover uses. Exit status 1 when a case fails. About a minute (Lean start and index build).
 """
@@ -32,10 +32,10 @@ async def run(config: str, verbose: bool) -> int:
             depth = max(c.get("within", 5), c.get("forbid_within", 0))
             r = await session.call_tool("search", {"query": c["query"], "proved_only": True, "limit": depth})
             names = [x["name"] for x in json.loads(r.content[0].text).get("results", [])]
-            ranks = [names.index(n) + 1 for n in c["expect"] if n in names[:c.get("within", 5)]]
+            ranks = [names.index(n) + 1 for n in c.get("expect", []) if n in names[:c.get("within", 5)]]
             bad = [n for n in names[:c.get("forbid_within", 0)]
                    if any(n.startswith(p) for p in c.get("forbid_prefix", []))]
-            ok = bool(ranks) and not bad
+            ok = (bool(ranks) or not c.get("expect")) and not bad
             failed += not ok
             print(f"{'ok  ' if ok else 'FAIL'} rank={min(ranks) if ranks else '-'} {c['query'][:70]}")
             if bad:
