@@ -98,7 +98,13 @@ The memo is how a proof becomes reusable. A memo entry is a proved, top-level le
   would search for it: "to show three circumcenters lie on one circle", not only "Lemma 3");
 - a general statement where it costs little (drop hypotheses the proof does not use; state it
   for any triangle, not for the problem's points);
-- no dependency on the target's local definitions unless they are part of the meaning.
+- no dependency on the target's local definitions unless they are part of the meaning;
+- the shape of a well-known fact where possible (a clean, general statement a mathematician would
+  recognize), not a step of this proof. Prior work (ADR 0018) found that libraries of
+  problem-specific lemmas are almost never reused; rewritten general lemmas are.
+
+Keep the memo small: before adding an entry, `search` for it (an existing entry or a Mathlib lemma
+may already say it), and prefer generalizing an existing entry over adding a near-duplicate.
 
 Keep memo files by topic in `dogfood/Memo/` (e.g. `Memo/Triangle.lean`, namespace `AquiferMemo`),
 separate from the work file. After adding or changing an entry, run `python3 dogfood/memo_sync.py`
@@ -109,7 +115,9 @@ process and rebuilds its indexes, about a minute once). Record each new entry in
 
 ## Session log
 
-Append to `log/<date>-<target>.md` (one file per session), one entry per significant step:
+Append to `log/<date>-<target>.md` (one file per session). Start it with how the target was chosen:
+*hypothesis* (what the choice is meant to test) or *rule* (a rule fixed before looking; ADR 0018).
+Then one entry per significant step:
 
 ```
 ## <time> <step>

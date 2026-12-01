@@ -26,19 +26,21 @@
 - 証明済み: `dogfood/Usa1988P4.lean`、`dogfood/Imo2025P2.lean`、`dogfood/Bulgaria1998P2.lean`。メモ: `dogfood/Memo/Triangle.lean`（1 件）、`dogfood/Memo/Plane.lean`（3 件。座標の枠 `exists_plane_frame` を追加）。
 - メモの収録: `python3 dogfood/memo_sync.py` で、作業ファイルから `import AquiferMemo.<分野>` でき、`search` にコーパス `memo` として出る。起動中のサーバーは次の呼び出しで読み込み直す（[記録](../dogfood/log/2026-12-01-memo-sync.md)）。
 - 起動: `python3 dogfood/mcp_config.py` → `claude --mcp-config dogfood/mcp.local.json`。
+- 検索の回帰テスト: `server/.venv/bin/python dogfood/search_regress.py`（記録から集めた 7 件、7/7）。
 
 ## 次の作業
 
-進め方は 改修 → 使用（1 問）→ 改修（[dogfood/README.md](../dogfood/README.md)）。今は改修の番。
+進め方は 改修 → 使用 → 改修（[dogfood/README.md](../dogfood/README.md)）。その上に、3 問ごとのループ自体の見直しを置いた（[ADR 0018](decisions/0018-loop-review.md)、1 回目は [dogfood/reviews/2026-12-02.md](../dogfood/reviews/2026-12-02.md)）。
 
-1. **改修**（詰まった順。Bulgaria 1998 P2 の記録から）:
-   1. `check` / `verify` がファイルのパスも受け付ける（2 問続けて最初にパスを渡して失敗した。長いファイルを毎回送らずに済む）
-   2. 言葉の検索で、名前の断片（"set up" → `Set.up_*`）と中身のない別名（`**Alias** of …`）が上位に来るのを抑える
-   3. MCP が使えないセッションでも道具を呼べる CLI（IMO 2025 P2。起動し直せば MCP は使えたので優先度を下げた）
+1. **使用: 題材を formal-conjectures に移す**（ADR 0018 の 3）。規則: `category research solved` で証明が `sorry` の主張のうち、最も多い分野 AMS 11（数論）の Erdős 問題を、問題番号の小さい順に見て、数セッションで形式化できそうな最初のものを取る（読んで見込みがないものは理由を記録して飛ばす）。以後、同じ分野の主張を続け、メモの使用率を数える。
+2. 改修の候補（詰まった順。小さいものはその場で直す）:
+   1. ~~`check` / `verify` がパスを受け付ける~~（2026-12-02 済み）
+   2. ~~言葉の検索で別名が上位に来る~~（2026-12-02 済み。別名を索引から外し、メモを優先。回帰テスト 7/7）
+   3. MCP が使えないセッションでも道具を呼べる CLI
    4. `check` で未知の識別子に、正しい名前の候補を出す
    5. 作業ファイルとコーパス（Compfiles）の同名の宣言の衝突の扱い（Q-EXT-3）
-   6. メモの自動収録・重複の束ね・来歴（ADR 0016。メモの同期はまだ手で行う）
-2. その後、次の問題を 1 問解く（使用）。
+   6. メモの自動収録・重複の束ね・来歴、使われないメモの整理（ADR 0016・0018）
+   7. MCP サーバーのコードを変えたら、起動中のセッションでは再接続が要る（今回のパスの受け付けは次の起動から有効）
 
 ## 保留中（測定）
 

@@ -31,6 +31,7 @@ AGENTS.md の決定を覆す ADR は、状態を `Accepted` にしてから AGEN
 | [0015](0015-dogfooding-hard-theorems.md) | 難しい定理を自分で証明しながら直す期間（ドッグフーディング） | Accepted |
 | [0016](0016-memoization-base-policy.md) | Lean のメモ化基盤としての方針（初期値、細かく回して改善する） | Accepted |
 | [0017](0017-document-layout.md) | 文書の構成: AGENTS.md を共通の入口・仕様にする | Accepted |
+| [0018](0018-loop-review.md) | 改善ループ自体の見直し（3 問ごとの見直し、選び方の明記、題材を formal-conjectures の同じ分野へ、検索の回帰テスト） | Accepted |
 
 ## 雛形
 
@@ -46,3 +47,4 @@ AGENTS.md の決定を覆す ADR は、状態を `Accepted` にしてから AGEN
 ## 決定
 ## 結果（良い点・悪い点・後続作業）
 ```
+
