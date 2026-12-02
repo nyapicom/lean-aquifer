@@ -30,7 +30,7 @@
 
 進め方とルールは [dogfood/README.md](../dogfood/README.md)（改修 → 使用 → 改修、2 回以上出た候補は次の問題の前に直す）。3 問ごとに [ふりかえり](retro/README.md)（最新: [2026-12-02](retro/2026-12-02.md)）。
 
-1. 次の使用: Sidon 集合の分野の 1 主張目（仮説: `Memo/Sidon.lean` が検索に出て使われるか）。served の formal-conjectures で `formal_proof` のない主張を番号順に
+1. 次の使用: Sidon 集合の分野の 1 主張目 = **Erdős 30 `variants.lindstrom`**（h(N) ≤ √N + N^{1/4} + 1、すべての N）。選び方は仮説: `Memo/Sidon.lean`（窓の数え上げ、√N + 5N^{1/4}）が検索に出て使われるか。served の Sidon を含むファイルで、`research solved`・本体 `sorry`・`formal_proof` なしの主張を番号順に並べた先頭（`erdos_turan` は済み）。定数が 5 から 1 に締まるので、窓の議論の精密化が要り、数セッションかかる見込み。新しいセッションで始める（この選定の後に MCP の出力を短くしたので、再接続してから）
 2. 改修の候補（[回数] は記録に出た回数。済んだものは消し、git の履歴と記録に任せる）:
    - [1] `search` の出力: 2026-12-02 に詰めた JSON・空の値と重複の `module` の省略・説明 200 字で 25〜30% 減（4 つの問い合わせで 7.1〜8.2K → 5.2〜5.7K 字。回帰テスト 12/12）。残りは結果そのもの（10 件 × 約 500 字）。次の手は、ほぼ同じ結果の束ね（例: `Imo1991P3.coprimeSet1〜6_pairwise` が 6 件並ぶ）。[ふりかえり 1](retro/2026-12-02.md) の Try 1 は次のふりかえりで判定
    - [1] 同じファイルの強い主張からの含意（Erdős 30 の `lindstrom` → `erdos_turan`。L3 の含意の辺が要る）
