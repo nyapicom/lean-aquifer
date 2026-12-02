@@ -33,24 +33,23 @@
 
 ## 次の作業
 
-進め方は 改修 → 使用 → 改修（[dogfood/README.md](../dogfood/README.md)）。その上に、3 問ごとのループ自体の見直しを置いた（[ADR 0018](decisions/0018-loop-review.md)、1 回目は [dogfood/reviews/2026-12-02.md](../dogfood/reviews/2026-12-02.md)）。
+進め方は 改修 → 使用 → 改修（[dogfood/README.md](../dogfood/README.md)）。1 周の改修は 1 件に限らず、2 回以上出た候補をすべて直す（ADR 0018 の追記 4）。その上に、3 問ごとのループ自体の見直しを置いた（[ADR 0018](decisions/0018-loop-review.md)、1 回目は [dogfood/reviews/2026-12-02.md](../dogfood/reviews/2026-12-02.md)）。
 
 1. ~~改修: 言葉の検索で Mathlib の Cauchy–Schwarz が出ない~~（2026-12-02 済み。句の区切りに en ダッシュ、名前の略語に英語を足した。目的の補題は言い方によって 9 位・2 位。回帰テスト 12/12。[記録](../dogfood/log/2026-12-02-erdos30-erdos-turan.md)の 4）
 2. ~~次の使用: formal-conjectures の 3 問目~~（2026-12-02 済み。Erdős 168 `variants.limit_exists`、verify L1。Green 31 `upper_li69` は開いた PR #6778 が含むので飛ばした。[記録](../dogfood/log/2026-12-02-erdos168-limit.md)）
 3. ~~改修: `check` の出力を短くする~~（2026-12-02 済み。L1 の宣言は件数 `decl_counts` だけ、全件は `details=True`。Erdős 168 のファイルで 8,024 → 104 文字。[記録](../dogfood/log/2026-12-02-erdos168-limit.md)の 5）
 4. ~~3 問ごとの見直し~~（2026-12-02 済み。[見直し 2](../dogfood/reviews/2026-12-02-2.md)。番号順で分野がばらけ、問題をまたいだメモの使用は 0 / 3。分野を Sidon 集合に固定し、上流の PR では飛ばさないことにした。[ADR 0018](decisions/0018-loop-review.md) の追記 3）
-5. 次の使用: Sidon 集合の分野の 1 主張目（仮説: `Memo/Sidon.lean` が検索に出て使われるか）。served の formal-conjectures で `formal_proof` のない主張を番号順に
-6. 改修の候補（詰まった順。小さいものはその場で直す）:
-   1. ~~`check` / `verify` がパスを受け付ける~~（2026-12-02 済み）
-   2. ~~言葉の検索で別名が上位に来る~~（2026-12-02 済み。別名を索引から外し、メモを優先。回帰テスト 7/7）
-   3. MCP が使えないセッションでも道具を呼べる CLI
-   4. `check` で未知の識別子に、正しい名前の候補を出す
-   5. 作業ファイルとコーパス（Compfiles）の同名の宣言の衝突の扱い（Q-EXT-3）
-   6. メモの自動収録・重複の束ね・来歴、使われないメモの整理（ADR 0016・0018）
-   7. ~~`check` の `related_by_meaning` に分野の違うメモが混ざる~~（2026-12-02 済み。メモの加点を、語の順位の上位 50 に入ったメモだけにした。回帰テスト 9/9）
-   8. MCP サーバーのコードを変えたら、起動中のセッションでは再接続が要る（今回のパスの受け付けは次の起動から有効）
-   9. formal-conjectures の `formal_proof` 属性（外部の証明の URL）を取り込みで保存し、`search` / `get` で「外部に未検証の証明あり（URL）」と返す。Erdős 16 `variant.erdos` は外部に証明があったのに `unproven` とだけ出た（[記録](../dogfood/log/2026-12-02-erdos16-variant.md)の 5）。上流の最新版との差分と、同じファイルの強い主張からの含意も（Erdős 30、[記録](../dogfood/log/2026-12-02-erdos30-erdos-turan.md)の 5）
-   10. `check` の `suggestions` に、定義を展開して単一化しただけの無関係な `apply` 候補（`Green59.isSmooth_zero`、残る条件が `k ∈ Nat.primeFactors 0`）が出る
+5. 次: 溜まった改修候補の片付け（[ADR 0018](decisions/0018-loop-review.md) の追記 4。2 回以上出た候補をすべて直し、候補を 5 件以下にしてから次の使用へ）
+6. その後の使用: Sidon 集合の分野の 1 主張目（仮説: `Memo/Sidon.lean` が検索に出て使われるか）。served の formal-conjectures で `formal_proof` のない主張を番号順に
+7. 改修の候補（[回数] は記録に出た回数。2 回以上は次の問題の前に直す。小さいものはその場で直す）:
+   - [4] `check` で未知の識別子に、正しい名前の候補を出す。Mathlib の docstring のない補題を名前で探す道が grep しかないことと同じ根（USAMO 1988 P4、IMO 2025 P2、Erdős 30 の Cauchy–Schwarz の名前、Erdős 168 の `Nat.Coprime.mul` と `Nat.ordCompl_*`）
+   - [3] formal-conjectures の `formal_proof` 属性（外部の証明の URL）を取り込みで保存し、`search` / `get` で「外部に未検証の証明あり（URL）」と返す。同じファイルの強い主張からの含意も（Erdős 16・30・168。上流の最新版との差分は追記 3 で選び方から外したので対象外）
+   - [2] 作業ファイルとコーパスの同名の宣言の衝突の扱い（Q-EXT-3。USAMO 1988 P4、Erdős 30 の `h` と `_root_.h`）
+   - [2] MCP サーバーのコードを変えたら、起動中のセッションでは再接続が要る（パスの受け付け、`check` の短い出力）
+   - [1] MCP が使えないセッションでも道具を呼べる CLI（IMO 2025 P2）
+   - [1] `check` の `suggestions` に、定義を展開して単一化しただけの無関係な `apply` 候補（Erdős 30 の `Green59.isSmooth_zero`）
+   - [—] メモの自動収録・重複の束ね・来歴、使われないメモの整理（ADR 0016・0018 の方針から。記録には未出）
+   - 済み（2026-12-01〜02）: パスの受け付け、別名の除外とメモの優先、`related_by_meaning` の分野の違うメモ、Cauchy–Schwarz の言葉の検索、`check` の短い出力、Mathlib の docstring の索引、メモの収録と import
 
 ## 保留中（測定）
 
