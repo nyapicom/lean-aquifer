@@ -1,0 +1,17 @@
+# 2026-12-02〜 Erdős 36 `upper.haugland_1996`（と `haugland_2022`・`variants.exists`）（Claude Opus 5.5、skills/aquifer-prove 下書き）
+
+数セッションの見込み。
+選び方: 規則（[dogfood/README.md](../README.md) のルール 2）。一度見送ったが理由が誤っていたので候補に戻した（[Erdős 41 の記録](2026-12-02-erdos41-pairwise.md)の 0）。番号順で最初の主張。
+
+## 0 Plan（セッション 1）
+- 論法: Swinnerton-Dyer の定理（Haugland 1996 が証明）の上半分を、段関数の場合だけ使う。外部の Lean の証明（Hallllllll/erdos36-minimum-overlap-lean4、Apache-2.0、`PROOF.md`）は、測度の密度一般を扱い、丸めを 4 次の potential の条件付き期待値で行う。ここでは段関数だけで足りるので、測度論を使わず有限の和で書く
+- 3 主張に共通の定理: 有理数の高さ a_i/D（0 ≤ a_i ≤ D、2Σa = ND）の段関数について limsup M(n)/n ≤ 2 max_s T_s / (N D²)、T_s = Σ_i a_i (D − a_{i−s})
+- `variants.exists` の極限の存在は、メモ `limsup_minOverlapQuotient_le`（任意の n₀ で limsup ≤ M(n₀)/n₀）から limsup ≤ inf ≤ liminf で出る
+- 証明書: AlphaEvolve の 95 段の関数を分母 10⁶ に丸めると、正確な値 0.3809230872…（< 0.38092685…・0.38200…・0.385694 のすべて）。`/Users/admin/g/erdos36-work/cert95.json`（リポジトリの外の作業場所）
+- 丸め: {0,1}ᵐ 上の積の重みの期待値。シフト d ごとに添字を ⌊j/|d|⌋ の偶奇で 2 組に分けると組の中の項は独立。独立な中心化された項の和の 4 次モーメント ≤ 3k² + k。全シフトの和の期待値 ≤ C m³ から、誤差 ≤ (C m³)^{1/4} の点が存在。要素数のずれは 1 つずつ入れ替えて直す（1 回で各重なりは高々 1 変わる）
+- 道具（search）: 下に
+- 道具: `search(query="product of sums over a finite type equals sum over functions of products …")` → Mathlib の `Fintype.sum_prod_type` など（直接は使わず、`Fintype.prod_sum` を使った）。`search(query="fourth moment of a sum of independent centered bounded random variables")` → Mathlib の確率論（測度の上）だけで、4 次モーメントの補題はない。有限の和の上に自前で組むことにした
+
+## 1 Work: Bernoulli の層（セッション 1）
+- `bw`・`bE`（{0,1}^ι 上の積の重みと期待値）、`bE_prod`（1 座標の関数の積の期待値は期待値の積）、`exists_le_bE`、`DependsOn` と `bE_mul_of_dependsOn`（互いに素な座標の集合の関数は独立。`Equiv.piEquivPiSubtypeProd` で座標を分けた）、`four_pattern`、`bE_sum_pow_four_le`（独立で中心化された |Z| ≤ 1 の和の 4 次モーメント ≤ 3k²）
+- `check` 6 回で通過（L1 23 件）。詰まったのは、`Fintype.prod_sum` の書き換えの形（関数を明示）、部分型の上の `univ` と `attach` の食い違い（`ext; simp`）、4 つ組の場合分け（`four_pattern` に切り出し、`subst_vars <;> aesop`）
