@@ -55,8 +55,9 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(main, "lean", server, create=True), \
                 patch.dict("os.environ", {"AQUIFER_CHECK_SUGGESTIONS": "off"}):
             short = await main.check("source")
-            self.assertEqual(short["messages"], [msgs[0], msgs[4]])
+            self.assertEqual(short["messages"], [msgs[4]])
             self.assertEqual(short["style_warnings"], 3)
+            self.assertEqual(short["sorry_lines"], [1])  # by line only: `sorry_decls` names them
             full = await main.check("source", details=True)
             self.assertEqual(full["messages"], msgs)
             self.assertNotIn("style_warnings", full)
@@ -76,6 +77,27 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
                 patch.dict("os.environ", {"AQUIFER_CHECK_SUGGESTIONS": "off"}):
             r = await main.check("source")
         hint = [{"name": "Nat.Coprime.mul_right", "type": "…"}]
+        self.assertEqual([m.get("did_you_mean") for m in r["messages"]], [hint, hint, None])
+
+    async def test_check_suggests_variants_of_a_misapplied_constant(self):
+        async def request(req):
+            if req["op"] == "check":
+                return {"ok": True, "passed": False, "decls": [], "messages": [
+                    {"severity": "error", "line": 3, "text": "Function expected at\n  Finset.prod_le_one ?m.34\nbut this term has type\n  …"},
+                    {"severity": "error", "line": 3, "text": "Application type mismatch: The argument\n  h0\nhas type\n  …\nin the application\n  Finset.prod_le_one h0"},
+                    {"severity": "error", "line": 5, "text": "Function expected at\n  h\nbut …"}]}
+            self.assertEqual(req, {"op": "names", "queries": ["Finset.prod_le_one₀", "Finset.prod_le_one'"], "limit": 5})
+            return {"ok": True, "results": [
+                {"query": "Finset.prod_le_one₀", "candidates": [
+                    {"name": "Finset.prod_le_one₀", "type": "(∀ i ∈ s, 0 ≤ f i) → …", "module": "M"},
+                    {"name": "Finset.prod_le_prod", "type": "…", "module": "M"}]},
+                {"query": "Finset.prod_le_one'", "candidates": [
+                    {"name": "Finset.prod_le_one", "type": "…", "module": "M"}]}]}
+        server = SimpleNamespace(request=AsyncMock(side_effect=request))
+        with patch.object(main, "lean", server, create=True), \
+                patch.dict("os.environ", {"AQUIFER_CHECK_SUGGESTIONS": "off"}):
+            r = await main.check("source")
+        hint = [{"name": "Finset.prod_le_one₀", "type": "(∀ i ∈ s, 0 ≤ f i) → …"}]
         self.assertEqual([m.get("did_you_mean") for m in r["messages"]], [hint, hint, None])
 
     async def test_results_with_a_linked_proof_say_so(self):

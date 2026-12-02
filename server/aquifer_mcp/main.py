@@ -383,23 +383,50 @@ def finish(r):
 UNKNOWN_NAME = re.compile(r"Unknown (?:identifier|constant) `([^`]+)`|does not contain `([^`]+)`")
 
 
+# a constant applied to the wrong number or kind of arguments: the head of the application
+MISAPPLIED = re.compile(r"^Function expected at\n\s+@?([^\s()]+)|in the application\n\s+@?([^\s()]+)")
+# Mathlib renames the general version of a lemma and keeps the old name for a special case
+# (`Finset.prod_le_one` takes one argument, `Finset.prod_le_one₀` two)
+VARIANT_SUFFIXES = ("₀", "'")
+
+
 async def suggest_names(r: dict) -> None:
     """Attach `did_you_mean` (constants with close names, and their types) to each error about an
-    unknown identifier: guessed Mathlib names were the most frequent friction (ADR 0018 addendum 4)."""
+    unknown identifier: guessed Mathlib names were the most frequent friction (ADR 0018 addendum 4).
+    An error applying a constant (`Function expected`, `Application type mismatch`) carries its
+    variants `c₀` and `c'` when they exist: the name was right but Mathlib moved the version with
+    these arguments (dogfood/log/2026-12-02-erdos50-schoenberg.md friction 2)."""
     wanted: dict[str, list[dict]] = {}
+    variants: dict[str, list[str]] = {}
     for m in r.get("messages", []):
-        match = UNKNOWN_NAME.search(m.get("text", "")) if m.get("severity") == "error" else None
+        if m.get("severity") != "error":
+            continue
+        match = UNKNOWN_NAME.search(m.get("text", ""))
         if match:
             wanted.setdefault((match.group(1) or match.group(2)).strip("«»"), [])
-    if not wanted:
+        elif (match := MISAPPLIED.search(m.get("text", ""))) and "." in (head := match.group(1) or match.group(2)):
+            variants[head] = [head + s for s in VARIANT_SUFFIXES]
+    queries = list(wanted)[:5] + [v for vs in list(variants.values())[:3] for v in vs]
+    if not queries:
         return
-    found = await lean.request({"op": "names", "queries": list(wanted)[:5], "limit": 5})
+    found = await lean.request({"op": "names", "queries": queries, "limit": 5})
+    exact: dict[str, dict] = {}
     for res in found.get("results", []) if isinstance(found, dict) else []:
-        wanted[res["query"]] = [{k: c[k] for k in ("name", "type")} for c in res["candidates"]]
+        cands = [{k: c[k] for k in ("name", "type")} for c in res["candidates"]]
+        if res["query"] in wanted:
+            wanted[res["query"]] = cands
+        exact.update({c["name"]: c for c in cands if c["name"] == res["query"]})
     for m in r.get("messages", []):
-        match = UNKNOWN_NAME.search(m.get("text", "")) if m.get("severity") == "error" else None
-        if match and wanted.get((match.group(1) or match.group(2)).strip("«»")):
-            m["did_you_mean"] = wanted[(match.group(1) or match.group(2)).strip("«»")]
+        if m.get("severity") != "error":
+            continue
+        match = UNKNOWN_NAME.search(m.get("text", ""))
+        if match:
+            if wanted.get((match.group(1) or match.group(2)).strip("«»")):
+                m["did_you_mean"] = wanted[(match.group(1) or match.group(2)).strip("«»")]
+        elif (match := MISAPPLIED.search(m.get("text", ""))):
+            found_variants = [exact[v] for v in variants.get(match.group(1) or match.group(2), []) if v in exact]
+            if found_variants:
+                m["did_you_mean"] = found_variants
 
 
 def compact_decls(r: dict) -> None:
@@ -444,6 +471,13 @@ def compact_messages(r: dict) -> None:
     if len(keep) < len(msgs):
         r["messages"] = keep
         r["style_warnings"] = len(msgs) - len(keep)
+    # a skeleton of 13 `sorry` lemmas listed them twice, by name (`sorry_decls`) and as 13
+    # identical warnings (dogfood/log/2026-12-02-erdos50-schoenberg.md friction 3): keep the lines
+    sorry = [m for m in r["messages"] if m.get("severity") == "warning"
+             and m.get("text", "").strip() == "declaration uses `sorry`"]
+    if sorry:
+        r["messages"] = [m for m in r["messages"] if m not in sorry]
+        r["sorry_lines"] = [m.get("line") for m in sorry]
 
 
 @mcp.tool(structured_output=False)
@@ -454,10 +488,11 @@ async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
     line/column), and the new declarations that are not "L1" (standard axioms only) with their
     axioms and trust level ("unverified": native-shaped or legacy native axioms whose
     computation has not been authenticated, "rejected": other axioms). Declarations using `sorry`
-    are listed by name in `sorry_decls`; L1 declarations are only counted in `decl_counts`, and style warnings (linters, deprecated
+    are listed by name in `sorry_decls` (their "declaration uses `sorry`" warnings by line in
+    `sorry_lines`); L1 declarations are only counted in `decl_counts`, and style warnings (linters, deprecated
     names) in `style_warnings`; set `details=True` to list them all.
     An error about an unknown identifier carries `did_you_mean`: existing constants with close
-    names and their types. A name clash or ambiguity with a constant of a module your file does
+    names and their types; an error applying a constant carries its variants (`c₀`, `c'`) there. A name clash or ambiguity with a constant of a module your file does
     not import carries `outside_imports` (that constant and its module): the resident
     environment loads every corpus, `verify` would not see it; rename or qualify yours.
     A file that redeclares many served constants (a memo file already synced) is compiled
