@@ -27,3 +27,9 @@
 - Python の urllib の User-Agent が Cloudflare に弾かれた（1010）。HTTP を `curl` に替えた。弾かれた時点では何も消費していない
 - **失敗**: `/api/verify` の応答の `status_url` の `#` 以下がアクセストークンそのものだった。`access_token` の欄は伏せたが `status_url` を伏せずに表示した。漏れた範囲はこの会話の記録。以後の表示は token・secret・status_url を伏せるスクリプトにした。教訓: 資格情報を返す API の応答は、伏せる欄を決めてから表示する（欄の名前で決めず、値が資格情報と一致する欄をすべて伏せる）
 - 機械的な検証は 09:31 に通過。Challenge の表示の処理が 09:36 から pending のまま（Palomar 側の Actions は 09:36 に success で終わっている）
+
+## 申請のやり直し（2026-12-03）
+- `g0kawo8fh80o` は 2026-12-02 13:45 UTC に `review-failed`（`review_service_issue: "api-credits-exhausted"`、審査は出ていない）。Palomar の文書では settled の後は新しい submission として出す。同じ commit 6b66ea7 で申請し直した
+- 1 回目の `/api/verify` が 500（`proof_consumed: false`、「証拠を残して再試行」）を返したが、スクリプトが常にタグと gist を消す作りだったので、その intake は捨てて最初からやり直した。スクリプトを、再試行できる失敗では証拠を残して 90 秒おきに verify をやり直すように直した
+- 2 回目で受理: submission `yvu4v6gnqj4n`。古いトークンは `secret/access_token.g0kawo8fh80o` に退避
+- 前回の教訓の残り: 前回直したのは状態の表示（`status.sh`）だけで、`submit.py` の verify の表示はまだ `status_url`（トークン）を出す作りだった。今回、出す前に気づいて伏せた（欄の名前に token・secret を含むものと `status_url`、値がトークンを含むもの）

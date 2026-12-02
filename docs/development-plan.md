@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-03（Claude。[ふりかえり 5](retro/2026-12-03.md)。改修候補を 4 件に整理、Palomar の審査は運用の問題で失敗。次は申請のやり直しと改修の周）
+最終更新: 2026-12-03（Claude。Palomar に申請し直した（`yvu4v6gnqj4n`、審査待ち）。次は改修の周）
 
 ## 目標と今の進め方
 
@@ -26,11 +26,10 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [5 回目](retro/2026-12-03.md)）。
 
-1. 次: Palomar への申請のやり直し（下の「投稿」）。1 区切り
-2. 続けて改修の周（中核に沿って。下の 4 件はすべて次の問題の前に直す）:
+1. 次: 改修の周（中核に沿って。下の 4 件はすべて次の問題の前に直す）:
    - B 先行調査の最小版: formal-conjectures の主張から、外部の Lean の証明（`formal_proof` のリンクと Q-PRIOR-1 の公開リポジトリ）と、作業ファイル・メモで証明済みかを返す。下の `source=` の候補もここで直す
    - A 作業台: モジュールの宣言の名前の一覧（下の費用 12 の候補）、`check` の `sorry` の表示
-3. その後の使用の周は Erdős 51 から（50 の残り `erdos_50` は未解決）。区間のルールで進め、記録の `## 数字` に `prior_art` を書く
+2. その後の使用の周は Erdős 51 から（50 の残り `erdos_50` は未解決）。区間のルールで進め、記録の `## 数字` に `prior_art` を書く
 
 ## 改修の候補
 
@@ -43,7 +42,7 @@
 
 ## 投稿（非同期）
 
-- Erdős 30 `balogh_furedi_roy`・`obryant`（https://github.com/nyapicom/erdos30-sidon-bounds commit 6b66ea7）: submission `g0kawo8fh80o` は機械的な検証を通過したが、2026-12-02 13:45 UTC に `review-failed`（自動の審査が完了しなかった。`review_service_issue: "api-credits-exhausted"`、審査は 1 度も出ていない）。Palomar 側の運用の問題なので、同じ commit で申請し直す（手順は[投稿の記録](../dogfood/log/2026-12-02-publish-erdos30-bounds.md)、状態の確認は `/Users/admin/g/erdos30-preflight/doc/status.sh submission`）。審査結果が出たらユーザーに見せ、登録と formal-conjectures への PR（Google CLA が要る）は指示を受けてから。トークンはリポジトリの外（`/Users/admin/g/erdos30-preflight/secret/`）
+- Erdős 30 `balogh_furedi_roy`・`obryant`（https://github.com/nyapicom/erdos30-sidon-bounds commit 6b66ea7）: 初回の `g0kawo8fh80o` は Palomar 側の運用の問題（`api-credits-exhausted`）で `review-failed`。2026-12-03 に同じ commit で申請し直した: submission `yvu4v6gnqj4n`（[投稿の記録](../dogfood/log/2026-12-02-publish-erdos30-bounds.md)、状態の確認は `/Users/admin/g/erdos30-preflight/doc/status.sh submission`）。審査結果が出たらユーザーに見せ、登録と formal-conjectures への PR（Google CLA が要る）は指示を受けてから。トークンはリポジトリの外（`/Users/admin/g/erdos30-preflight/secret/`）
 
 ## 保留中（測定）
 
