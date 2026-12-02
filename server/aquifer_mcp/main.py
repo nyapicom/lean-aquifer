@@ -20,6 +20,7 @@ from mcp.server.fastmcp.utilities import func_metadata
 from mcp.types import TextContent
 
 from .attempts import Attempts
+from . import memo
 from .lexical import LexicalIndex
 from .nl import NLIndex, goal_query, load_summaries
 from .lean import LeanServer
@@ -143,6 +144,8 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
       problem's own file first, up to `limit` (`total` gives the count; `proved_only` applies).
       Each row's `axioms` is an index into the response's `axiom_sets`; `other_sources` lists
       the sources besides the one asked for.
+      With the memo served, `source="memo"` lists the memo topics and `source="memo:Sidon"` the
+      entries of `AquiferMemo.Sidon` (name, kind, first sentence of the docstring, status, axioms).
     - `name`: a name or fragment such as "Nat.Coprime.mul" or "ordCompl_mul": constants of the whole
       environment (Mathlib included, docstring or not) whose name contains its words, with types.
     A result with `external_proof` is not proved here, but a proof of it is linked elsewhere
@@ -160,6 +163,8 @@ async def search_inner(goal, source, query, opens, limit, mode, proved_only, nam
     if source:
         if not 1 <= limit <= 200:
             return {"ok": False, "error": "limit between 1 and 200 for source search"}
+        if (source == "memo" or source.startswith("memo:")) and "memo" in source_roots:
+            return await memo.listing(lean, source_roots["memo"], source, limit, proved_only)
         return limit_source(await lean.request({"op": "source", "source": source}), source, limit, proved_only)
     if query:
         if os.environ.get("AQUIFER_NL_SEARCH") == "off":

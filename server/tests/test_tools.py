@@ -110,6 +110,39 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([s.get("other_sources") for s in r["statements"]], [None, ["erdos:44"], None])
         self.assertNotIn("sources", r["statements"][0])
 
+    async def test_memo_source_lists_topics_and_entries(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as root:
+            os.mkdir(os.path.join(root, "AquiferMemo"))
+            with open(os.path.join(root, "AquiferMemo", "Foo.lean"), "w") as f:
+                f.write("/-\nMemo entries on foo.\n-/\nimport Mathlib\n\nnamespace AquiferMemo\n\n"
+                        "/-- **Foo bound.** Every foo is small. Second sentence. -/\n"
+                        "theorem foo_le (n : ℕ) : n ≤ n := le_rfl\n\n"
+                        "private lemma hidden : True := trivial\n\n"
+                        "lemma bar : True := trivial\n\nend AquiferMemo\n")
+            briefs = {"AquiferMemo.foo_le": {"name": "AquiferMemo.foo_le", "type": "∀ n, n ≤ n",
+                                             "axioms": [], "status": "proved"},
+                      "AquiferMemo.bar": {"name": "AquiferMemo.bar", "type": "True",
+                                          "axioms": [], "status": "proved"}}
+            server = SimpleNamespace(request=AsyncMock(side_effect=lambda req: {
+                "ok": True, "decls": [briefs[n] for n in req["names"] if n in briefs]}))
+            with patch.object(main, "lean", server, create=True), \
+                    patch.dict(main.source_roots, {"memo": root}):
+                topics = await main.search(source="memo")
+                self.assertEqual(topics["topics"], [{"topic": "Foo", "module": "AquiferMemo.Foo",
+                                                     "count": 2, "about": "Memo entries on foo."}])
+                r = await main.search(source="memo:Foo")
+                self.assertEqual(r["module"], "AquiferMemo.Foo")
+                self.assertEqual(r["entries"], [
+                    {"name": "AquiferMemo.foo_le", "kind": "theorem", "line": 9,
+                     "about": "Foo bound. Every foo is small.", "status": "proved", "axioms": 0},
+                    {"name": "AquiferMemo.bar", "kind": "theorem", "line": 13, "type": "True",
+                     "status": "proved", "axioms": 0}])
+                self.assertEqual(r["axiom_sets"], [[]])
+                missing = await main.search(source="memo:Nope")
+                self.assertFalse(missing["ok"])
+                self.assertEqual(missing["topics"], ["Foo"])
+
     async def test_changed_server_code_asks_for_a_reconnect(self):
         server = SimpleNamespace(request=AsyncMock(return_value={"ok": True}))
         with patch.object(main, "lean", server, create=True):

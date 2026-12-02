@@ -17,6 +17,8 @@ decision (no ADR yet).
 
 1. **Search before prove — and search your memo first.** A result you or another solver already
    proved costs one `exact`. Search Aquifer (your memo and the stored corpora), then Mathlib.
+   To see what a memo topic holds, `search(source="memo:Sidon")` (topics: `source="memo"`)
+   lists its entries with one line each; do not `grep` the memo files.
 2. **State before prove.** Write a helper fact as a top-level `lemma` with `sorry` and a
    docstring *before* proving it. The statement is the unit of reuse; a `have` buried in a proof
    is not found again.
