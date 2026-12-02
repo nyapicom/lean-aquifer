@@ -636,4 +636,123 @@ theorem minOverlap_le_of_frac {n : ℕ} (hn : 0 < n) {p : Fin (2 * n) → ℝ}
 
 end Splitting
 
+/-! ### 4. A rational step function as a fractional splitting -/
+
+section StepFunction
+
+variable {N : ℕ} (D : ℕ) (a : Fin N → ℕ)
+
+/-- `T s = Σ_{i - i' = s} a_i (D - a_{i'})`: the step function's overlap at the cell shift `s`,
+in units of `(cell width) / D²`. -/
+def stepT (s : ℤ) : ℝ := ∑ q ∈ lagPairs N s, (a q.1 : ℝ) * ((D : ℝ) - a q.2)
+
+/-- The fractional splitting of `N k` positions in cells of `k`: position `u + k i` has weight
+`a_i / D`. -/
+noncomputable def stepWeights (k : ℕ) (j : Fin (N * k)) : ℝ :=
+  (a (finProdFinEquiv.symm j).1 : ℝ) / D
+
+lemma stepWeights_apply (k : ℕ) (x : Fin N × Fin k) :
+    stepWeights D a k (finProdFinEquiv x) = (a x.1 : ℝ) / D := by
+  simp [stepWeights]
+
+/-- For fixed `u` and `d`, exactly one `u' ∈ [0, k)` has `k ∣ d - u + u'`. -/
+lemma sum_dvd_indicator (k : ℕ) (hk : 0 < k) (c : ℤ) :
+    ∑ u' : Fin k, (if (k : ℤ) ∣ c + u' then (1 : ℝ) else 0) = 1 := by
+  rw [Finset.sum_boole]
+  have hk' : (k : ℤ) ≠ 0 := by exact_mod_cast hk.ne'
+  have h0 := Int.emod_nonneg (-c) hk'
+  have h1 := Int.emod_lt_of_pos (-c) (by exact_mod_cast hk : (0 : ℤ) < k)
+  set w := (-c) % k
+  have key : ∀ u' : Fin k, (k : ℤ) ∣ c + u' ↔ (u' : ℤ) = w := by
+    intro u'
+    have hu : ((u' : ℕ) : ℤ) % k = u' := Int.emod_eq_of_lt (by positivity) (by exact_mod_cast u'.2)
+    constructor
+    · intro h
+      have : (-c) ≡ u' [ZMOD k] := (Int.modEq_iff_dvd).2 (by simpa [sub_neg_eq_add, add_comm] using h)
+      rw [Int.ModEq] at this
+      rw [← hu, ← this]
+    · intro h
+      have : (-c) ≡ u' [ZMOD k] := by rw [Int.ModEq, hu, h]
+      simpa [sub_neg_eq_add, add_comm] using (Int.modEq_iff_dvd).1 this
+  have : (univ.filter fun u' : Fin k => (k : ℤ) ∣ c + u') = {⟨w.toNat, by omega⟩} := by
+    ext u'
+    simp only [mem_filter, mem_univ, true_and, mem_singleton, key, Fin.ext_iff]
+    omega
+  rw [this, card_singleton, Nat.cast_one]
+
+lemma sum_cells_le (k : ℕ) (hk : 0 < k) (hD : 0 < D) {V : ℝ} (hT : ∀ s, stepT D a s ≤ V)
+    (hV : 0 ≤ V) (c : ℤ) :
+    ∑ i : Fin N, ∑ i' : Fin N, (if (k : ℤ) * ((i : ℤ) - i') = c then
+      (a i : ℝ) / D * (1 - (a i' : ℝ) / D) else 0) ≤
+      (if (k : ℤ) ∣ c then 1 else 0) * (V / (D : ℝ) ^ 2) := by
+  have hk' : (k : ℤ) ≠ 0 := by exact_mod_cast hk.ne'
+  have hD' : (D : ℝ) ≠ 0 := by exact_mod_cast hD.ne'
+  by_cases hdiv : (k : ℤ) ∣ c
+  · obtain ⟨t, rfl⟩ := hdiv
+    rw [if_pos (dvd_mul_right _ _), one_mul]
+    have hcond : ∀ i i' : Fin N, ((k : ℤ) * ((i : ℤ) - i') = k * t ↔ (i : ℤ) - i' = t) :=
+      fun i i' => ⟨fun h => mul_left_cancel₀ hk' h, fun h => by rw [h]⟩
+    simp only [hcond]
+    have : ∑ i : Fin N, ∑ i' : Fin N, (if (i : ℤ) - i' = t then
+        (a i : ℝ) / D * (1 - (a i' : ℝ) / D) else 0) = stepT D a t / (D : ℝ) ^ 2 := by
+      rw [← Fintype.sum_prod_type' (fun (i i' : Fin N) => if ((i : ℕ) : ℤ) - (i' : ℕ) = t then
+        (a i : ℝ) / D * (1 - (a i' : ℝ) / D) else 0), ← sum_filter, stepT, sum_div]
+      refine sum_congr rfl fun q _ => ?_
+      field_simp
+    rw [this]
+    exact div_le_div_of_nonneg_right (hT t) (by positivity)
+  · rw [if_neg hdiv, zero_mul]
+    refine le_of_eq (sum_eq_zero fun i _ => sum_eq_zero fun i' _ => if_neg fun h => hdiv ?_)
+    exact ⟨_, h.symm⟩
+
+/-- **The fractional overlap of a step function** at any lag is at most `k V / D²`, where `V`
+bounds all the cell-shift overlaps `T s`. -/
+theorem fracOverlap_stepWeights_le (k : ℕ) (hk : 0 < k) (hD : 0 < D) {V : ℝ}
+    (hT : ∀ s, stepT D a s ≤ V) (hV : 0 ≤ V) (d : ℤ) :
+    fracOverlap (stepWeights D a k) d ≤ k * V / (D : ℝ) ^ 2 := by
+  set e : Fin N × Fin k ≃ Fin (N * k) := finProdFinEquiv
+  set F : Fin N → Fin k → Fin N → Fin k → ℝ := fun i u i' u' =>
+    if (k : ℤ) * ((i : ℤ) - i') = d - u + u' then (a i : ℝ) / D * (1 - (a i' : ℝ) / D) else 0
+  have hval : ∀ x : Fin N × Fin k, ((e x : ℕ) : ℤ) = x.2 + k * x.1 := fun x => by
+    simp [e, finProdFinEquiv_apply_val]
+  have h1 : fracOverlap (stepWeights D a k) d = ∑ i, ∑ u, ∑ i', ∑ u', F i u i' u' := by
+    rw [fracOverlap, lagPairs, sum_filter, Fintype.sum_prod_type]
+    rw [← Fintype.sum_equiv e (fun x => ∑ j' : Fin (N * k), if ((e x : ℕ) : ℤ) - (j' : ℕ) = d then
+      stepWeights D a k (e x) * (1 - stepWeights D a k j') else 0) _ (fun _ => rfl)]
+    rw [Fintype.sum_prod_type]
+    refine sum_congr rfl fun i _ => sum_congr rfl fun u _ => ?_
+    rw [← Fintype.sum_equiv e (fun y => if ((e (i, u) : ℕ) : ℤ) - ((e y : ℕ) : ℤ) = d then
+      stepWeights D a k (e (i, u)) * (1 - stepWeights D a k (e y)) else 0) _ (fun _ => rfl)]
+    rw [Fintype.sum_prod_type]
+    refine sum_congr rfl fun i' _ => sum_congr rfl fun u' _ => ?_
+    simp only [F, hval]
+    rw [show e (i, u) = finProdFinEquiv (i, u) from rfl, show e (i', u') = finProdFinEquiv (i', u')
+      from rfl, stepWeights_apply, stepWeights_apply]
+    congr 1
+    apply propext
+    constructor <;> intro h <;> linarith
+  have h2 : ∑ i, ∑ u, ∑ i', ∑ u', F i u i' u' = ∑ u, ∑ u', ∑ i, ∑ i', F i u i' u' := by
+    calc ∑ i, ∑ u, ∑ i', ∑ u', F i u i' u' = ∑ u, ∑ i, ∑ i', ∑ u', F i u i' u' := sum_comm
+      _ = ∑ u, ∑ i, ∑ u', ∑ i', F i u i' u' :=
+          sum_congr rfl fun u _ => sum_congr rfl fun i _ => sum_comm
+      _ = ∑ u, ∑ u', ∑ i, ∑ i', F i u i' u' := sum_congr rfl fun u _ => sum_comm
+  rw [h1, h2]
+  calc ∑ u : Fin k, ∑ u' : Fin k, ∑ i, ∑ i', F i u i' u'
+      ≤ ∑ u : Fin k, ∑ u' : Fin k, (if (k : ℤ) ∣ (d - u) + u' then 1 else 0) * (V / (D : ℝ) ^ 2) :=
+        sum_le_sum fun u _ => sum_le_sum fun u' _ => sum_cells_le D a k hk hD hT hV _
+    _ = ∑ u : Fin k, (V / (D : ℝ) ^ 2) := by
+        refine sum_congr rfl fun u _ => ?_
+        rw [← sum_mul, sum_dvd_indicator k hk, one_mul]
+    _ = k * V / (D : ℝ) ^ 2 := by simp [mul_div_assoc]
+
+lemma sum_stepWeights (k : ℕ) (hD : 0 < D) :
+    ∑ j, stepWeights D a k j = k * (∑ i, (a i : ℝ)) / D := by
+  rw [← Fintype.sum_equiv finProdFinEquiv (fun x => stepWeights D a k (finProdFinEquiv x)) _
+    (fun _ => rfl), Fintype.sum_prod_type]
+  simp only [stepWeights_apply, sum_const, card_univ, Fintype.card_fin, nsmul_eq_mul]
+  rw [mul_sum, sum_div]
+  exact sum_congr rfl fun i _ => by ring
+
+end StepFunction
+
 end Erdos36HauglandDogfood

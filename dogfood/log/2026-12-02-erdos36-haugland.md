@@ -24,3 +24,8 @@
 ## 3 Work: 分割への接続（セッション 1）
 - `overlap_erase_le`・`overlap_insert_le`（1 点を移すと各重なりは高々 1 増える）、`exists_balanced`（要素数を n にそろえる。増える量は高々ずれの数）、`chosen`・`overlap_chosen`（0/1 の選び方の重なりは formal-conjectures の `Overlap` と一致。`Finset.card_bij`）、`minOverlap_le_of_frac`（Σp = n、全シフトで分数の重なり ≤ V なら、51(2n)³ ≤ e⁴ の e で M n ≤ V + 2e）
 - `check` 4 回で通過（L1 53 件）。メモ `minOverlap_le_maxOverlap`・`maxOverlap_le_of_forall` を使った（作業ファイルの import で。検索はしていない: 前回の自分のメモで名前を知っていた）
+
+## 4 Work: 段関数の補間（セッション 1）
+- `stepT`（セルのずれ s での段関数の重なり T_s）、`stepWeights`（セル k 個ずつの分数の分割。`finProdFinEquiv`）、`sum_dvd_indicator`（u を固定すると k ∣ c + u' の u' はちょうど 1 つ。`Int.ModEq`）、`sum_cells_le`、`fracOverlap_stepWeights_le`（全シフトで分数の重なり ≤ kV/D²）、`sum_stepWeights`
+- 等式の補間 ((k−r)T_s + rT_{s+1}) は示さず、和の順番を「セルの中の位置 → セル」に入れ替えて不等式だけを示した（添字の扱いが軽い）
+- `check` 2 回で通過（L1 62 件）
