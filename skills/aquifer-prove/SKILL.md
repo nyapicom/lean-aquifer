@@ -99,9 +99,14 @@ two searches for it found nothing usable. Then:
 4. If the helper turns out false, fix the helper's statement (never the target's) and record why.
 
 ### 4. Checkpoint (end of a segment)
-A segment ends when the skeleton is done, when a Work section is done or more than 10 `check`
-calls have passed in it, and when Finish is done (`dogfood/README.md` rule 5a; one hard problem
-in one session reached 400k tokens of context).
+In dogfooding the parent session keeps Plan, assembly and Finish, and hands each Work section
+to a fresh `general-purpose` subagent, one at a time (`dogfood/README.md` rule 5a, ADR 0026:
+one hard problem in one session reached 400k tokens of context). The subagent gets the work
+file, the helper names to prove, the plan, the memo topics and this skill's Work and Stuck
+steps, must not change the target's or other helpers' statements, and returns briefly: proved,
+left and why, helpers added, friction with cost, and the `## 数字` counts.
+A segment ends after Plan and after Finish (and, when the parent does Work itself, after a Work
+section or more than 10 `check` calls).
 - `check` the work file and the memo file. No new errors, `sorry` count did not grow.
 - Write a `次:` line at the top of the work file: the next `sorry` and the plan for it (1–3 lines).
 - Commit the work file, memo file and session log ("in progress"), then tell the user they can

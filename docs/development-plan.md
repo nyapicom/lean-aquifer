@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-03（Claude。ループを区間・費用・定型の数字で回すようにした（[ADR 0025](decisions/0025-loop-segments-cost-metrics.md)）。次はふりかえりと、中核に沿った改修の周）
+最終更新: 2026-12-03（Claude。ループを区間・費用・定型の数字で回し（[ADR 0025](decisions/0025-loop-segments-cost-metrics.md)）、Work の節は subagent に任せる（[ADR 0026](decisions/0026-subagents-for-work-sections.md)）。次はふりかえりと、中核に沿った改修の周）
 
 ## 目標と今の進め方
 
@@ -24,7 +24,7 @@
 
 ## 次の作業
 
-進め方は [dogfood/README.md](../dogfood/README.md)（区間ごとに `/clear`、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [4 回目](retro/2026-12-02-4.md)）。
+進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [4 回目](retro/2026-12-02-4.md)）。
 
 1. 次: ふりかえり 5（3 問: 44・50 `schoenberg`・50 `singular`）。ふりかえり 4 の Try 2（最大の 1 ターンあたり 15 万以下）は `singular` で 25 万・最大 40 万で**効かなかった**（ADR 0025 の背景。区間のルールに置き換え済み）。残りは Try 1（見送りが出典付きか）、`search(source=)` の 1 回あたりの字数、Palomar の審査、層 1 の設計の前提（`metrics.py` の問題ごとの表）
 2. 続けて改修の周（中核に沿って）:

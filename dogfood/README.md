@@ -2,7 +2,7 @@
 
 難しい定理を Aquifer を使って証明しながら、必要な改修を入れる。手順は [aquifer-prove スキル](../skills/aquifer-prove/SKILL.md)（下書き。lean4-skills を参考にした）。効果の測定ではない（作った本人が使うため）。数字は後で別の解き手で測り直す。
 
-このファイルがループの**現行のルール**の置き場所。理由と経緯は ADR（[0015](../docs/decisions/0015-dogfooding-hard-theorems.md)・[0016](../docs/decisions/0016-memoization-base-policy.md)・[0018](../docs/decisions/0018-loop-review.md)・[0025](../docs/decisions/0025-loop-segments-cost-metrics.md)）とふりかえりの記録（`docs/retro/`、それ以前は `reviews/`）にあり、作業には読まなくてよい。ルールを変えたらここを書き換える（ADR 0019）。
+このファイルがループの**現行のルール**の置き場所。理由と経緯は ADR（[0015](../docs/decisions/0015-dogfooding-hard-theorems.md)・[0016](../docs/decisions/0016-memoization-base-policy.md)・[0018](../docs/decisions/0018-loop-review.md)・[0025](../docs/decisions/0025-loop-segments-cost-metrics.md)・[0026](../docs/decisions/0026-subagents-for-work-sections.md)）とふりかえりの記録（`docs/retro/`、それ以前は `reviews/`）にあり、作業には読まなくてよい。ルールを変えたらここを書き換える（ADR 0019）。
 
 ## ループのルール
 
@@ -20,12 +20,12 @@
    - 中核（ADR 0024 の A 作業台・B 先行調査・C 図書館）の外の機能（正規化・goal 検索・`resolve`・`expand`）は、壊れているときだけ直す
    - **完了の条件**: 記録の元の場面（失敗した問い合わせ・ファイル）を MCP 経由で同じセッションの中で再現して直ったことを確かめ、回帰（単体テストか `search_regressions.jsonl`）に入れる。確かめられなければ候補に残す。直したものは周の記録に書き、開発計画からは消す
 5. **ふりかえり**: 3 問ごと、またはおかしいと気づいた時点で、[docs/retro/README.md](../docs/retro/README.md) に従ってふりかえる（プロダクト・ループ・作業環境・ふりかえり自体）。1 回だけ出て再発しなかった改修候補は捨てる（費用 10 以上は残す）。
-5a. **区間と区切り**: 作業の単位は 1 問ではなく**区間**（ADR 0025。1 問で 1 ターンあたり 25 万・最大 40 万になった）。区切りは次の 3 つ:
-   - 骨組み（Plan）ができたとき
-   - Work の節（記録の見出し 1 つ）が終わったとき、または区間の中の `check` が 10 回を超えたとき（節の途中なら、通っている補題まででよい）
-   - Finish（`verify`・メモの同期・記録の `## 数字`・候補の振り分け・開発計画）が終わったとき。改修の周や申請も 1 つで 1 区間
-
-   区切りでは、作業ファイルの冒頭のコメントに「次:」の行（次に埋める `sorry` と方針、1〜3 行）を書き、記録を足して「in progress」のコミットをし、ユーザーに `/clear` してよいと伝える。再開は開発計画の現在地 → 作業ファイルの冒頭の「次:」→ `check` で足りるようにする（区間ごとに開発計画は書き換えない。問題の途中なら現在地に作業ファイルの名前があればよい）。`server/aquifer_mcp/*.py` の変更は次のツールの呼び出しで読み込み直されるので再接続は頼まない。結果に `server_stale` か `server_tools_changed` が出たときだけ `/mcp` での aquifer の再接続も伝える（ADR 0022）
+5a. **区間・subagent・区切り**（ADR 0025・0026。1 問で 1 ターンあたり 25 万・最大 40 万になった）:
+   - 親のセッションは Plan（先行調査・骨組み）、組み立て、Finish（`verify`・メモの同期・記録の `## 数字`・候補の振り分け・開発計画）を持つ
+   - Work の節（`sorry` の補題のまとまり 1 つ）は、新しい `general-purpose` の subagent に 1 つずつ順に任せる（`fork` は親の文脈を引き継ぐので使わない）。渡すもの・返させるものは ADR 0026 の決定 2。親は報告ごとに `check` し、記録に節を足して in progress でコミットする。詰まって返ったら親が方針を見直す（同じ指示で 2 回は任せない）
+   - `/clear` の区切りは Plan の後と Finish の後（改修の周や申請は 1 つで 1 区切り）。subagent を使わずに親が Work をした区間は、節が終わるか `check` が 10 回を超えたところでも区切る
+   - 区切りでは、作業ファイルの冒頭のコメントに「次:」の行（次に埋める `sorry` と方針、1〜3 行）を書き、in progress でコミットし、ユーザーに `/clear` してよいと伝える。再開は開発計画の現在地 → 「次:」の行 → `check`
+   - `server/aquifer_mcp/*.py` の変更は次の呼び出しで読み込み直されるので再接続は頼まない。結果に `server_stale` か `server_tools_changed` が出たときだけ `/mcp` での aquifer の再接続も伝える（ADR 0022）
 6. **投稿**: 投稿に値する主張（上流の formal-conjectures にリンクも開いた PR もなく、公開の Lean の証明も見つからない研究の結果。`gh search code "erdos_<番号>"` で探す。Erdős 43 `parts.ii` は plby/lean-proofs に証明があった）を証明したら、その場で Palomar への申請まで進める（2026-12-02 ユーザーの指示）。手順は [投稿の記録](log/2026-12-02-publish-erdos30-bounds.md)（PalomarTemplate の形の公開リポジトリ、事前検査が `status: pass`、エージェントの手順で申請）。申請の内容（リポジトリ・commit・Comparator の設定・関係 maintainer）は事前に確かめなくてよい（2026-12-02 に包括的に了承済み）。申請したら記録とユーザーへの報告に書く。審査の状態はふりかえりのときに見る（常時の監視はしない）。登録（取り消し不可）と formal-conjectures への PR は、審査結果をユーザーに見せて指示を受けてから。登録の直前に審査結果を読み直す（差し替わることがある）
 7. **先行研究**: 設計の新しい領域に入るときに一度だけ調べる（毎周はしない）。
 
