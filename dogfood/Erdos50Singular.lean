@@ -921,8 +921,425 @@ theorem mutuallySingular_of_scaled_copies {ι : Type*} (μ : Measure ℝ) [IsFin
   rw [hV, ENNReal.toReal_eq_zero_iff] at this
   exact this.resolve_right (measure_ne_top _ _)
 
+/-! ### Estimates over primes -/
+
+/-- **Mertens' first theorem, upper bound** (elementary): `Σ_{p ≤ n} log p / p ≤ log n + 2`, from
+`Σ_{p ≤ n} log p ⌊n/p⌋ ≤ log n!` and `∏_{p ≤ n} p ≤ 4^n`. -/
+theorem sum_log_div_le (n : ℕ) (hn : 1 ≤ n) :
+    ∑ p ∈ (range (n + 1)).filter Nat.Prime, Real.log p / p ≤ Real.log n + 2 := by
+  classical
+  set Q := (range (n + 1)).filter Nat.Prime with hQ
+  have hnR : (0 : ℝ) < n := by exact_mod_cast hn
+  have hfac : ∀ m < n, (m + 1).primeFactors = Q.filter (· ∣ m + 1) := by
+    intro m hm
+    ext p
+    simp only [Nat.mem_primeFactors, mem_filter, hQ, mem_range]
+    constructor
+    · rintro ⟨hp, hd, -⟩
+      exact ⟨⟨by have := Nat.le_of_dvd (Nat.succ_pos m) hd; omega, hp⟩, hd⟩
+    · rintro ⟨⟨-, hp⟩, hd⟩
+      exact ⟨hp, hd, Nat.succ_ne_zero m⟩
+  have hlogm : ∀ m < n, ∑ p ∈ Q.filter (· ∣ m + 1), Real.log p ≤ Real.log ((m + 1 : ℕ) : ℝ) := by
+    intro m hm
+    rw [← hfac m hm, ← Real.log_prod (fun p hp => by
+      exact_mod_cast (Nat.prime_of_mem_primeFactors hp).ne_zero)]
+    refine Real.log_le_log (prod_pos fun p hp => by
+      exact_mod_cast (Nat.prime_of_mem_primeFactors hp).pos) ?_
+    have := Nat.le_of_dvd (Nat.succ_pos m) (Nat.prod_primeFactors_dvd (m + 1))
+    rw [← Nat.cast_prod]
+    exact_mod_cast this
+  have h1 : ∑ p ∈ Q, Real.log p * ((n / p : ℕ) : ℝ) ≤ Real.log ((n.factorial : ℕ) : ℝ) := by
+    have hcount : ∀ p ∈ Q, ((n / p : ℕ) : ℝ) = ∑ m ∈ range n, if p ∣ m + 1 then (1 : ℝ) else 0 := by
+      intro p _
+      rw [← Nat.card_multiples n p, sum_boole]
+    calc ∑ p ∈ Q, Real.log p * ((n / p : ℕ) : ℝ)
+        = ∑ m ∈ range n, ∑ p ∈ Q.filter (· ∣ m + 1), Real.log p := by
+          have e1 : ∑ p ∈ Q, Real.log p * ((n / p : ℕ) : ℝ) =
+              ∑ p ∈ Q, ∑ m ∈ range n, if p ∣ m + 1 then Real.log p else 0 :=
+            sum_congr rfl fun p hp => by
+              rw [hcount p hp, mul_sum]
+              exact sum_congr rfl fun m _ => by split_ifs <;> simp
+          rw [e1, sum_comm]
+          exact sum_congr rfl fun m _ => (sum_filter _ _).symm
+      _ ≤ ∑ m ∈ range n, Real.log ((m + 1 : ℕ) : ℝ) :=
+          sum_le_sum fun m hm => hlogm m (mem_range.1 hm)
+      _ = Real.log ((n.factorial : ℕ) : ℝ) := by
+          rw [← Finset.prod_range_add_one_eq_factorial, Nat.cast_prod,
+            Real.log_prod (fun m _ => by positivity)]
+  have h2 : ∑ p ∈ Q, Real.log p ≤ n * Real.log 4 := by
+    rw [← Real.log_prod (fun p hp => by exact_mod_cast (mem_filter.1 hp).2.ne_zero), ← Real.log_pow]
+    refine Real.log_le_log (prod_pos fun p hp => by exact_mod_cast (mem_filter.1 hp).2.pos) ?_
+    have := primorial_le_four_pow n
+    rw [primorial] at this
+    rw [← Nat.cast_prod, ← Nat.cast_ofNat, ← Nat.cast_pow]
+    exact Nat.cast_le.2 this
+  have h3 : Real.log ((n.factorial : ℕ) : ℝ) ≤ n * Real.log n := by
+    rw [← Real.log_pow]
+    exact Real.log_le_log (by positivity) (by exact_mod_cast Nat.factorial_le_pow n)
+  have h4 : ∀ p ∈ Q, (n : ℝ) / p ≤ ((n / p : ℕ) : ℝ) + 1 := by
+    intro p hp
+    have hp0 : (0 : ℝ) < p := by exact_mod_cast (mem_filter.1 hp).2.pos
+    rw [div_le_iff₀ hp0]
+    have h := Nat.lt_div_mul_add (a := n) (mem_filter.1 hp).2.pos
+    have : (n : ℝ) < ((n / p : ℕ) : ℝ) * p + p := by exact_mod_cast h
+    nlinarith
+  have hlog4 : Real.log 4 < 2 := by
+    have : Real.log 4 = 2 * Real.log 2 := by
+      rw [show (4 : ℝ) = 2 ^ 2 by norm_num, Real.log_pow]
+      norm_num
+    rw [this]
+    linarith [Real.log_two_lt_d9]
+  have h5 : (n : ℝ) * ∑ p ∈ Q, Real.log p / p ≤
+      ∑ p ∈ Q, Real.log p * (((n / p : ℕ) : ℝ) + 1) := by
+    rw [mul_sum]
+    refine sum_le_sum fun p hp => ?_
+    have hlp : 0 ≤ Real.log p := Real.log_natCast_nonneg p
+    calc (n : ℝ) * (Real.log p / p) = Real.log p * (n / p) := by ring
+      _ ≤ _ := mul_le_mul_of_nonneg_left (h4 p hp) hlp
+  have h6 : ∑ p ∈ Q, Real.log p * (((n / p : ℕ) : ℝ) + 1) =
+      ∑ p ∈ Q, Real.log p * ((n / p : ℕ) : ℝ) + ∑ p ∈ Q, Real.log p := by
+    rw [← sum_add_distrib]
+    exact sum_congr rfl fun p _ => by ring
+  have : (n : ℝ) * ∑ p ∈ Q, Real.log p / p ≤ n * (Real.log n + 2) := by nlinarith
+  exact le_of_mul_le_mul_left this hnR
+
+/-- `Σ_{T ⊆ Q} (1/w_T) Σ_{p ∈ T} g(p) = (1/h_Q) Σ_{p ∈ Q} g(p)/p`: under the weights `1/w_T`
+(the density of `n` whose primes in `Q` are `T`), each `p` lies in `T` with probability `1/p`. -/
+theorem sum_inv_wT_mul_sum {Q : Finset ℕ} (hQ : ∀ p ∈ Q, p.Prime) (g : ℕ → ℝ) :
+    ∑ T ∈ Q.powerset, 1 / wT T * ∑ p ∈ T, g p = 1 / hT Q * ∑ p ∈ Q, g p / p := by
+  classical
+  induction Q using Finset.induction_on with
+  | empty => simp
+  | insert q Q hq ih =>
+    have hQ' : ∀ p ∈ Q, p.Prime := fun p hp => hQ p (mem_insert_of_mem hp)
+    have hq2 : (2 : ℝ) ≤ q := by exact_mod_cast (hQ q (mem_insert_self _ _)).two_le
+    have hins : ∀ T ∈ Q.powerset, 1 / wT (insert q T) * ∑ p ∈ insert q T, g p =
+        1 / (q - 1) * (g q * (1 / wT T) + 1 / wT T * ∑ p ∈ T, g p) := by
+      intro T hT'
+      have hqT : q ∉ T := fun h => hq (mem_powerset.1 hT' h)
+      rw [wT, prod_insert hqT, ← wT, sum_insert hqT]
+      have := one_le_wT (fun p hp => hQ' p (mem_powerset.1 hT' hp))
+      have : (q : ℝ) - 1 ≠ 0 := by linarith
+      field_simp
+    have hTi : hT (insert q Q) = (1 - 1 / (q : ℝ)) * hT Q := by rw [hT, hT, prod_insert hq]
+    rw [sum_powerset_insert hq, sum_congr rfl hins, ← mul_sum, sum_add_distrib, ← mul_sum,
+      sum_inv_wT hQ', ih hQ', hTi, sum_insert hq]
+    have := hT_pos hQ'
+    have : (q : ℝ) - 1 ≠ 0 := by linarith
+    have : (1 - 1 / (q : ℝ)) ≠ 0 := by
+      have : 1 / (q : ℝ) < 1 := (div_lt_one (by linarith)).2 (by linarith)
+      linarith
+    field_simp
+    ring
+
+/-- **Markov over divisibility patterns**: the weight of the `T ⊆ Q` with `Σ_{p ∈ T} g(p) > A` is at
+most `(1/h_Q) Σ_{p ∈ Q} g(p)/p / A`. -/
+theorem sum_inv_wT_bad_le {Q : Finset ℕ} (hQ : ∀ p ∈ Q, p.Prime) (g : ℕ → ℝ) (hg : ∀ p, 0 ≤ g p)
+    {A : ℝ} (hA : 0 < A) :
+    ∑ T ∈ Q.powerset with A < ∑ p ∈ T, g p, 1 / wT T ≤ 1 / hT Q * (∑ p ∈ Q, g p / p) / A := by
+  have hw : ∀ T ∈ Q.powerset, 0 ≤ 1 / wT T := fun T hT' =>
+    div_nonneg zero_le_one (zero_le_one.trans (one_le_wT fun p hp => hQ p (mem_powerset.1 hT' hp)))
+  calc ∑ T ∈ Q.powerset with A < ∑ p ∈ T, g p, 1 / wT T
+      ≤ ∑ T ∈ Q.powerset with A < ∑ p ∈ T, g p, 1 / wT T * ((∑ p ∈ T, g p) / A) :=
+        sum_le_sum fun T hT' => le_mul_of_one_le_right (hw T (mem_filter.1 hT').1)
+          ((one_le_div hA).2 (mem_filter.1 hT').2.le)
+    _ ≤ ∑ T ∈ Q.powerset, 1 / wT T * ((∑ p ∈ T, g p) / A) :=
+        sum_le_sum_of_subset_of_nonneg (filter_subset _ _) fun T hT' _ =>
+          mul_nonneg (hw T hT') (div_nonneg (sum_nonneg fun p _ => hg p) hA.le)
+    _ = 1 / hT Q * (∑ p ∈ Q, g p / p) / A := by
+        simp_rw [← mul_div_assoc]
+        rw [← sum_div, sum_inv_wT_mul_sum hQ]
+
+/-- `1/h_{P_y} = ∏_{p < y} p/(p-1) ≤ y - 1`. -/
+theorem inv_hT_primesBelow_le (y : ℕ) (hy : 2 ≤ y) :
+    1 / hT ((range y).filter Nat.Prime) ≤ y - 1 := by
+  induction y, hy using Nat.le_induction with
+  | base => norm_num [hT, show (range 2).filter Nat.Prime = ∅ by decide]
+  | succ y hy ih =>
+    have hP : ∀ p ∈ (range y).filter Nat.Prime, p.Prime := fun p hp => (mem_filter.1 hp).2
+    have hpos := hT_pos hP
+    have hy2 : (2 : ℝ) ≤ y := by exact_mod_cast hy
+    rw [range_add_one, filter_insert]
+    split_ifs with hp
+    · have hy' : y ∉ (range y).filter Nat.Prime := by simp
+      rw [hT, prod_insert hy', ← hT]
+      have hk : 0 < 1 - 1 / (y : ℝ) := by
+        have : 1 / (y : ℝ) < 1 := (div_lt_one (by linarith)).2 (by linarith)
+        linarith
+      have h1 : 1 / ((1 - 1 / (y : ℝ)) * hT ((range y).filter Nat.Prime)) =
+          y / (y - 1) * (1 / hT ((range y).filter Nat.Prime)) := by
+        have : (y : ℝ) - 1 ≠ 0 := by linarith
+        field_simp
+      rw [h1]
+      calc (y : ℝ) / (y - 1) * (1 / hT ((range y).filter Nat.Prime)) ≤ y / (y - 1) * (y - 1) :=
+            mul_le_mul_of_nonneg_left ih (div_nonneg (by linarith) (by linarith))
+        _ = ((y + 1 : ℕ) : ℝ) - 1 := by
+            have : (y : ℝ) - 1 ≠ 0 := by linarith
+            field_simp
+            push_cast
+            ring
+    · push_cast
+      linarith
+
+/-- `Σ_{T ⊆ P_y} 1/∏_{p ∈ T} p = ∏_{p < y} (1 + 1/p) ≤ y - 1`. -/
+theorem sum_inv_prod_le (y : ℕ) (hy : 2 ≤ y) :
+    ∑ T ∈ ((range y).filter Nat.Prime).powerset, 1 / ∏ p ∈ T, (p : ℝ) ≤ y - 1 := by
+  have hP : ∀ p ∈ (range y).filter Nat.Prime, p.Prime := fun p hp => (mem_filter.1 hp).2
+  have h1 : ∀ T ∈ ((range y).filter Nat.Prime).powerset,
+      1 / ∏ p ∈ T, (p : ℝ) = ∏ p ∈ T, 1 / (p : ℝ) := by
+    intro T _
+    rw [one_div, ← prod_inv_distrib]
+    simp only [one_div]
+  rw [sum_congr rfl h1, ← prod_one_add]
+  refine le_trans ?_ (inv_hT_primesBelow_le y hy)
+  rw [hT, one_div, ← prod_inv_distrib]
+  refine prod_le_prod₀ (fun p _ => by positivity) fun p hp => ?_
+  have h2 : (2 : ℝ) ≤ p := by exact_mod_cast (hP p hp).two_le
+  have hk : 0 < 1 - 1 / (p : ℝ) := by
+    have : 1 / (p : ℝ) < 1 := (div_lt_one (by linarith)).2 (by linarith)
+    linarith
+  rw [le_inv_comm₀ (by positivity) hk, inv_eq_one_div, le_div_iff₀ (by positivity)]
+  have : 0 < 1 / (p : ℝ) := by positivity
+  nlinarith
+
+/-- `1 - 1/p ≥ exp(-2/p)` for `p ≥ 2`. -/
+theorem exp_le_one_sub_inv {p : ℝ} (hp : 2 ≤ p) : Real.exp (-(2 * (1 / p))) ≤ 1 - 1 / p := by
+  have hk : 0 < 1 - 1 / p := by
+    have : 1 / p < 1 := (div_lt_one (by linarith)).2 (by linarith)
+    linarith
+  rw [← Real.exp_log hk, Real.exp_le_exp]
+  have h1 := Real.one_sub_inv_le_log_of_pos hk
+  have hq0 : 0 < 1 / p := by positivity
+  have hq : 1 / p ≤ 1 / 2 := by
+    rw [div_le_div_iff₀ (by linarith) (by norm_num)]
+    linarith
+  have : (1 - 1 / p)⁻¹ ≤ 1 + 2 * (1 / p) := by
+    rw [inv_le_iff_one_le_mul₀ hk]
+    nlinarith
+  linarith
+
+/-- `∏_{y ≤ p < y^8} (1 - 1/p) ≥ e^{-18}` once `log y ≥ 2`: `Σ_{y ≤ p < y^8} 1/p ≤ 9`. -/
+theorem hT_large_primes_ge {y : ℕ} (hy : 2 ≤ Real.log y) :
+    Real.exp (-18) ≤ hT (((range (y ^ 8)).filter Nat.Prime).filter (y ≤ ·)) := by
+  set R := ((range (y ^ 8)).filter Nat.Prime).filter (y ≤ ·) with hR
+  have hRp : ∀ p ∈ R, p.Prime := fun p hp => (mem_filter.1 (mem_filter.1 hp).1).2
+  have hy1 : (1 : ℝ) < y := by
+    by_contra h
+    push_neg at h
+    have : Real.log y ≤ 0 := Real.log_nonpos (Nat.cast_nonneg _) h
+    linarith
+  have hy0 : 1 ≤ y := by exact_mod_cast hy1.le
+  have hlogy : 0 < Real.log y := by linarith
+  -- Σ_R 1/p ≤ (1/log y) Σ_{p < y^8} log p / p ≤ 9
+  have hsum : ∑ p ∈ R, 1 / (p : ℝ) ≤ 9 := by
+    have h1 : ∀ p ∈ R, 1 / (p : ℝ) ≤ (Real.log p / p) / Real.log y := by
+      intro p hp
+      have hyp : y ≤ p := (mem_filter.1 hp).2
+      have hp0 : (0 : ℝ) < p := by exact_mod_cast (hRp p hp).pos
+      have : Real.log y ≤ Real.log p := Real.log_le_log (by positivity) (by exact_mod_cast hyp)
+      rw [le_div_iff₀ hlogy, div_mul_eq_mul_div, div_le_div_iff_of_pos_right hp0]
+      linarith
+    have hN : 1 ≤ y ^ 8 - 1 + 1 := by omega
+    have h2 : ∑ p ∈ R, Real.log p / p ≤ ∑ p ∈ (range (y ^ 8 - 1 + 1)).filter Nat.Prime,
+        Real.log p / p := by
+      refine sum_le_sum_of_subset_of_nonneg ?_ fun p _ _ =>
+        div_nonneg (Real.log_natCast_nonneg p) (Nat.cast_nonneg p)
+      intro p hp
+      have := (mem_filter.1 hp).1
+      rw [mem_filter, mem_range] at this ⊢
+      exact ⟨by omega, this.2⟩
+    have h3 := sum_log_div_le (y ^ 8 - 1) (by
+      have : 1 ≤ y ^ 8 := Nat.one_le_pow _ _ hy0
+      have : 2 ≤ y := by
+        by_contra h
+        push_neg at h
+        interval_cases y
+        · simp at hy1
+      have : 2 ^ 8 ≤ y ^ 8 := Nat.pow_le_pow_left this 8
+      omega)
+    have h4 : Real.log ((y ^ 8 - 1 : ℕ) : ℝ) ≤ 8 * Real.log y := by
+      have e : 8 * Real.log y = Real.log ((y : ℝ) ^ 8) := by rw [Real.log_pow]; norm_num
+      rw [e]
+      refine Real.log_le_log (by
+        have : 2 ≤ y ^ 8 := by
+          have : 2 ≤ y := by
+            by_contra h
+            push_neg at h
+            interval_cases y
+            · simp at hy1
+          calc 2 ≤ y := this
+            _ ≤ y ^ 8 := Nat.le_self_pow (by norm_num) y
+        exact_mod_cast (by omega : 0 < y ^ 8 - 1)) ?_
+      have : y ^ 8 - 1 ≤ y ^ 8 := Nat.sub_le _ _
+      exact_mod_cast this
+    calc ∑ p ∈ R, 1 / (p : ℝ) ≤ ∑ p ∈ R, (Real.log p / p) / Real.log y := sum_le_sum h1
+      _ = (∑ p ∈ R, Real.log p / p) / Real.log y := (sum_div _ _ _).symm
+      _ ≤ (8 * Real.log y + 2) / Real.log y := by
+          refine div_le_div_of_nonneg_right ?_ hlogy.le
+          linarith
+      _ ≤ 9 := by
+          rw [div_le_iff₀ hlogy]
+          linarith
+  calc Real.exp (-18) ≤ Real.exp (∑ p ∈ R, -(2 * (1 / (p : ℝ)))) := by
+        rw [Real.exp_le_exp, sum_neg_distrib, ← mul_sum]
+        linarith
+    _ = ∏ p ∈ R, Real.exp (-(2 * (1 / (p : ℝ)))) := Real.exp_sum _ _
+    _ ≤ hT R := prod_le_prod₀ (fun p _ => (Real.exp_pos _).le) fun p hp =>
+        exp_le_one_sub_inv (by exact_mod_cast (hRp p hp).two_le)
+
+/-- Tail of the right limit: `G(1 - η+) ≤ 4/(N η)`. -/
+theorem rightLim_D_tail {N : ℕ} (hN : 2 ≤ N) {η : ℝ} (hη : 0 < η) :
+    Function.rightLim (D ((range N).filter Nat.Prime) ∅) (1 - η) ≤ 4 / (N * η) := by
+  have hP : ∀ p ∈ (range N).filter Nat.Prime, p.Prime := fun p hp => (mem_filter.1 hp).2
+  have h1 := (D_empty_mono hP).rightLim_le (by linarith : 1 - η < 1 - η / 2)
+  have h2 := D_empty_tail hN (half_pos hη)
+  have : 2 / ((N : ℝ) * (η / 2)) = 4 / (N * η) := by
+    have : (N : ℝ) ≠ 0 := by
+      have : (2 : ℝ) ≤ N := by exact_mod_cast hN
+      exact ne_of_gt (by linarith)
+    field_simp
+    ring
+  linarith
+
 theorem muPhi_mutuallySingular : muPhi.MutuallySingular volume := by
-  sorry
+  classical
+  refine mutuallySingular_of_scaled_copies (ι := Finset ℕ) muPhi (κ := Real.exp (-18) / 2)
+    (by positivity) fun ε hε => ?_
+  obtain ⟨y, hy8, hyε⟩ : ∃ y : ℕ, 8 ≤ y ∧ 4 / (y : ℝ) ≤ ε := by
+    refine ⟨max 8 ⌈4 / ε⌉₊, le_max_left _ _, ?_⟩
+    have h1 : 4 / ε ≤ ((max 8 ⌈4 / ε⌉₊ : ℕ) : ℝ) :=
+      (Nat.le_ceil _).trans (by exact_mod_cast le_max_right _ _)
+    have hpos : (0 : ℝ) < ((max 8 ⌈4 / ε⌉₊ : ℕ) : ℝ) := by
+      exact_mod_cast (lt_of_lt_of_le (by norm_num) (le_max_left 8 _))
+    rw [div_le_iff₀ hpos]
+    rw [div_le_iff₀ hε] at h1
+    linarith
+  have hyR : (8 : ℝ) ≤ y := by exact_mod_cast hy8
+  have hy0 : (0 : ℝ) < y := by linarith
+  have hlogy : 2 ≤ Real.log y := by
+    have : Real.log 8 ≤ Real.log y := Real.log_le_log (by norm_num) hyR
+    have h8 : 2 < Real.log 8 := by
+      rw [show (8 : ℝ) = 2 ^ 3 by norm_num, Real.log_pow]
+      push_cast
+      linarith [Real.log_two_gt_d9]
+    linarith
+  set P := (range (y ^ 8)).filter Nat.Prime with hP_def
+  set Py := (range y).filter Nat.Prime with hPy_def
+  have hP : ∀ p ∈ P, p.Prime := fun p hp => (mem_filter.1 hp).2
+  have hPy : ∀ p ∈ Py, p.Prime := fun p hp => (mem_filter.1 hp).2
+  have hPyP : Py ⊆ P := by
+    intro p hp
+    simp only [hPy_def, hP_def, mem_filter, mem_range] at hp ⊢
+    exact ⟨lt_of_lt_of_le hp.1 (Nat.le_self_pow (by norm_num) y), hp.2⟩
+  have hsubP : ∀ T ∈ P.powerset, ∀ p ∈ T, p.Prime := fun T hT' p hp => hP p (mem_powerset.1 hT' hp)
+  set G := Py.powerset.filter (fun T : Finset ℕ => ¬ (4 * Real.log y < ∑ p ∈ T, Real.log (p : ℝ)))
+    with hG
+  have hGsub : G ⊆ P.powerset := fun T hT' =>
+    mem_powerset.2 ((mem_powerset.1 (mem_filter.1 hT').1).trans hPyP)
+  have hGPy : ∀ T ∈ G, T ⊆ Py := fun T hT' => mem_powerset.1 (mem_filter.1 hT').1
+  have hprod : ∀ T ∈ G, ∏ p ∈ T, (p : ℝ) ≤ (y : ℝ) ^ 4 := by
+    intro T hT'
+    have h := not_lt.1 (mem_filter.1 hT').2
+    have hpos : 0 < ∏ p ∈ T, (p : ℝ) := prod_pos fun p hp => by
+      exact_mod_cast (hPy p (hGPy T hT' hp)).pos
+    rw [← Real.log_le_log_iff hpos (by positivity), Real.log_prod (fun p hp => by
+      exact_mod_cast (hPy p (hGPy T hT' hp)).ne_zero), Real.log_pow]
+    push_cast
+    linarith
+  have hinvPy : 1 / hT Py ≤ y := by
+    have := inv_hT_primesBelow_le y (by omega)
+    linarith
+  have hwPy : ∀ T ∈ Py.powerset, 0 ≤ 1 / wT T := fun T hT' =>
+    div_nonneg zero_le_one (zero_le_one.trans (one_le_wT fun p hp => hPy p (mem_powerset.1 hT' hp)))
+  have hsumG : ∑ T ∈ G, 1 / wT T ≤ 1 / hT Py := by
+    rw [← sum_inv_wT hPy]
+    exact sum_le_sum_of_subset_of_nonneg (filter_subset _ _) fun T hT' _ => hwPy T hT'
+  refine ⟨P.powerset, G, fun T => 1 / wT T, hT, fun T => 1 / ((y : ℝ) ^ 2 * ∏ p ∈ T, (p : ℝ)),
+    lam hP, inferInstance, hGsub, fun T hT' => ⟨div_nonneg zero_le_one
+      (zero_le_one.trans (one_le_wT (hsubP T hT'))), hT_pos (hsubP T hT'), by
+        have : 0 < ∏ p ∈ T, (p : ℝ) := prod_pos fun p hp => by exact_mod_cast (hsubP T hT' p hp).pos
+        positivity⟩, lam_Ioi_one hP, muPhi_eq_sum hP, ?_, ?_, ?_⟩
+  · -- weight: the good patterns carry a fixed share
+    rw [sum_inv_wT hP]
+    have hbad := sum_inv_wT_bad_le hPy (fun p : ℕ => Real.log (p : ℝ)) (fun p => Real.log_natCast_nonneg p)
+      (by positivity : 0 < 4 * Real.log y)
+    have hmert : ∑ p ∈ Py, Real.log p / p ≤ Real.log y + 2 := by
+      have hPy' : Py = (range (y - 1 + 1)).filter Nat.Prime := by
+        rw [hPy_def, Nat.sub_add_cancel (by omega)]
+      rw [hPy']
+      refine (sum_log_div_le (y - 1) (by omega)).trans ?_
+      have : Real.log ((y - 1 : ℕ) : ℝ) ≤ Real.log y :=
+        Real.log_le_log (by exact_mod_cast (by omega : 0 < y - 1)) (by exact_mod_cast Nat.sub_le y 1)
+      linarith
+    have hsplit := sum_filter_add_sum_filter_not Py.powerset
+      (fun T : Finset ℕ => 4 * Real.log y < ∑ p ∈ T, Real.log (p : ℝ)) (fun T => 1 / wT T)
+    rw [sum_inv_wT hPy] at hsplit
+    have hhalf : 1 / hT Py * (∑ p ∈ Py, Real.log p / p) / (4 * Real.log y) ≤ 1 / hT Py / 2 := by
+      have hpos : 0 < 1 / hT Py := one_div_pos.2 (hT_pos hPy)
+      rw [div_le_iff₀ (by positivity),
+        show 1 / hT Py / 2 * (4 * Real.log y) = 1 / hT Py * (2 * Real.log y) by ring]
+      exact mul_le_mul_of_nonneg_left (by linarith) hpos.le
+    have hGge : 1 / hT Py / 2 ≤ ∑ T ∈ G, 1 / wT T := by
+      rw [hG]
+      linarith
+    -- h_P = h_{P_y} h_R with h_R ≥ e^{-18}
+    have hsplitP : hT P = hT ((range (y ^ 8)).filter Nat.Prime |>.filter (y ≤ ·)) * hT Py := by
+      rw [hT, hT, hT, ← prod_filter_mul_prod_filter_not P (y ≤ ·)]
+      congr 2
+      ext p
+      simp only [hP_def, hPy_def, mem_filter, mem_range, not_le]
+      constructor
+      · rintro ⟨⟨-, hp⟩, hpy⟩
+        exact ⟨hpy, hp⟩
+      · rintro ⟨hpy, hp⟩
+        exact ⟨⟨lt_of_lt_of_le hpy (Nat.le_self_pow (by norm_num) y), hp⟩, hpy⟩
+    have hR := hT_large_primes_ge hlogy
+    have hTP := hT_pos hP
+    have hTPy := hT_pos hPy
+    have hRpos := lt_of_lt_of_le (Real.exp_pos (-18)) hR
+    have : Real.exp (-18) / 2 * (1 / hT P) ≤ 1 / hT Py / 2 := by
+      rw [hsplitP]
+      calc Real.exp (-18) / 2 * (1 / (hT ((range (y ^ 8)).filter Nat.Prime |>.filter (y ≤ ·)) * hT Py))
+          = (Real.exp (-18) / hT ((range (y ^ 8)).filter Nat.Prime |>.filter (y ≤ ·))) *
+            (1 / hT Py / 2) := by field_simp
+        _ ≤ 1 * (1 / hT Py / 2) :=
+            mul_le_mul_of_nonneg_right ((div_le_one hRpos).2 hR) (by positivity)
+        _ = 1 / hT Py / 2 := one_mul _
+    linarith
+  · -- the windows are short
+    calc ∑ T ∈ G, hT T * (1 / ((y : ℝ) ^ 2 * ∏ p ∈ T, (p : ℝ)))
+        ≤ ∑ T ∈ Py.powerset, 1 / (y : ℝ) ^ 2 * (1 / ∏ p ∈ T, (p : ℝ)) := by
+          refine (sum_le_sum fun T hT' => ?_).trans
+            (sum_le_sum_of_subset_of_nonneg (filter_subset _ _) fun T _ _ => by positivity)
+          have hTp : ∀ p ∈ T, p.Prime := fun p hp => hPy p (hGPy T hT' hp)
+          have hpos : 0 < ∏ p ∈ T, (p : ℝ) := prod_pos fun p hp => by exact_mod_cast (hTp p hp).pos
+          rw [one_div_mul_one_div]
+          exact mul_le_of_le_one_left (by positivity) (hT_le_one hTp)
+      _ = 1 / (y : ℝ) ^ 2 * ∑ T ∈ Py.powerset, 1 / ∏ p ∈ T, (p : ℝ) := (mul_sum _ _ _).symm
+      _ ≤ 1 / (y : ℝ) ^ 2 * y := mul_le_mul_of_nonneg_left
+          ((sum_inv_prod_le y (by omega)).trans (by linarith)) (by positivity)
+      _ ≤ ε := by
+          rw [one_div_mul_eq_div, pow_two, div_mul_eq_div_div, div_self hy0.ne']
+          calc 1 / (y : ℝ) ≤ 4 / y := div_le_div_of_nonneg_right (by norm_num) hy0.le
+            _ ≤ ε := hyε
+  · -- the good copies have little mass below their windows
+    have hN : 2 ≤ y ^ 8 := le_trans (by omega) (Nat.le_self_pow (by norm_num) y)
+    calc ∑ T ∈ G, 1 / wT T * ((lam hP) (Set.Iic (1 - 1 / ((y : ℝ) ^ 2 * ∏ p ∈ T, (p : ℝ))))).toReal
+        ≤ ∑ T ∈ G, 1 / wT T * (4 / (y : ℝ) ^ 2) := by
+          refine sum_le_sum fun T hT' => mul_le_mul_of_nonneg_left ?_ (hwPy T (mem_filter.1 hT').1)
+          have hTp : ∀ p ∈ T, p.Prime := fun p hp => hPy p (hGPy T hT' hp)
+          have hpos : 0 < ∏ p ∈ T, (p : ℝ) := prod_pos fun p hp => by exact_mod_cast (hTp p hp).pos
+          rw [lam_Iic, ENNReal.toReal_ofReal (rightLim_D_nonneg hP _)]
+          refine (rightLim_D_tail hN (by positivity)).trans ?_
+          have hpr := hprod T hT'
+          push_cast
+          rw [div_le_div_iff₀ (by positivity) (by positivity)]
+          field_simp
+          nlinarith [pow_pos hy0 4, pow_pos hy0 2]
+      _ = (∑ T ∈ G, 1 / wT T) * (4 / (y : ℝ) ^ 2) := (sum_mul _ _ _).symm
+      _ ≤ y * (4 / (y : ℝ) ^ 2) := mul_le_mul_of_nonneg_right (hsumG.trans hinvPy) (by positivity)
+      _ = 4 / y := by field_simp
+      _ ≤ ε := hyε
 
 /-! ### The target -/
 
