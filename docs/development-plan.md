@@ -30,13 +30,13 @@
 
 進め方とルールは [dogfood/README.md](../dogfood/README.md)（改修 → 使用 → 改修、2 回以上出た候補は次の問題の前に直す）。3 問ごとに [ふりかえり](retro/README.md)（最新: [2026-12-02 の 2 回目](retro/2026-12-02-2.md)）。
 
-1. 次の使用: 再接続の後、`related_by_meaning` と `verify` の改修を確かめてから、規則で次の主張。Erdős 36 の残り（`upper.haugland_1996`・`haugland_2022` は Haugland の段関数の極限、`variants.exists` の < 0.385694 は具体的な構成が要る）から。`limsup_minOverlapQuotient_le`（メモ）で、有限の n の分割 1 つが上界になる。直前の `upper.MRS_1956` は 1 セッション（[記録](../dogfood/log/2026-12-02-erdos36-mrs.md)）。`lower.haugland_1996`（√(4 − √15)、Moser が証明を省いた）と `lower.white_2022`（凸計画）は見送り。Erdős 32 の 2 主張（Hoheisel–Ingham・等差数列の素数の一様な評価が要る）と 35 `plunnecke`（外部の証明が実質証明済み）も見送り（[記録](../dogfood/log/2026-12-02-erdos32-log-squared.md)）
+1. 次の使用: 規則で次の主張。Erdős 36 の残り（`upper.haugland_1996`・`haugland_2022` は Haugland の段関数の極限、`variants.exists` の < 0.385694 は具体的な構成が要る）から。`limsup_minOverlapQuotient_le`（メモ）で、有限の n の分割 1 つが上界になる。直前の `upper.MRS_1956` は 1 セッション（[記録](../dogfood/log/2026-12-02-erdos36-mrs.md)）。`lower.haugland_1996`（√(4 − √15)、Moser が証明を省いた）と `lower.white_2022`（凸計画）は見送り。Erdős 32 の 2 主張（Hoheisel–Ingham・等差数列の素数の一様な評価が要る）と 35 `plunnecke`（外部の証明が実質証明済み）も見送り（[記録](../dogfood/log/2026-12-02-erdos32-log-squared.md)）
 2. 改修の候補（[回数] は記録に出た回数。済んだもの・1 回だけで再発しなかったものは消し、git の履歴と記録に任せる）:
    - [—] メモの自動収録・重複の束ね・来歴、使われないメモの整理（ADR 0016・0018 の方針から。記録には未出）
    - 言葉の検索の語彙のずれ（Mathlib の補題が出ない）は、改修ではなく [Q-NL-1](open-questions.md) に例を集める（2 件）
    - [—] `search(source=...)` の一覧が 1 回約 6 千字（公理の配列が 20 件分）。不変条件 4（全応答で公理を返す）と両立する縮め方を決めてから（[ふりかえり 3](retro/2026-12-02-3.md) の Try 2）
    - [1] `verify` が import を 2 回読む（compile と監査が別のプロセス）。重い import で数分かかる。上限は 600 秒にした（[記録](../dogfood/log/2026-12-02-erdos36-mrs.md) friction 4）
-   - 2026-12-02 に直したもの: `related_by_meaning` を `sorry` のゴールだけに（失敗した tactic の行では毎回無関係だった。2 回出た候補。再接続後に確かめる）、`verify` の上限 600 秒、アクセント付きの名前の検索、メモのコーパスの等式の補題、メモのファイル自体の `check`（MCP 経由で確認済み）、`search(name=)` が完全一致の名前を返さない（[記録](../dogfood/log/2026-12-02-erdos30-singer.md)の 5）
+   - 2026-12-02 に直したもの: `related_by_meaning` を `sorry` のゴールだけに（失敗した tactic の行では毎回無関係だった。2 回出た候補）、`verify` の上限 600 秒（どちらも 2026-12-02 の再接続後に MCP 経由で確認: `sorry` の行だけに候補が出る、`Erdos36MRS.lean` の `verify` が L1 で通る）、アクセント付きの名前の検索、メモのコーパスの等式の補題、メモのファイル自体の `check`（MCP 経由で確認済み）、`search(name=)` が完全一致の名前を返さない（[記録](../dogfood/log/2026-12-02-erdos30-singer.md)の 5）
 3. 次のふりかえり: 3 問の後（[最新](retro/2026-12-02-3.md)の Try 1・2 を判定する）
 
 ## 保留中（測定）
