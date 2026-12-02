@@ -15,7 +15,7 @@ GPT-Astra（Codex）と Claude は同じ権限と責任を持つメイン開発�
 | 仕様の詳細（データモデル、ID とハッシュ、正規化、検証と信頼、API、版の追従、アーキテクチャ、段階、指標、関連物） | [docs/spec.md](docs/spec.md) §3〜§12。その領域を触るときに読む |
 | 今どこにいて、次に何をするか | [開発計画](docs/development-plan.md)（現在地と次の作業だけを置く。作業の区切りごとに更新する） |
 | 設計の判断の理由と経緯 | [ADR](docs/decisions/README.md)。経緯のログで、作業を始めるのに読む必要はない。現行のルールはこの表の各文書にある（ADR 0019） |
-| ふりかえり（進め方・文書・道具も含めた改善ループ） | [docs/retro/README.md](docs/retro/README.md)。ユーザーに進め方を指摘されたら [catches](docs/retro/catches.md) に 1 行足す |
+| ふりかえりとやり方の見直し | [docs/retro/README.md](docs/retro/README.md)（§13 の最後の項目のルール） |
 | 決まっていないこと | [未確定事項](docs/open-questions.md) |
 | サーバーの起動 | [server/README.md](server/README.md) |
 | 実験の再開・再現 | [bench/workstate/README.md](bench/workstate/README.md)、[bench/stage2/README.md](bench/stage2/README.md)、[bench/history/README.md](bench/history/README.md) |
@@ -63,7 +63,7 @@ Lean 4 + Mathlib で難しい定理を証明する AI（主利用者）のため
 
 - 設計判断の理由は `docs/decisions/NNNN-*.md`（ADR）に記録する。ADR は経緯のログで、採用後は書き換えず追記もしない。方針を変えるときは新しい ADR を書き、同じコミットで現行のルールを置く文書（このファイル、`docs/spec.md`、`dogfood/README.md` など）を書き換える（ADR 0019）。
 - 正規化器の v1 仕様を凍結する前に、決定的であることのテストを用意する（同じ入力からは常に同じ ID が出ること）。golden test も入れる。
-- 進め方・文書・道具の改善点は、言われる前に自分で探して直す（[ふりかえり](docs/retro/README.md)。ADR 0021）。
+- やり方自体（設計の前提・ループ・作業環境・ふりかえり）を、言われる前に、必要なときに自分で見直して作り直す。いつ・どうやるかと、ユーザーに指摘されたときの扱いは [ふりかえり](docs/retro/README.md) に一本化してある。
 - 段階を先取りして作らない（今の段階と例外は [docs/spec.md](docs/spec.md) §10）。
 - `lake exe cache get` を前提にする。Mathlib のフルビルドを CI で回さない。
 - 大きいデータ（取り込んだコーパスやオブジェクト）はリポジトリにコミットしない。
