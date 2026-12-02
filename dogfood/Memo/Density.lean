@@ -113,4 +113,96 @@ theorem hasDensity_of_forall_approx {A : Set ℕ}
     _ = |a n - β| + |a N0 - β| := by rw [abs_sub_comm β]
     _ < ε := by linarith
 
+/-! From the proof of Erdős 50 `erdos_50_singular` (dogfood/Erdos50Singular.lean). -/
+
+/-- A natural density is unique. -/
+theorem hasDensity_unique {S : Set ℕ} {α β : ℝ} (hα : S.HasDensity α) (hβ : S.HasDensity β) :
+    α = β := by
+  rw [AquiferMemo.hasDensity_iff_tendsto] at hα hβ
+  exact tendsto_nhds_unique hα hβ
+
+/-- **Dilation of a density.** If `S` has density `α` then `{p n : n ∈ S}` has density `α / p`. -/
+theorem hasDensity_image_mul {S : Set ℕ} {α : ℝ} (hS : S.HasDensity α) {p : ℕ} (hp : 0 < p) :
+    ((p * ·) '' S).HasDensity (α / p) := by
+  rw [AquiferMemo.hasDensity_iff_tendsto] at hS ⊢
+  set M : ℕ → ℕ := fun N => (N + p - 1) / p with hM
+  have hiff : ∀ N n, p * n < N ↔ n < M N := by
+    intro N n
+    show p * n < N ↔ n + 1 ≤ (N + p - 1) / p
+    rw [Nat.le_div_iff_mul_le hp, add_mul, one_mul, mul_comm]
+    omega
+  have hcard : ∀ N, ((p * ·) '' S ∩ Set.Iio N).ncard = (S ∩ Set.Iio (M N)).ncard := by
+    intro N
+    have : (p * ·) '' S ∩ Set.Iio N = (p * ·) '' (S ∩ Set.Iio (M N)) := by
+      ext m
+      simp only [Set.mem_inter_iff, Set.mem_image, Set.mem_Iio]
+      constructor
+      · rintro ⟨⟨n, hn, rfl⟩, h⟩
+        exact ⟨n, ⟨hn, (hiff N n).1 h⟩, rfl⟩
+      · rintro ⟨n, ⟨hn, h⟩, rfl⟩
+        exact ⟨⟨n, hn, rfl⟩, (hiff N n).2 h⟩
+    rw [this, Set.ncard_image_of_injective _ (mul_right_injective₀ hp.ne')]
+  have hMt : Tendsto M atTop atTop := by
+    refine tendsto_atTop_mono (fun N => ?_) (Nat.tendsto_div_const_atTop hp.ne')
+    exact Nat.div_le_div_right (by omega)
+  have hratio : Tendsto (fun N : ℕ => (M N : ℝ) / N) atTop (𝓝 (1 / p)) := by
+    have hp' : (0 : ℝ) < p := by exact_mod_cast hp
+    have hA : ∀ N, p * M N ≤ N + p - 1 := fun N => Nat.mul_div_le _ _
+    have hB : ∀ N, N + p - 1 < p * (M N + 1) := fun N => by
+      have := Nat.lt_mul_div_succ (N + p - 1) hp
+      simpa [hM] using this
+    have hlo : ∀ N : ℕ, 0 < N → 1 / (p : ℝ) - 1 / N ≤ (M N : ℝ) / N := by
+      intro N hN
+      have hN' : (0 : ℝ) < N := by exact_mod_cast hN
+      have h1 : N ≤ p * M N := by have := hB N; rw [mul_add, mul_one] at this; omega
+      have h1' : (N : ℝ) ≤ p * M N := by exact_mod_cast h1
+      rw [div_sub_div _ _ hp'.ne' hN'.ne', div_le_div_iff₀ (by positivity) hN']
+      nlinarith
+    have hhi : ∀ N : ℕ, 0 < N → (M N : ℝ) / N ≤ 1 / (p : ℝ) + 1 / N := by
+      intro N hN
+      have hN' : (0 : ℝ) < N := by exact_mod_cast hN
+      have h1 : p * M N ≤ N + p := by have := hA N; omega
+      have h1' : (p : ℝ) * M N ≤ N + p := by exact_mod_cast h1
+      rw [div_add_div _ _ hp'.ne' hN'.ne', div_le_div_iff₀ hN' (by positivity)]
+      nlinarith
+    have h0 : Tendsto (fun N : ℕ => 1 / (N : ℝ)) atTop (𝓝 0) := tendsto_one_div_atTop_nhds_zero_nat
+    refine tendsto_of_tendsto_of_tendsto_of_le_of_le' (by simpa using h0.const_sub (1 / (p : ℝ)))
+      (by simpa using h0.const_add (1 / (p : ℝ))) ?_ ?_
+    · filter_upwards [eventually_gt_atTop 0] with N hN using by simpa [one_div] using hlo N hN
+    · filter_upwards [eventually_gt_atTop 0] with N hN using by simpa [one_div] using hhi N hN
+  have := (hS.comp hMt).mul hratio
+  rw [mul_one_div] at this
+  refine this.congr' ?_
+  filter_upwards [hMt.eventually_gt_atTop 0, eventually_gt_atTop 0] with N hN hN'
+  simp only [Function.comp, hcard]
+  have : (M N : ℝ) ≠ 0 := by exact_mod_cast hN.ne'
+  field_simp
+
+/-- Natural densities add over disjoint unions. -/
+theorem hasDensity_union {S T : Set ℕ} {α β : ℝ} (hS : S.HasDensity α) (hT : T.HasDensity β)
+    (hST : Disjoint S T) : (S ∪ T).HasDensity (α + β) := by
+  rw [AquiferMemo.hasDensity_iff_tendsto] at hS hT ⊢
+  refine (hS.add hT).congr fun N => ?_
+  rw [Set.union_inter_distrib_right, Set.ncard_union_eq
+    (hST.mono Set.inter_subset_left Set.inter_subset_left)
+    ((Set.finite_Iio N).subset Set.inter_subset_right)
+    ((Set.finite_Iio N).subset Set.inter_subset_right)]
+  push_cast
+  ring
+
+/-- Natural densities add over finite disjoint unions. -/
+theorem hasDensity_biUnion {ι : Type*} (I : Finset ι) {S : ι → Set ℕ} {α : ι → ℝ}
+    (h : ∀ i ∈ I, (S i).HasDensity (α i)) (hd : (I : Set ι).PairwiseDisjoint S) :
+    (⋃ i ∈ I, S i).HasDensity (∑ i ∈ I, α i) := by
+  classical
+  induction I using Finset.induction_on with
+  | empty => simpa using Set.HasDensity.empty
+  | insert j I hj ih =>
+    rw [Finset.set_biUnion_insert, Finset.sum_insert hj]
+    refine hasDensity_union (h j (mem_insert_self _ _))
+      (ih (fun i hi => h i (mem_insert_of_mem hi)) (hd.subset (by simp))) ?_
+    rw [Set.disjoint_iUnion₂_right]
+    intro i hi
+    exact hd (by simp) (by simp [hi]) (fun e => hj (e ▸ hi))
+
 end AquiferMemo

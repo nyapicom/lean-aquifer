@@ -100,6 +100,37 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         hint = [{"name": "Finset.prod_le_one₀", "type": "(∀ i ∈ s, 0 ≤ f i) → …"}]
         self.assertEqual([m.get("did_you_mean") for m in r["messages"]], [hint, hint, None])
 
+    async def test_check_suggests_camel_case_renames(self):
+        async def request(req):
+            if req["op"] == "check":
+                return {"ok": True, "passed": False, "decls": [], "messages": [
+                    {"severity": "error", "line": 3, "text": "Unknown identifier `tendsto_finset_sum`"}]}
+            self.assertEqual(req["queries"], ["tendsto_finset_sum", "tendstoFinset_sum", "tendsto_finsetSum"])
+            return {"ok": True, "results": [
+                {"query": "tendsto_finset_sum", "candidates": [
+                    {"name": "tendsto_finset_prod", "type": "…", "module": "M"}]},
+                {"query": "tendstoFinset_sum", "candidates": []},
+                {"query": "tendsto_finsetSum", "candidates": [
+                    {"name": "tendsto_finsetSum", "type": "∑", "module": "M"}]}]}
+        server = SimpleNamespace(request=AsyncMock(side_effect=request))
+        with patch.object(main, "lean", server, create=True), \
+                patch.dict("os.environ", {"AQUIFER_CHECK_SUGGESTIONS": "off"}):
+            r = await main.check("source")
+        self.assertEqual(r["messages"][0]["did_you_mean"],
+                         [{"name": "tendsto_finsetSum", "type": "∑"}, {"name": "tendsto_finset_prod", "type": "…"}])
+
+    async def test_check_keeps_a_deprecation_on_the_line_of_an_error(self):
+        msgs = [{"severity": "warning", "line": 7, "text": "`A.b` has been deprecated: Use `A.c` instead\n\nNote: …"},
+                {"severity": "error", "line": 7, "text": "Function expected at\n  h\nbut …"},
+                {"severity": "warning", "line": 9, "text": "`A.d` has been deprecated: Use `A.e` instead"}]
+        server = SimpleNamespace(request=AsyncMock(side_effect=lambda req: {
+            "ok": True, "passed": False, "decls": [], "messages": [dict(m) for m in msgs]}))
+        with patch.object(main, "lean", server, create=True), \
+                patch.dict("os.environ", {"AQUIFER_CHECK_SUGGESTIONS": "off"}):
+            r = await main.check("source", suggest=False)
+        self.assertEqual(r["messages"], [{**msgs[1], "deprecated": "`A.b` has been deprecated: Use `A.c` instead"}])
+        self.assertEqual(r["style_warnings"], 2)
+
     async def test_results_with_a_linked_proof_say_so(self):
         link = {"kind": "lean4", "link": "https://example.org/P.lean"}
         server = SimpleNamespace(request=AsyncMock(return_value={"ok": True, "results": [

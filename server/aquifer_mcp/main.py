@@ -390,6 +390,23 @@ MISAPPLIED = re.compile(r"^Function expected at\n\s+@?([^\s()]+)|in the applicat
 VARIANT_SUFFIXES = ("₀", "'")
 
 
+def camel_joins(name: str) -> list[str]:
+    """Names with two adjacent snake_case words of the last component joined in camelCase:
+    Mathlib renames `finset_sum` to `finsetSum` (`tendsto_finset_sum` -> `tendsto_finsetSum`,
+    dogfood/log/2026-12-03-erdos50-singular.md friction 3), and the fuzzy name search does not
+    reach the new name from the old one."""
+    prefix, _, last = name.rpartition(".")
+    parts = last.split("_")
+    out = []
+    for i in range(len(parts) - 1):
+        a, b = parts[i], parts[i + 1]
+        if not a or not b or not b[0].isalpha():
+            continue
+        joined = parts[:i] + [a + b[0].upper() + b[1:]] + parts[i + 2:]
+        out.append((prefix + "." if prefix else "") + "_".join(joined))
+    return out[:3]
+
+
 async def suggest_names(r: dict) -> None:
     """Attach `did_you_mean` (constants with close names, and their types) to each error about an
     unknown identifier: guessed Mathlib names were the most frequent friction (ADR 0018 addendum 4).
@@ -398,15 +415,19 @@ async def suggest_names(r: dict) -> None:
     these arguments (dogfood/log/2026-12-02-erdos50-schoenberg.md friction 2)."""
     wanted: dict[str, list[dict]] = {}
     variants: dict[str, list[str]] = {}
+    renamed: dict[str, list[str]] = {}
     for m in r.get("messages", []):
         if m.get("severity") != "error":
             continue
         match = UNKNOWN_NAME.search(m.get("text", ""))
         if match:
-            wanted.setdefault((match.group(1) or match.group(2)).strip("«»"), [])
+            name = (match.group(1) or match.group(2)).strip("«»")
+            wanted.setdefault(name, [])
+            renamed.setdefault(name, camel_joins(name))
         elif (match := MISAPPLIED.search(m.get("text", ""))) and "." in (head := match.group(1) or match.group(2)):
             variants[head] = [head + s for s in VARIANT_SUFFIXES]
-    queries = list(wanted)[:5] + [v for vs in list(variants.values())[:3] for v in vs]
+    queries = (list(wanted)[:5] + [v for vs in list(variants.values())[:3] for v in vs]
+               + [v for vs in list(renamed.values())[:2] for v in vs])
     if not queries:
         return
     found = await lean.request({"op": "names", "queries": queries, "limit": 5})
@@ -416,6 +437,10 @@ async def suggest_names(r: dict) -> None:
         if res["query"] in wanted:
             wanted[res["query"]] = cands
         exact.update({c["name"]: c for c in cands if c["name"] == res["query"]})
+    for name, vs in renamed.items():
+        first = [exact[v] for v in vs if v in exact]
+        if first:
+            wanted[name] = first + [c for c in wanted.get(name, []) if c not in first]
     for m in r.get("messages", []):
         if m.get("severity") != "error":
             continue
@@ -468,6 +493,16 @@ def compact_messages(r: dict) -> None:
         return
     keep = [m for m in msgs if not (m.get("severity") == "warning"
                                     and STYLE_WARNING.search(m.get("text", "")))]
+    # a deprecated alias whose replacement takes other arguments fails on the same line, and its
+    # warning names the replacement (`Nat.totient_mul_of_prime_of_dvd` -> `Nat.totient_mul_of_dvd`,
+    # dogfood/log/2026-12-03-erdos50-singular.md friction 4): keep that line with the error
+    deprecated = {}
+    for m in msgs:
+        if m.get("severity") == "warning" and "has been deprecated" in m.get("text", ""):
+            deprecated.setdefault(m.get("line"), m.get("text", "").split("\n")[0])
+    for m in keep:
+        if m.get("severity") == "error" and m.get("line") in deprecated:
+            m["deprecated"] = deprecated[m.get("line")]
     if len(keep) < len(msgs):
         r["messages"] = keep
         r["style_warnings"] = len(msgs) - len(keep)
@@ -492,7 +527,8 @@ async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
     `sorry_lines`); L1 declarations are only counted in `decl_counts`, and style warnings (linters, deprecated
     names) in `style_warnings`; set `details=True` to list them all.
     An error about an unknown identifier carries `did_you_mean`: existing constants with close
-    names and their types; an error applying a constant carries its variants (`c₀`, `c'`) there. A name clash or ambiguity with a constant of a module your file does
+    names and their types; an error applying a constant carries its variants (`c₀`, `c'`) there, and an error on the
+    line of a deprecated name carries the deprecation (it names the replacement) in `deprecated`. A name clash or ambiguity with a constant of a module your file does
     not import carries `outside_imports` (that constant and its module): the resident
     environment loads every corpus, `verify` would not see it; rename or qualify yours.
     A file that redeclares many served constants (a memo file already synced) is compiled
