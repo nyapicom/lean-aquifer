@@ -20,21 +20,24 @@
 | ドッグフーディング | IMO 2025 P2 を座標計算で証明（verify L1）。前回のメモは使えず（分野が違う）、Aquifer のコーパスからの再利用も 0 件。検索で見つけた Mathlib の `orthocenter_mem_altitude` は使った | [記録](../dogfood/log/2026-12-01-imo2025p2.md) |
 | ドッグフーディング | Bulgaria 1998 P2 を座標計算で証明（verify L1）。メモ（`exists_plane_coords`）を import して使い、メモの再利用が初めて起きた。ただしメモを知らずに書いた最初の問い合わせでは出ず、`Set.up_*` が並んだ | [記録](../dogfood/log/2026-12-02-bulgaria1998p2.md) |
 | ドッグフーディング | formal-conjectures に移った 1 問目。規則（AMS 11 の Erdős 問題を番号順）で 2〜12 を飛ばし、Erdős 16 `variant.erdos` を被覆合同式で証明（verify L1、1 セッション）。言葉の検索 1 位の Compfiles の補題（`Usa1982P4.some_useful_mod_lemma`）を使った。ただし外部の Lean の証明が `formal_proof` 属性で既にリンクされていた（規則が見ていなかった）。`check` の `related_by_meaning` に分野の違う幾何のメモが並んだ | [記録](../dogfood/log/2026-12-02-erdos16-variant.md) |
+| ドッグフーディング | formal-conjectures の 2 問目。規則で 16 の残り・17・18 を飛ばし、Erdős 30 `variants.erdos_turan`（Sidon 集合の大きさ ≤ √N + O(N^{1/4})）を窓の数え上げと Cauchy–Schwarz で証明（verify L1、1 セッション）。コーパスからの再利用 0、Erdős–Turán の不等式をメモ（`Memo/Sidon.lean`）にした。Mathlib の Cauchy–Schwarz が自分の言い方の言葉の検索で上位に出なかった | [記録](../dogfood/log/2026-12-02-erdos30-erdos-turan.md) |
 
 ## 現在地
 
 - 動いているもの: MCP の `search`（goal・出典・言葉。言葉の検索は `AQUIFER_NL_MATHLIB=on` で Mathlib の docstring も対象）、`check`（未解決ゴールへの候補、カーネル検査済みの証明項）、`verify`、`get`・`expand`・`resolve`、試行の記録。
-- 証明済み: `dogfood/Usa1988P4.lean`、`dogfood/Imo2025P2.lean`、`dogfood/Bulgaria1998P2.lean`、`dogfood/Erdos16Variant.lean`。メモ: `dogfood/Memo/Triangle.lean`（1 件）、`dogfood/Memo/Plane.lean`（3 件。座標の枠 `exists_plane_frame` を追加）。
+- 証明済み: `dogfood/Usa1988P4.lean`、`dogfood/Imo2025P2.lean`、`dogfood/Bulgaria1998P2.lean`、`dogfood/Erdos16Variant.lean`、`dogfood/Erdos30ErdosTuran.lean`。メモ: `dogfood/Memo/Triangle.lean`（1 件）、`dogfood/Memo/Plane.lean`（3 件）、`dogfood/Memo/Sidon.lean`（Erdős–Turán の不等式など 6 件）。
 - メモの収録: `python3 dogfood/memo_sync.py` で、作業ファイルから `import AquiferMemo.<分野>` でき、`search` にコーパス `memo` として出る。起動中のサーバーは次の呼び出しで読み込み直す（[記録](../dogfood/log/2026-12-01-memo-sync.md)）。
 - 起動: `python3 dogfood/mcp_config.py` → `claude --mcp-config dogfood/mcp.local.json`。
-- 検索の回帰テスト: `server/.venv/bin/python dogfood/search_regress.py`（記録から集めた 9 件、9/9）。
+- 検索の回帰テスト: `server/.venv/bin/python dogfood/search_regress.py`（記録から集めた 10 件）。
 
 ## 次の作業
 
 進め方は 改修 → 使用 → 改修（[dogfood/README.md](../dogfood/README.md)）。その上に、3 問ごとのループ自体の見直しを置いた（[ADR 0018](decisions/0018-loop-review.md)、1 回目は [dogfood/reviews/2026-12-02.md](../dogfood/reviews/2026-12-02.md)）。
 
-1. **使用: formal-conjectures の 2 問目**（ADR 0018 の 3）。規則: `category research solved`・AMS 11・証明が `sorry` で **`formal_proof` 属性のない**（外部の Lean の証明がリンクされていない。ADR 0018 の追記）Erdős 問題を番号順に見て、数セッションで形式化できそうな最初のものを取る（見込みがないものは理由を記録して飛ばす）。1 問目の Erdős 16 までは見た（[記録](../dogfood/log/2026-12-02-erdos16-variant.md)の表）。次は 16 の残り（`variant.romanoff` など）と 17 以降。メモの使用率を数える。
-2. 改修の候補（詰まった順。小さいものはその場で直す）:
+1. **改修: 言葉の検索で Mathlib の Cauchy–Schwarz（`sq_sum_le_card_mul_sum_sq`）が出ない**（[記録](../dogfood/log/2026-12-02-erdos30-erdos-turan.md)の 2）。"Cauchy–Schwarz for finite sums: the square of a sum is at most the number of terms times the sum of squares" で上位 5 件外。en ダッシュの語の分け方を疑う。回帰テストに足してから直す
+2. 次の使用: formal-conjectures の 3 問目（規則は前回と同じ。Erdős 30 まで見た）。または、メモの使い回しを確かめるために Green 31 `upper_li69`（同じ窓の不等式で出る見込み）。どちらにするかは改修の後に決めて、記録に書く
+3. 3 問ごとの見直し（ADR 0018）: formal-conjectures の 3 問目の後
+4. 改修の候補（詰まった順。小さいものはその場で直す）:
    1. ~~`check` / `verify` がパスを受け付ける~~（2026-12-02 済み）
    2. ~~言葉の検索で別名が上位に来る~~（2026-12-02 済み。別名を索引から外し、メモを優先。回帰テスト 7/7）
    3. MCP が使えないセッションでも道具を呼べる CLI
@@ -44,6 +47,7 @@
    7. ~~`check` の `related_by_meaning` に分野の違うメモが混ざる~~（2026-12-02 済み。メモの加点を、語の順位の上位 50 に入ったメモだけにした。回帰テスト 9/9）
    8. MCP サーバーのコードを変えたら、起動中のセッションでは再接続が要る（今回のパスの受け付けは次の起動から有効）
    9. formal-conjectures の `formal_proof` 属性（外部の証明の URL）を取り込みで保存し、`search` / `get` で「外部に未検証の証明あり（URL）」と返す。Erdős 16 `variant.erdos` は外部に証明があったのに `unproven` とだけ出た（[記録](../dogfood/log/2026-12-02-erdos16-variant.md)の 5）
+   10. `check` の `suggestions` に、定義を展開して単一化しただけの無関係な `apply` 候補（`Green59.isSmooth_zero`、残る条件が `k ∈ Nat.primeFactors 0`）が出る
 
 ## 保留中（測定）
 
