@@ -1111,6 +1111,17 @@ lemma exists_sidon_card_prime (p : ℕ) [hp : Fact p.Prime] :
   intro i₁ h₁ j₁ h₂ i₂ h₃ j₂ h₄ e
   exact hmod i₁ h₁ i₂ h₃ j₁ h₂ j₂ h₄ (congrArg (· % (p ^ 2 - 1)) e)
 
+/-- **A largest Sidon subset exists**: some Sidon `B ⊆ s` has `|B| = s.maxSidonSubsetCard`. Use it to
+turn a bound on `maxSidonSubsetCard` into a Sidon set (Erdős 44 `empty_start`). -/
+lemma exists_isSidon_card_eq_maxSidonSubsetCard {α : Type*} [AddCommMonoid α] [DecidableEq α]
+    (s : Finset α) :
+    ∃ B ⊆ s, IsSidon (B : Set α) ∧ B.card = s.maxSidonSubsetCard := by
+  have hne : (s.powerset.filter fun B : Finset α => IsSidon (B : Set α)).Nonempty :=
+    ⟨∅, by simp [IsSidon]⟩
+  obtain ⟨B, hB, hBeq⟩ := Finset.exists_mem_eq_sup _ hne Finset.card
+  simp only [Finset.mem_filter, Finset.mem_powerset] at hB
+  exact ⟨B, hB.1, hB.2, hBeq.symm⟩
+
 /-- **Lower bound for the largest Sidon subset from a Sidon set.** If `A ⊆ {0, …, M - 1}` is Sidon
 and `M ≤ N`, then the largest Sidon subset of `{1, …, N}` (`h(N)`) has at least `|A|` elements
 (shift `A` by one). Use it to turn a construction into a lower bound on `h(N)`. -/
@@ -1139,13 +1150,9 @@ lemma card_le_maxSidonSubsetCard_Icc (A : Finset ℕ) (M N : ℕ) (hA : A ⊆ ra
 for every `N`. -/
 lemma maxSidonSubsetCard_Icc_le (N : ℕ) :
     ((Finset.Icc 1 N).maxSidonSubsetCard : ℝ) ≤ √(N : ℝ) + (N : ℝ) ^ (4⁻¹ : ℝ) + 1 := by
-  have hne : ((Finset.Icc 1 N).powerset.filter fun B : Finset ℕ => IsSidon (B : Set ℕ)).Nonempty :=
-    ⟨∅, by simp [IsSidon]⟩
-  obtain ⟨B, hB, hBeq⟩ := Finset.exists_mem_eq_sup _ hne Finset.card
-  simp only [Finset.mem_filter, Finset.mem_powerset] at hB
-  have : (Finset.Icc 1 N).maxSidonSubsetCard = B.card := hBeq
-  rw [this]
-  exact sidon_card_le_sqrt_add_rpow_add_one B N hB.2 hB.1
+  obtain ⟨B, hB, hS, hcard⟩ := exists_isSidon_card_eq_maxSidonSubsetCard (Finset.Icc 1 N)
+  rw [← hcard]
+  exact sidon_card_le_sqrt_add_rpow_add_one B N hS hB
 
 /-- **`h(N) ≥ (1 - ε)√N` for large `N`** (Singer; here by the Bose–Chowla construction and primes in
 short intervals): for every `ε > 0`, eventually `(1 - ε)√N ≤ h(N)`, where `h(N)` is the largest

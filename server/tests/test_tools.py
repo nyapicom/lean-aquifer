@@ -44,14 +44,15 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         msgs = [{"severity": "warning", "line": 1, "text": "declaration uses `sorry`"},
                 {"severity": "warning", "line": 2, "text": "Unused variable `h`\n\nNote: This linter can be disabled with …"},
                 {"severity": "warning", "line": 3, "text": "`dif_pos` has been deprecated: Use `dite_eq_left` instead"},
+                {"severity": "warning", "line": 5, "text": "Try this:\n  ∃ x\n\nThe basic `∃` syntax is preferred over `∃ᵉ`."},
                 {"severity": "error", "line": 4, "text": "unsolved goals"}]
         server = SimpleNamespace(request=AsyncMock(side_effect=lambda req: {
             "ok": True, "passed": False, "decls": [], "messages": [dict(m) for m in msgs]}))
         with patch.object(main, "lean", server, create=True), \
                 patch.dict("os.environ", {"AQUIFER_CHECK_SUGGESTIONS": "off"}):
             short = await main.check("source")
-            self.assertEqual(short["messages"], [msgs[0], msgs[3]])
-            self.assertEqual(short["style_warnings"], 2)
+            self.assertEqual(short["messages"], [msgs[0], msgs[4]])
+            self.assertEqual(short["style_warnings"], 3)
             full = await main.check("source", details=True)
             self.assertEqual(full["messages"], msgs)
             self.assertNotIn("style_warnings", full)

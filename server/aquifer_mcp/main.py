@@ -433,7 +433,9 @@ def redeclares_served(r: dict) -> bool:
                and "already been declared" in m.get("text", "") and m.get("outside_imports")) >= 3
 
 
-STYLE_WARNING = re.compile(r"This linter can be disabled|has been deprecated")
+# "… is preferred over `∃ᵉ`" comes from statements restated verbatim from formal-conjectures
+# (dogfood/log/2026-12-02-erdos44-empty-start.md).
+STYLE_WARNING = re.compile(r"This linter can be disabled|has been deprecated|syntax is preferred over")
 
 
 def compact_messages(r: dict) -> None:
