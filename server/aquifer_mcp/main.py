@@ -187,14 +187,28 @@ async def expand(id_or_name: str) -> dict:
     return await lean.request({"op": "expand", **ref(id_or_name)})
 
 
+def compact_decls(r: dict) -> None:
+    """Keep only the declarations that need attention: a file of 40 clean declarations otherwise
+    returns ~300 lines of axioms that bury the one error (dogfood/log/2026-12-02-erdos168-limit.md)."""
+    decls = r.get("decls")
+    if not isinstance(decls, list):
+        return
+    counts: dict[str, int] = {}
+    for d in decls:
+        counts[d.get("trust", "?")] = counts.get(d.get("trust", "?"), 0) + 1
+    r["decls"] = [d for d in decls if d.get("trust") != "L1"]
+    r["decl_counts"] = counts
+
+
 @mcp.tool()
-async def check(file: str, suggest: bool = True) -> dict:
+async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
     """Elaborate a Lean file against the served Mathlib (in seconds). `file` is the file's text
     or the absolute path of a `.lean` file (line numbers refer to that file). Imports must be modules of
     the served environment (e.g. `import Mathlib`). Returns `passed`, the messages (errors with
-    line/column), and each new declaration with its axioms and trust level ("L1": standard axioms
-    only, "unverified": native-shaped or legacy native axioms whose
-    computation has not been authenticated, "rejected": `sorry` or other axioms).
+    line/column), and the new declarations that are not "L1" (standard axioms only) with their
+    axioms and trust level ("unverified": native-shaped or legacy native axioms whose
+    computation has not been authenticated, "rejected": `sorry` or other axioms). L1
+    declarations are only counted in `decl_counts`; set `details=True` to list them all.
     Failed checks can include stored results for open goals. `proof_checked` means the proof
     term was kernel checked in that local context; use its `hint` at the indicated line.
     `related_by_meaning` lists proved results related in meaning to an open goal and to your own
@@ -208,6 +222,8 @@ async def check(file: str, suggest: bool = True) -> dict:
     if error:
         return error
     r = await lean.request({"op": "check", "file": file, "suggest": enabled, "goal_text": by_meaning})
+    if isinstance(r, dict) and not details:
+        compact_decls(r)
     goals = r.pop("open_goals", None) if isinstance(r, dict) else None
     if by_meaning and goals and not r.get("passed"):
         # Natural-language suggestions (ADR 0014): stored results related in meaning to an open

@@ -23,6 +23,21 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
                 await main.check("source", suggest=True)
                 server.request.assert_awaited_with({"op": "check", "file": "source", "suggest": False, "goal_text": False})
 
+    async def test_check_lists_only_declarations_that_are_not_l1(self):
+        decls = [{"name": "a", "trust": "L1", "axioms": ["propext"]},
+                 {"name": "b", "trust": "rejected", "axioms": ["sorryAx"]},
+                 {"name": "c", "trust": "L1", "axioms": []}]
+        server = SimpleNamespace(request=AsyncMock(side_effect=lambda req: {
+            "ok": True, "passed": False, "messages": [], "decls": [dict(d) for d in decls]}))
+        with patch.object(main, "lean", server, create=True), \
+                patch.dict("os.environ", {"AQUIFER_CHECK_SUGGESTIONS": "off"}):
+            short = await main.check("source")
+            self.assertEqual(short["decls"], [decls[1]])
+            self.assertEqual(short["decl_counts"], {"L1": 2, "rejected": 1})
+            full = await main.check("source", details=True)
+            self.assertEqual(full["decls"], decls)
+            self.assertNotIn("decl_counts", full)
+
     async def test_verify_releases_resident_environment(self):
         server = SimpleNamespace(lock=asyncio.Lock(), stop=AsyncMock(),
                                  project="project", serve_bin="binary")
