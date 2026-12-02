@@ -1008,11 +1008,12 @@ end BFR
 
 /-! ### Lower bounds: the Bose–Chowla construction, `h(N) ≥ (1 - o(1)) √N`
 
-From Erdős 30 `variants.singer` (dogfood/Erdos30Singer.lean). -/
+From Erdős 30 `variants.singer` (dogfood/Erdos30Singer.lean) and `variants.isEquivalent_sqrt`
+(dogfood/Erdos30IsEquivalentSqrt.lean). -/
 
 section BoseChowla
 
-open Finset
+open Finset Filter Asymptotics
 
 /-- **Products of linear factors over a subfield.** If `θ` lies outside the image of the subfield
 `F` and `(θ + x)(θ + y) = (θ + u)(θ + v)` with `x, y, u, v ∈ F`, then `{x, y} = {u, v}`. This is
@@ -1122,6 +1123,85 @@ lemma card_le_maxSidonSubsetCard_Icc (A : Finset ℕ) (M N : ℕ) (hA : A ⊆ ra
   have hcard : (A.image (· + 1)).card = A.card := card_image_of_injective _ (add_left_injective 1)
   rw [← hcard]
   exact Finset.le_sup (f := Finset.card) (mem_filter.2 ⟨mem_powerset.2 hB, hBS⟩)
+
+/-- **Upper bound for the largest Sidon subset of `{1, …, N}`** (Lindström): `h(N) ≤ √N + N^{1/4} + 1`
+for every `N`. -/
+lemma maxSidonSubsetCard_Icc_le (N : ℕ) :
+    ((Finset.Icc 1 N).maxSidonSubsetCard : ℝ) ≤ √(N : ℝ) + (N : ℝ) ^ (4⁻¹ : ℝ) + 1 := by
+  have hne : ((Finset.Icc 1 N).powerset.filter fun B : Finset ℕ => IsSidon (B : Set ℕ)).Nonempty :=
+    ⟨∅, by simp [IsSidon]⟩
+  obtain ⟨B, hB, hBeq⟩ := Finset.exists_mem_eq_sup _ hne Finset.card
+  simp only [Finset.mem_filter, Finset.mem_powerset] at hB
+  have : (Finset.Icc 1 N).maxSidonSubsetCard = B.card := hBeq
+  rw [this]
+  exact sidon_card_le_sqrt_add_rpow_add_one B N hB.2 hB.1
+
+/-- **`h(N) ≥ (1 - ε)√N` for large `N`** (Singer; here by the Bose–Chowla construction and primes in
+short intervals): for every `ε > 0`, eventually `(1 - ε)√N ≤ h(N)`, where `h(N)` is the largest
+Sidon subset of `{1, …, N}`. -/
+lemma eventually_le_maxSidonSubsetCard_Icc {ε : ℝ} (hε : 0 < ε) :
+    ∀ᶠ N : ℕ in atTop, (1 - ε) * √(N : ℝ) ≤ (Finset.Icc 1 N).maxSidonSubsetCard := by
+  have hx : Tendsto (fun N : ℕ => Real.sqrt ((N : ℝ) + 1)) atTop atTop :=
+    Real.tendsto_sqrt_atTop.comp
+      (tendsto_atTop_add_const_right _ 1 tendsto_natCast_atTop_atTop)
+  filter_upwards [hx.eventually (Nat.eventually_exists_prime_mem_Ioc_sub hε)] with N ⟨p, hp, h1, h2⟩
+  haveI := Fact.mk hp
+  obtain ⟨A, hA, hcard, hS⟩ := exists_sidon_card_prime p
+  have hpN : p ^ 2 - 1 ≤ N := by
+    have h0 : (0 : ℝ) ≤ p := Nat.cast_nonneg p
+    have : ((p : ℝ)) ^ 2 ≤ (N : ℝ) + 1 := by
+      calc (p : ℝ) ^ 2 ≤ (Real.sqrt ((N : ℝ) + 1)) ^ 2 := by gcongr
+        _ = (N : ℝ) + 1 := Real.sq_sqrt (by positivity)
+    have : p ^ 2 ≤ N + 1 := by exact_mod_cast this
+    omega
+  have hle := card_le_maxSidonSubsetCard_Icc A _ N hA hS hpN
+  rw [hcard] at hle
+  calc (1 - ε) * (N : ℝ).sqrt ≤ p := by
+        rcases le_or_gt ε 1 with h | h
+        · calc (1 - ε) * (N : ℝ).sqrt ≤ (1 - ε) * Real.sqrt ((N : ℝ) + 1) := by
+                gcongr; linarith
+            _ ≤ p := h1.le
+        · have : (1 - ε) * (N : ℝ).sqrt ≤ 0 :=
+            mul_nonpos_of_nonpos_of_nonneg (by linarith) (Real.sqrt_nonneg _)
+          linarith [(Nat.cast_nonneg p : (0 : ℝ) ≤ p)]
+    _ ≤ _ := by exact_mod_cast hle
+
+/-- **`h(N) ~ √N`** (Erdős–Turán, Singer): the largest Sidon subset of `{1, …, N}` has
+`(1 + o(1))√N` elements. -/
+lemma maxSidonSubsetCard_Icc_isEquivalent_sqrt :
+    (fun N : ℕ => ((Finset.Icc 1 N).maxSidonSubsetCard : ℝ)) ~[atTop] fun N => √(N : ℝ) := by
+  apply Asymptotics.isEquivalent_of_tendsto_one
+  have hy : Tendsto (fun N : ℕ => (N : ℝ) ^ (4⁻¹ : ℝ)) atTop atTop :=
+    (tendsto_rpow_atTop (by norm_num)).comp tendsto_natCast_atTop_atTop
+  have hsq : ∀ N : ℕ, ((N : ℝ) ^ (4⁻¹ : ℝ)) ^ 2 = √(N : ℝ) := by
+    intro N
+    rw [← Real.rpow_natCast, ← Real.rpow_mul (by positivity), Real.sqrt_eq_rpow]
+    norm_num
+  rw [tendsto_order]
+  constructor
+  · intro a ha
+    have hε : 0 < (1 - a) / 2 := by linarith
+    filter_upwards [eventually_le_maxSidonSubsetCard_Icc hε, eventually_ge_atTop 1] with N hN h1
+    have hs : 0 < √(N : ℝ) := Real.sqrt_pos.2 (by exact_mod_cast h1)
+    simp only [Pi.div_apply]
+    rw [lt_div_iff₀ hs]
+    nlinarith
+  · intro a ha
+    filter_upwards [hy.eventually_ge_atTop (2 / (a - 1) + 1)] with N hN
+    have hδ : 0 < a - 1 := by linarith
+    set y := (N : ℝ) ^ (4⁻¹ : ℝ)
+    have hy1 : 1 ≤ y := le_trans (by have := div_pos two_pos hδ; linarith) hN
+    have hs : 0 < √(N : ℝ) := by rw [← hsq]; positivity
+    simp only [Pi.div_apply]
+    rw [div_lt_iff₀ hs, ← hsq]
+    have hup : ((Finset.Icc 1 N).maxSidonSubsetCard : ℝ) ≤ y ^ 2 + y + 1 := by
+      have := maxSidonSubsetCard_Icc_le N
+      rw [← hsq] at this
+      exact this
+    have h2 : 2 ≤ (a - 1) * (y - 1) := by
+      have := (div_le_iff₀' hδ).1 (by linarith : 2 / (a - 1) ≤ y - 1); linarith
+    show _ < a * y ^ 2
+    nlinarith [mul_le_mul_of_nonneg_right h2 (by linarith : (0 : ℝ) ≤ y)]
 
 end BoseChowla
 

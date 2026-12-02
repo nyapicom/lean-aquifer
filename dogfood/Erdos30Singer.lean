@@ -24,32 +24,8 @@ namespace Erdos30SingerDogfood
 open Erdos30 Finset Filter AquiferMemo
 
 theorem singer :
-    ∀ ε > (0 : ℝ), ∀ᶠ N : ℕ in atTop, (1 - ε) * (N : ℝ).sqrt ≤ Erdos30.h N := by
-  intro ε hε
-  have hx : Tendsto (fun N : ℕ => Real.sqrt ((N : ℝ) + 1)) atTop atTop :=
-    Real.tendsto_sqrt_atTop.comp
-      (tendsto_atTop_add_const_right _ 1 tendsto_natCast_atTop_atTop)
-  filter_upwards [hx.eventually (Nat.eventually_exists_prime_mem_Ioc_sub hε)] with N ⟨p, hp, h1, h2⟩
-  haveI := Fact.mk hp
-  obtain ⟨A, hA, hcard, hS⟩ := exists_sidon_card_prime p
-  have hpN : p ^ 2 - 1 ≤ N := by
-    have h0 : (0 : ℝ) ≤ p := Nat.cast_nonneg p
-    have : ((p : ℝ)) ^ 2 ≤ (N : ℝ) + 1 := by
-      calc (p : ℝ) ^ 2 ≤ (Real.sqrt ((N : ℝ) + 1)) ^ 2 := by gcongr
-        _ = (N : ℝ) + 1 := Real.sq_sqrt (by positivity)
-    have : p ^ 2 ≤ N + 1 := by exact_mod_cast this
-    omega
-  have hle := card_le_maxSidonSubsetCard_Icc A _ N hA hS hpN
-  rw [hcard] at hle
-  calc (1 - ε) * (N : ℝ).sqrt ≤ p := by
-        rcases le_or_gt ε 1 with h | h
-        · calc (1 - ε) * (N : ℝ).sqrt ≤ (1 - ε) * Real.sqrt ((N : ℝ) + 1) := by
-                gcongr; linarith
-            _ ≤ p := h1.le
-        · have : (1 - ε) * (N : ℝ).sqrt ≤ 0 :=
-            mul_nonpos_of_nonpos_of_nonneg (by linarith) (Real.sqrt_nonneg _)
-          linarith [(Nat.cast_nonneg p : (0 : ℝ) ≤ p)]
-    _ ≤ Erdos30.h N := by exact_mod_cast hle
+    ∀ ε > (0 : ℝ), ∀ᶠ N : ℕ in atTop, (1 - ε) * (N : ℝ).sqrt ≤ Erdos30.h N :=
+  fun _ hε => eventually_le_maxSidonSubsetCard_Icc hε
 
 example : type_of% @Erdos30.erdos_30.variants.singer := singer
 
