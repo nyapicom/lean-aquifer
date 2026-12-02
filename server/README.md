@@ -45,6 +45,8 @@ ADR 0012で、`check(file, suggest=True)` は `sorry` と失敗したタクテ�
 
 現在、標準公理のみの証明はL1、native由来らしいが出自・計算を認証していない公理は `unverified`、sorry・その他の公理は `rejected`。未検証・拒否の結果は成功やgoal検索の適用候補にしない。出典検索とgetでは未解決の主張も取得でき、公理の実名を返す。
 
+`server/aquifer_mcp/*.py` を変えても再接続は要らない。次のツールの呼び出しで、常駐Leanを残したままPythonのモジュールを読み込み直す（ADR 0022、`aquifer_mcp/hot.py`）。読み込みに失敗すると前のコードで答えて `server_reload_error` を付け、ツールの説明や引数が変わったときは `server_tools_changed`、`hot.py` 自身が変わったときは `server_stale` を付ける（この2つは再接続で解消）。`AQUIFER_HOT_RELOAD=off` で無効。
+
 このサービスはローカルの協調的な入力を前提とする。`verify` は別実装のカーネルでもOSサンドボックスでもなく、任意のLeanコードを安全に公開実行できるサービスではない。
 
 ## 検証手順

@@ -14,12 +14,14 @@ import argparse
 import json
 import os
 import re
+import sys
 
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.utilities import func_metadata
 from mcp.types import TextContent
 
 from .attempts import Attempts
+from . import hot
 from . import memo
 from .lexical import LexicalIndex
 from .nl import NLIndex, goal_query, load_summaries
@@ -297,16 +299,6 @@ def mark_provenance(obj, data=None, sets=None):
     return obj
 
 
-CODE_DIR = os.path.dirname(os.path.abspath(__file__))
-
-
-def code_stamp() -> int:
-    return max(os.stat(os.path.join(CODE_DIR, f)).st_mtime_ns for f in os.listdir(CODE_DIR) if f.endswith(".py"))
-
-
-STARTED_STAMP = code_stamp()
-
-
 def compact_json(result):
     """Tool results as compact JSON text. FastMCP indents by two spaces, which made `search` and
     `check` the largest part of a long proving session's context (docs/retro/2026-12-02.md)."""
@@ -316,7 +308,9 @@ def compact_json(result):
     return _fastmcp_convert(result)
 
 
-_fastmcp_convert = func_metadata._convert_to_content
+# the original, also when this module is loaded again by `hot` (the patched one would call itself)
+_fastmcp_convert = getattr(func_metadata, "_aquifer_original", func_metadata._convert_to_content)
+func_metadata._aquifer_original = _fastmcp_convert
 func_metadata._convert_to_content = compact_json
 
 # Nested fields left out when they say nothing: null, and these values. Other empty lists stay
@@ -372,16 +366,15 @@ def compact_source_rows(rows: list[dict], source: str) -> tuple[list[dict], list
 
 
 def finish(r):
-    """Mark linked external proofs, and say so when this MCP server's own code changed after it
-    started: tool lists and code are loaded at connection time, so the change is not in effect
-    until the client reconnects (dogfood friction seen twice). Rebuilding `aquifer-serve` needs no
-    reconnect: the Lean process restarts by itself."""
+    """Mark linked external proofs, and say what the client should know about the server's code
+    (`hot.notes`): a changed `aquifer_mcp/*.py` is loaded before the call without a reconnect
+    (`hot`), but a failed reload or changed tool descriptions are reported. Rebuilding
+    `aquifer-serve` needs no reconnect either: the Lean process restarts by itself."""
     mark_external(r)
     mark_provenance(r)
     r = prune(r)
-    if isinstance(r, dict) and code_stamp() != STARTED_STAMP:
-        r["server_stale"] = "the Aquifer MCP server's code changed after it started; reconnect it " \
-            "(e.g. /mcp in Claude Code) to use the new version"
+    if isinstance(r, dict):
+        r.update(hot.notes())
     return r
 
 
@@ -551,13 +544,13 @@ async def attempt_record(stmt_id: str, strategy: str, model: str,
     `strategy` is a short description of the approach; `stuck_goals` are the goals it got stuck
     on (as Lean text); `rejected_counterexamples` are candidate counterexamples ruled out."""
     aid = attempts.record(stmt_id, strategy, stuck_goals or [], rejected_counterexamples or [], model)
-    return {"ok": True, "id": aid}
+    return finish({"ok": True, "id": aid})
 
 
 @mcp.tool(structured_output=False)
 async def attempt_list(stmt_id: str, limit: int = 20) -> dict:
     """Past attempts at a statement (newest first). Attempts are not verified."""
-    return {"ok": True, "attempts": attempts.list(stmt_id, limit)}
+    return finish({"ok": True, "attempts": attempts.list(stmt_id, limit)})
 
 
 def strip_nl() -> None:
@@ -585,15 +578,7 @@ def describe_nl_mathlib() -> None:
             "`goal` search does not cover Mathlib; use `exact?` / Loogle for Mathlib lemmas by type.")
 
 
-def main() -> None:
-    global lean, attempts
-    if os.environ.get("AQUIFER_NL_SEARCH") == "off":
-        strip_nl()
-    keep = os.environ.get("AQUIFER_MCP_TOOLS")
-    if keep:
-        for t in [t.name for t in mcp._tool_manager.list_tools()]:
-            if t not in keep.split(","):
-                mcp.remove_tool(t)
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser()
     p.add_argument("--project", required=True)
     p.add_argument("--serve-bin", required=True)
@@ -612,7 +597,20 @@ def main() -> None:
     p.add_argument("--provenance", action="append", default=[],
                    help="origins of corpus declarations (memo-provenance.ndjson), shown as `provenance`")
     p.add_argument("--attempts", required=True)
-    a = p.parse_args()
+    return p.parse_args(argv)
+
+
+def setup(a: argparse.Namespace, keep=None) -> None:
+    """Configure this module from the command-line arguments. `keep`: a previously loaded copy of
+    this module (`hot`) whose Lean process and attempts store are reused."""
+    global lean, attempts
+    if os.environ.get("AQUIFER_NL_SEARCH") == "off":
+        strip_nl()
+    keep_tools = os.environ.get("AQUIFER_MCP_TOOLS")
+    if keep_tools:
+        for t in [t.name for t in mcp._tool_manager.list_tools()]:
+            if t not in keep_tools.split(","):
+                mcp.remove_tool(t)
     args = ["--modules", a.modules]
     for name, keys, sources, root in a.corpus:
         args += ["--corpus", name, os.path.abspath(keys), os.path.abspath(sources)]
@@ -634,11 +632,23 @@ def main() -> None:
     lexical.denied = set(a.deny_source)
     for sid in a.deny_source:
         args += ["--deny-source", sid]
+    if keep is not None:
+        lean, attempts = keep.lean, keep.attempts
+        return
     # a rebuilt `aquifer-serve` is picked up like a changed corpus file: the process restarts
     watch = [os.path.abspath(k) for _, k, _, _ in a.corpus] + [os.path.abspath(f) for f in a.local] + \
         [os.path.abspath(a.serve_bin)]
     lean = LeanServer(os.path.abspath(a.project), os.path.abspath(a.serve_bin), args, watch)
     attempts = Attempts(a.attempts)
+
+
+def main() -> None:
+    a = parse_args()
+    setup(a)
+    # a changed aquifer_mcp/*.py is loaded before the next tool call, without a reconnect
+    # (AQUIFER_HOT_RELOAD=off keeps the code fixed, e.g. for a benchmark run)
+    if os.environ.get("AQUIFER_HOT_RELOAD", "on") != "off":
+        hot.install(sys.modules[__name__], a)
     mcp.run()
 
 

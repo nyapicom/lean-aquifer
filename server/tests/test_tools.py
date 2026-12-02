@@ -1,5 +1,9 @@
 import asyncio
+import importlib
 import os
+import shutil
+import sys
+import tempfile
 import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -144,12 +148,65 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(missing["ok"])
                 self.assertEqual(missing["topics"], ["Foo"])
 
-    async def test_changed_server_code_asks_for_a_reconnect(self):
+    async def test_changed_server_code_asks_for_a_reconnect_without_the_reloader(self):
         server = SimpleNamespace(request=AsyncMock(return_value={"ok": True}))
         with patch.object(main, "lean", server, create=True):
             self.assertNotIn("server_stale", await main.resolve("True"))
-            with patch.object(main, "STARTED_STAMP", -1):
+            with patch.object(main.hot, "STARTED", ()):
                 self.assertIn("reconnect", (await main.resolve("True"))["server_stale"])
+
+    async def test_changed_server_code_is_loaded_without_a_reconnect(self):
+        # a copy of the package under another name, so that reloading it leaves `main` alone
+        with tempfile.TemporaryDirectory() as tmp:
+            pkg = os.path.join(tmp, "aqhotcopy")
+            shutil.copytree(os.path.dirname(main.__file__), pkg, ignore=shutil.ignore_patterns("__pycache__"))
+            sys.path.insert(0, tmp)
+            try:
+                m = importlib.import_module("aqhotcopy.main")
+                a = m.parse_args(["--project", tmp, "--serve-bin", os.path.join(tmp, "serve"),
+                                  "--attempts", os.path.join(tmp, "attempts.sqlite")])
+                m.setup(a)
+                proxy = m.hot.install(m, a)
+                lean, attempts = m.lean, m.attempts
+                tick = [os.stat(os.path.join(pkg, "main.py")).st_mtime + 10]
+
+                def edit(f, old, new):
+                    path = os.path.join(pkg, f)
+                    text = open(path).read()
+                    self.assertIn(old, text)
+                    open(path, "w").write(text.replace(old, new, 1))
+                    tick[0] += 10
+                    os.utime(path, (tick[0], tick[0]))
+
+                async def call():
+                    return await proxy.call_tool("attempt_list", {"stmt_id": "x"})
+
+                self.assertEqual(await call(), {"ok": True, "attempts": []})
+                edit("main.py", '{"ok": True, "attempts": attempts.list(stmt_id, limit)}',
+                     '{"ok": True, "reloaded": True, "attempts": attempts.list(stmt_id, limit)}')
+                r = await call()
+                self.assertTrue(r["reloaded"])
+                self.assertIsNot(proxy.module, m)
+                # the Lean process and the attempts store are kept
+                self.assertIs(proxy.module.lean, lean)
+                self.assertIs(proxy.module.attempts, attempts)
+                self.assertNotIn("server_stale", r)
+                # a broken change keeps the previous code and says why
+                edit("memo.py", '"""', 'syntax error here\n"""')
+                r = await call()
+                self.assertTrue(r["reloaded"])
+                self.assertIn("SyntaxError", r["server_reload_error"])
+                edit("memo.py", 'syntax error here\n', '')
+                r = await call()
+                self.assertNotIn("server_reload_error", r)
+                self.assertNotIn("server_tools_changed", r)
+                # a changed tool description is in use but the client has the old one
+                edit("main.py", '"""Past attempts', '"""Earlier attempts')
+                self.assertIn("server_tools_changed", await call())
+            finally:
+                sys.path.remove(tmp)
+                for k in [k for k in sys.modules if k.startswith("aqhotcopy")]:
+                    del sys.modules[k]
 
     async def test_verify_releases_resident_environment(self):
         server = SimpleNamespace(lock=asyncio.Lock(), stop=AsyncMock(),
