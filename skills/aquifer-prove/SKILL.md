@@ -55,6 +55,9 @@ Work in one file per target (the *work file*) plus one memo file per topic (see 
 - `attempt_list` for the target, `search(source=...)` if it has a source ID, and 2–3
   `search(query=...)` on the main idea of the intended proof. Read promising hits with `get`.
 - Write an informal proof sketch as a comment at the top of the work file (5–15 lines).
+- Check the sketch numerically before writing Lean when it has constants or inequalities (a
+  short Python script over small cases and large values): it finds steps that fail for small
+  `n`, the slack each constant has, and gaps in a paper's argument.
 - Turn the sketch into helper lemmas: each a top-level `lemma` with a docstring and `sorry`,
   and the target proved from them (`check` must pass apart from the `sorry`s). This skeleton is
   the plan; it shows which steps are reusable facts.

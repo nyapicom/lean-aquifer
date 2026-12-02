@@ -6,7 +6,8 @@ Repo part: size of what every session reads, size of the current-rule documents,
 ADR count, open fix candidates, logs since the last retro.
 Claude part (when the local transcript directory exists): per session, assistant
 turns, context read per turn (cache reads / turns, a proxy for the context size),
-and output tokens. Codex sessions are not covered.
+and output tokens; for the longest of them, tool-result characters per tool (Bash split by
+its first word). Codex sessions are not covered.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -38,7 +40,9 @@ def repo_part() -> None:
     plan = (ROOT / "docs/development-plan.md").read_text()
     open_cands = [l for l in plan.splitlines() if re.match(r"\s+- \[[0-9—]+\]", l)]
     print(f"open fix candidates in the plan: {len(open_cands)}")
-    retros = sorted((ROOT / "docs/retro").glob("20*.md"))
+    # 2026-12-02.md, then 2026-12-02-2.md (a plain name sort puts "-2" first)
+    retros = sorted((ROOT / "docs/retro").glob("20*.md"),
+                    key=lambda p: (p.stem[:10], int(p.stem[11:] or 1)))
     last = retros[-1].name[:10] if retros else "0000-00-00"
     last_mtime = retros[-1].stat().st_mtime if retros else 0
     logs = [p for p in (ROOT / "dogfood/log").glob("20*.md") if p.stat().st_mtime > last_mtime]
@@ -46,8 +50,48 @@ def repo_part() -> None:
     catches = (ROOT / "docs/retro/catches.md")
     if catches.exists():
         rows = [l for l in catches.read_text().splitlines() if re.match(r"\| 20\d\d-", l)]
-        since = [r for r in rows if r[2:12] >= last]
-        print(f"user catches: {len(rows)} total, {len(since)} on or after the last retro")
+        print(f"user catches: {len(rows)} total, {len(rows) - catches_at(retros[-1]) if retros else len(rows)}"
+              " added since the last retro was committed")
+
+
+def catches_at(retro: Path) -> int:
+    """Rows of catches.md in the commit that last touched the retro file (0 if uncommitted)."""
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True).stdout
+    rev = git("log", "-1", "--format=%H", "--", str(retro.relative_to(ROOT))).strip()
+    if not rev:
+        return 0
+    text = git("show", f"{rev}:docs/retro/catches.md")
+    return len([l for l in text.splitlines() if re.match(r"\| 20\d\d-", l)])
+
+
+def tool_breakdown(f: Path) -> None:
+    names: dict[str, str] = {}
+    chars: dict[str, list[int]] = {}
+    for line in f.open():
+        try:
+            m = json.loads(line).get("message")
+        except json.JSONDecodeError:
+            continue
+        content = m.get("content") if isinstance(m, dict) else None
+        if not isinstance(content, list):
+            continue
+        for b in content:
+            if b.get("type") == "tool_use":
+                n = b["name"]
+                if n == "Bash" and b["input"].get("command"):
+                    n = "Bash:" + b["input"]["command"].split()[0][:12]
+                names[b["id"]] = n
+            elif b.get("type") == "tool_result":
+                c = b.get("content")
+                k = names.get(b.get("tool_use_id"), "?")
+                v = chars.setdefault(k, [0, 0])
+                v[0] += len(c if isinstance(c, str) else json.dumps(c, ensure_ascii=False))
+                v[1] += 1
+    total = sum(v[0] for v in chars.values())
+    print(f"tool results of {f.stem[:8]}: {total} chars")
+    for k, (c, n) in sorted(chars.items(), key=lambda kv: -kv[1][0])[:6]:
+        print(f"  {k:28} {c:7d} chars  {n:3d} calls  {c // n:6d}/call")
 
 
 def claude_part(n: int) -> None:
@@ -56,6 +100,7 @@ def claude_part(n: int) -> None:
         return
     print("## claude sessions (newest last)")
     files = sorted(proj.glob("*.jsonl"), key=lambda p: p.stat().st_mtime)[-n:]
+    longest, most = None, 0
     for f in files:
         turns = cache_read = out = 0
         for line in f.open():
@@ -70,6 +115,10 @@ def claude_part(n: int) -> None:
                 out += u.get("output_tokens", 0)
         if turns:
             print(f"{f.stem[:8]} turns {turns:4d}  context/turn {cache_read // turns:7d}  output {out:7d}")
+        if turns > most:
+            longest, most = f, turns
+    if longest:
+        tool_breakdown(longest)
 
 
 def main() -> None:

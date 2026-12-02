@@ -55,6 +55,12 @@
   → 2026-11-29、ADR 0012: 名前・形だけでL2にする処理は廃止し、現在は `unverified` として成功・goal検索の適用候補から除外する。元の公理名を返す。計算と出自の検証方法は引き続き未解決。
 - **Q-EXT-3** コーパスの宣言がトップレベルの名前空間に短い名前（例えば `P`）を置いていると、それを読み込んだ利用者のコードの宣言とぶつかる（段階 2 の計測で、Mathlib だけで通る証明が、コーパスを読み込んだ環境では「`P` はすでに宣言されている」で通らなかった）。登録物を名前空間に入れることを登録基準にするか、`check` で衝突を知らせるかを、段階 3 の前に決める。2026-12-02: `check` で知らせる方は入れた（`outside_imports`、`dogfood/log/2026-12-02-backlog.md` の 3）。登録基準は未定。
 
+### 検索
+
+- **Q-NL-1** 言葉の検索（BM25、ADR 0014）で、問い合わせの語彙と docstring の語彙がずれて Mathlib の補題が出ない例を集め、3 件たまったら埋め込みか Mathlib の型の文字の索引（今は docstring と名前だけ）を決める。
+  1. 2026-12-02 Erdős 30 `erdos_turan`: "Cauchy–Schwarz … the square of a sum is at most the number of terms times the sum of squares" で `sq_sum_le_card_mul_sum_sq` が出ない → 名前の語釈（`NAME_GLOSS`）を足した
+  2. 2026-12-02 Erdős 30 `balogh_furedi_roy`: 式の形の言い方 "sum over range of differences f (i + 1) - f i" で `Finset.sum_range_tsub` / `Finset.sum_range_sub` が 10 位以内に出ない（"telescoping … last minus first" なら 1 位）。未対応
+
 ### 評価・安全（2026-11-29 の独立レビューから移した。[レビュー](reviews/2026-11-29-independent-review.md)）
 
 - **Q-EVAL-1** 次の測定の前に、対象の課題、主指標、反復数、実行条件、無効な実行の基準、続行・縮小の判定基準を記録して固定する。効果が見えるまで課題を変え続けると、有利な部分だけを測る危険がある。

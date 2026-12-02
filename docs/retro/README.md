@@ -28,6 +28,6 @@
 
 ## 書き方
 
-- 記録は `docs/retro/<日付>.md`（数字・Keep/Problem/Try・catches の分析）。2026-12-02 までの見直しは `dogfood/reviews/` にある
+- 記録は `docs/retro/<日付>.md`（同じ日の 2 回目からは `<日付>-2.md`。数字・Keep/Problem/Try・catches の分析）。2026-12-02 までの見直しは `dogfood/reviews/` にある
 - Try のうちルールの変更は、現行の文書（AGENTS.md・`dogfood/README.md`・このファイル）をその場で書き換える。大きな方針の変更は ADR を書く（ADR 0019）。細かい調整は記録に理由を書くだけでよい
 - 改修が要る Try は開発計画の改修候補に入れる
