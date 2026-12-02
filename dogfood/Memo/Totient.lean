@@ -418,16 +418,19 @@ theorem totient_split {Q : Finset ℕ} (hQ : ∀ p ∈ Q, p.Prime) {n : ℕ} (hn
   rw [totient_eq_mul_prod, ← prod_filter_mul_prod_filter_not n.primeFactors (· ∈ Q), h]
   rfl
 
-/-- **Schoenberg's theorem** (1936): the values of `φ(n)/n` have an asymptotic distribution; for
-every real `c` the set `{n : φ(n) < c n}` has a natural density. Use it for the distribution
-function of `φ(n)/n` (Erdős 50) or as a model for densities of sets defined by `∏_{p ∣ n} (1 - 1/p)`. -/
-theorem hasDensity_totient_lt (c : ℝ) : ∃ α, {n : ℕ | (n.totient : ℝ) < c * n}.HasDensity α := by
+/-- **Schoenberg's theorem inside a periodic set**: for a periodic set `C` of naturals (period
+`M > 0`) and every real `c`, `{n ∈ C : φ(n) < c n}` has a natural density. Use it to split the
+distribution of `φ(n)/n` by residue classes or by which small primes divide `n`. -/
+theorem hasDensity_totient_lt_inter {C : Set ℕ} {M : ℕ} (hM : 0 < M)
+    (hC : ∀ n, n ∈ C ↔ n + M ∈ C) (c : ℝ) :
+    ∃ α, {n : ℕ | n ∈ C ∧ (n.totient : ℝ) < c * n}.HasDensity α := by
   classical
   rcases le_or_gt c 0 with hc | hc
   · refine ⟨0, ?_⟩
-    have hA : {n : ℕ | (n.totient : ℝ) < c * n} = ∅ := by
+    have hA : {n : ℕ | n ∈ C ∧ (n.totient : ℝ) < c * n} = ∅ := by
       ext n
-      simp only [Set.mem_setOf_eq, Set.mem_empty_iff_false, iff_false, not_lt]
+      simp only [Set.mem_setOf_eq, Set.mem_empty_iff_false, iff_false, not_and, not_lt]
+      intro _
       nlinarith [Nat.cast_nonneg (α := ℝ) n.totient, Nat.cast_nonneg (α := ℝ) n]
     rw [hA]
     exact Set.HasDensity.empty
@@ -474,16 +477,25 @@ theorem hasDensity_totient_lt (c : ℝ) : ∃ α, {n : ℕ | (n.totient : ℝ) <
   have hR : ∀ p ∈ Q \ P, p.Prime := fun p hp => hQ p (mem_sdiff.1 hp).1
   have hwin := eventually_card_window_le hP hR disjoint_sdiff hc hρ' hε'
   rw [union_sdiff_of_subset hPQ] at hwin
-  obtain ⟨β, hB⟩ := hasDensity_primeRatio_lt Q hQ c
-  refine ⟨_, β, hB, ?_⟩
+  have hQM : 0 < (∏ p ∈ Q, p) * M := mul_pos (prod_pos fun p hp => (hQ p hp).pos) hM
+  have hB := hasDensity_of_periodic hQM (S := {n | n ∈ C ∧ primeRatio Q n < c}) (fun n => by
+    have hCk : ∀ k : ℕ, n ∈ C ↔ n + M * k ∈ C := by
+      intro k
+      induction k with
+      | zero => simp
+      | succ k ih => rw [ih, hC, mul_add, mul_one, add_assoc]
+    simp only [Set.mem_setOf_eq]
+    rw [mul_comm, ← hCk, primeRatio_add (fun p hp => dvd_mul_of_dvd_right
+      (dvd_prod_of_mem (fun p : ℕ => p) hp) M)])
+  refine ⟨_, _, hB, ?_⟩
   filter_upwards [hwin, eventually_ge_atTop ⌈3 / ε⌉₊] with N hN hN1
   have hNε : 1 ≤ ε / 3 * N := by
     have h1 : (⌈3 / ε⌉₊ : ℝ) ≤ N := by exact_mod_cast hN1
     have h3 : 3 / ε ≤ N := le_trans (Nat.le_ceil _) h1
     rw [div_le_iff₀ hε] at h3
     linarith
-  set A := {n : ℕ | (n.totient : ℝ) < c * n} with hA_def
-  set B := {n | primeRatio Q n < c} with hB_def
+  set A := {n : ℕ | n ∈ C ∧ (n.totient : ℝ) < c * n} with hA_def
+  set B := {n | n ∈ C ∧ primeRatio Q n < c} with hB_def
   set U := {k | c ≤ primeRatio Q k ∧ primeRatio Q k < ρ * c} with hU_def
   set E := {n : ℕ | τ < ∑ p ∈ n.primeFactors with y ≤ p, 1 / (p : ℝ)} with hE_def
   rw [ncard_inter_Iio] at hN
@@ -516,6 +528,8 @@ theorem hasDensity_totient_lt (c : ℝ) : ∃ α, {n : ℕ | (n.totient : ℝ) <
   have hBA : ∀ n, n ≠ 0 → n ∈ B → n ∈ A := by
     intro n hn hb
     simp only [hA_def, hB_def, Set.mem_setOf_eq] at hb ⊢
+    refine ⟨hb.1, ?_⟩
+    replace hb := hb.2
     rw [totient_split hQ hn]
     have hg := primeRatio_pos hQ n
     have hnR : (0 : ℝ) < n := by exact_mod_cast Nat.pos_of_ne_zero hn
@@ -529,12 +543,12 @@ theorem hasDensity_totient_lt (c : ℝ) : ∃ α, {n : ℕ | (n.totient : ℝ) <
       rintro rfl
       simp [hA_def] at hn
     by_cases hb : primeRatio Q n < c
-    · exact Or.inl hb
+    · exact Or.inl ⟨hn.1, hb⟩
     by_cases hu : primeRatio Q n < ρ * c
     · exact Or.inr (Or.inl ⟨not_lt.1 hb, hu⟩)
     right; right
     push_neg at hu
-    have hA' : (n.totient : ℝ) < c * n := hn
+    have hA' : (n.totient : ℝ) < c * n := hn.2
     rw [totient_split hQ hn0] at hA'
     have hnR : (0 : ℝ) < n := by exact_mod_cast Nat.pos_of_ne_zero hn0
     have h1 : primeRatio Q n * t n < c := by
@@ -591,5 +605,11 @@ theorem hasDensity_totient_lt (c : ℝ) : ∃ α, {n : ℕ | (n.totient : ℝ) <
     nlinarith [Nat.cast_nonneg (α := ℝ) N]
   rw [abs_le]
   constructor <;> linarith
+
+/-- **Schoenberg's theorem** (1936): the values of `φ(n)/n` have an asymptotic distribution; for
+every real `c` the set `{n : φ(n) < c n}` has a natural density. Use it for the distribution
+function of `φ(n)/n` (Erdős 50) or as a model for densities of sets defined by `∏_{p ∣ n} (1 - 1/p)`. -/
+theorem hasDensity_totient_lt (c : ℝ) : ∃ α, {n : ℕ | (n.totient : ℝ) < c * n}.HasDensity α := by
+  simpa using hasDensity_totient_lt_inter (C := Set.univ) one_pos (fun _ => by simp) c
 
 end AquiferMemo
