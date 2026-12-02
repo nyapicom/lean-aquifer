@@ -34,6 +34,11 @@ if os.path.exists(os.path.join(serve, "memo-keys.ndjson")):
     args[j:j] = ["--corpus", "memo", os.path.abspath(os.path.join(serve, "memo-keys.ndjson")),
                  os.path.abspath(os.path.join(serve, "memo-sources.ndjson")), served,
                  "--local", os.path.abspath(os.path.join(serve, "memo-local.ndjson"))]
+# formal-conjectures' formal_proof links (ingest/fc/FormalProofs.lean), shown as `external_proof`
+proofs = os.path.join(serve, "fc-formal-proofs.ndjson")
+if os.path.exists(proofs):
+    j = args.index("--attempts")
+    args[j:j] = ["--external-proofs", os.path.abspath(proofs)]
 out = os.path.join(HERE, "mcp.local.json")
 json.dump(cfg, open(out, "w"), indent=1)
 print(out)

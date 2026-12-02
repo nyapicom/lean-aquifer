@@ -55,6 +55,16 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         hint = [{"name": "Nat.Coprime.mul_right", "type": "…"}]
         self.assertEqual([m.get("did_you_mean") for m in r["messages"]], [hint, hint, None])
 
+    async def test_results_with_a_linked_proof_say_so(self):
+        link = {"kind": "lean4", "link": "https://example.org/P.lean"}
+        server = SimpleNamespace(request=AsyncMock(return_value={"ok": True, "results": [
+            {"name": "Erdos16.erdos_16.variant.erdos", "status": "unproven"}, {"name": "Other.x"}]}))
+        with patch.object(main, "lean", server, create=True), \
+                patch.dict(main.external_proofs, {"Erdos16.erdos_16.variant.erdos": [link]}, clear=True):
+            r = await main.search(source="erdos:16")
+        self.assertEqual(r["results"][0]["external_proof"], [link])
+        self.assertNotIn("external_proof", r["results"][1])
+
     async def test_verify_releases_resident_environment(self):
         server = SimpleNamespace(lock=asyncio.Lock(), stop=AsyncMock(),
                                  project="project", serve_bin="binary")

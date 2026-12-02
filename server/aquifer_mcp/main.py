@@ -11,6 +11,7 @@ are provisional (`v0:stmt:…`, ADR 0010 §2).
 """
 import sqlite3
 import argparse
+import json
 import os
 import re
 
@@ -111,7 +112,7 @@ async def resolve(statement: str, opens: list[str] | None = None) -> dict:
     "L1" (definitionally equal by unfolding reducible definitions), "L2" (equal after pushing
     negations, currying, unfolding local definitions; proved by the kernel). Each match says whether
     it is proved and its sources (e.g. "imo:1959:1")."""
-    return await lean.request({"op": "resolve", "stmt": statement, "opens": opens or []})
+    return mark_external(await lean.request({"op": "resolve", "stmt": statement, "opens": opens or []}))
 
 
 @mcp.tool()
@@ -139,7 +140,13 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
       statement formalizing that problem (problem statements and their auxiliary lemmas).
     - `name`: a name or fragment such as "Nat.Coprime.mul" or "ordCompl_mul": constants of the whole
       environment (Mathlib included, docstring or not) whose name contains its words, with types.
+    A result with `external_proof` is not proved here, but a proof of it is linked elsewhere
+    (formal-conjectures' `formal_proof`: kind and link; not checked by Aquifer).
     Mathlib itself is not indexed; use `exact?` / Loogle for Mathlib lemmas."""
+    return mark_external(await search_inner(goal, source, query, opens, limit, mode, proved_only, name))
+
+
+async def search_inner(goal, source, query, opens, limit, mode, proved_only, name) -> dict:
     if name:
         if not 1 <= limit <= 20:
             return {"ok": False, "error": "limit between 1 and 20 for name search"}
@@ -184,7 +191,7 @@ async def get(id_or_name: str, fields: list[str] | None = None) -> dict:
     r = await lean.request({"op": "get", **ref(id_or_name)})
     if r.get("ok") and fields and "proof_body" in fields:
         r["proof_body"] = proof_body(r["corpus"], r["module"], r["name"])
-    return r
+    return mark_external(r)
 
 
 @mcp.tool()
@@ -192,6 +199,38 @@ async def expand(id_or_name: str) -> dict:
     """The corpus-specific definitions a stored statement depends on, dependencies first, with
     their types and bodies. Mathlib and core constants are not expanded."""
     return await lean.request({"op": "expand", **ref(id_or_name)})
+
+
+external_proofs: dict[str, list[dict]] = {}
+
+
+def load_external_proofs(paths: list[str]) -> dict[str, list[dict]]:
+    """formal-conjectures' `@[formal_proof using <kind> at "<link>"]` (ingest/fc/FormalProofs.lean)."""
+    out: dict[str, list[dict]] = {}
+    for p in paths:
+        with open(p, encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("{"):
+                    t = json.loads(line)
+                    out.setdefault(t["n"], []).append(
+                        {k: t[k] for k in ("kind", "link", "conditions") if t.get(k)})
+    return out
+
+
+def mark_external(obj):
+    """Add `external_proof` to every result naming a statement with a proof linked elsewhere: its
+    status here stays `unproven` (the proof is not in this environment and not checked), but it
+    is not an open problem (Erdős 16 `variant.erdos` had one and showed only `unproven`)."""
+    if isinstance(obj, dict):
+        for v in obj.values():
+            mark_external(v)
+        links = external_proofs.get(obj.get("name")) if isinstance(obj.get("name"), str) else None
+        if links:
+            obj["external_proof"] = links
+    elif isinstance(obj, list):
+        for v in obj:
+            mark_external(v)
+    return obj
 
 
 UNKNOWN_NAME = re.compile(r"Unknown (?:identifier|constant) `([^`]+)`|does not contain `([^`]+)`")
@@ -275,7 +314,7 @@ async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
             r["related_error"] = str(exc)
         if related:
             r["related_by_meaning"] = related
-    return r
+    return mark_external(r)
 
 
 @mcp.tool()
@@ -361,6 +400,8 @@ def main() -> None:
                    help="source ID whose lookup returns nothing (benchmarks, ADR 0011)")
     p.add_argument("--nl-summaries", action="append", default=[],
                    help="AI-written statement summaries for the natural-language search (ADR 0014)")
+    p.add_argument("--external-proofs", action="append", default=[],
+                   help="formal_proof annotations (ingest/fc/FormalProofs.lean) shown as `external_proof`")
     p.add_argument("--attempts", required=True)
     a = p.parse_args()
     args = ["--modules", a.modules]
@@ -371,6 +412,7 @@ def main() -> None:
         args += ["--local", os.path.abspath(f)]
     for f in a.exclude:
         args += ["--exclude", os.path.abspath(f)]
+    external_proofs.update(load_external_proofs(a.external_proofs))
     nl_index.denied = set(a.deny_source)
     nl_index.summaries = load_summaries(a.nl_summaries)
     # Mathlib's docstrings in the natural-language search; off by default so that the recorded
