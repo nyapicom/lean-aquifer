@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。判断の理由は ADR、細かい経過は各作業の記録（`dogfood/log/`、`bench/*/README.md`）に書き、ここからはリンクする。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)に残してある。
 
-最終更新: 2026-12-02（Claude。Erdős 30 `singer`・`isEquivalent_sqrt`、名前の検索の改修、ふりかえり 3 の後。`carter_hunter_obryant` は見送り）
+最終更新: 2026-12-02（Claude。Erdős 32 `log_squared` を Plan で見送り（Hoheisel–Ingham が要る）。次は Erdős 36 の下界 √(4 − √15)）
 
 ## 目標と今の進め方
 
@@ -30,7 +30,7 @@
 
 進め方とルールは [dogfood/README.md](../dogfood/README.md)（改修 → 使用 → 改修、2 回以上出た候補は次の問題の前に直す）。3 問ごとに [ふりかえり](retro/README.md)（最新: [2026-12-02 の 2 回目](retro/2026-12-02-2.md)）。
 
-1. 次の使用: Erdős 32 `variants.log_squared`（素数の加法的補集合で、|A ∩ [1, N]| = O((log N)²)。Erdős 1954）の 2 セッション目。1 セッション目は Plan の途中（Mathlib に Chebyshev の評価と弱い素数定理があることを確認。素朴な確率的構成は O((log N)³) で、論文の工夫が要る）。次は論文を読み、数値の確認、骨組み（[記録](../dogfood/log/2026-12-02-erdos32-log-squared.md)の「次のセッション」）。数セッションの見込み
+1. 次の使用: Erdős 36 `minimum_overlap.variants.lower.haugland_1996`（liminf M(N)/N > √(4 − √15)）。Erdős 32 の 2 つの解決済みの主張は、短い区間の素数（Hoheisel–Ingham）・等差数列の素数の一様な評価が Mathlib にないので見送り、35 `plunnecke` は外部の証明が実質的に証明済みで見送った（[記録](../dogfood/log/2026-12-02-erdos32-log-squared.md)）。Moser 1959 は証明を省いているので、Scherk の評価との組み合わせを再構成する。土台は linrock/math-proofs の `erdos-36`（Apache-2.0）。次のセッションは記録の「次のセッション」から。数セッションの見込み
 2. 改修の候補（[回数] は記録に出た回数。済んだもの・1 回だけで再発しなかったものは消し、git の履歴と記録に任せる）:
    - [—] メモの自動収録・重複の束ね・来歴、使われないメモの整理（ADR 0016・0018 の方針から。記録には未出）
    - 言葉の検索の語彙のずれ（Mathlib の補題が出ない）は、改修ではなく [Q-NL-1](open-questions.md) に例を集める（2 件）

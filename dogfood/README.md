@@ -7,8 +7,9 @@
 ## ループのルール
 
 1. **進め方**: 改修 → 使用（1 問）→ 改修。問題をまたがないと見えないこと（メモの使い回しなど）を確かめるとき以外は、続けて 2 問を解かない。
-2. **題材**: formal-conjectures の解決済み（`category research solved`）で本体が `sorry` の主張。今の分野は **Sidon 集合**（と B_h 集合・差の集合）。仮説は「同じ分野を続けると、前の主張のメモ（`Memo/Sidon.lean`）が次の主張で検索に出て使われるか」。分野の中では番号順に取る。
-   - 飛ばす: served の版で `formal_proof` 属性がある主張、同じファイルの強い主張が served の版で証明済みの主張。飛ばしたら記録に理由を書く
+2. **題材**: formal-conjectures の解決済み（`category research solved`）で本体が `sorry` の主張。番号順で、下の「飛ばす」に当たらない最初の主張を取る（[ふりかえり 3](../docs/retro/2026-12-02-3.md) の Try 1。それまでの Sidon 集合の固定は 6 問で区切った）。
+   - 飛ばす: served の版で `formal_proof` 属性がある主張、同じファイルの強い主張が served の版で証明済みの主張、同じファイルの別の主張に付いた外部の証明がこの主張も証明している主張（例: Erdős 35 `plunnecke`）。飛ばしたら記録に理由を書く
+   - 飛ばす（Plan で分かったとき）: 証明が Mathlib にない大きな定理（短い区間の素数の Hoheisel–Ingham、等差数列の素数の一様な評価など）や計算機の大規模な探索に頼る主張。見込みを立てる前に論文を読み、使う道具を Mathlib・メモで確かめる。飛ばしたら `attempt_record` に理由を残す
    - 飛ばさない: 上流の最新版の状態や開いた PR（投稿を検討するときだけ確かめる）
    - 1 セッションで終わる見込みの主張だけを続けない。数セッションかかる主張があれば含める
 3. **選び方を書く**: 記録の冒頭に「仮説」（何を試すために選んだか）か「規則」（選ぶ前に決めた規則）かを書く。
@@ -24,4 +25,5 @@
 - 起動: `python3 dogfood/mcp_config.py` で `dogfood/mcp.local.json` を作り、`claude --mcp-config dogfood/mcp.local.json` で始める。試行の記録は `dogfood/attempts.sqlite` に残る（コミットしない）
 - 記録: `log/<日付>-<対象>.md`。各段で使った道具・問い合わせ・結果・不便だった点（friction）
 - メモ: `Memo/<分野>.lean`（名前空間 `AquiferMemo`）。追加・変更したら `python3 dogfood/memo_sync.py`（served のプロジェクトにライブラリ `AquiferMemo` として載せてビルドし、コーパス `memo` のキーを `ingest/work/serve/memo-*.ndjson` に書く。約 1 分）。作業ファイルから `import AquiferMemo.<分野>` でき、`search` でも出る。起動中の MCP サーバーは次の呼び出しで読み込み直す。`mcp_config.py` は同期済みのメモがあれば設定に加えるので、初回の同期の後に作り直す
+- 論文のスキャン: users.renyi.hu（Erdős の論文。番号は `Erdos.html` の索引で引く）や matwbn.icm.edu.pl の古い論文は文字のない画像の PDF。`swift dogfood/render_pdf.swift <pdf> <出力先> <最初> <最後>` でページを PNG にして読む
 - 検索の回帰テスト: 記録に出た問い合わせで答えが分かったものを `search_regressions.jsonl` に足し、検索を変えたら `server/.venv/bin/python dogfood/search_regress.py`（約 2 分）
