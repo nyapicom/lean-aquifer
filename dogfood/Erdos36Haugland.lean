@@ -755,4 +755,84 @@ lemma sum_stepWeights (k : ℕ) (hD : 0 < D) :
 
 end StepFunction
 
+/-! ### 5. The upper bound for `limsup M(n)/n` -/
+
+section Limsup
+
+open Erdos36 AquiferMemo Filter
+
+lemma minOverlap_le_of_frac' {m n : ℕ} (hm : m = 2 * n) (hn : 0 < n) {p : Fin m → ℝ}
+    (hp : ∀ i, 0 ≤ p i ∧ p i ≤ 1) (hsum : ∑ j, p j = n) {V e : ℝ}
+    (hV : ∀ d : ℤ, d ≠ 0 → fracOverlap p d ≤ V) (he : 0 ≤ e)
+    (he4 : 51 * ((2 * n : ℕ) : ℝ) ^ 3 ≤ e ^ 4) : (M n : ℝ) ≤ V + 2 * e := by
+  subst hm
+  exact minOverlap_le_of_frac hn hp hsum hV he he4
+
+/-- **Swinnerton-Dyer's upper bound for a rational step function.** If `0 ≤ a_i ≤ D` on `N` cells,
+`2 Σ a_i = N D`, and `V` bounds every cell-shift overlap `T s = Σ_{i - i' = s} a_i (D - a_{i'})`,
+then `limsup M(n)/n ≤ 2V / (N D²)`. -/
+theorem limsup_minOverlapQuotient_le_step {N D : ℕ} (hN : 0 < N) (hD : 0 < D) (a : Fin N → ℕ)
+    (ha : ∀ i, a i ≤ D) (hsum : 2 * ∑ i, a i = N * D) {V : ℝ} (hT : ∀ s, stepT D a s ≤ V)
+    (hV : 0 ≤ V) : atTop.limsup MinOverlapQuotient ≤ 2 * V / (N * (D : ℝ) ^ 2) := by
+  set c := 2 * V / (N * (D : ℝ) ^ 2)
+  have key : ∀ r : ℕ, 0 < r → atTop.limsup MinOverlapQuotient ≤ c + 6 / r := by
+    intro r hr
+    set q := 2 * N * r
+    set k := 16 * N ^ 3 * r ^ 4
+    set n := 8 * N ^ 4 * r ^ 4
+    have hk : 0 < k := by positivity
+    have hn : 0 < n := by positivity
+    have hm : N * k = 2 * n := by simp only [k, n]; ring
+    have hq : ((2 * n : ℕ) : ℝ) = (q : ℝ) ^ 4 := by simp only [q, n]; push_cast; ring
+    have hD' : (0 : ℝ) < D := by exact_mod_cast hD
+    have hp : ∀ j, 0 ≤ stepWeights D a k j ∧ stepWeights D a k j ≤ 1 := fun j => by
+      have := ha (finProdFinEquiv.symm j).1
+      refine ⟨by unfold stepWeights; positivity, ?_⟩
+      unfold stepWeights
+      rw [div_le_one hD']; exact_mod_cast this
+    have hs : ∑ j, stepWeights D a k j = n := by
+      rw [sum_stepWeights D a k hD]
+      have : (2 : ℝ) * ∑ i, (a i : ℝ) = N * D := by exact_mod_cast hsum
+      have hn' : (n : ℝ) = N * k / 2 := by
+        have : (N : ℝ) * k = 2 * n := by exact_mod_cast hm
+        rw [eq_div_iff two_ne_zero]; linarith
+      rw [hn']
+      field_simp
+      nlinarith
+    have hM := minOverlap_le_of_frac' hm hn hp hs (V := k * V / (D : ℝ) ^ 2) (e := 3 * (q : ℝ) ^ 3)
+      (fun d _ => fracOverlap_stepWeights_le D a k hk hD hT hV d) (by positivity)
+      (by rw [hq]; nlinarith [pow_nonneg (Nat.cast_nonneg q : (0 : ℝ) ≤ q) 12])
+    have hlim := limsup_minOverlapQuotient_le hn
+    refine hlim.trans ?_
+    have hnpos : (0 : ℝ) < n := by exact_mod_cast hn
+    rw [div_le_iff₀ hnpos]
+    have hkn : (k : ℝ) = 2 * n / N := by
+      have : (N : ℝ) * k = 2 * n := by exact_mod_cast hm
+      field_simp; linarith
+    have hqn : (q : ℝ) ^ 4 = 2 * n := by rw [← hq]; push_cast; ring
+    have hq0 : (0 : ℝ) < q := by positivity
+    have hr' : (q : ℝ) = 2 * N * r := by simp only [q]; push_cast; ring
+    have hN' : (0 : ℝ) < N := by exact_mod_cast hN
+    have hr0 : (0 : ℝ) < r := by exact_mod_cast hr
+    -- M n ≤ k V / D² + 6 q³ = c n + 6 q³ and 6 q³ ≤ (6 / r) n
+    have h1 : (k : ℝ) * V / (D : ℝ) ^ 2 = c * n := by
+      simp only [c]; rw [hkn]; field_simp
+    have h2 : 2 * (3 * (q : ℝ) ^ 3) ≤ 6 / r * n := by
+      rw [show (n : ℝ) = (q : ℝ) ^ 4 / 2 by linarith, hr']
+      rw [div_mul_eq_mul_div, le_div_iff₀ hr0]
+      have h3 : (0 : ℝ) ≤ (2 * N * r) ^ 3 := by positivity
+      have hN1 : (1 : ℝ) ≤ N := by exact_mod_cast hN
+      have h4 : ((2 : ℝ) * N * r) ^ 4 = (2 * N * r) ^ 3 * (2 * N * r) := by ring
+      rw [h4]
+      nlinarith [mul_nonneg h3 (by nlinarith : (0 : ℝ) ≤ 6 * N * r - 6 * r)]
+    nlinarith
+  refine le_of_forall_pos_le_add fun ε hε => ?_
+  obtain ⟨r, hr⟩ := exists_nat_gt (6 / ε)
+  have hr0 : (0 : ℝ) < r := lt_trans (by positivity) hr
+  refine (key r (by exact_mod_cast hr0)).trans ?_
+  have : 6 / (r : ℝ) ≤ ε := by rw [div_le_iff₀ hr0]; rw [div_lt_iff₀ hε] at hr; linarith
+  linarith
+
+end Limsup
+
 end Erdos36HauglandDogfood
