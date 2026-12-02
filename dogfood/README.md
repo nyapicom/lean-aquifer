@@ -2,7 +2,7 @@
 
 難しい定理を Aquifer を使って証明しながら、必要な改修を入れる。手順は [aquifer-prove スキル](../skills/aquifer-prove/SKILL.md)（下書き。lean4-skills を参考にした）。効果の測定ではない（作った本人が使うため）。数字は後で別の解き手で測り直す。
 
-このファイルがループの**現行のルール**の置き場所。理由と経緯は ADR（[0015](../docs/decisions/0015-dogfooding-hard-theorems.md)・[0016](../docs/decisions/0016-memoization-base-policy.md)・[0018](../docs/decisions/0018-loop-review.md)）とふりかえりの記録（`docs/retro/`、それ以前は `reviews/`）にあり、作業には読まなくてよい。ルールを変えたらここを書き換える（ADR 0019）。
+このファイルがループの**現行のルール**の置き場所。理由と経緯は ADR（[0015](../docs/decisions/0015-dogfooding-hard-theorems.md)・[0016](../docs/decisions/0016-memoization-base-policy.md)・[0018](../docs/decisions/0018-loop-review.md)・[0025](../docs/decisions/0025-loop-segments-cost-metrics.md)）とふりかえりの記録（`docs/retro/`、それ以前は `reviews/`）にあり、作業には読まなくてよい。ルールを変えたらここを書き換える（ADR 0019）。
 
 ## ループのルール
 
@@ -13,19 +13,44 @@
    - 飛ばさない: 上流の最新版の状態や開いた PR（投稿を検討するときだけ確かめる）
    - 1 セッションで終わる見込みの主張だけを続けない。数セッションかかる主張があれば含める
 3. **選び方を書く**: 記録の冒頭に「仮説」（何を試すために選んだか）か「規則」（選ぶ前に決めた規則）かを書く。
-4. **改修の数**: 1 問ごとに、記録の friction をすべて開発計画の改修候補に振り分け、遭遇回数を数える（既存の候補なら回数とリンクを足す）。
-   - 2 回以上出た候補は、次の問題の前にすべて直す（直せなければ理由を書いて先送り）
+4. **改修の数**: 1 問ごとに、記録の friction をすべて開発計画の改修候補に振り分ける。候補は `[回数|費用]` で書き、費用（その不便のせいで余分に使った道具の呼び出しの数: `grep`・やり直しの `check`・手で探した回数）の合計で並べる（ADR 0025）
+   - 回数 2 以上か費用の合計 10 以上の候補は、次の問題の前にすべて直す（直せなければ理由を書いて先送り）
    - 候補が 5 件を超えたら、改修だけの周を入れて 5 件以下にする
    - 30 分程度で直せる不便は、回数によらずその場で直す
-5. **ふりかえり**: 3 問ごと、またはおかしいと気づいた時点で、[docs/retro/README.md](../docs/retro/README.md) に従ってふりかえる（プロダクト・ループ・作業環境・ふりかえり自体）。1 回だけ出て再発しなかった改修候補は捨てる。
-5a. **区切り**: 1 問（または申請など 1 つの作業）を終えてコミットと開発計画の更新をしたら、ユーザーに `/clear` してよいと伝える（再起動は要らない。MCP の接続が残るので Lean の読み込みを待たない）。`server/aquifer_mcp/*.py` の変更は次のツールの呼び出しで自動で読み込み直されるので、再接続は頼まない。結果に `server_stale`（`hot.py` 自身の変更）か `server_tools_changed`（ツールの説明や引数の変更）が出たときだけ、`/mcp` での aquifer の再接続も伝える（ADR 0022）（1 セッションで 5 つの作業を続けて 1 ターンあたり 29 万になった。ふりかえり 4 の Try 2）
+   - 中核（ADR 0024 の A 作業台・B 先行調査・C 図書館）の外の機能（正規化・goal 検索・`resolve`・`expand`）は、壊れているときだけ直す
+   - **完了の条件**: 記録の元の場面（失敗した問い合わせ・ファイル）を MCP 経由で同じセッションの中で再現して直ったことを確かめ、回帰（単体テストか `search_regressions.jsonl`）に入れる。確かめられなければ候補に残す。直したものは周の記録に書き、開発計画からは消す
+5. **ふりかえり**: 3 問ごと、またはおかしいと気づいた時点で、[docs/retro/README.md](../docs/retro/README.md) に従ってふりかえる（プロダクト・ループ・作業環境・ふりかえり自体）。1 回だけ出て再発しなかった改修候補は捨てる（費用 10 以上は残す）。
+5a. **区間と区切り**: 作業の単位は 1 問ではなく**区間**（ADR 0025。1 問で 1 ターンあたり 25 万・最大 40 万になった）。区切りは次の 3 つ:
+   - 骨組み（Plan）ができたとき
+   - Work の節（記録の見出し 1 つ）が終わったとき、または区間の中の `check` が 10 回を超えたとき（節の途中なら、通っている補題まででよい）
+   - Finish（`verify`・メモの同期・記録の `## 数字`・候補の振り分け・開発計画）が終わったとき。改修の周や申請も 1 つで 1 区間
+
+   区切りでは、作業ファイルの冒頭のコメントに「次:」の行（次に埋める `sorry` と方針、1〜3 行）を書き、記録を足して「in progress」のコミットをし、ユーザーに `/clear` してよいと伝える。再開は開発計画の現在地 → 作業ファイルの冒頭の「次:」→ `check` で足りるようにする（区間ごとに開発計画は書き換えない。問題の途中なら現在地に作業ファイルの名前があればよい）。`server/aquifer_mcp/*.py` の変更は次のツールの呼び出しで読み込み直されるので再接続は頼まない。結果に `server_stale` か `server_tools_changed` が出たときだけ `/mcp` での aquifer の再接続も伝える（ADR 0022）
 6. **投稿**: 投稿に値する主張（上流の formal-conjectures にリンクも開いた PR もなく、公開の Lean の証明も見つからない研究の結果。`gh search code "erdos_<番号>"` で探す。Erdős 43 `parts.ii` は plby/lean-proofs に証明があった）を証明したら、その場で Palomar への申請まで進める（2026-12-02 ユーザーの指示）。手順は [投稿の記録](log/2026-12-02-publish-erdos30-bounds.md)（PalomarTemplate の形の公開リポジトリ、事前検査が `status: pass`、エージェントの手順で申請）。申請の内容（リポジトリ・commit・Comparator の設定・関係 maintainer）は事前に確かめなくてよい（2026-12-02 に包括的に了承済み）。申請したら記録とユーザーへの報告に書く。審査の状態はふりかえりのときに見る（常時の監視はしない）。登録（取り消し不可）と formal-conjectures への PR は、審査結果をユーザーに見せて指示を受けてから。登録の直前に審査結果を読み直す（差し替わることがある）
 7. **先行研究**: 設計の新しい領域に入るときに一度だけ調べる（毎周はしない）。
 
 ## 道具と場所
 
 - 起動: `python3 dogfood/mcp_config.py` で `dogfood/mcp.local.json` を作り、`claude --mcp-config dogfood/mcp.local.json` で始める。試行の記録は `dogfood/attempts.sqlite` に残る（コミットしない）
-- 記録: `log/<日付>-<対象>.md`。各段で使った道具・問い合わせ・結果・不便だった点（friction）
+- 記録: `log/<日付>-<対象>.md`。冒頭に結果・選び方、段（Plan・Work の節・Finish）ごとに使った道具・問い合わせ・結果、friction（番号付き。各行の末尾に `（費用: grep 12）` のように費用）。末尾に `## 数字` を `キー: 値` の行で置く（`metrics.py` が問題ごとの表にする。値は数、`prior_art` だけは `before`（着手前に先行の Lean の証明を見つけた）・`after`・`none`（見つからない）。数えていないものは `?`）:
+
+  ```
+  ## 数字
+  check: 26
+  verify: 2
+  search_query: 4
+  search_name: 6
+  search_source: 2
+  grep_outside: 12
+  papers: 1
+  memo_added: 71
+  memo_reused: 11
+  prior_art: before
+  clears: 0
+  friction: 6
+  friction_cost: 14
+  fixed_now: 2
+  ```
 - メモ: `Memo/<分野>.lean`（名前空間 `AquiferMemo`）。追加・変更したら `python3 dogfood/memo_sync.py`（served のプロジェクトにライブラリ `AquiferMemo` として載せてビルドし、コーパス `memo` のキーを `ingest/work/serve/memo-*.ndjson` に書く。約 1 分）。作業ファイルから `import AquiferMemo.<分野>` でき、`search` でも出る。起動中の MCP サーバーは次の呼び出しで読み込み直す。メモをコミットした後は `python3 dogfood/memo_sync.py --provenance`（来歴だけ、数秒。コミット前の同期では来歴が「not committed yet」になる）。`mcp_config.py` は同期済みのメモがあれば設定に加えるので、初回の同期の後に作り直す
 - 論文のスキャン: users.renyi.hu（Erdős の論文。番号は `Erdos.html` の索引で引く）や matwbn.icm.edu.pl の古い論文は文字のない画像の PDF。`swift dogfood/render_pdf.swift <pdf> <出力先> <最初> <最後>` でページを PNG にして読む
 - 検索の回帰テスト: 記録に出た問い合わせで答えが分かったものを `search_regressions.jsonl` に足し、検索を変えたら `server/.venv/bin/python dogfood/search_regress.py`（約 2 分）

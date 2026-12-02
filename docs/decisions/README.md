@@ -41,6 +41,7 @@
 | [0022](0022-hot-reload-mcp-code.md) | MCP サーバーの Python のコードを、再接続せずに読み込み直す | Accepted |
 | [0023](0023-mathlib-type-tokens-in-nl-search.md) | 言葉の検索に Mathlib の型の文字の索引を入れる（埋め込みは見送る） | Accepted |
 | [0024](0024-workbench-prior-art-library.md) | 中核を「作業台・先行調査・図書館」に置き直す（主張の登録所としての中核を下げ、段階 3・4 を凍結） | Accepted |
+| [0025](0025-loop-segments-cost-metrics.md) | ループを区間・費用・定型の数字で回す（1 問ではなく区間ごとに `/clear`、改修候補を費用で並べる、記録の `## 数字`） | Accepted |
 
 ## 雛形
 

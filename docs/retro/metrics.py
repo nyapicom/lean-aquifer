@@ -4,6 +4,7 @@ Usage: python3 docs/retro/metrics.py [--sessions N]
 
 Repo part: size of what every session reads, size of the current-rule documents,
 ADR count, open fix candidates, logs since the last retro.
+Problem part: the `## 数字` block of each dogfood log (ADR 0025) as one row per problem.
 Claude part (when the local transcript directory exists): per session, assistant
 turns, context read per turn (cache reads / turns, a proxy for the context size),
 and output tokens; for the longest of them and the newest, tool-result characters per tool
@@ -20,6 +21,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ALWAYS_READ = ["CLAUDE.md", "AGENTS.md"]
+PLAN_LIMIT = 8000
+NUMBER_KEYS = ["check", "verify", "search_query", "search_name", "search_source", "grep_outside", "papers",
+               "memo_added", "memo_reused", "prior_art", "clears", "friction", "friction_cost", "fixed_now"]
 CURRENT_RULES = ["docs/development-plan.md", "dogfood/README.md", "docs/retro/README.md", "docs/spec.md"]
 
 
@@ -38,8 +42,10 @@ def repo_part() -> None:
     addenda = sum(len(re.findall(r"^## 追記", a.read_text(), re.M)) for a in adrs)
     print(f"ADRs: {len(adrs)} (sections titled 追記: {addenda})")
     plan = (ROOT / "docs/development-plan.md").read_text()
-    open_cands = [l for l in plan.splitlines() if re.match(r"\s+- \[[0-9—]+\]", l)]
+    open_cands = [l for l in plan.splitlines() if re.match(r"\s*- \[[0-9—|]+\]", l)]
     print(f"open fix candidates in the plan: {len(open_cands)}")
+    if size("docs/development-plan.md") > PLAN_LIMIT:
+        print(f"WARNING: the development plan is over {PLAN_LIMIT} bytes; move what is done to the logs (ADR 0025)")
     # 2026-12-02.md, then 2026-12-02-2.md (a plain name sort puts "-2" first)
     retros = sorted((ROOT / "docs/retro").glob("20*.md"),
                     key=lambda p: (p.stem[:10], int(p.stem[11:] or 1)))
@@ -67,11 +73,31 @@ TOOL_PATTERNS = {
 def tool_counts() -> None:
     """In how many problem logs each feature appears (retro layer 1, design premises; ADR 0024)."""
     logs = [p for p in (ROOT / "dogfood/log").glob("20*.md")
-            if not re.search(r"backlog|memo-sync|publish", p.name)]
+            if not re.search(r"backlog|memo-sync|publish|fix-cycles", p.name)]
     print(f"## tool appearances in {len(logs)} problem logs")
     for k, pat in TOOL_PATTERNS.items():
         n = sum(1 for p in logs if re.search(pat, p.read_text()))
         print(f"{k}: {n}")
+
+
+def problem_table() -> None:
+    """One row per dogfood log that has a `## 数字` block (ADR 0025), oldest first."""
+    rows = []
+    for p in sorted((ROOT / "dogfood/log").glob("20*.md")):
+        m = re.search(r"^## 数字\n(.*?)(?=^## |\Z)", p.read_text(), re.M | re.S)
+        if not m:
+            continue
+        kv = dict(re.findall(r"^([a-z_]+):\s*(\S+)", m.group(1), re.M))
+        rows.append((p.stem[:26], kv))
+    print(f"## problems with a 数字 block: {len(rows)}")
+    if not rows:
+        return
+    short = {"search_query": "sq", "search_name": "sn", "search_source": "ss", "grep_outside": "grep",
+             "memo_added": "m+", "memo_reused": "mre", "prior_art": "prior", "friction": "fr",
+             "friction_cost": "cost", "fixed_now": "fix"}
+    print(f"{'log':26} " + " ".join(f"{short.get(k, k):>6}" for k in NUMBER_KEYS))
+    for name, kv in rows:
+        print(f"{name:26} " + " ".join(f"{kv.get(k, '-')[:6]:>6}" for k in NUMBER_KEYS))
 
 
 def catches_at(retro: Path) -> int:
@@ -122,7 +148,7 @@ def claude_part(n: int) -> None:
     files = sorted(proj.glob("*.jsonl"), key=lambda p: p.stat().st_mtime)[-n:]
     longest, most = None, 0
     for f in files:
-        turns = cache_read = out = 0
+        turns = cache_read = out = peak = 0
         for line in f.open():
             try:
                 m = json.loads(line).get("message")
@@ -132,9 +158,12 @@ def claude_part(n: int) -> None:
             if u:
                 turns += 1
                 cache_read += u.get("cache_read_input_tokens", 0) + u.get("input_tokens", 0)
+                peak = max(peak, u.get("cache_read_input_tokens", 0) + u.get("input_tokens", 0)
+                           + u.get("cache_creation_input_tokens", 0))
                 out += u.get("output_tokens", 0)
         if turns:
-            print(f"{f.stem[:8]} turns {turns:4d}  context/turn {cache_read // turns:7d}  output {out:7d}")
+            print(f"{f.stem[:8]} turns {turns:4d}  context/turn {cache_read // turns:7d}  max {peak:7d}"
+                  f"  output {out:7d}")
         if turns > most:
             longest, most = f, turns
     if longest:
@@ -149,6 +178,7 @@ def main() -> None:
     a = ap.parse_args()
     repo_part()
     tool_counts()
+    problem_table()
     claude_part(a.sessions)
 
 

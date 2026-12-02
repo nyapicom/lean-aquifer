@@ -31,17 +31,21 @@ decision (no ADR yet).
 
 ## Tools
 
+In the order they paid off over 19 problems (ADR 0024, 0025):
+
 | Need | Tool |
 |---|---|
-| A stored result that closes this exact goal | `search(goal=...)` — unifies with the conclusion, gives `hint` |
-| A stored result I can describe in words (own definitions, a known lemma, a technique) | `search(query=..., proved_only=True)` |
-| Is this statement already stored, under any name? | `resolve(statement=...)` |
-| Everything stored about a named problem | `search(source="imo:2025:2")` |
-| Read a candidate | `get(name)`, with `fields=["proof_body"]` to see how it was proved; `expand` for its definitions |
-| Elaborate my file; candidates for open goals | `check(file)` — read `suggestions` and `related_by_meaning` |
+| Elaborate my file; fix an error | `check(file)` — an unknown or renamed name comes with `did_you_mean`, a deprecated one with `deprecated`; open goals with `suggestions` and `related_by_meaning` |
+| A result I can describe in words or as a formula (memo, corpora and Mathlib) | `search(query=..., proved_only=True)` |
+| A Mathlib name I half remember | `search(name="IsEquivalent tendsto_div")` (words separated by spaces) |
+| What a memo topic holds | `search(source="memo:Sidon")` (topics: `source="memo"`) |
+| Everything stored about a named problem | `search(source="erdos:50")` |
 | Final standalone compile and axiom audit | `verify(file, declaration)` |
 | Earlier failed approaches for a statement | `attempt_list(stmt_id)`; record with `attempt_record` |
-| Mathlib | `search(query=...)` covers Mathlib's theorems too (words or a formula); also `exact?`, `apply?`, `rw?`, `#check` |
+| Rarely needed | `search(goal=...)` (unifies a closed goal), `resolve`, `get`, `expand` |
+
+If none of these gives what you need and you fall back to `grep` over Mathlib's source, that is
+friction: log it with its cost (the number of extra calls).
 
 Query writing: describe *what you want to show and where you are stuck*, in mathematical English,
 with the objects named by their usual names ("circumcenter of the triangle formed by the
@@ -57,8 +61,12 @@ hypotheses go to `goal`.
 Work in one file per target (the *work file*) plus one memo file per topic (see Memo). Each cycle:
 
 ### 1. Plan
+- Prior art first: does a Lean proof of this statement (or a stronger one) already exist? The
+  `formal_proof` link in formal-conjectures, `gh search code "<theorem name>"`, and the READMEs of
+  known proof repositories. A public proof decides whether to post it, and its README may give
+  the route (read the proof idea, not the Lean code).
 - `attempt_list` for the target, `search(source=...)` if it has a source ID, and 2–3
-  `search(query=...)` on the main idea of the intended proof. Read promising hits with `get`.
+  `search(query=...)` on the main idea of the intended proof.
 - Write an informal proof sketch as a comment at the top of the work file (5–15 lines).
 - Check the sketch numerically before writing Lean when it has constants or inequalities (a
   short Python script over small cases and large values): it finds steps that fail for small
@@ -69,11 +77,12 @@ Work in one file per target (the *work file*) plus one memo file per topic (see 
 
 ### 2. Work (one `sorry` at a time)
 For the chosen `sorry`:
-1. `check` the file; read the goal, `suggestions` and `related_by_meaning` for that line.
+1. `check` the file; read the goal, `did_you_mean`/`deprecated` on errors, `suggestions` and
+   `related_by_meaning` for that line.
 2. Trivial goal (`rfl`, `simp`, `ring`, `linarith`, `nlinarith`, `positivity`, `omega`, `norm_num`,
    `field_simp`, `grind`, `aesop`): try it directly, skip search.
-3. Otherwise search: `search(goal=...)` with the goal as a closed proposition, then 1–2
-   `search(query=...)` in words. Then Mathlib (`exact?`, `apply?`).
+3. Otherwise search: 1–2 `search(query=...)` in words or as a formula, `search(name=...)` for a
+   half-remembered name. Then `exact?`, `apply?`.
 4. Write at most 3 candidate proofs; `check` each. Keep the shortest that passes.
 5. A step that needs a new fact: add it as a new helper lemma (docstring + `sorry`) rather than
    a long `have`. Search for it before proving it.
@@ -89,15 +98,20 @@ two searches for it found nothing usable. Then:
    and more reusable), or check the helper is true (small cases, `decide`, a counterexample).
 4. If the helper turns out false, fix the helper's statement (never the target's) and record why.
 
-### 4. Checkpoint
+### 4. Checkpoint (end of a segment)
+A segment ends when the skeleton is done, when a Work section is done or more than 10 `check`
+calls have passed in it, and when Finish is done (`dogfood/README.md` rule 5a; one hard problem
+in one session reached 400k tokens of context).
 - `check` the work file and the memo file. No new errors, `sorry` count did not grow.
-- Commit the work file, memo file and session log (only these files).
+- Write a `次:` line at the top of the work file: the next `sorry` and the plan for it (1–3 lines).
+- Commit the work file, memo file and session log ("in progress"), then tell the user they can
+  `/clear`. The next segment resumes from the plan's current state, the `次:` line and `check`.
 
 ### 5. Finish
 - `verify` the work file (fresh compile with its own imports, axioms audited). Only `L1` trust
   counts as proved.
-- Final log entry: what was reused, what was searched for and not found, what Aquifer should
-  have offered.
+- Final log entry: what was reused and how it was found, what was searched for and not found,
+  what Aquifer should have offered, and the `## 数字` block (`dogfood/README.md`).
 
 ## Memo
 
@@ -125,20 +139,16 @@ Record each new entry in the session log too.
 
 ## Session log
 
-Append to `log/<date>-<target>.md` (one file per session). Start it with how the target was chosen:
-*hypothesis* (what the choice is meant to test) or *rule* (a rule fixed before looking; ADR 0018).
-Then one entry per significant step:
+One file per problem, `log/<date>-<target>.md`, added to at each segment. Start it with the
+result and how the target was chosen: *hypothesis* (what the choice is meant to test) or *rule*
+(a rule fixed before looking; ADR 0018) and the prior art found. Then one section per phase
+(Plan, each Work section, Finish): the tools and queries that mattered and what they gave, used or
+not and why. Then a numbered `friction` list and the `## 数字` block (format in
+`dogfood/README.md`, "道具と場所").
 
-```
-## <time> <step>
-- goal / helper: <name, one line>
-- tools: search(query="…") → <top names, used or not and why>; check → <result>
-- outcome: proved | stuck | split into … | statement fixed (why)
-- friction: <what Aquifer should have done; missing result, bad ranking, slow, confusing output>
-```
-
-`friction` is the most valuable field. Write it whenever a tool was not the help it could have
-been, even if the step succeeded another way.
+`friction` is the most valuable part. Write an item whenever a tool was not the help it could have
+been, even if the step succeeded another way, and end it with its cost: the extra calls it took
+(`（費用: grep 12）`). Fixes are prioritized by cost.
 
 ## Not in this draft (from lean4-skills, add if needed)
 Autonomous multi-cycle mode with stop budgets, deep mode with snapshots and rollback, disproof

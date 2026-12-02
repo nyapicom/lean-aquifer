@@ -40,3 +40,20 @@
 5. Mathlib の 1 つのファイルの API（`StieltjesFunction` の `measure_*`、`LeftRightLim` の `rightLim_*`）を一覧したいとき、`search(name=)` は 20 件までで型が長く、`grep` でソースを読んだ（約 12 回）。モジュールの宣言の名前だけの一覧があるとよい
 6. 言葉の検索「absolutely continuous finite measure: measure of a set is small when its Lebesgue measure is small (epsilon delta)」に `exists_pos_setLIntegral_lt_of_measure_lt`（docstring なし）が出ない（`grep` で見つけた）
 
+
+## 数字
+（ADR 0025 の後に、上の記録とセッションの記録から足した。`check` はセッションの呼び出し数、費用は friction 5 の `grep` 12 回と、friction 3・6 の名前を `grep` で見つけた各 1 回）
+check: 26
+verify: 2
+search_query: 4
+search_name: 6
+search_source: 2
+grep_outside: 12
+papers: 0
+memo_added: 71
+memo_reused: 11
+prior_art: before
+clears: 0
+friction: 6
+friction_cost: 14
+fixed_now: 2

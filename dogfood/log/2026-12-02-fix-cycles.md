@@ -1,0 +1,15 @@
+# 2026-12-02〜03 の改修の記録（開発計画から移した）
+
+開発計画の改修候補に溜まっていた「直したもの」を、ADR 0025 で開発計画から外したときにここへ移した（文面はそのまま。新しいものが上）。リンクはこのファイルからの相対に直した。
+
+- 2026-12-03 の 50 `singular` で直したもの: 未知の名前の `did_you_mean` に、最後の部分の隣り合う 2 語を camelCase で繋いだ名前を先に出す（`tendsto_finset_sum` → `tendsto_finsetSum`）。誤りと同じ行の非推奨の警告の 1 行目を誤りの `deprecated` に付ける（`Nat.totient_mul_of_prime_of_dvd` → `Nat.totient_mul_of_dvd`）。どちらも単体テストと MCP 経由（再接続なし）で確認
+- 2026-12-02 改修の周 4 回目で直したもの（続き）: `check` で「declaration uses `sorry`」の警告を行番号だけ（`sorry_lines`）にした（`sorry_decls` と重複。Erdős 50 friction 3）。適用の誤り（「Function expected」「Application type mismatch」）の先頭の定数に `c₀`・`c'` があれば `did_you_mean` に出す（`Finset.prod_le_one` → `Finset.prod_le_one₀`。同 friction 2）。どちらも実際の Lean で確認、MCP 経由は再接続後
+- 2026-12-02 改修の周 4 回目で直したもの: 言葉の検索の語彙のずれ（Q-NL-1、[ADR 0023](../../docs/decisions/0023-mathlib-type-tokens-in-nl-search.md)）。Mathlib の定理を型の記号の列（`typeTokens`）と隣り合う 2 語で索引に入れ、docstring のない定理も加えた。句は語の上位 50 件の中だけ、メモの押し上げは 2.0。式だけの問い合わせ（`f (i + 1) - f i` → `Finset.sum_range_sub` 2 位）。最初の検索が 41 秒・以後 0.7 秒・メモリ 1.6 GB。ツールの説明が変わったので MCP 経由の確認は再接続後。オフラインで重みを試す道具は残していない（scratchpad。要れば `nl.NLIndex.load` に `mathlib_doc_page` の写しを渡す）
+- 2026-12-02 の 50 で直したもの: `search(name=)` の `limit` が 20 を超えると失敗していた → 20 に切り詰める。このとき再接続なしで新しいコードが使われ、`server_*` の注記も出ないことを MCP 経由で確認した（ADR 0022）
+- 2026-12-02 改修の周 3 回目（続き）: ユーザーの依頼で、`server/aquifer_mcp/*.py` の変更を次のツールの呼び出しで読み込み直すようにした（`hot.py`、ADR 0022。Lean のプロセスと試行の記録は引き継ぐ。失敗したら前のコードで答えて `server_reload_error`）。区切りの手作業は `/clear` だけ。`attempt_*` も結果を `finish` に通すようにした。単体テストは別名のパッケージの写しで読み込み直しを確かめた。MCP 経由は再接続後
+- 2026-12-02 改修の周 3 回目で直したもの: 回帰テストの Erdős 16 の失敗。原因は 3 つ。(1) `check` の `related_by_meaning` のクエリに作業ファイルの名前空間（`Erdos16VariantDogfood.Q` → "erdos 16 variant dogfood"）が入っていた → 定義名の最後の部分だけにした。(2) メモの押し上げがメモのファイルのヘッダー（全項目で共通、「Erdős 30 …」）にも一致していた → 項目自身の本文（名前・要約・docstring・型）だけで数える。(3) クエリの 1 語（"prime"）だけに一致したメモも押し上げていた（コメントの意図と違った）→ 異なる 2 語以上。回帰のケースのクエリは今の `check` が作る形に直した。`∃ᵉ` の linter 警告は MCP 経由で `style_warnings: 3` を確認
+- 2026-12-02 の 44 で直したもの: `check` の「`∃` syntax is preferred over `∃ᵉ`」（上流の主張を写すと毎回出る）を `style_warnings` に数える（単体テスト済み。MCP 経由は再接続後）。改修の周 2 回目の `memo` の分野の説明と `provenance_sets` は MCP 経由で確認済み
+- 2026-12-02 改修の周 2 回目で直したもの: `memo:Sidon` の一覧を MCP 経由で確認。各行に同じ来歴が繰り返され応答の約 6 割を占めたので、`provenance` を応答の `provenance_sets` の番号にした（全応答で共通）。分野の説明をヘッダーの最初の行ではなく最初の文にした。`search(name=)` で空白を語の区切りにし、0 件なら欠けてよい語を 1 つ増やす（`"IsEquivalent tendsto_div"` が 0 件 → `Asymptotics.IsEquivalent.div` など 5 件。Lean 側は MCP 経由で確認済み）
+- 2026-12-02 改修の周で直したもの: メモの分野ごとの一覧（`search(source="memo")` で分野、`source="memo:Sidon"` で名前・1 行の説明（docstring の最初の文、なければ型）・状態・公理。Sidon 全 66 件で約 1.4 万字、既定の 10 件で約 2 千字）。スキルの原則 1 に書いた。再接続後に MCP 経由で確かめる。`check` の `sorry_decls` は MCP 経由で確認済み（並びが宣言の逆順。害はないので候補にしない）
+- 2026-12-02 の 43 で直したもの: `check` で `sorry` を含む宣言を名前だけ（`sorry_decls`）にした（骨組み 11 件で約 3 千字。再接続後に確認）
+- 2026-12-02 ふりかえり 4 で直したもの: `search(source=)` の一覧を縮めた（行の `axioms` は応答の `axiom_sets` の番号、`sources` は頼んだもの以外の `other_sources`。20 行で約 21% 減。再接続後に MCP 経由で確認済み）、`memo_sync.py --provenance`（メモのコミットの後に来歴だけを作り直す、約 3 秒。確認済み）
