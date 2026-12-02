@@ -245,3 +245,33 @@ class MemoAndAliasTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("AquiferMemo.exists_plane_coords", [r["name"] for r in res][:1])
         self.assertTrue(is_alias({"doc": "**Alias** of `SetSemiring.ofSet_empty`."}))
         self.assertFalse(is_alias({"doc": "The orthocenter lies in the altitudes."}))
+
+    def test_goal_query_leaves_out_namespaces(self):
+        from aquifer_mcp.nl import goal_query
+        q = goal_query({"goal": "⊢ ∃ q ∈ Q, 2 ^ k % q = 1",
+                        "local_constants": [{"name": "Erdos16VariantDogfood.Q", "doc": "The six primes."}]})
+        self.assertNotIn("erdos", q)
+        self.assertIn("The six primes.", q)
+
+    async def test_memo_boost_ignores_the_shared_module_header(self):
+        # every entry of a memo file shares its header; a query naming another Erdős problem
+        # must not raise an entry that matches only the header (search regression, 2026-12-02)
+        header = "Memo entries on Sidon sets (Aquifer dogfooding). From the proofs of Erdős 30 variants."
+        memo = {"name": "AquiferMemo.max_sub_sq_le_of_le", "type": "y ≤ r → max 0 (c - r) ^ 2 ≤ (y - c) ^ 2",
+                "module": "AquiferMemo.Sidon", "corpus": "memo", "status": "proved",
+                "module_doc": header, "dep_docs": [], "doc": "If y ≤ r, then the positive part squared is smaller."}
+        other = [{"name": f"Covering.prime_{i}", "type": "", "module": "M", "corpus": "compfiles",
+                  "status": "proved", "module_doc": "", "dep_docs": [],
+                  "doc": "Erdős covering systems of congruences with six primes."} for i in range(3)]
+        idx = NLIndex()
+        idx.load(DOCS + other + [memo])
+        res = [r["name"] for r in await idx.search(None, "erdos 16 variant dogfooding six primes of the covering", 5)]
+        self.assertNotEqual(res[0], "AquiferMemo.max_sub_sq_le_of_le")
+        self.assertLess(res.index("Covering.prime_0"), res.index("AquiferMemo.max_sub_sq_le_of_le")
+                        if "AquiferMemo.max_sub_sq_le_of_le" in res else 99)
+        # an entry whose own text shares one word of the query ("prime") is not raised either
+        one = dict(memo, name="AquiferMemo.exists_sidon_card_prime", module_doc="",
+                   doc="For every prime p there is a Sidon set of p naturals below p^2 - 1.")
+        idx.load(DOCS + other + [one])
+        res = [r["name"] for r in await idx.search(None, "erdos 16 variant six primes of the covering", 5)]
+        self.assertEqual(res[:3], ["Covering.prime_0", "Covering.prime_1", "Covering.prime_2"])

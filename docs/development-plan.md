@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。判断の理由は ADR、細かい経過は各作業の記録（`dogfood/log/`、`bench/*/README.md`）に書き、ここからはリンクする。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)に残してある。
 
-最終更新: 2026-12-02（Claude。Erdős 44 `variants.empty_start` を証明（メモの系、`check` 1 回）。`check` のスタイル警告に `∃ᵉ` の linter を追加）
+最終更新: 2026-12-02（Claude。改修の周: 検索の回帰テストの Erdős 16 を直して 13/13。`∃ᵉ` の linter 警告が `style_warnings` に数えられることを MCP 経由で確認）
 
 ## 目標と今の進め方
 
@@ -24,13 +24,13 @@
 - 証明済み: `dogfood/Usa1988P4.lean`、`dogfood/Imo2025P2.lean`、`dogfood/Bulgaria1998P2.lean`、`dogfood/Erdos16Variant.lean`、`dogfood/Erdos30ErdosTuran.lean`、`dogfood/Erdos168Limit.lean`、`dogfood/Erdos30Lindstrom.lean`、`dogfood/Erdos30BFR.lean`、`dogfood/Erdos30OBryant.lean`、`dogfood/Erdos30Singer.lean`、`dogfood/Erdos30IsEquivalentSqrt.lean`、`dogfood/Erdos36MRS.lean`、`dogfood/Erdos41Pairwise.lean`、`dogfood/Erdos36Haugland.lean`、`dogfood/Erdos43PartsII.lean`、`dogfood/Erdos44EmptyStart.lean`。メモ: `dogfood/Memo/Triangle.lean`（1 件）、`dogfood/Memo/Plane.lean`（3 件）、`dogfood/Memo/Sidon.lean`（Erdős–Turán の不等式、Lindström の上界、窓の数の分散、Lindström の数え上げのゆとり、Balogh–Füredi–Roy・O'Bryant の上界、Bose–Chowla の構成、h(N) の上界・下界と h(N) ~ √N、無限の Sidon 集合の liminf A(N)/√N = 0、差の交わらない 2 つの Sidon 集合の構成、最大の Sidon 部分集合の存在など 65 件）、`dogfood/Memo/Counting.lean`（ブロックごとの最大、互いに素な数の個数、Tannery による平均の極限、離散の中間値など 5 件）、`dogfood/Memo/Overlap.lean`（最小の重なりの問題: 広げると M(nk) ≤ k M(n)、M(n+1) ≤ M(n) + 2、1 つの値からの limsup の上界、分数の分割の丸め、有理数の段関数からの limsup の上界（Swinnerton-Dyer）など）、`dogfood/Memo/Bernoulli.lean`（独立な 0/1 座標の期待値を有限の和で: 独立性、期待値以下の点の存在、4 次モーメント）。収録は計 137 件。
 - メモの収録: `python3 dogfood/memo_sync.py` で、作業ファイルから `import AquiferMemo.<分野>` でき、`search` にコーパス `memo` として出る。起動中のサーバーは次の呼び出しで読み込み直す（[記録](../dogfood/log/2026-12-01-memo-sync.md)）。
 - 起動: `python3 dogfood/mcp_config.py` → `claude --mcp-config dogfood/mcp.local.json`。
-- 検索の回帰テスト: `server/.venv/bin/python dogfood/search_regress.py`（記録から集めた 13 件、12/13。Erdős 16 の goal 検索でメモの Sidon の補題が上位 3 件を占める。2026-12-02 の改修の前から同じ）。
+- 検索の回帰テスト: `server/.venv/bin/python dogfood/search_regress.py`（記録から集めた 13 件、13/13）。
 
 ## 次の作業
 
 進め方とルールは [dogfood/README.md](../dogfood/README.md)（改修 → 使用 → 改修、2 回以上出た候補は次の問題の前に直す）。3 問ごとに [ふりかえり](retro/README.md)（最新: [2026-12-02 の 4 回目](retro/2026-12-02-4.md)）。
 
-1. 次: 改修の周（候補 5 件。下の [1] のどれかを 1 つ）。その後の使用は Erdős 45 から（44 は `empty_start` 済み、`erdos_44` は open）。`server/aquifer_mcp/main.py` を変えたので、再接続後に `check` で `∃ᵉ` の linter 警告が `style_warnings` に数えられるかを確かめる
+1. 次: 使用の周。Erdős 45 から（44 は `empty_start` 済み、`erdos_44` は open）。`server/aquifer_mcp/nl.py` を変えたので /mcp で再接続してから始める
 2. 改修の候補（[回数] は記録に出た回数。済んだもの・1 回だけで再発しなかったものは消し、git の履歴と記録に任せる）:
    - [—] メモの自動収録・重複の束ね・来歴、使われないメモの整理（ADR 0016・0018 の方針から。記録には未出）
    - 言葉の検索の語彙のずれ（Mathlib の補題が出ない）は、改修ではなく [Q-NL-1](open-questions.md) に例を集める（2 件）
@@ -38,7 +38,7 @@
    - [1] メモに移すとき、メモのファイルの `open` で名前が曖昧になる（同 friction 2）
    - [1] `search(source="erdos:36")` が、dogfood で証明した主張（`MRS_1956`・`haugland_*`）を `unproven` のまま返し、作業ファイルの証明に行き着けない（作業ファイルは索引になく、メモには出典がない。2026-12-02 再接続後の確認で気づいた）
    - [1] メモの補題が結論から構造を落としていた（Bose–Chowla の法の構造。43 の friction 1）
-   - [1] 検索の回帰テストの Erdős 16 の 1 件が落ちている（goal 検索でメモの補題が上位。原因は未調査）
+   - 2026-12-02 改修の周 3 回目で直したもの: 回帰テストの Erdős 16 の失敗。原因は 3 つ。(1) `check` の `related_by_meaning` のクエリに作業ファイルの名前空間（`Erdos16VariantDogfood.Q` → "erdos 16 variant dogfood"）が入っていた → 定義名の最後の部分だけにした。(2) メモの押し上げがメモのファイルのヘッダー（全項目で共通、「Erdős 30 …」）にも一致していた → 項目自身の本文（名前・要約・docstring・型）だけで数える。(3) クエリの 1 語（"prime"）だけに一致したメモも押し上げていた（コメントの意図と違った）→ 異なる 2 語以上。回帰のケースのクエリは今の `check` が作る形に直した。`∃ᵉ` の linter 警告は MCP 経由で `style_warnings: 3` を確認
    - 2026-12-02 の 44 で直したもの: `check` の「`∃` syntax is preferred over `∃ᵉ`」（上流の主張を写すと毎回出る）を `style_warnings` に数える（単体テスト済み。MCP 経由は再接続後）。改修の周 2 回目の `memo` の分野の説明と `provenance_sets` は MCP 経由で確認済み
    - 2026-12-02 改修の周 2 回目で直したもの: `memo:Sidon` の一覧を MCP 経由で確認。各行に同じ来歴が繰り返され応答の約 6 割を占めたので、`provenance` を応答の `provenance_sets` の番号にした（全応答で共通）。分野の説明をヘッダーの最初の行ではなく最初の文にした。`search(name=)` で空白を語の区切りにし、0 件なら欠けてよい語を 1 つ増やす（`"IsEquivalent tendsto_div"` が 0 件 → `Asymptotics.IsEquivalent.div` など 5 件。Lean 側は MCP 経由で確認済み）
    - 2026-12-02 改修の周で直したもの: メモの分野ごとの一覧（`search(source="memo")` で分野、`source="memo:Sidon"` で名前・1 行の説明（docstring の最初の文、なければ型）・状態・公理。Sidon 全 66 件で約 1.4 万字、既定の 10 件で約 2 千字）。スキルの原則 1 に書いた。再接続後に MCP 経由で確かめる。`check` の `sorry_decls` は MCP 経由で確認済み（並びが宣言の逆順。害はないので候補にしない）

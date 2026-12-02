@@ -29,9 +29,17 @@ SYM_WEIGHT = 1.0
 # rank-fusion term, so that a memo entry is not buried under Mathlib results with shorter
 # docstrings (dogfooding 2026-12-02). Only the top MEMO_DEPTH memo matches count, and only those
 # already in the word ranking: a memo entry that matches one incidental word of the query (a
-# variable name such as `Q` in a goal) is not raised (dogfooding 2026-12-02, Erdős 16).
+# variable name such as `Q` in a goal) is not raised (dogfooding 2026-12-02, Erdős 16). The memo
+# ranking matches the entry's own text only (`MEMO_COLUMNS`), not its module's header or the
+# docstrings it uses: every entry of a memo file shares the header ("Erdős 30 ...,
+# dogfood/...lean"), so a query naming another Erdős problem raised unrelated memo entries
+# (`max_sub_sq_le_of_le` for a covering-congruence goal; search regression, 2026-12-02).
 MEMO_WEIGHT = 1.0
 MEMO_DEPTH = 3
+MEMO_COLUMNS = "{words summary uses doc type}"
+# and only an entry whose own text matches at least this many distinct words of the query: the
+# Bose–Chowla entries matched only "prime" of a covering-congruence goal and took the top 3
+MEMO_MIN_TERMS = 2
 # adjacent word pairs of the query found adjacent in a document: usual names are phrases
 # ("incenter-excenter lemma", "angle bisector", "sum of two squares")
 PHRASE_WEIGHT = 1.0
@@ -208,6 +216,19 @@ class NLIndex:
                      if d["name"] not in served and not is_alias(d)]
         self.load(docs)
 
+    def memo_matches(self, memo: list[str], q: str) -> list[str]:
+        """The memo entries among `memo` whose own text (`MEMO_COLUMNS`) matches at least
+        `MEMO_MIN_TERMS` distinct terms of the word query `q`."""
+        if not memo:
+            return []
+        marks = ", ".join("?" * len(memo))
+        count = dict.fromkeys(memo, 0)
+        for term in q.split(" OR "):
+            for (name,) in self.db.execute(f"SELECT name FROM nl WHERE nl MATCH ? AND name IN ({marks})",
+                                           (f"{MEMO_COLUMNS} : {term}", *memo)):
+                count[name] += 1
+        return [m for m in memo if count[m] >= MEMO_MIN_TERMS]
+
     async def search(self, lean, query: str, limit: int, proved_only: bool = False,
                      parts: tuple[str, ...] = ("words", "symbols", "phrases")) -> list[dict]:
         async with self.lock:
@@ -226,12 +247,13 @@ class NLIndex:
             for r, (name,) in enumerate(self.db.execute(
                     f"SELECT name FROM nl WHERE nl MATCH ? ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?", (q, depth))):
                 scores[name] = scores.get(name, 0) + 1 / (RRF_K + r + 1)
-            memo = [m for m in self.memo if m in scores]
+            memo = self.memo_matches([m for m in self.memo if m in scores], q)
             if memo:
                 marks = ", ".join("?" * len(memo))
                 for r, (name,) in enumerate(self.db.execute(
                         f"SELECT name FROM nl WHERE nl MATCH ? AND name IN ({marks}) "
-                        f"ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?", (q, *memo, MEMO_DEPTH))):
+                        f"ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?",
+                        (f"{MEMO_COLUMNS} : ({q})", *memo, MEMO_DEPTH))):
                     scores[name] = scores.get(name, 0) + MEMO_WEIGHT / (RRF_K + r + 1)
         pq = phrase_query(query) if "phrases" in parts else ""
         if pq:
@@ -299,9 +321,11 @@ def load_summaries(paths: list[str]) -> dict[str, dict]:
 def goal_query(goal: dict) -> str:
     """A natural-language query from an open goal of `check` (ADR 0014): the goal's text, the
     words of the solver's own definitions it mentions, and their docstrings. The solver does not
-    have to write a query: what it already wrote is the query."""
+    have to write a query: what it already wrote is the query. A constant's namespace is left
+    out: it names the solver's file ("Erdos16VariantDogfood.Q" gave "erdos 16 variant dogfood"),
+    not what the constant means, and matched every memo entry mentioning Erdős (2026-12-02)."""
     parts = [goal.get("goal", "")]
     for c in goal.get("local_constants", []):
-        parts.append(name_words(c.get("name", "")))
+        parts.append(name_words(c.get("name", "").rpartition(".")[2]))
         parts.append(c.get("doc", ""))
     return " ".join(p for p in parts if p)
