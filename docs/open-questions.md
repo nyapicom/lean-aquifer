@@ -74,6 +74,10 @@
   残り: Reservoir の取り込み候補パッケージと Lean Workbook。
 - **Q-S1-4** 取り込み対象にする Reservoir パッケージの選び方。
 
+### 先行調査（ADR 0024）
+
+- **Q-PRIOR-1** 先行調査の対象と取り方。候補: formal-conjectures の `formal_proof`（取り込み済み）、plby/lean-proofs（Apache-2.0）、lefttosolve2/open-math-agents、GuillaumeBAUD-coder/open-math-agents（ライセンスなし）、ChironTheCentaur/rh-lab-*、Mathlib の開いた PR、Palomar の公開の提出。決めること: (1) 取り込む（索引にする）か、`gh search code` を問い合わせ時に呼ぶか、(2) ライセンスのないリポジトリは、リンクと主張の名前だけを持ち、証明の本文は持たない（不変条件 8）か、(3) 主張との照合の仕方（formal-conjectures の名前が一致するもの、型の正規化キー、言葉）。
+
 ### 外部への報告
 
 - **Q-EXT-1** lean4export の重複除去が `Expr.eqv` を使い、束縛子の名前と種類（implicit など）を失うバグ。

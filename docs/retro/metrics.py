@@ -54,6 +54,26 @@ def repo_part() -> None:
               " added since the last retro was committed")
 
 
+# features of the core (ADR 0024) and work done outside Aquifer, as they appear in session logs
+TOOL_PATTERNS = {
+    "search(goal=)": r"search\(goal", "resolve": r"`resolve`|resolve\(", "expand": r"`expand`|expand\(",
+    "search(query=)": r"search\(query", "search(name=)": r"search\(name", "search(source=)": r"search\(source",
+    "check": r"`check`|check\(", "did_you_mean": r"did_you_mean", "related_by_meaning": r"related_by_meaning",
+    "attempt_*": r"attempt_(record|list)", "grep (outside)": r"grep", "papers (outside)": r"論文|render_pdf",
+    "external proofs (outside)": r"gh search|公開の (Lean の )?証明",
+}
+
+
+def tool_counts() -> None:
+    """In how many problem logs each feature appears (retro layer 1, design premises; ADR 0024)."""
+    logs = [p for p in (ROOT / "dogfood/log").glob("20*.md")
+            if not re.search(r"backlog|memo-sync|publish", p.name)]
+    print(f"## tool appearances in {len(logs)} problem logs")
+    for k, pat in TOOL_PATTERNS.items():
+        n = sum(1 for p in logs if re.search(pat, p.read_text()))
+        print(f"{k}: {n}")
+
+
 def catches_at(retro: Path) -> int:
     """Rows of catches.md in the commit that last touched the retro file (0 if uncommitted)."""
     def git(*args: str) -> str:
@@ -128,6 +148,7 @@ def main() -> None:
     ap.add_argument("--sessions", type=int, default=8)
     a = ap.parse_args()
     repo_part()
+    tool_counts()
     claude_part(a.sessions)
 
 
