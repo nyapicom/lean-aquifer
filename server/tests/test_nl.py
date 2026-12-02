@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from aquifer_mcp import main
-from aquifer_mcp.nl import NLIndex, fts_query, name_words
+from aquifer_mcp.nl import NLIndex, fts_query, name_gloss, name_words, phrase_query
 
 
 def page(docs, done=True):
@@ -29,6 +29,10 @@ class NLTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(name_words("Imo2017P6.HForm.eval_mul"), "imo 2017 p 6 h form eval mul")
         self.assertEqual(fts_query("The product of the polynomials"), '"product" OR "polynomials"')
         self.assertEqual(fts_query("the a of"), "")
+        # Mathlib's abbreviations in names have English words; an en dash joins a phrase
+        self.assertIn("square", name_gloss("sq sum le card mul sum sq"))
+        self.assertIn("number of elements", name_gloss("sq sum le card mul sum sq"))
+        self.assertEqual(phrase_query("Cauchy–Schwarz inequality"), phrase_query("Cauchy-Schwarz inequality"))
 
     async def test_definition_docstrings_bridge_own_definitions(self):
         lean = SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(return_value=page(DOCS)))

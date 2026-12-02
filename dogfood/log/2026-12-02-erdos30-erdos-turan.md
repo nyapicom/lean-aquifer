@@ -45,3 +45,13 @@ served の版 `ea8e3e19`。`category research solved`・AMS 11・`formal_proof` 
 - Aquifer に足りなかったもの: Mathlib の Cauchy–Schwarz の言葉の検索（上）。`suggestions` の無関係な `apply` 候補
 - 所感: これも 1 セッションで終わった。規則で選ぶと「研究水準の解決済み」の中に、初等的な古典（1941 年）が混ざっている
 - 次の使い道: Green 31 `green_31.variants.upper_li69`（F(N) ≤ √N + N^{1/4} + C、Lindström）は、同じ窓の不等式で m = ⌈N^{3/4}⌉ をとれば係数 1 + O(1) で出る（k² ≤ Nk/m + N + k + m + …）。メモの使い回しを確かめる題材になる（規則の外、AMS 5 11）
+
+## 4 改修（同じ日）: 言葉の検索で Mathlib の Cauchy–Schwarz が出ない
+- 原因は 2 つ。(1) 問い合わせの en ダッシュ（Cauchy–Schwarz）が、隣り合う語の句（"cauchy schwarz"）を作る区切りに入っていなかった（ハイフンだけ）。(2) 目的の `sq_sum_le_card_mul_sum_sq` は docstring が "size of the set"、名前が `sq`・`le`・`card`・`mul` で、問い合わせの square・at most・number・times と語が合わない。en ダッシュ自体は語の分け方には影響していなかった（最初の推測は半分だけ当たり）
+- 修正（`server/aquifer_mcp/nl.py`）: 句の区切りに U+2010〜U+2015 のダッシュを加えた。名前の語に、Mathlib の命名規則の略語の英語（`NAME_GLOSS`: le → at most…、sq → square、card → number of elements… 約 40 語）を足して索引に載せた
+- 結果（上位 40 件での順位、改修前 → 改修後）:
+  - "Cauchy–Schwarz for finite sums: …": 上位 5 件は内積の補助補題と Multiset 版 → `Finset.sum_mul_sq_le_sq_mul_sq`（一般の Cauchy–Schwarz、g = 1 で使える）が 3 位。目的の Finset 版は 40 件外のまま
+  - "the square of a sum is at most the number of terms times the sum of squares": 目的の補題 40 件外 → 9 位（略語の英語だけを外すと 40 件外に戻る）
+  - "square of sum at most card times sum of squares": 3 位 → 2 位
+- 回帰テスト: 上の 2 件と Sidon のメモの問い合わせを追加して 12/12。改修前のコードでは追加した Cauchy–Schwarz の 2 件が失敗する。既存の順位は orthocenter が 7 位 → 8 位、ほかは同じ
+- 残り: BM25 の OR 検索では、語の多い問い合わせで短い docstring が勝ち、言い換え（size of the set ↔ number of terms）は拾えない。Mathlib の宣言に AI の要約を付ける（コーパスでは付けている）かどうかは、同じ種類の取りこぼしがまた出てから判断する

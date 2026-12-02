@@ -28,13 +28,13 @@
 - 証明済み: `dogfood/Usa1988P4.lean`、`dogfood/Imo2025P2.lean`、`dogfood/Bulgaria1998P2.lean`、`dogfood/Erdos16Variant.lean`、`dogfood/Erdos30ErdosTuran.lean`。メモ: `dogfood/Memo/Triangle.lean`（1 件）、`dogfood/Memo/Plane.lean`（3 件）、`dogfood/Memo/Sidon.lean`（Erdős–Turán の不等式など 6 件）。
 - メモの収録: `python3 dogfood/memo_sync.py` で、作業ファイルから `import AquiferMemo.<分野>` でき、`search` にコーパス `memo` として出る。起動中のサーバーは次の呼び出しで読み込み直す（[記録](../dogfood/log/2026-12-01-memo-sync.md)）。
 - 起動: `python3 dogfood/mcp_config.py` → `claude --mcp-config dogfood/mcp.local.json`。
-- 検索の回帰テスト: `server/.venv/bin/python dogfood/search_regress.py`（記録から集めた 10 件）。
+- 検索の回帰テスト: `server/.venv/bin/python dogfood/search_regress.py`（記録から集めた 12 件、12/12）。
 
 ## 次の作業
 
 進め方は 改修 → 使用 → 改修（[dogfood/README.md](../dogfood/README.md)）。その上に、3 問ごとのループ自体の見直しを置いた（[ADR 0018](decisions/0018-loop-review.md)、1 回目は [dogfood/reviews/2026-12-02.md](../dogfood/reviews/2026-12-02.md)）。
 
-1. **改修: 言葉の検索で Mathlib の Cauchy–Schwarz（`sq_sum_le_card_mul_sum_sq`）が出ない**（[記録](../dogfood/log/2026-12-02-erdos30-erdos-turan.md)の 2）。"Cauchy–Schwarz for finite sums: the square of a sum is at most the number of terms times the sum of squares" で上位 5 件外。en ダッシュの語の分け方を疑う。回帰テストに足してから直す
+1. ~~改修: 言葉の検索で Mathlib の Cauchy–Schwarz が出ない~~（2026-12-02 済み。句の区切りに en ダッシュ、名前の略語に英語を足した。目的の補題は言い方によって 9 位・2 位。回帰テスト 12/12。[記録](../dogfood/log/2026-12-02-erdos30-erdos-turan.md)の 4）
 2. 次の使用: formal-conjectures の 3 問目（規則は前回と同じ。Erdős 30 まで見た）。または、メモの使い回しを確かめるために Green 31 `upper_li69`（同じ窓の不等式で出る見込み）。どちらにするかは改修の後に決めて、記録に書く
 3. 3 問ごとの見直し（ADR 0018）: formal-conjectures の 3 問目の後
 4. 改修の候補（詰まった順。小さいものはその場で直す）:

@@ -48,6 +48,32 @@ def name_words(name: str) -> str:
     return " ".join(w.lower() for w in words)
 
 
+# English for the abbreviations of Mathlib's naming convention, added to the words of a name: a
+# terse docstring does not say what the name says (dogfooding 2026-12-02, Erdős 30:
+# `sq_sum_le_card_mul_sum_sq` was not found by "the square of a sum is at most the number of terms
+# times the sum of squares", whose words are in the name only as `sq`, `le`, `card`, `mul`).
+NAME_GLOSS = {
+    "le": "at most less or equal", "lt": "less than smaller", "ge": "at least greater or equal",
+    "gt": "greater than larger", "sq": "square", "sqrt": "square root", "pow": "power",
+    "zpow": "integer power", "mul": "product times multiplication", "add": "sum plus addition",
+    "sub": "difference minus subtraction", "div": "quotient division", "neg": "negation minus",
+    "inv": "inverse reciprocal", "card": "cardinality number of elements size count",
+    "ncard": "cardinality number of elements size count", "dvd": "divides divisor divisibility",
+    "abs": "absolute value", "nonneg": "nonnegative", "pos": "positive", "ne": "not equal distinct",
+    "eq": "equal", "iff": "if and only if equivalent", "mem": "membership element belongs",
+    "comm": "commutative", "assoc": "associative", "succ": "successor", "pred": "predecessor",
+    "gcd": "greatest common divisor", "lcm": "least common multiple", "deriv": "derivative",
+    "tsum": "infinite sum series", "smul": "scalar multiplication", "nsmul": "multiple",
+    "finset": "finite set", "nat": "natural number", "int": "integer", "rat": "rational",
+    "dist": "distance", "norm": "norm length", "inj": "injective", "surj": "surjective",
+}
+
+
+def name_gloss(words: str) -> str:
+    """English for the Mathlib abbreviations among the words of a name (`NAME_GLOSS`)."""
+    return " ".join(dict.fromkeys(NAME_GLOSS[w] for w in words.split() if w in NAME_GLOSS))
+
+
 def fts_query(text: str) -> str:
     words = [w for w in re.findall(r"[A-Za-z]+|\d+", text.lower()) if w not in STOP and len(w) > 1]
     return " OR ".join(f'"{w}"' for w in dict.fromkeys(words))
@@ -55,11 +81,12 @@ def fts_query(text: str) -> str:
 
 def phrase_query(text: str) -> str:
     """FTS5 phrases of the adjacent content words of the query (separated by spaces or hyphens
-    only, so that a pair does not cross a comma or a stop word)."""
+    or dashes only, so that a pair does not cross a comma or a stop word; "Cauchy–Schwarz" with
+    an en dash is the pair "cauchy schwarz" like "Cauchy-Schwarz")."""
     toks = list(re.finditer(r"[A-Za-z]+|\d+", text.lower()))
     pairs = []
     for a, b in zip(toks, toks[1:]):
-        if re.fullmatch(r"[\s\-]+", text[a.end():b.start()]) and \
+        if re.fullmatch(r"[\s\-\u2010-\u2015]+", text[a.end():b.start()]) and \
                 all(t.group() not in STOP and len(t.group()) > 1 for t in (a, b)):
             pairs.append(f'"{a.group()} {b.group()}"')
     return " OR ".join(dict.fromkeys(pairs))
@@ -146,6 +173,8 @@ class NLIndex:
                 desc = {"summary": desc}
             summary = desc.get("summary", "")
             uses = "\n".join(list(desc.get("uses") or []) + list(desc.get("names") or []))
+            words = d.get("words", name_words(d["name"]))
+            words = f"{words} {name_gloss(words)}".strip()
             if d.get("hidden_problem"):
                 # AI-written descriptions occasionally name the competition (ADR 0014)
                 summary, uses = COMPETITION.sub(" ", summary), COMPETITION.sub(" ", uses)
@@ -153,7 +182,7 @@ class NLIndex:
                        (d["name"], json.dumps({k: d.get(k) for k in (
                            "name", "id", "corpus", "module", "role", "status", "trust", "axioms",
                            "sources", "type", "doc", "module_doc")} | {"summary": summary}),
-                        d.get("words", name_words(d["name"])), summary, uses, d.get("doc") or "",
+                        words, summary, uses, d.get("doc") or "",
                         "\n".join(d.get("dep_docs") or []), d.get("module_doc") or "", d.get("type") or ""))
             db.execute("INSERT INTO sym VALUES (?,?)", (d["name"], terms(d.get("sym_name", d["name"]) + " " + (d.get("type") or ""))))
         db.commit()
