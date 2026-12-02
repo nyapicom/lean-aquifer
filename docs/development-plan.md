@@ -39,14 +39,14 @@
 2. ~~次の使用: formal-conjectures の 3 問目~~（2026-12-02 済み。Erdős 168 `variants.limit_exists`、verify L1。Green 31 `upper_li69` は開いた PR #6778 が含むので飛ばした。[記録](../dogfood/log/2026-12-02-erdos168-limit.md)）
 3. ~~改修: `check` の出力を短くする~~（2026-12-02 済み。L1 の宣言は件数 `decl_counts` だけ、全件は `details=True`。Erdős 168 のファイルで 8,024 → 104 文字。[記録](../dogfood/log/2026-12-02-erdos168-limit.md)の 5）
 4. ~~3 問ごとの見直し~~（2026-12-02 済み。[見直し 2](../dogfood/reviews/2026-12-02-2.md)。番号順で分野がばらけ、問題をまたいだメモの使用は 0 / 3。分野を Sidon 集合に固定し、上流の PR では飛ばさないことにした。[ADR 0018](decisions/0018-loop-review.md) の追記 3）
-5. 次: 溜まった改修候補の片付け（[ADR 0018](decisions/0018-loop-review.md) の追記 4。2 回以上出た候補をすべて直し、候補を 5 件以下にしてから次の使用へ）
-6. その後の使用: Sidon 集合の分野の 1 主張目（仮説: `Memo/Sidon.lean` が検索に出て使われるか）。served の formal-conjectures で `formal_proof` のない主張を番号順に
+5. ~~溜まった改修候補の片付け~~（2026-12-02 済み。2 回以上の 4 件: 名前の候補、外部の証明のリンク、import の外との衝突、古い版の通知。[記録](../dogfood/log/2026-12-02-backlog.md)）
+6. 次の使用: Sidon 集合の分野の 1 主張目（仮説: `Memo/Sidon.lean` が検索に出て使われるか）。served の formal-conjectures で `formal_proof` のない主張を番号順に
 7. 改修の候補（[回数] は記録に出た回数。2 回以上は次の問題の前に直す。小さいものはその場で直す）:
    - ~~[4] `check` で未知の識別子に、正しい名前の候補を出す~~（2026-12-02 済み。`did_you_mean` と `search(name=…)`。[記録](../dogfood/log/2026-12-02-backlog.md)の 1）
    - ~~[3] formal-conjectures の `formal_proof` 属性を `search` / `get` で返す~~（2026-12-02 済み。`external_proof`。[記録](../dogfood/log/2026-12-02-backlog.md)の 2）
    - [1] 同じファイルの強い主張からの含意（Erdős 30 の `lindstrom` → `erdos_turan`。L3 の含意の辺が要る）
    - ~~[2] 作業ファイルとコーパスの同名の宣言の衝突~~（2026-12-02 済み。`check` が衝突の相手が import の外にあることを `outside_imports` で示す。[記録](../dogfood/log/2026-12-02-backlog.md)の 3）
-   - [2] MCP サーバーのコードを変えたら、起動中のセッションでは再接続が要る（パスの受け付け、`check` の短い出力）
+   - ~~[2] MCP サーバーのコードを変えたら再接続が要る~~（2026-12-02 済み。Lean のバイナリは自動で起動し直し、Python の変更は `server_stale` で知らせる。[記録](../dogfood/log/2026-12-02-backlog.md)の 4）
    - [1] MCP が使えないセッションでも道具を呼べる CLI（IMO 2025 P2）
    - [1] `check` の `suggestions` に、定義を展開して単一化しただけの無関係な `apply` 候補（Erdős 30 の `Green59.isSmooth_zero`）
    - [—] メモの自動収録・重複の束ね・来歴、使われないメモの整理（ADR 0016・0018 の方針から。記録には未出）

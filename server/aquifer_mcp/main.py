@@ -112,7 +112,7 @@ async def resolve(statement: str, opens: list[str] | None = None) -> dict:
     "L1" (definitionally equal by unfolding reducible definitions), "L2" (equal after pushing
     negations, currying, unfolding local definitions; proved by the kernel). Each match says whether
     it is proved and its sources (e.g. "imo:1959:1")."""
-    return mark_external(await lean.request({"op": "resolve", "stmt": statement, "opens": opens or []}))
+    return finish(await lean.request({"op": "resolve", "stmt": statement, "opens": opens or []}))
 
 
 @mcp.tool()
@@ -143,7 +143,7 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
     A result with `external_proof` is not proved here, but a proof of it is linked elsewhere
     (formal-conjectures' `formal_proof`: kind and link; not checked by Aquifer).
     Mathlib itself is not indexed; use `exact?` / Loogle for Mathlib lemmas."""
-    return mark_external(await search_inner(goal, source, query, opens, limit, mode, proved_only, name))
+    return finish(await search_inner(goal, source, query, opens, limit, mode, proved_only, name))
 
 
 async def search_inner(goal, source, query, opens, limit, mode, proved_only, name) -> dict:
@@ -191,7 +191,7 @@ async def get(id_or_name: str, fields: list[str] | None = None) -> dict:
     r = await lean.request({"op": "get", **ref(id_or_name)})
     if r.get("ok") and fields and "proof_body" in fields:
         r["proof_body"] = proof_body(r["corpus"], r["module"], r["name"])
-    return mark_external(r)
+    return finish(r)
 
 
 @mcp.tool()
@@ -231,6 +231,28 @@ def mark_external(obj):
         for v in obj:
             mark_external(v)
     return obj
+
+
+CODE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def code_stamp() -> int:
+    return max(os.stat(os.path.join(CODE_DIR, f)).st_mtime_ns for f in os.listdir(CODE_DIR) if f.endswith(".py"))
+
+
+STARTED_STAMP = code_stamp()
+
+
+def finish(r):
+    """Mark linked external proofs, and say so when this MCP server's own code changed after it
+    started: tool lists and code are loaded at connection time, so the change is not in effect
+    until the client reconnects (dogfood friction seen twice). Rebuilding `aquifer-serve` needs no
+    reconnect: the Lean process restarts by itself."""
+    mark_external(r)
+    if isinstance(r, dict) and code_stamp() != STARTED_STAMP:
+        r["server_stale"] = "the Aquifer MCP server's code changed after it started; reconnect it " \
+            "(e.g. /mcp in Claude Code) to use the new version"
+    return r
 
 
 UNKNOWN_NAME = re.compile(r"Unknown (?:identifier|constant) `([^`]+)`|does not contain `([^`]+)`")
@@ -316,7 +338,7 @@ async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
             r["related_error"] = str(exc)
         if related:
             r["related_by_meaning"] = related
-    return mark_external(r)
+    return finish(r)
 
 
 @mcp.tool()
@@ -335,7 +357,7 @@ async def verify(file: str, declaration: str = "task") -> dict:
     # Do not keep a large resident corpus in memory while compiling a final artifact.
     async with lean.lock:
         await lean.stop()
-        return await verify_file(lean.project, lean.serve_bin, file, declaration)
+        return finish(await verify_file(lean.project, lean.serve_bin, file, declaration))
 
 
 @mcp.tool()
@@ -426,7 +448,9 @@ def main() -> None:
     lexical.denied = set(a.deny_source)
     for sid in a.deny_source:
         args += ["--deny-source", sid]
-    watch = [os.path.abspath(k) for _, k, _, _ in a.corpus] + [os.path.abspath(f) for f in a.local]
+    # a rebuilt `aquifer-serve` is picked up like a changed corpus file: the process restarts
+    watch = [os.path.abspath(k) for _, k, _, _ in a.corpus] + [os.path.abspath(f) for f in a.local] + \
+        [os.path.abspath(a.serve_bin)]
     lean = LeanServer(os.path.abspath(a.project), os.path.abspath(a.serve_bin), args, watch)
     attempts = Attempts(a.attempts)
     mcp.run()

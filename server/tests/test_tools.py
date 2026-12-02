@@ -65,6 +65,13 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r["results"][0]["external_proof"], [link])
         self.assertNotIn("external_proof", r["results"][1])
 
+    async def test_changed_server_code_asks_for_a_reconnect(self):
+        server = SimpleNamespace(request=AsyncMock(return_value={"ok": True}))
+        with patch.object(main, "lean", server, create=True):
+            self.assertNotIn("server_stale", await main.resolve("True"))
+            with patch.object(main, "STARTED_STAMP", -1):
+                self.assertIn("reconnect", (await main.resolve("True"))["server_stale"])
+
     async def test_verify_releases_resident_environment(self):
         server = SimpleNamespace(lock=asyncio.Lock(), stop=AsyncMock(),
                                  project="project", serve_bin="binary")
