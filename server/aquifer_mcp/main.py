@@ -16,6 +16,8 @@ import os
 import re
 
 from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.utilities import func_metadata
+from mcp.types import TextContent
 
 from .attempts import Attempts
 from .lexical import LexicalIndex
@@ -102,7 +104,7 @@ def ref(id_or_name: str) -> dict:
     return {"id": id_or_name} if id_or_name.startswith("v0:stmt:") else {"name": id_or_name}
 
 
-@mcp.tool()
+@mcp.tool(structured_output=False)
 async def resolve(statement: str, opens: list[str] | None = None) -> dict:
     """Look up a statement by meaning, not by name.
 
@@ -115,7 +117,7 @@ async def resolve(statement: str, opens: list[str] | None = None) -> dict:
     return finish(await lean.request({"op": "resolve", "stmt": statement, "opens": opens or []}))
 
 
-@mcp.tool()
+@mcp.tool(structured_output=False)
 async def search(goal: str | None = None, source: str | None = None, query: str | None = None,
                  opens: list[str] | None = None, limit: int = 10, mode: str = "auto",
                  proved_only: bool = False, name: str | None = None) -> dict:
@@ -183,7 +185,7 @@ async def search_inner(goal, source, query, opens, limit, mode, proved_only, nam
     return {"ok": False, "error": "give `goal`, `query`, `name` or `source`"}
 
 
-@mcp.tool()
+@mcp.tool(structured_output=False)
 async def get(id_or_name: str, fields: list[str] | None = None) -> dict:
     """A stored statement by ID ("v0:stmt:…") or Lean name: type, status, axioms, role, sources.
 
@@ -194,7 +196,7 @@ async def get(id_or_name: str, fields: list[str] | None = None) -> dict:
     return finish(r)
 
 
-@mcp.tool()
+@mcp.tool(structured_output=False)
 async def expand(id_or_name: str) -> dict:
     """The corpus-specific definitions a stored statement depends on, dependencies first, with
     their types and bodies. Mathlib and core constants are not expanded."""
@@ -243,12 +245,40 @@ def code_stamp() -> int:
 STARTED_STAMP = code_stamp()
 
 
+def compact_json(result):
+    """Tool results as compact JSON text. FastMCP indents by two spaces, which made `search` and
+    `check` the largest part of a long proving session's context (docs/retro/2026-12-02.md)."""
+    if isinstance(result, dict):
+        return [TextContent(type="text", text=json.dumps(result, ensure_ascii=False, separators=(",", ":"),
+                                                         default=str))]
+    return _fastmcp_convert(result)
+
+
+_fastmcp_convert = func_metadata._convert_to_content
+func_metadata._convert_to_content = compact_json
+
+# Nested fields left out when they say nothing: null, and these values. Other empty lists stay
+# (`axioms: []` and `new_goals: []` carry information).
+NOISE = {"about_is_ai_summary": False, "sources": []}
+
+
+def prune(x, top=True):
+    if isinstance(x, dict):
+        return {k: prune(v, False) for k, v in x.items()
+                if top or not (v is None or (k in NOISE and v == NOISE[k])
+                               or (k == "module" and x.get("import") == v))}
+    if isinstance(x, list):
+        return [prune(v, False) for v in x]
+    return x
+
+
 def finish(r):
     """Mark linked external proofs, and say so when this MCP server's own code changed after it
     started: tool lists and code are loaded at connection time, so the change is not in effect
     until the client reconnects (dogfood friction seen twice). Rebuilding `aquifer-serve` needs no
     reconnect: the Lean process restarts by itself."""
     mark_external(r)
+    r = prune(r)
     if isinstance(r, dict) and code_stamp() != STARTED_STAMP:
         r["server_stale"] = "the Aquifer MCP server's code changed after it started; reconnect it " \
             "(e.g. /mcp in Claude Code) to use the new version"
@@ -290,7 +320,7 @@ def compact_decls(r: dict) -> None:
     r["decl_counts"] = counts
 
 
-@mcp.tool()
+@mcp.tool(structured_output=False)
 async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
     """Elaborate a Lean file against the served Mathlib (in seconds). `file` is the file's text
     or the absolute path of a `.lean` file (line numbers refer to that file). Imports must be modules of
@@ -341,7 +371,7 @@ async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
     return finish(r)
 
 
-@mcp.tool()
+@mcp.tool(structured_output=False)
 async def verify(file: str, declaration: str = "task") -> dict:
     """Verify a final Lean file using only its declared imports, then audit the compiled theorem.
 
@@ -360,7 +390,7 @@ async def verify(file: str, declaration: str = "task") -> dict:
         return finish(await verify_file(lean.project, lean.serve_bin, file, declaration))
 
 
-@mcp.tool()
+@mcp.tool(structured_output=False)
 async def attempt_record(stmt_id: str, strategy: str, model: str,
                          stuck_goals: list[str] | None = None,
                          rejected_counterexamples: list[str] | None = None) -> dict:
@@ -371,7 +401,7 @@ async def attempt_record(stmt_id: str, strategy: str, model: str,
     return {"ok": True, "id": aid}
 
 
-@mcp.tool()
+@mcp.tool(structured_output=False)
 async def attempt_list(stmt_id: str, limit: int = 20) -> dict:
     """Past attempts at a statement (newest first). Attempts are not verified."""
     return {"ok": True, "attempts": attempts.list(stmt_id, limit)}

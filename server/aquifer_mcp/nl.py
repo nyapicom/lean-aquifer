@@ -92,7 +92,7 @@ def phrase_query(text: str) -> str:
     return " OR ".join(dict.fromkeys(pairs))
 
 
-def snippet(doc: dict, n: int = 300) -> str:
+def snippet(doc: dict, n: int = 200) -> str:
     for k in ("summary", "doc", "module_doc"):
         t = " ".join((doc.get(k) or "").split())
         if t:
