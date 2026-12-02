@@ -16,7 +16,7 @@
 |---|---|---|
 | 段階 1（解析） | 主張の完全一致の重複は小さい（コーパス内 0.3%）。同じ問題の別々の形式化は正規化ではほぼ一致せず、出典では束ねられる | [ADR 0007](decisions/0007-stage1-findings-and-direction.md)〜[0009](decisions/0009-l2-minimal.md)、`bench/stage1/` |
 | 段階 2（読み取り専用 MCP） | 基盤の補題は見つかれば効く（T4 で約 22% 短縮、評価 3 で採用した実行は 41〜147 秒）。ただし AI が自分から検索を呼ぶかが律速。独立に選んだ課題では効果が見えていない | [ADR 0010](decisions/0010-stage2-read-only-mcp.md)〜[0014](decisions/0014-natural-language-search.md)、`bench/stage2/`、`bench/workstate/`、`bench/history/` |
-| ドッグフーディング（13 問） | すべて verify L1。競技の幾何 3 問（USAMO 1988 P4・IMO 2025 P2・Bulgaria 1998 P2）と formal-conjectures の Erdős 10 問（16・30 `erdos_turan`・168・30 `lindstrom`・`balogh_furedi_roy`・`obryant`・`singer`・`isEquivalent_sqrt`・36 `upper.MRS_1956`・41 `pairwise`）。問題をまたいだメモの使用は 6 / 12（41 `pairwise` は Erdős 30 の窓の 2 乗和と Lindström の上界を言葉の検索で見つけて使った）（分野を Sidon 集合に固定した後の 4 問。`isEquivalent_sqrt` は上界と下界のメモを検索で見つけて組み合わせた。`obryant` は BFR のメモの定数を締めただけ。`singer` は下界で上界のメモと無関係）。検索で見つけて使ったのは Compfiles の補題 2 件と Mathlib の補題 3 件（`singer` の弱い素数定理は言葉の検索でモジュールを見つけた）。`carter_hunter_obryant` は論文が約 4 万件の LP に頼るので見送った。`balogh_furedi_roy` は研究論文の結果で、論文の場合分けの穴を数値で見つけて直した形で 1 セッションで証明した。直した不便は検索の言い方の弱さ、`check` の出力の長さ、名前の推測、外部の証明のリンク、import の外との衝突など | `dogfood/log/`、見直し `dogfood/reviews/` |
+| ドッグフーディング（13 問） | すべて verify L1。競技の幾何 3 問（USAMO 1988 P4・IMO 2025 P2・Bulgaria 1998 P2）と formal-conjectures の Erdős 10 問（16・30 `erdos_turan`・168・30 `lindstrom`・`balogh_furedi_roy`・`obryant`・`singer`・`isEquivalent_sqrt`・36 `upper.MRS_1956`・41 `pairwise`）。問題をまたいだメモの使用は 6 / 12（41 `pairwise` は Erdős 30 の Lindström の上界を言葉の検索で、窓の 2 乗和を `grep` で見つけて使った）（分野を Sidon 集合に固定した後の 4 問。`isEquivalent_sqrt` は上界と下界のメモを検索で見つけて組み合わせた。`obryant` は BFR のメモの定数を締めただけ。`singer` は下界で上界のメモと無関係）。検索で見つけて使ったのは Compfiles の補題 2 件と Mathlib の補題 3 件（`singer` の弱い素数定理は言葉の検索でモジュールを見つけた）。`carter_hunter_obryant` は論文が約 4 万件の LP に頼るので見送った。`balogh_furedi_roy` は研究論文の結果で、論文の場合分けの穴を数値で見つけて直した形で 1 セッションで証明した。直した不便は検索の言い方の弱さ、`check` の出力の長さ、名前の推測、外部の証明のリンク、import の外との衝突など | `dogfood/log/`、見直し `dogfood/reviews/` |
 
 ## 現在地
 
@@ -30,11 +30,13 @@
 
 進め方とルールは [dogfood/README.md](../dogfood/README.md)（改修 → 使用 → 改修、2 回以上出た候補は次の問題の前に直す）。3 問ごとに [ふりかえり](retro/README.md)（最新: [2026-12-02 の 2 回目](retro/2026-12-02-2.md)）。
 
-1. 次の使用: 規則で次の主張。番号順で Erdős 43 `parts.i`・`parts.ii` から（41 の次の解決済み）。直前の 41 `pairwise` は 1 セッション（[記録](../dogfood/log/2026-12-02-erdos41-pairwise.md)）。Erdős 36 の残り 3 主張（`upper.haugland_1996`・`haugland_2022`・`variants.exists`）は、連続の段関数の上界を離散に移す擬似乱数的な構成が要るので見送った（同じ記録の 0）。36 の下界 2 つ、32 の 2 主張、35 `plunnecke` も見送り済み
+1. 次の使用: 規則で次の主張。番号順で Erdős 43 `parts.i`・`parts.ii` から（41 の次の解決済み）。直前の 41 `pairwise` は 1 セッション（[記録](../dogfood/log/2026-12-02-erdos41-pairwise.md)）。Erdős 36 の残り 3 主張（`upper.haugland_1996`・`haugland_2022`・`variants.exists`）は一度見送ったが、理由が誤っていた（連続から離散へ移す論法は Swinnerton-Dyer の決定的な定理で、外部の Lean の証明もある。同じ記録の 0）。数セッションの候補に戻す。36 の下界 2 つ、32 の 2 主張、35 `plunnecke` も見送り済み
 2. 改修の候補（[回数] は記録に出た回数。済んだもの・1 回だけで再発しなかったものは消し、git の履歴と記録に任せる）:
    - [—] メモの自動収録・重複の束ね・来歴、使われないメモの整理（ADR 0016・0018 の方針から。記録には未出）
    - 言葉の検索の語彙のずれ（Mathlib の補題が出ない）は、改修ではなく [Q-NL-1](open-questions.md) に例を集める（2 件）
    - [—] `search(source=...)` の一覧が 1 回約 6 千字（公理の配列が 20 件分）。不変条件 4（全応答で公理を返す）と両立する縮め方を決めてから（[ふりかえり 3](retro/2026-12-02-3.md) の Try 2）
+   - [1] メモの検索結果に来歴（どの問題の証明から来たか、作った日・モデル）が無い。不変条件 6 に照らした欠け（[記録](../dogfood/log/2026-12-02-erdos41-pairwise.md) friction 3）
+   - [1] メモの補題を Aquifer でなく `grep` で探した（同 friction 4。もう一度出たら、分野ごとの一覧を返す道具を考える）
    - [1] `verify` が import を 2 回読む（compile と監査が別のプロセス）。重い import で数分かかる。上限は 600 秒にした（[記録](../dogfood/log/2026-12-02-erdos36-mrs.md) friction 4）
    - 2026-12-02 に直したもの: `related_by_meaning` を `sorry` のゴールだけに（失敗した tactic の行では毎回無関係だった。2 回出た候補）、`verify` の上限 600 秒（どちらも 2026-12-02 の再接続後に MCP 経由で確認: `sorry` の行だけに候補が出る、`Erdos36MRS.lean` の `verify` が L1 で通る）、アクセント付きの名前の検索、メモのコーパスの等式の補題、メモのファイル自体の `check`（MCP 経由で確認済み）、`search(name=)` が完全一致の名前を返さない（[記録](../dogfood/log/2026-12-02-erdos30-singer.md)の 5）
 3. 次のふりかえり: 3 問の後（36 `MRS_1956`・41 `pairwise` の後の、あと 1 問）（[最新](retro/2026-12-02-3.md)の Try 1・2 を判定する）
