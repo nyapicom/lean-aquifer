@@ -36,6 +36,7 @@
 | [0017](0017-document-layout.md) | 文書の構成: AGENTS.md を共通の入口・仕様にする | Accepted |
 | [0018](0018-loop-review.md) | 改善ループ自体の見直し（3 問ごとの見直し、選び方の明記、題材を formal-conjectures の同じ分野へ、検索の回帰テスト） | Accepted |
 | [0019](0019-adr-as-log.md) | ADR は経緯のログにし、現行のルールは各文書に短く置く（ADR に追記しない） | Accepted |
+| [0020](0020-split-spec-from-agents.md) | AGENTS.md を毎回必要なものだけにし、仕様の詳細を docs/spec.md に分ける（0017 の決定 1 を置き換え） | Accepted |
 
 ## 雛形
 

@@ -1,4 +1,4 @@
-"""Stage 2 measurement (AGENTS.md §10, ADR 0011): solve proof tasks with and without Aquifer.
+"""Stage 2 measurement (docs/spec.md §10, ADR 0011): solve proof tasks with and without Aquifer.
 
 Usage:
   python3 -I run.py <tasks.jsonl> <out-dir> --conditions base,aquifer --runs 1 [--only TASK,...]

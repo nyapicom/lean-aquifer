@@ -1,5 +1,5 @@
 /-
-L1 normalization (AGENTS.md §5, ADR 0002, ADR 0005). Every step is a definitional equality, and
+L1 normalization (docs/spec.md §5, ADR 0002, ADR 0005). Every step is a definitional equality, and
 the result is accepted only if the kernel confirms `T ≡ T'`; otherwise L1 is skipped (the caller
 falls back to L0) and the reason is reported. So a bug here can only lose identifications, never
 create a false one (invariant 2).

@@ -45,7 +45,7 @@
 ### 検証・信頼
 
 - **Q-TRUST-1** `native_decide` の証明（trust L2）は、独立したカーネル（lean4checker、Lean を別実装した検査器）ではコンパイル済みコードを評価できず、再検査できない。
-  AGENTS.md §6「全登録物を独立したカーネルで再検査する」との関係をどうするか。L2 だけ例外として明記するか。
+  docs/spec.md §6「全登録物を独立したカーネルで再検査する」との関係をどうするか。L2 だけ例外として明記するか。
 - **Q-TRUST-2** 許可する公理を正確に列挙する。`Lean.ofReduceBool` のほかに `Lean.ofReduceNat`、`Lean.trustCompiler` など、
   使うツールチェーンの版で `native_decide` が実際に導入する公理を確認する。
 - **Q-TRUST-3** 登録基準の時間制限 T を秒ではなく heartbeats で指定する（秒は計算機や負荷で結果が変わり、決定的でない）。
@@ -89,11 +89,11 @@
     内部名の除外（`isInternal`）も同じで、`--omit-proofs` 相当の機能はない。したがって現時点では、v4.35 以降のコーパスにもパッチ版の lean4export を使う
   - 本体側にも issue leanprover/lean4#16672（2026-11-22、未解決）がある。ただし 2 つの宣言の間の取り違えだけを扱い、
     1 つの式の中での取り違え（`noMDataExprs` 側）には触れていない。lean4export の PR #59 がマージされても本体側は直らない
-  - v4.36.0 には `lean4lean`、`nanoda_bin`、`leanchecker-paranoid` など独立した検査器も同梱されている。AGENTS.md §6 の「独立したカーネルでの再検査」に使える（段階 3 で検討）
+  - v4.36.0 には `lean4lean`、`nanoda_bin`、`leanchecker-paranoid` など独立した検査器も同梱されている。docs/spec.md §6 の「独立したカーネルでの再検査」に使える（段階 3 で検討）
 
 ### 参照情報の確認
 
-- **Q-REF-1** AGENTS.md §12 の出典を確かめる: arXiv 2606.14000（忠実性の監査、18〜42%）、arXiv 2602.17016（M2F）、
+- **Q-REF-1** docs/spec.md §12 の出典を確かめる: arXiv 2606.14000（忠実性の監査、18〜42%）、arXiv 2602.17016（M2F）、
   formal-conjectures の件数（2,615 件・うち未解決 1,029 件、2026-05 時点）。
 - **Q-REF-2** §9 では Loogle と `exact?` を「同じ DiscrTree 方式」としているが、Loogle の実装（名前による索引と、候補を絞った後の照合）を確認し、流用できる部分を特定する。
 

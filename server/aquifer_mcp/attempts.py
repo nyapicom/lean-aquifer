@@ -1,4 +1,4 @@
-"""Attempts (AGENTS.md §3): failed or partial proof attempts, kept apart from proofs.
+"""Attempts (docs/spec.md §3): failed or partial proof attempts, kept apart from proofs.
 
 Not content-addressed (`att:<uuid>`), not covered by trust levels. Stored in SQLite.
 """

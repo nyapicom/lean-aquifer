@@ -1,5 +1,5 @@
 /-
-L0 normalization (AGENTS.md §5, ADR 0004 §1). Everything here is invisible to the kernel:
+L0 normalization (docs/spec.md §5, ADR 0004 §1). Everything here is invisible to the kernel:
 mdata, binder names, binder info, the `nonDep` flag of `let`, universe parameter names, and
 the syntactic form of universe levels (normalized with `Level.normalize`, the same criterion as
 the kernel's level equivalence).

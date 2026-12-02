@@ -1,5 +1,5 @@
 /-
-L2 normalization, minimal version (AGENTS.md §5, ADR 0009). Runs after L1.
+L2 normalization, minimal version (docs/spec.md §5, ADR 0009). Runs after L1.
 
 1. Unfold corpus-local, non-recursive definitions that are not unknowns (e.g. answers given by a
    definition: `solution_set := {…}`, predicates such as `IsGood`). Definitional, checked by the
