@@ -21,11 +21,12 @@
 | ドッグフーディング | Bulgaria 1998 P2 を座標計算で証明（verify L1）。メモ（`exists_plane_coords`）を import して使い、メモの再利用が初めて起きた。ただしメモを知らずに書いた最初の問い合わせでは出ず、`Set.up_*` が並んだ | [記録](../dogfood/log/2026-12-02-bulgaria1998p2.md) |
 | ドッグフーディング | formal-conjectures に移った 1 問目。規則（AMS 11 の Erdős 問題を番号順）で 2〜12 を飛ばし、Erdős 16 `variant.erdos` を被覆合同式で証明（verify L1、1 セッション）。言葉の検索 1 位の Compfiles の補題（`Usa1982P4.some_useful_mod_lemma`）を使った。ただし外部の Lean の証明が `formal_proof` 属性で既にリンクされていた（規則が見ていなかった）。`check` の `related_by_meaning` に分野の違う幾何のメモが並んだ | [記録](../dogfood/log/2026-12-02-erdos16-variant.md) |
 | ドッグフーディング | formal-conjectures の 2 問目。規則で 16 の残り・17・18 を飛ばし、Erdős 30 `variants.erdos_turan`（Sidon 集合の大きさ ≤ √N + O(N^{1/4})）を窓の数え上げと Cauchy–Schwarz で証明（verify L1、1 セッション）。ただし上流では強い `lindstrom` が 11-30 に証明済み、`erdos_turan` 自体にも同じ議論の PR が開いていて、投稿しない（ADR 0018 の追記 2）。コーパスからの再利用 0、Erdős–Turán の不等式をメモ（`Memo/Sidon.lean`）にした。Mathlib の Cauchy–Schwarz が自分の言い方の言葉の検索で上位に出なかった | [記録](../dogfood/log/2026-12-02-erdos30-erdos-turan.md) |
+| ドッグフーディング | formal-conjectures の 3 問目。規則で 30 の次から番号順に見て、上流の開いた PR・強い主張のある 41・44・50 などを飛ばし、Erdős 168 `variants.limit_exists`（n, 2n, 3n を含まない最大の部分集合 F(N) について F(N)/N が収束）を証明（verify L1、1 セッション）。2^a 3^b m の分解でブロックごとの最大の和にし、Tannery の定理で極限。コーパスからの再利用 0、一般の補題 4 件をメモ（`Memo/Counting.lean`）にした。`check` の出力が長すぎて誤りが埋もれた | [記録](../dogfood/log/2026-12-02-erdos168-limit.md) |
 
 ## 現在地
 
 - 動いているもの: MCP の `search`（goal・出典・言葉。言葉の検索は `AQUIFER_NL_MATHLIB=on` で Mathlib の docstring も対象）、`check`（未解決ゴールへの候補、カーネル検査済みの証明項）、`verify`、`get`・`expand`・`resolve`、試行の記録。
-- 証明済み: `dogfood/Usa1988P4.lean`、`dogfood/Imo2025P2.lean`、`dogfood/Bulgaria1998P2.lean`、`dogfood/Erdos16Variant.lean`、`dogfood/Erdos30ErdosTuran.lean`。メモ: `dogfood/Memo/Triangle.lean`（1 件）、`dogfood/Memo/Plane.lean`（3 件）、`dogfood/Memo/Sidon.lean`（Erdős–Turán の不等式など 6 件）。
+- 証明済み: `dogfood/Usa1988P4.lean`、`dogfood/Imo2025P2.lean`、`dogfood/Bulgaria1998P2.lean`、`dogfood/Erdos16Variant.lean`、`dogfood/Erdos30ErdosTuran.lean`、`dogfood/Erdos168Limit.lean`。メモ: `dogfood/Memo/Triangle.lean`（1 件）、`dogfood/Memo/Plane.lean`（3 件）、`dogfood/Memo/Sidon.lean`（Erdős–Turán の不等式など 6 件）、`dogfood/Memo/Counting.lean`（ブロックごとの最大、互いに素な数の個数、Tannery による平均の極限など 4 件）。
 - メモの収録: `python3 dogfood/memo_sync.py` で、作業ファイルから `import AquiferMemo.<分野>` でき、`search` にコーパス `memo` として出る。起動中のサーバーは次の呼び出しで読み込み直す（[記録](../dogfood/log/2026-12-01-memo-sync.md)）。
 - 起動: `python3 dogfood/mcp_config.py` → `claude --mcp-config dogfood/mcp.local.json`。
 - 検索の回帰テスト: `server/.venv/bin/python dogfood/search_regress.py`（記録から集めた 12 件、12/12）。
@@ -35,8 +36,8 @@
 進め方は 改修 → 使用 → 改修（[dogfood/README.md](../dogfood/README.md)）。その上に、3 問ごとのループ自体の見直しを置いた（[ADR 0018](decisions/0018-loop-review.md)、1 回目は [dogfood/reviews/2026-12-02.md](../dogfood/reviews/2026-12-02.md)）。
 
 1. ~~改修: 言葉の検索で Mathlib の Cauchy–Schwarz が出ない~~（2026-12-02 済み。句の区切りに en ダッシュ、名前の略語に英語を足した。目的の補題は言い方によって 9 位・2 位。回帰テスト 12/12。[記録](../dogfood/log/2026-12-02-erdos30-erdos-turan.md)の 4）
-2. 次の使用: formal-conjectures の 3 問目（規則に ADR 0018 の追記 2 を加えた。上流の最新版・開いた PR・強い主張も見る。Erdős 30 まで見た）。または、メモの使い回しを確かめるために Green 31 `upper_li69`（同じ窓の不等式で出る見込み）。どちらにするかは改修の後に決めて、記録に書く
-3. 3 問ごとの見直し（ADR 0018）: formal-conjectures の 3 問目の後
+2. ~~次の使用: formal-conjectures の 3 問目~~（2026-12-02 済み。Erdős 168 `variants.limit_exists`、verify L1。Green 31 `upper_li69` は開いた PR #6778 が含むので飛ばした。[記録](../dogfood/log/2026-12-02-erdos168-limit.md)）
+3. 次の改修: `check` の出力を短くする（`sorry` のない宣言は件数だけ、詳細は求めたときだけ。記録の friction 1）。その後、3 問ごとの見直し（ADR 0018。formal-conjectures の 3 問が済んだ）
 4. 改修の候補（詰まった順。小さいものはその場で直す）:
    1. ~~`check` / `verify` がパスを受け付ける~~（2026-12-02 済み）
    2. ~~言葉の検索で別名が上位に来る~~（2026-12-02 済み。別名を索引から外し、メモを優先。回帰テスト 7/7）
