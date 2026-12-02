@@ -15,3 +15,8 @@
 ## 1 Work: Bernoulli の層（セッション 1）
 - `bw`・`bE`（{0,1}^ι 上の積の重みと期待値）、`bE_prod`（1 座標の関数の積の期待値は期待値の積）、`exists_le_bE`、`DependsOn` と `bE_mul_of_dependsOn`（互いに素な座標の集合の関数は独立。`Equiv.piEquivPiSubtypeProd` で座標を分けた）、`four_pattern`、`bE_sum_pow_four_le`（独立で中心化された |Z| ≤ 1 の和の 4 次モーメント ≤ 3k²）
 - `check` 6 回で通過（L1 23 件）。詰まったのは、`Fintype.prod_sum` の書き換えの形（関数を明示）、部分型の上の `univ` と `attach` の食い違い（`ext; simp`）、4 つ組の場合分け（`four_pattern` に切り出し、`subst_vars <;> aesop`）
+
+## 2 Work: 丸めの層（セッション 1）
+- `lagPairs`・`fracOverlap`・`lagErr`・`cardErr`、`bE_lagErr_pow_four_le`（シフト d ≠ 0 の誤差の 4 次モーメント ≤ 24m²。⌊j/|d|⌋ の偶奇で 2 組に分け、組の中の対は座標を共有しない）、`bE_cardErr_pow_four_le`（≤ 3m²）、`exists_round`（全シフトと要素数の誤差の 4 乗 ≤ 51m³ の 0/1 の選び方が存在）
+- `check` 3 回で通過（L1 44 件）。詰まったのは、`rcases … with rfl` で変数が消えた後に元の名前を使ったこと、`Finset.prod_eq_single` を使う形、`card_filter_add_card_filter_not` の引数
+- 残り（次のセッション）: 3 要素数の調整と `Overlap` への接続、4 段関数の補間、5 limsup、6 証明書のカーネル計算

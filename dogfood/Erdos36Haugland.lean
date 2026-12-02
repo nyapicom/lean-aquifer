@@ -259,4 +259,222 @@ lemma bE_sum_pow_four_le {p : ι → ℝ} (hp : ∀ i, 0 ≤ p i ∧ p i ≤ 1) 
 
 end Bernoulli
 
+/-! ### 2. Rounding a fractional splitting -/
+
+section Rounding
+
+variable {m : ℕ}
+
+/-- The `0/1` value of a coordinate. -/
+def bv (z : Fin m → Bool) (j : Fin m) : ℝ := if z j then 1 else 0
+
+/-- The pairs `(j, j')` of positions with `j - j' = d`. -/
+def lagPairs (m : ℕ) (d : ℤ) : Finset (Fin m × Fin m) :=
+  univ.filter fun q => (q.1 : ℤ) - q.2 = d
+
+/-- The lag-`d` overlap of a fractional splitting `x` (weight of `A` at each position):
+`Σ_{j - j' = d} x_j (1 - x_{j'})`. -/
+def fracOverlap (x : Fin m → ℝ) (d : ℤ) : ℝ := ∑ q ∈ lagPairs m d, x q.1 * (1 - x q.2)
+
+/-- The rounding error of `z` at lag `d`. -/
+noncomputable def lagErr (p : Fin m → ℝ) (d : ℤ) (z : Fin m → Bool) : ℝ :=
+  fracOverlap (bv z) d - fracOverlap p d
+
+/-- The error in the number of chosen positions. -/
+noncomputable def cardErr (p : Fin m → ℝ) (z : Fin m → Bool) : ℝ := ∑ j, (bv z j - p j)
+
+lemma bv_mem (z : Fin m → Bool) (j : Fin m) : 0 ≤ bv z j ∧ bv z j ≤ 1 := by
+  unfold bv; split_ifs <;> norm_num
+
+lemma bE_bv (p : Fin m → ℝ) (j : Fin m) : bE p (fun z => bv z j) = p j := by
+  have e : (fun z : Fin m → Bool => bv z j) =
+      fun z => ∏ i, (fun i b => if i = j then (if b then (1 : ℝ) else 0) else 1) i (z i) := by
+    funext z; simp [bv]
+  rw [e, bE_prod p (fun i b => if i = j then (if b then (1 : ℝ) else 0) else 1),
+    Finset.prod_eq_single j (fun b _ hb => by simp [hb]) (by simp)]
+  simp
+
+lemma dependsOn_bv (j : Fin m) {C : Finset (Fin m)} (hj : j ∈ C) :
+    DependsOn (fun z => bv z j) C := fun z z' h => by simp [bv, h j hj]
+
+lemma bE_bv_mul (p : Fin m → ℝ) {j j' : Fin m} (hjj : j ≠ j') :
+    bE p (fun z => bv z j * (1 - bv z j')) = p j * (1 - p j') := by
+  have h2 : DependsOn (fun z => 1 - bv z j') ({j}ᶜ) := fun z z' h => by
+    simp [bv, h j' (by simpa using Ne.symm hjj)]
+  rw [bE_mul_of_dependsOn (dependsOn_bv j (mem_singleton_self j)) h2, bE_bv]
+  have : bE p (fun z => 1 - bv z j') = 1 - p j' := by
+    have := bE_add p (fun _ => 1) (fun z => (-1) * bv z j')
+    simp only [bE_const_mul, bE_one, bE_bv] at this
+    simpa [sub_eq_add_neg] using this
+  rw [this]
+
+lemma add_pow_four_le (a b : ℝ) : (a + b) ^ 4 ≤ 8 * (a ^ 4 + b ^ 4) := by
+  have := mul_nonneg (sq_nonneg (a - b))
+    (by positivity : (0 : ℝ) ≤ 2 * (a + b) ^ 2 + 5 * (a ^ 2 + b ^ 2))
+  nlinarith
+
+lemma div_mod_two_ne (a q : ℕ) (hq : 0 < q) : (a + q) / q % 2 ≠ a / q % 2 := by
+  rw [Nat.add_div_right a hq]; omega
+
+lemma card_lagPairs_le (d : ℤ) : (lagPairs m d).card ≤ m := by
+  calc (lagPairs m d).card ≤ (univ : Finset (Fin m)).card :=
+        card_le_card_of_injOn Prod.fst (fun _ _ => mem_coe.2 (mem_univ _)) fun q hq q' hq' h => by
+          simp only [lagPairs, coe_filter, Set.mem_setOf_eq, mem_univ, true_and] at hq hq'
+          refine Prod.ext h (Fin.ext ?_)
+          have : (q.1 : ℤ) = q'.1 := by rw [h]
+          omega
+    _ = m := by simp
+
+/-- The fourth moment of the rounding error at a nonzero lag is at most `24 m²`. -/
+lemma bE_lagErr_pow_four_le {p : Fin m → ℝ} (hp : ∀ i, 0 ≤ p i ∧ p i ≤ 1) {d : ℤ} (hd : d ≠ 0) :
+    bE p (fun z => lagErr p d z ^ 4) ≤ 24 * (m : ℝ) ^ 2 := by
+  set Z : Fin m × Fin m → (Fin m → Bool) → ℝ := fun q z => bv z q.1 * (1 - bv z q.2) - p q.1 * (1 - p q.2)
+  set P : Fin m × Fin m → Prop := fun q => (q.1 : ℕ) / d.natAbs % 2 = 0
+  set S0 := (lagPairs m d).filter P
+  set S1 := (lagPairs m d).filter fun q => ¬ P q
+  have hsplit : ∀ z, lagErr p d z = ∑ q ∈ S0, Z q z + ∑ q ∈ S1, Z q z := by
+    intro z
+    rw [sum_filter_add_sum_filter_not, lagErr, fracOverlap, fracOverlap, ← sum_sub_distrib]
+  have hne : ∀ q ∈ lagPairs m d, q.1 ≠ q.2 := fun q hq h => by
+    simp only [lagPairs, mem_filter, mem_univ, true_and] at hq
+    rw [h, sub_self] at hq; exact hd hq.symm
+  have hq0 : 0 < d.natAbs := Int.natAbs_pos.2 hd
+  -- within a parity class the coordinate pairs are disjoint
+  have hclass : ∀ T ⊆ lagPairs m d, (∀ q ∈ T, ∀ q' ∈ T, ((q.1 : ℕ) / d.natAbs % 2 = 0 ↔
+        (q'.1 : ℕ) / d.natAbs % 2 = 0)) →
+      ∀ q ∈ T, ∀ q' ∈ T, q ≠ q' → Disjoint ({q.1, q.2} : Finset (Fin m)) {q'.1, q'.2} := by
+    intro T hT hpar q hq q' hq' hqq
+    have e := (mem_filter.1 (hT hq)).2
+    have e' := (mem_filter.1 (hT hq')).2
+    have hp' := hpar q hq q' hq'
+    have par : ∀ u v : Fin m, (v : ℤ) = u + d.natAbs →
+        ¬ ((u : ℕ) / d.natAbs % 2 = 0 ↔ (v : ℕ) / d.natAbs % 2 = 0) := by
+      intro u v huv
+      have hv : (v : ℕ) = u + d.natAbs := by omega
+      have := div_mod_two_ne (u : ℕ) d.natAbs hq0
+      rw [← hv] at this
+      omega
+    have cast : ∀ u v : Fin m, u = v → ((u : ℕ) : ℤ) = (v : ℕ) := fun u v h => by rw [h]
+    have hfst : q.1 ≠ q'.1 := fun h => hqq (Prod.ext h (Fin.ext (by
+      have := cast _ _ h
+      omega)))
+    have hsnd : q.2 ≠ q'.2 := fun h => hqq (Prod.ext (Fin.ext (by
+      have := cast _ _ h
+      omega)) h)
+    rw [Finset.disjoint_left]
+    intro x hx hx'
+    simp only [mem_insert, mem_singleton] at hx hx'
+    rcases hx with rfl | rfl <;> rcases hx' with h | h
+    · exact hfst h
+    · have h' := cast _ _ h
+      rcases le_or_gt 0 d with hd0 | hd0
+      · exact par q.1 q'.1 (by omega) hp'
+      · exact par q'.1 q.1 (by omega) hp'.symm
+    · have h' := cast _ _ h
+      rcases le_or_gt 0 d with hd0 | hd0
+      · exact par q'.1 q.1 (by omega) hp'.symm
+      · exact par q.1 q'.1 (by omega) hp'
+    · exact hsnd h
+  have hdep : ∀ q : Fin m × Fin m, DependsOn (Z q) {q.1, q.2} := fun q z z' h => by
+    simp [Z, bv, h q.1 (by simp), h q.2 (by simp)]
+  have hmean : ∀ q ∈ lagPairs m d, bE p (Z q) = 0 := by
+    intro q hq
+    have := bE_add p (fun z => bv z q.1 * (1 - bv z q.2)) (fun _ => (-(p q.1 * (1 - p q.2))) * 1)
+    simp only [bE_const_mul, bE_one, bE_bv_mul p (hne q hq)] at this
+    simpa [Z, sub_eq_add_neg] using this
+  have hbound : ∀ q : Fin m × Fin m, ∀ z, |Z q z| ≤ 1 := by
+    intro q z
+    have := bv_mem z q.1; have := bv_mem z q.2; have := hp q.1; have := hp q.2
+    rw [abs_le]; constructor <;> nlinarith
+  have hS : ∀ (T : Finset (Fin m × Fin m)), T ⊆ lagPairs m d →
+      (∀ q ∈ T, ∀ q' ∈ T, ((q.1 : ℕ) / d.natAbs % 2 = 0 ↔ (q'.1 : ℕ) / d.natAbs % 2 = 0)) →
+      bE p (fun z => (∑ q ∈ T, Z q z) ^ 4) ≤ 3 * (T.card : ℝ) ^ 2 := fun T hT hpar =>
+    bE_sum_pow_four_le hp T Z (fun q => {q.1, q.2}) (fun q _ => hdep q)
+      (hclass T hT hpar) (fun q hq => hmean q (hT hq)) (fun q _ => hbound q)
+  have h0 := hS S0 (filter_subset _ _) fun q hq q' hq' => by
+    simp only [S0, P, mem_filter] at hq hq'; simp [hq.2, hq'.2]
+  have h1 := hS S1 (filter_subset _ _) fun q hq q' hq' => by
+    simp only [S1, P, mem_filter] at hq hq'; simp [hq.2, hq'.2]
+  have hcard : (S0.card : ℝ) + S1.card ≤ m := by
+    have : S0.card + S1.card = (lagPairs m d).card := card_filter_add_card_filter_not (s := lagPairs m d) P
+    have := card_lagPairs_le (m := m) d
+    exact_mod_cast (by omega : S0.card + S1.card ≤ m)
+  calc bE p (fun z => lagErr p d z ^ 4)
+      ≤ bE p (fun z => 8 * ((∑ q ∈ S0, Z q z) ^ 4 + (∑ q ∈ S1, Z q z) ^ 4)) :=
+        bE_mono hp fun z => by rw [hsplit]; exact add_pow_four_le _ _
+    _ = 8 * (bE p (fun z => (∑ q ∈ S0, Z q z) ^ 4) + bE p (fun z => (∑ q ∈ S1, Z q z) ^ 4)) := by
+        rw [bE_const_mul, bE_add]
+    _ ≤ 8 * (3 * (S0.card : ℝ) ^ 2 + 3 * (S1.card : ℝ) ^ 2) := by gcongr
+    _ ≤ 24 * (m : ℝ) ^ 2 := by
+        have : (0 : ℝ) ≤ S0.card := by positivity
+        have : (0 : ℝ) ≤ S1.card := by positivity
+        nlinarith
+
+/-- The fourth moment of the error in the number of chosen positions is at most `3 m²`. -/
+lemma bE_cardErr_pow_four_le {p : Fin m → ℝ} (hp : ∀ i, 0 ≤ p i ∧ p i ≤ 1) :
+    bE p (fun z => cardErr p z ^ 4) ≤ 3 * (m : ℝ) ^ 2 := by
+  have := bE_sum_pow_four_le hp (univ : Finset (Fin m)) (fun j z => bv z j - p j)
+    (fun j => {j}) (fun j _ z z' h => by simp [bv, h j (mem_singleton_self j)])
+    (fun j _ k _ hjk => disjoint_singleton.2 hjk)
+    (fun j _ => by
+      have := bE_add p (fun z => bv z j) (fun _ => (-p j) * 1)
+      simp only [bE_const_mul, bE_one, bE_bv] at this
+      simpa [sub_eq_add_neg] using this)
+    (fun j _ z => by
+      have := bv_mem z j; have := hp j
+      rw [abs_le]; constructor <;> linarith)
+  simpa [cardErr] using this
+
+lemma lagPairs_eq_empty {d : ℤ} (hd : (m : ℤ) ≤ |d|) : lagPairs m d = ∅ := by
+  ext q
+  simp only [lagPairs, mem_filter, mem_univ, true_and, Finset.notMem_empty, iff_false]
+  intro h
+  have := q.1.2; have := q.2.2
+  rcases abs_cases d with ⟨hd', _⟩ | ⟨hd', _⟩ <;> omega
+
+/-- **Rounding a fractional splitting.** For weights `p : Fin m → [0, 1]` there is a `0/1` choice
+whose overlap at every nonzero lag, and whose size, are within `(51 m³)^{1/4}` of the fractional
+ones (in the form `err⁴ ≤ 51 m³`). -/
+theorem exists_round {p : Fin m → ℝ} (hp : ∀ i, 0 ≤ p i ∧ p i ≤ 1) :
+    ∃ z : Fin m → Bool, (∀ d : ℤ, d ≠ 0 → lagErr p d z ^ 4 ≤ 51 * (m : ℝ) ^ 3) ∧
+      cardErr p z ^ 4 ≤ 51 * (m : ℝ) ^ 3 := by
+  set L : Finset ℤ := (Icc (-(m : ℤ)) m).erase 0
+  set Φ : (Fin m → Bool) → ℝ := fun z => ∑ d ∈ L, lagErr p d z ^ 4 + cardErr p z ^ 4
+  have hL : (L.card : ℝ) = 2 * m := by
+    have : L.card = 2 * m := by
+      rw [card_erase_of_mem (by simp), Int.card_Icc]; omega
+    exact_mod_cast this
+  have hEΦ : bE p Φ ≤ 51 * (m : ℝ) ^ 3 := by
+    rw [bE_add, bE_sum]
+    have h1 : ∑ d ∈ L, bE p (fun z => lagErr p d z ^ 4) ≤ ∑ d ∈ L, 24 * (m : ℝ) ^ 2 :=
+      sum_le_sum fun d hd => bE_lagErr_pow_four_le hp (ne_of_mem_erase hd)
+    have h2 := bE_cardErr_pow_four_le (m := m) hp
+    rw [sum_const, nsmul_eq_mul, hL] at h1
+    have hm : (m : ℝ) ^ 2 ≤ (m : ℝ) ^ 3 := by
+      rcases Nat.eq_zero_or_pos m with h | h
+      · simp [h]
+      · have : (1 : ℝ) ≤ m := by exact_mod_cast h
+        nlinarith [sq_nonneg (m : ℝ)]
+    nlinarith
+  obtain ⟨z, hz⟩ := exists_le_bE hp Φ
+  have hle : Φ z ≤ 51 * (m : ℝ) ^ 3 := hz.trans hEΦ
+  have hsum_nn : 0 ≤ ∑ d ∈ L, lagErr p d z ^ 4 := sum_nonneg fun d _ => by positivity
+  refine ⟨z, fun d hd => ?_, by have : 0 ≤ cardErr p z ^ 4 := by positivity
+                                linarith⟩
+  by_cases hdL : d ∈ L
+  · have := single_le_sum (f := fun d => lagErr p d z ^ 4) (fun d _ => by positivity) hdL
+    have : 0 ≤ cardErr p z ^ 4 := by positivity
+    simp only [Φ] at hle
+    linarith
+  · have hbig : (m : ℤ) ≤ |d| := by
+      simp only [L, mem_erase, mem_Icc, not_and, not_le] at hdL
+      by_contra h
+      push_neg at h
+      have := abs_lt.1 h
+      exact absurd (hdL hd (by omega)) (by omega)
+    have : lagErr p d z = 0 := by simp [lagErr, fracOverlap, lagPairs_eq_empty hbig]
+    rw [this]; norm_num
+
+end Rounding
+
 end Erdos36HauglandDogfood
