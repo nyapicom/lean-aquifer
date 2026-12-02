@@ -38,8 +38,9 @@
 1. ~~改修: 言葉の検索で Mathlib の Cauchy–Schwarz が出ない~~（2026-12-02 済み。句の区切りに en ダッシュ、名前の略語に英語を足した。目的の補題は言い方によって 9 位・2 位。回帰テスト 12/12。[記録](../dogfood/log/2026-12-02-erdos30-erdos-turan.md)の 4）
 2. ~~次の使用: formal-conjectures の 3 問目~~（2026-12-02 済み。Erdős 168 `variants.limit_exists`、verify L1。Green 31 `upper_li69` は開いた PR #6778 が含むので飛ばした。[記録](../dogfood/log/2026-12-02-erdos168-limit.md)）
 3. ~~改修: `check` の出力を短くする~~（2026-12-02 済み。L1 の宣言は件数 `decl_counts` だけ、全件は `details=True`。Erdős 168 のファイルで 8,024 → 104 文字。[記録](../dogfood/log/2026-12-02-erdos168-limit.md)の 5）
-4. 次: 3 問ごとの見直し（ADR 0018。formal-conjectures の 3 問が済んだ）。その後、次の使用
-5. 改修の候補（詰まった順。小さいものはその場で直す）:
+4. ~~3 問ごとの見直し~~（2026-12-02 済み。[見直し 2](../dogfood/reviews/2026-12-02-2.md)。番号順で分野がばらけ、問題をまたいだメモの使用は 0 / 3。分野を Sidon 集合に固定し、上流の PR では飛ばさないことにした。[ADR 0018](decisions/0018-loop-review.md) の追記 3）
+5. 次の使用: Sidon 集合の分野の 1 主張目（仮説: `Memo/Sidon.lean` が検索に出て使われるか）。served の formal-conjectures で `formal_proof` のない主張を番号順に
+6. 改修の候補（詰まった順。小さいものはその場で直す）:
    1. ~~`check` / `verify` がパスを受け付ける~~（2026-12-02 済み）
    2. ~~言葉の検索で別名が上位に来る~~（2026-12-02 済み。別名を索引から外し、メモを優先。回帰テスト 7/7）
    3. MCP が使えないセッションでも道具を呼べる CLI
