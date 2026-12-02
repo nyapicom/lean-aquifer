@@ -378,7 +378,7 @@ async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
     with its own imports instead (`environment: "own_imports"`, no suggestions).
     Failed checks can include stored results for open goals. `proof_checked` means the proof
     term was kernel checked in that local context; use its `hint` at the indicated line.
-    `related_by_meaning` lists proved results related in meaning to an open goal and to your own
+    `related_by_meaning` lists proved results related in meaning to a `sorry` goal and to your own
     definitions (natural-language search); they are not applied: read the type before using one.
     Set `suggest=False` to skip retrieval. This is a resident-environment check: final files
     should also be compiled with their declared imports."""
@@ -414,8 +414,12 @@ async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
         # goal, found from the goal and the file's own definitions. Not applied to the goal.
         shown = {c["name"] for s in r.get("suggestions", []) for c in s.get("candidates", [])}
         related = []
+        # Only at a `sorry`: there the goal is a fact still to be found. At a failed tactic
+        # (an unknown identifier, `ring`, `omega`, a rewrite) the goal text matched unrelated
+        # results in every logged case, and the useful hits were all at a `sorry`
+        # (dogfood/log/2026-12-02-erdos30-singer.md friction 2, 2026-12-02-erdos36-mrs.md friction 1).
         try:
-            for g in goals[:3]:
+            for g in [g for g in goals if g.get("at") == "sorry"][:3]:
                 found = [x for x in await nl_index.search(lean, goal_query(g), 3, proved_only=True)
                          if x["name"] not in shown]
                 shown |= {x["name"] for x in found}

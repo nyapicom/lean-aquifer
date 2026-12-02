@@ -183,6 +183,20 @@ class CheckByMeaningTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r["related_by_meaning"][0]["line"], 9)
         self.assertEqual(r["related_by_meaning"][0]["results"][0]["name"], "Imo2017P6.HForm.eval_mul")
 
+    async def test_failed_tactic_gets_no_related_results(self):
+        check_result = {"ok": True, "passed": False, "messages": [], "decls": [], "open_goals": [
+            {"line": 9, "at": "error", "goal": "(MM n * MM m) ≤ MM (n + m)",
+             "local_constants": [{"name": "MM", "doc": "Homogeneous polynomials of degree n in two variables"}]}]}
+
+        async def request(req):
+            return dict(check_result) if req["op"] == "check" else page(DOCS)
+
+        lean = SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(side_effect=request))
+        with patch.object(main, "lean", lean, create=True), patch.object(main, "nl_index", NLIndex()), \
+                patch.dict(os.environ, {"AQUIFER_NL_SEARCH": "on", "AQUIFER_CHECK_SUGGESTIONS": "on"}):
+            r = await main.check("file")
+        self.assertNotIn("related_by_meaning", r)
+
     async def test_summaries_are_searchable(self):
         lean = SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(return_value=page(DOCS)))
         idx = NLIndex(summaries={"Usa1986P3.ge_337": "A lower bound for n when (n+1)(2n+1)/6 is a perfect square."})
