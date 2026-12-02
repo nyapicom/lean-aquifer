@@ -2,7 +2,8 @@
 Memo entries on Sidon sets (Aquifer dogfooding, 2026-12).
 From the proofs of Erdős 30 `variants.erdos_turan` (dogfood/Erdos30ErdosTuran.lean),
 `variants.lindstrom` (dogfood/Erdos30Lindstrom.lean) and `variants.balogh_furedi_roy`
-(dogfood/Erdos30BFR.lean), and the lower bound of `variants.singer` (dogfood/Erdos30Singer.lean).
+(dogfood/Erdos30BFR.lean), the lower bound of `variants.singer` (dogfood/Erdos30Singer.lean), and
+Erdős 41 `variants.pairwise` (dogfood/Erdos41Pairwise.lean).
 Apache-2.0.
 `IsSidon` is formal-conjectures' definition (FormalConjecturesForMathlib).
 -/
@@ -1204,5 +1205,215 @@ lemma maxSidonSubsetCard_Icc_isEquivalent_sqrt :
     nlinarith [mul_le_mul_of_nonneg_right h2 (by linarith : (0 : ℝ) ≤ y)]
 
 end BoseChowla
+
+section SparseInfinitely
+
+/-! From Erdős 41 `variants.pairwise` (dogfood/Erdos41Pairwise.lean). -/
+
+open Finset Filter Classical
+
+/-- A subset of a Sidon set is Sidon (finset of naturals inside a set). -/
+lemma isSidon_filter_mem (A : Set ℕ) (hS : IsSidon A) (s : Finset ℕ) :
+    IsSidon ((s.filter (· ∈ A) : Finset ℕ) : Set ℕ) := by
+  have mem : ∀ x ∈ ((s.filter (· ∈ A) : Finset ℕ) : Set ℕ), x ∈ A := by
+    intro x hx; simp only [coe_filter, Set.mem_setOf_eq] at hx; exact hx.2
+  intro i₁ h₁ j₁ h₂ i₂ h₃ j₂ h₄ he
+  exact hS i₁ (mem _ h₁) j₁ (mem _ h₂) i₂ (mem _ h₃) j₂ (mem _ h₄) he
+
+/-- **Elements far from the right end fill whole windows.** Every `a ∈ B` with `x < a` and
+`a + m ≤ y` lies in the `m` windows `t ∈ (a, a + m] ⊆ (x, y]`, so
+`m · #{a ∈ B : x < a, a + m ≤ y} ≤ Σ_{t ∈ (x, y]} |W t|`. -/
+lemma mul_card_filter_le_sum_card_sidonWindow (B : Finset ℕ) (m x y : ℕ) :
+    m * (B.filter fun a => x < a ∧ a + m ≤ y).card ≤
+      ∑ t ∈ Ioc x y, (sidonWindow B m t).card := by
+  simp only [sidonWindow, card_filter]
+  rw [sum_comm, mul_sum]
+  refine sum_le_sum fun a _ => ?_
+  split_ifs with h
+  · rw [mul_one, ← card_filter]
+    calc m = (Ioc a (a + m)).card := by simp
+      _ ≤ _ := card_le_card fun t ht => by
+        simp only [mem_Ioc, mem_filter] at ht ⊢; omega
+  · simp
+
+/-- `|A ∩ [1, N]| ≤ 3 √N` for a Sidon set (Lindström's bound, memo). -/
+lemma card_filter_Icc_le_three_sqrt (A : Set ℕ) (hS : IsSidon A) (N : ℕ) :
+    (((Finset.Icc 1 N).filter (· ∈ A)).card : ℝ) ≤ 3 * Real.sqrt N := by
+  rcases Nat.eq_zero_or_pos N with rfl | hN
+  · simp
+  have h := sidon_card_le_sqrt_add_rpow_add_one _ N (isSidon_filter_mem A hS _) (filter_subset _ _)
+  have hN1 : (1 : ℝ) ≤ N := by exact_mod_cast hN
+  have h4 : (N : ℝ) ^ (4 : ℝ)⁻¹ ≤ Real.sqrt N := by
+    rw [Real.sqrt_eq_rpow]
+    exact Real.rpow_le_rpow_of_exponent_le hN1 (by norm_num)
+  have h1 : (1 : ℝ) ≤ Real.sqrt N := by rw [Real.one_le_sqrt]; exact hN1
+  linarith
+
+/-- The sums over the consecutive blocks `(m K^j, m K^{j+1}]`, `j < J`, add up to the sum over
+`(m, m K^J]`. -/
+lemma sum_Ioc_geom_blocks (f : ℕ → ℕ) (m K : ℕ) (hK : 1 ≤ K) (J : ℕ) :
+    ∑ j ∈ range J, ∑ t ∈ Ioc (m * K ^ j) (m * K ^ (j + 1)), f t =
+      ∑ t ∈ Ioc m (m * K ^ J), f t := by
+  induction J with
+  | zero => simp
+  | succ J ih =>
+    rw [sum_range_succ, ih, sum_Ioc_consecutive]
+    · exact Nat.le_mul_of_pos_right m (Nat.one_le_pow _ _ hK)
+    · exact Nat.mul_le_mul_left m (Nat.pow_le_pow_right hK (Nat.le_succ J))
+
+/-- **A dense infinite Sidon set is impossible.** No Sidon set `A ⊆ ℕ` satisfies
+`|A ∩ [1, n]| ≥ c √n` for all large `n` (`c > 0`). -/
+theorem sidon_not_eventually_ge_mul_sqrt (A : Set ℕ) (hS : IsSidon A) {c : ℝ} (hc : 0 < c) (n₀ : ℕ)
+    (h : ∀ n ≥ n₀, c * Real.sqrt n ≤ ((Finset.Icc 1 n).filter (· ∈ A)).card) : False := by
+  obtain ⟨K, hK2, hKc⟩ : ∃ K : ℕ, 2 ≤ K ∧ 32 ≤ c ^ 2 * K := by
+    refine ⟨⌈32 / c ^ 2⌉₊ + 2, by omega, ?_⟩
+    have h1 := Nat.le_ceil (32 / c ^ 2)
+    have hc2 : 0 < c ^ 2 := by positivity
+    have : c ^ 2 * (32 / c ^ 2) = 32 := by field_simp
+    push_cast
+    nlinarith
+  set J := 4 * K + 1 with hJ
+  set m := max n₀ (K ^ J) + 1 with hm
+  set N := m * K ^ J with hN
+  set B := (Finset.Icc 1 N).filter (· ∈ A) with hB
+  have hm1 : 1 ≤ m := by omega
+  have hKJ : K ^ J ≤ m := by omega
+  have hBS : IsSidon (B : Set ℕ) := isSidon_filter_mem A hS _
+  have hBr : B ⊆ range (N + 1) := fun a ha => by
+    simp only [hB, mem_filter, mem_Icc] at ha; simp only [mem_range]; omega
+  -- the window sum of squares is at most 4 m²
+  have hBc : B.card ≤ 3 * m := by
+    have h3 := card_filter_Icc_le_three_sqrt A hS N
+    have hsq : Real.sqrt N ≤ m := by
+      rw [Real.sqrt_le_left (by positivity)]
+      have : N ≤ m * m := Nat.mul_le_mul_left m hKJ
+      exact_mod_cast (by nlinarith : N ≤ m ^ 2)
+    have : (B.card : ℝ) ≤ 3 * m := by linarith
+    exact_mod_cast this
+  have hup := sum_sq_card_sidonWindow B N m hBS hBr
+  have hup' : ∑ t ∈ Ioc m N, (sidonWindow B m t).card ^ 2 ≤ 4 * (m * m) := by
+    calc _ ≤ ∑ t ∈ range (N + m + 1), (sidonWindow B m t).card ^ 2 :=
+          sum_le_sum_of_subset fun t ht => by simp only [mem_Ioc, mem_range] at ht ⊢; omega
+      _ ≤ _ := hup
+      _ ≤ 4 * (m * m) := by
+        have : m * m - m ≤ m * m := Nat.sub_le _ _
+        nlinarith
+  -- each block contributes at least m² / K
+  have hblock : ∀ j ∈ range J, m * m ≤
+      K * ∑ t ∈ Ioc (m * K ^ j) (m * K ^ (j + 1)), (sidonWindow B m t).card ^ 2 := by
+    intro j hj
+    simp only [mem_range] at hj
+    set x := m * K ^ j with hx
+    have hxm : m ≤ x := Nat.le_mul_of_pos_right m (Nat.one_le_pow _ _ (by omega))
+    have hKx : m * K ^ (j + 1) = K * x := by rw [hx, pow_succ]; ring
+    have hKxN : K * x ≤ N := by
+      rw [← hKx, hN]; exact Nat.mul_le_mul_left m (Nat.pow_le_pow_right (by omega) hj)
+    set n := (B.filter fun a => x < a ∧ a + m ≤ K * x).card with hn
+    -- n² ≥ x
+    have hnx : x ≤ n ^ 2 := by
+      have h2x : 2 * x ≤ K * x := Nat.mul_le_mul_right x hK2
+      have hP := h (K * x - m) (by omega)
+      have hQ := card_filter_Icc_le_three_sqrt A hS x
+      have hsub : (Finset.Icc 1 (K * x - m)).filter (· ∈ A) ⊆
+          (Finset.Icc 1 x).filter (· ∈ A) ∪ B.filter fun a => x < a ∧ a + m ≤ K * x := by
+        intro a ha
+        simp only [mem_filter, mem_Icc, mem_union, hB] at ha ⊢
+        by_cases hax : a ≤ x
+        · left; exact ⟨⟨ha.1.1, hax⟩, ha.2⟩
+        · right; refine ⟨⟨⟨ha.1.1, by omega⟩, ha.2⟩, by omega, by omega⟩
+      have hcard := (card_le_card hsub).trans (card_union_le _ _)
+      have hcard' : (((Finset.Icc 1 (K * x - m)).filter (· ∈ A)).card : ℝ) ≤
+          ((Finset.Icc 1 x).filter (· ∈ A)).card + n := by exact_mod_cast hcard
+      have hx0 : (0 : ℝ) ≤ x := by positivity
+      have hcast : ((K * x - m : ℕ) : ℝ) = K * x - m := by
+        rw [Nat.cast_sub (by omega)]; push_cast; ring
+      have hbig : (K : ℝ) * x - m ≥ K * x / 2 := by
+        have : (m : ℝ) ≤ x := by exact_mod_cast hxm
+        have : (2 : ℝ) ≤ K := by exact_mod_cast hK2
+        nlinarith
+      have h4 : 4 * Real.sqrt x ≤ c * Real.sqrt (K * x - m : ℕ) := by
+        rw [hcast]
+        have hs : 0 ≤ Real.sqrt ((K : ℝ) * x - m) := Real.sqrt_nonneg _
+        have hs2 : Real.sqrt ((K : ℝ) * x - m) ^ 2 = K * x - m := Real.sq_sqrt (by linarith)
+        have hx2 : Real.sqrt x ^ 2 = x := Real.sq_sqrt hx0
+        have : (4 * Real.sqrt x) ^ 2 ≤ (c * Real.sqrt ((K : ℝ) * x - m)) ^ 2 := by
+          rw [mul_pow, mul_pow, hs2, hx2]; nlinarith
+        exact (pow_le_pow_iff_left₀ (by positivity) (by positivity) two_ne_zero).1 this
+      have hn' : Real.sqrt x ≤ n := by linarith
+      have : (x : ℝ) ≤ (n : ℝ) ^ 2 := by
+        have hx2 : Real.sqrt x ^ 2 = x := Real.sq_sqrt hx0
+        nlinarith [Real.sqrt_nonneg (x : ℝ)]
+      exact_mod_cast this
+    -- Cauchy–Schwarz on the block
+    have hS1 := mul_card_filter_le_sum_card_sidonWindow B m x (K * x)
+    have hCS : (∑ t ∈ Ioc x (K * x), (sidonWindow B m t).card) ^ 2 ≤
+        (Ioc x (K * x)).card * ∑ t ∈ Ioc x (K * x), (sidonWindow B m t).card ^ 2 :=
+      sq_sum_le_card_mul_sum_sq
+    have hT : (Ioc x (K * x)).card ≤ K * x := by rw [Nat.card_Ioc]; omega
+    rw [hKx]
+    have hx0 : 0 < x := by omega
+    have key : x * (m * m) ≤ x * (K * ∑ t ∈ Ioc x (K * x), (sidonWindow B m t).card ^ 2) := by
+      calc x * (m * m) ≤ (m * n) ^ 2 := by nlinarith
+        _ ≤ (∑ t ∈ Ioc x (K * x), (sidonWindow B m t).card) ^ 2 := Nat.pow_le_pow_left hS1 2
+        _ ≤ _ := hCS
+        _ ≤ (K * x) * ∑ t ∈ Ioc x (K * x), (sidonWindow B m t).card ^ 2 := Nat.mul_le_mul_right _ hT
+        _ = _ := by ring
+    exact Nat.le_of_mul_le_mul_left key hx0
+  -- sum over the blocks
+  have htot : J * (m * m) ≤ K * (4 * (m * m)) := by
+    calc J * (m * m) = ∑ j ∈ range J, m * m := by simp
+      _ ≤ ∑ j ∈ range J, K * ∑ t ∈ Ioc (m * K ^ j) (m * K ^ (j + 1)),
+            (sidonWindow B m t).card ^ 2 := sum_le_sum hblock
+      _ = K * ∑ t ∈ Ioc m N, (sidonWindow B m t).card ^ 2 := by
+            rw [← mul_sum, sum_Ioc_geom_blocks _ m K (by omega) J]
+      _ ≤ _ := Nat.mul_le_mul_left K hup'
+  have : 1 ≤ m * m := Nat.one_le_iff_ne_zero.2 (by positivity)
+  nlinarith
+
+/-- `|A ∩ [1, N]|` as a `Finset` count. -/
+lemma ncard_inter_Icc_eq_card_filter (A : Set ℕ) (N : ℕ) :
+    (A ∩ Set.Icc 1 N).ncard = ((Finset.Icc 1 N).filter (· ∈ A)).card := by
+  rw [← Set.ncard_coe_finset]
+  congr 1
+  ext a
+  simp only [Set.mem_inter_iff, Set.mem_Icc, coe_filter, mem_Icc, Set.mem_setOf_eq]
+  tauto
+
+/-- **An infinite Sidon set is infinitely often sparse** (Erdős): for a Sidon set `A ⊆ ℕ`,
+`liminf |A ∩ [1, N]| / √N = 0`. Use it to show that no Sidon sequence has `A(N) ≥ c√N` for all
+large `N` (compare `h(N) ~ √N` for finite Sidon sets). -/
+theorem sidon_liminf_ncard_div_sqrt_eq_zero (A : Set ℕ) (hS : IsSidon A) :
+    Filter.atTop.liminf (fun N => (A ∩ Set.Icc 1 N).ncard / (N : ℝ).sqrt) = 0 := by
+  set u := fun N : ℕ => ((A ∩ Set.Icc 1 N).ncard : ℝ) / (N : ℝ).sqrt with hu
+  have hnn : ∀ N, 0 ≤ u N := fun N => by positivity
+  have hle : ∀ N, u N ≤ 3 := by
+    intro N
+    rcases Nat.eq_zero_or_pos N with rfl | hN
+    · simp [hu]
+    have hs : 0 < Real.sqrt N := Real.sqrt_pos.2 (by exact_mod_cast hN)
+    simp only [hu, ncard_inter_Icc_eq_card_filter]
+    rw [div_le_iff₀ hs]
+    exact card_filter_Icc_le_three_sqrt A hS N
+  have hfreq : ∀ ε > 0, ∃ᶠ N in atTop, u N ≤ ε := by
+    intro ε hε
+    rw [Filter.frequently_atTop]
+    intro n₀
+    by_contra hcon
+    push_neg at hcon
+    refine sidon_not_eventually_ge_mul_sqrt A hS hε (max n₀ 1) fun n hn => ?_
+    have h1 := hcon n (le_of_max_le_left hn)
+    have hs : 0 < Real.sqrt n := Real.sqrt_pos.2 (by exact_mod_cast (le_of_max_le_right hn))
+    simp only [hu, ncard_inter_Icc_eq_card_filter] at h1
+    rw [lt_div_iff₀ hs] at h1
+    exact h1.le
+  have hbdd : IsBoundedUnder (· ≥ ·) atTop u := isBoundedUnder_of_eventually_ge (Eventually.of_forall hnn)
+  apply le_antisymm
+  · by_contra hpos
+    push_neg at hpos
+    have := liminf_le_of_frequently_le (hfreq _ (half_pos hpos)) hbdd
+    linarith
+  · exact le_liminf_of_le (isCoboundedUnder_ge_of_le atTop hle) (Eventually.of_forall hnn)
+
+end SparseInfinitely
 
 end AquiferMemo
