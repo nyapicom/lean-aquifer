@@ -402,7 +402,13 @@ def compact_decls(r: dict) -> None:
     counts: dict[str, int] = {}
     for d in decls:
         counts[d.get("trust", "?")] = counts.get(d.get("trust", "?"), 0) + 1
-    r["decls"] = [d for d in decls if d.get("trust") != "L1"]
+    r["decls"] = [d for d in decls if d.get("trust") != "L1" and "sorryAx" not in (d.get("axioms") or [])]
+    sorry = [d["name"] for d in decls if "sorryAx" in (d.get("axioms") or []) and "name" in d]
+    if sorry:
+        # A skeleton of ten `sorry` lemmas repeated the same axiom list ten times (~3 thousand
+        # characters, dogfood/log/2026-12-02-erdos43-parts-ii.md friction 3); their lines are in
+        # the "declaration uses `sorry`" warnings.
+        r["sorry_decls"] = sorry
     r["decl_counts"] = counts
 
 
@@ -436,8 +442,8 @@ async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
     the served environment (e.g. `import Mathlib`). Returns `passed`, the messages (errors with
     line/column), and the new declarations that are not "L1" (standard axioms only) with their
     axioms and trust level ("unverified": native-shaped or legacy native axioms whose
-    computation has not been authenticated, "rejected": `sorry` or other axioms). L1
-    declarations are only counted in `decl_counts`, and style warnings (linters, deprecated
+    computation has not been authenticated, "rejected": other axioms). Declarations using `sorry`
+    are listed by name in `sorry_decls`; L1 declarations are only counted in `decl_counts`, and style warnings (linters, deprecated
     names) in `style_warnings`; set `details=True` to list them all.
     An error about an unknown identifier carries `did_you_mean`: existing constants with close
     names and their types. A name clash or ambiguity with a constant of a module your file does

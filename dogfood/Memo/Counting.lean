@@ -204,4 +204,16 @@ theorem tendsto_sum_mul_count_div (a : ℕ → ℝ) (c : ℕ → ℕ) (κ C : �
       _ ≤ |a t| * (|C| * N) := by gcongr
       _ = |C| * |a t| * N := by ring
 
+/-- **Discrete intermediate values.** A sequence of naturals moving by at most one per step takes
+every value between `g 0` and `g n` at some `t ≤ n`. -/
+lemma exists_eq_of_step_le_one (g : ℕ → ℕ) (hg : ∀ t, g (t + 1) ≤ g t + 1 ∧ g t ≤ g (t + 1) + 1)
+    (n v : ℕ) (h : (g 0 ≤ v ∧ v ≤ g n) ∨ (g n ≤ v ∧ v ≤ g 0)) : ∃ t ≤ n, g t = v := by
+  induction n with
+  | zero => exact ⟨0, le_rfl, by omega⟩
+  | succ n ih =>
+    have := hg n
+    by_cases hv : (g 0 ≤ v ∧ v ≤ g n) ∨ (g n ≤ v ∧ v ≤ g 0)
+    · obtain ⟨t, ht, e⟩ := ih hv; exact ⟨t, by omega, e⟩
+    · exact ⟨n + 1, le_rfl, by omega⟩
+
 end AquiferMemo

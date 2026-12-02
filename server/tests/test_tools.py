@@ -26,14 +26,16 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
     async def test_check_lists_only_declarations_that_are_not_l1(self):
         decls = [{"name": "a", "trust": "L1", "axioms": ["propext"]},
                  {"name": "b", "trust": "rejected", "axioms": ["sorryAx"]},
-                 {"name": "c", "trust": "L1", "axioms": []}]
+                 {"name": "c", "trust": "L1", "axioms": []},
+                 {"name": "d", "trust": "rejected", "axioms": ["propext", "Foo.ax"]}]
         server = SimpleNamespace(request=AsyncMock(side_effect=lambda req: {
             "ok": True, "passed": False, "messages": [], "decls": [dict(d) for d in decls]}))
         with patch.object(main, "lean", server, create=True), \
                 patch.dict("os.environ", {"AQUIFER_CHECK_SUGGESTIONS": "off"}):
             short = await main.check("source")
-            self.assertEqual(short["decls"], [decls[1]])
-            self.assertEqual(short["decl_counts"], {"L1": 2, "rejected": 1})
+            self.assertEqual(short["decls"], [decls[3]])
+            self.assertEqual(short["sorry_decls"], ["b"])
+            self.assertEqual(short["decl_counts"], {"L1": 2, "rejected": 2})
             full = await main.check("source", details=True)
             self.assertEqual(full["decls"], decls)
             self.assertNotIn("decl_counts", full)

@@ -3,13 +3,15 @@ Memo entries on Sidon sets (Aquifer dogfooding, 2026-12).
 From the proofs of Erdős 30 `variants.erdos_turan` (dogfood/Erdos30ErdosTuran.lean),
 `variants.lindstrom` (dogfood/Erdos30Lindstrom.lean) and `variants.balogh_furedi_roy`
 (dogfood/Erdos30BFR.lean), the lower bound of `variants.singer` (dogfood/Erdos30Singer.lean), and
-Erdős 41 `variants.pairwise` (dogfood/Erdos41Pairwise.lean).
+Erdős 41 `variants.pairwise` (dogfood/Erdos41Pairwise.lean), and Erdős 43 `parts.ii`
+(dogfood/Erdos43PartsII.lean).
 Apache-2.0.
 `IsSidon` is formal-conjectures' definition (FormalConjecturesForMathlib).
 -/
 import Mathlib
 import FormalConjecturesForMathlib.Combinatorics.Basic
 import Compfiles.Imo1974P4
+import AquiferMemo.Counting
 
 namespace AquiferMemo
 
@@ -1038,13 +1040,14 @@ lemma bose_pair_eq {F K : Type*} [Field F] [Field K] [Algebra F K] {θ : K}
   · exact Or.inl ⟨by linear_combination h1, by linear_combination hs - h1⟩
   · exact Or.inr ⟨by linear_combination h1, by linear_combination hs - h1⟩
 
-/-- **Bose–Chowla Sidon set.** For every prime `p` there is a Sidon set of `p` naturals below
-`p² - 1`. Use it for lower bounds on the largest Sidon subset of an interval, `h(N) ≥ (1 - o(1))√N`
-(with primes in short intervals), as in Singer's construction. -/
-lemma exists_sidon_card_prime (p : ℕ) [hp : Fact p.Prime] :
-    ∃ A : Finset ℕ, A ⊆ range (p ^ 2 - 1) ∧ A.card = p ∧ IsSidon (A : Set ℕ) := by
+/-- **Bose–Chowla set modulo `p² - 1`.** For every prime `p` there are `p` residues below `p² - 1`
+whose pairwise sums are distinct modulo `p² - 1`. -/
+lemma exists_modSidon_card_prime (p : ℕ) [Fact p.Prime] :
+    ∃ S : Finset ℕ, S ⊆ range (p ^ 2 - 1) ∧ S.card = p ∧
+      ∀ a ∈ S, ∀ b ∈ S, ∀ c ∈ S, ∀ d ∈ S, (a + b) % (p ^ 2 - 1) = (c + d) % (p ^ 2 - 1) →
+        (a = c ∧ b = d) ∨ (a = d ∧ b = c) := by
   classical
-  have hp2 := hp.out.two_le
+  have hp2 := (Fact.out : p.Prime).two_le
   let K := GaloisField p 2
   letI : Fintype K := Fintype.ofFinite K
   have hK : Fintype.card K = p ^ 2 := by
@@ -1078,28 +1081,35 @@ lemma exists_sidon_card_prime (p : ℕ) [hp : Fact p.Prime] :
     intro x y hxy
     have := (hfx x).symm.trans (hxy ▸ hfx y)
     exact (algebraMap (ZMod p) K).injective (add_left_cancel this)
-  have hpow : ∀ a b, a < p ^ 2 - 1 → b < p ^ 2 - 1 → (g : K) ^ a = (g : K) ^ b → a = b := by
-    intro a b ha hb hab
-    have : g ^ a = g ^ b := Units.ext (by simpa using hab)
-    rw [pow_inj_mod, hord, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
-    exact this
   refine ⟨univ.image f, ?_, ?_, ?_⟩
   · intro a ha
     obtain ⟨x, -, rfl⟩ := mem_image.1 ha
     exact mem_range.2 (hf x)
   · rw [card_image_of_injective _ hfinj, card_univ, ZMod.card]
-  · intro i₁ hi₁ j₁ hj₁ i₂ hi₂ j₂ hj₂ he
-    simp only [coe_image, coe_univ, Set.image_univ, Set.mem_range] at hi₁ hj₁ hi₂ hj₂
-    obtain ⟨x, rfl⟩ := hi₁
-    obtain ⟨u, rfl⟩ := hj₁
-    obtain ⟨y, rfl⟩ := hi₂
-    obtain ⟨v, rfl⟩ := hj₂
+  · intro a ha b hb c hc d hd he
+    obtain ⟨x, -, rfl⟩ := mem_image.1 ha
+    obtain ⟨y, -, rfl⟩ := mem_image.1 hb
+    obtain ⟨u, -, rfl⟩ := mem_image.1 hc
+    obtain ⟨v, -, rfl⟩ := mem_image.1 hd
+    have hg' : g ^ (f x + f y) = g ^ (f u + f v) := by
+      rw [pow_inj_mod, hord]; exact he
     have hprod : ((g : K) + algebraMap (ZMod p) K x) * (g + algebraMap (ZMod p) K y) =
         (g + algebraMap (ZMod p) K u) * (g + algebraMap (ZMod p) K v) := by
-      rw [← hfx, ← hfx, ← hfx, ← hfx, ← pow_add, ← pow_add, he]
-    rcases bose_pair_eq (hθ) hprod with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+      rw [← hfx, ← hfx, ← hfx, ← hfx, ← pow_add, ← pow_add]
+      simpa [Units.val_pow_eq_pow_val] using congrArg Units.val hg'
+    rcases bose_pair_eq hθ hprod with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     · exact Or.inl ⟨rfl, rfl⟩
     · exact Or.inr ⟨rfl, rfl⟩
+
+/-- **Bose–Chowla Sidon set.** For every prime `p` there is a Sidon set of `p` naturals below
+`p² - 1`. Use it for lower bounds on the largest Sidon subset of an interval, `h(N) ≥ (1 - o(1))√N`
+(with primes in short intervals), as in Singer's construction. -/
+lemma exists_sidon_card_prime (p : ℕ) [hp : Fact p.Prime] :
+    ∃ A : Finset ℕ, A ⊆ range (p ^ 2 - 1) ∧ A.card = p ∧ IsSidon (A : Set ℕ) := by
+  obtain ⟨S, hS, hcard, hmod⟩ := exists_modSidon_card_prime p
+  refine ⟨S, hS, hcard, ?_⟩
+  intro i₁ h₁ j₁ h₂ i₂ h₃ j₂ h₄ e
+  exact hmod i₁ h₁ i₂ h₃ j₁ h₂ j₂ h₄ (congrArg (· % (p ^ 2 - 1)) e)
 
 /-- **Lower bound for the largest Sidon subset from a Sidon set.** If `A ⊆ {0, …, M - 1}` is Sidon
 and `M ≤ N`, then the largest Sidon subset of `{1, …, N}` (`h(N)`) has at least `|A|` elements
@@ -1208,7 +1218,8 @@ end BoseChowla
 
 section SparseInfinitely
 
-/-! From Erdős 41 `variants.pairwise` (dogfood/Erdos41Pairwise.lean). -/
+/-! From Erdős 41 `variants.pairwise` (dogfood/Erdos41Pairwise.lean), and Erdős 43 `parts.ii`
+(dogfood/Erdos43PartsII.lean). -/
 
 open Finset Filter Classical
 
@@ -1415,5 +1426,260 @@ theorem sidon_liminf_ncard_div_sqrt_eq_zero (A : Set ℕ) (hS : IsSidon A) :
   · exact le_liminf_of_le (isCoboundedUnder_ge_of_le atTop hle) (Eventually.of_forall hnn)
 
 end SparseInfinitely
+
+
+section DisjointDifferences
+
+open Finset Filter Asymptotics
+open scoped Pointwise
+
+/-- **Rotating a modular Sidon set.** If the pairwise sums of `S` are distinct modulo `m`, so are
+those of its rotation `x ↦ (x + t) % m`, and the rotation is a Sidon set of naturals below `m`. -/
+lemma isSidon_rotate {S : Finset ℕ} {m : ℕ} (t : ℕ)
+    (hS : ∀ a ∈ S, ∀ b ∈ S, ∀ c ∈ S, ∀ d ∈ S, (a + b) % m = (c + d) % m →
+      (a = c ∧ b = d) ∨ (a = d ∧ b = c)) :
+    IsSidon ((S.image fun x => (x + t) % m : Finset ℕ) : Set ℕ) := by
+  intro i₁ hi₁ j₁ hj₁ i₂ hi₂ j₂ hj₂ e
+  simp only [Finset.coe_image, Set.mem_image, Finset.mem_coe] at hi₁ hj₁ hi₂ hj₂
+  obtain ⟨a, ha, rfl⟩ := hi₁
+  obtain ⟨c, hc, rfl⟩ := hj₁
+  obtain ⟨b, hb, rfl⟩ := hi₂
+  obtain ⟨d, hd, rfl⟩ := hj₂
+  have e1 : (a + t) % m + (b + t) % m ≡ a + b + 2 * t [MOD m] := by
+    have := (Nat.mod_modEq (a + t) m).add (Nat.mod_modEq (b + t) m)
+    convert this using 1; ring
+  have e2 : (c + t) % m + (d + t) % m ≡ c + d + 2 * t [MOD m] := by
+    have := (Nat.mod_modEq (c + t) m).add (Nat.mod_modEq (d + t) m)
+    convert this using 1; ring
+  have e3 : a + b + 2 * t ≡ c + d + 2 * t [MOD m] := e1.symm.trans (e ▸ e2)
+  rcases hS a ha b hb c hc d hd (Nat.ModEq.add_right_cancel' _ e3) with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+  · exact Or.inl ⟨rfl, rfl⟩
+  · exact Or.inr ⟨rfl, rfl⟩
+
+/-- The rotation `x ↦ (x + t) % m` is injective on naturals below `m`. -/
+lemma card_image_rotate {S : Finset ℕ} {m : ℕ} (hS : S ⊆ range m) (t : ℕ) :
+    (S.image fun x => (x + t) % m).card = S.card := by
+  apply card_image_of_injOn
+  intro x hx y hy hxy
+  have hx' := mem_range.1 (hS hx); have hy' := mem_range.1 (hS hy)
+  have : x ≡ y [MOD m] := Nat.ModEq.add_right_cancel' t hxy
+  rwa [Nat.ModEq, Nat.mod_eq_of_lt hx', Nat.mod_eq_of_lt hy'] at this
+
+/-- **A balanced rotation.** For `S ⊆ [0, 2h)` there is a rotation `x ↦ (x + t) % 2h` putting
+exactly `|S| / 2` elements of `S` in the lower half `[0, h)`. -/
+lemma exists_rotate_half {S : Finset ℕ} {h : ℕ} (hS : S ⊆ range (2 * h)) :
+    ∃ t, (S.filter fun a => (a + t) % (2 * h) < h).card = S.card / 2 := by
+  classical
+  rcases Nat.eq_zero_or_pos h with rfl | hh
+  · have : S = ∅ := by simpa using hS
+    subst this; exact ⟨0, by simp⟩
+  set m := 2 * h with hm
+  have inj : ∀ a ∈ S, ∀ b ∈ S, ∀ s, (a + s) % m = (b + s) % m → a = b := by
+    intro a ha b hb s hab
+    have ha' := mem_range.1 (hS ha); have hb' := mem_range.1 (hS hb)
+    have : a ≡ b [MOD m] := Nat.ModEq.add_right_cancel' s hab
+    rwa [Nat.ModEq, Nat.mod_eq_of_lt ha', Nat.mod_eq_of_lt hb'] at this
+  have one : ∀ s r, (S.filter fun a => (a + s) % m = r).card ≤ 1 := by
+    intro s r
+    apply Finset.card_le_one.2
+    intro a ha b hb
+    simp only [mem_filter] at ha hb
+    exact inj a ha.1 b hb.1 s (ha.2.trans hb.2.symm)
+  have succ_mod : ∀ x, ((x + 1) % m = 0 ∧ x % m + 1 = m) ∨ (x + 1) % m = x % m + 1 := by
+    intro x
+    have hlt := Nat.mod_lt x (show 0 < m by omega)
+    rw [Nat.add_mod, Nat.mod_eq_of_lt (show 1 < m by omega)]
+    rcases Nat.lt_or_ge (x % m + 1) m with h1 | h1
+    · right; exact Nat.mod_eq_of_lt h1
+    · left; rw [show x % m + 1 = m by omega, Nat.mod_self]; omega
+  let g : ℕ → ℕ := fun t => (S.filter fun a => (a + t) % m < h).card
+  have step : ∀ t, g (t + 1) ≤ g t + 1 ∧ g t ≤ g (t + 1) + 1 := by
+    intro t
+    constructor
+    · calc g (t + 1) ≤ ((S.filter fun a => (a + t) % m < h) ∪
+            (S.filter fun a => (a + t) % m = m - 1)).card := by
+            apply card_le_card
+            intro a ha
+            simp only [mem_filter, mem_union] at ha ⊢
+            rw [← add_assoc] at ha
+            rcases succ_mod (a + t) with h0 | h0
+            · right; exact ⟨ha.1, by omega⟩
+            · left; exact ⟨ha.1, by omega⟩
+        _ ≤ g t + 1 := (card_union_le _ _).trans (Nat.add_le_add_left (one t (m - 1)) _)
+    · calc g t ≤ ((S.filter fun a => (a + (t + 1)) % m < h) ∪
+            (S.filter fun a => (a + t) % m = h - 1)).card := by
+            apply card_le_card
+            intro a ha
+            simp only [mem_filter, mem_union] at ha ⊢
+            by_cases he : (a + t) % m = h - 1
+            · right; exact ⟨ha.1, he⟩
+            · left; refine ⟨ha.1, ?_⟩
+              rw [← add_assoc]
+              rcases succ_mod (a + t) with h0 | h0 <;> omega
+        _ ≤ g (t + 1) + 1 :=
+            (card_union_le _ _).trans (Nat.add_le_add_left (one t (h - 1)) _)
+  have hsum : g 0 + g h = S.card := by
+    have e0 : (S.filter fun a => (a + 0) % m < h) = S.filter fun a => a < h := by
+      apply filter_congr; intro a ha
+      rw [add_zero, Nat.mod_eq_of_lt (mem_range.1 (hS ha))]
+    have eh : (S.filter fun a => (a + h) % m < h) = S.filter fun a => ¬ a < h := by
+      apply filter_congr; intro a ha
+      have ha' := mem_range.1 (hS ha)
+      rcases Nat.lt_or_ge a h with h1 | h1
+      · rw [Nat.mod_eq_of_lt (show a + h < m by omega)]; omega
+      · rw [Nat.mod_eq_sub_mod (show m ≤ a + h by omega),
+          Nat.mod_eq_of_lt (show a + h - m < m by omega)]; omega
+    show (S.filter fun a => (a + 0) % m < h).card + (S.filter fun a => (a + h) % m < h).card = _
+    rw [e0, eh, card_filter_add_card_filter_not]
+  obtain ⟨t, -, ht⟩ := exists_eq_of_step_le_one g step h (S.card / 2) (by omega)
+  exact ⟨t, ht⟩
+
+/-- A subset of a Sidon set is Sidon. -/
+lemma isSidon_mono {A B : Finset ℕ} (hBA : B ⊆ A) (hA : IsSidon (A : Set ℕ)) :
+    IsSidon (B : Set ℕ) := by
+  intro i₁ h₁ j₁ h₂ i₂ h₃ j₂ h₄ e
+  exact hA i₁ (hBA h₁) j₁ (hBA h₂) i₂ (hBA h₃) j₂ (hBA h₄) e
+
+/-- Shifting a Sidon set up keeps it Sidon. -/
+lemma isSidon_image_add (A : Finset ℕ) (c : ℕ) (hS : IsSidon (A : Set ℕ)) :
+    IsSidon ((A.image (· + c) : Finset ℕ) : Set ℕ) := by
+  intro i₁ hi₁ j₁ hj₁ i₂ hi₂ j₂ hj₂ e
+  simp only [Finset.coe_image, Set.mem_image, Finset.mem_coe] at hi₁ hj₁ hi₂ hj₂
+  obtain ⟨a₁, ha₁, rfl⟩ := hi₁
+  obtain ⟨b₁, hb₁, rfl⟩ := hj₁
+  obtain ⟨a₂, ha₂, rfl⟩ := hi₂
+  obtain ⟨b₂, hb₂, rfl⟩ := hj₂
+  rcases hS a₁ ha₁ b₁ hb₁ a₂ ha₂ b₂ hb₂ (by omega) with ⟨h1, h2⟩ | ⟨h1, h2⟩
+  · exact Or.inl ⟨by rw [h1], by rw [h2]⟩
+  · exact Or.inr ⟨by rw [h1], by rw [h2]⟩
+
+/-- **Disjoint parts of a Sidon set have disjoint difference sets.** If `X` and `Y` are disjoint
+nonempty subsets of a Sidon set of naturals, `(X - X) ∩ (Y - Y) = {0}` (truncated subtraction). -/
+lemma sub_inter_sub_eq_zero {R X Y : Finset ℕ} (hR : IsSidon (R : Set ℕ)) (hX : X ⊆ R) (hY : Y ⊆ R)
+    (hXY : Disjoint X Y) (hXn : X.Nonempty) (hYn : Y.Nonempty) : (X - X) ∩ (Y - Y) = {0} := by
+  ext x
+  simp only [mem_inter, Finset.mem_sub, mem_singleton]
+  constructor
+  · rintro ⟨⟨a, ha, a', ha', rfl⟩, b, hb, b', hb', e⟩
+    by_contra hx
+    have h1 := hR a (hX ha) b (hY hb) b' (hY hb') a' (hX ha') (by omega)
+    rcases h1 with ⟨rfl, -⟩ | ⟨rfl, -⟩
+    · exact Finset.disjoint_left.1 hXY ha hb
+    · omega
+  · rintro rfl
+    obtain ⟨a, ha⟩ := hXn; obtain ⟨b, hb⟩ := hYn
+    exact ⟨⟨a, ha, a, ha, by simp⟩, b, hb, b, hb, by simp⟩
+
+/-- Shifting up keeps the difference set. -/
+lemma image_add_sub_self (X : Finset ℕ) (c : ℕ) :
+    X.image (· + c) - X.image (· + c) = X - X := by
+  ext x
+  simp only [Finset.mem_sub, mem_image]
+  constructor
+  · rintro ⟨_, ⟨a, ha, rfl⟩, _, ⟨b, hb, rfl⟩, rfl⟩; exact ⟨a, ha, b, hb, by omega⟩
+  · rintro ⟨a, ha, b, hb, rfl⟩; exact ⟨a + c, ⟨a, ha, rfl⟩, b + c, ⟨b, hb, rfl⟩, by omega⟩
+
+/-- Shifting down (all elements at least `c`) keeps the difference set. -/
+lemma image_sub_sub_self (X : Finset ℕ) (c : ℕ) (hc : ∀ x ∈ X, c ≤ x) :
+    X.image (· - c) - X.image (· - c) = X - X := by
+  ext x
+  simp only [Finset.mem_sub, mem_image]
+  constructor
+  · rintro ⟨_, ⟨a, ha, rfl⟩, _, ⟨b, hb, rfl⟩, rfl⟩
+    have := hc a ha; have := hc b hb
+    exact ⟨a, ha, b, hb, by omega⟩
+  · rintro ⟨a, ha, b, hb, rfl⟩
+    have := hc a ha; have := hc b hb
+    exact ⟨a - c, ⟨a, ha, rfl⟩, b - c, ⟨b, hb, rfl⟩, by omega⟩
+
+/-- **Two Sidon sets with disjoint difference sets, nearly as large as possible together.** For an
+odd prime `p` there are Sidon sets `A, B ⊆ {1, …, (p² - 1)/2}` with `(p - 1)/2` elements each and
+`(A - A) ∩ (B - B) = {0}`: rotate a Bose–Chowla set so that half of it lies in the lower half of
+`[0, p² - 1)`, then take the two halves. Together `C(|A|, 2) + C(|B|, 2) ~ C(h(N), 2)`, which answers
+Erdős 43 (ii) negatively. -/
+lemma exists_sidon_pair_disjoint_differences (p : ℕ) [Fact p.Prime] (hp : 3 ≤ p) :
+    ∃ A B : Finset ℕ, A ⊆ Icc 1 ((p ^ 2 - 1) / 2) ∧ B ⊆ Icc 1 ((p ^ 2 - 1) / 2) ∧
+      IsSidon (A : Set ℕ) ∧ IsSidon (B : Set ℕ) ∧ A.card = (p - 1) / 2 ∧ B.card = (p - 1) / 2 ∧
+      (A - A) ∩ (B - B) = {0} := by
+  classical
+  have hpp : p.Prime := Fact.out
+  have hodd : p % 2 = 1 := by
+    rcases hpp.eq_two_or_odd with h | h
+    · omega
+    · exact h
+  have hsq : 3 * p ≤ p ^ 2 := by nlinarith
+  set h := (p ^ 2 - 1) / 2 with hh
+  have hm : p ^ 2 - 1 = 2 * h := by
+    have : p ^ 2 % 2 = 1 := by rw [Nat.pow_mod, hodd]
+    omega
+  obtain ⟨S, hS, hcard, hmod⟩ := exists_modSidon_card_prime p
+  rw [hm] at hS hmod
+  obtain ⟨t, ht⟩ := exists_rotate_half hS
+  set rot : ℕ → ℕ := fun x => (x + t) % (2 * h) with hrot
+  have hR : IsSidon ((S.image rot : Finset ℕ) : Set ℕ) := isSidon_rotate t hmod
+  have hinj : Set.InjOn rot S := by
+    intro x hx y hy hxy
+    have hx' := mem_range.1 (hS hx); have hy' := mem_range.1 (hS hy)
+    have : x ≡ y [MOD 2 * h] := Nat.ModEq.add_right_cancel' t hxy
+    rwa [Nat.ModEq, Nat.mod_eq_of_lt hx', Nat.mod_eq_of_lt hy'] at this
+  have hpos : 0 < 2 * h := by omega
+  set X := (S.filter fun a => rot a < h).image rot with hX
+  set Yf := (S.filter fun a => ¬ rot a < h).image rot with hYf
+  have hXc : X.card = (p - 1) / 2 := by
+    rw [hX, card_image_of_injOn (hinj.mono (by intro x hx; exact (mem_filter.1 hx).1)), ht, hcard]
+    omega
+  have hYfc : (p - 1) / 2 ≤ Yf.card := by
+    rw [hYf, card_image_of_injOn (hinj.mono (by intro x hx; exact (mem_filter.1 hx).1))]
+    have : _ = S.card := card_filter_add_card_filter_not (fun a => rot a < h)
+    have ht' : (S.filter fun a => rot a < h).card = S.card / 2 := ht
+    omega
+  obtain ⟨Y, hYYf, hYc⟩ := exists_subset_card_eq hYfc
+  have hXR : X ⊆ S.image rot := image_subset_image (filter_subset _ _)
+  have hYR : Y ⊆ S.image rot := hYYf.trans (image_subset_image (filter_subset _ _))
+  have hXlt : ∀ x ∈ X, x < h := by
+    intro x hx; obtain ⟨a, ha, rfl⟩ := mem_image.1 hx; exact (mem_filter.1 ha).2
+  have hYge : ∀ y ∈ Y, h ≤ y ∧ y < 2 * h := by
+    intro y hy; obtain ⟨a, ha, rfl⟩ := mem_image.1 (hYYf hy)
+    exact ⟨by have := (mem_filter.1 ha).2; omega, Nat.mod_lt _ hpos⟩
+  have hdisj : Disjoint X Y := by
+    rw [Finset.disjoint_left]; intro a ha hb
+    have := hXlt a ha; have := (hYge a hb).1; omega
+  have hk : 1 ≤ (p - 1) / 2 := by omega
+  have hXn : X.Nonempty := card_pos.1 (by omega)
+  have hYn : Y.Nonempty := card_pos.1 (by omega)
+  refine ⟨X.image (· + 1), Y.image (· - (h - 1)), ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · intro a ha; obtain ⟨x, hx, rfl⟩ := mem_image.1 ha
+    have := hXlt x hx; rw [mem_Icc]; omega
+  · intro a ha; obtain ⟨y, hy, rfl⟩ := mem_image.1 ha
+    have := hYge y hy; rw [mem_Icc]; omega
+  · exact isSidon_image_add X 1 (isSidon_mono hXR hR)
+  · exact isSidon_image_sub Y (h - 1) (isSidon_mono hYR hR) (fun y hy => by
+      have := hYge y hy; omega)
+  · rw [card_image_of_injective _ (add_left_injective 1), hXc]
+  · rw [card_image_of_injOn, hYc]
+    intro a ha b hb e
+    have := hYge a ha; have := hYge b hb
+    simp only at e; omega
+  · rw [image_add_sub_self, image_sub_sub_self Y (h - 1) (fun y hy => by
+      have := hYge y hy; omega)]
+    exact sub_inter_sub_eq_zero hR hXR hYR hdisj hXn hYn
+
+/-- **`h(N) ≤ (1 + δ)√N` for large `N`**: the largest Sidon subset of `{1, …, N}` has at most
+`(1 + δ)√N` elements eventually (from `h(N) ~ √N`). -/
+lemma eventually_maxSidonSubsetCard_Icc_le {δ : ℝ} (hδ : 0 < δ) :
+    ∀ᶠ N : ℕ in atTop, ((Finset.Icc 1 N).maxSidonSubsetCard : ℝ) ≤ (1 + δ) * √(N : ℝ) := by
+  have hne : ∀ᶠ N : ℕ in atTop, √(N : ℝ) ≠ 0 := by
+    filter_upwards [eventually_ge_atTop 1] with N hN
+    exact (Real.sqrt_pos.2 (by exact_mod_cast hN)).ne'
+  have ht := (Asymptotics.isEquivalent_iff_tendsto_one hne).1
+    maxSidonSubsetCard_Icc_isEquivalent_sqrt
+  filter_upwards [ht.eventually (gt_mem_nhds (show (1 : ℝ) < 1 + δ by linarith)),
+    eventually_ge_atTop 1] with N hN h1
+  have hs : 0 < √(N : ℝ) := Real.sqrt_pos.2 (by exact_mod_cast h1)
+  simp only [Pi.div_apply] at hN
+  rw [div_lt_iff₀ hs] at hN
+  exact hN.le
+
+end DisjointDifferences
 
 end AquiferMemo
