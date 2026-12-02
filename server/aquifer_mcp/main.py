@@ -159,9 +159,11 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
 
 async def search_inner(goal, source, query, opens, limit, mode, proved_only, name) -> dict:
     if name:
-        if not 1 <= limit <= 20:
-            return {"ok": False, "error": "limit between 1 and 20 for name search"}
-        r = await lean.request({"op": "names", "queries": [name], "limit": limit})
+        if limit < 1:
+            return {"ok": False, "error": "limit at least 1 for name search"}
+        # A larger limit is cut to 20 instead of refused: `limit=30` cost a second call
+        # (dogfood/log/2026-12-02-erdos50-schoenberg.md friction 1).
+        r = await lean.request({"op": "names", "queries": [name], "limit": min(limit, 20)})
         return {"ok": True, "results": r["results"][0]["candidates"]} if r.get("ok") else r
     if source:
         if not 1 <= limit <= 200:

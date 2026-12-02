@@ -60,6 +60,7 @@
 - **Q-NL-1** 言葉の検索（BM25、ADR 0014）で、問い合わせの語彙と docstring の語彙がずれて Mathlib の補題が出ない例を集め、3 件たまったら埋め込みか Mathlib の型の文字の索引（今は docstring と名前だけ）を決める。
   1. 2026-12-02 Erdős 30 `erdos_turan`: "Cauchy–Schwarz … the square of a sum is at most the number of terms times the sum of squares" で `sq_sum_le_card_mul_sum_sq` が出ない → 名前の語釈（`NAME_GLOSS`）を足した
   2. 2026-12-02 Erdős 30 `balogh_furedi_roy`: 式の形の言い方 "sum over range of differences f (i + 1) - f i" で `Finset.sum_range_tsub` / `Finset.sum_range_sub` が 10 位以内に出ない（"telescoping … last minus first" なら 1 位）。未対応
+  3. 2026-12-02 Erdős 50 `schoenberg`: "totient of n divided by n equals product over prime factors of (1 - 1/p)" で `Nat.totient_mul_prod_primeFactors`（docstring なし）が 10 位以内に出ない（`search(name="totient prod primeFactors")` では 1 位）。3 件に達したので、次の改修の周で決める
 
 ### 評価・安全（2026-11-29 の独立レビューから移した。[レビュー](reviews/2026-11-29-independent-review.md)）
 

@@ -216,4 +216,30 @@ lemma exists_eq_of_step_le_one (g : ℕ → ℕ) (hg : ∀ t, g (t + 1) ≤ g t 
     · obtain ⟨t, ht, e⟩ := ih hv; exact ⟨t, by omega, e⟩
     · exact ⟨n + 1, le_rfl, by omega⟩
 
+/-- **Counting by the Chinese remainder theorem.** For coprime `m`, `n`, counting `k < m n` by a
+condition on `(k % m, k % n)` is counting pairs `(a, b)` with `a < m`, `b < n`. -/
+theorem card_range_mul_filter_mod {m n : ℕ} (hmn : m.Coprime n) (F : ℕ → ℕ → Prop)
+    [DecidableRel F] :
+    #{k ∈ range (m * n) | F (k % m) (k % n)} = ∑ b ∈ range n, #{a ∈ range m | F a b} := by
+  classical
+  rcases Nat.eq_zero_or_pos m with rfl | hm
+  · simp
+  rcases Nat.eq_zero_or_pos n with rfl | hn
+  · simp
+  set f : ℕ → ℕ × ℕ := fun k => (k % m, k % n) with hf
+  have hinj : Set.InjOn f (range (m * n)) := by
+    intro k hk k' hk' h
+    simp only [hf, Prod.mk.injEq] at h
+    have := (Nat.modEq_and_modEq_iff_modEq_mul hmn).1 ⟨h.1, h.2⟩
+    exact Nat.ModEq.eq_of_lt_of_lt this (mem_range.1 hk) (mem_range.1 hk')
+  have himg : (range (m * n)).image f = range m ×ˢ range n := by
+    apply eq_of_subset_of_card_le
+    · intro q hq
+      obtain ⟨k, -, rfl⟩ := mem_image.1 hq
+      simp [hf, Nat.mod_lt _ hm, Nat.mod_lt _ hn]
+    · rw [card_image_of_injOn hinj, card_product, card_range, card_range, card_range]
+  rw [card_filter, ← sum_image (f := fun q : ℕ × ℕ => if F q.1 q.2 then 1 else 0)
+    (fun x hx y hy h => hinj hx hy h), himg, sum_product_right]
+  simp only [card_filter]
+
 end AquiferMemo
