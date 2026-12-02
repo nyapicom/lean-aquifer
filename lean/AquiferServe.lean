@@ -205,6 +205,43 @@ def openGoals (r : CheckResult) (maxSites : Nat := 6) : IO (Array Json) := do
       ("local_constants", Json.arr ls)]
   return out
 
+/-- Modules reachable from the imports of `src` (and `Init`). -/
+def reachableModules (env : Environment) (src : String) : IO NameSet := do
+  let (header, _, _) ← Parser.parseHeader (Parser.mkInputContext src "<check>")
+  let mut todo := (Elab.HeaderSyntax.imports header (includeInit := true)).toList.map (·.module)
+  let mut seen : NameSet := {}
+  while !todo.isEmpty do
+    let m := todo.head!
+    todo := todo.tail!
+    if seen.contains m then continue
+    seen := seen.insert m
+    if let some i := env.getModuleIdx? m then
+      todo := (env.header.moduleData[i.toNat]!.imports.toList.map (·.module)) ++ todo
+  return seen
+
+/-- Q-EXT-3: the resident environment loads every corpus, so a declaration of the file can collide
+with (or be ambiguous with) a constant of a module the file does not import, which `verify` would
+never see. On such errors, name those constants and their modules. -/
+def outsideImports (env : Environment) (reach : NameSet) (text : String) : Array Json := Id.run do
+  unless (text.splitOn "already been declared").length > 1 || (text.splitOn "mbiguous").length > 1 do
+    return #[]
+  let isId (c : Char) := c.isAlphanum || c == '_' || c == '.' || c == '\'' || (c.toNat > 127 && c != '`' &&
+    c != '→' && c != '∀' && c != '∃' && c != '≤' && c != '≥' && c != '≠' && c != '↔' && c != '∧' && c != '∨')
+  let mut out := #[]
+  let mut seen : NameSet := {}
+  for w in text.split (!isId ·) do
+    let w := w.toString
+    let w := if w.startsWith "_root_." then (w.drop 7).toString else w
+    if w.isEmpty then continue
+    let n := w.toName
+    if seen.contains n then continue
+    seen := seen.insert n
+    let some i := env.getModuleIdxFor? n | continue
+    let m := env.header.moduleNames[i.toNat]!
+    unless reach.contains m do
+      out := out.push <| Json.mkObj [("name", toString n), ("module", toString m)]
+  return out
+
 def Server.check (s : Server) (req : Json) : IO Json := do
   let some src := (req.getObjValAs? String "file").toOption | return err "missing \"file\""
   let opts := maxHeartbeats.set ({} : Options) s.heartbeats
@@ -224,7 +261,12 @@ def Server.check (s : Server) (req : Json) : IO Json := do
     -- natural-language suggestions of the MCP layer (ADR 0014)
     let wantText := (req.getObjValAs? Bool "goal_text").toOption.getD false
     let goals ← if wantText && !r.ok then openGoals r else pure #[]
-    return Json.mkObj ([("ok", Json.bool true), ("passed", Json.bool r.ok), ("messages", Json.arr r.messages),
+    let reach ← if r.ok then pure {} else reachableModules s.env src
+    let messages := r.messages.map fun m =>
+      let text := (m.getObjValAs? String "text").toOption.getD ""
+      let out := if r.ok then #[] else outsideImports s.env reach text
+      if out.isEmpty then m else m.setObjVal! "outside_imports" (Json.arr out)
+    return Json.mkObj ([("ok", Json.bool true), ("passed", Json.bool r.ok), ("messages", Json.arr messages),
       ("decls", Json.arr decls)] ++ (if sugg.isEmpty then [] else [("suggestions", Json.arr sugg)])
       ++ (if goals.isEmpty then [] else [("open_goals", Json.arr goals)]))
 

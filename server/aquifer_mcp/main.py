@@ -278,7 +278,9 @@ async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
     computation has not been authenticated, "rejected": `sorry` or other axioms). L1
     declarations are only counted in `decl_counts`; set `details=True` to list them all.
     An error about an unknown identifier carries `did_you_mean`: existing constants with close
-    names and their types.
+    names and their types. A name clash or ambiguity with a constant of a module your file does
+    not import carries `outside_imports` (that constant and its module): the resident
+    environment loads every corpus, `verify` would not see it; rename or qualify yours.
     Failed checks can include stored results for open goals. `proof_checked` means the proof
     term was kernel checked in that local context; use its `hint` at the indicated line.
     `related_by_meaning` lists proved results related in meaning to an open goal and to your own
