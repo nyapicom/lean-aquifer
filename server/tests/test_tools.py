@@ -38,6 +38,22 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(full["decls"], decls)
             self.assertNotIn("decl_counts", full)
 
+    async def test_check_counts_style_warnings_instead_of_listing_them(self):
+        msgs = [{"severity": "warning", "line": 1, "text": "declaration uses `sorry`"},
+                {"severity": "warning", "line": 2, "text": "Unused variable `h`\n\nNote: This linter can be disabled with …"},
+                {"severity": "warning", "line": 3, "text": "`dif_pos` has been deprecated: Use `dite_eq_left` instead"},
+                {"severity": "error", "line": 4, "text": "unsolved goals"}]
+        server = SimpleNamespace(request=AsyncMock(side_effect=lambda req: {
+            "ok": True, "passed": False, "decls": [], "messages": [dict(m) for m in msgs]}))
+        with patch.object(main, "lean", server, create=True), \
+                patch.dict("os.environ", {"AQUIFER_CHECK_SUGGESTIONS": "off"}):
+            short = await main.check("source")
+            self.assertEqual(short["messages"], [msgs[0], msgs[3]])
+            self.assertEqual(short["style_warnings"], 2)
+            full = await main.check("source", details=True)
+            self.assertEqual(full["messages"], msgs)
+            self.assertNotIn("style_warnings", full)
+
     async def test_check_suggests_names_for_unknown_identifiers(self):
         async def request(req):
             if req["op"] == "check":

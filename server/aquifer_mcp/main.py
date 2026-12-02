@@ -337,6 +337,22 @@ def compact_decls(r: dict) -> None:
     r["decl_counts"] = counts
 
 
+STYLE_WARNING = re.compile(r"This linter can be disabled|has been deprecated")
+
+
+def compact_messages(r: dict) -> None:
+    """Count style warnings (linters, deprecated names) instead of listing them: they repeat on
+    every check of a growing file and bury the errors (dogfood/log/2026-12-02-erdos30-bfr.md)."""
+    msgs = r.get("messages")
+    if not isinstance(msgs, list):
+        return
+    keep = [m for m in msgs if not (m.get("severity") == "warning"
+                                    and STYLE_WARNING.search(m.get("text", "")))]
+    if len(keep) < len(msgs):
+        r["messages"] = keep
+        r["style_warnings"] = len(msgs) - len(keep)
+
+
 @mcp.tool(structured_output=False)
 async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
     """Elaborate a Lean file against the served Mathlib (in seconds). `file` is the file's text
@@ -345,7 +361,8 @@ async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
     line/column), and the new declarations that are not "L1" (standard axioms only) with their
     axioms and trust level ("unverified": native-shaped or legacy native axioms whose
     computation has not been authenticated, "rejected": `sorry` or other axioms). L1
-    declarations are only counted in `decl_counts`; set `details=True` to list them all.
+    declarations are only counted in `decl_counts`, and style warnings (linters, deprecated
+    names) in `style_warnings`; set `details=True` to list them all.
     An error about an unknown identifier carries `did_you_mean`: existing constants with close
     names and their types. A name clash or ambiguity with a constant of a module your file does
     not import carries `outside_imports` (that constant and its module): the resident
@@ -365,6 +382,7 @@ async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
     r = await lean.request({"op": "check", "file": file, "suggest": enabled, "goal_text": by_meaning})
     if isinstance(r, dict) and not details:
         compact_decls(r)
+        compact_messages(r)
     if isinstance(r, dict) and r.get("ok"):
         await suggest_names(r)
     goals = r.pop("open_goals", None) if isinstance(r, dict) else None
