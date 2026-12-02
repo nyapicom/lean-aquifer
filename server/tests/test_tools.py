@@ -116,6 +116,32 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await main.verify("source", "Example.task"), {"passed": True})
         self.assertFalse(server.lock.locked())
 
+    async def test_check_compiles_a_served_module_with_its_own_imports(self):
+        def clash(name):
+            return {"severity": "error", "line": 1, "column": 0,
+                    "text": f"'AquiferMemo.{name}' has already been declared",
+                    "outside_imports": [{"name": f"AquiferMemo.{name}", "module": "AquiferMemo.Sidon"}]}
+
+        for n, fresh in ((3, True), (1, False)):
+            server = SimpleNamespace(
+                request=AsyncMock(return_value={"ok": True, "passed": False,
+                                                "messages": [clash(f"x{i}") for i in range(n)]}),
+                lock=asyncio.Lock(), stop=AsyncMock(), project="project")
+            compiled = AsyncMock(return_value={"ok": True, "passed": True, "messages": []})
+            with patch.object(main, "lean", server, create=True), \
+                    patch.object(main, "compile_messages", compiled), \
+                    patch.dict("os.environ", {"AQUIFER_CHECK_SUGGESTIONS": "off"}):
+                r = await main.check("import Mathlib")
+            if fresh:
+                compiled.assert_awaited_once_with("project", "import Mathlib")
+                server.stop.assert_awaited_once()
+                self.assertTrue(r["passed"])
+                self.assertEqual(r["environment"], "own_imports")
+                self.assertIn("AquiferMemo.Sidon", r["note"])
+            else:
+                compiled.assert_not_awaited()
+                self.assertFalse(r["passed"])
+
     async def test_check_and_verify_accept_an_absolute_path(self):
         import tempfile
         server = SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(return_value={"ok": True}),

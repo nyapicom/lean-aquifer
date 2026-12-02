@@ -33,6 +33,9 @@ class NLTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("square", name_gloss("sq sum le card mul sum sq"))
         self.assertIn("number of elements", name_gloss("sq sum le card mul sum sq"))
         self.assertEqual(phrase_query("Cauchy–Schwarz inequality"), phrase_query("Cauchy-Schwarz inequality"))
+        # accented names are words, without their diacritics as in the index (`remove_diacritics`)
+        self.assertEqual(fts_query("Füredi, Erdős and Lindström"), '"furedi" OR "erdos" OR "lindstrom"')
+        self.assertEqual(phrase_query("Balogh–Füredi–Roy"), '"balogh furedi" OR "furedi roy"')
 
     async def test_definition_docstrings_bridge_own_definitions(self):
         lean = SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(return_value=page(DOCS)))

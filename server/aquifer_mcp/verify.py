@@ -78,3 +78,31 @@ async def verify_file(project: str, serve_bin: str, source: str, declaration: st
             return {"ok": False, "passed": False, "compiled": phase == "audit", "phase": phase,
                     "error": f"verification timed out after {timeout:g} seconds"}
 
+
+
+async def compile_messages(project: str, source: str, timeout: float = 300) -> dict:
+    """Compile a file with its own imports in a fresh process (no audit) and return Lean's
+    messages as `{line, column, severity, text}` (`lean --json`)."""
+    with tempfile.TemporaryDirectory(prefix="aquifer-compile-") as directory:
+        path = Path(directory) / ("AquiferCheck" + uuid.uuid4().hex + ".lean")
+        path.write_text(source, encoding="utf-8")
+        try:
+            rc, out, err = await _run(["lake", "env", "lean", "--json", str(path)], project,
+                                      dict(os.environ), timeout)
+        except asyncio.TimeoutError:
+            return {"ok": False, "passed": False, "error": f"compilation timed out after {timeout:g} seconds"}
+        messages = []
+        for line in out.splitlines():
+            try:
+                m = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(m, dict) and "severity" in m:
+                pos = m.get("pos") or {}
+                messages.append({"line": pos.get("line"), "column": pos.get("column"),
+                                 "severity": m["severity"], "text": m.get("data", "")})
+        errors = any(m["severity"] == "error" for m in messages)
+        r = {"ok": True, "passed": rc == 0 and not errors, "messages": messages}
+        if rc and not errors:
+            r["diagnostics"] = (out + err)[-4000:]
+        return r

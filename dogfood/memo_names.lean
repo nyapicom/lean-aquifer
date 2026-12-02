@@ -23,7 +23,13 @@ unsafe def main (args : List String) : IO UInt32 := do
     let mod := env.header.moduleNames[idx.toNat]!
     unless (`AquiferMemo).isPrefixOf mod do continue
     locals := locals.push (nameJson n).compress
-    if ci matches .thmInfo _ && !n.isInternal && (`AquiferMemo).isPrefixOf n then
+    -- not the equation lemmas Lean generates for a definition (`sidonWindow.eq_1`, `eq_def`):
+    -- they restate the definition and showed up in `search` with the section's docstring
+    let eqn := match n with
+      | .str _ s => s == "eq_def" || s == "eq_unfold" ||
+          (s.startsWith "eq_" && (s.drop 3).all Char.isDigit && s.length > 3)
+      | _ => false
+    if ci matches .thmInfo _ && !n.isInternal && !eqn && (`AquiferMemo).isPrefixOf n then
       names := names.push (Json.mkObj [("n", nameJson n), ("mod", nameJson mod)]).compress
   IO.FS.writeFile namesOut (String.intercalate "\n" names.qsort.toList ++ "\n")
   IO.FS.writeFile localOut (String.intercalate "\n" locals.qsort.toList ++ "\n")

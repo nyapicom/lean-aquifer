@@ -14,6 +14,7 @@ import asyncio
 import json
 import re
 import sqlite3
+import unicodedata
 
 from .lexical import terms
 
@@ -74,8 +75,15 @@ def name_gloss(words: str) -> str:
     return " ".join(dict.fromkeys(NAME_GLOSS[w] for w in words.split() if w in NAME_GLOSS))
 
 
+def fold(text: str) -> str:
+    """Lower case without diacritics, as the index tokenizer (`remove_diacritics 2`) stores words:
+    "Füredi", "Erdős", "Lindström" are matched as "furedi", "erdos", "lindstrom" (dogfooding
+    2026-12-02, Erdős 30 `obryant`: "Füredi" was split into "f" and "redi" and found nothing)."""
+    return "".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c))
+
+
 def fts_query(text: str) -> str:
-    words = [w for w in re.findall(r"[A-Za-z]+|\d+", text.lower()) if w not in STOP and len(w) > 1]
+    words = [w for w in re.findall(r"[A-Za-z]+|\d+", fold(text)) if w not in STOP and len(w) > 1]
     return " OR ".join(f'"{w}"' for w in dict.fromkeys(words))
 
 
@@ -83,7 +91,8 @@ def phrase_query(text: str) -> str:
     """FTS5 phrases of the adjacent content words of the query (separated by spaces or hyphens
     or dashes only, so that a pair does not cross a comma or a stop word; "Cauchy–Schwarz" with
     an en dash is the pair "cauchy schwarz" like "Cauchy-Schwarz")."""
-    toks = list(re.finditer(r"[A-Za-z]+|\d+", text.lower()))
+    text = fold(text)
+    toks = list(re.finditer(r"[A-Za-z]+|\d+", text))
     pairs = []
     for a, b in zip(toks, toks[1:]):
         if re.fullmatch(r"[\s\-\u2010-\u2015]+", text[a.end():b.start()]) and \

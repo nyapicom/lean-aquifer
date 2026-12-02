@@ -227,9 +227,11 @@ theorem sidon_card_le_sqrt_add_rpow_add_one (A : Finset ℕ) (N : ℕ) (hS : IsS
     positivity
   exact le_sqrt_add_rpow_add_one N A.card hN fun m hm => sidon_window_bound_Icc A N m hS hA hm
 
-/-! ### Balogh–Füredi–Roy: `h(N) ≤ √N + 0.998 N^{1/4}` for large `N`
+/-! ### Balogh–Füredi–Roy and O'Bryant: `h(N) ≤ √N + 0.99703 N^{1/4}` for large `N`
 
-From the proof of Erdős 30 `variants.balogh_furedi_roy` (dogfood/Erdos30BFR.lean), after
+From the proofs of Erdős 30 `variants.balogh_furedi_roy` (dogfood/Erdos30BFR.lean, constant 0.998)
+and `variants.obryant` (dogfood/Erdos30OBryant.lean: the same argument with tighter constants
+reaches O'Bryant's 0.99703), after
 Balogh–Füredi–Roy (Amer. Math. Monthly 130 (2023), arXiv:2103.15850), with their case (iii)
 replaced by a bound on each of the four end blocks of windows. Two ingredients, each reusable:
 the variance of the window counts (`sum_sq_card_sidonWindow_sub_le`, `sidon_window_blocks`) and
@@ -789,29 +791,29 @@ lemma sidon_lindstrom_slack (A : Finset ℕ) (N ℓ m s : ℕ) (hS : IsSidon (A 
 
 -- ### The real-number step and the theorem
 
-/-- Real step 1: the window inequality with `k > x² + 0.998 x` leaves little room for the end
-blocks: `U ≤ 0.105 x²`. -/
+/-- Real step 1: the window inequality with `k > x² + 0.99703 x` leaves little room for the end
+blocks: `U ≤ 0.15 x²`. -/
 lemma bfr_real_window (x k m s U : ℝ) (hx : 10 ^ 10 ≤ x) (hm : x ^ 3 ≤ m) (hm' : m ≤ x ^ 3 + 1)
-    (hs : x ^ 3 / 25 - 1 ≤ s) (hk : x ^ 2 + 499 / 500 * x < k)
+    (hs : x ^ 3 / 25 - 1 ≤ s) (hk : x ^ 2 + 99703 / 100000 * x < k)
     (hW : s * U ≤ k * m + m * m - 2 * x * k * m + x ^ 2 * (x ^ 4 + m + 1)) :
-    U ≤ 21 / 200 * x ^ 2 := by
+    U ≤ 3 / 20 * x ^ 2 := by
   have hx1 : 1 ≤ x := by linarith
-  have hT : (1 - 2 * x) * k + m + x ^ 2 ≤ -x ^ 3 + 1 / 250 * x ^ 2 + x + 1 := by nlinarith
-  have hB : -x ^ 3 + 1 / 250 * x ^ 2 + x + 1 ≤ 0 := by nlinarith
+  have hT : (1 - 2 * x) * k + m + x ^ 2 ≤ -x ^ 3 + 297 / 50000 * x ^ 2 + x + 1 := by nlinarith
+  have hB : -x ^ 3 + 297 / 50000 * x ^ 2 + x + 1 ≤ 0 := by nlinarith
   have hm0 : 0 ≤ m := by nlinarith
   have hR : k * m + m * m - 2 * x * k * m + x ^ 2 * (x ^ 4 + m + 1) ≤
-      1 / 250 * x ^ 5 + x ^ 4 + x ^ 3 + x ^ 2 := by
+      297 / 50000 * x ^ 5 + x ^ 4 + x ^ 3 + x ^ 2 := by
     have e : k * m + m * m - 2 * x * k * m + x ^ 2 * (x ^ 4 + m + 1) =
         m * ((1 - 2 * x) * k + m + x ^ 2) + x ^ 6 + x ^ 2 := by ring
-    have h1 : m * ((1 - 2 * x) * k + m + x ^ 2) ≤ m * (-x ^ 3 + 1 / 250 * x ^ 2 + x + 1) :=
+    have h1 : m * ((1 - 2 * x) * k + m + x ^ 2) ≤ m * (-x ^ 3 + 297 / 50000 * x ^ 2 + x + 1) :=
       mul_le_mul_of_nonneg_left hT hm0
-    have h2 : m * (-x ^ 3 + 1 / 250 * x ^ 2 + x + 1) ≤ x ^ 3 * (-x ^ 3 + 1 / 250 * x ^ 2 + x + 1) :=
+    have h2 : m * (-x ^ 3 + 297 / 50000 * x ^ 2 + x + 1) ≤ x ^ 3 * (-x ^ 3 + 297 / 50000 * x ^ 2 + x + 1) :=
       mul_le_mul_of_nonpos_right hm hB
     nlinarith
   by_contra hU
   push Not at hU
   have hs0 : 0 ≤ x ^ 3 / 25 - 1 := by nlinarith
-  have h3 : (x ^ 3 / 25 - 1) * (21 / 200 * x ^ 2) ≤ s * U :=
+  have h3 : (x ^ 3 / 25 - 1) * (3 / 20 * x ^ 2) ≤ s * U :=
     mul_le_mul hs hU.le (by positivity) (by linarith)
   have hx4 : 10 ^ 10 * x ^ 4 ≤ x ^ 5 := by
     have : 0 ≤ x ^ 4 := by positivity
@@ -830,33 +832,33 @@ lemma bfr_q_ge (x k l r R : ℝ) (hl : l ≤ x) (hk : x + l ≤ k) :
   refine le_max_of_le_right (le_min (le_min ?_ ?_) ?_) <;> linarith
 
 /-- Core of real step 2: `Q₁ ≥ ℓ - a - b`, `Q₂ ≥ ℓ - c - d`, `a² + b² + c² + d² ≤ 0.105 x²` give
-`Q₁² + Q₂² ≥ 0.54 x²`. -/
+`Q₁² + Q₂² ≥ 0.42 x²`. -/
 lemma bfr_real_long_pairs_core (x l a b c d Q₁ Q₂ : ℝ) (hx : 10 ^ 10 ≤ x)
     (hl : 17 * x / 20 - 1 ≤ l) (q1 : l - a - b ≤ Q₁) (q2 : l - c - d ≤ Q₂)
-    (hU : a ^ 2 + b ^ 2 + c ^ 2 + d ^ 2 ≤ 21 / 200 * x ^ 2) :
-    27 / 50 * x ^ 2 ≤ Q₁ ^ 2 + Q₂ ^ 2 := by
-  have hsum : (a + b + c + d) ^ 2 ≤ 4 * (21 / 200 * x ^ 2) := by
+    (hU : a ^ 2 + b ^ 2 + c ^ 2 + d ^ 2 ≤ 3 / 20 * x ^ 2) :
+    21 / 50 * x ^ 2 ≤ Q₁ ^ 2 + Q₂ ^ 2 := by
+  have hsum : (a + b + c + d) ^ 2 ≤ 4 * (3 / 20 * x ^ 2) := by
     nlinarith [sq_nonneg (a - b), sq_nonneg (a - c), sq_nonneg (a - d), sq_nonneg (b - c),
       sq_nonneg (b - d), sq_nonneg (c - d)]
   have hx0 : 0 ≤ x := by linarith
-  have he : a + b + c + d ≤ 13 / 20 * x := by
+  have he : a + b + c + d ≤ 31 / 40 * x := by
     by_contra h
     push Not at h
-    have h0 : 0 ≤ 13 / 20 * x := by linarith
+    have h0 : 0 ≤ 31 / 40 * x := by linarith
     have := mul_lt_mul'' h h h0 h0
     nlinarith
-  have hq : 26 / 25 * x ≤ Q₁ + Q₂ := by linarith
-  have h2 : (26 / 25 * x) ^ 2 ≤ (Q₁ + Q₂) ^ 2 := by
-    have : 0 ≤ 26 / 25 * x := by linarith
+  have hq : 23 / 25 * x ≤ Q₁ + Q₂ := by linarith
+  have h2 : (23 / 25 * x) ^ 2 ≤ (Q₁ + Q₂) ^ 2 := by
+    have : 0 ≤ 23 / 25 * x := by linarith
     exact pow_le_pow_left₀ this hq 2
   nlinarith [sq_nonneg (Q₁ - Q₂)]
 
-/-- Real step 2: with `U ≤ 0.105 x²`, the long orderPairs give `q₁² + q₂² ≥ 0.54 x²`. -/
+/-- Real step 2: with `U ≤ 0.15 x²`, the long orderPairs give `q₁² + q₂² ≥ 0.42 x²`. -/
 lemma bfr_real_long_pairs (x k l r₁ R₁ r₂ R₂ : ℝ) (hx : 10 ^ 10 ≤ x)
     (hl : 17 * x / 20 - 1 ≤ l) (hl' : l ≤ 17 * x / 20) (hk : x ^ 2 ≤ k)
     (hU : max 0 (x - r₁) ^ 2 + max 0 (R₁ - x) ^ 2 + max 0 (x - r₂) ^ 2 + max 0 (R₂ - x) ^ 2 ≤
-      21 / 200 * x ^ 2) :
-    27 / 50 * x ^ 2 ≤ max 0 (min (min r₁ (l + r₁ - R₁)) (k - R₁)) ^ 2 +
+      3 / 20 * x ^ 2) :
+    21 / 50 * x ^ 2 ≤ max 0 (min (min r₁ (l + r₁ - R₁)) (k - R₁)) ^ 2 +
       max 0 (min (min r₂ (l + r₂ - R₂)) (k - R₂)) ^ 2 := by
   have hxl : l ≤ x := by linarith
   have hxk : x + l ≤ k := by nlinarith
@@ -872,33 +874,33 @@ lemma bfr_real_gap (x k m s l : ℝ) (hx : 10 ^ 10 ≤ x) (hm : x ^ 3 ≤ m) (hs
   have hx3 : x ≤ x ^ 2 := by nlinarith
   nlinarith
 
-/-- Real step 4: Lindström's count at `k > x² + 0.998 x` leaves `x⁴ ℓ(ℓ+1) - D(D+1) ≤ 0.023 x⁵`. -/
+/-- Real step 4: Lindström's count at `k > x² + 0.99703 x` leaves `x⁴ ℓ(ℓ+1) - D(D+1) ≤ 0.024 x⁵`. -/
 lemma bfr_real_lindstrom (x k l : ℝ) (hx : 10 ^ 10 ≤ x) (hl : 17 * x / 20 - 1 ≤ l)
-    (hl' : l ≤ 17 * x / 20) (hk : x ^ 2 + 499 / 500 * x < k) :
+    (hl' : l ≤ 17 * x / 20) (hk : x ^ 2 + 99703 / 100000 * x < k) :
     x ^ 4 * l * (l + 1) - (l * k - l * (l + 1) / 2) * (l * k - l * (l + 1) / 2 + 1) ≤
-      23 / 1000 * x ^ 5 := by
-  set y := 499 / 500 * x - (l + 1) / 2 with hy
+      24 / 1000 * x ^ 5 := by
+  set y := 99703 / 100000 * x - (l + 1) / 2 with hy
   have hl0 : 0 ≤ l := by linarith
-  have hy0 : 573 / 1000 * x - 1 / 2 ≤ y := by rw [hy]; linarith
+  have hy0 : 572 / 1000 * x - 1 / 2 ≤ y := by rw [hy]; linarith
   have hD0 : l * (x ^ 2 + y) ≤ l * k - l * (l + 1) / 2 := by
-    have : l * (x ^ 2 + 499 / 500 * x) ≤ l * k := mul_le_mul_of_nonneg_left hk.le hl0
+    have : l * (x ^ 2 + 99703 / 100000 * x) ≤ l * k := mul_le_mul_of_nonneg_left hk.le hl0
     rw [hy]; nlinarith
   have hD0' : 0 ≤ l * (x ^ 2 + y) := by
     have : 0 ≤ y := by nlinarith
     positivity
   have hDD : (l * (x ^ 2 + y)) ^ 2 ≤
       (l * k - l * (l + 1) / 2) * (l * k - l * (l + 1) / 2 + 1) := by nlinarith
-  have hly : 9741 / 10000 * x ^ 2 - 2 * x ≤ 2 * l * y := by nlinarith
+  have hly : 9724 / 10000 * x ^ 2 - 2 * x ≤ 2 * l * y := by nlinarith
   have hmain : x ^ 4 * l * (l + 1) - (l * (x ^ 2 + y)) ^ 2 ≤ l * x ^ 2 * (x ^ 2 - 2 * l * y) := by
     have : 0 ≤ l * (l * y ^ 2) := by positivity
     rw [hy] at this ⊢; nlinarith
   have hx1 : 1 ≤ x := by linarith
-  have h5 : l * x ^ 2 * (x ^ 2 - 2 * l * y) ≤ 17 * x / 20 * x ^ 2 * (259 / 10000 * x ^ 2 + 2 * x) := by
-    have hb : x ^ 2 - 2 * l * y ≤ 259 / 10000 * x ^ 2 + 2 * x := by linarith
-    have hb0 : 0 ≤ 259 / 10000 * x ^ 2 + 2 * x := by positivity
-    calc l * x ^ 2 * (x ^ 2 - 2 * l * y) ≤ l * x ^ 2 * (259 / 10000 * x ^ 2 + 2 * x) :=
+  have h5 : l * x ^ 2 * (x ^ 2 - 2 * l * y) ≤ 17 * x / 20 * x ^ 2 * (276 / 10000 * x ^ 2 + 2 * x) := by
+    have hb : x ^ 2 - 2 * l * y ≤ 276 / 10000 * x ^ 2 + 2 * x := by linarith
+    have hb0 : 0 ≤ 276 / 10000 * x ^ 2 + 2 * x := by positivity
+    calc l * x ^ 2 * (x ^ 2 - 2 * l * y) ≤ l * x ^ 2 * (276 / 10000 * x ^ 2 + 2 * x) :=
           mul_le_mul_of_nonneg_left hb (by positivity)
-      _ ≤ 17 * x / 20 * x ^ 2 * (259 / 10000 * x ^ 2 + 2 * x) :=
+      _ ≤ 17 * x / 20 * x ^ 2 * (276 / 10000 * x ^ 2 + 2 * x) :=
           mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right hl' (by positivity)) hb0
   have hx4 : 10 ^ 10 * x ^ 4 ≤ x ^ 5 := by
     have : 0 ≤ x ^ 4 := by positivity
@@ -907,7 +909,7 @@ lemma bfr_real_lindstrom (x k l : ℝ) (hx : 10 ^ 10 ≤ x) (hl : 17 * x / 20 - 
 
 /-- **The real-number step of Balogh–Füredi–Roy.** `x = N^{1/4}`, `m ≈ x³`, `s ≈ x³/25`,
 `ℓ ≈ 17x/20`, `c = x`; the window inequality (`hW`) and Lindström with long orderPairs (`hP`) force
-`k ≤ x² + 0.998 x`. -/
+`k ≤ x² + 0.99703 x` (O'Bryant's constant; the constants have slack down to about 0.9965). -/
 lemma bfr_real (x k m s l r₁ R₁ r₂ R₂ : ℝ) (hx : 10 ^ 10 ≤ x)
     (hm : x ^ 3 ≤ m) (hm' : m ≤ x ^ 3 + 1) (hs : x ^ 3 / 25 - 1 ≤ s) (hs' : s ≤ x ^ 3 / 25)
     (hl : 17 * x / 20 - 1 ≤ l) (hl' : l ≤ 17 * x / 20) (hk0 : 0 ≤ k) (hk : k ≤ x ^ 2 + 5 * x)
@@ -917,26 +919,26 @@ lemma bfr_real (x k m s l r₁ R₁ r₂ R₂ : ℝ) (hx : 10 ^ 10 ≤ x)
         (max 0 (min (min r₁ (l + r₁ - R₁)) (k - R₁)) ^ 2 +
           max 0 (min (min r₂ (l + r₂ - R₂)) (k - R₂)) ^ 2) * (m - 2 * s - l * k) ≤
       x ^ 4 * l * (l + 1)) :
-    k ≤ x ^ 2 + 0.998 * x := by
+    k ≤ x ^ 2 + 0.99703 * x := by
   by_contra hcon
-  have hk' : x ^ 2 + 499 / 500 * x < k := by norm_num at hcon ⊢; linarith
+  have hk' : x ^ 2 + 99703 / 100000 * x < k := by norm_num at hcon ⊢; linarith
   have hU := bfr_real_window x k m s _ hx hm hm' hs hk' hW
   have hQ := bfr_real_long_pairs x k l r₁ R₁ r₂ R₂ hx hl hl' (by nlinarith) hU
   have hG := bfr_real_gap x k m s l hx hm hs' hl' hk0 hk
   have hL := bfr_real_lindstrom x k l hx hl hl' hk'
   have hx5 : 0 < x ^ 5 := by positivity
-  have : 27 / 50 * x ^ 2 * (69 / 1000 * x ^ 3) ≤
+  have : 21 / 50 * x ^ 2 * (69 / 1000 * x ^ 3) ≤
       (max 0 (min (min r₁ (l + r₁ - R₁)) (k - R₁)) ^ 2 +
         max 0 (min (min r₂ (l + r₂ - R₂)) (k - R₂)) ^ 2) * (m - 2 * s - l * k) :=
     mul_le_mul hQ hG (by positivity) (by positivity)
-  have e : 27 / 50 * x ^ 2 * (69 / 1000 * x ^ 3) = 1863 / 50000 * x ^ 5 := by ring
+  have e : 21 / 50 * x ^ 2 * (69 / 1000 * x ^ 3) = 1449 / 50000 * x ^ 5 := by ring
   linarith
 
-/-- **Balogh–Füredi–Roy bound for Sidon sets** (2023). A Sidon set (B₂ set) `A ⊆ {0, …, N}` with
-`N ≥ 10⁴⁰` has at most `√N + 0.998 N^{1/4}` elements. -/
-theorem sidon_card_le_bfr (A : Finset ℕ) (N : ℕ) (hS : IsSidon (A : Set ℕ))
+/-- **O'Bryant's bound for Sidon sets** (2022), by the method of Balogh–Füredi–Roy. A Sidon set
+(B₂ set) `A ⊆ {0, …, N}` with `N ≥ 10⁴⁰` has at most `√N + 0.99703 N^{1/4}` elements. -/
+theorem sidon_card_le_obryant (A : Finset ℕ) (N : ℕ) (hS : IsSidon (A : Set ℕ))
     (hA : A ⊆ range (N + 1)) (hN : 10 ^ 40 ≤ N) :
-    (A.card : ℝ) ≤ (N : ℝ).sqrt + (0.998 : ℝ) * (N : ℝ) ^ (4⁻¹ : ℝ) := by
+    (A.card : ℝ) ≤ (N : ℝ).sqrt + (0.99703 : ℝ) * (N : ℝ) ^ (4⁻¹ : ℝ) := by
   set k := A.card
   set x : ℝ := (N : ℝ) ^ (4⁻¹ : ℝ) with hxdef
   have hx4 : x ^ 4 = N := by
@@ -952,7 +954,7 @@ theorem sidon_card_le_bfr (A : Finset ℕ) (N : ℕ) (hS : IsSidon (A : Set ℕ)
     norm_num at this ⊢
     linarith
   rw [hsqrt]
-  by_cases hsmall : (k : ℝ) ≤ x ^ 2 + 0.998 * x
+  by_cases hsmall : (k : ℝ) ≤ x ^ 2 + 0.99703 * x
   · exact hsmall
   push Not at hsmall
   have hk5 : (k : ℝ) ≤ x ^ 2 + 5 * x := by
@@ -991,6 +993,15 @@ theorem sidon_card_le_bfr (A : Finset ℕ) (N : ℕ) (hS : IsSidon (A : Set ℕ)
   have hP := sidon_lindstrom_slack A N ℓ m s hS hA hℓk hgap hmN _ _ _ _ rfl rfl rfl rfl
   rw [← hx4] at hW hP
   exact bfr_real x k m s ℓ _ _ _ _ hx hm hm'.le hs hs' hl hl' (by positivity) hk5 hW hP
+
+/-- **Balogh–Füredi–Roy bound for Sidon sets** (2023). A Sidon set (B₂ set) `A ⊆ {0, …, N}` with
+`N ≥ 10⁴⁰` has at most `√N + 0.998 N^{1/4}` elements (a corollary of `sidon_card_le_obryant`). -/
+theorem sidon_card_le_bfr (A : Finset ℕ) (N : ℕ) (hS : IsSidon (A : Set ℕ))
+    (hA : A ⊆ range (N + 1)) (hN : 10 ^ 40 ≤ N) :
+    (A.card : ℝ) ≤ (N : ℝ).sqrt + (0.998 : ℝ) * (N : ℝ) ^ (4⁻¹ : ℝ) := by
+  refine (sidon_card_le_obryant A N hS hA hN).trans ?_
+  gcongr
+  norm_num
 
 end BFR
 

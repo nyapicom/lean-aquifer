@@ -23,7 +23,7 @@ from .attempts import Attempts
 from .lexical import LexicalIndex
 from .nl import NLIndex, goal_query, load_summaries
 from .lean import LeanServer
-from .verify import verify_file
+from .verify import compile_messages, verify_file
 
 LEGACY_INSTRUCTIONS = """Aquifer is a shared base of kernel-verified Lean 4 + Mathlib results (theorems with \
 proofs, and open statements), looked up by meaning. Someone may already have proved your goal or \
@@ -337,6 +337,13 @@ def compact_decls(r: dict) -> None:
     r["decl_counts"] = counts
 
 
+def redeclares_served(r: dict) -> bool:
+    """Three or more errors redeclare constants of modules outside the file's imports: the file is
+    a served module itself. One clash is an unlucky name, reported with `outside_imports`."""
+    return sum(1 for m in r.get("messages") or [] if m.get("severity") == "error"
+               and "already been declared" in m.get("text", "") and m.get("outside_imports")) >= 3
+
+
 STYLE_WARNING = re.compile(r"This linter can be disabled|has been deprecated")
 
 
@@ -367,6 +374,8 @@ async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
     names and their types. A name clash or ambiguity with a constant of a module your file does
     not import carries `outside_imports` (that constant and its module): the resident
     environment loads every corpus, `verify` would not see it; rename or qualify yours.
+    A file that redeclares many served constants (a memo file already synced) is compiled
+    with its own imports instead (`environment: "own_imports"`, no suggestions).
     Failed checks can include stored results for open goals. `proof_checked` means the proof
     term was kernel checked in that local context; use its `hint` at the indicated line.
     `related_by_meaning` lists proved results related in meaning to an open goal and to your own
@@ -380,6 +389,20 @@ async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
     if error:
         return error
     r = await lean.request({"op": "check", "file": file, "suggest": enabled, "goal_text": by_meaning})
+    if isinstance(r, dict) and redeclares_served(r):
+        # The file is (a version of) a module the resident environment already loads, e.g. a
+        # memo file after `memo_sync.py`: every declaration "has already been declared". Compile it
+        # with its own imports instead (dogfood/log/2026-12-02-erdos30-bfr.md, friction 1).
+        clashes = sorted({o.get("module") for m in r["messages"] for o in m.get("outside_imports", [])} - {None})
+        async with lean.lock:
+            await lean.stop()
+            r = await compile_messages(lean.project, file)
+        r["environment"] = "own_imports"
+        r["note"] = ("the file redeclares constants of served modules " + ", ".join(clashes) +
+                     ", so it was compiled with its own imports; no suggestions or declaration audit")
+        if not details:
+            compact_messages(r)
+        return finish(r)
     if isinstance(r, dict) and not details:
         compact_decls(r)
         compact_messages(r)
