@@ -2,7 +2,8 @@
 Memo entries on Sidon sets (Aquifer dogfooding, 2026-12).
 From the proofs of Erdős 30 `variants.erdos_turan` (dogfood/Erdos30ErdosTuran.lean),
 `variants.lindstrom` (dogfood/Erdos30Lindstrom.lean) and `variants.balogh_furedi_roy`
-(dogfood/Erdos30BFR.lean). Apache-2.0.
+(dogfood/Erdos30BFR.lean), and the lower bound of `variants.singer` (dogfood/Erdos30Singer.lean).
+Apache-2.0.
 `IsSidon` is formal-conjectures' definition (FormalConjecturesForMathlib).
 -/
 import Mathlib
@@ -1004,5 +1005,124 @@ theorem sidon_card_le_bfr (A : Finset ℕ) (N : ℕ) (hS : IsSidon (A : Set ℕ)
   norm_num
 
 end BFR
+
+/-! ### Lower bounds: the Bose–Chowla construction, `h(N) ≥ (1 - o(1)) √N`
+
+From Erdős 30 `variants.singer` (dogfood/Erdos30Singer.lean). -/
+
+section BoseChowla
+
+open Finset
+
+/-- **Products of linear factors over a subfield.** If `θ` lies outside the image of the subfield
+`F` and `(θ + x)(θ + y) = (θ + u)(θ + v)` with `x, y, u, v ∈ F`, then `{x, y} = {u, v}`. This is
+the step behind the Bose–Chowla and Singer Sidon sets (`θ` a generator of a field extension). -/
+lemma bose_pair_eq {F K : Type*} [Field F] [Field K] [Algebra F K] {θ : K}
+    (hθ : ∀ c : F, θ ≠ algebraMap F K c) {x y u v : F}
+    (h : (θ + algebraMap F K x) * (θ + algebraMap F K y) =
+      (θ + algebraMap F K u) * (θ + algebraMap F K v)) :
+    (x = u ∧ y = v) ∨ (x = v ∧ y = u) := by
+  have hlin : (algebraMap F K (x + y - u - v)) * θ = algebraMap F K (u * v - x * y) := by
+    simp only [map_sub, map_add, map_mul]; linear_combination h
+  have hs : x + y - u - v = 0 := by
+    by_contra hs
+    apply hθ ((u * v - x * y) / (x + y - u - v))
+    rw [map_div₀, ← hlin, mul_div_cancel_left₀]
+    exact (map_ne_zero _).2 hs
+  have hp : u * v - x * y = 0 := by
+    rw [hs, map_zero, zero_mul, eq_comm, map_eq_zero] at hlin; exact hlin
+  have hq : (x - u) * (x - v) = 0 := by linear_combination x * hs + hp
+  rcases mul_eq_zero.1 hq with h1 | h1
+  · exact Or.inl ⟨by linear_combination h1, by linear_combination hs - h1⟩
+  · exact Or.inr ⟨by linear_combination h1, by linear_combination hs - h1⟩
+
+/-- **Bose–Chowla Sidon set.** For every prime `p` there is a Sidon set of `p` naturals below
+`p² - 1`. Use it for lower bounds on the largest Sidon subset of an interval, `h(N) ≥ (1 - o(1))√N`
+(with primes in short intervals), as in Singer's construction. -/
+lemma exists_sidon_card_prime (p : ℕ) [hp : Fact p.Prime] :
+    ∃ A : Finset ℕ, A ⊆ range (p ^ 2 - 1) ∧ A.card = p ∧ IsSidon (A : Set ℕ) := by
+  classical
+  have hp2 := hp.out.two_le
+  let K := GaloisField p 2
+  letI : Fintype K := Fintype.ofFinite K
+  have hK : Fintype.card K = p ^ 2 := by
+    rw [← Nat.card_eq_fintype_card]; exact GaloisField.card p 2 (by norm_num)
+  obtain ⟨g, hg⟩ := IsCyclic.exists_generator (α := Kˣ)
+  have hord : orderOf g = p ^ 2 - 1 := by
+    rw [orderOf_eq_card_of_forall_mem_zpowers hg, Nat.card_eq_fintype_card, Fintype.card_units, hK]
+  have hθ : ∀ c : ZMod p, (g : K) ≠ algebraMap (ZMod p) K c := by
+    intro c hc
+    have hc0 : c ≠ 0 := by rintro rfl; simp at hc
+    have h1 : g ^ (p - 1) = 1 := by
+      ext
+      rw [Units.val_pow_eq_pow_val, hc, ← map_pow, ZMod.pow_card_sub_one_eq_one hc0, map_one,
+        Units.val_one]
+    have h2 := Nat.le_of_dvd (by omega) (hord ▸ orderOf_dvd_of_pow_eq_one h1)
+    have : p < p ^ 2 := by nlinarith
+    omega
+  have hex : ∀ x : ZMod p, ∃ n < p ^ 2 - 1, (g : K) ^ n = g + algebraMap (ZMod p) K x := by
+    intro x
+    have hne : (g : K) + algebraMap (ZMod p) K x ≠ 0 := by
+      intro h0
+      exact hθ (-x) (by rw [map_neg]; exact eq_neg_of_add_eq_zero_left h0)
+    have hmem := (isOfFinOrder_of_finite g).mem_zpowers_iff_mem_range_orderOf.1
+      (hg (Units.mk0 _ hne))
+    obtain ⟨n, hn, hgn⟩ := Finset.mem_image.1 hmem
+    refine ⟨n, hord ▸ Finset.mem_range.1 hn, ?_⟩
+    have := congrArg Units.val hgn
+    simpa using this
+  choose f hf hfx using hex
+  have hfinj : ∀ x y, f x = f y → x = y := by
+    intro x y hxy
+    have := (hfx x).symm.trans (hxy ▸ hfx y)
+    exact (algebraMap (ZMod p) K).injective (add_left_cancel this)
+  have hpow : ∀ a b, a < p ^ 2 - 1 → b < p ^ 2 - 1 → (g : K) ^ a = (g : K) ^ b → a = b := by
+    intro a b ha hb hab
+    have : g ^ a = g ^ b := Units.ext (by simpa using hab)
+    rw [pow_inj_mod, hord, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
+    exact this
+  refine ⟨univ.image f, ?_, ?_, ?_⟩
+  · intro a ha
+    obtain ⟨x, -, rfl⟩ := mem_image.1 ha
+    exact mem_range.2 (hf x)
+  · rw [card_image_of_injective _ hfinj, card_univ, ZMod.card]
+  · intro i₁ hi₁ j₁ hj₁ i₂ hi₂ j₂ hj₂ he
+    simp only [coe_image, coe_univ, Set.image_univ, Set.mem_range] at hi₁ hj₁ hi₂ hj₂
+    obtain ⟨x, rfl⟩ := hi₁
+    obtain ⟨u, rfl⟩ := hj₁
+    obtain ⟨y, rfl⟩ := hi₂
+    obtain ⟨v, rfl⟩ := hj₂
+    have hprod : ((g : K) + algebraMap (ZMod p) K x) * (g + algebraMap (ZMod p) K y) =
+        (g + algebraMap (ZMod p) K u) * (g + algebraMap (ZMod p) K v) := by
+      rw [← hfx, ← hfx, ← hfx, ← hfx, ← pow_add, ← pow_add, he]
+    rcases bose_pair_eq (hθ) hprod with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · exact Or.inl ⟨rfl, rfl⟩
+    · exact Or.inr ⟨rfl, rfl⟩
+
+/-- **Lower bound for the largest Sidon subset from a Sidon set.** If `A ⊆ {0, …, M - 1}` is Sidon
+and `M ≤ N`, then the largest Sidon subset of `{1, …, N}` (`h(N)`) has at least `|A|` elements
+(shift `A` by one). Use it to turn a construction into a lower bound on `h(N)`. -/
+lemma card_le_maxSidonSubsetCard_Icc (A : Finset ℕ) (M N : ℕ) (hA : A ⊆ range M) (hS : IsSidon (A : Set ℕ))
+    (hMN : M ≤ N) : A.card ≤ (Finset.Icc 1 N).maxSidonSubsetCard := by
+  classical
+  have hB : A.image (· + 1) ⊆ Icc 1 N := by
+    intro b hb
+    obtain ⟨a, ha, rfl⟩ := mem_image.1 hb
+    have := mem_range.1 (hA ha)
+    simp only [mem_Icc]; omega
+  have hBS : IsSidon ((A.image (· + 1) : Finset ℕ) : Set ℕ) := by
+    intro i₁ hi₁ j₁ hj₁ i₂ hi₂ j₂ hj₂ he
+    simp only [coe_image, Set.mem_image, mem_coe] at hi₁ hj₁ hi₂ hj₂
+    obtain ⟨a₁, ha₁, rfl⟩ := hi₁
+    obtain ⟨b₁, hb₁, rfl⟩ := hj₁
+    obtain ⟨a₂, ha₂, rfl⟩ := hi₂
+    obtain ⟨b₂, hb₂, rfl⟩ := hj₂
+    have := hS a₁ ha₁ b₁ hb₁ a₂ ha₂ b₂ hb₂ (by omega)
+    omega
+  have hcard : (A.image (· + 1)).card = A.card := card_image_of_injective _ (add_left_injective 1)
+  rw [← hcard]
+  exact Finset.le_sup (f := Finset.card) (mem_filter.2 ⟨mem_powerset.2 hB, hBS⟩)
+
+end BoseChowla
 
 end AquiferMemo

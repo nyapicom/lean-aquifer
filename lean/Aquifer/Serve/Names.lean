@@ -38,7 +38,8 @@ each word of the last component of `q` that it lacks costs 6 (at most one may be
 none when that component is a single word), each word that `q` does not have costs 1, and a last
 component equal to that of `q` counts 2 (`Finset.sq_sum_le_card_mul_sum_sq` ↦ the root
 `sq_sum_le_card_mul_sum_sq`; `Nat.Coprime.mul` ↦ `Nat.Coprime.mul_right` before `Nat.mul`).
-Ties go to the shorter name. -/
+Ties go to the shorter name. A constant named exactly `q` comes first (`search(name=
+"GaloisField.card")` listed `Nat.card` and not the constant itself; dogfooding, 2026-12-02). -/
 def nameCandidates (table : Array (Name × Array String)) (q : Name) (limit : Nat) : Array Name :=
   Id.run do
   let lastStr := q.componentsRev.head?.map toString |>.getD ""
@@ -49,7 +50,10 @@ def nameCandidates (table : Array (Name × Array String)) (q : Name) (limit : Na
   let mut scored : Array (Int × Nat × Name) := #[]
   for (c, ts) in table do
     let missing := (last.filter (!ts.contains ·)).size
-    if missing > allowed || c == q then continue
+    if c == q then
+      scored := scored.push (1000, 0, c)
+      continue
+    if missing > allowed then continue
     let hits := (ns.filter ts.contains).size + last.size - missing
     let extra := ts.size - hits
     let exact : Int := if (c.componentsRev.head?.map toString) == some lastStr then 2 else 0

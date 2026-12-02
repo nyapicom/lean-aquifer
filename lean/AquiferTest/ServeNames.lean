@@ -13,5 +13,7 @@ open Lean Aquifer.Serve
   (nameCandidates table `Nat.Coprime.mul 2 == #[`Nat.Coprime.mul_right, `Nat.coprime_mul_iff_left]) &&
   (nameCandidates table `Finset.sq_sum_le_card_mul_sum_sq 1 == #[`sq_sum_le_card_mul_sum_sq]) &&
   ((nameCandidates table `Nat.ordCompl_mul_self 5).contains `Nat.ordCompl_mul) &&
-  !((nameCandidates table `Nat.ordCompl_mul_self 5).contains `Nat.ordCompl_le)
+  !((nameCandidates table `Nat.ordCompl_mul_self 5).contains `Nat.ordCompl_le) &&
+  -- the constant named exactly by the query comes first
+  (nameCandidates table `PNat.Coprime.mul 2 == #[`PNat.Coprime.mul, `Nat.Coprime.mul_right])
 
