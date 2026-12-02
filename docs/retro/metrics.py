@@ -6,8 +6,8 @@ Repo part: size of what every session reads, size of the current-rule documents,
 ADR count, open fix candidates, logs since the last retro.
 Claude part (when the local transcript directory exists): per session, assistant
 turns, context read per turn (cache reads / turns, a proxy for the context size),
-and output tokens; for the longest of them, tool-result characters per tool (Bash split by
-its first word). Codex sessions are not covered.
+and output tokens; for the longest of them and the newest, tool-result characters per tool
+(Bash split by its first word), so that the newest session can be compared with the longest. Codex sessions are not covered.
 """
 
 from __future__ import annotations
@@ -119,6 +119,8 @@ def claude_part(n: int) -> None:
             longest, most = f, turns
     if longest:
         tool_breakdown(longest)
+    if files and files[-1] != longest:
+        tool_breakdown(files[-1])
 
 
 def main() -> None:

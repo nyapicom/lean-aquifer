@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。判断の理由は ADR、細かい経過は各作業の記録（`dogfood/log/`、`bench/*/README.md`）に書き、ここからはリンクする。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)に残してある。
 
-最終更新: 2026-12-02（Claude。Erdős 30 `singer`・`isEquivalent_sqrt` と名前の検索の改修の後。`carter_hunter_obryant` は見送り）
+最終更新: 2026-12-02（Claude。Erdős 30 `singer`・`isEquivalent_sqrt`、名前の検索の改修、ふりかえり 3 の後。`carter_hunter_obryant` は見送り）
 
 ## 目標と今の進め方
 
@@ -30,13 +30,14 @@
 
 進め方とルールは [dogfood/README.md](../dogfood/README.md)（改修 → 使用 → 改修、2 回以上出た候補は次の問題の前に直す）。3 問ごとに [ふりかえり](retro/README.md)（最新: [2026-12-02 の 2 回目](retro/2026-12-02-2.md)）。
 
-1. 次: ふりかえり 3（[最新](retro/2026-12-02-2.md)の Try 1〜3 を判定する。Sidon の分野の 6 問をまとめる。[`singer`](../dogfood/log/2026-12-02-erdos30-singer.md)・[`isEquivalent_sqrt`](../dogfood/log/2026-12-02-erdos30-isequivalent-sqrt.md) の記録）。その後は分野を替える（Erdős 30 の残りは未解決か、計算機の LP に頼る `carter_hunter_obryant`）。次の分野はふりかえりで決める
+1. 次の使用: 分野を替えて Erdős 32 `variants.log_squared`（素数の加法的補集合 A で、|A ∩ [1, N]| = O((log N)²) となるものがある。Erdős 1954）。規則: 番号順で最初の「research solved・外部の形式的証明のリンクなし」の主張（[ふりかえり 3](retro/2026-12-02-3.md) の Try 1）。見込みを立てる前に、使う道具（素数の個数の評価、Chebyshev の評価。Mathlib の `Mathlib.NumberTheory.Chebyshev`・`LSeries.WeakPNT`）を `search` で確かめて記録に書く
 2. 改修の候補（[回数] は記録に出た回数。済んだもの・1 回だけで再発しなかったものは消し、git の履歴と記録に任せる）:
    - [—] メモの自動収録・重複の束ね・来歴、使われないメモの整理（ADR 0016・0018 の方針から。記録には未出）
    - 言葉の検索の語彙のずれ（Mathlib の補題が出ない）は、改修ではなく [Q-NL-1](open-questions.md) に例を集める（2 件）
+   - [—] `search(source=...)` の一覧が 1 回約 6 千字（公理の配列が 20 件分）。不変条件 4（全応答で公理を返す）と両立する縮め方を決めてから（[ふりかえり 3](retro/2026-12-02-3.md) の Try 2）
    - [1] `check` の `related_by_meaning` が代数の誤り・基数の小さなゴールで無関係な結果を出す（[記録](../dogfood/log/2026-12-02-erdos30-singer.md) friction 2）
    - 2026-12-02 に直したもの: アクセント付きの名前の検索、メモのコーパスの等式の補題、メモのファイル自体の `check`（MCP 経由で確認済み）、`search(name=)` が完全一致の名前を返さない（[記録](../dogfood/log/2026-12-02-erdos30-singer.md)の 5）
-3. 次のふりかえり: 1 の最初に行う
+3. 次のふりかえり: 3 問の後（[最新](retro/2026-12-02-3.md)の Try 1・2 を判定する）
 
 ## 保留中（測定）
 
