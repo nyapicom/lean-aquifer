@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。判断の理由は ADR、細かい経過は各作業の記録（`dogfood/log/`、`bench/*/README.md`）に書き、ここからはリンクする。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)に残してある。
 
-最終更新: 2026-12-02（Claude。Erdős 36 `haugland_1996`・`haugland_2022`・`variants.exists` を証明（Swinnerton-Dyer の上界を有限の和で）。Erdős 30 の 2 主張を Palomar に申請。メモに来歴）
+最終更新: 2026-12-02（Claude。ふりかえり 4: `search(source=)` の縮小、来歴だけの同期、見送りの理由に出典を求める規則、作業ごとの再起動。改修候補 7 → 4 件）
 
 ## 目標と今の進め方
 
@@ -28,24 +28,21 @@
 
 ## 次の作業
 
-進め方とルールは [dogfood/README.md](../dogfood/README.md)（改修 → 使用 → 改修、2 回以上出た候補は次の問題の前に直す）。3 問ごとに [ふりかえり](retro/README.md)（最新: [2026-12-02 の 2 回目](retro/2026-12-02-2.md)）。
+進め方とルールは [dogfood/README.md](../dogfood/README.md)（改修 → 使用 → 改修、2 回以上出た候補は次の問題の前に直す）。3 問ごとに [ふりかえり](retro/README.md)（最新: [2026-12-02 の 4 回目](retro/2026-12-02-4.md)）。
 
-1. 次の使用: ふりかえりの後（3 問たった: 36 `MRS_1956`・41 `pairwise`・36 `haugland_*`）。規則で番号順に次の主張（Erdős 43 `parts.i` から）。直前の 36 `haugland_*` は 1 セッション（[記録](../dogfood/log/2026-12-02-erdos36-haugland.md)。上流の PR #8432 に強い結果があるので投稿しない）
-2. 改修の候補（[回数] は記録に出た回数。済んだもの・1 回だけで再発しなかったものは消し、git の履歴と記録に任せる）:
+1. 再接続: `search(source=)` の改修（下）を MCP 経由で確かめる（`search(source="erdos:36")` で `axiom_sets` と `other_sources` が出る）
+2. 次の使用: 規則で番号順に次の主張（Erdős 43 `parts.i` から）。見送るなら足りない定理と出典を書く（ルール 2）。1 問を終えたら再起動を勧める（ルール 5a）
+3. 改修の候補（[回数] は記録に出た回数。済んだもの・1 回だけで再発しなかったものは消し、git の履歴と記録に任せる）:
    - [—] メモの自動収録・重複の束ね・来歴、使われないメモの整理（ADR 0016・0018 の方針から。記録には未出）
    - 言葉の検索の語彙のずれ（Mathlib の補題が出ない）は、改修ではなく [Q-NL-1](open-questions.md) に例を集める（2 件）
-   - [—] `search(source=...)` の一覧が 1 回約 6 千字（公理の配列が 20 件分）。不変条件 4（全応答で公理を返す）と両立する縮め方を決めてから（[ふりかえり 3](retro/2026-12-02-3.md) の Try 2）
-   - [1] メモの補題を Aquifer でなく `grep` で探した（同 friction 4。もう一度出たら、分野ごとの一覧を返す道具を考える）
    - [1] `check` の上限 60 秒で、重いカーネルの計算（証明書の `decide +kernel`）を作業ファイルに置けない（[記録](../dogfood/log/2026-12-02-erdos36-haugland.md) friction 1）
    - [1] メモに移すとき、メモのファイルの `open` で名前が曖昧になる（同 friction 2）
-   - [1] `verify` が import を 2 回読む（compile と監査が別のプロセス）。重い import で数分かかる。上限は 600 秒にした（[記録](../dogfood/log/2026-12-02-erdos36-mrs.md) friction 4）
-   - [1] メモが外部のコーパス（Compfiles）の補題を import していて、外に出すとき書き直しが要った。メモの注釈に作業ファイルのパスが入っていた（[投稿の記録](../dogfood/log/2026-12-02-publish-erdos30-bounds.md)）
-   - 2026-12-02 に直したもの: メモの検索結果の来歴（`provenance`: 宣言を入れた commit の件名・日付・モデル、変更があればその commit、Lean・Mathlib の版。`memo_sync.py` が git から作り、サーバーは更新時刻で読み直す。再接続の後に MCP 経由で確かめる）、`related_by_meaning` を `sorry` のゴールだけに（失敗した tactic の行では毎回無関係だった。2 回出た候補）、`verify` の上限 600 秒（どちらも 2026-12-02 の再接続後に MCP 経由で確認: `sorry` の行だけに候補が出る、`Erdos36MRS.lean` の `verify` が L1 で通る）、アクセント付きの名前の検索、メモのコーパスの等式の補題、メモのファイル自体の `check`（MCP 経由で確認済み）、`search(name=)` が完全一致の名前を返さない（[記録](../dogfood/log/2026-12-02-erdos30-singer.md)の 5）
-3. 次のふりかえり: 今（3 問たった）。Palomar の審査の状態もこのとき見る（[最新](retro/2026-12-02-3.md)の Try 1・2 を判定する）
+   - 2026-12-02 ふりかえり 4 で直したもの: `search(source=)` の一覧を縮めた（行の `axioms` は応答の `axiom_sets` の番号、`sources` は頼んだもの以外の `other_sources`。20 行で約 21% 減。再接続後に確認）、`memo_sync.py --provenance`（メモのコミットの後に来歴だけを作り直す、約 3 秒。確認済み）
+4. 次のふりかえり: 3 問の後。Palomar の審査の状態、[ふりかえり 4](retro/2026-12-02-4.md) の Try 1（見送りの記録が出典付きか）・Try 2（最大の 1 ターンあたりのコンテキストが 15 万以下か）・`search(source=)` の 1 回あたりの字数を見る
 
 ## 投稿（非同期）
 
-- Erdős 30 `balogh_furedi_roy`・`obryant`: Palomar に申請済み（submission `g0kawo8fh80o`、https://github.com/nyapicom/erdos30-sidon-bounds commit 6b66ea7）。機械的な検証は通過、2026-12-02 09:36 UTC から審査待ち（表示の処理が pending のまま）。次のふりかえりで状態を見る。審査結果が出たらユーザーに見せ、登録と formal-conjectures への PR（Google CLA が要る）は指示を受けてから。トークンはリポジトリの外（`/Users/admin/g/erdos30-preflight/secret/`）
+- Erdős 30 `balogh_furedi_roy`・`obryant`: Palomar に申請済み（submission `g0kawo8fh80o`、https://github.com/nyapicom/erdos30-sidon-bounds commit 6b66ea7）。機械的な検証は通過。2026-12-02 09:36 UTC から審査待ち（Challenge の表示の処理が pending のまま。11:25 UTC の確認でも同じ、`review_service_issue` は null）。次のふりかえりで状態を見る。審査結果が出たらユーザーに見せ、登録と formal-conjectures への PR（Google CLA が要る）は指示を受けてから。トークンはリポジトリの外（`/Users/admin/g/erdos30-preflight/secret/`）
 
 ## 保留中（測定）
 

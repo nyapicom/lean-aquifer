@@ -141,6 +141,8 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
     - `source`: a source ID such as "imo:2024:2", "putnam:1962:a5", "erdos:1135": every stored
       statement formalizing that problem (problem statements and their auxiliary lemmas), the
       problem's own file first, up to `limit` (`total` gives the count; `proved_only` applies).
+      Each row's `axioms` is an index into the response's `axiom_sets`; `other_sources` lists
+      the sources besides the one asked for.
     - `name`: a name or fragment such as "Nat.Coprime.mul" or "ordCompl_mul": constants of the whole
       environment (Mathlib included, docstring or not) whose name contains its words, with types.
     A result with `external_proof` is not proved here, but a proof of it is linked elsewhere
@@ -328,8 +330,31 @@ def limit_source(r: dict, source: str, limit: int, proved_only: bool) -> dict:
     rows = [s for s in r["statements"] if not proved_only or s.get("status") == "proved"]
     rows.sort(key=lambda s: (s.get("sources") or [None])[0] != source)
     r["total"] = len(rows)
-    r["statements"] = rows[:limit]
+    r["statements"], sets = compact_source_rows(rows[:limit], source)
+    if sets:
+        r["axiom_sets"] = sets
     return r
+
+
+def compact_source_rows(rows: list[dict], source: str) -> tuple[list[dict], list[list[str]]]:
+    """Shorten a source listing without dropping information (retro 2026-12-02-3, Try 2: 20 rows
+    took about 6 thousand characters). `sources` lists only the sources other than the one asked
+    for (`other_sources`), and each row's `axioms` is an index into the response's `axiom_sets`,
+    since most rows repeat one of two lists. Every row still carries its axioms (invariant 4)."""
+    sets: list[list[str]] = []
+    out = []
+    for s in rows:
+        s = dict(s)
+        others = [x for x in s.pop("sources", None) or [] if x != source]
+        if others:
+            s["other_sources"] = others
+        ax = s.get("axioms")
+        if isinstance(ax, list):
+            if ax not in sets:
+                sets.append(ax)
+            s["axioms"] = sets.index(ax)
+        out.append(s)
+    return out, sets
 
 
 def finish(r):

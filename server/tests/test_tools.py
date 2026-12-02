@@ -95,6 +95,19 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual([s["name"] for s in r["statements"]], ["E30.b", "Other.b"])
             self.assertEqual(r["total"], 2)
 
+    async def test_source_search_lists_each_axiom_set_once(self):
+        std, sorry = ["propext", "Classical.choice"], ["propext", "sorryAx"]
+        rows = [{"name": "E.a", "sources": ["erdos:30"], "axioms": sorry},
+                {"name": "E.b", "sources": ["erdos:30", "erdos:44"], "axioms": std},
+                {"name": "E.c", "sources": ["erdos:30"], "axioms": sorry}]
+        server = SimpleNamespace(request=AsyncMock(return_value={"ok": True, "statements": rows}))
+        with patch.object(main, "lean", server, create=True):
+            r = await main.search(source="erdos:30")
+        self.assertEqual(r["axiom_sets"], [sorry, std])
+        self.assertEqual([s["axioms"] for s in r["statements"]], [0, 1, 0])
+        self.assertEqual([s.get("other_sources") for s in r["statements"]], [None, ["erdos:44"], None])
+        self.assertNotIn("sources", r["statements"][0])
+
     async def test_changed_server_code_asks_for_a_reconnect(self):
         server = SimpleNamespace(request=AsyncMock(return_value={"ok": True}))
         with patch.object(main, "lean", server, create=True):

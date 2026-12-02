@@ -1,6 +1,7 @@
 """Make the memo (dogfood/Memo/*.lean) importable and searchable (ADR 0016: private recording).
 
-Usage: python3 dogfood/memo_sync.py
+Usage: python3 dogfood/memo_sync.py               (after editing dogfood/Memo)
+       python3 dogfood/memo_sync.py --provenance  (after committing them: step 3 only)
 
 1. Links dogfood/Memo into the served project as the Lake library `AquiferMemo`
    (module `AquiferMemo.<File>`), writes its root module and builds it.
@@ -89,7 +90,22 @@ def provenance(names: set[str]) -> dict[str, dict]:
     return out
 
 
+def write_provenance() -> None:
+    names = os.path.join(OUT, "memo-names.ndjson")
+    memo_names = {".".join(json.loads(l)["n"]) for l in open(names) if l.strip()}
+    tmp = os.path.join(OUT, "memo-provenance.ndjson.tmp")
+    with open(tmp, "w") as f:
+        for n, prov in sorted(provenance(memo_names).items()):
+            f.write(json.dumps({"n": n, **prov}, ensure_ascii=False) + "\n")
+    os.replace(tmp, os.path.join(OUT, "memo-provenance.ndjson"))
+
+
 def main() -> None:
+    if sys.argv[1:] == ["--provenance"]:
+        # After committing memo changes: only the commits changed, so skip the build (seconds).
+        # A sync run before the commit records "not committed yet" (2026-12-02 retro 4).
+        write_provenance()
+        return
     link = os.path.join(SERVED, "AquiferMemo")
     if not os.path.islink(link):
         os.symlink(os.path.join(HERE, "Memo"), link)
@@ -109,10 +125,7 @@ def main() -> None:
         for line in open(names):
             if line.strip():
                 f.write(json.dumps({"n": json.loads(line)["n"], "role": "memo", "sources": []}) + "\n")
-    memo_names = {".".join(json.loads(l)["n"]) for l in open(names) if l.strip()}
-    with open(os.path.join(OUT, "memo-provenance.ndjson"), "w") as f:
-        for n, prov in sorted(provenance(memo_names).items()):
-            f.write(json.dumps({"n": n, **prov}, ensure_ascii=False) + "\n")
+    write_provenance()
     os.replace(keys + ".tmp", keys)  # last: the server reloads when this file changes
     print(keys)
 
