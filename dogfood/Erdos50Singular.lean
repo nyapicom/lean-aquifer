@@ -409,6 +409,158 @@ theorem D_empty_tail {N : ℕ} (hN : 2 ≤ N) {η : ℝ} (hη : 0 < η) :
       rw [div_le_one (by linarith)]; exact this)
   linarith
 
+/-! ### Values outside `(0, 1]` and the total weights -/
+
+theorem Z_of_nonpos (P T : Finset ℕ) {c : ℝ} (hc : c ≤ 0) : Z P T c = ∅ := by
+  ext n
+  simp only [Z, Set.mem_setOf_eq, Set.mem_empty_iff_false, iff_false, not_and, not_lt]
+  intro _
+  nlinarith [Nat.cast_nonneg (α := ℝ) n.totient, Nat.cast_nonneg (α := ℝ) n]
+
+theorem Z_of_one_lt (P T : Finset ℕ) {c c' : ℝ} (hc : 1 < c) (hc' : 1 < c') :
+    Z P T c = Z P T c' := by
+  have key : ∀ d : ℝ, 1 < d → ∀ n : ℕ, (n.totient : ℝ) < d * n ↔ n ≠ 0 := by
+    intro d hd n
+    constructor
+    · rintro h rfl
+      simp at h
+    · intro hn
+      have h1 : (n.totient : ℝ) ≤ n := by exact_mod_cast Nat.totient_le n
+      have h2 : (0 : ℝ) < n := by exact_mod_cast Nat.pos_of_ne_zero hn
+      nlinarith
+  ext n
+  simp only [Z, Set.mem_setOf_eq, key c hc, key c' hc']
+
+theorem D_of_nonpos {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime) (T : Finset ℕ) {c : ℝ} (hc : c ≤ 0) :
+    D P T c = 0 := by
+  have h := hasDensity_D hP T c
+  rw [Z_of_nonpos P T hc] at h
+  exact hasDensity_unique h (Set.HasDensity.empty _)
+
+theorem D_of_one_lt {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime) (T : Finset ℕ) {c : ℝ} (hc : 1 < c) :
+    D P T c = D P T 2 := by
+  have h := hasDensity_D hP T c
+  rw [Z_of_one_lt P T hc (by norm_num : (1 : ℝ) < 2)] at h
+  exact hasDensity_unique h (hasDensity_D hP T 2)
+
+theorem Phi_of_nonpos {c : ℝ} (hc : c ≤ 0) : Phi c = 0 := by
+  have h := hasDensity_Phi c
+  have : {n : ℕ | (n.totient : ℝ) < c * n} = ∅ := by
+    simpa [Z] using Z_of_nonpos ∅ ∅ hc
+  rw [this] at h
+  exact hasDensity_unique h (Set.HasDensity.empty _)
+
+theorem Phi_two : Phi 2 = 1 := by
+  have hset : {n : ℕ | (n.totient : ℝ) < 2 * n} = {n | n ≠ 0} := by
+    ext n
+    simp only [Set.mem_setOf_eq]
+    constructor
+    · rintro h rfl
+      simp at h
+    · intro hn
+      have h1 : (n.totient : ℝ) ≤ n := by exact_mod_cast Nat.totient_le n
+      have h2 : (0 : ℝ) < n := by exact_mod_cast Nat.pos_of_ne_zero hn
+      linarith
+  have h := hasDensity_union (hasDensity_Phi 2) (Nat.hasDensity_zero_of_finite (Set.finite_singleton 0))
+    (by rw [hset]; simp)
+  rw [hset, show {n : ℕ | n ≠ 0} ∪ {0} = Set.univ by ext n; by_cases n = 0 <;> simp_all, add_zero] at h
+  exact hasDensity_unique h Set.HasDensity.univ_nat_hasDensity_one
+
+theorem hT_pos {T : Finset ℕ} (hTp : ∀ p ∈ T, p.Prime) : 0 < hT T := by
+  refine prod_pos fun p hp => ?_
+  have h2 : (2 : ℝ) ≤ p := by exact_mod_cast (hTp p hp).two_le
+  have : 1 / (p : ℝ) < 1 := (div_lt_one (by linarith)).2 (by linarith)
+  linarith
+
+theorem hT_le_one {T : Finset ℕ} (hTp : ∀ p ∈ T, p.Prime) : hT T ≤ 1 := by
+  refine prod_le_one₀ (fun p hp => ?_) (fun p _ => ?_)
+  · have h2 : (2 : ℝ) ≤ p := by exact_mod_cast (hTp p hp).two_le
+    have : 1 / (p : ℝ) < 1 := (div_lt_one (by linarith)).2 (by linarith)
+    linarith
+  · have : (0 : ℝ) ≤ 1 / (p : ℝ) := by positivity
+    linarith
+
+theorem one_le_wT {T : Finset ℕ} (hTp : ∀ p ∈ T, p.Prime) : 1 ≤ wT T := by
+  refine one_le_prod₀ fun p hp => ?_
+  have h2 : (2 : ℝ) ≤ p := by exact_mod_cast (hTp p hp).two_le
+  linarith
+
+/-- `Σ_{T ⊆ P} 1/w_T = ∏_{p ∈ P} p/(p-1) = 1/h_P`. -/
+theorem sum_inv_wT {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime) :
+    ∑ T ∈ P.powerset, 1 / wT T = 1 / hT P := by
+  have h1 : ∀ T ∈ P.powerset, 1 / wT T = ∏ p ∈ T, 1 / ((p : ℝ) - 1) := by
+    intro T _
+    rw [wT, one_div, ← prod_inv_distrib]
+    simp only [one_div]
+  rw [sum_congr rfl h1, ← prod_one_add, hT, one_div, ← prod_inv_distrib]
+  refine prod_congr rfl fun p hp => ?_
+  have h2 : (2 : ℝ) ≤ p := by exact_mod_cast (hP p hp).two_le
+  have : (p : ℝ) - 1 ≠ 0 := by linarith
+  have : (p : ℝ) ≠ 0 := by linarith
+  field_simp
+  ring
+
+/-- `G(2) = d{n : no prime of P divides n} = h_P`. -/
+theorem D_empty_two {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime) : D P ∅ 2 = hT P := by
+  have h := Phi_eq_sum hP 2
+  rw [Phi_two] at h
+  have h2 : ∀ T ∈ P.powerset, D P ∅ (2 / hT T) / wT T = D P ∅ 2 * (1 / wT T) := by
+    intro T hT'
+    have hTp : ∀ p ∈ T, p.Prime := fun p hp => hP p (mem_powerset.1 hT' hp)
+    rw [D_of_one_lt hP ∅ (by
+      rw [lt_div_iff₀ (hT_pos hTp)]; linarith [hT_le_one hTp])]
+    ring
+  rw [sum_congr rfl h2, ← mul_sum, sum_inv_wT hP] at h
+  have := hT_pos hP
+  field_simp at h
+  linarith
+
+/-! ### Right limits -/
+
+theorem rightLim_Phi_of_neg {x : ℝ} (hx : x < 0) : Function.rightLim Phi x = 0 := by
+  refine rightLim_eq_of_tendsto (tendsto_const_nhds.congr' ?_)
+  filter_upwards [Ioo_mem_nhdsGT hx] with c hc using (Phi_of_nonpos hc.2.le).symm
+
+theorem rightLim_D_of_neg {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime) {x : ℝ} (hx : x < 0) :
+    Function.rightLim (D P ∅) x = 0 := by
+  refine rightLim_eq_of_tendsto (tendsto_const_nhds.congr' ?_)
+  filter_upwards [Ioo_mem_nhdsGT hx] with c hc using (D_of_nonpos hP ∅ hc.2.le).symm
+
+theorem rightLim_D_of_one_le {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime) {x : ℝ} (hx : 1 ≤ x) :
+    Function.rightLim (D P ∅) x = hT P := by
+  refine rightLim_eq_of_tendsto (tendsto_const_nhds.congr' ?_)
+  filter_upwards [self_mem_nhdsWithin] with c (hc : x < c)
+  rw [D_of_one_lt hP ∅ (by linarith), D_empty_two hP]
+
+theorem rightLim_D_nonneg {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime) (x : ℝ) :
+    0 ≤ Function.rightLim (D P ∅) x :=
+  le_trans (by rw [D_of_nonpos hP ∅ (min_le_right x 0)])
+    ((D_empty_mono hP).le_rightLim (min_le_left x 0))
+
+theorem rightLim_D_le {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime) (x : ℝ) :
+    Function.rightLim (D P ∅) x ≤ hT P := by
+  have := (D_empty_mono hP).rightLim_le_leftLim (lt_add_one (max x 1))
+  refine le_trans ((D_empty_mono hP).rightLim (le_max_left x 1) |>.trans this) ?_
+  exact ((D_empty_mono hP).leftLim_le le_rfl).trans (by
+    rw [D_of_one_lt hP ∅ (by linarith [le_max_right x 1]), D_empty_two hP])
+
+theorem tendsto_div_nhdsGT {x h : ℝ} (hh : 0 < h) :
+    Tendsto (fun c : ℝ => c / h) (𝓝[>] x) (𝓝[>] (x / h)) := by
+  refine tendsto_nhdsWithin_of_tendsto_nhds_of_eventually_within _
+    ((continuous_id.div_const h).tendsto x |>.mono_left nhdsWithin_le_nhds) ?_
+  filter_upwards [self_mem_nhdsWithin] with c (hc : x < c)
+  exact div_lt_div_of_pos_right hc hh
+
+theorem rightLim_Phi_eq_sum {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime) (x : ℝ) :
+    Function.rightLim Phi x =
+      ∑ T ∈ P.powerset, Function.rightLim (D P ∅) (x / hT T) / wT T := by
+  have hfun : Phi = fun c => ∑ T ∈ P.powerset, D P ∅ (c / hT T) / wT T :=
+    funext (Phi_eq_sum hP)
+  rw [hfun]
+  refine rightLim_eq_of_tendsto (tendsto_finsetSum _ fun T hT' => ?_)
+  have hTp : ∀ p ∈ T, p.Prime := fun p hp => hP p (mem_powerset.1 hT' hp)
+  exact (((D_empty_mono hP).tendsto_rightLim _).comp (tendsto_div_nhdsGT (hT_pos hTp))).div_const _
+
 /-! ### Measures -/
 
 /-- The Stieltjes measure of `Φ` (right limits). -/
@@ -419,14 +571,178 @@ noncomputable def lam {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime) : Measure ℝ
   (D_empty_mono hP).stieltjesFunction.measure
 
 instance : IsFiniteMeasure muPhi := by
-  sorry
+  refine StieltjesFunction.isFiniteMeasure_of_forall_abs_le (C := 1) _ fun x => ?_
+  rw [Monotone.stieltjesFunction_eq]
+  have h0 : 0 ≤ Function.rightLim Phi x :=
+    le_trans (by rw [Phi_of_nonpos (min_le_right x 0)]) (Phi_mono.le_rightLim (min_le_left x 0))
+  have h1 : Function.rightLim Phi x ≤ 1 := by
+    have := Phi_mono.rightLim_le_leftLim (lt_add_one (max x 2))
+    refine le_trans (Phi_mono.rightLim (le_max_left x 2) |>.trans this) ?_
+    refine (Phi_mono.leftLim_le le_rfl).trans ?_
+    have h2 := Phi_eq_sum (P := ∅) (by simp) (max x 2 + 1)
+    simp only [powerset_empty, sum_singleton, hT, wT, prod_empty, div_one] at h2
+    rw [h2, D_of_one_lt (by simp) ∅ (by linarith [le_max_right x 2]), D_empty_two (by simp)]
+    simp [hT]
+  rw [abs_le]
+  constructor <;> linarith
+
+instance {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime) : IsFiniteMeasure (lam hP) := by
+  refine StieltjesFunction.isFiniteMeasure_of_forall_abs_le (C := 1) _ fun x => ?_
+  rw [Monotone.stieltjesFunction_eq, abs_le]
+  have := rightLim_D_nonneg hP x
+  have := rightLim_D_le hP x
+  have := hT_le_one hP
+  constructor <;> linarith
+
+theorem tendsto_stieltjes_Phi_atBot : Tendsto Phi_mono.stieltjesFunction atBot (𝓝 0) := by
+  refine tendsto_const_nhds.congr' ?_
+  filter_upwards [eventually_lt_atBot 0] with x hx
+  rw [Monotone.stieltjesFunction_eq, rightLim_Phi_of_neg hx]
+
+theorem tendsto_stieltjes_D_atBot {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime) :
+    Tendsto (D_empty_mono hP).stieltjesFunction atBot (𝓝 0) := by
+  refine tendsto_const_nhds.congr' ?_
+  filter_upwards [eventually_lt_atBot 0] with x hx
+  rw [Monotone.stieltjesFunction_eq, rightLim_D_of_neg hP hx]
+
+theorem lam_Iic {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime) (x : ℝ) :
+    lam hP (Set.Iic x) = ENNReal.ofReal (Function.rightLim (D P ∅) x) := by
+  rw [lam, StieltjesFunction.measure_Iic _ (tendsto_stieltjes_D_atBot hP), sub_zero,
+    Monotone.stieltjesFunction_eq]
+
+theorem lam_Ioc {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime) (a b : ℝ) :
+    lam hP (Set.Ioc a b) =
+      ENNReal.ofReal (Function.rightLim (D P ∅) b - Function.rightLim (D P ∅) a) := by
+  rw [lam, StieltjesFunction.measure_Ioc, Monotone.stieltjesFunction_eq,
+    Monotone.stieltjesFunction_eq]
+
+theorem lam_univ {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime) : lam hP Set.univ = ENNReal.ofReal (hT P) := by
+  have htop : Tendsto (D_empty_mono hP).stieltjesFunction atTop (𝓝 (hT P)) := by
+    refine tendsto_const_nhds.congr' ?_
+    filter_upwards [eventually_ge_atTop 1] with x hx
+    rw [Monotone.stieltjesFunction_eq, rightLim_D_of_one_le hP hx]
+  rw [lam, StieltjesFunction.measure_univ _ (tendsto_stieltjes_D_atBot hP) htop, sub_zero]
+
+theorem lam_Ioi_one {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime) : lam hP (Set.Ioi 1) = 0 := by
+  have : Set.Ioi (1 : ℝ) = ⋃ n : ℕ, Set.Ioc (1 : ℝ) (1 + n) := by
+    ext x
+    simp only [Set.mem_Ioi, Set.mem_iUnion, Set.mem_Ioc]
+    constructor
+    · intro hx
+      obtain ⟨n, hn⟩ := exists_nat_ge x
+      exact ⟨n, hx, by linarith⟩
+    · rintro ⟨n, hx, -⟩
+      exact hx
+  rw [this]
+  refine measure_iUnion_null fun n => ?_
+  rw [lam_Ioc, rightLim_D_of_one_le hP le_rfl, rightLim_D_of_one_le hP (by
+    have : (0 : ℝ) ≤ n := Nat.cast_nonneg n
+    linarith), sub_self, ENNReal.ofReal_zero]
 
 theorem muPhi_eq_sum {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime) :
     muPhi = ∑ T ∈ P.powerset, ENNReal.ofReal (1 / wT T) • (lam hP).map (fun x => hT T * x) := by
-  sorry
+  refine Measure.ext_of_Iic _ _ fun x => ?_
+  rw [muPhi, StieltjesFunction.measure_Iic _ tendsto_stieltjes_Phi_atBot, sub_zero,
+    Monotone.stieltjesFunction_eq, rightLim_Phi_eq_sum hP, FunLike.coe_sum, Finset.sum_apply,
+    ENNReal.ofReal_sum_of_nonneg (fun T hT' => div_nonneg (rightLim_D_nonneg hP _)
+      (zero_le_one.trans (one_le_wT fun p hp => hP p (mem_powerset.1 hT' hp))))]
+  refine sum_congr rfl fun T hT' => ?_
+  have hTp : ∀ p ∈ T, p.Prime := fun p hp => hP p (mem_powerset.1 hT' hp)
+  have hh := hT_pos hTp
+  rw [Measure.smul_apply, Measure.map_apply (measurable_const_mul _) measurableSet_Iic,
+    show (fun x => hT T * x) ⁻¹' Set.Iic x = Set.Iic (x / hT T) by
+      ext c; simp [le_div_iff₀ hh, mul_comm], lam_Iic, smul_eq_mul, ← ENNReal.ofReal_mul (by
+        have := one_le_wT hTp; positivity), div_eq_mul_one_div _ (wT T), mul_comm]
+
+theorem Phi_nonneg (c : ℝ) : 0 ≤ Phi c := (hasDensity_Phi c).nonneg
+
+/-- **No atoms**: the jump of `Φ` at `c > 0` is at most `h_P`, for every finite set `P` of primes
+(the copies of `λ` meet `c` at the distinct points `c / h_T`). -/
+theorem jump_le {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime) {c : ℝ} (hc : 0 < c) :
+    Function.rightLim Phi c - Function.leftLim Phi c ≤ hT P := by
+  classical
+  have hTp : ∀ T ∈ P.powerset, ∀ p ∈ T, p.Prime := fun T hT' p hp => hP p (mem_powerset.1 hT' hp)
+  obtain ⟨ρ, hρ1, hρ⟩ := AquiferMemo.exists_ratio_gap (P.powerset.image hT) (by
+    intro x hx
+    obtain ⟨T, hT', rfl⟩ := mem_image.1 hx
+    exact hT_pos (hTp T hT'))
+  set a := c / ρ with ha
+  have hac : a < c := div_lt_self hc hρ1
+  have h1 : Function.rightLim Phi c - Function.leftLim Phi c ≤ (muPhi (Set.Ioc a c)).toReal := by
+    rw [muPhi, StieltjesFunction.measure_Ioc, Monotone.stieltjesFunction_eq,
+      Monotone.stieltjesFunction_eq, ENNReal.toReal_ofReal (sub_nonneg.2 (Phi_mono.rightLim hac.le))]
+    linarith [Phi_mono.rightLim_le_leftLim hac]
+  refine h1.trans ?_
+  have hpre : ∀ T ∈ P.powerset, (fun x => hT T * x) ⁻¹' Set.Ioc a c =
+      Set.Ioc (a / hT T) (c / hT T) := by
+    intro T hT'
+    have hh := hT_pos (hTp T hT')
+    ext x
+    simp only [Set.mem_preimage, Set.mem_Ioc, div_lt_iff₀ hh, le_div_iff₀ hh, mul_comm x]
+  have hdisj : (P.powerset : Set (Finset ℕ)).PairwiseDisjoint
+      fun T => Set.Ioc (a / hT T) (c / hT T) := by
+    have key : ∀ T ∈ P.powerset, ∀ T' ∈ P.powerset, hT T < hT T' →
+        Disjoint (Set.Ioc (a / hT T) (c / hT T)) (Set.Ioc (a / hT T') (c / hT T')) := by
+      intro T hT' T' hT'' hlt
+      have hh := hT_pos (hTp T hT')
+      have hh' := hT_pos (hTp T' hT'')
+      have hgap := hρ _ (mem_image_of_mem _ hT') _ (mem_image_of_mem _ hT'') hlt
+      rw [Set.disjoint_left]
+      rintro x ⟨hx1, -⟩ ⟨-, hx2⟩
+      have : c / hT T' ≤ a / hT T := by
+        rw [ha, div_div, div_le_div_iff₀ hh' (by positivity)]
+        nlinarith
+      linarith
+    intro T hT' T' hT'' hne
+    rcases lt_trichotomy (hT T) (hT T') with h | h | h
+    · exact key T hT' T' hT'' h
+    · exact absurd (AquiferMemo.prod_one_sub_inv_injOn (hTp T hT') (hTp T' hT'') h) hne
+    · exact (key T' hT'' T hT' h).symm
+  have h2 : muPhi (Set.Ioc a c) ≤ lam hP Set.univ := by
+    rw [muPhi_eq_sum hP, FunLike.coe_sum, Finset.sum_apply]
+    calc ∑ T ∈ P.powerset,
+          (ENNReal.ofReal (1 / wT T) • (lam hP).map (fun x => hT T * x)) (Set.Ioc a c)
+        ≤ ∑ T ∈ P.powerset, lam hP (Set.Ioc (a / hT T) (c / hT T)) := by
+          refine sum_le_sum fun T hT' => ?_
+          rw [Measure.smul_apply, Measure.map_apply (measurable_const_mul _) measurableSet_Ioc,
+            hpre T hT', smul_eq_mul]
+          refine mul_le_of_le_one_left zero_le ?_
+          rw [ENNReal.ofReal_le_one, div_le_one (by linarith [one_le_wT (hTp T hT')])]
+          exact one_le_wT (hTp T hT')
+      _ = lam hP (⋃ T ∈ P.powerset, Set.Ioc (a / hT T) (c / hT T)) :=
+          (measure_biUnion_finset hdisj (fun _ _ => measurableSet_Ioc)).symm
+      _ ≤ lam hP Set.univ := measure_mono (Set.subset_univ _)
+  rw [lam_univ] at h2
+  have := ENNReal.toReal_mono ENNReal.ofReal_ne_top h2
+  rwa [ENNReal.toReal_ofReal (hT_pos hP).le] at this
+
+theorem leftLim_Phi_of_nonpos {x : ℝ} (hx : x ≤ 0) : Function.leftLim Phi x = 0 := by
+  refine leftLim_eq_of_tendsto (tendsto_const_nhds.congr' ?_)
+  filter_upwards [self_mem_nhdsWithin] with c (hc : c < x)
+  exact (Phi_of_nonpos (by linarith)).symm
+
+theorem rightLim_Phi_zero : Function.rightLim Phi 0 = 0 := by
+  refine rightLim_eq_of_tendsto ?_
+  have hlog : Tendsto (fun c : ℝ => 2 / Real.log (1 / c)) (𝓝[>] 0) (𝓝 0) := by
+    have : Tendsto (fun c : ℝ => Real.log (1 / c)) (𝓝[>] 0) atTop := by
+      simp only [one_div, Real.log_inv]
+      exact tendsto_neg_atBot_atTop.comp Real.tendsto_log_nhdsGT_zero
+    exact tendsto_const_nhds.div_atTop this
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hlog ?_ ?_
+  · exact Eventually.of_forall Phi_nonneg
+  · filter_upwards [Ioo_mem_nhdsGT one_pos] with c hc using Phi_le_log hc.1 hc.2
 
 theorem Phi_continuous : Continuous Phi := by
-  sorry
+  refine continuous_iff_continuousAt.2 fun x => ?_
+  rw [Phi_mono.continuousAt_iff_leftLim_eq_rightLim]
+  rcases lt_trichotomy x 0 with hx | rfl | hx
+  · rw [leftLim_Phi_of_nonpos hx.le, rightLim_Phi_of_neg hx]
+  · rw [leftLim_Phi_of_nonpos le_rfl, rightLim_Phi_zero]
+  · refine le_antisymm (Phi_mono.leftLim_le_rightLim le_rfl) (le_of_forall_pos_le_add fun ε hε => ?_)
+    obtain ⟨z, hz⟩ := AquiferMemo.exists_prod_primes_le hε
+    have := jump_le (P := (range z).filter Nat.Prime) (fun p hp => (mem_filter.1 hp).2) hx
+    rw [hT] at this
+    linarith
 
 /-- **Singularity from scaled copies.** If, for every `ε`, `μ` is a finite combination of scaled
 copies `(s_i ·)_* λ` of one finite measure living on `(-∞, 1]`, and copies carrying a fixed share `κ`
