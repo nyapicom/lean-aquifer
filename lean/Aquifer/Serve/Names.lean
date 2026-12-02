@@ -39,14 +39,23 @@ none when that component is a single word), each word that `q` does not have cos
 component equal to that of `q` counts 2 (`Finset.sq_sum_le_card_mul_sum_sq` ↦ the root
 `sq_sum_le_card_mul_sum_sq`; `Nat.Coprime.mul` ↦ `Nat.Coprime.mul_right` before `Nat.mul`).
 Ties go to the shorter name. A constant named exactly `q` comes first (`search(name=
-"GaloisField.card")` listed `Nat.card` and not the constant itself; dogfooding, 2026-12-02). -/
+"GaloisField.card")` listed `Nat.card` and not the constant itself; dogfooding, 2026-12-02).
+When nothing passes, one more missing word is allowed (`IsEquivalent tendsto_div` found nothing,
+though `isEquivalent_iff_tendsto_one` was the lemma wanted; Erdős 43, 2026-12-02). -/
 def nameCandidates (table : Array (Name × Array String)) (q : Name) (limit : Nat) : Array Name :=
   Id.run do
   let lastStr := q.componentsRev.head?.map toString |>.getD ""
   let last := nameTokens (Name.mkSimple lastStr)
   if last.isEmpty then return #[]
   let ns := (nameTokens q.getPrefix).filter (!last.contains ·)
-  let allowed := if last.size ≥ 2 then 1 else 0
+  let strict := if last.size ≥ 2 then 1 else 0
+  for allowed in [strict, strict + 1] do
+    let found := scoreNames table q lastStr last ns allowed limit
+    if !found.isEmpty then return found
+  return #[]
+where
+  scoreNames (table : Array (Name × Array String)) (q : Name) (lastStr : String)
+      (last ns : Array String) (allowed limit : Nat) : Array Name := Id.run do
   let mut scored : Array (Int × Nat × Name) := #[]
   for (c, ts) in table do
     let missing := (last.filter (!ts.contains ·)).size

@@ -117,7 +117,7 @@ separate from the work file. After adding or changing an entry, run `python3 dog
 `import AquiferMemo.Triangle` (in `check` and `verify`), and the entry is found by `search` as
 corpus `memo`. A running MCP server picks the change up at its next call (it restarts its Lean
 process and rebuilds its indexes, about a minute once). After committing the memo, run
-`python3 dogfood/memo_sync.py --provenance` (seconds) so `provenance` names the commit.
+`python3 dogfood/memo_sync.py --provenance` (seconds) so `provenance` (an index into the response's `provenance_sets`) names the commit.
 Record each new entry in the session log too.
 
 ## Session log

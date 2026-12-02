@@ -523,7 +523,7 @@ def Server.names (s : Server) (table : Array (Name × Array String)) (req : Json
   let mut out := #[]
   for q in qs do
     let mut cs := #[]
-    for c in nameCandidates table q.toName limit do
+    for c in nameCandidates table ((q.trimAscii.toString).replace " " "_").toName limit do
       let t ← s.ppType c
       let module := (s.env.getModuleIdxFor? c).map fun i => toString s.env.header.moduleNames[i.toNat]!
       cs := cs.push <| Json.mkObj [("name", toString c), ("module", toJson module),

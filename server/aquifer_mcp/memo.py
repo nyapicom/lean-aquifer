@@ -40,7 +40,7 @@ def topics(root: str) -> list[dict]:
             continue
         text = read(os.path.join(d, fn))
         head = re.match(r"\s*/-(.*?)-/", text, re.S)
-        line = next((x.strip() for x in head.group(1).split("\n") if x.strip()), "") if head else ""
+        line = about(head.group(1)) if head else ""  # the first sentence, not the first line
         out.append({"topic": fn[:-5], "module": f"AquiferMemo.{fn[:-5]}",
                     "count": sum(1 for d in declarations(text) if not d.get("private")), "about": line})
     return out

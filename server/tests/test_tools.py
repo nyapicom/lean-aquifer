@@ -229,15 +229,18 @@ class ProvenanceTests(unittest.TestCase):
             prov = main.Provenance()
             prov.paths = [path]
             with patch.object(main, "provenance", prov):
-                r = main.finish({"ok": True, "results": [{"name": "AquiferMemo.a"}, {"name": "Nat.succ"}]})
-                self.assertEqual(r["results"][0]["provenance"],
-                                 {"from": "Prove X", "date": "2026-12-02", "commit": "abc1234"})
+                r = main.finish({"ok": True, "results": [{"name": "AquiferMemo.a"}, {"name": "Nat.succ"},
+                                                         {"name": "AquiferMemo.a"}]})
+                self.assertEqual(r["results"][0]["provenance"], 0)
+                self.assertEqual(r["results"][2]["provenance"], 0)  # shared origins are listed once
+                self.assertEqual(r["provenance_sets"],
+                                 [{"from": "Prove X", "date": "2026-12-02", "commit": "abc1234"}])
                 self.assertNotIn("provenance", r["results"][1])
                 with open(path, "w") as f:
                     f.write('{"n": "AquiferMemo.a", "from": "Prove Y", "date": "2026-12-03", "commit": "def5678"}\n')
                 os.utime(path, ns=(1, 1))
                 r = main.finish({"ok": True, "results": [{"name": "AquiferMemo.a"}]})
-                self.assertEqual(r["results"][0]["provenance"]["from"], "Prove Y")
+                self.assertEqual(r["provenance_sets"][r["results"][0]["provenance"]]["from"], "Prove Y")
 
 
 class ReloadTests(unittest.IsolatedAsyncioTestCase):

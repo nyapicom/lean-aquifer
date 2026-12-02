@@ -150,6 +150,7 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
       environment (Mathlib included, docstring or not) whose name contains its words, with types.
     A result with `external_proof` is not proved here, but a proof of it is linked elsewhere
     (formal-conjectures' `formal_proof`: kind and link; not checked by Aquifer).
+    A memo result's `provenance` is an index into the response's `provenance_sets`.
     Mathlib itself is not indexed; use `exact?` / Loogle for Mathlib lemmas."""
     return finish(await search_inner(goal, source, query, opens, limit, mode, proved_only, name))
 
@@ -273,18 +274,26 @@ class Provenance:
 provenance = Provenance()
 
 
-def mark_provenance(obj, data=None):
-    """Add `provenance` to every result naming a declaration with a recorded origin."""
+def mark_provenance(obj, data=None, sets=None):
+    """Add `provenance` to every result naming a declaration with a recorded origin: an index into
+    the response's `provenance_sets`, since the entries of one memo commit share it (a memo listing
+    repeated the same origin on every row, about 60% of the response; 2026-12-02)."""
+    top = sets is None
     data = provenance.get() if data is None else data
+    sets = [] if top else sets
     if isinstance(obj, dict):
         for v in obj.values():
-            mark_provenance(v, data)
+            mark_provenance(v, data, sets)
         prov = data.get(obj.get("name")) if isinstance(obj.get("name"), str) else None
         if prov and "provenance" not in obj:
-            obj["provenance"] = prov
+            if prov not in sets:
+                sets.append(prov)
+            obj["provenance"] = sets.index(prov)
     elif isinstance(obj, list):
         for v in obj:
-            mark_provenance(v, data)
+            mark_provenance(v, data, sets)
+    if top and sets and isinstance(obj, dict):
+        obj["provenance_sets"] = sets
     return obj
 
 

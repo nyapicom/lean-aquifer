@@ -17,3 +17,9 @@ open Lean Aquifer.Serve
   -- the constant named exactly by the query comes first
   (nameCandidates table `PNat.Coprime.mul 2 == #[`PNat.Coprime.mul, `Nat.Coprime.mul_right])
 
+
+-- With nothing at one missing word, one more may be missing (`search(name="IsEquivalent
+-- tendsto_div")` found nothing; Erdős 43, 2026-12-02).
+#guard
+  let table := #[`Asymptotics.isEquivalent_iff_tendsto_one, `Nat.mul].map fun n => (n, nameTokens n)
+  nameCandidates table `IsEquivalent_tendsto_div 3 == #[`Asymptotics.isEquivalent_iff_tendsto_one]
