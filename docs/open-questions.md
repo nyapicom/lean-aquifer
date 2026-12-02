@@ -55,13 +55,6 @@
   → 2026-11-29、ADR 0012: 名前・形だけでL2にする処理は廃止し、現在は `unverified` として成功・goal検索の適用候補から除外する。元の公理名を返す。計算と出自の検証方法は引き続き未解決。
 - **Q-EXT-3** コーパスの宣言がトップレベルの名前空間に短い名前（例えば `P`）を置いていると、それを読み込んだ利用者のコードの宣言とぶつかる（段階 2 の計測で、Mathlib だけで通る証明が、コーパスを読み込んだ環境では「`P` はすでに宣言されている」で通らなかった）。登録物を名前空間に入れることを登録基準にするか、`check` で衝突を知らせるかを、段階 3 の前に決める。2026-12-02: `check` で知らせる方は入れた（`outside_imports`、`dogfood/log/2026-12-02-backlog.md` の 3）。登録基準は未定。
 
-### 検索
-
-- **Q-NL-1** 言葉の検索（BM25、ADR 0014）で、問い合わせの語彙と docstring の語彙がずれて Mathlib の補題が出ない例を集め、3 件たまったら埋め込みか Mathlib の型の文字の索引（今は docstring と名前だけ）を決める。
-  1. 2026-12-02 Erdős 30 `erdos_turan`: "Cauchy–Schwarz … the square of a sum is at most the number of terms times the sum of squares" で `sq_sum_le_card_mul_sum_sq` が出ない → 名前の語釈（`NAME_GLOSS`）を足した
-  2. 2026-12-02 Erdős 30 `balogh_furedi_roy`: 式の形の言い方 "sum over range of differences f (i + 1) - f i" で `Finset.sum_range_tsub` / `Finset.sum_range_sub` が 10 位以内に出ない（"telescoping … last minus first" なら 1 位）。未対応
-  3. 2026-12-02 Erdős 50 `schoenberg`: "totient of n divided by n equals product over prime factors of (1 - 1/p)" で `Nat.totient_mul_prod_primeFactors`（docstring なし）が 10 位以内に出ない（`search(name="totient prod primeFactors")` では 1 位）。3 件に達したので、次の改修の周で決める
-
 ### 評価・安全（2026-11-29 の独立レビューから移した。[レビュー](reviews/2026-11-29-independent-review.md)）
 
 - **Q-EVAL-1** 次の測定の前に、対象の課題、主指標、反復数、実行条件、無効な実行の基準、続行・縮小の判定基準を記録して固定する。効果が見えるまで課題を変え続けると、有利な部分だけを測る危険がある。
@@ -108,6 +101,7 @@
 
 ## 解決済み
 
+- **Q-NL-1** 言葉の検索の語彙のずれ → Mathlib の型の文字の索引（docstring のない定理も、型を記号と名前の列にして隣り合う 2 語とともに索引に入れる）と融合の直し。埋め込みは見送り、残るずれの例がまた集まったら考える。ADR 0023。集めた例: (1) Cauchy–Schwarz の言い方（名前の語釈で対処）、(2) 式の形 "f (i + 1) - f i"、(3) totient の積の公式（docstring はあったが融合で押し出されていた）
 - **Q-ID-1** 公開 ID の方式 → A（mathlib_commit を含め、Mathlib の定数は名前で参照）。ADR 0007。
 
 - **Q-ID-5** 公開 ID に L1 を含めるか → 含めない。ID は L0、L1 は派生の索引（ADR 0005 §5、2026-11-27）。

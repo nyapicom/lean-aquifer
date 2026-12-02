@@ -39,6 +39,7 @@
 | [0020](0020-split-spec-from-agents.md) | AGENTS.md を毎回必要なものだけにし、仕様の詳細を docs/spec.md に分ける（0017 の決定 1 を置き換え） | Accepted |
 | [0021](0021-retrospective.md) | ふりかえりを開発全体に広げる（作業環境とふりかえり自体を対象にする） | Accepted |
 | [0022](0022-hot-reload-mcp-code.md) | MCP サーバーの Python のコードを、再接続せずに読み込み直す | Accepted |
+| [0023](0023-mathlib-type-tokens-in-nl-search.md) | 言葉の検索に Mathlib の型の文字の索引を入れる（埋め込みは見送る） | Accepted |
 
 ## 雛形
 

@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。判断の理由は ADR、細かい経過は各作業の記録（`dogfood/log/`、`bench/*/README.md`）に書き、ここからはリンクする。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)に残してある。
 
-最終更新: 2026-12-02（Claude。使用の周: Erdős 50 `erdos_50_schoenberg`（φ(n)/n の分布の存在）を証明、メモに新しい分野 Density・Totient。`search(name=)` の limit を切り詰め、再接続なしの読み込み直しを確認）
+最終更新: 2026-12-02（Claude。改修の周 4 回目: Q-NL-1 を決めた。言葉の検索に Mathlib の型の文字の索引を入れ、式で書いた問い合わせで Mathlib の補題に当たるようにした（ADR 0023）。回帰テスト 18/18）
 
 ## 目標と今の進め方
 
@@ -20,26 +20,26 @@
 
 ## 現在地
 
-- 動いているもの: MCP の `search`（goal・出典・言葉。言葉の検索は `AQUIFER_NL_MATHLIB=on` で Mathlib の docstring も対象）、`check`（未解決ゴールへの候補、カーネル検査済みの証明項）、`verify`、`get`・`expand`・`resolve`、試行の記録。
+- 動いているもの: MCP の `search`（goal・出典・言葉。言葉の検索は `AQUIFER_NL_MATHLIB=on` で Mathlib も対象: docstring・名前・型の記号の列。式で書いた問い合わせも当たる。ADR 0023）、`check`（未解決ゴールへの候補、カーネル検査済みの証明項）、`verify`、`get`・`expand`・`resolve`、試行の記録。
 - 証明済み: `dogfood/Usa1988P4.lean`、`dogfood/Imo2025P2.lean`、`dogfood/Bulgaria1998P2.lean`、`dogfood/Erdos16Variant.lean`、`dogfood/Erdos30ErdosTuran.lean`、`dogfood/Erdos168Limit.lean`、`dogfood/Erdos30Lindstrom.lean`、`dogfood/Erdos30BFR.lean`、`dogfood/Erdos30OBryant.lean`、`dogfood/Erdos30Singer.lean`、`dogfood/Erdos30IsEquivalentSqrt.lean`、`dogfood/Erdos36MRS.lean`、`dogfood/Erdos41Pairwise.lean`、`dogfood/Erdos36Haugland.lean`、`dogfood/Erdos43PartsII.lean`、`dogfood/Erdos44EmptyStart.lean`、`dogfood/Erdos50Schoenberg.lean`。メモ: `dogfood/Memo/Triangle.lean`（1 件）、`dogfood/Memo/Plane.lean`（3 件）、`dogfood/Memo/Sidon.lean`（Erdős–Turán の不等式、Lindström の上界、窓の数の分散、Lindström の数え上げのゆとり、Balogh–Füredi–Roy・O'Bryant の上界、Bose–Chowla の構成、h(N) の上界・下界と h(N) ~ √N、無限の Sidon 集合の liminf A(N)/√N = 0、差の交わらない 2 つの Sidon 集合の構成、最大の Sidon 部分集合の存在など 65 件）、`dogfood/Memo/Counting.lean`（ブロックごとの最大、互いに素な数の個数、Tannery による平均の極限、離散の中間値、中国剰余での数え上げ 6 件）、`dogfood/Memo/Density.lean`（自然密度: 周期的な集合、近似からの密度など 4 件）、`dogfood/Memo/Totient.lean`（Schoenberg の定理、∏(1 − 1/p) の単射性、篩った剰余の数え上げ、∏_{p<z}(1 − 1/p) → 0、大きい素因数の Markov の評価など 17 件）、`dogfood/Memo/Overlap.lean`（最小の重なりの問題: 広げると M(nk) ≤ k M(n)、M(n+1) ≤ M(n) + 2、1 つの値からの limsup の上界、分数の分割の丸め、有理数の段関数からの limsup の上界（Swinnerton-Dyer）など）、`dogfood/Memo/Bernoulli.lean`（独立な 0/1 座標の期待値を有限の和で: 独立性、期待値以下の点の存在、4 次モーメント）。収録は計 158 件。
 - メモの収録: `python3 dogfood/memo_sync.py` で、作業ファイルから `import AquiferMemo.<分野>` でき、`search` にコーパス `memo` として出る。起動中のサーバーは次の呼び出しで読み込み直す（[記録](../dogfood/log/2026-12-01-memo-sync.md)）。
 - 起動: `python3 dogfood/mcp_config.py` → `claude --mcp-config dogfood/mcp.local.json`。
-- 検索の回帰テスト: `server/.venv/bin/python dogfood/search_regress.py`（記録から集めた 13 件、13/13）。
+- 検索の回帰テスト: `server/.venv/bin/python dogfood/search_regress.py`（記録から集めた 18 件、18/18）。
 
 ## 次の作業
 
 進め方とルールは [dogfood/README.md](../dogfood/README.md)（改修 → 使用 → 改修、2 回以上出た候補は次の問題の前に直す）。3 問ごとに [ふりかえり](retro/README.md)（最新: [2026-12-02 の 4 回目](retro/2026-12-02-4.md)）。
 
-1. 次: 改修の周。Q-NL-1 が 3 件に達したので、言葉の検索の語彙のずれへの対策（埋め込みか、Mathlib の型の文字の索引か）を決めて入れる。候補が 8 件で 5 件を超えたので、この周で 5 件以下にする（ルール 4）。その後の使用の周は Erdős 50 `erdos_50_singular` から（`schoenberg` のメモを使う。46 の変種は Croot/Bloom の定理が要るので飛ばした。記録参照）。次の問題の後にふりかえり
+1. 次: 改修の周の続き。Q-NL-1 は済んだ（ADR 0023）。候補が 7 件で 5 件を超えているので、あと 2 件直して 5 件以下にする（ルール 4）。その後の使用の周は Erdős 50 `erdos_50_singular` から（`schoenberg` のメモを使う。46 の変種は Croot/Bloom の定理が要るので飛ばした。記録参照）。次の問題の後にふりかえり
 2. 改修の候補（[回数] は記録に出た回数。済んだもの・1 回だけで再発しなかったものは消し、git の履歴と記録に任せる）:
    - [—] メモの自動収録・重複の束ね・来歴、使われないメモの整理（ADR 0016・0018 の方針から。記録には未出）
-   - [3] 言葉の検索の語彙のずれ（Mathlib の補題が出ない）。[Q-NL-1](open-questions.md) の例が 3 件に達した（3 件目は [Erdős 50 の記録](../dogfood/log/2026-12-02-erdos50-schoenberg.md) friction 4）。次の改修の周で決める
    - [1] 適用の型の誤り（「Function expected」）で、Mathlib の補題の 2 引数版が `₀` 付きに改名されていても `did_you_mean` が出ない（`prod_le_one₀`・`prod_le_prod₀`。同 friction 2）
    - [1] 骨組みの `check` で、`sorry_decls` と同じ宣言の「declaration uses `sorry`」の警告が並ぶ（13 件。同 friction 3）
    - [1] `check` の上限 60 秒で、重いカーネルの計算（証明書の `decide +kernel`）を作業ファイルに置けない（[記録](../dogfood/log/2026-12-02-erdos36-haugland.md) friction 1）
    - [1] メモに移すとき、メモのファイルの `open` で名前が曖昧になる（同 friction 2）
    - [1] `search(source="erdos:36")` が、dogfood で証明した主張（`MRS_1956`・`haugland_*`）を `unproven` のまま返し、作業ファイルの証明に行き着けない（作業ファイルは索引になく、メモには出典がない。2026-12-02 再接続後の確認で気づいた）
    - [1] メモの補題が結論から構造を落としていた（Bose–Chowla の法の構造。43 の friction 1）
+   - 2026-12-02 改修の周 4 回目で直したもの: 言葉の検索の語彙のずれ（Q-NL-1、[ADR 0023](decisions/0023-mathlib-type-tokens-in-nl-search.md)）。Mathlib の定理を型の記号の列（`typeTokens`）と隣り合う 2 語で索引に入れ、docstring のない定理も加えた。句は語の上位 50 件の中だけ、メモの押し上げは 2.0。式だけの問い合わせ（`f (i + 1) - f i` → `Finset.sum_range_sub` 2 位）。最初の検索が 41 秒・以後 0.7 秒・メモリ 1.6 GB。ツールの説明が変わったので MCP 経由の確認は再接続後。オフラインで重みを試す道具は残していない（scratchpad。要れば `nl.NLIndex.load` に `mathlib_doc_page` の写しを渡す）
    - 2026-12-02 の 50 で直したもの: `search(name=)` の `limit` が 20 を超えると失敗していた → 20 に切り詰める。このとき再接続なしで新しいコードが使われ、`server_*` の注記も出ないことを MCP 経由で確認した（ADR 0022）
    - 2026-12-02 改修の周 3 回目（続き）: ユーザーの依頼で、`server/aquifer_mcp/*.py` の変更を次のツールの呼び出しで読み込み直すようにした（`hot.py`、ADR 0022。Lean のプロセスと試行の記録は引き継ぐ。失敗したら前のコードで答えて `server_reload_error`）。区切りの手作業は `/clear` だけ。`attempt_*` も結果を `finish` に通すようにした。単体テストは別名のパッケージの写しで読み込み直しを確かめた。MCP 経由は再接続後
    - 2026-12-02 改修の周 3 回目で直したもの: 回帰テストの Erdős 16 の失敗。原因は 3 つ。(1) `check` の `related_by_meaning` のクエリに作業ファイルの名前空間（`Erdos16VariantDogfood.Q` → "erdos 16 variant dogfood"）が入っていた → 定義名の最後の部分だけにした。(2) メモの押し上げがメモのファイルのヘッダー（全項目で共通、「Erdős 30 …」）にも一致していた → 項目自身の本文（名前・要約・docstring・型）だけで数える。(3) クエリの 1 語（"prime"）だけに一致したメモも押し上げていた（コメントの意図と違った）→ 異なる 2 語以上。回帰のケースのクエリは今の `check` が作る形に直した。`∃ᵉ` の linter 警告は MCP 経由で `style_warnings: 3` を確認

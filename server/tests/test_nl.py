@@ -4,7 +4,8 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from aquifer_mcp import main
-from aquifer_mcp.nl import NLIndex, fts_query, name_gloss, name_words, phrase_query
+from aquifer_mcp.nl import (NLIndex, const_words, formula_share, fts_query, mathlib_doc, name_gloss, name_words,
+                            phrase_query, sym_terms)
 
 
 def page(docs, done=True):
@@ -95,6 +96,55 @@ def mathlib_lean(served=DOCS):
                                               if "dist" in n else {})} for n in req["names"]]}
         raise AssertionError(req)
     return SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(side_effect=request))
+
+
+class TypeTokenTests(unittest.IsolatedAsyncioTestCase):
+    """Q-NL-1, ADR 0023: Mathlib's theorems by the tokens of their type (`typeTokens`)."""
+    SUM_RANGE_SUB = {"name": "Finset.sum_range_sub", "module": "Mathlib.Algebra.BigOperators.Basic",
+                     "kind": "theorem", "doc": "A telescoping sum along `{0, ..., n - 1}` ...",
+                     "tokens": "G AddCommGroup G f ℕ G n ℕ ∑ Finset.range n i f i + 1 - f i = f n - f 0"}
+    TOTIENT = {"name": "Nat.totient_mul_prod_primeFactors", "module": "Mathlib.Data.Nat.Totient",
+               "kind": "theorem", "tokens": "n ℕ Nat.totient n * ∏ Nat.primeFactors n p p = n * ∏ "
+               "Nat.primeFactors n p p - 1"}
+
+    def test_pairs_and_no_brackets(self):
+        q = sym_terms("f (i + 1)").split()
+        self.assertEqual(len(q), 4 + 3)  # f i + 1 and the pairs "f i", "i +", "+ 1"
+        self.assertEqual(sym_terms("f (i + 1)"), sym_terms("f i + 1"))
+
+    def test_formula_share(self):
+        self.assertEqual(formula_share("the square of a sum is at most the number of terms"), 0)
+        self.assertGreater(formula_share("sum over range of differences f (i + 1) - f i"), 0.5)
+
+    def test_undocumented_theorem_by_name_and_constants(self):
+        d = mathlib_doc(self.TOTIENT)
+        self.assertEqual(d["words"], "")  # not in the word column: it would crowd the memo out
+        self.assertIn("totient", d["type_words"])
+        self.assertIn("product", d["type_words"])  # `*` → mul → its gloss
+        self.assertEqual(const_words("Nat.primeFactors n * m"), "prime factors mul")
+
+    async def test_formula_finds_the_lemma(self):
+        other = {"name": "Finset.card_range", "module": "M", "kind": "theorem", "doc": "",
+                 "tokens": "n ℕ # Finset.range n = n"}
+        served = [{"name": "Usa1.sum_range_sq", "type": "∑ i ∈ Finset.range n, i ^ 2 = n", "module": "C",
+                   "status": "proved", "doc": "", "module_doc": "", "dep_docs": []}]
+
+        async def request(req):
+            if req["op"] == "nl_page":
+                return page(served)
+            if req["op"] == "mathlib_doc_page":
+                self.assertTrue(req.get("undocumented"))
+                return page([self.SUM_RANGE_SUB, self.TOTIENT, other])
+            if req["op"] == "decl_brief":
+                return {"ok": True, "decls": [{"name": n, "type": "…", "kind": "theorem", "status": "proved",
+                                               "axioms": [], "trust": "L1"} for n in req["names"]]}
+            raise AssertionError(req)
+        lean = SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(side_effect=request))
+        index = NLIndex(mathlib=True)
+        res = await index.search(lean, "f (i + 1) - f i", 3)
+        self.assertEqual(res[0]["name"], "Finset.sum_range_sub")
+        res = await index.search(lean, "totient times product over prime factors", 3)
+        self.assertEqual(res[0]["name"], "Nat.totient_mul_prod_primeFactors")
 
 
 class MathlibDocTests(unittest.IsolatedAsyncioTestCase):

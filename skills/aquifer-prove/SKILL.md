@@ -41,13 +41,16 @@ decision (no ADR yet).
 | Elaborate my file; candidates for open goals | `check(file)` — read `suggestions` and `related_by_meaning` |
 | Final standalone compile and axiom audit | `verify(file, declaration)` |
 | Earlier failed approaches for a statement | `attempt_list(stmt_id)`; record with `attempt_record` |
-| Mathlib | `exact?`, `apply?`, `rw?`, Loogle-style `#find`, `#check`; Mathlib is not indexed by Aquifer |
+| Mathlib | `search(query=...)` covers Mathlib's theorems too (words or a formula); also `exact?`, `apply?`, `rw?`, `#check` |
 
 Query writing: describe *what you want to show and where you are stuck*, in mathematical English,
 with the objects named by their usual names ("circumcenter of the triangle formed by the
 incenter and two vertices lies on the circumcircle", "midpoint of arc BC is equidistant from B,
 C and the incenter"). Add the usual name of the fact if you know one ("incenter–excenter lemma").
-Do not paste Lean syntax into `query`; use `goal` for that.
+A formula in usual Lean notation also works, alone or after the words ("f (i + 1) - f i",
+"(∑ i ∈ s, f i) ^ 2 ≤ #s * ∑ i ∈ s, f i ^ 2"): it is matched against the types, Mathlib's
+included. For a Mathlib lemma, the formula alone is the most reliable query. Whole goals with
+hypotheses go to `goal`.
 
 ## Cycle
 

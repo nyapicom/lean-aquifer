@@ -575,7 +575,9 @@ def describe_nl_mathlib() -> None:
         tool.description = tool.description.replace(
             "`proved_only` keeps proved statements only.",
             "`proved_only` keeps proved statements only. Mathlib theorems and definitions are\n"
-            "      matched by their docstrings too (`corpus: \"mathlib\"`).").replace(
+            "      matched too (`corpus: \"mathlib\"`): by docstring, name, and the constants and\n"
+            "      formula of the type, so a formula in the query (\"f (i + 1) - f i\",\n"
+            "      \"(∑ i ∈ s, f i) ^ 2 ≤ #s * ∑ i ∈ s, f i ^ 2\") finds lemmas without a docstring.").replace(
             "Mathlib itself is not indexed; use `exact?` / Loogle for Mathlib lemmas.",
             "`goal` search does not cover Mathlib; use `exact?` / Loogle for Mathlib lemmas by type.")
 

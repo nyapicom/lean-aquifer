@@ -3,7 +3,9 @@
 Each statement is indexed by words, not by the shape of its type: its name split into words, its
 docstring, the docstrings of the constants it mentions (corpus definitions in full, Mathlib's
 first paragraph), its module's docstrings (the problem text in Compfiles, the reference in
-formal-conjectures) and its type as text. A solver whose proof uses its own definitions can
+formal-conjectures) and its type as text. With `AQUIFER_NL_MATHLIB=on`, Mathlib's theorems and
+definitions too: by docstring and name, and every theorem by the tokens of its type in reading
+order (`typeTokens` in `AquiferServe.lean`), so that a formula in the query matches (ADR 0023). A solver whose proof uses its own definitions can
 describe what it needs in words ("product of homogeneous polynomials in two variables") and
 still reach a stored result stated with other definitions.
 
@@ -24,6 +26,8 @@ WEIGHTS = (3.0, 5.0, 5.0, 4.0, 1.5, 1.0, 0.5)
 COMPETITION = re.compile(r"\b(IMO|USAMO|USA(?:MO)?|olympiads?|competitions?|(?:19|20)\d\d\s+Problem\s+\d+|"
                          r"Problem\s+\d+)\b", re.I)
 RRF_K = 20
+WORD_WEIGHT = 1.0
+FORMULA_BOOST = 1.0
 SYM_WEIGHT = 1.0
 # the solver's own memo (ADR 0016: own reuse first): its best word matches get a second
 # rank-fusion term, so that a memo entry is not buried under Mathlib results with shorter
@@ -34,7 +38,10 @@ SYM_WEIGHT = 1.0
 # docstrings it uses: every entry of a memo file shares the header ("Erdős 30 ...,
 # dogfood/...lean"), so a query naming another Erdős problem raised unrelated memo entries
 # (`max_sub_sq_le_of_le` for a covering-congruence goal; search regression, 2026-12-02).
-MEMO_WEIGHT = 1.0
+MEMO_WEIGHT = 2.0
+# memo entries among this many best word matches can be raised: with Mathlib's undocumented
+# lemmas indexed, `exists_plane_coords` fell to 67th behind `Orthonormal.*` (Q-NL-1, ADR 0023)
+MEMO_POOL = 200
 MEMO_DEPTH = 3
 MEMO_COLUMNS = "{words summary uses doc type}"
 # and only an entry whose own text matches at least this many distinct words of the query: the
@@ -43,6 +50,8 @@ MEMO_MIN_TERMS = 2
 # adjacent word pairs of the query found adjacent in a document: usual names are phrases
 # ("incenter-excenter lemma", "angle bisector", "sum of two squares")
 PHRASE_WEIGHT = 1.0
+# the phrase ranking counts only among the best word matches (Q-NL-1, ADR 0023)
+PHRASE_AMONG = 50
 STOP = set("a an and are as at be by for from has have in into is it its of on or that the then "
            "there these this to was where which with whose show prove proof lemma theorem result "
            "statement every all any some".split())
@@ -140,14 +149,62 @@ def is_alias(d: dict) -> bool:
     return (d.get("doc") or "").lstrip().startswith("**Alias**")
 
 
+# the words of the notation in the tokens of a type (`typeTokens` prints notation as its symbol)
+SYMBOL_WORDS = {"+": "add", "-": "sub", "*": "mul", "/": "div", "%": "mod", "^": "pow", "≤": "le",
+                "<": "lt", "≥": "ge", ">": "gt", "∣": "dvd", "∑": "sum", "∏": "prod", "∑'": "tsum",
+                "#": "card", "√": "sqrt", "|": "abs", "⁻¹": "inv", "∈": "mem"}
+
+
+def const_words(tokens: str) -> str:
+    """The words of the constant names and notation among the tokens of a type (`typeTokens`),
+    without repeats and without bound variables (`Nat.primeFactors n * m` → "prime factors mul")."""
+    words = (name_words(t.rsplit(".", 1)[-1]) if "." in t else SYMBOL_WORDS.get(t, "")
+             for t in tokens.split())
+    return " ".join(dict.fromkeys(w for ws in words for w in ws.split()))
+
+
+# brackets and separators: the tokens of a type (`typeTokens`) have none, and a printed type has
+# them where a query need not
+SYM_SKIP = set(terms("( ) [ ] { } , : . ⦃ ⦄ ⟨ ⟩").split())
+
+
+def formula_share(text: str) -> float:
+    """The share of a query's tokens (without brackets and separators) that are not English words
+    of three letters or more: symbols, numbers, variables. "sum over range of differences
+    f (i + 1) - f i" is about half a formula."""
+    toks = [t for t in re.findall(r"[^\W_]+|[^\w\s]", fold(text)) if terms(t) not in SYM_SKIP]
+    if not toks:
+        return 0.0
+    return sum(not (t.isalpha() and t.isascii() and (len(t) >= 3 or t in STOP)) for t in toks) / len(toks)
+
+
+def sym_terms(text: str) -> str:
+    """The symbol-ranking tokens of a text: its identifiers, numbers and symbols (`terms`)
+    without brackets and separators, and each adjacent pair of them as one more token, so that a
+    formula in a query matches the same formula in a type ("f (i + 1) - f i" has "+ 1", "- f"),
+    not every type with the same symbols somewhere (Q-NL-1, ADR 0023)."""
+    toks = [t for t in terms(text).split() if t not in SYM_SKIP]
+    return " ".join(toks + [f"p{a}{b}" for a, b in zip(toks, toks[1:])])
+
+
 def mathlib_doc(d: dict) -> dict:
-    """A Mathlib declaration with a docstring (`mathlib_doc_page`) as a search document. Its type is
-    printed only when it is shown (`decl_brief`): printing all of Mathlib takes too long."""
+    """A Mathlib declaration (`mathlib_doc_page`) as a search document: its docstring, the words
+    and symbols of its type for the symbol ranking (`sym_type`), and for a theorem without a
+    docstring the words of the constants in its type (`type_words`; Q-NL-1, ADR 0023). Its type
+    is printed only when it is shown (`decl_brief`): printing all of Mathlib takes too long."""
     theorem = d.get("kind") == "theorem"
+    extra = {}
+    if not d.get("doc"):
+        # the name goes with the type, at the type's low weight: 230k undocumented names in the
+        # word column pushed the memo entries out of the word ranking (search regression)
+        name = name_words(d["name"])
+        words = f"{name} {const_words(d.get('tokens') or '')}"
+        extra = {"words": "", "type_words": f"{words} {name_gloss(words)}"}
     return {"name": d["name"], "module": d.get("module"), "corpus": "mathlib",
             "role": "mathlib_theorem" if theorem else "mathlib_definition",
             # checked when shown (`decl_brief`); a definition is never "proved"
-            "status": "proved" if theorem else "definition", "doc": d.get("doc") or "", "type": ""}
+            "status": "proved" if theorem else "definition", "doc": d.get("doc") or "", "type": "",
+            "sym_type": d.get("tokens") or ""} | extra
 
 
 class NLIndex:
@@ -165,12 +222,12 @@ class NLIndex:
         self.version = None  # the corpus version (`LeanServer.refresh`) the index was built from
         self.lock = asyncio.Lock()
 
-    async def fetch(self, lean, op: str = "nl_page") -> list[dict]:
-        """The documents of every served statement (`nl_page`), or of Mathlib's declarations with
-        a docstring (`mathlib_doc_page`)."""
+    async def fetch(self, lean, op: str = "nl_page", **extra) -> list[dict]:
+        """The documents of every served statement (`nl_page`), or of Mathlib's declarations
+        (`mathlib_doc_page`; with `undocumented=True` also the theorems without a docstring)."""
         docs, start = [], 0
         while True:
-            page = await lean.request({"op": op, "start": start})
+            page = await lean.request({"op": op, "start": start} | extra)
             if not page.get("ok"):
                 raise ValueError(page.get("error", "natural-language catalog unavailable"))
             docs += page["docs"]
@@ -200,8 +257,10 @@ class NLIndex:
                            "name", "id", "corpus", "module", "role", "status", "trust", "axioms",
                            "sources", "type", "doc", "module_doc")} | {"summary": summary}),
                         words, summary, uses, d.get("doc") or "",
-                        "\n".join(d.get("dep_docs") or []), d.get("module_doc") or "", d.get("type") or ""))
-            db.execute("INSERT INTO sym VALUES (?,?)", (d["name"], terms(d.get("sym_name", d["name"]) + " " + (d.get("type") or ""))))
+                        "\n".join(d.get("dep_docs") or []), d.get("module_doc") or "",
+                        d.get("type") or d.get("type_words") or ""))
+            db.execute("INSERT INTO sym VALUES (?,?)", (d["name"], sym_terms(
+                d.get("sym_name", d["name"]) + " " + (d.get("type") or d.get("sym_type") or ""))))
         db.commit()
         self.memo = [d["name"] for d in docs if d.get("corpus") == "memo"]
         if self.db is not None:
@@ -212,7 +271,7 @@ class NLIndex:
         docs = hide_denied(await self.fetch(lean), self.denied)
         if self.mathlib:
             served = {d["name"] for d in docs}
-            docs += [mathlib_doc(d) for d in await self.fetch(lean, "mathlib_doc_page")
+            docs += [mathlib_doc(d) for d in await self.fetch(lean, "mathlib_doc_page", undocumented=True)
                      if d["name"] not in served and not is_alias(d)]
         self.load(docs)
 
@@ -242,12 +301,16 @@ class NLIndex:
         depth = max(50, limit * 4)
         scores: dict[str, float] = {}
         q = fts_query(query) if "words" in parts else ""
+        word_ranked: list[str] = []
         if q:
             w = ", ".join(str(x) for x in WEIGHTS)
-            for r, (name,) in enumerate(self.db.execute(
-                    f"SELECT name FROM nl WHERE nl MATCH ? ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?", (q, depth))):
-                scores[name] = scores.get(name, 0) + 1 / (RRF_K + r + 1)
-            memo = self.memo_matches([m for m in self.memo if m in scores], q)
+            word_ranked = [name for (name,) in self.db.execute(
+                f"SELECT name FROM nl WHERE nl MATCH ? ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?",
+                (q, max(depth, PHRASE_AMONG, MEMO_POOL)))]
+            for r, name in enumerate(word_ranked[:depth]):
+                scores[name] = scores.get(name, 0) + WORD_WEIGHT / (RRF_K + r + 1)
+            pool = set(word_ranked[:MEMO_POOL])
+            memo = self.memo_matches([m for m in self.memo if m in pool], q)
             if memo:
                 marks = ", ".join("?" * len(memo))
                 for r, (name,) in enumerate(self.db.execute(
@@ -256,16 +319,22 @@ class NLIndex:
                         (f"{MEMO_COLUMNS} : ({q})", *memo, MEMO_DEPTH))):
                     scores[name] = scores.get(name, 0) + MEMO_WEIGHT / (RRF_K + r + 1)
         pq = phrase_query(query) if "phrases" in parts else ""
-        if pq:
+        if pq and (q == "" or word_ranked):
+            # among the word matches only: a document that matches one phrase of the query and
+            # little else ("prime factors" in an `induct_unfolding`) is not a result (Q-NL-1)
+            words = word_ranked[:PHRASE_AMONG]
             w = ", ".join(str(x) for x in WEIGHTS)
+            among = f" AND name IN ({', '.join('?' * len(words))})" if words else ""
             for r, (name,) in enumerate(self.db.execute(
-                    f"SELECT name FROM nl WHERE nl MATCH ? ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?", (pq, depth))):
+                    f"SELECT name FROM nl WHERE nl MATCH ?{among} ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?",
+                    (f"{MEMO_COLUMNS} : ({pq})", *words, depth))):
                 scores[name] = scores.get(name, 0) + PHRASE_WEIGHT / (RRF_K + r + 1)
-        sq = " OR ".join(sorted(set(terms(query).split()))) if "symbols" in parts else ""
+        sq = " OR ".join(sorted(set(sym_terms(query).split()))) if "symbols" in parts else ""
         if sq:
+            weight = SYM_WEIGHT * (1 + FORMULA_BOOST * formula_share(query))
             for r, (name,) in enumerate(self.db.execute(
                     "SELECT name FROM sym WHERE sym MATCH ? ORDER BY rank, name LIMIT ?", (sq, depth))):
-                scores[name] = scores.get(name, 0) + SYM_WEIGHT / (RRF_K + r + 1)
+                scores[name] = scores.get(name, 0) + weight / (RRF_K + r + 1)
         out = []
         for name in sorted(scores, key=lambda n: (-scores[n], n)):
             (raw,) = self.db.execute("SELECT raw FROM nl WHERE name = ?", (name,)).fetchone()

@@ -471,12 +471,85 @@ def mathlibDecls (env : Environment) : Array (Name × Name) := Id.run do
       out := out.push (c, m)
   return out
 
+/-- Symbols of the notation that a query may write as a formula (`f (i + 1) - f i`). -/
+def notationSymbol (n : Name) : Option String :=
+  [(`HAdd.hAdd, "+"), (`HSub.hSub, "-"), (`HMul.hMul, "*"), (`HDiv.hDiv, "/"), (`HMod.hMod, "%"),
+    (`HPow.hPow, "^"), (`Neg.neg, "-"), (`Inv.inv, "⁻¹"), (`Eq, "="), (`Ne, "≠"), (`LE.le, "≤"),
+    (`LT.lt, "<"), (`GE.ge, "≥"), (`GT.gt, ">"), (`Dvd.dvd, "∣"), (`Membership.mem, "∈"),
+    (`And, "∧"), (`Or, "∨"), (`Not, "¬"), (`Iff, "↔"), (`Exists, "∃"), (`Finset.sum, "∑"),
+    (`Finset.prod, "∏"), (`tsum, "∑'"), (`abs, "|"), (`Real.sqrt, "√"), (`Finset.card, "#"),
+    (`Nat, "ℕ"), (`Int, "ℤ"), (`Rat, "ℚ"), (`Real, "ℝ"), (`Complex, "ℂ"), (`Nat.cast, "↑"),
+    (`Int.cast, "↑")].lookup n
+
+/-- Notation written between its two explicit arguments. -/
+def infixSymbol (n : Name) : Bool :=
+  [`HAdd.hAdd, `HSub.hSub, `HMul.hMul, `HDiv.hDiv, `HMod.hMod, `HPow.hPow, `Eq, `Ne, `LE.le,
+    `LT.lt, `GE.ge, `GT.gt, `Dvd.dvd, `And, `Or, `Iff].contains n
+
+/-- The words and symbols of a type in reading order, without printing it (printing all of
+Mathlib is too slow): notation as its symbol (infix between its two arguments, `a ∈ s` in that
+order), other constants by name, the explicit arguments only (no types or instances), numerals,
+and the names of bound variables. Close to the printed type without brackets, so that the
+adjacent pairs of a formula in a query (`f (i + 1) - f i`: "+ 1", "- f", "f i") match. At most
+200 tokens (Q-NL-1, ADR 0023). -/
+partial def typeTokens (env : Environment) (e : Expr) : Array String :=
+  (go [] e |>.run #[]).2
+where
+  push (t : String) : StateM (Array String) Unit :=
+    modify fun a => if a.size < 200 then a.push t else a
+  explicit (n : Name) : Array Bool := Id.run do
+    let some ci := env.find? n | return #[]
+    let mut out := #[]
+    let mut t := ci.type
+    while true do
+      let .forallE _ _ b bi := t | break
+      out := out.push bi.isExplicit
+      t := b
+    return out
+  binder (n : Name) : StateM (Array String) Unit :=
+    unless n.isAnonymous || n.hasMacroScopes do push n.toString
+  const (n : Name) : StateM (Array String) Unit :=
+    if let some t := notationSymbol n then push t
+    else unless n.isInternalDetail do push n.toString
+  go (ctx : List Name) : Expr → StateM (Array String) Unit
+    | .bvar i => binder (ctx[i]?.getD .anonymous)
+    | .const n _ => const n
+    | .lit (.natVal k) => push (toString k)
+    | .lam n _ b _ => do binder n; go (n :: ctx) b
+    | .forallE n t b _ => do binder n; go ctx t; go (n :: ctx) b
+    | .letE n t v b _ => do go ctx t; go ctx v; go (n :: ctx) b
+    | .mdata _ b | .proj _ _ b => go ctx b
+    | e@(.app ..) => do
+      let f := e.getAppFn
+      let args := e.getAppArgs
+      if let .const n _ := f then
+        if n == ``OfNat.ofNat && args.size ≥ 2 then
+          if let .lit (.natVal k) := args[1]! then push (toString k); return
+        let ex := explicit n
+        let xs := (List.range args.size).filterMap fun i =>
+          if ex.getD i true then some args[i]! else none
+        match xs with
+        | [a, b] =>
+          if infixSymbol n then do go ctx a; const n; go ctx b
+          else if n == ``Membership.mem then do go ctx b; const n; go ctx a
+          else do const n; go ctx a; go ctx b
+        | _ => do const n; for a in xs do go ctx a
+      else
+        go ctx f
+        for a in args do go ctx a
+    | _ => pure ()
+
 /-- Mathlib theorems and definitions with a docstring, `size` catalogue positions a page (default
 4096): name, module, kind and docstring (at most 800 characters). The type is not printed here
-(too slow for the whole of Mathlib); `decl_brief` prints it for the results shown. -/
+(too slow for the whole of Mathlib); `decl_brief` prints it for the results shown.
+With `"undocumented": true`, also the theorems without a docstring, and for every theorem the
+words and symbols of its type (`tokens`, `typeTokens`) in place of a printed type: most of
+Mathlib's lemmas have no docstring, and a query written as a formula matches only the type
+(Q-NL-1, ADR 0023). -/
 def Server.mathlibDocPage (s : Server) (decls : Array (Name × Name)) (req : Json) : IO Json := do
   let start := (req.getObjValAs? Nat "start").toOption.getD 0
   let stop := min (start + (req.getObjValAs? Nat "size").toOption.getD 4096) decls.size
+  let undocumented := (req.getObjValAs? Bool "undocumented").toOption.getD false
   let mut docs := #[]
   for i in [start:stop] do
     let (c, m) := decls[i]!
@@ -486,10 +559,16 @@ def Server.mathlibDocPage (s : Server) (decls : Array (Name × Name)) (req : Jso
       | .defnInfo _ | .inductInfo _ | .opaqueInfo _ =>
         if isInstanceCore s.env c then continue else pure "definition"
       | _ => continue
-    let some d ← findDocString? s.env c | continue
+    let some d ← findDocString? s.env c
+      | if undocumented && kind == "theorem" then
+          docs := docs.push <| Json.mkObj [("name", toString c), ("module", toString m),
+            ("kind", kind), ("tokens", " ".intercalate (typeTokens s.env ci.type).toList)]
+        continue
     let d := if d.length > 800 then (d.take 800).toString ++ " …" else d
-    docs := docs.push <| Json.mkObj [("name", toString c), ("module", toString m),
-      ("kind", kind), ("doc", d)]
+    let base := [("name", toJson (toString c)), ("module", toJson (toString m)),
+      ("kind", toJson kind), ("doc", toJson d)]
+    docs := docs.push <| Json.mkObj <| if undocumented && kind == "theorem" then
+        base ++ [("tokens", toJson (" ".intercalate (typeTokens s.env ci.type).toList))] else base
   return Json.mkObj [("ok", true), ("docs", Json.arr docs), ("next", toJson stop),
     ("done", stop == decls.size)]
 
