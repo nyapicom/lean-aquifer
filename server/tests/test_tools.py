@@ -65,6 +65,20 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r["results"][0]["external_proof"], [link])
         self.assertNotIn("external_proof", r["results"][1])
 
+    async def test_source_search_keeps_the_problems_own_file_first_up_to_limit(self):
+        rows = [{"name": "Other.a", "sources": ["erdos:241", "erdos:30"], "status": "unproven"},
+                {"name": "E30.a", "sources": ["erdos:30"], "status": "unproven"},
+                {"name": "Other.b", "sources": ["erdos:44", "erdos:30"], "status": "proved"},
+                {"name": "E30.b", "sources": ["erdos:30"], "status": "proved"}]
+        server = SimpleNamespace(request=AsyncMock(side_effect=lambda _: {"ok": True, "statements": list(rows)}))
+        with patch.object(main, "lean", server, create=True):
+            r = await main.search(source="erdos:30", limit=3)
+            self.assertEqual([s["name"] for s in r["statements"]], ["E30.a", "E30.b", "Other.a"])
+            self.assertEqual(r["total"], 4)
+            r = await main.search(source="erdos:30", proved_only=True)
+            self.assertEqual([s["name"] for s in r["statements"]], ["E30.b", "Other.b"])
+            self.assertEqual(r["total"], 2)
+
     async def test_changed_server_code_asks_for_a_reconnect(self):
         server = SimpleNamespace(request=AsyncMock(return_value={"ok": True}))
         with patch.object(main, "lean", server, create=True):

@@ -139,7 +139,8 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
       results have not been applied. remaining_conditions describes unmatched parameters
       after matching local assumptions (not the literal goals of running the bare apply hint).
     - `source`: a source ID such as "imo:2024:2", "putnam:1962:a5", "erdos:1135": every stored
-      statement formalizing that problem (problem statements and their auxiliary lemmas).
+      statement formalizing that problem (problem statements and their auxiliary lemmas), the
+      problem's own file first, up to `limit` (`total` gives the count; `proved_only` applies).
     - `name`: a name or fragment such as "Nat.Coprime.mul" or "ordCompl_mul": constants of the whole
       environment (Mathlib included, docstring or not) whose name contains its words, with types.
     A result with `external_proof` is not proved here, but a proof of it is linked elsewhere
@@ -155,7 +156,9 @@ async def search_inner(goal, source, query, opens, limit, mode, proved_only, nam
         r = await lean.request({"op": "names", "queries": [name], "limit": limit})
         return {"ok": True, "results": r["results"][0]["candidates"]} if r.get("ok") else r
     if source:
-        return await lean.request({"op": "source", "source": source})
+        if not 1 <= limit <= 200:
+            return {"ok": False, "error": "limit between 1 and 200 for source search"}
+        return limit_source(await lean.request({"op": "source", "source": source}), source, limit, proved_only)
     if query:
         if os.environ.get("AQUIFER_NL_SEARCH") == "off":
             return {"ok": False, "error": "natural-language search disabled"}
@@ -270,6 +273,20 @@ def prune(x, top=True):
     if isinstance(x, list):
         return [prune(v, False) for v in x]
     return x
+
+
+def limit_source(r: dict, source: str, limit: int, proved_only: bool) -> dict:
+    """Keep the first `limit` statements of a source search: those whose first source is `source`
+    (the problem's own file) before those that only cite it, in the server's order otherwise.
+    `total` says how many there were. The limit used to be ignored, so `erdos:30` returned 44
+    statements (dogfood friction, 2026-12-02)."""
+    if not r.get("ok") or "statements" not in r:
+        return r
+    rows = [s for s in r["statements"] if not proved_only or s.get("status") == "proved"]
+    rows.sort(key=lambda s: (s.get("sources") or [None])[0] != source)
+    r["total"] = len(rows)
+    r["statements"] = rows[:limit]
+    return r
 
 
 def finish(r):

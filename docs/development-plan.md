@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。判断の理由は ADR、細かい経過は各作業の記録（`dogfood/log/`、`bench/*/README.md`）に書き、ここからはリンクする。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)に残してある。
 
-最終更新: 2026-12-02（Claude。ADR 0019 で圧縮）
+最終更新: 2026-12-02（Claude。Erdős 30 `lindstrom` の後）
 
 ## 目標と今の進め方
 
@@ -16,12 +16,12 @@
 |---|---|---|
 | 段階 1（解析） | 主張の完全一致の重複は小さい（コーパス内 0.3%）。同じ問題の別々の形式化は正規化ではほぼ一致せず、出典では束ねられる | [ADR 0007](decisions/0007-stage1-findings-and-direction.md)〜[0009](decisions/0009-l2-minimal.md)、`bench/stage1/` |
 | 段階 2（読み取り専用 MCP） | 基盤の補題は見つかれば効く（T4 で約 22% 短縮、評価 3 で採用した実行は 41〜147 秒）。ただし AI が自分から検索を呼ぶかが律速。独立に選んだ課題では効果が見えていない | [ADR 0010](decisions/0010-stage2-read-only-mcp.md)〜[0014](decisions/0014-natural-language-search.md)、`bench/stage2/`、`bench/workstate/`、`bench/history/` |
-| ドッグフーディング（6 問） | すべて verify L1。競技の幾何 3 問（USAMO 1988 P4・IMO 2025 P2・Bulgaria 1998 P2）と formal-conjectures の Erdős 3 問（16・30・168）。問題をまたいだメモの使用は 1 / 6（分野が毎回変わったため。今は分野を Sidon 集合に固定）。検索で見つけて使ったのは Compfiles の補題 1 件と Mathlib の補題 2 件。直した不便は検索の言い方の弱さ、`check` の出力の長さ、名前の推測、外部の証明のリンク、import の外との衝突など | `dogfood/log/`、見直し `dogfood/reviews/` |
+| ドッグフーディング（7 問） | すべて verify L1。競技の幾何 3 問（USAMO 1988 P4・IMO 2025 P2・Bulgaria 1998 P2）と formal-conjectures の Erdős 4 問（16・30 `erdos_turan`・168・30 `lindstrom`）。問題をまたいだメモの使用は 2 / 7（分野を Sidon 集合に固定した後の `lindstrom` で、前の問題の窓の不等式を使った）。検索で見つけて使ったのは Compfiles の補題 1 件と Mathlib の補題 2 件。直した不便は検索の言い方の弱さ、`check` の出力の長さ、名前の推測、外部の証明のリンク、import の外との衝突など | `dogfood/log/`、見直し `dogfood/reviews/` |
 
 ## 現在地
 
 - 動いているもの: MCP の `search`（goal・出典・言葉。言葉の検索は `AQUIFER_NL_MATHLIB=on` で Mathlib の docstring も対象）、`check`（未解決ゴールへの候補、カーネル検査済みの証明項）、`verify`、`get`・`expand`・`resolve`、試行の記録。
-- 証明済み: `dogfood/Usa1988P4.lean`、`dogfood/Imo2025P2.lean`、`dogfood/Bulgaria1998P2.lean`、`dogfood/Erdos16Variant.lean`、`dogfood/Erdos30ErdosTuran.lean`、`dogfood/Erdos168Limit.lean`。メモ: `dogfood/Memo/Triangle.lean`（1 件）、`dogfood/Memo/Plane.lean`（3 件）、`dogfood/Memo/Sidon.lean`（Erdős–Turán の不等式など 6 件）、`dogfood/Memo/Counting.lean`（ブロックごとの最大、互いに素な数の個数、Tannery による平均の極限など 4 件）。
+- 証明済み: `dogfood/Usa1988P4.lean`、`dogfood/Imo2025P2.lean`、`dogfood/Bulgaria1998P2.lean`、`dogfood/Erdos16Variant.lean`、`dogfood/Erdos30ErdosTuran.lean`、`dogfood/Erdos168Limit.lean`、`dogfood/Erdos30Lindstrom.lean`。メモ: `dogfood/Memo/Triangle.lean`（1 件）、`dogfood/Memo/Plane.lean`（3 件）、`dogfood/Memo/Sidon.lean`（Erdős–Turán の不等式、Lindström の上界など 10 件）、`dogfood/Memo/Counting.lean`（ブロックごとの最大、互いに素な数の個数、Tannery による平均の極限など 4 件）。
 - メモの収録: `python3 dogfood/memo_sync.py` で、作業ファイルから `import AquiferMemo.<分野>` でき、`search` にコーパス `memo` として出る。起動中のサーバーは次の呼び出しで読み込み直す（[記録](../dogfood/log/2026-12-01-memo-sync.md)）。
 - 起動: `python3 dogfood/mcp_config.py` → `claude --mcp-config dogfood/mcp.local.json`。
 - 検索の回帰テスト: `server/.venv/bin/python dogfood/search_regress.py`（記録から集めた 12 件、12/12）。
@@ -30,14 +30,14 @@
 
 進め方とルールは [dogfood/README.md](../dogfood/README.md)（改修 → 使用 → 改修、2 回以上出た候補は次の問題の前に直す）。3 問ごとに [ふりかえり](retro/README.md)（最新: [2026-12-02](retro/2026-12-02.md)）。
 
-1. 次の使用: Sidon 集合の分野の 1 主張目 = **Erdős 30 `variants.lindstrom`**（h(N) ≤ √N + N^{1/4} + 1、すべての N）。選び方は仮説: `Memo/Sidon.lean`（窓の数え上げ、√N + 5N^{1/4}）が検索に出て使われるか。served の Sidon を含むファイルで、`research solved`・本体 `sorry`・`formal_proof` なしの主張を番号順に並べた先頭（`erdos_turan` は済み）。定数が 5 から 1 に締まるので、窓の議論の精密化が要り、数セッションかかる見込み。新しいセッションで始める（この選定の後に MCP の出力を短くしたので、再接続してから）
-2. 改修の候補（[回数] は記録に出た回数。済んだものは消し、git の履歴と記録に任せる）:
-   - [1] `search` の出力: 2026-12-02 に詰めた JSON・空の値と重複の `module` の省略・説明 200 字で 25〜30% 減（4 つの問い合わせで 7.1〜8.2K → 5.2〜5.7K 字。回帰テスト 12/12）。残りは結果そのもの（10 件 × 約 500 字）。次の手は、ほぼ同じ結果の束ね（例: `Imo1991P3.coprimeSet1〜6_pairwise` が 6 件並ぶ）。[ふりかえり 1](retro/2026-12-02.md) の Try 1 は次のふりかえりで判定
+1. 次の改修（2 回出た候補）: `check` の `suggestions` に、定義を展開して単一化しただけの使えない `apply` 候補が出る。2 回とも `Green59.isSmooth_zero`（`remaining_conditions: k ∈ Nat.primeFactors 0`）、2 回目は `IsSidon …` に `Erdos44.example_sidon_set` など（残りの条件が `i₁ ∈ {1, 2, 4, 8, 13}`）。展開した結論でしか合わず、残りの条件がゴールの文脈と無関係な候補を落とすか下げる（[記録](../dogfood/log/2026-12-02-erdos30-lindstrom.md)）
+2. その次の使用: Sidon 集合の分野の 2 主張目。選び方は前回と同じ（served の Sidon を含むファイルで `research solved`・本体 `sorry`・`formal_proof` なし、番号順。Erdős 30 の `erdos_turan`・`lindstrom` は済み）。仮説も同じ（メモが出て使われるか）
+3. 改修の候補（[回数] は記録に出た回数。済んだものは消し、git の履歴と記録に任せる）:
+   - [1] `search` の出力: 2026-12-02 に詰めた JSON・空の値と重複の `module` の省略・説明 200 字で 25〜30% 減。`source` の検索が `limit` を無視していた（44 件）のは直した（問題自身のファイルを先に、`total` を返す）。次の手は、ほぼ同じ結果の束ね（例: `Imo1991P3.coprimeSet1〜6_pairwise` が 6 件並ぶ）。[ふりかえり 1](retro/2026-12-02.md) の Try 1 は次のふりかえりで判定
    - [1] 同じファイルの強い主張からの含意（Erdős 30 の `lindstrom` → `erdos_turan`。L3 の含意の辺が要る）
    - [1] MCP が使えないセッションでも道具を呼べる CLI（IMO 2025 P2）
-   - [1] `check` の `suggestions` に、定義を展開して単一化しただけの無関係な `apply` 候補（Erdős 30 の `Green59.isSmooth_zero`）
    - [—] メモの自動収録・重複の束ね・来歴、使われないメモの整理（ADR 0016・0018 の方針から。記録には未出）
-3. 次のふりかえり: Sidon の 3 主張の後。前回の Try 1〜4 を判定する
+4. 次のふりかえり: Sidon の 3 主張の後。前回の Try 1〜4 を判定する
 
 ## 保留中（測定）
 
