@@ -1,6 +1,8 @@
-# 2026-12-02〜 Erdős 36 `upper.haugland_1996`（と `haugland_2022`・`variants.exists`）（Claude Opus 5.5、skills/aquifer-prove 下書き）
+# 2026-12-02 Erdős 36 `upper.haugland_1996`・`haugland_2022`・`variants.exists`（Claude Opus 5.5、skills/aquifer-prove 下書き）
 
-数セッションの見込み。
+結果: 3 主張とも証明完了。MCP の `verify` で 3 つとも passed、trust L1（propext, Classical.choice, Quot.sound）。主張は formal-conjectures と同じ（`example : type_of% …`）。作業ファイル `dogfood/Erdos36Haugland.lean`（証明書と 3 主張、約 130 行）、メモ `dogfood/Memo/Bernoulli.lean`（新しい分野）と `dogfood/Memo/Overlap.lean` に一般の補題を移した（メモの収録は 77 → 124 件）。
+所要: 数セッションの見込みだったが 1 セッション（長め）。`check` 約 25 回、`verify` 3 回。
+投稿: しない。上流の開いた PR #8432 が、より強い上界（0.38086、外部の Lean の証明）と `variants.exists` の根拠を付けている。この証明はそれより弱い。
 選び方: 規則（[dogfood/README.md](../README.md) のルール 2）。一度見送ったが理由が誤っていたので候補に戻した（[Erdős 41 の記録](2026-12-02-erdos41-pairwise.md)の 0）。番号順で最初の主張。
 
 ## 0 Plan（セッション 1）
@@ -37,3 +39,16 @@
 ## 6 証明書（途中）
 - 95 段・D = 10⁶ の高さで V = 18093846644769（s = 29 で最大）、2V/(ND²) = 0.3809230872…
 - `decide +kernel` で、対（95×95）を filter する T_s の計算は s 1 つなら数秒、189 通りでは `check` の 60 秒を超えた（friction 1: `check` の上限は 60 秒。重いカーネルの計算を作業ファイルに置けない）
+
+- 解決: `stepT` をリストの zipWith の和に書き換える補題（`stepT_natCast`・`stepT_neg_natCast`、`Finset.sum_bij'`）を示し、カーネルの計算は zipWith で行った。95 段の証明書の全部（長さ・上限・和・189 通りのずれ）が `decide +kernel` で一瞬。最初の素直な形（対の filter）は 15 分で打ち切り
+- 3 主張: `limsup_le_cert`（≤ 2V/(95·10¹²) = 0.38092308…）から `haugland_1996`・`haugland_2022` は `norm_num`。`exists_lim` は、メモ `limsup_minOverlapQuotient_le`（全 n で limsup ≤ M(n)/n）から limsup ≤ liminf、有界性は 0 ≤ M(n)/n ≤ M 0 + 2（メモ `minOverlap_add_le`）
+- メモへ移した: 節 1 を `Memo/Bernoulli.lean`、節 2〜6 を `Memo/Overlap.lean`。一般的すぎる名前（`getD_drop`・`chosen`・`bv` など）は分野の分かる名前に替えた。`Memo/Overlap.lean` が `Filter` を開いているので `mem_sdiff` が曖昧になり、`Finset.mem_sdiff` に直した
+- 同期の後、`search(query="upper bound for the minimum overlap constant from a rational step function (Swinnerton-Dyer)")` で `limsup_minOverlapQuotient_le_step` が 1 位、丸めの問い合わせで `exists_round` などが上位
+
+## 問題をまたいだメモの使用
+あり。前回（MRS_1956）のメモ `limsup_minOverlapQuotient_le`・`minOverlap_le_maxOverlap`・`maxOverlap_le_of_forall`・`minOverlap_add_le` を使った。見つけ方は検索ではなく、前回の自分のメモの名前を覚えていた（作業ファイルで import）
+
+## friction
+1. `check` の上限が 60 秒で、重いカーネルの計算（`decide +kernel`）を作業ファイルに置けない。今回は計算を速い形に直して解決したが、計算の重い証明書では詰まる。上限を超えたら、サーバーが再起動して次の `check` も遅くなった（同時に裏で Lean を走らせていたのも一因）
+2. メモのファイルの冒頭の `open Filter` が、移した補題の名前（`mem_sdiff`）を曖昧にした。メモに移すときの手直し（1 回目）
+3. 再接続していないので、全応答に `server_stale` が付いた（来歴の改修の後。前に直した仕組みどおりの表示で、不具合ではない）
