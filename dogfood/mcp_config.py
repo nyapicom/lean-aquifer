@@ -33,7 +33,9 @@ if os.path.exists(os.path.join(serve, "memo-keys.ndjson")):
     j = args.index("--attempts")
     args[j:j] = ["--corpus", "memo", os.path.abspath(os.path.join(serve, "memo-keys.ndjson")),
                  os.path.abspath(os.path.join(serve, "memo-sources.ndjson")), served,
-                 "--local", os.path.abspath(os.path.join(serve, "memo-local.ndjson"))]
+                 "--local", os.path.abspath(os.path.join(serve, "memo-local.ndjson")),
+                 # where each memo entry came from (commit, date, model); read again when it changes
+                 "--provenance", os.path.abspath(os.path.join(serve, "memo-provenance.ndjson"))]
 # formal-conjectures' formal_proof links (ingest/fc/FormalProofs.lean), shown as `external_proof`
 proofs = os.path.join(serve, "fc-formal-proofs.ndjson")
 if os.path.exists(proofs):

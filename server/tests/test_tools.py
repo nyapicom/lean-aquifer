@@ -171,6 +171,27 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class ProvenanceTests(unittest.TestCase):
+    def test_memo_results_carry_provenance_and_reload_on_change(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "memo-provenance.ndjson")
+            with open(path, "w") as f:
+                f.write('{"n": "AquiferMemo.a", "from": "Prove X", "date": "2026-12-02", "commit": "abc1234"}\n')
+            prov = main.Provenance()
+            prov.paths = [path]
+            with patch.object(main, "provenance", prov):
+                r = main.finish({"ok": True, "results": [{"name": "AquiferMemo.a"}, {"name": "Nat.succ"}]})
+                self.assertEqual(r["results"][0]["provenance"],
+                                 {"from": "Prove X", "date": "2026-12-02", "commit": "abc1234"})
+                self.assertNotIn("provenance", r["results"][1])
+                with open(path, "w") as f:
+                    f.write('{"n": "AquiferMemo.a", "from": "Prove Y", "date": "2026-12-03", "commit": "def5678"}\n')
+                os.utime(path, ns=(1, 1))
+                r = main.finish({"ok": True, "results": [{"name": "AquiferMemo.a"}]})
+                self.assertEqual(r["results"][0]["provenance"]["from"], "Prove Y")
+
+
 class ReloadTests(unittest.IsolatedAsyncioTestCase):
     async def test_changed_corpus_file_restarts_and_rebuilds(self):
         import tempfile

@@ -21,3 +21,9 @@
 ## 検査
 - 事前検査（PalomarSubmission の再利用ワークフロー、`palomar-standard-v1`、pipeline 351a8fde）: 最初の commit で `status: pass`、警告・エラーなし。nanoda と Lean 標準のカーネルが受け入れた
 - CI: ビルドと Comparator は最初から通った
+
+## 申請（2026-12-02 09:26 UTC）
+- ユーザーの確認（リポジトリ・commit 6b66ea7・`comparator.json`・関係 maintainer）の後、エージェントの手順（タグと秘密の gist）で申請。submission `g0kawo8fh80o`。タグと gist は検証の後に消した
+- Python の urllib の User-Agent が Cloudflare に弾かれた（1010）。HTTP を `curl` に替えた。弾かれた時点では何も消費していない
+- **失敗**: `/api/verify` の応答の `status_url` の `#` 以下がアクセストークンそのものだった。`access_token` の欄は伏せたが `status_url` を伏せずに表示した。漏れた範囲はこの会話の記録。以後の表示は token・secret・status_url を伏せるスクリプトにした。教訓: 資格情報を返す API の応答は、伏せる欄を決めてから表示する（欄の名前で決めず、値が資格情報と一致する欄をすべて伏せる）
+- 機械的な検証は 09:31 に通過。Challenge の表示の処理が 09:36 から pending のまま（Palomar 側の Actions は 09:36 に success で終わっている）

@@ -238,6 +238,49 @@ def mark_external(obj):
     return obj
 
 
+class Provenance:
+    """Where each memo result came from (dogfood/memo_sync.py writes memo-provenance.ndjson: the
+    commit that added the declaration, its date and model, and the Lean/Mathlib versions). Read
+    again when the file changes, so a memo sync needs no reconnect. Search results had no
+    provenance, against AGENTS.md invariant 6 (dogfood friction, 2026-12-02)."""
+
+    def __init__(self) -> None:
+        self.paths: list[str] = []
+        self.stamp: tuple = ()
+        self.data: dict[str, dict] = {}
+
+    def get(self) -> dict[str, dict]:
+        stamp = tuple(os.stat(p).st_mtime_ns if os.path.exists(p) else 0 for p in self.paths)
+        if stamp != self.stamp:
+            self.stamp, self.data = stamp, {}
+            for p in self.paths:
+                if os.path.exists(p):
+                    with open(p, encoding="utf-8") as f:
+                        for line in f:
+                            if line.startswith("{"):
+                                t = json.loads(line)
+                                self.data[t.pop("n")] = t
+        return self.data
+
+
+provenance = Provenance()
+
+
+def mark_provenance(obj, data=None):
+    """Add `provenance` to every result naming a declaration with a recorded origin."""
+    data = provenance.get() if data is None else data
+    if isinstance(obj, dict):
+        for v in obj.values():
+            mark_provenance(v, data)
+        prov = data.get(obj.get("name")) if isinstance(obj.get("name"), str) else None
+        if prov and "provenance" not in obj:
+            obj["provenance"] = prov
+    elif isinstance(obj, list):
+        for v in obj:
+            mark_provenance(v, data)
+    return obj
+
+
 CODE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -295,6 +338,7 @@ def finish(r):
     until the client reconnects (dogfood friction seen twice). Rebuilding `aquifer-serve` needs no
     reconnect: the Lean process restarts by itself."""
     mark_external(r)
+    mark_provenance(r)
     r = prune(r)
     if isinstance(r, dict) and code_stamp() != STARTED_STAMP:
         r["server_stale"] = "the Aquifer MCP server's code changed after it started; reconnect it " \
@@ -518,6 +562,8 @@ def main() -> None:
                    help="AI-written statement summaries for the natural-language search (ADR 0014)")
     p.add_argument("--external-proofs", action="append", default=[],
                    help="formal_proof annotations (ingest/fc/FormalProofs.lean) shown as `external_proof`")
+    p.add_argument("--provenance", action="append", default=[],
+                   help="origins of corpus declarations (memo-provenance.ndjson), shown as `provenance`")
     p.add_argument("--attempts", required=True)
     a = p.parse_args()
     args = ["--modules", a.modules]
@@ -529,6 +575,7 @@ def main() -> None:
     for f in a.exclude:
         args += ["--exclude", os.path.abspath(f)]
     external_proofs.update(load_external_proofs(a.external_proofs))
+    provenance.paths = [os.path.abspath(f) for f in a.provenance]
     nl_index.denied = set(a.deny_source)
     nl_index.summaries = load_summaries(a.nl_summaries)
     # Mathlib's docstrings in the natural-language search; off by default so that the recorded

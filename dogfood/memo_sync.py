@@ -6,11 +6,15 @@ Usage: python3 dogfood/memo_sync.py
    (module `AquiferMemo.<File>`), writes its root module and builds it.
 2. Writes the memo corpus for the index (ingest/work/serve/memo-*.ndjson): the memo theorems with
    their statement keys, their role ("memo"), and the memo constants as corpus-local.
+3. Writes memo-provenance.ndjson: for each memo declaration, the commit that added its first line
+   (date, subject, Co-Authored-By model) and the Lean/Mathlib versions it was built with. Search
+   results show it as `provenance` (AGENTS.md invariant 6; dogfood friction 2026-12-02).
 A running Aquifer MCP server picks the new memo up at its next tool call (it watches the corpus
 files); work files then `import AquiferMemo.<File>`.
 """
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -26,6 +30,63 @@ LIB = '\n[[lean_lib]]\nname = "AquiferMemo"\n'
 def run(cmd: list[str]) -> None:
     print("+", " ".join(cmd), file=sys.stderr)
     subprocess.run(cmd, cwd=SERVED, check=True)
+
+
+DECL = re.compile(r"^(?:@\[[^\]]*\]\s*)?(?:private\s+|protected\s+|noncomputable\s+)*"
+                  r"(?:theorem|lemma|def|abbrev|instance|structure|inductive)\s+([^\s:({\[]+)")
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+
+
+def env_versions() -> str:
+    lean_v = open(os.path.join(SERVED, "lean-toolchain")).read().strip().split(":")[-1]
+    manifest = json.load(open(os.path.join(SERVED, "lake-manifest.json")))
+    rev = next((p["rev"] for p in manifest["packages"] if p["name"] == "mathlib"), "?")
+    return f"Lean {lean_v}, Mathlib {rev[:8]}"
+
+
+def commit_info(sha: str, cache: dict[str, dict]) -> dict:
+    if sha not in cache:
+        subject, date, trailers = git(
+            "log", "-1", "--format=%s%x00%as%x00%(trailers:key=Co-Authored-By,valueonly,separator=%x2C)",
+            sha).rstrip("\n").split("\0")
+        models = [re.sub(r"\s*<.*", "", t).strip() for t in trailers.split(",") if t.strip()]
+        cache[sha] = {"from": re.split(r"; |\. ", subject)[0][:120], "date": date, "commit": sha[:7],
+                      **({"model": ", ".join(models)} if models else {})}
+    return cache[sha]
+
+
+def provenance(names: set[str]) -> dict[str, dict]:
+    """name -> where the memo declaration came from: the first commit whose diff has its declaring
+    line (git log -G over dogfood/Memo), and the last one if it changed since."""
+    out: dict[str, dict] = {}
+    cache: dict[str, dict] = {}
+    env = env_versions()
+    memo = os.path.join(HERE, "Memo")
+    for fn in sorted(os.listdir(memo)):
+        if not fn.endswith(".lean"):
+            continue
+        for line in open(os.path.join(memo, fn), encoding="utf-8"):
+            m = DECL.match(line)
+            if not m:
+                continue
+            short = m.group(1).removeprefix("AquiferMemo.")
+            name = "AquiferMemo." + short
+            if name not in names or name in out:
+                continue
+            pat = r"(theorem|lemma|def|abbrev|instance|structure|inductive)[[:space:]]+" + re.escape(short) + r"([[:space:]]|$)"
+            shas = git("log", "--format=%H", "-G", pat, "--", "dogfood/Memo").split()
+            if not shas:
+                out[name] = {"commit": None, "note": "not committed yet", "file": f"Memo/{fn}", "env": env}
+                continue
+            prov = dict(commit_info(shas[-1], cache))
+            if len(shas) > 1:
+                last = commit_info(shas[0], cache)
+                prov["changed"] = f"{last['date']} {last['commit']}"
+            out[name] = {**prov, "file": f"Memo/{fn}", "env": env}
+    return out
 
 
 def main() -> None:
@@ -48,6 +109,10 @@ def main() -> None:
         for line in open(names):
             if line.strip():
                 f.write(json.dumps({"n": json.loads(line)["n"], "role": "memo", "sources": []}) + "\n")
+    memo_names = {".".join(json.loads(l)["n"]) for l in open(names) if l.strip()}
+    with open(os.path.join(OUT, "memo-provenance.ndjson"), "w") as f:
+        for n, prov in sorted(provenance(memo_names).items()):
+            f.write(json.dumps({"n": n, **prov}, ensure_ascii=False) + "\n")
     os.replace(keys + ".tmp", keys)  # last: the server reloads when this file changes
     print(keys)
 
