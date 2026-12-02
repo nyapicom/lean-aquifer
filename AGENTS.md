@@ -13,11 +13,11 @@ GPT-Astra（Codex）と Claude は同じ権限と責任を持つメイン開発�
 | 知りたいこと | 文書 |
 |---|---|
 | 今どこにいて、次に何をするか | [開発計画](docs/development-plan.md)（現在地と次の作業だけを置く。作業の区切りごとに更新する） |
-| 設計の判断とその理由 | [ADR](docs/decisions/README.md)。このファイルの仕様を変えるときは先に ADR を書く |
+| 設計の判断の理由と経緯 | [ADR](docs/decisions/README.md)。経緯のログで、作業を始めるのに読む必要はない。現行のルールはこの表の各文書にある（ADR 0019） |
 | 決まっていないこと | [未確定事項](docs/open-questions.md) |
 | サーバーの起動 | [server/README.md](server/README.md) |
 | 実験の再開・再現 | [bench/workstate/README.md](bench/workstate/README.md)、[bench/stage2/README.md](bench/stage2/README.md)、[bench/history/README.md](bench/history/README.md) |
-| 自分で証明しながら直す作業（ドッグフーディング） | [dogfood/README.md](dogfood/README.md)、スキル [skills/aquifer-prove/SKILL.md](skills/aquifer-prove/SKILL.md) |
+| 自分で証明しながら直す作業（ドッグフーディング） | [dogfood/README.md](dogfood/README.md)（ループの現行のルール）、スキル [skills/aquifer-prove/SKILL.md](skills/aquifer-prove/SKILL.md) |
 | 取り込み候補のコーパス | [docs/corpora.md](docs/corpora.md) |
 | 過去の記録（読まなくても作業を始められる） | [docs/archive/](docs/archive/)（旧版の開発計画と作業記録）、[docs/reviews/](docs/reviews/)（2026-11-29 の独立レビューと引き継ぎ。残った指摘は未確定事項に移した） |
 
@@ -158,11 +158,7 @@ AI（主利用者）が Lean 4 + Mathlib 上の検証済み定義・主張・証
 | 索引・検索・`check` | 必要 | DiscrTree（Lean。Loogle や `exact?` と同じ方式）と、Mathlib をビルド済みの常駐プロセス |
 | クライアント | — | Lake パッケージ（正規化・ハッシュ・`#aquifer_search` コマンド）と、その上の MCP サーバー |
 
-推奨構成（未確定。実装開始時に `docs/decisions/` に ADR として記録すること）:
-
-- normalizer / hasher / indexer は Lean 4 で書く（Expr に直接触れる必要があるため）
-- HTTP と MCP の層は薄く作る（Python か TypeScript）
-- MVP はサーバー 1 台。個人のホームラボで段階 2 まで動かせる構成にする
+構成（ADR 0003・0010）: normalizer / hasher / indexer は Lean 4（Expr に直接触れるため）。MCP の層は Python で薄く作る。MVP はサーバー 1 台（個人のホームラボ）。
 
 コーパスの取り込み（ADR 0003）:
 
@@ -195,9 +191,7 @@ bench/                  -- 指標の計測（重複率、再利用の効果、�
    - 各コーパスは、それぞれが固定している mathlib_commit のまま扱う。一つのコミットへ移植はしない（ADR 0001）。各コーパスの環境で Expr を版に依存しない形式で書き出し、正規化とハッシュは書き出した後に一つの実装で行う
    - 取り込み対象: google-deepmind/formal-conjectures、optpku/ReasBook（M2F の生成物）、Reservoir 上の Mathlib 依存パッケージ数個
    - 実装: L0〜L1 の正規化 → 解析用キー（`a0` / `c0`）の計算 → コーパス間の重複率の計測。L2 は小さな補題集合で試す
-   - 結果（2026-11-27、`bench/stage1/`）: 主張の完全一致の重複は小さい（コーパス内 0.3%）。同じ問題を別々に形式化した 36 組（miniF2F と Compfiles の IMO）は、正規化ではほぼ一致せず（1 組）、含意の関係や型・定義の違いが大半。一方、出典ではすべて束ねられる
-   - ADR 0007 により続行。段階 2 の前に次を行う: 出典の自動付与、同じ出典の主張どうしの関係（同値・含意）の自動判定、L2 の最小版
-   - 上の 3 つは実施済み（ADR 0008・0009、`bench/stage1/`）。L2 の最小版で、formal-conjectures のコーパス内重複は 0.32%（L1）から 0.36% に増えた。誤った一致はなかった
+   - 完了（2026-11-27）。結果は開発計画の「ここまで」、続行の判断は ADR 0007
    - 成果物: 重複率のレポート（完全一致・L2 同値・類似候補）。Zulip に投稿できる形にする
    - 続行の条件: 重複が無視できない量であること（しきい値はこの結果を見てから決める）
 2. **読み取り専用の MCP**
@@ -235,7 +229,7 @@ bench/                  -- 指標の計測（重複率、再利用の効果、�
 
 ## 13. 作業規約
 
-- 設計判断はすべて `docs/decisions/NNNN-*.md`（ADR）に記録する。このファイルの決定を覆す場合は、ADR を書いてからこのファイルを更新する。
+- 設計判断の理由は `docs/decisions/NNNN-*.md`（ADR）に記録する。ADR は経緯のログで、採用後は書き換えず追記もしない。方針を変えるときは新しい ADR を書き、同じコミットで現行のルールを置く文書（このファイル、`dogfood/README.md` など）を書き換える（ADR 0019）。
 - 正規化器の v1 仕様を凍結する前に、決定的であることのテストを用意する（同じ入力からは常に同じ ID が出ること）。golden test も入れる。
 - `lake exe cache get` を前提にする。Mathlib のフルビルドを CI で回さない。
 - 大きいデータ（取り込んだコーパスやオブジェクト）はリポジトリにコミットしない。

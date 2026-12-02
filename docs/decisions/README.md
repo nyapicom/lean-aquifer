@@ -1,12 +1,15 @@
 # ADR（Architecture Decision Records）
 
-設計判断はすべてここに `NNNN-短い名前.md` として記録する（AGENTS.md §13）。
-AGENTS.md の決定を覆す ADR は、状態を `Accepted` にしてから AGENTS.md を更新する。
+設計判断の理由と経緯のログ。`NNNN-短い名前.md` として記録する（AGENTS.md §13）。作業を始めるのに読む必要はない（ADR 0019）。
+
+- 現行のルールは ADR ではなく、各文書に置く: 仕様は AGENTS.md、ドッグフーディングのループは `dogfood/README.md`、現在地と次の作業は開発計画。ADR へは理由としてリンクする
+- 採用した ADR の本文は書き換えない。追記もしない。方針を変えるときは新しい ADR を書き（置き換えた範囲を書く）、同じコミットで現行の文書を書き換える。状態の行と、後続の ADR へのリンクだけは更新してよい
+- 運用の細かい調整（しきい値など）は、見直しの記録に理由を書き、現行の文書だけを変えてよい
 
 ## 状態
 
 - `Proposed` — 草案。レビュー待ち。AGENTS.md にはまだ反映しない
-- `Accepted` — 採用。AGENTS.md に反映済み
+- `Accepted` — 採用。現行の文書に反映済み
 - `Superseded by NNNN` — 後の ADR で置き換え
 - `Rejected` — 不採用（理由を残す）
 
@@ -32,6 +35,7 @@ AGENTS.md の決定を覆す ADR は、状態を `Accepted` にしてから AGEN
 | [0016](0016-memoization-base-policy.md) | Lean のメモ化基盤としての方針（初期値、細かく回して改善する） | Accepted |
 | [0017](0017-document-layout.md) | 文書の構成: AGENTS.md を共通の入口・仕様にする | Accepted |
 | [0018](0018-loop-review.md) | 改善ループ自体の見直し（3 問ごとの見直し、選び方の明記、題材を formal-conjectures の同じ分野へ、検索の回帰テスト） | Accepted |
+| [0019](0019-adr-as-log.md) | ADR は経緯のログにし、現行のルールは各文書に短く置く（ADR に追記しない） | Accepted |
 
 ## 雛形
 
