@@ -29,3 +29,11 @@
 - `stepT`（セルのずれ s での段関数の重なり T_s）、`stepWeights`（セル k 個ずつの分数の分割。`finProdFinEquiv`）、`sum_dvd_indicator`（u を固定すると k ∣ c + u' の u' はちょうど 1 つ。`Int.ModEq`）、`sum_cells_le`、`fracOverlap_stepWeights_le`（全シフトで分数の重なり ≤ kV/D²）、`sum_stepWeights`
 - 等式の補間 ((k−r)T_s + rT_{s+1}) は示さず、和の順番を「セルの中の位置 → セル」に入れ替えて不等式だけを示した（添字の扱いが軽い）
 - `check` 2 回で通過（L1 62 件）
+
+## 5 Work: limsup の上界（セッション 1）
+- `limsup_minOverlapQuotient_le_step`: 0 ≤ a_i ≤ D、2Σa = ND、全セルのずれで T_s ≤ V なら limsup M(n)/n ≤ 2V/(ND²)。r ≥ 1 ごとに q = 2Nr、k = 16N³r⁴、n = 8N⁴r⁴（2n = Nk = q⁴）、e = 3q³ で M(n)/n ≤ c + 6/r、メモ `limsup_minOverlapQuotient_le` で limsup ≤ M(n)/n。実数の 4 乗根を使わずに済むよう、2n を 4 乗数に取った
+- `check` 2 回で通過（L1 64 件）
+
+## 6 証明書（途中）
+- 95 段・D = 10⁶ の高さで V = 18093846644769（s = 29 で最大）、2V/(ND²) = 0.3809230872…
+- `decide +kernel` で、対（95×95）を filter する T_s の計算は s 1 つなら数秒、189 通りでは `check` の 60 秒を超えた（friction 1: `check` の上限は 60 秒。重いカーネルの計算を作業ファイルに置けない）

@@ -41,6 +41,10 @@
    - 2026-12-02 に直したもの: メモの検索結果の来歴（`provenance`: 宣言を入れた commit の件名・日付・モデル、変更があればその commit、Lean・Mathlib の版。`memo_sync.py` が git から作り、サーバーは更新時刻で読み直す。再接続の後に MCP 経由で確かめる）、`related_by_meaning` を `sorry` のゴールだけに（失敗した tactic の行では毎回無関係だった。2 回出た候補）、`verify` の上限 600 秒（どちらも 2026-12-02 の再接続後に MCP 経由で確認: `sorry` の行だけに候補が出る、`Erdos36MRS.lean` の `verify` が L1 で通る）、アクセント付きの名前の検索、メモのコーパスの等式の補題、メモのファイル自体の `check`（MCP 経由で確認済み）、`search(name=)` が完全一致の名前を返さない（[記録](../dogfood/log/2026-12-02-erdos30-singer.md)の 5）
 3. 次のふりかえり: 3 問の後（36 `MRS_1956`・41 `pairwise` の後の、あと 1 問）（[最新](retro/2026-12-02-3.md)の Try 1・2 を判定する）
 
+## 投稿（非同期）
+
+- Erdős 30 `balogh_furedi_roy`・`obryant`: Palomar に申請済み（submission `g0kawo8fh80o`、https://github.com/nyapicom/erdos30-sidon-bounds commit 6b66ea7）。機械的な検証は通過、2026-12-02 09:36 UTC から審査待ち（表示の処理が pending のまま）。次のふりかえりで状態を見る。審査結果が出たらユーザーに見せ、登録と formal-conjectures への PR（Google CLA が要る）は指示を受けてから。トークンはリポジトリの外（`/Users/admin/g/erdos30-preflight/secret/`）
+
 ## 保留中（測定）
 
 ドッグフーディングの間は止めている。再開するときは、課題・比較条件・判定基準を先に固定する（独立レビューの指摘。Q-EVAL-1）。
