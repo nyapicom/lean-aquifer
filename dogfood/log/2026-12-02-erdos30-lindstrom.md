@@ -40,3 +40,9 @@
 - 再利用: **メモの使用 1**（`sidon_window_bound`、前の問題のメモを次の問題で使った初めての例。ドッグフーディング全体で 2 / 7）。メモは計画の検索で 1・2 位、`check` の `related_by_meaning` でも該当の `sorry` に出た。仮説（同じ分野を続ければメモが出て使われる）はこの 1 件では当たった。実数の段の補題は検索で出たが、定数が違うので証明を写して直した（再利用というより雛形）
 - Aquifer に足りなかったもの: `check` の `suggestions` の無関係な `apply` 候補（2 回目。展開した定義の結論との単一化で、残りの条件が満たせないもの）。`search(source=…)` の `limit`（直した）
 - 数値の下調べ（Python）が方針を決めた。メモの形（{0, …, N}）のままでは小さい N で足りないことを、Lean に入る前に見つけられた
+
+## 5 改修（同じ日、2 回出た候補）: `check` の `suggestions` の使えない `apply` 候補
+- 原因: 候補の型から引数と結論を取り出すとき（`forallMetaTelescopeReducing`）と、ゴールから仮定を取り出すときに、既定の透過度で定義を展開していた。`Green59.IsSmooth y 0` は `∀ p ∈ primeFactors 0, ↑p ≤ y` に開かれて、結論 `↑p ≤ y` が実数の不等式のゴールと合い、`k ∈ primeFactors 0` が残った。ゴールの `IsSidon S` も、格納された `IsSidon {1, 2, 4, 8, 13}` も、和の等式からの `∨` に開かれて合っていた
+- 修正（`lean/Aquifer/Serve/Search.lean`）: 両方とも reducible な定義だけを展開する（`conclusionTelescope`、ゴール側は `withReducible`）。単一化そのものは従来どおり既定の透過度
+- テスト `AquiferTest/ServeSearch.lean`: 定義 `AllLe y s := ∀ p ∈ s, p * 2 ≤ y` の `allLe_nil` が、`k * 2 ≤ y` のゴールに出ず、`AllLe 3 []` のゴールには `exact` で出る。修正前のコードでは `[[k ∈ []]]` の候補が出て失敗する（はじめ `p + 1 ≤ y` で書いたら、`+ 1` が識別木で任意の項扱いになり、修正前でも通ってしまった）
+- 結果: 骨組み（`sorry` 3 つ）の `check` で、`Green59.isSmooth_zero` と `IsSidon` の例 3 件が消えた。`IsSidon ↑(Finset.image …)` のゴールには、展開しなくなったのでメモの `isSidon_image_sub` が `exact`（`proof_checked`）で出た。Lean のテスト・Python のテスト 32 件・検索の回帰テスト 12/12 は通った

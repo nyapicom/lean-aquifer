@@ -25,6 +25,13 @@ def specificity (keys : Array DiscrTree.Key) : Nat :=
 otherwise every `a ≤ b` lemma with hypotheses would match every inequality. -/
 def minSpecificity : Nat := 3
 
+/-- The arguments and conclusion of a statement's type. Binders hidden behind a definition are
+exposed only when the definition is reducible: unfolding `IsSidon A` or `IsSmooth y 0` into their
+`∀` bodies made every `Or` or `≤` goal match them, with conditions such as `k ∈ primeFactors 0`
+left over (dogfood friction seen twice, 2026-12-02). -/
+def conclusionTelescope (type : Expr) : MetaM (Array Expr × Array BinderInfo × Expr) :=
+  withReducible <| forallMetaTelescopeReducing type
+
 /-- Index the conclusions of `entries` (indices into the array). Conclusions that are a bare
 metavariable (`∀ p : Prop, p → …`) would match every goal and are left out. -/
 def buildTree (env : Environment) (entries : Array Entry) :
@@ -37,9 +44,10 @@ def buildTree (env : Environment) (entries : Array Entry) :
       (pure "unknown")
     unless trust == "L1" || trust == "L2" do continue
     -- `tryCatchRuntimeEx`: also skip entries that hit the recursion or heartbeat limit
+    -- Only reducible definitions are unfolded to expose binders (`conclusionTelescope`).
     let keys ← catchAll
       (withNewMCtxDepth do
-        let (_, _, concl) ← forallMetaTelescopeReducing ci.type
+        let (_, _, concl) ← conclusionTelescope ci.type
         withReducible <| DiscrTree.mkPath concl)
       (pure #[])
     if keys.isEmpty || keys == #[.star] then continue
@@ -85,7 +93,7 @@ def tryCandidate (name : Name) (hyps : Array Expr) (target : Expr) (abstractProo
   catchAll (approxDefEq do
     let ci ← getConstInfo name
     let us ← ci.levelParams.mapM fun _ => mkFreshLevelMVar
-    let (args, binfos, concl) ← forallMetaTelescopeReducing (ci.type.instantiateLevelParams ci.levelParams us)
+    let (args, binfos, concl) ← conclusionTelescope (ci.type.instantiateLevelParams ci.levelParams us)
     unless ← isDefEq concl target do
       s.restore; return none
     for a in args, bi in binfos do
@@ -147,7 +155,8 @@ def searchGoal (tree : DiscrTree Nat) (spec : Std.HashMap Nat Nat) (entries : Ar
     (goal : Expr) (limit : Nat) : MetaM (Array Candidate) := do
   let outer := (← getLCtx).foldl (init := #[]) fun acc d =>
     if d.isImplementationDetail then acc else acc.push d.toExpr
-  forallTelescopeReducing goal fun hyps target =>
+  -- As for stored statements: a goal `IsSidon S` stays `IsSidon S`, not its unfolded body.
+  withReducible <| forallTelescopeReducing goal fun hyps target => withDefault <|
     searchTarget tree spec entries (outer ++ hyps) target limit hyps
 
 end Aquifer.Serve

@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。判断の理由は ADR、細かい経過は各作業の記録（`dogfood/log/`、`bench/*/README.md`）に書き、ここからはリンクする。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)に残してある。
 
-最終更新: 2026-12-02（Claude。Erdős 30 `lindstrom` の後）
+最終更新: 2026-12-02（Claude。Erdős 30 `lindstrom` と `check` の候補の改修の後）
 
 ## 目標と今の進め方
 
@@ -30,14 +30,13 @@
 
 進め方とルールは [dogfood/README.md](../dogfood/README.md)（改修 → 使用 → 改修、2 回以上出た候補は次の問題の前に直す）。3 問ごとに [ふりかえり](retro/README.md)（最新: [2026-12-02](retro/2026-12-02.md)）。
 
-1. 次の改修（2 回出た候補）: `check` の `suggestions` に、定義を展開して単一化しただけの使えない `apply` 候補が出る。2 回とも `Green59.isSmooth_zero`（`remaining_conditions: k ∈ Nat.primeFactors 0`）、2 回目は `IsSidon …` に `Erdos44.example_sidon_set` など（残りの条件が `i₁ ∈ {1, 2, 4, 8, 13}`）。展開した結論でしか合わず、残りの条件がゴールの文脈と無関係な候補を落とすか下げる（[記録](../dogfood/log/2026-12-02-erdos30-lindstrom.md)）
-2. その次の使用: Sidon 集合の分野の 2 主張目。選び方は前回と同じ（served の Sidon を含むファイルで `research solved`・本体 `sorry`・`formal_proof` なし、番号順。Erdős 30 の `erdos_turan`・`lindstrom` は済み）。仮説も同じ（メモが出て使われるか）
-3. 改修の候補（[回数] は記録に出た回数。済んだものは消し、git の履歴と記録に任せる）:
+1. 次の使用: Sidon 集合の分野の 2 主張目。選び方は前回と同じ（served の Sidon を含むファイルで `research solved`・本体 `sorry`・`formal_proof` なし、番号順。Erdős 30 の `erdos_turan`・`lindstrom` は済み）。仮説も同じ（メモが出て使われるか）。MCP を再接続してから始める（`check` の候補の改修: 定義を展開した結論でしか合わない `apply` 候補を出さない。[記録](../dogfood/log/2026-12-02-erdos30-lindstrom.md) の 5）
+2. 改修の候補（[回数] は記録に出た回数。済んだものは消し、git の履歴と記録に任せる）:
    - [1] `search` の出力: 2026-12-02 に詰めた JSON・空の値と重複の `module` の省略・説明 200 字で 25〜30% 減。`source` の検索が `limit` を無視していた（44 件）のは直した（問題自身のファイルを先に、`total` を返す）。次の手は、ほぼ同じ結果の束ね（例: `Imo1991P3.coprimeSet1〜6_pairwise` が 6 件並ぶ）。[ふりかえり 1](retro/2026-12-02.md) の Try 1 は次のふりかえりで判定
    - [1] 同じファイルの強い主張からの含意（Erdős 30 の `lindstrom` → `erdos_turan`。L3 の含意の辺が要る）
    - [1] MCP が使えないセッションでも道具を呼べる CLI（IMO 2025 P2）
    - [—] メモの自動収録・重複の束ね・来歴、使われないメモの整理（ADR 0016・0018 の方針から。記録には未出）
-4. 次のふりかえり: Sidon の 3 主張の後。前回の Try 1〜4 を判定する
+3. 次のふりかえり: Sidon の 3 主張の後。前回の Try 1〜4 を判定する
 
 ## 保留中（測定）
 

@@ -66,3 +66,24 @@ theorem storedFun (f : Nat → Nat) (h : ∀ n, f n = n + 0) : f 7 = 7 + 0 := h 
     | throwError "search failed"
   unless cs.any (fun c => c.newGoals == 0 && c.proof?.isSome) do
     throwError "no checked candidate for a function applied to a literal: {cs.size}"
+
+-- A stored statement whose conclusion is a definition (`AllLe y []`) is matched as that
+-- definition, not as its unfolded body: an unrelated `k * 2 ≤ y` goal must not get it with the
+-- condition `k ∈ []` left over (dogfood: `Green59.isSmooth_zero`, `IsSidon` examples).
+#guard_msgs in
+#eval show CoreM Unit from do
+  let .ok fixture ← checkFile (← getEnv) "
+def AllLe (y : Nat) (s : List Nat) : Prop := ∀ p ∈ s, p * 2 ≤ y
+theorem allLe_nil (y : Nat) : AllLe y [] := fun _ h => nomatch h
+" | throwError "fixture elaboration failed"
+  let entries : Array Entry := #[{ name := `allLe_nil, module := `Fixture, corpus := "test", h0 := none, h1 := none, h2 := none }]
+  let .ok (tree, spec) ← runMeta fixture.env 200000 (buildTree fixture.env entries)
+    | throwError "index failed"
+  for (src, expected) in [("theorem t (k y : Nat) : k * 2 ≤ y := by sorry", false),
+      ("theorem t : AllLe 3 [] := by sorry", true)] do
+    let .ok r ← checkFile fixture.env src | throwError "goal elaboration failed"
+    let some site := r.sites.find? (·.kind == "sorry") | throwError "missing sorry goal"
+    let cs ← site.ctx.runMetaM site.lctx do
+      searchGoal tree spec entries (← instantiateMVars site.type) 3
+    unless cs.any (fun c => c.proof?.isSome) == expected && (expected || cs.isEmpty) do
+      throwError "{src}: unexpected candidates {cs.map (·.remaining)}"
