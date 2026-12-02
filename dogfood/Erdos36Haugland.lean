@@ -477,4 +477,163 @@ theorem exists_round {p : Fin m → ℝ} (hp : ∀ i, 0 ≤ p i ∧ p i ≤ 1) :
 
 end Rounding
 
+/-! ### 3. From a rounding to the minimum overlap -/
+
+section Splitting
+
+open Erdos36 AquiferMemo
+
+/-- Moving one point out of `A` raises each overlap by at most one. -/
+lemma overlap_erase_le {I A : Finset ℤ} {e : ℤ} (d : ℤ) :
+    Overlap (A.erase e) (I \ A.erase e) d ≤ Overlap A (I \ A) d + 1 := by
+  unfold Overlap
+  calc ((A.erase e).product (I \ A.erase e) |>.filter fun q => q.1 - q.2 = d).card
+      ≤ (((A.product (I \ A)).filter fun q => q.1 - q.2 = d) ∪ {(e + d, e)}).card := by
+        refine card_le_card fun q hq => ?_
+        simp only [mem_filter, mem_product, mem_erase, mem_sdiff, Finset.product_eq_sprod,
+          mem_union, mem_singleton] at hq ⊢
+        by_cases h : q.2 = e
+        · right; ext <;> simp <;> omega
+        · left; exact ⟨⟨hq.1.1.2, hq.1.2.1, fun hA => hq.1.2.2 ⟨h, hA⟩⟩, hq.2⟩
+    _ ≤ _ := (card_union_le _ _).trans (by simp)
+
+/-- Moving one point into `A` raises each overlap by at most one. -/
+lemma overlap_insert_le {I A : Finset ℤ} {e : ℤ} (d : ℤ) :
+    Overlap (insert e A) (I \ insert e A) d ≤ Overlap A (I \ A) d + 1 := by
+  unfold Overlap
+  calc ((insert e A).product (I \ insert e A) |>.filter fun q => q.1 - q.2 = d).card
+      ≤ (((A.product (I \ A)).filter fun q => q.1 - q.2 = d) ∪ {(e, e - d)}).card := by
+        refine card_le_card fun q hq => ?_
+        simp only [mem_filter, mem_product, mem_insert, mem_sdiff, Finset.product_eq_sprod,
+          mem_union, mem_singleton, not_or] at hq ⊢
+        rcases hq.1.1 with h | h
+        · right; ext <;> simp <;> omega
+        · left; exact ⟨⟨h, hq.1.2.1, hq.1.2.2.2⟩, hq.2⟩
+    _ ≤ _ := (card_union_le _ _).trans (by simp)
+
+/-- **Balancing a splitting.** A part `A ⊆ [1, 2n]` with `|A| = n ± k` can be changed into one with
+exactly `n` elements, raising each overlap by at most `k`. -/
+lemma exists_balanced (n : ℕ) : ∀ (k : ℕ) (A : Finset ℤ), A ⊆ Icc 1 (2 * n) →
+    (A.card = n + k ∨ A.card + k = n) → ∃ A' ⊆ Icc (1 : ℤ) (2 * n), A'.card = n ∧
+      ∀ d, Overlap A' (Icc 1 (2 * n) \ A') d ≤ Overlap A (Icc 1 (2 * n) \ A) d + k := by
+  intro k
+  induction k with
+  | zero => intro A hA hc; exact ⟨A, hA, by omega, fun d => le_rfl⟩
+  | succ k ih =>
+    intro A hA hc
+    rcases hc with hc | hc
+    · obtain ⟨e, he⟩ : A.Nonempty := card_pos.1 (by omega)
+      obtain ⟨A', hA', hc', hle⟩ := ih (A.erase e) ((erase_subset _ _).trans hA)
+        (Or.inl (by rw [card_erase_of_mem he]; omega))
+      exact ⟨A', hA', hc', fun d => (hle d).trans (by have := overlap_erase_le (I := Icc 1 (2 * n)) (A := A) (e := e) d; omega)⟩
+    · have hlt : A.card < (Icc (1 : ℤ) (2 * n)).card := by rw [Int.card_Icc]; omega
+      obtain ⟨e, heI, heA⟩ := exists_of_ssubset (ssubset_of_subset_of_ne hA (fun h => by
+        rw [h] at hlt; exact lt_irrefl _ hlt))
+      obtain ⟨A', hA', hc', hle⟩ := ih (insert e A) (insert_subset heI hA)
+        (Or.inr (by rw [card_insert_of_notMem heA]; omega))
+      exact ⟨A', hA', hc', fun d => (hle d).trans (by have := overlap_insert_le (I := Icc 1 (2 * n)) (A := A) (e := e) d; omega)⟩
+
+/-- The part chosen by `z`: positions `j + 1` with `z j`. -/
+def chosen {m : ℕ} (z : Fin m → Bool) : Finset ℤ :=
+  (univ.filter fun j => z j).image fun j : Fin m => ((j : ℕ) : ℤ) + 1
+
+lemma chosen_subset {n : ℕ} (z : Fin (2 * n) → Bool) : chosen z ⊆ Icc 1 (2 * n) := by
+  intro a ha
+  obtain ⟨j, -, rfl⟩ := mem_image.1 ha
+  have := j.2
+  simp only [mem_Icc]; omega
+
+lemma card_chosen {m : ℕ} (z : Fin m → Bool) : ((chosen z).card : ℝ) = ∑ j, bv z j := by
+  rw [chosen, card_image_of_injective _ (fun a b h => Fin.ext (by simpa using h))]
+  simp [bv, Finset.sum_boole]
+
+/-- The overlap of the splitting chosen by `z` is its `0/1` fractional overlap. -/
+lemma overlap_chosen {n : ℕ} (z : Fin (2 * n) → Bool) (d : ℤ) :
+    (Overlap (chosen z) (Icc 1 (2 * n) \ chosen z) d : ℝ) = fracOverlap (bv z) d := by
+  have hterm : ∀ q : Fin (2 * n) × Fin (2 * n),
+      bv z q.1 * (1 - bv z q.2) = if z q.1 = true ∧ ¬ z q.2 = true then 1 else 0 := by
+    intro q; unfold bv; cases z q.1 <;> cases z q.2 <;> simp
+  rw [fracOverlap, sum_congr rfl fun q _ => hterm q, sum_boole]
+  congr 1
+  unfold Overlap
+  symm
+  refine Finset.card_bij (fun q _ => (((q.1 : ℕ) : ℤ) + 1, ((q.2 : ℕ) : ℤ) + 1)) ?_ ?_ ?_
+  · intro q hq
+    simp only [lagPairs, mem_filter, mem_univ, true_and] at hq
+    have h1 := q.1.2; have h2 := q.2.2
+    simp only [mem_filter, Finset.product_eq_sprod, mem_product, mem_sdiff, mem_Icc, chosen,
+      mem_image, mem_univ, true_and]
+    refine ⟨⟨⟨q.1, hq.2.1, rfl⟩, ⟨by omega, by omega⟩, ?_⟩, by omega⟩
+    rintro ⟨j, hj, hj'⟩
+    have : j = q.2 := Fin.ext (by omega)
+    exact hq.2.2 (this ▸ hj)
+  · intro q hq q' hq' h
+    simp only [Prod.mk.injEq] at h
+    exact Prod.ext (Fin.ext (by omega)) (Fin.ext (by omega))
+  · rintro ⟨a, b⟩ hab
+    simp only [mem_filter, Finset.product_eq_sprod, mem_product, mem_sdiff, mem_Icc, chosen,
+      mem_image, mem_univ, true_and] at hab
+    obtain ⟨⟨⟨j, hj, rfl⟩, ⟨hb1, hb2⟩, hbn⟩, hd⟩ := hab
+    set j' : Fin (2 * n) := ⟨(b - 1).toNat, by omega⟩
+    have hb : ((j' : ℕ) : ℤ) + 1 = b := by simp only [j']; omega
+    have hz : ¬ z j' = true := fun h => hbn ⟨j', h, hb⟩
+    refine ⟨(j, j'), ?_, by simp [hb]⟩
+    simp only [lagPairs, mem_filter, mem_univ, true_and]
+    exact ⟨by omega, hj, hz⟩
+
+/-- **The minimum overlap from a fractional splitting.** If `p : Fin (2n) → [0, 1]` has total
+weight `n` and fractional overlap at most `V` at every nonzero lag, then `M n ≤ V + 2e` for every
+`e ≥ 0` with `51 (2n)³ ≤ e⁴`. -/
+theorem minOverlap_le_of_frac {n : ℕ} (hn : 0 < n) {p : Fin (2 * n) → ℝ}
+    (hp : ∀ i, 0 ≤ p i ∧ p i ≤ 1) (hsum : ∑ j, p j = n) {V e : ℝ}
+    (hV : ∀ d : ℤ, d ≠ 0 → fracOverlap p d ≤ V) (he : 0 ≤ e)
+    (he4 : 51 * ((2 * n : ℕ) : ℝ) ^ 3 ≤ e ^ 4) : (M n : ℝ) ≤ V + 2 * e := by
+  obtain ⟨z, hlag, hcard⟩ := exists_round hp
+  have habs : ∀ x : ℝ, x ^ 4 ≤ 51 * ((2 * n : ℕ) : ℝ) ^ 3 → |x| ≤ e := fun x hx => by
+    have h4 : |x| ^ 4 ≤ e ^ 4 := by
+      rw [pow_abs, abs_of_nonneg (by positivity)]; exact hx.trans he4
+    exact (pow_le_pow_iff_left₀ (abs_nonneg x) he (by norm_num)).1 h4
+  set I := Icc (1 : ℤ) (2 * n)
+  set A := chosen z
+  set k := ((A.card : ℤ) - n).natAbs
+  have hk : A.card = n + k ∨ A.card + k = n := by
+    rcases le_or_gt n A.card with h | h <;> [left; right] <;> omega
+  have hke : (k : ℝ) ≤ e := by
+    have : (k : ℝ) = |(A.card : ℝ) - n| := by
+      simp only [k, Nat.cast_natAbs, Int.cast_abs, Int.cast_sub, Int.cast_natCast]
+    rw [this]
+    have hc : (A.card : ℝ) - n = cardErr p z := by
+      rw [card_chosen, cardErr, sum_sub_distrib, hsum]
+    rw [hc]; exact habs _ hcard
+  obtain ⟨A', hA', hc', hle⟩ := exists_balanced n k A (chosen_subset z) hk
+  have hV0 : 0 ≤ V := by
+    have := hV 1 one_ne_zero
+    have : 0 ≤ fracOverlap p 1 := sum_nonneg fun q _ =>
+      mul_nonneg (hp q.1).1 (by linarith [(hp q.2).2])
+    linarith
+  have hbound : ∀ d, (Overlap A' (I \ A') d : ℝ) ≤ V + 2 * e := by
+    intro d
+    by_cases hd : d = 0
+    · have : Overlap A' (I \ A') d = 0 := by
+        rw [Overlap, card_eq_zero, filter_eq_empty_iff]
+        rintro ⟨a, b⟩ hab hab'
+        simp only [Finset.product_eq_sprod, mem_product, mem_sdiff] at hab
+        exact hab.2.2 (by rw [show b = a by simp only at hab'; omega]; exact hab.1)
+      rw [this]; push_cast; linarith
+    · have h1 : (Overlap A' (I \ A') d : ℝ) ≤ Overlap A (I \ A) d + k := by
+        exact_mod_cast hle d
+      rw [overlap_chosen] at h1
+      have h2 : fracOverlap (bv z) d = fracOverlap p d + lagErr p d z := by rw [lagErr]; ring
+      have h3 := (abs_le.1 (habs _ (hlag d hd))).2
+      linarith [hV d hd]
+  have hM : M n ≤ ⌊V + 2 * e⌋₊ := by
+    have hcI : (I \ A').card = n := by
+      rw [card_sdiff_of_subset hA', Int.card_Icc]; omega
+    refine (minOverlap_le_maxOverlap disjoint_sdiff (union_sdiff_of_subset hA')
+      (by rw [hc', hcI])).trans (maxOverlap_le_of_forall fun d => Nat.le_floor (hbound d))
+  calc (M n : ℝ) ≤ ⌊V + 2 * e⌋₊ := by exact_mod_cast hM
+    _ ≤ V + 2 * e := Nat.floor_le (by linarith)
+
+end Splitting
+
 end Erdos36HauglandDogfood

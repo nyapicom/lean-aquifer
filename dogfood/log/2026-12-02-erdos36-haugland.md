@@ -20,3 +20,7 @@
 - `lagPairs`・`fracOverlap`・`lagErr`・`cardErr`、`bE_lagErr_pow_four_le`（シフト d ≠ 0 の誤差の 4 次モーメント ≤ 24m²。⌊j/|d|⌋ の偶奇で 2 組に分け、組の中の対は座標を共有しない）、`bE_cardErr_pow_four_le`（≤ 3m²）、`exists_round`（全シフトと要素数の誤差の 4 乗 ≤ 51m³ の 0/1 の選び方が存在）
 - `check` 3 回で通過（L1 44 件）。詰まったのは、`rcases … with rfl` で変数が消えた後に元の名前を使ったこと、`Finset.prod_eq_single` を使う形、`card_filter_add_card_filter_not` の引数
 - 残り（次のセッション）: 3 要素数の調整と `Overlap` への接続、4 段関数の補間、5 limsup、6 証明書のカーネル計算
+
+## 3 Work: 分割への接続（セッション 1）
+- `overlap_erase_le`・`overlap_insert_le`（1 点を移すと各重なりは高々 1 増える）、`exists_balanced`（要素数を n にそろえる。増える量は高々ずれの数）、`chosen`・`overlap_chosen`（0/1 の選び方の重なりは formal-conjectures の `Overlap` と一致。`Finset.card_bij`）、`minOverlap_le_of_frac`（Σp = n、全シフトで分数の重なり ≤ V なら、51(2n)³ ≤ e⁴ の e で M n ≤ V + 2e）
+- `check` 4 回で通過（L1 53 件）。メモ `minOverlap_le_maxOverlap`・`maxOverlap_le_of_forall` を使った（作業ファイルの import で。検索はしていない: 前回の自分のメモで名前を知っていた）
