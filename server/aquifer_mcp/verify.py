@@ -31,9 +31,17 @@ async def _run(cmd: list[str], project: str, env: dict[str, str], timeout: float
         await proc.wait()
 
 
+# Compilation and the audit each load the file's imports from disk again (the resident
+# environment is a separate process). With Mathlib, formal-conjectures and the memo on a 16 GB
+# machine one load took 100–160 s and the whole verify about 270 s (dogfood/log/2026-12-02-erdos36-mrs.md).
+VERIFY_TIMEOUT = float(os.environ.get("AQUIFER_VERIFY_TIMEOUT", "600"))
+
+
 async def verify_file(project: str, serve_bin: str, source: str, declaration: str = "task",
-                      forbidden: list[str] | None = None, timeout: float = 120) -> dict:
+                      forbidden: list[str] | None = None, timeout: float | None = None) -> dict:
     """The timeout is one total wall-clock budget for compilation and the imported audit."""
+    if timeout is None:
+        timeout = VERIFY_TIMEOUT
     started = asyncio.get_running_loop().time()
     phase = "compile"
     with tempfile.TemporaryDirectory(prefix="aquifer-verify-") as directory:
