@@ -42,7 +42,7 @@
 5. 次: 溜まった改修候補の片付け（[ADR 0018](decisions/0018-loop-review.md) の追記 4。2 回以上出た候補をすべて直し、候補を 5 件以下にしてから次の使用へ）
 6. その後の使用: Sidon 集合の分野の 1 主張目（仮説: `Memo/Sidon.lean` が検索に出て使われるか）。served の formal-conjectures で `formal_proof` のない主張を番号順に
 7. 改修の候補（[回数] は記録に出た回数。2 回以上は次の問題の前に直す。小さいものはその場で直す）:
-   - [4] `check` で未知の識別子に、正しい名前の候補を出す。Mathlib の docstring のない補題を名前で探す道が grep しかないことと同じ根（USAMO 1988 P4、IMO 2025 P2、Erdős 30 の Cauchy–Schwarz の名前、Erdős 168 の `Nat.Coprime.mul` と `Nat.ordCompl_*`）
+   - ~~[4] `check` で未知の識別子に、正しい名前の候補を出す~~（2026-12-02 済み。`did_you_mean` と `search(name=…)`。[記録](../dogfood/log/2026-12-02-backlog.md)の 1）
    - [3] formal-conjectures の `formal_proof` 属性（外部の証明の URL）を取り込みで保存し、`search` / `get` で「外部に未検証の証明あり（URL）」と返す。同じファイルの強い主張からの含意も（Erdős 16・30・168。上流の最新版との差分は追記 3 で選び方から外したので対象外）
    - [2] 作業ファイルとコーパスの同名の宣言の衝突の扱い（Q-EXT-3。USAMO 1988 P4、Erdős 30 の `h` と `_root_.h`）
    - [2] MCP サーバーのコードを変えたら、起動中のセッションでは再接続が要る（パスの受け付け、`check` の短い出力）

@@ -117,7 +117,7 @@ async def resolve(statement: str, opens: list[str] | None = None) -> dict:
 @mcp.tool()
 async def search(goal: str | None = None, source: str | None = None, query: str | None = None,
                  opens: list[str] | None = None, limit: int = 10, mode: str = "auto",
-                 proved_only: bool = False) -> dict:
+                 proved_only: bool = False, name: str | None = None) -> dict:
     """Find stored results that close or reduce a goal, match a description, or share a source.
 
     - `query`: plain English (or keywords) describing the fact, object or problem you need, e.g.
@@ -137,7 +137,14 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
       after matching local assumptions (not the literal goals of running the bare apply hint).
     - `source`: a source ID such as "imo:2024:2", "putnam:1962:a5", "erdos:1135": every stored
       statement formalizing that problem (problem statements and their auxiliary lemmas).
+    - `name`: a name or fragment such as "Nat.Coprime.mul" or "ordCompl_mul": constants of the whole
+      environment (Mathlib included, docstring or not) whose name contains its words, with types.
     Mathlib itself is not indexed; use `exact?` / Loogle for Mathlib lemmas."""
+    if name:
+        if not 1 <= limit <= 20:
+            return {"ok": False, "error": "limit between 1 and 20 for name search"}
+        r = await lean.request({"op": "names", "queries": [name], "limit": limit})
+        return {"ok": True, "results": r["results"][0]["candidates"]} if r.get("ok") else r
     if source:
         return await lean.request({"op": "source", "source": source})
     if query:
@@ -166,7 +173,7 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
             except (ValueError, sqlite3.Error) as exc:
                 result["lexical_error"] = str(exc)
         return result
-    return {"ok": False, "error": "give `goal`, `query` or `source`"}
+    return {"ok": False, "error": "give `goal`, `query`, `name` or `source`"}
 
 
 @mcp.tool()
@@ -185,6 +192,28 @@ async def expand(id_or_name: str) -> dict:
     """The corpus-specific definitions a stored statement depends on, dependencies first, with
     their types and bodies. Mathlib and core constants are not expanded."""
     return await lean.request({"op": "expand", **ref(id_or_name)})
+
+
+UNKNOWN_NAME = re.compile(r"Unknown (?:identifier|constant) `([^`]+)`|does not contain `([^`]+)`")
+
+
+async def suggest_names(r: dict) -> None:
+    """Attach `did_you_mean` (constants with close names, and their types) to each error about an
+    unknown identifier: guessed Mathlib names were the most frequent friction (ADR 0018 addendum 4)."""
+    wanted: dict[str, list[dict]] = {}
+    for m in r.get("messages", []):
+        match = UNKNOWN_NAME.search(m.get("text", "")) if m.get("severity") == "error" else None
+        if match:
+            wanted.setdefault((match.group(1) or match.group(2)).strip("«»"), [])
+    if not wanted:
+        return
+    found = await lean.request({"op": "names", "queries": list(wanted)[:5], "limit": 5})
+    for res in found.get("results", []) if isinstance(found, dict) else []:
+        wanted[res["query"]] = [{k: c[k] for k in ("name", "type")} for c in res["candidates"]]
+    for m in r.get("messages", []):
+        match = UNKNOWN_NAME.search(m.get("text", "")) if m.get("severity") == "error" else None
+        if match and wanted.get((match.group(1) or match.group(2)).strip("«»")):
+            m["did_you_mean"] = wanted[(match.group(1) or match.group(2)).strip("«»")]
 
 
 def compact_decls(r: dict) -> None:
@@ -209,6 +238,8 @@ async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
     axioms and trust level ("unverified": native-shaped or legacy native axioms whose
     computation has not been authenticated, "rejected": `sorry` or other axioms). L1
     declarations are only counted in `decl_counts`; set `details=True` to list them all.
+    An error about an unknown identifier carries `did_you_mean`: existing constants with close
+    names and their types.
     Failed checks can include stored results for open goals. `proof_checked` means the proof
     term was kernel checked in that local context; use its `hint` at the indicated line.
     `related_by_meaning` lists proved results related in meaning to an open goal and to your own
@@ -224,6 +255,8 @@ async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
     r = await lean.request({"op": "check", "file": file, "suggest": enabled, "goal_text": by_meaning})
     if isinstance(r, dict) and not details:
         compact_decls(r)
+    if isinstance(r, dict) and r.get("ok"):
+        await suggest_names(r)
     goals = r.pop("open_goals", None) if isinstance(r, dict) else None
     if by_meaning and goals and not r.get("passed"):
         # Natural-language suggestions (ADR 0014): stored results related in meaning to an open

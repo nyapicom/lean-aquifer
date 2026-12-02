@@ -19,6 +19,7 @@ Protocol: one JSON object per line on stdin, one per line on stdout, in order.
   {"op": "inspect", "name": "…", "forbidden": [...]}   (audit an imported compiled theorem)
   {"op": "mathlib_doc_page", "start": 0}   (Mathlib declarations with docstrings, for the NL search)
   {"op": "decl_brief", "names": ["…"]}   (type, module, axioms and trust of any declaration)
+  {"op": "names", "queries": ["Nat.Coprime.mul"], "limit": 5}   (constants with names close to each)
 Every response has "ok": true/false; on false, "error" says why.
 -/
 import Aquifer.Serve.Elab
@@ -26,6 +27,7 @@ import Aquifer.Serve.Keys
 import Aquifer.Serve.Index
 import Aquifer.Serve.Search
 import Aquifer.Serve.Check
+import Aquifer.Serve.Names
 
 open Lean Meta Aquifer Aquifer.Serve
 
@@ -471,12 +473,30 @@ def Server.declBrief (s : Server) (req : Json) : IO Json := do
     out := out.push b
   return Json.mkObj [("ok", true), ("decls", Json.arr out)]
 
-def Server.handle (s : Server) (decls : Thunk (Array (Name × Name))) (line : String) : IO Json := do
+/-- Constants whose names are close to each query (an unknown identifier, or a fragment such as
+`ordCompl`), with type and module. -/
+def Server.names (s : Server) (table : Array (Name × Array String)) (req : Json) : IO Json := do
+  let .ok qs := req.getObjValAs? (Array String) "queries" | return err "missing queries"
+  let limit := min 20 ((req.getObjValAs? Nat "limit").toOption.getD 5)
+  let mut out := #[]
+  for q in qs do
+    let mut cs := #[]
+    for c in nameCandidates table q.toName limit do
+      let t ← s.ppType c
+      let module := (s.env.getModuleIdxFor? c).map fun i => toString s.env.header.moduleNames[i.toNat]!
+      cs := cs.push <| Json.mkObj [("name", toString c), ("module", toJson module),
+        ("type", if t.length > 300 then (t.take 300).toString ++ " …" else t)]
+    out := out.push <| Json.mkObj [("query", q), ("candidates", Json.arr cs)]
+  return Json.mkObj [("ok", true), ("results", Json.arr out)]
+
+def Server.handle (s : Server) (decls : Thunk (Array (Name × Name)))
+    (table : Thunk (Array (Name × Array String))) (line : String) : IO Json := do
   let some req := (Json.parse line).toOption | return err "invalid JSON"
   match (req.getObjValAs? String "op").toOption with
   | some "nl_page" => s.nlPage req
   | some "mathlib_doc_page" => s.mathlibDocPage decls.get req
   | some "decl_brief" => s.declBrief req
+  | some "names" => s.names table.get req
   | some "lexical_page" =>
     let start := (req.getObjValAs? Nat "start").toOption.getD 0
     let stop := min (start + 128) s.index.entries.size
@@ -546,6 +566,7 @@ unsafe def main (args : List String) : IO UInt32 := do
   IO.eprintln s!"aquifer-serve: {modules} imported, {index.entries.size} statements, \
     {localSet.size} corpus-local constants, ready in {(← IO.monoMsNow) - t0} ms"
   let decls : Thunk (Array (Name × Name)) := Thunk.mk fun _ => mathlibDecls env
+  let table : Thunk (Array (Name × Array String)) := Thunk.mk fun _ => nameTable env
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout
   repeat
@@ -553,7 +574,7 @@ unsafe def main (args : List String) : IO UInt32 := do
     if line.isEmpty then break
     let line := line.trimAsciiEnd.toString
     if line.isEmpty then continue
-    let resp ← try s.handle decls line catch e => pure (err s!"internal error: {e}")
+    let resp ← try s.handle decls table line catch e => pure (err s!"internal error: {e}")
     stdout.putStrLn resp.compress
     stdout.flush
   return 0

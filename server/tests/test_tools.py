@@ -38,6 +38,23 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(full["decls"], decls)
             self.assertNotIn("decl_counts", full)
 
+    async def test_check_suggests_names_for_unknown_identifiers(self):
+        async def request(req):
+            if req["op"] == "check":
+                return {"ok": True, "passed": False, "decls": [], "messages": [
+                    {"severity": "error", "line": 3, "text": "Unknown identifier `Nat.Coprime.mul`"},
+                    {"severity": "error", "line": 4, "text": "Invalid field `mul`: The environment does not contain `Nat.Coprime.mul`, so …"},
+                    {"severity": "error", "line": 5, "text": "type mismatch"}]}
+            self.assertEqual(req, {"op": "names", "queries": ["Nat.Coprime.mul"], "limit": 5})
+            return {"ok": True, "results": [{"query": "Nat.Coprime.mul", "candidates": [
+                {"name": "Nat.Coprime.mul_right", "type": "…", "module": "Mathlib.X"}]}]}
+        server = SimpleNamespace(request=AsyncMock(side_effect=request))
+        with patch.object(main, "lean", server, create=True), \
+                patch.dict("os.environ", {"AQUIFER_CHECK_SUGGESTIONS": "off"}):
+            r = await main.check("source")
+        hint = [{"name": "Nat.Coprime.mul_right", "type": "…"}]
+        self.assertEqual([m.get("did_you_mean") for m in r["messages"]], [hint, hint, None])
+
     async def test_verify_releases_resident_environment(self):
         server = SimpleNamespace(lock=asyncio.Lock(), stop=AsyncMock(),
                                  project="project", serve_bin="binary")

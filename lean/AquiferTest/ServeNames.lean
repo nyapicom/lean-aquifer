@@ -1,0 +1,17 @@
+import Aquifer.Serve.Names
+
+open Lean Aquifer.Serve
+
+-- Candidates for unknown identifiers (ADR 0018 addendum 4): the namespace words outrank an equal
+-- last component, a missing namespace still finds the root lemma, and one missing word is allowed.
+#guard nameTokens `Nat.Coprime.mul_right == #["nat", "coprime", "mul", "right"]
+
+#guard
+  let table := #[`Nat.mul, `Nat.Coprime.mul_right, `Nat.coprime_mul_iff_left, `PNat.Coprime.mul,
+    `sq_sum_le_card_mul_sum_sq, `Multiset.sq_sum_le_card_mul_sum_sq, `Nat.ordCompl_mul,
+    `Nat.ordCompl_self_pow_mul, `Nat.ordCompl_le].map fun n => (n, nameTokens n)
+  (nameCandidates table `Nat.Coprime.mul 2 == #[`Nat.Coprime.mul_right, `Nat.coprime_mul_iff_left]) &&
+  (nameCandidates table `Finset.sq_sum_le_card_mul_sum_sq 1 == #[`sq_sum_le_card_mul_sum_sq]) &&
+  ((nameCandidates table `Nat.ordCompl_mul_self 5).contains `Nat.ordCompl_mul) &&
+  !((nameCandidates table `Nat.ordCompl_mul_self 5).contains `Nat.ordCompl_le)
+
