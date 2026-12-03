@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-03（Claude。Erdős 59 EFR の Palomar 申請）
+最終更新: 2026-12-03（Claude。改修の周 6 回目）
 
 ## 目標と今の進め方
 
@@ -26,21 +26,18 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [5 回目](retro/2026-12-03.md)）。
 
-1. 次: 改修だけの周（候補が 5 件を超えた。候補 1・2 は回数 2 以上で必須）
-2. 次の問題の後にふりかえり 6（5 の後の 3 問: 53 `upper`・59 EFR・次）
+1. 次: 次の問題（ルール 2 の規則で選ぶ。`search(source="erdos:N")` の `category` で選べるかを確かめる）
+2. その後にふりかえり 6（5 の後の 3 問: 53 `upper`・59 EFR・次）
 
 ## 改修の候補
 
 `[回数|費用]`（費用は余分に使った道具の呼び出しの数の合計、— は記録にない）。費用の順。回数 2 以上か費用 10 以上は次の問題の前に直す（dogfood/README.md ルール 4）。
 
-1. `[2|7]` `search(source="erdos:N")` に主張ごとの category（research open/solved）・`formal_proof` の有無・本体が `sorry` かが出ず、題材の選び方（ルール 2）に served のソースを shell で読んだ（Erdős 53 friction 1、59 EFR friction 1）
-2. `[3|4]` 表示が同じ型の不一致（`DecidableRel`・`Fintype edgeSet` のインスタンスの違い）で `exact`・`rw`・`simpa` が落ち、`convert` で回避した。`check` がインスタンスの違いだと言わない（59 EFR friction 5・8・16）
-3. `[1|4]` `prior_art.repos` は問題番号でリポジトリを示すだけで、どの主張を証明しているかが分からず `gh api` で読んだ（59 EFR friction 2）
-4. `[1|2]` `get` が Mathlib の定数の型を「…」で切る（59 EFR friction 3）
-5. `[1|1]` 定義の形（`IsUniform` の不等式の向き）を見る手段がなく grep した（59 EFR friction 12）
-6. `[1|1]` 非推奨の置き換え先を使う前に知る手段がない（`search(name=)` に deprecated が出ない）（59 EFR friction 26）
-7. `[1|1]` `uses_outside_imports` が、自分の import では別のインスタンスで通る宣言にも出る（59 EFR friction 23）
-8. `[1|0]` 失敗した `check` の `related_by_meaning` が作業中でない `sorry` の分も並べて長い（Erdős 53 friction 3）
+1. `[1|4]` `prior_art.repos` は問題番号でリポジトリを示すだけで、どの主張を証明しているかが分からず `gh api` で読んだ（59 EFR friction 2）
+2. `[1|1]` `uses_outside_imports` が、自分の import では別のインスタンスで通る宣言にも出る（59 EFR friction 23）
+3. `[1|0]` 失敗した `check` の `related_by_meaning` が作業中でない `sorry` の分も並べて長い（Erdős 53 friction 3）
+
+直したもの（改修の周 6 回目: category・`note_hidden_args`・`get` の全体の型・非推奨の名前）は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
 
 ## 投稿（非同期）
 
