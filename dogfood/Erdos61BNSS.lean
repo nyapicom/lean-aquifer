@@ -4,7 +4,7 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/61.lean, Apac
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos61-bnss23.md).
 
-次: Work 節 3（`lemma43`、論文 §4。方針はこのコメントの (4.3)）。
+次: Work 節 4（`thm44`・`divisive`、論文 §4〜5.1。方針はこのコメントの (4.4)・(5.1)）。
 -/
 import FormalConjectures.ErdosProblems.«61»
 import AquiferMemo.InducedFree
@@ -851,6 +851,535 @@ end Counting
 
 /-! ### Section 3: (4.3) and (4.4) blockades -/
 
+section Blowup
+
+variable {V : Type*} [Fintype V] [DecidableEq V] {α : Type u} [Fintype α] [DecidableEq α]
+
+/-- Complementing both graphs keeps the number of induced copies. -/
+theorem ind_compl (H : SimpleGraph α) (G : SimpleGraph V) (S : Finset V) :
+    ind Hᶜ Gᶜ S = ind H G S := by
+  unfold ind
+  congr 1
+  refine Finset.filter_congr fun f _ => ?_
+  rw [comap_compl_embedding, compl_inj_iff]
+
+/-- Deleting a vertex commutes with complementation. -/
+theorem del_compl (H : SimpleGraph α) (g : α) : del Hᶜ g = (del H g)ᶜ :=
+  comap_compl_embedding H (Function.Embedding.subtype _)
+
+/-- The graph in which the parts `i` and `j` of a blowup of `H` must be sparse: `Gᶜ` for an
+edge `ij` of `H`, `G` for a non-edge. -/
+noncomputable def pat (H : SimpleGraph α) (G : SimpleGraph V) (i j : α) : SimpleGraph V :=
+  if H.Adj i j then Gᶜ else G
+
+theorem pat_symm (H : SimpleGraph α) (G : SimpleGraph V) (i j : α) :
+    pat H G i j = pat H G j i := by
+  simp only [pat, H.adj_comm]
+
+/-- A blowup of `H[I]` in `S` with parts of size `t` in which every vertex of a part has at most
+`D` wrong neighbours (in `pat`) in every other part. The bound is absolute, so shrinking parts
+keeps it (paper: `(t_i, q_i)`-blowup with `q_i t_i = t/k` constant). -/
+def PBlow (H : SimpleGraph α) (G : SimpleGraph V) (I : Finset α) (t : ℕ) (D : ℝ)
+    (A : α → Finset V) (S : Finset V) : Prop :=
+  (∀ i ∈ I, A i ⊆ S ∧ (A i).card = t) ∧
+  ∀ i ∈ I, ∀ j ∈ I, i ≠ j → Disjoint (A i) (A j) ∧
+    ∀ v ∈ A i, (((A j).filter ((pat H G i j).Adj v)).card : ℝ) ≤ D
+
+theorem PBlow.empty (H : SimpleGraph α) (G : SimpleGraph V) (t : ℕ) (D : ℝ)
+    (A : α → Finset V) (S : Finset V) : PBlow H G ∅ t D A S := by
+  simp [PBlow]
+
+/-- A `PBlow` of all of `H` with `D ≤ t/k` is a `(t, 1/k)`-blowup. -/
+theorem PBlow.isBlowup {H : SimpleGraph α} {G : SimpleGraph V} {t : ℕ} {D : ℝ}
+    {A : α → Finset V} {S : Finset V} (hA : PBlow H G univ t D A S)
+    (hD : D ≤ t / Fintype.card α) : IsBlowup H G univ t (1 / Fintype.card α) A S := by
+  refine ⟨hA.1, fun i hi j hj hij =>
+    ⟨(hA.2 i hi j hj hij).1, fun hadj v hv => ?_, fun hadj v hv => ?_⟩⟩
+  · have := (hA.2 i hi j hj hij).2 v hv
+    simp only [pat, if_pos hadj] at this
+    rw [(hA.1 j hj).2, show (1 / (Fintype.card α : ℝ)) * t = t / Fintype.card α by ring]
+    refine le_trans ?_ hD
+    convert this
+  · have := (hA.2 i hi j hj hij).2 v hv
+    simp only [pat, if_neg hadj] at this
+    rw [(hA.1 j hj).2, show (1 / (Fintype.card α : ℝ)) * t = t / Fintype.card α by ring]
+    refine le_trans ?_ hD
+    convert this
+
+/-- The three outcomes of 4.3. -/
+def Out43 (H : SimpleGraph α) (g : α) (a₀ β γ : ℕ) (G : SimpleGraph V) (S : Finset V)
+    (x : ℝ) : Prop :=
+  (∃ A ⊆ S, x ^ β * S.card ≤ A.card ∧
+      (ind (del H g) G A : ℝ) < x ^ a₀ * (A.card : ℝ) ^ (Fintype.card α - 1)) ∨
+  x ^ γ * (S.card : ℝ) ^ Fintype.card α ≤ ind H G S ∨
+  (∃ A ⊆ S, ∃ B ⊆ S, Disjoint A B ∧ x ^ β * S.card ≤ A.card ∧
+      (S.card : ℝ) ≤ 2 * Fintype.card α * B.card ∧
+      (SparseTo G x B A ∨ SparseTo Gᶜ x B A))
+
+/-- One application of 2.4 to `(Y, Aj)` followed by two halvings by 4.1: either an outcome of
+2.4 (i)/(ii), or `X ⊆ Y` with `x^a |Y| ≤ 2|X|` and `C ⊆ Aj` of size exactly `N` such that `X` is
+`8x^c`-sparse to `C` (paper: claim (1) in the proof of 4.3). -/
+theorem step_one (H : SimpleGraph α) (g : α) (G : SimpleGraph V) (b c N : ℕ) {x : ℝ}
+    (hx0 : 0 < x) (hx : x ≤ 1 / 2) (Y Aj : Finset V) (hYA : Disjoint Y Aj)
+    (hnon : ∀ v ∈ Y, x * Aj.card ≤ ((Aj.filter fun w => ¬ G.Adj v w).card : ℝ))
+    (hN : 2 * (N : ℝ) ≤ x ^ (b + (1 + c) * Fintype.card α) * Aj.card) :
+    (∃ B' ⊆ Aj, x * Aj.card ≤ B'.card ∧
+        (ind (del H g) G B' : ℝ) < x ^ b * (B'.card : ℝ) ^ (Fintype.card α - 1)) ∨
+    x ^ (b + (1 + c) * Fintype.card α) * Y.card * (Aj.card : ℝ) ^ (Fintype.card α - 1) ≤
+        ind H G (Y ∪ Aj) ∨
+    ∃ X ⊆ Y, x ^ (b + (1 + c) * Fintype.card α) * Y.card ≤ 2 * X.card ∧
+      ∃ C ⊆ Aj, C.card = N ∧ SparseTo G (8 * x ^ c) X C := by
+  rcases thm24 H g G b c hx0 hx Y Aj hYA hnon with h | h | ⟨A', hA', B', hB', hA'c, hB'c, hcr⟩
+  · exact Or.inl h
+  · exact Or.inr (Or.inl h)
+  right; right
+  have hxc : 0 ≤ x ^ c := by positivity
+  obtain ⟨B'', hB'', hB''c, hsp⟩ := exists_half_sparseTo G (c := 2 * x ^ c) (by positivity) B' A'
+    (by rw [cross_comm]; linarith)
+  have hNB : N ≤ B''.card := by
+    have : (N : ℝ) ≤ B''.card := by linarith
+    exact_mod_cast this
+  obtain ⟨C, hC, hCc⟩ := exists_subset_card_eq hNB
+  have hspC : SparseTo G (4 * x ^ c) C A' := fun v hv => by
+    have := hsp v (hC hv); linarith
+  obtain ⟨X, hX, hXc, hspX⟩ := exists_half_sparseTo G (c := 4 * x ^ c) (by positivity) A' C
+    (by rw [cross_comm]; have := cross_le_of_sparseTo hspC; linarith)
+  refine ⟨X, hX.trans hA', by linarith, C, hC.trans (hB''.trans hB'), hCc, ?_⟩
+  have e : (8 : ℝ) * x ^ c = 2 * (4 * x ^ c) := by ring
+  rw [e]; exact hspX
+
+/-- `step_one` in the pattern graph `pat H G h j` (for an edge `hj`, apply it to `Hᶜ, Gᶜ`). -/
+theorem step_pat (H : SimpleGraph α) (g h j : α) (G : SimpleGraph V) (b c N : ℕ) {x : ℝ}
+    (hx0 : 0 < x) (hx : x ≤ 1 / 2) (Y Aj : Finset V) (hYA : Disjoint Y Aj)
+    (hnon : ∀ v ∈ Y, x * Aj.card < ((Aj.filter ((pat H G h j)ᶜ.Adj v)).card : ℝ))
+    (hN : 2 * (N : ℝ) ≤ x ^ (b + (1 + c) * Fintype.card α) * Aj.card) :
+    (∃ B' ⊆ Aj, x * Aj.card ≤ B'.card ∧
+        (ind (del H g) G B' : ℝ) < x ^ b * (B'.card : ℝ) ^ (Fintype.card α - 1)) ∨
+    x ^ (b + (1 + c) * Fintype.card α) * Y.card * (Aj.card : ℝ) ^ (Fintype.card α - 1) ≤
+        ind H G (Y ∪ Aj) ∨
+    ∃ X ⊆ Y, x ^ (b + (1 + c) * Fintype.card α) * Y.card ≤ 2 * X.card ∧
+      ∃ C ⊆ Aj, C.card = N ∧ SparseTo (pat H G h j) (8 * x ^ c) X C := by
+  by_cases hhj : H.Adj h j
+  · have hp : pat H G h j = Gᶜ := by simp [pat, hhj]
+    rw [hp] at hnon ⊢
+    have := step_one Hᶜ g Gᶜ b c N hx0 hx Y Aj hYA ?_ hN
+    · simpa only [del_compl, ind_compl] using this
+    · intro v hv
+      refine (hnon v hv).le.trans ?_
+      exact_mod_cast card_le_card fun w hw => by
+        simp only [mem_filter, compl_adj] at hw ⊢
+        tauto
+  · have hp : pat H G h j = G := by simp [pat, hhj]
+    rw [hp] at hnon ⊢
+    refine step_one H g G b c N hx0 hx Y Aj hYA (fun v hv => (hnon v hv).le.trans ?_) hN
+    exact_mod_cast card_le_card fun w hw => by
+      simp only [mem_filter] at hw ⊢
+      exact ⟨hw.1, ((compl_adj G v w).1 hw.2).2⟩
+
+/-- Shrinking along a finite index set: if for each `j ∈ I` every large enough `Y ⊆ Z` either
+gives `P` or has `X ⊆ Y` with `s|Y| ≤ |X|` and `Q j X`, then `P` or some `Y ⊆ Z` with
+`s^|I| |Z| ≤ |Y|` has `Q j Y` for all `j ∈ I` (`Q` closed under subsets). -/
+theorem fold_shrink {ι : Type*} [DecidableEq ι] (I : Finset ι) (Z : Finset V) {s : ℝ}
+    (hs0 : 0 ≤ s) (hs1 : s ≤ 1) (P : Prop) (Q : ι → Finset V → Prop)
+    (hQ : ∀ j X X', X' ⊆ X → Q j X → Q j X')
+    (hstep : ∀ j ∈ I, ∀ Y ⊆ Z, s ^ I.card * Z.card ≤ Y.card →
+      P ∨ ∃ X ⊆ Y, s * Y.card ≤ X.card ∧ Q j X) :
+    P ∨ ∃ Y ⊆ Z, s ^ I.card * Z.card ≤ Y.card ∧ ∀ j ∈ I, Q j Y := by
+  have key : ∀ J ⊆ I, P ∨ ∃ Y ⊆ Z, s ^ J.card * Z.card ≤ Y.card ∧ ∀ j ∈ J, Q j Y := by
+    intro J
+    induction J using Finset.induction_on with
+    | empty => intro _; right; exact ⟨Z, subset_refl _, by simp, by simp⟩
+    | insert j J hj ih =>
+      intro hJI
+      rcases ih ((subset_insert _ _).trans hJI) with hP | ⟨Y, hYZ, hYc, hQY⟩
+      · exact Or.inl hP
+      have hle : s ^ I.card ≤ s ^ J.card :=
+        pow_le_pow_of_le_one hs0 hs1 (card_le_card ((subset_insert _ _).trans hJI))
+      have hZ : (0 : ℝ) ≤ Z.card := Nat.cast_nonneg _
+      rcases hstep j (hJI (mem_insert_self _ _)) Y hYZ
+          (le_trans (mul_le_mul_of_nonneg_right hle hZ) hYc) with hP | ⟨X, hXY, hXc, hQX⟩
+      · exact Or.inl hP
+      right
+      refine ⟨X, hXY.trans hYZ, ?_, ?_⟩
+      · rw [card_insert_of_notMem hj, pow_succ]
+        calc s ^ J.card * s * Z.card = s * (s ^ J.card * Z.card) := by ring
+          _ ≤ s * Y.card := mul_le_mul_of_nonneg_left hYc hs0
+          _ ≤ X.card := hXc
+      · intro j' hj'
+        rcases mem_insert.mp hj' with rfl | hj'
+        · exact hQX
+        · exact hQ j' Y X hXY (hQY j' hj')
+  exact key I (subset_refl _)
+
+/-- (4.3) one extension step: from a `PBlow` of `H[I]` with parts of size `T` and `h ∉ I`, an
+outcome of 4.3 or a `PBlow` of `H[I + h]` with parts of size `T'` (same `D`). The numeric
+hypotheses are checked in `consts43`. -/
+theorem ext_step (H : SimpleGraph α) (g : α) (a₀ β γ c : ℕ) (G : SimpleGraph V)
+    (S : Finset V) {x : ℝ} (hx0 : 0 < x) (hx : x ≤ 1 / 2) {I : Finset α} {h : α} (hh : h ∉ I)
+    (hIk : I.card < Fintype.card α) {T T' : ℕ} {D : ℝ} {A : α → Finset V}
+    (hA : PBlow H G I T D A S)
+    (hT : x ^ β * S.card ≤ x * T)
+    (hL : 4 * (Fintype.card α * T : ℝ) ≤ S.card)
+    (hQ1 : 4 * (T' : ℝ) ≤ x ^ (a₀ + (1 + c) * Fintype.card α) * T)
+    (hQ2 : 16 * x ^ c * T' ≤ D)
+    (hQ3 : (T' : ℝ) ≤
+      (x ^ (a₀ + (1 + c) * Fintype.card α) / 2) ^ Fintype.card α * (S.card / 4))
+    (hQ5 : x ^ γ * (S.card : ℝ) ^ Fintype.card α ≤ x ^ (a₀ + (1 + c) * Fintype.card α) *
+        ((x ^ (a₀ + (1 + c) * Fintype.card α) / 2) ^ Fintype.card α * (S.card / 4)) *
+        (T : ℝ) ^ (Fintype.card α - 1)) :
+    Out43 H g a₀ β γ G S x ∨ ∃ A' : α → Finset V, PBlow H G (insert h I) T' D A' S := by
+  set k := Fintype.card α with hk
+  set a := a₀ + (1 + c) * k with ha
+  set n := S.card with hn
+  have hx1 : x ≤ 1 := by linarith
+  have hk0 : (0 : ℝ) < k := by exact_mod_cast (Nat.zero_le _).trans_lt hIk
+  set L := I.biUnion A with hLdef
+  have hAL : ∀ j ∈ I, A j ⊆ L := fun j hj v hv => mem_biUnion.mpr ⟨j, hj, hv⟩
+  have hAcard : ∀ j ∈ I, ((A j).card : ℝ) = T := fun j hj => by rw [(hA.1 j hj).2]
+  set M : α → Finset V := fun j => (S \ L).filter fun v =>
+    (((A j).filter ((pat H G h j)ᶜ.Adj v)).card : ℝ) ≤ x * (A j).card with hMdef
+  by_cases h3 : ∃ j ∈ I, (n : ℝ) ≤ 2 * k * (M j).card
+  · obtain ⟨j, hj, hM⟩ := h3
+    left; right; right
+    refine ⟨A j, (hA.1 j hj).1, M j, (filter_subset _ _).trans sdiff_subset, ?_, ?_, hM, ?_⟩
+    · rw [Finset.disjoint_left]
+      intro v hv hvM
+      exact (Finset.mem_sdiff.mp (mem_filter.mp hvM).1).2 (hAL j hj hv)
+    · rw [hAcard j hj]
+      have : x * (T : ℝ) ≤ T := mul_le_of_le_one_left (Nat.cast_nonneg _) hx1
+      linarith
+    · have hsp : SparseTo (pat H G h j)ᶜ x (M j) (A j) := fun v hv => by
+        have := (mem_filter.mp hv).2
+        convert this
+      by_cases hhj : H.Adj h j
+      · left
+        have hp : (pat H G h j)ᶜ = G := by simp [pat, hhj]
+        rwa [hp] at hsp
+      · right
+        have hp : pat H G h j = G := by simp [pat, hhj]
+        rwa [hp] at hsp
+  push_neg at h3
+  set Z := (S \ L) \ I.biUnion M with hZdef
+  have hZS : Z ⊆ S := sdiff_subset.trans sdiff_subset
+  have hZA : ∀ j ∈ I, Disjoint Z (A j) := fun j hj => by
+    rw [Finset.disjoint_left]
+    intro v hv hvA
+    exact (Finset.mem_sdiff.mp (Finset.mem_sdiff.mp hv).1).2 (hAL j hj hvA)
+  have hZM : ∀ j ∈ I, ∀ v ∈ Z,
+      x * (A j).card < (((A j).filter ((pat H G h j)ᶜ.Adj v)).card : ℝ) := by
+    intro j hj v hv
+    have hv' := Finset.mem_sdiff.mp hv
+    by_contra hcon
+    push_neg at hcon
+    exact hv'.2 (mem_biUnion.mpr ⟨j, hj, mem_filter.mpr ⟨hv'.1, hcon⟩⟩)
+  have hZc : (n : ℝ) / 4 ≤ Z.card := by
+    have h1 : n ≤ (S \ L).card + L.card := card_le_card_sdiff_add_card
+    have h2 : (S \ L).card ≤ Z.card + (I.biUnion M).card := card_le_card_sdiff_add_card
+    have h3' : L.card ≤ ∑ j ∈ I, (A j).card := card_biUnion_le
+    have h4 : (I.biUnion M).card ≤ ∑ j ∈ I, (M j).card := card_biUnion_le
+    have h3'' : (∑ j ∈ I, ((A j).card : ℝ)) = I.card * T := by
+      rw [sum_congr rfl hAcard, sum_const, nsmul_eq_mul]
+    have h4' : 2 * k * (∑ j ∈ I, ((M j).card : ℝ)) ≤ I.card * n := by
+      rw [mul_sum]
+      calc _ ≤ ∑ _j ∈ I, (n : ℝ) := sum_le_sum fun j hj => (h3 j hj).le
+        _ = _ := by rw [sum_const, nsmul_eq_mul]
+    have hIk' : (I.card : ℝ) ≤ k := by exact_mod_cast hIk.le
+    have hLr : (L.card : ℝ) ≤ k * T := by
+      have : (L.card : ℝ) ≤ ∑ j ∈ I, ((A j).card : ℝ) := by exact_mod_cast h3'
+      rw [h3''] at this
+      exact this.trans (mul_le_mul_of_nonneg_right hIk' (Nat.cast_nonneg _))
+    have hMr : 2 * k * ((I.biUnion M).card : ℝ) ≤ k * n := by
+      have : ((I.biUnion M).card : ℝ) ≤ ∑ j ∈ I, ((M j).card : ℝ) := by exact_mod_cast h4
+      calc 2 * k * ((I.biUnion M).card : ℝ) ≤ 2 * k * ∑ j ∈ I, ((M j).card : ℝ) :=
+            mul_le_mul_of_nonneg_left this (by positivity)
+        _ ≤ I.card * n := h4'
+        _ ≤ k * n := mul_le_mul_of_nonneg_right hIk' (Nat.cast_nonneg _)
+    have hMr' : ((I.biUnion M).card : ℝ) ≤ n / 2 := by
+      have : k * (2 * ((I.biUnion M).card : ℝ)) ≤ k * n := by linarith
+      have := le_of_mul_le_mul_left this hk0
+      linarith
+    have h1' : (n : ℝ) ≤ (S \ L).card + L.card := by exact_mod_cast h1
+    have h2' : ((S \ L).card : ℝ) ≤ Z.card + (I.biUnion M).card := by exact_mod_cast h2
+    linarith
+  set s : ℝ := x ^ a / 2 with hs
+  have hxa : 0 ≤ x ^ a := by positivity
+  have hxa1 : x ^ a ≤ 1 := pow_le_one₀ hx0.le hx1
+  have hs0 : 0 ≤ s := by positivity
+  have hs1 : s ≤ 1 := by rw [hs]; linarith
+  have hsk : s ^ k * (n / 4) ≤ s ^ I.card * Z.card := by
+    calc s ^ k * (n / 4) ≤ s ^ I.card * (n / 4) :=
+          mul_le_mul_of_nonneg_right (pow_le_pow_of_le_one hs0 hs1 hIk.le) (by positivity)
+      _ ≤ _ := mul_le_mul_of_nonneg_left hZc (by positivity)
+  have hfold := fold_shrink I Z hs0 hs1 (Out43 H g a₀ β γ G S x)
+    (fun j X => ∃ C ⊆ A j, C.card = 2 * T' ∧ SparseTo (pat H G h j) (8 * x ^ c) X C)
+    (fun j X X' hX ⟨C, hC, hCc, hsp⟩ => ⟨C, hC, hCc, fun v hv => hsp v (hX hv)⟩)
+    (fun j hj Y hYZ hYc => by
+      rcases step_pat H g h j G a₀ c (2 * T') hx0 hx Y (A j)
+          (disjoint_of_subset_left hYZ (hZA j hj)) (fun v hv => hZM j hj v (hYZ hv))
+          (by rw [hAcard j hj]; push_cast; linarith) with h1 | h2 | ⟨X, hXY, hXc, hQ⟩
+      · left; left
+        obtain ⟨B', hB', hB'c, hind⟩ := h1
+        refine ⟨B', hB'.trans (hA.1 j hj).1, ?_, hind⟩
+        rw [hAcard j hj] at hB'c; linarith
+      · left; right; left
+        have hYS : Y ∪ A j ⊆ S := union_subset (hYZ.trans hZS) (hA.1 j hj).1
+        have hi := ind_mono H G hYS
+        rw [hAcard j hj] at h2
+        have hY : s ^ k * (n / 4) ≤ Y.card := hsk.trans hYc
+        calc x ^ γ * (n : ℝ) ^ k ≤ x ^ a * (s ^ k * (n / 4)) * (T : ℝ) ^ (k - 1) := hQ5
+          _ ≤ x ^ a * Y.card * (T : ℝ) ^ (k - 1) := by gcongr
+          _ ≤ ind H G (Y ∪ A j) := h2
+          _ ≤ ind H G S := by exact_mod_cast hi
+      · right
+        exact ⟨X, hXY, by rw [hs]; linarith, hQ⟩)
+  rcases hfold with hP | ⟨Y, hYZ, hYc, hQY⟩
+  · exact Or.inl hP
+  right
+  choose! C hCA hCc hCs using hQY
+  have hTY : T' ≤ Y.card := by
+    have : (T' : ℝ) ≤ Y.card := hQ3.trans (hsk.trans hYc)
+    exact_mod_cast this
+  obtain ⟨Dh, hDhY, hDhc⟩ := exists_subset_card_eq hTY
+  have hE : ∀ j ∈ I, ∃ E ⊆ C j, E.card = T' ∧ SparseTo (pat H G h j) (16 * x ^ c) E Dh := by
+    intro j hj
+    have hsp : SparseTo (pat H G h j) (8 * x ^ c) Dh (C j) := fun v hv => hCs j hj v (hDhY hv)
+    obtain ⟨C', hC', hC'c, hsp'⟩ := exists_half_sparseTo (pat H G h j) (c := 8 * x ^ c)
+      (by positivity) (C j) Dh
+      (by rw [cross_comm]; have := cross_le_of_sparseTo hsp; linarith)
+    have : T' ≤ C'.card := by
+      have h1 : ((C j).card : ℝ) ≤ 2 * C'.card := hC'c
+      rw [hCc j hj] at h1; push_cast at h1
+      have : (T' : ℝ) ≤ C'.card := by linarith
+      exact_mod_cast this
+    obtain ⟨E, hE, hEc⟩ := exists_subset_card_eq this
+    exact ⟨E, hE.trans hC', hEc, fun v hv => by have := hsp' v (hE hv); linarith⟩
+  choose! E hEC hEc hEs using hE
+  have hDhZ : Dh ⊆ Z := hDhY.trans hYZ
+  have hEA : ∀ j ∈ I, E j ⊆ A j := fun j hj => (hEC j hj).trans (hCA j hj)
+  refine ⟨fun i => if i = h then Dh else E i, ?_, ?_⟩
+  · intro i hi
+    by_cases hih : i = h
+    · simp only [if_pos hih]; exact ⟨hDhZ.trans hZS, hDhc⟩
+    · have hi' : i ∈ I := (mem_insert.mp hi).resolve_left hih
+      simp only [if_neg hih]
+      exact ⟨(hEA i hi').trans (hA.1 i hi').1, hEc i hi'⟩
+  · intro i hi j hj hij
+    by_cases hih : i = h
+    · have hjh : j ≠ h := fun e => hij (hih.trans e.symm)
+      have hj' : j ∈ I := (mem_insert.mp hj).resolve_left hjh
+      simp only [if_pos hih, if_neg hjh]
+      subst hih
+      refine ⟨disjoint_of_subset_left hDhZ (disjoint_of_subset_right (hEA j hj') (hZA j hj')),
+        fun v hv => ?_⟩
+      calc (((E j).filter ((pat H G i j).Adj v)).card : ℝ)
+          ≤ ((C j).filter ((pat H G i j).Adj v)).card := by
+            exact_mod_cast card_le_card (filter_subset_filter _ (hEC j hj'))
+        _ ≤ 8 * x ^ c * (C j).card := hCs j hj' v (hDhY hv)
+        _ = 16 * x ^ c * T' := by rw [hCc j hj']; push_cast; ring
+        _ ≤ D := hQ2
+    · have hi' : i ∈ I := (mem_insert.mp hi).resolve_left hih
+      simp only [if_neg hih]
+      by_cases hjh : j = h
+      · simp only [if_pos hjh]
+        subst hjh
+        refine ⟨disjoint_of_subset_left (hEA i hi') (disjoint_of_subset_right hDhZ (hZA i hi').symm),
+          fun v hv => ?_⟩
+        rw [pat_symm]
+        calc _ ≤ 16 * x ^ c * Dh.card := hEs i hi' v hv
+          _ = 16 * x ^ c * T' := by rw [hDhc]
+          _ ≤ D := hQ2
+      · have hj' : j ∈ I := (mem_insert.mp hj).resolve_left hjh
+        simp only [if_neg hjh]
+        have hAij := hA.2 i hi' j hj' hij
+        refine ⟨disjoint_of_subset_left (hEA i hi') (disjoint_of_subset_right (hEA j hj') hAij.1),
+          fun v hv => ?_⟩
+        calc _ ≤ (((A j).filter ((pat H G i j).Adj v)).card : ℝ) := by
+              exact_mod_cast card_le_card (filter_subset_filter _ (hEA j hj'))
+          _ ≤ D := hAij.2 v (hEA i hi' hv)
+
+/-- The small case of 4.3: if `x^β |S| ≤ 1`, then (2) (for `|H| = 1`) or (3) with `|A| = 1`. -/
+theorem small43 (H : SimpleGraph α) (g : α) (a₀ β γ : ℕ) (G : SimpleGraph V) (S : Finset V)
+    {x : ℝ} (hx0 : 0 < x) (hx1 : x ≤ 1) (hS : 2 ≤ S.card) (hγ : β ≤ γ)
+    (hsmall : x ^ β * S.card ≤ 1) : Out43 H g a₀ β γ G S x := by
+  obtain ⟨a, ha⟩ : S.Nonempty := card_pos.mp (by omega)
+  by_cases hk : Fintype.card α = 1
+  · right; left
+    have : Subsingleton α := Fintype.card_le_one_iff_subsingleton.mp hk.le
+    let f : α ↪ V := ⟨fun _ => a, fun i j _ => Subsingleton.elim i j⟩
+    have hf : f ∈ univ.filter fun f : α ↪ V => (∀ b, f b ∈ S) ∧ H = G.comap f := by
+      simp only [mem_filter, mem_univ, true_and]
+      refine ⟨fun _ => ha, ?_⟩
+      ext i j
+      rw [Subsingleton.elim i j]
+      simp
+    have h1 : 1 ≤ ind H G S := card_pos.mpr ⟨f, hf⟩
+    rw [hk, pow_one]
+    calc x ^ γ * S.card ≤ x ^ β * S.card :=
+          mul_le_mul_of_nonneg_right (pow_le_pow_of_le_one hx0.le hx1 hγ) (Nat.cast_nonneg _)
+      _ ≤ 1 := hsmall
+      _ ≤ _ := by exact_mod_cast h1
+  · right; right
+    have hk2 : 2 ≤ Fintype.card α := by
+      have : 0 < Fintype.card α := Fintype.card_pos_iff.mpr ⟨g⟩
+      omega
+    set P := (S.erase a).filter (G.Adj a) with hPdef
+    set Q := (S.erase a).filter (fun v => ¬ G.Adj a v) with hQdef
+    have hPQ : P.card + Q.card = S.card - 1 := by
+      rw [hPdef, hQdef, card_filter_add_card_filter_not, card_erase_of_mem ha]
+    have hk2' : (2 : ℝ) ≤ Fintype.card α := by exact_mod_cast hk2
+    have hA1 : x ^ β * S.card ≤ (({a} : Finset V).card : ℝ) := by
+      rw [card_singleton]; simpa using hsmall
+    have haS : ({a} : Finset V) ⊆ S := singleton_subset_iff.mpr ha
+    by_cases hP : S.card ≤ 2 * P.card + 1
+    · refine ⟨{a}, haS, P, (filter_subset _ _).trans (erase_subset _ _), ?_, hA1, ?_, Or.inr ?_⟩
+      · rw [disjoint_singleton_left]
+        intro h
+        exact (mem_erase.mp (mem_filter.mp h).1).1 rfl
+      · have h1 : (S.card : ℝ) ≤ 2 * P.card + 1 := by exact_mod_cast hP
+        have hS' : (2 : ℝ) ≤ S.card := by exact_mod_cast hS
+        have := mul_le_mul_of_nonneg_right hk2' (Nat.cast_nonneg P.card)
+        nlinarith
+      · intro v hv
+        have hav : G.Adj a v := (mem_filter.mp hv).2
+        refine le_trans (le_of_eq ?_) (by positivity : (0 : ℝ) ≤ x * _)
+        norm_cast
+        simp [filter_eq_empty_iff, hav.symm]
+    · have hQ : S.card ≤ 2 * Q.card + 1 := by omega
+      refine ⟨{a}, haS, Q, (filter_subset _ _).trans (erase_subset _ _), ?_, hA1, ?_, Or.inl ?_⟩
+      · rw [disjoint_singleton_left]
+        intro h
+        exact (mem_erase.mp (mem_filter.mp h).1).1 rfl
+      · have h1 : (S.card : ℝ) ≤ 2 * Q.card + 1 := by exact_mod_cast hQ
+        have hS' : (2 : ℝ) ≤ S.card := by exact_mod_cast hS
+        have := mul_le_mul_of_nonneg_right hk2' (Nat.cast_nonneg Q.card)
+        nlinarith
+      · intro v hv
+        have hav : ¬ G.Adj a v := (mem_filter.mp hv).2
+        refine le_trans (le_of_eq ?_) (by positivity : (0 : ℝ) ≤ x * _)
+        norm_cast
+        have hva : ¬ G.Adj v a := fun h' => hav h'.symm
+        simp [filter_eq_empty_iff, hva]
+
+end Blowup
+
+/-- The exponents `r` of 4.3 counted from the top: `R43 a₀ k (k - i)` is the paper's `r_i`
+(`r_k = 0`, `r_i = r_{i+1} + a₀ + (r_{i+1} + 3) k + 1`; the paper has `+ 2k + 1 + (k+1) r_{i+1}`). -/
+def R43 (a₀ k : ℕ) : ℕ → ℕ
+  | 0 => 0
+  | n + 1 => R43 a₀ k n + a₀ + (R43 a₀ k n + 3) * k + 1
+
+theorem R43_mono (a₀ k : ℕ) {i j : ℕ} (h : i ≤ j) : R43 a₀ k i ≤ R43 a₀ k j :=
+  monotone_nat_of_le_succ (fun n => by rw [R43]; omega) h
+
+/-- (4.3) the real-number bookkeeping of one step: part sizes `T = ⌈x^e n⌉₊`,
+`T' = ⌈x^e' n⌉₊`, `D = x^E n / k`, exponent `a` of 2.4 with `c`. -/
+theorem consts43 {k : ℕ} (hk : 1 ≤ k) {x n : ℝ} (hx0 : 0 < x) (hx : x ≤ 1 / (8 * k))
+    (hn : 0 ≤ n) {e e' a c E β γ : ℕ} (hbig : 1 < x ^ β * n) (he1 : 1 ≤ e) (he : e ≤ E)
+    (hβ : β = E + 1) (he' : e' = e + a + 1) (he'E : e' ≤ E) (hc : e' + c = E + 2)
+    (hδ : (a + 1) * k + 1 ≤ e') (hγ : a + (a + 1) * k + 1 + β * k ≤ γ) :
+    x ^ β * n ≤ x * ⌈x ^ e * n⌉₊ ∧
+    4 * ((k : ℝ) * ⌈x ^ e * n⌉₊) ≤ n ∧
+    4 * (⌈x ^ e' * n⌉₊ : ℝ) ≤ x ^ a * ⌈x ^ e * n⌉₊ ∧
+    16 * x ^ c * ⌈x ^ e' * n⌉₊ ≤ x ^ E * n / k ∧
+    (⌈x ^ e' * n⌉₊ : ℝ) ≤ (x ^ a / 2) ^ k * (n / 4) ∧
+    x ^ γ * n ^ k ≤ x ^ a * ((x ^ a / 2) ^ k * (n / 4)) * (⌈x ^ e * n⌉₊ : ℝ) ^ (k - 1) := by
+  have hk1 : (1 : ℝ) ≤ k := by exact_mod_cast hk
+  have hk0 : (0 : ℝ) < k := by linarith
+  have h8kx : 8 * k * x ≤ 1 := by
+    rw [le_div_iff₀ (by positivity)] at hx; linarith
+  have hx8 : x ≤ 1 / 8 := by nlinarith
+  have hx1 : x ≤ 1 := by linarith
+  have pw : ∀ {p q : ℕ}, p ≤ q → x ^ q ≤ x ^ p := fun h => pow_le_pow_of_le_one hx0.le hx1 h
+  have hβE : x ^ β = x ^ E * x := by rw [hβ, pow_succ]
+  have hEn : 1 ≤ x ^ E * n := by
+    have : x ^ β * n ≤ x ^ E * n := by
+      rw [hβE]
+      have := mul_le_mul_of_nonneg_left hx1 (mul_nonneg (pow_pos hx0 E).le hn)
+      nlinarith
+    linarith
+  have ceil2 : ∀ t : ℝ, 1 ≤ t → (⌈t⌉₊ : ℝ) ≤ 2 * t := fun t ht => by
+    have := Nat.ceil_lt_add_one (show 0 ≤ t by linarith); linarith
+  have hte : x ^ E * n ≤ x ^ e * n := mul_le_mul_of_nonneg_right (pw he) hn
+  have hte' : x ^ E * n ≤ x ^ e' * n := mul_le_mul_of_nonneg_right (pw he'E) hn
+  have hT1 := Nat.le_ceil (x ^ e * n)
+  have hT2 := ceil2 _ (hEn.trans hte)
+  have hT'2 := ceil2 _ (hEn.trans hte')
+  have hxe' : x ^ e' = x ^ e * x ^ a * x := by rw [he', pow_succ, pow_add]
+  have hxa : x ^ (a + 1) ≤ x ^ a / 2 := by
+    rw [pow_succ]
+    have := mul_le_mul_of_nonneg_left (show x ≤ 1 / 2 by linarith) (pow_pos hx0 a).le
+    linarith
+  have hpk : x ^ ((a + 1) * k) ≤ (x ^ a / 2) ^ k := by
+    rw [pow_mul]; exact pow_le_pow_left₀ (by positivity) hxa k
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  · calc x ^ β * n = x * (x ^ E * n) := by rw [hβE]; ring
+      _ ≤ x * (x ^ e * n) := mul_le_mul_of_nonneg_left hte hx0.le
+      _ ≤ _ := mul_le_mul_of_nonneg_left hT1 hx0.le
+  · have h0 : x ^ e ≤ x := by simpa using pw he1
+    have h1 : (k : ℝ) * ⌈x ^ e * n⌉₊ ≤ k * (2 * (x * n)) :=
+      mul_le_mul_of_nonneg_left (hT2.trans (by nlinarith)) hk0.le
+    have h2 := mul_le_mul_of_nonneg_right h8kx hn
+    nlinarith
+  · have hp : 0 ≤ x ^ e * x ^ a * n := by positivity
+    calc 4 * (⌈x ^ e' * n⌉₊ : ℝ) ≤ 8 * (x ^ e' * n) := by linarith
+      _ = (8 * x) * (x ^ e * x ^ a * n) := by rw [hxe']; ring
+      _ ≤ 1 * (x ^ e * x ^ a * n) := mul_le_mul_of_nonneg_right (by linarith) hp
+      _ = x ^ a * (x ^ e * n) := by ring
+      _ ≤ _ := mul_le_mul_of_nonneg_left hT1 (by positivity)
+  · have hce : x ^ c * x ^ e' = x ^ E * x ^ 2 := by
+      rw [← pow_add, ← pow_add, add_comm c, hc]
+    have h32 : 32 * k * x ^ 2 ≤ 1 := by
+      nlinarith [mul_le_mul_of_nonneg_left h8kx (by positivity : (0 : ℝ) ≤ 4 * x)]
+    rw [le_div_iff₀ hk0]
+    have hEn0 : 0 ≤ x ^ E * n := by linarith
+    calc 16 * x ^ c * ⌈x ^ e' * n⌉₊ * k ≤ 16 * x ^ c * (2 * (x ^ e' * n)) * k := by gcongr
+      _ = (32 * k * x ^ 2) * (x ^ E * n) := by
+        rw [show (16 : ℝ) * x ^ c * (2 * (x ^ e' * n)) * k = 32 * k * (x ^ c * x ^ e') * n by ring,
+          hce]
+        ring
+      _ ≤ 1 * (x ^ E * n) := mul_le_mul_of_nonneg_right h32 hEn0
+      _ = _ := one_mul _
+  · have hxe : x ^ e' ≤ x ^ ((a + 1) * k) * x := by rw [← pow_succ]; exact pw hδ
+    have h8 := mul_le_mul_of_nonneg_left hx8 (mul_nonneg (pow_pos hx0 ((a + 1) * k)).le hn)
+    calc (⌈x ^ e' * n⌉₊ : ℝ) ≤ 2 * (x ^ e' * n) := hT'2
+      _ ≤ 2 * (x ^ ((a + 1) * k) * x * n) := by gcongr
+      _ ≤ x ^ ((a + 1) * k) * (n / 4) := by nlinarith
+      _ ≤ _ := by gcongr
+  · have hn4 : x * n ≤ n / 4 := by nlinarith
+    have hTk : (x ^ e * n) ^ (k - 1) ≤ (⌈x ^ e * n⌉₊ : ℝ) ^ (k - 1) :=
+      pow_le_pow_left₀ (by positivity) hT1 _
+    have hexp : x ^ γ ≤ x ^ (a + (a + 1) * k + 1 + e * (k - 1)) := by
+      apply pw
+      have : e * (k - 1) ≤ β * k := Nat.mul_le_mul (by omega) (by omega)
+      omega
+    have hid : x ^ (a + (a + 1) * k + 1 + e * (k - 1)) * n ^ k =
+        x ^ a * x ^ ((a + 1) * k) * (x * n) * (x ^ e * n) ^ (k - 1) := by
+      obtain ⟨j, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
+      simp only [Nat.add_sub_cancel]
+      rw [mul_pow, ← pow_mul]
+      ring
+    calc x ^ γ * n ^ k ≤ x ^ (a + (a + 1) * k + 1 + e * (k - 1)) * n ^ k :=
+          mul_le_mul_of_nonneg_right hexp (by positivity)
+      _ = x ^ a * x ^ ((a + 1) * k) * (x * n) * (x ^ e * n) ^ (k - 1) := hid
+      _ ≤ x ^ a * (x ^ a / 2) ^ k * (n / 4) * (⌈x ^ e * n⌉₊ : ℝ) ^ (k - 1) := by gcongr
+      _ = _ := by ring
+
+/-- (4.3) the last step: `x^γ n^k ≤ (T/k)^k` for `T ≥ x^E n`, `γ ≥ (E+1) k`. -/
+theorem final43 {k : ℕ} (hk : 1 ≤ k) {x n : ℝ} (hx0 : 0 < x) (hxk : x ≤ 1 / k) (hx1 : x ≤ 1)
+    (hn : 0 ≤ n) {E γ T : ℕ} (hγ : (E + 1) * k ≤ γ) (hT : x ^ E * n ≤ T) :
+    x ^ γ * n ^ k ≤ ((T : ℝ) / k) ^ k := by
+  have hk0 : (0 : ℝ) < k := by exact_mod_cast hk
+  have h1 : x ^ (E + 1) * n ≤ T / k := by
+    rw [pow_succ, le_div_iff₀ hk0]
+    have : x * k ≤ 1 := by rwa [le_div_iff₀ hk0] at hxk
+    calc x ^ E * x * n * k = (x * k) * (x ^ E * n) := by ring
+      _ ≤ 1 * (x ^ E * n) := mul_le_mul_of_nonneg_right this (by positivity)
+      _ ≤ T := by linarith
+  calc x ^ γ * n ^ k ≤ x ^ ((E + 1) * k) * n ^ k :=
+        mul_le_mul_of_nonneg_right (pow_le_pow_of_le_one hx0.le hx1 hγ) (by positivity)
+    _ = (x ^ (E + 1) * n) ^ k := by rw [mul_pow, pow_mul]
+    _ ≤ _ := pow_le_pow_left₀ (by positivity) h1 k
+
 /-- (4.3) -/
 theorem lemma43 {α : Type u} [Fintype α] [DecidableEq α] (H : SimpleGraph α) (g : α) (a₀ : ℕ) :
     ∃ β γ : ℕ, ∀ {W : Type} [Fintype W] [DecidableEq W] (G : SimpleGraph W) (S : Finset W)
@@ -861,7 +1390,66 @@ theorem lemma43 {α : Type u} [Fintype α] [DecidableEq α] (H : SimpleGraph α)
       (∃ A ⊆ S, ∃ B ⊆ S, Disjoint A B ∧ x ^ β * S.card ≤ A.card ∧
           (S.card : ℝ) ≤ 2 * Fintype.card α * B.card ∧
           (SparseTo G x B A ∨ SparseTo Gᶜ x B A)) := by
-  sorry
+  set k := Fintype.card α with hk
+  have hk1 : 1 ≤ k := Fintype.card_pos_iff.mpr ⟨g⟩
+  obtain ⟨ρ, hρ⟩ : ∃ ρ, ρ = R43 a₀ k k := ⟨_, rfl⟩
+  obtain ⟨P, hP⟩ : ∃ P, P = (ρ + 1) * k := ⟨_, rfl⟩
+  obtain ⟨E, hE⟩ : ∃ E, E = ρ + P + 1 := ⟨_, rfl⟩
+  obtain ⟨BK, hBK⟩ : ∃ BK, BK = (E + 1) * k := ⟨_, rfl⟩
+  refine ⟨E + 1, ρ + P + 1 + BK, ?_⟩
+  intro W _ _ G S x hx0 hx hS
+  show Out43 H g a₀ (E + 1) (ρ + P + 1 + BK) G S x
+  have hk1r : (1 : ℝ) ≤ k := by exact_mod_cast hk1
+  have hxk : x ≤ 1 / k := hx.trans (one_div_le_one_div_of_le (by linarith) (by linarith))
+  have hx1 : x ≤ 1 := hxk.trans (by rw [div_le_one (by linarith)]; exact hk1r)
+  have hx2 : x ≤ 1 / 2 := hx.trans (one_div_le_one_div_of_le (by norm_num) (by linarith))
+  have hγβ : E + 1 ≤ ρ + P + 1 + BK := by
+    have : E + 1 ≤ BK := by rw [hBK]; exact Nat.le_mul_of_pos_right _ hk1
+    omega
+  by_cases hsmall : x ^ (E + 1) * (S.card : ℝ) ≤ 1
+  · exact small43 H g a₀ _ _ G S hx0 hx1 hS hγβ hsmall
+  push_neg at hsmall
+  have hRle : ∀ j ≤ k, R43 a₀ k j ≤ ρ := fun j hj => hρ ▸ R43_mono a₀ k hj
+  have key : ∀ m ≤ k, Out43 H g a₀ (E + 1) (ρ + P + 1 + BK) G S x ∨
+      ∃ I : Finset α, I.card = m ∧ ∃ A : α → Finset W,
+        PBlow H G I ⌈x ^ (E - R43 a₀ k (k - m)) * S.card⌉₊ (x ^ E * S.card / k) A S := by
+    intro m
+    induction m with
+    | zero => intro _; exact Or.inr ⟨∅, card_empty, fun _ => ∅, PBlow.empty _ _ _ _ _ _⟩
+    | succ m ih =>
+      intro hm
+      rcases ih (by omega) with hO | ⟨I, hIc, A, hA⟩
+      · exact Or.inl hO
+      obtain ⟨h, -, hh⟩ := exists_mem_notMem_of_card_lt_card (s := I) (t := univ)
+        (by rw [card_univ, hIc]; omega)
+      obtain ⟨r', hr'⟩ : ∃ r', r' = R43 a₀ k (k - (m + 1)) := ⟨_, rfl⟩
+      obtain ⟨a, ha⟩ : ∃ a, a = a₀ + (1 + (r' + 2)) * k := ⟨_, rfl⟩
+      have hR : R43 a₀ k (k - m) = r' + a + 1 := by
+        have e1 : k - m = (k - (m + 1)) + 1 := by omega
+        rw [e1, R43, ← hr', ha]; ring
+      have hRm := hRle (k - m) (by omega)
+      have hr'le : r' ≤ ρ := hr' ▸ hRle (k - (m + 1)) (by omega)
+      have hak : (a + 1) * k ≤ P := by rw [hP]; exact Nat.mul_le_mul_right _ (by omega)
+      have hcs := consts43 hk1 hx0 hx (Nat.cast_nonneg S.card) (e := E - R43 a₀ k (k - m))
+        (e' := E - R43 a₀ k (k - (m + 1))) (a := a) (c := r' + 2) (E := E) (β := E + 1)
+        (γ := ρ + P + 1 + BK) hsmall (by omega) (by omega) rfl (by omega) (by omega)
+        (by omega) (by omega) (by omega)
+      rw [ha] at hcs
+      rcases ext_step H g a₀ (E + 1) (ρ + P + 1 + BK) (r' + 2) G S hx0 hx2 hh
+          (by rw [hIc]; omega) hA hcs.1 hcs.2.1 hcs.2.2.1 hcs.2.2.2.1 hcs.2.2.2.2.1
+          hcs.2.2.2.2.2 with hO | ⟨A', hA'⟩
+      · exact Or.inl hO
+      · exact Or.inr ⟨insert h I, by rw [card_insert_of_notMem hh, hIc], A', hA'⟩
+  rcases key k le_rfl with hO | ⟨I, hIc, A, hA⟩
+  · exact hO
+  right; left
+  have hIu : I = univ := eq_univ_of_card I hIc
+  subst hIu
+  simp only [Nat.sub_self, R43, Nat.sub_zero] at hA
+  have hT := Nat.le_ceil (x ^ E * (S.card : ℝ))
+  have hb := ind_ge_of_blowup H G _ A S
+    (hA.isBlowup (div_le_div_of_nonneg_right hT (by positivity)))
+  exact (final43 hk1 hx0 hxk hx1 (Nat.cast_nonneg _) (by omega) hT).trans hb
 
 /-- (4.4) -/
 theorem thm44 {α : Type u} [Fintype α] [DecidableEq α] (H : SimpleGraph α) :
