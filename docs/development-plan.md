@@ -44,10 +44,11 @@
 
 状態の確認は `/Users/admin/g/erdos30-preflight/doc/status.sh submission 3000 <submission id>`。審査結果が出たらユーザーに見せ、登録と formal-conjectures への PR（Google CLA が要る）は指示を受けてから。トークンはリポジトリの外（`/Users/admin/g/erdos30-preflight/secret/`）
 
-- Erdős 30 `balogh_furedi_roy`・`obryant`（https://github.com/nyapicom/erdos30-sidon-bounds commit 6b66ea7）: 1 回目は `review-failed`（Palomar 側の api-credits-exhausted）、2 回目は `dispatch-lost`。2026-12-03 に同じ commit で 3 回目: submission `hjtrsnfu8d4z`（`awaiting-review`）。[投稿の記録](../dogfood/log/2026-12-02-publish-erdos30-bounds.md)
-- Erdős 59 `variants.erdos_frankl_rodl`（https://github.com/nyapicom/erdos59-efr commit 54ba523）: 2026-12-03 に申請、submission `p8ghjuvwaems`。[記録](../dogfood/log/2026-12-03-erdos59-efr.md)
-- Erdős 53 `variants.upper`（https://github.com/nyapicom/erdos53-sums-products commit 6c8ffe8）: 2026-12-03 に申請、submission `p1hdq4hcb87q`。[記録](../dogfood/log/2026-12-03-erdos53-upper.md)
-- Erdős 61 `variants.erha89`（https://github.com/nyapicom/erdos61-erdos-hajnal commit a0cf707）: 2026-12-03 に申請、submission `qzqncz01wvv5`。[記録](../dogfood/log/2026-12-03-erdos61-erha89.md)
+- 2026-12-03 11:27 UTC に 4 件を登録（ユーザーの指示。審査はどれも blocking なし・警告なし）。`registered_url` が出たら記録に足す。次はユーザーの指示があれば formal-conjectures への PR（Google CLA が要る）
+  - Erdős 30 `balogh_furedi_roy`・`obryant`（https://github.com/nyapicom/erdos30-sidon-bounds commit 6b66ea7）: submission `hjtrsnfu8d4z`。[記録](../dogfood/log/2026-12-02-publish-erdos30-bounds.md)
+  - Erdős 59 `variants.erdos_frankl_rodl`（https://github.com/nyapicom/erdos59-efr commit 54ba523）: `p8ghjuvwaems`。[記録](../dogfood/log/2026-12-03-erdos59-efr.md)
+  - Erdős 53 `variants.upper`（https://github.com/nyapicom/erdos53-sums-products commit 6c8ffe8）: `p1hdq4hcb87q`。[記録](../dogfood/log/2026-12-03-erdos53-upper.md)
+  - Erdős 61 `variants.erha89`（https://github.com/nyapicom/erdos61-erdos-hajnal commit a0cf707）: `qzqncz01wvv5`。[記録](../dogfood/log/2026-12-03-erdos61-erha89.md)
 
 ## 保留中（測定）
 
