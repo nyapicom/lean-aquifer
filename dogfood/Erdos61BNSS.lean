@@ -4,7 +4,7 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/61.lean, Apac
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos61-bnss23.md).
 
-次: Work 節 6（`thm52_bound`・`final_bound`、解析の評価。方針はこのコメントの (5.2)・(5.3)）。
+次: Finish（`verify`・メモの同期・記録の数字・候補の振り分け）。
 -/
 import FormalConjectures.ErdosProblems.«61»
 import AquiferMemo.InducedFree
@@ -2112,6 +2112,21 @@ theorem thm52_comb {α : Type u} [Fintype α] [DecidableEq α] (H : SimpleGraph 
 
 end Increment
 
+/-- `x ^ d * (x ^ d / 4) ^ t / 2 ≥ x ^ ((d + 1) * (t + 1))` for `0 < x ≤ 1/4`. -/
+lemma pow_bound_aux {x : ℝ} (hx0 : 0 < x) (hx : x ≤ 1 / 4) (d t : ℕ) :
+    x ^ ((d + 1) * (t + 1)) ≤ x ^ d * (x ^ d / 4) ^ t / 2 := by
+  have h1 : x ^ ((d + 1) * (t + 1)) = x ^ d * (x ^ d * x) ^ t * x := by
+    ring
+  rw [h1]
+  have hxd : 0 ≤ x ^ d := by positivity
+  have h2 : (x ^ d * x) ^ t ≤ (x ^ d / 4) ^ t :=
+    pow_le_pow_left₀ (by positivity) (by nlinarith) t
+  have h3 : 0 ≤ (x ^ d * x) ^ t := by positivity
+  calc x ^ d * (x ^ d * x) ^ t * x ≤ x ^ d * (x ^ d / 4) ^ t * (1 / 2) := by
+        apply mul_le_mul (mul_le_mul_of_nonneg_left h2 hxd) (by linarith) hx0.le
+        positivity
+    _ = x ^ d * (x ^ d / 4) ^ t / 2 := by ring
+
 /-- (5.2, analytic part) The `δ` of `thm52_comb` is at least `exp (-C log² (1/ε) / log log (1/ε))`
 for a suitable `t`. -/
 theorem thm52_bound (k d : ℕ) (hk : 1 ≤ k) : ∃ C ε₀ : ℝ, 0 < C ∧ 0 < ε₀ ∧ ∀ ε : ℝ, 0 < ε → ε < ε₀ →
@@ -2119,7 +2134,87 @@ theorem thm52_bound (k d : ℕ) (hk : 1 ≤ k) : ∃ C ε₀ : ℝ, 0 < C ∧ 0 
       1 ≤ ((⌈Real.log (4 / ε)⌉₊ : ℝ) / 2) ^ t * ε ^ 2 ∧
       exp (-(C * Real.log (1 / ε) ^ 2 / Real.log (Real.log (1 / ε)))) ≤
         (ε / 4) ^ d * ((ε / 4) ^ d / 4) ^ t / 2 := by
-  sorry
+  have hkR : (1 : ℝ) ≤ k := by exact_mod_cast hk
+  refine ⟨12 * (d + 1), min (1 / (2 * k)) (exp (-4)), by positivity,
+    lt_min (by positivity) (exp_pos _), fun ε hε0 hε => ?_⟩
+  have hε1 : ε < 1 / (2 * k) := hε.trans_le (min_le_left _ _)
+  have hε2 : ε < exp (-4) := hε.trans_le (min_le_right _ _)
+  set u := Real.log (1 / ε) with hu
+  have hεu : ε = exp (-u) := by
+    rw [hu, one_div, Real.log_inv, neg_neg, exp_log hε0]
+  have hu4 : 4 < u := by
+    have : Real.log ε < -4 := by
+      rw [← Real.log_exp (-4)]; exact Real.log_lt_log hε0 hε2
+    rw [hu, one_div, Real.log_inv]; linarith
+  have hlog4 : Real.log 4 < 2 := by
+    have := Real.log_two_lt_d9
+    have h4 : Real.log 4 = 2 * Real.log 2 := by
+      rw [show (4 : ℝ) = 2 ^ 2 by norm_num, Real.log_pow]; norm_num
+    linarith
+  have hlog4' : 0 < Real.log 4 := Real.log_pos (by norm_num)
+  have h4e : Real.log (4 / ε) = Real.log 4 + u := by
+    rw [hu, div_eq_mul_one_div 4 ε, Real.log_mul (by norm_num) (by positivity)]
+  refine ⟨hε1.le, by rw [h4e]; linarith, ?_⟩
+  -- `log (u/2) ≥ log u / 2 > 0`
+  have hu0 : 0 < u := by linarith
+  have hlu : Real.log 4 < Real.log u := Real.log_lt_log (by norm_num) hu4
+  have hlu2 : Real.log (u / 2) = Real.log u - Real.log 2 := Real.log_div hu0.ne' (by norm_num)
+  have h42 : Real.log 4 = 2 * Real.log 2 := by
+    rw [show (4 : ℝ) = 2 ^ 2 by norm_num, Real.log_pow]; norm_num
+  have hlu2' : Real.log u / 2 ≤ Real.log (u / 2) := by rw [hlu2]; linarith
+  have hlu0 : 0 < Real.log u := by linarith
+  have hlh0 : 0 < Real.log (u / 2) := by linarith
+  have hlu_le : Real.log u ≤ u := (Real.log_le_sub_one_of_pos hu0).trans (by linarith)
+  set t : ℕ := ⌈2 * u / Real.log (u / 2)⌉₊ with ht
+  refine ⟨t, ?_, ?_⟩
+  · -- `(L/2)^t ≥ (u/2)^t ≥ exp (2u) = ε⁻²`
+    have hL : u ≤ (⌈Real.log (4 / ε)⌉₊ : ℝ) := by
+      rw [h4e]; exact (by linarith : u ≤ Real.log 4 + u).trans (Nat.le_ceil _)
+    have h1 : (u / 2) ^ t ≤ ((⌈Real.log (4 / ε)⌉₊ : ℝ) / 2) ^ t :=
+      pow_le_pow_left₀ (by positivity) (by linarith) t
+    have h2 : (u / 2) ^ t = exp (t * Real.log (u / 2)) := by
+      rw [Real.exp_nat_mul, exp_log (by positivity)]
+    have h3 : 2 * u ≤ t * Real.log (u / 2) := by
+      have := Nat.le_ceil (2 * u / Real.log (u / 2))
+      rw [← ht] at this
+      rwa [div_le_iff₀ hlh0] at this
+    have h4 : exp (2 * u) * ε ^ 2 = 1 := by
+      rw [hεu, ← Real.exp_nat_mul, ← Real.exp_add]; simp
+    calc (1 : ℝ) = exp (2 * u) * ε ^ 2 := h4.symm
+      _ ≤ (u / 2) ^ t * ε ^ 2 := by
+        rw [h2]; gcongr
+      _ ≤ _ := by gcongr
+  · have hx0 : 0 < ε / 4 := by positivity
+    have hx : ε / 4 ≤ 1 / 4 := by
+      have : ε < 1 := hε2.trans (by rw [Real.exp_lt_one_iff]; norm_num)
+      linarith
+    refine le_trans ?_ (pow_bound_aux hx0 hx d t)
+    -- `(ε/4)^m = exp (-m (u + log 4))`
+    have hm : (ε / 4) ^ ((d + 1) * (t + 1)) =
+        exp (-(((d + 1) * (t + 1) : ℕ) * (u + Real.log 4))) := by
+      rw [show -(((d + 1) * (t + 1) : ℕ) * (u + Real.log 4)) =
+          ((d + 1) * (t + 1) : ℕ) * Real.log (ε / 4) by
+        rw [Real.log_div hε0.ne' (by norm_num), hεu, Real.log_exp]; ring]
+      rw [Real.exp_nat_mul, exp_log hx0]
+    rw [hm, exp_le_exp, neg_le_neg_iff]
+    -- `t + 1 ≤ 6 u / log u`
+    have ht1 : (t : ℝ) + 1 ≤ 6 * u / Real.log u := by
+      have hc := Nat.ceil_lt_add_one (by positivity : 0 ≤ 2 * u / Real.log (u / 2))
+      rw [← ht] at hc
+      have ha : 2 * u / Real.log (u / 2) ≤ 4 * u / Real.log u := by
+        rw [div_le_div_iff₀ hlh0 hlu0]; nlinarith
+      have hb : 2 ≤ 2 * u / Real.log u := by
+        rw [le_div_iff₀ hlu0]; linarith
+      have : 6 * u / Real.log u = 4 * u / Real.log u + 2 * u / Real.log u := by ring
+      linarith
+    have hcast : (((d + 1) * (t + 1) : ℕ) : ℝ) = ((d : ℝ) + 1) * ((t : ℝ) + 1) := by push_cast; ring
+    rw [hcast]
+    have hd0 : (0 : ℝ) ≤ d + 1 := by positivity
+    calc ((d : ℝ) + 1) * ((t : ℝ) + 1) * (u + Real.log 4)
+        ≤ ((d : ℝ) + 1) * (6 * u / Real.log u) * (2 * u) := by
+          apply mul_le_mul (mul_le_mul_of_nonneg_left ht1 hd0) (by linarith) (by positivity)
+          positivity
+      _ = 12 * ((d : ℝ) + 1) * u ^ 2 / Real.log u := by ring
 
 /-- (5.2) -/
 theorem thm52 {α : Type u} [Fintype α] [DecidableEq α] (H : SimpleGraph α) :
@@ -2148,7 +2243,87 @@ theorem final_bound (C ε₀ : ℝ) (hC : 0 < C) (hε₀ : 0 < ε₀) : ∃ c > 
       exp (c * sqrt (Real.log n * Real.log (Real.log n))) ≤
         min (exp (-(C * Real.log (1 / ε) ^ 2 / Real.log (Real.log (1 / ε)))) * n / 4)
           (1 / (8 * ε)) := by
-  sorry
+  set D : ℝ := 1 / (4 * (C + 1)) with hD
+  have hD0 : 0 < D := by positivity
+  have hD4 : D ≤ 1 / 4 := by
+    rw [hD, div_le_div_iff₀ (by positivity) (by norm_num)]; linarith
+  have hCD : C * D ^ 2 ≤ 1 / 16 := by
+    rw [hD, div_pow, mul_div_assoc', div_le_div_iff₀ (by positivity) (by norm_num)]
+    nlinarith
+  have hlog2 := Real.log_two_lt_d9
+  have h42 : Real.log 4 = 2 * Real.log 2 := by
+    rw [show (4 : ℝ) = 2 ^ 2 by norm_num, Real.log_pow]; norm_num
+  have h82 : Real.log 8 = 3 * Real.log 2 := by
+    rw [show (8 : ℝ) = 2 ^ 3 by norm_num, Real.log_pow]; norm_num
+  set M : ℝ := max (max 8 (-4 * Real.log D)) (max (14 / D) ((|Real.log ε₀| + 1) / D)) with hM
+  refine ⟨D / 2, by positivity, ?_⟩
+  have hev := (Real.tendsto_log_atTop.comp
+    (Real.tendsto_log_atTop.comp tendsto_natCast_atTop_atTop)).eventually_ge_atTop M
+  filter_upwards [hev, eventually_ge_atTop 1] with n hn hn1
+  simp only [Function.comp] at hn
+  set l := Real.log n with hl
+  set lam := Real.log l with hlam
+  have hM8 : 8 ≤ lam := (le_max_left _ _).trans ((le_max_left _ _).trans hn)
+  have hMD : -4 * Real.log D ≤ lam := (le_max_right _ _).trans ((le_max_left _ _).trans hn)
+  have hM14 : 14 / D ≤ lam := (le_max_left _ _).trans ((le_max_right _ _).trans hn)
+  have hMe : (|Real.log ε₀| + 1) / D ≤ lam := (le_max_right _ _).trans ((le_max_right _ _).trans hn)
+  have hnR : (1 : ℝ) ≤ n := by exact_mod_cast hn1
+  have hl0 : 0 < l := by
+    rcases (Real.log_nonneg hnR).lt_or_eq with h | h
+    · exact h
+    · have h0 : l = 0 := by rw [hl]; exact h.symm
+      rw [hlam, h0, Real.log_zero] at hM8; linarith
+  have hlaml : lam ≤ l - 1 := Real.log_le_sub_one_of_pos hl0
+  set s := sqrt (l * lam) with hs
+  have hs2 : s ^ 2 = l * lam := Real.sq_sqrt (by positivity)
+  have hs0 : 0 ≤ s := Real.sqrt_nonneg _
+  have hsl : s ≤ l := by nlinarith
+  have hslam : lam ≤ s := by nlinarith
+  set u := D * s with hu
+  have hDs14 : 14 ≤ u := by
+    rw [div_le_iff₀ hD0] at hM14; nlinarith
+  have hDse : |Real.log ε₀| + 1 ≤ u := by
+    rw [div_le_iff₀ hD0] at hMe; nlinarith
+  refine ⟨exp (-u), exp_pos _, ?_, ?_⟩
+  · have : -u < Real.log ε₀ := by
+      have := neg_abs_le (Real.log ε₀); linarith
+    calc exp (-u) < exp (Real.log ε₀) := exp_lt_exp.mpr this
+      _ = ε₀ := exp_log hε₀
+  have hlogu : Real.log (1 / exp (-u)) = u := by
+    rw [one_div, ← Real.exp_neg, neg_neg, Real.log_exp]
+  rw [hlogu]
+  -- `log u ≥ lam / 4`
+  have hu0 : 0 < u := by linarith
+  have hspos : 0 < s := by nlinarith
+  have hlogs : Real.log s = (l.log + Real.log lam) / 2 := by
+    rw [hs, Real.log_sqrt (by positivity), Real.log_mul hl0.ne' (by linarith)]
+  have hloglam : 0 ≤ Real.log lam := Real.log_nonneg (by linarith)
+  have hlogu4 : lam / 4 ≤ Real.log u := by
+    rw [hu, Real.log_mul hD0.ne' hspos.ne', hlogs, ← hlam]; linarith
+  have hlogu0 : 0 < Real.log u := by linarith
+  have hX : C * u ^ 2 / Real.log u ≤ l / 4 := by
+    rw [div_le_iff₀ hlogu0, hu, mul_pow, hs2]
+    have : C * (D ^ 2 * (l * lam)) = (C * D ^ 2) * (l * lam) := by ring
+    rw [this]
+    have hll : 0 ≤ l * lam := by positivity
+    nlinarith [mul_le_mul_of_nonneg_left hlogu4 hl0.le]
+  have hcs : D / 2 * s ≤ l / 8 := by nlinarith
+  have hn0 : (0 : ℝ) < n := by linarith
+  apply le_min
+  · rw [le_div_iff₀ (by norm_num)]
+    calc exp (D / 2 * s) * 4 = exp (D / 2 * s + Real.log 4) := by
+          rw [Real.exp_add, exp_log (by norm_num)]
+      _ ≤ exp (-(C * u ^ 2 / Real.log u) + l) := by
+          rw [exp_le_exp]; linarith
+      _ = exp (-(C * u ^ 2 / Real.log u)) * n := by
+          rw [Real.exp_add, hl, exp_log hn0]
+  · rw [le_div_iff₀ (by positivity)]
+    calc exp (D / 2 * s) * (8 * exp (-u)) = exp (D / 2 * s + Real.log 8 + -u) := by
+          rw [Real.exp_add, Real.exp_add, exp_log (by norm_num)]; ring
+      _ ≤ exp 0 := by
+          have : D / 2 * s = u / 2 := by rw [hu]; ring
+          rw [exp_le_exp, this]; linarith
+      _ = 1 := Real.exp_zero
 
 theorem bnss23 :
     ∀ {α : Type*} [Fintype α] [DecidableEq α] (H : SimpleGraph α),
