@@ -4,7 +4,7 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/61.lean, Apac
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos61-erha89.md).
 
-Status: proved (verify L1, standard axioms). 次: Finish（メモ・記録・候補）。
+Status: proved (verify L1, standard axioms). Helper lemmas are memo `AquiferMemo.InducedFree`.
 -/
 import FormalConjectures.ErdosProblems.«61»
 
