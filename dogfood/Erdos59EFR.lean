@@ -4,8 +4,8 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/59.lean, Apac
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos59-efr.md).
 
-次: (C) `comap_cliqueFree`・(F1)(F2)・(E) `sum_choose_le` から subagent で埋める。
-その後 (D) → (A1)(A2) → (A) key lemma（`completeEquipartiteGraph_succ_isContained_iff` で帰納）
+次: (D) `ncard_approx_le` を subagent で（(C)(F1)(F2)(E) は済み）。
+その後 (A1)(A2) → (A) key lemma（`completeEquipartiteGraph_succ_isContained_iff` で帰納）
 → (B)（`szemeredi_regularity`・`regularityReduced_edges_card_aux`）→ (G)。
 -/
 import FormalConjectures.ErdosProblems.«59»
@@ -70,7 +70,21 @@ lemma exists_completeEquipartite_of_uniform (s t : ℕ) {d : ℝ} (hd : 0 < d) :
 /-- (C) The blow-up of a `K_m`-free graph is `K_m`-free. -/
 lemma comap_cliqueFree {α β : Type*} (f : α → β) {R : SimpleGraph β} {m : ℕ}
     (hR : R.CliqueFree m) : (R.comap f).CliqueFree m := by
-  sorry
+  classical
+  intro s hs
+  have hinj : Set.InjOn f s := fun x hx y hy hxy => by
+    by_contra hne
+    have := hs.isClique hx hy hne
+    simp [hxy] at this
+  apply hR (s.image f)
+  constructor
+  · intro a ha b hb hab
+    simp only [coe_image, Set.mem_image, mem_coe] at ha hb
+    obtain ⟨x, hx, rfl⟩ := ha
+    obtain ⟨y, hy, rfl⟩ := hb
+    have hxy : x ≠ y := by rintro rfl; exact hab rfl
+    exact hs.isClique hx hy hxy
+  · rw [card_image_of_injOn hinj, hs.card_eq]
 
 /-- (B) Every `K_{r+1}(t)`-free graph on `Fin n` is, up to `γ n²` edges, contained in a blow-up
 of a `K_{r+1}`-free graph on at most `M` vertices (`M` depends on `r`, `t`, `γ` only). -/
@@ -95,19 +109,109 @@ lemma ncard_approx_le (n M r q : ℕ) :
 /-- (E) Binomial tail: `∑_{j ≤ q} C(N, j) ≤ (1/γ)^q (1/(1-γ))^N` for `0 < γ ≤ 1/2`. -/
 lemma sum_choose_le (N q : ℕ) {γ : ℝ} (hγ : 0 < γ) (hγ' : γ ≤ 1 / 2) :
     ∑ j ∈ range (q + 1), (N.choose j : ℝ) ≤ (1 / γ) ^ q * (1 / (1 - γ)) ^ N := by
-  sorry
+  have hγ1 : 0 < 1 - γ := by linarith
+  set c : ℝ := γ ^ q * (1 - γ) ^ N with hc
+  have hc0 : 0 < c := by positivity
+  set f : ℕ → ℝ := fun j => γ ^ j * (1 - γ) ^ (N - j) * (N.choose j : ℝ) with hf
+  have hf0 : ∀ j, 0 ≤ f j := fun j => by positivity
+  have hfz : ∀ j, N < j → f j = 0 := fun j hj => by simp [hf, Nat.choose_eq_zero_of_lt hj]
+  have hsum : ∑ j ∈ range (N + 1), f j = 1 := by
+    rw [hf]; simp only
+    rw [← add_pow]; simp
+  have hterm : ∀ j ∈ range (q + 1), (N.choose j : ℝ) * c ≤ f j := by
+    intro j hj
+    rw [mem_range] at hj
+    rcases le_or_gt j N with hjN | hjN
+    · rw [hf, hc]; simp only
+      have h1 : γ ^ q ≤ γ ^ j := pow_le_pow_of_le_one hγ.le (by linarith) (by omega)
+      have h2 : (1 - γ) ^ N ≤ (1 - γ) ^ (N - j) :=
+        pow_le_pow_of_le_one hγ1.le (by linarith) (Nat.sub_le N j)
+      have := mul_le_mul h1 h2 (by positivity) (by positivity)
+      nlinarith [Nat.cast_nonneg (α := ℝ) (N.choose j)]
+    · simp [Nat.choose_eq_zero_of_lt hjN, hfz j hjN]
+  have hle : (∑ j ∈ range (q + 1), (N.choose j : ℝ)) * c ≤ 1 := by
+    rw [Finset.sum_mul]
+    refine (Finset.sum_le_sum hterm).trans ?_
+    rw [← hsum]
+    calc ∑ j ∈ range (q + 1), f j ≤ ∑ j ∈ range (q + 1) ∪ range (N + 1), f j :=
+          Finset.sum_le_sum_of_subset_of_nonneg Finset.subset_union_left
+            (fun j _ _ => hf0 j)
+      _ = ∑ j ∈ range (N + 1), f j := by
+          refine (Finset.sum_subset Finset.subset_union_right ?_).symm
+          intro j _ hj
+          exact hfz j (by simpa using hj)
+  have : (1 / γ) ^ q * (1 / (1 - γ)) ^ N = 1 / c := by
+    rw [hc, div_pow, div_pow, one_pow, one_pow, one_div_mul_one_div]
+  rw [this, le_div_iff₀ hc0]
+  exact hle
 
 /-! ### (F) Extremal numbers -/
 
 /-- (F1) If `H` is not `r`-colourable, `ex(n, K_{r+1}) ≤ ex(n, H)`. -/
 lemma extremalNumber_top_le {k : ℕ} (H : SimpleGraph (Fin k)) {r : ℕ} (hr : ¬ H.Colorable r)
     (n : ℕ) : extremalNumber n (⊤ : SimpleGraph (Fin (r + 1))) ≤ extremalNumber n H := by
-  sorry
+  classical
+  rcases Nat.eq_zero_or_pos r with rfl | hr0
+  · have key := (extremalNumber_le_iff (V := Fin n) (⊤ : SimpleGraph (Fin 1))
+      (extremalNumber n H)).2 ?_
+    · simpa using key
+    intro G _ hG
+    rcases Nat.eq_zero_or_pos n with rfl | hn
+    · exact (Finset.card_eq_zero.2 (Finset.eq_empty_of_isEmpty _)).trans_le (Nat.zero_le _)
+    · exact absurd ⟨⟨⟨fun _ => ⟨0, hn⟩, fun {a b} h => absurd (Subsingleton.elim a b) h⟩,
+        fun a b _ => Subsingleton.elim a b⟩⟩ hG
+  · have : NeZero r := ⟨hr0.ne'⟩
+    rw [extremalNumber_top (α := Fin (r + 1))]
+    have := card_edgeFinset_le_extremalNumber (free_of_colorable hr (Colorable.turanGraph n r))
+    rw [Fintype.card_fin, Nat.add_sub_cancel]
+    simpa using this
+
+/-- The complete bipartite graph `K_{a,b}` has `a * b` edges. (Proof copied from
+formal-conjectures `Erdos742.complete_bipartite_edge_count`, Apache-2.0.) -/
+lemma card_edgeFinset_completeBipartiteGraph (a b : ℕ) :
+    #(completeBipartiteGraph (Fin a) (Fin b)).edgeFinset = a * b := by
+  rw [← Set.ncard_coe_finset, coe_edgeFinset]
+  let φ : Fin a × Fin b → Sym2 (Fin a ⊕ Fin b) :=
+    fun p => s(Sum.inl p.1, Sum.inr p.2)
+  have hedge : (completeBipartiteGraph (Fin a) (Fin b)).edgeSet = φ '' Set.univ := by
+    ext e
+    simp only [φ, Set.mem_image, Set.mem_univ, true_and]
+    constructor
+    · intro hadj
+      induction e using Quot.ind
+      rename_i p
+      cases p with | mk a b =>
+      cases a <;> cases b <;> simp_all [completeBipartiteGraph]
+    · rintro ⟨⟨i, j⟩, rfl⟩
+      simp [completeBipartiteGraph]
+  have hinj : Function.Injective φ := by
+    intro ⟨i₁, j₁⟩ ⟨i₂, j₂⟩ h
+    simp only [φ, Sym2.eq_iff] at h
+    rcases h with ⟨h1, h2⟩ | ⟨h1, _⟩
+    · exact Prod.ext (Sum.inl.inj h1) (Sum.inr.inj h2)
+    · exact absurd h1 (by simp)
+  rw [hedge, Set.ncard_image_of_injective _ hinj, Set.ncard_univ,
+    Nat.card_prod, Nat.card_fin, Nat.card_fin]
 
 /-- (F2) A non-bipartite `H` has `ex(n, H) ≥ n²/4 - 1`. -/
 lemma extremalNumber_ge_of_not_bipartite {k : ℕ} (H : SimpleGraph (Fin k))
     (hH : ¬ H.IsBipartite) (n : ℕ) : (n : ℝ) ^ 2 / 4 - 1 ≤ extremalNumber n H := by
-  sorry
+  classical
+  have hfree : H.Free (completeBipartiteGraph (Fin (n / 2)) (Fin (n - n / 2))) :=
+    free_of_colorable hH (by simpa using (CompleteBipartiteGraph.bicoloring _ _).colorable)
+  have h1 : n / 2 * (n - n / 2) ≤
+      extremalNumber (Fintype.card (Fin (n / 2) ⊕ Fin (n - n / 2))) H := by
+    convert card_edgeFinset_le_extremalNumber hfree using 1
+    convert (card_edgeFinset_completeBipartiteGraph _ _).symm
+  simp only [Fintype.card_sum, Fintype.card_fin] at h1
+  rw [Nat.add_sub_cancel' (Nat.div_le_self n 2)] at h1
+  have h2 : (n : ℝ) ^ 2 / 4 - 1 ≤ ((n / 2 * (n - n / 2) : ℕ) : ℝ) := by
+    obtain ⟨m, rfl | rfl⟩ := Nat.even_or_odd' n
+    · rw [show 2 * m / 2 = m by omega, show 2 * m - m = m by omega]
+      push_cast; nlinarith
+    · rw [show (2 * m + 1) / 2 = m by omega, show 2 * m + 1 - m = m + 1 by omega]
+      push_cast; nlinarith
+  exact h2.trans (by exact_mod_cast h1)
 
 /-! ### (G) The final estimate -/
 
