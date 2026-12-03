@@ -4,7 +4,7 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/61.lean, Apac
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos61-erha89.md).
 
-Status: in progress (Section 1 done). 次: Work 節 2（`bipartite_lemma`、スケッチ (A)）。
+Status: in progress (Sections 1, 2 done). 次: Work 節 3a（`densityProp_mono`・`densityProp_one`・`densityProp_step`）。
 -/
 import FormalConjectures.ErdosProblems.«61»
 
@@ -17,9 +17,10 @@ Densities use ordered pairs: `pairs G S` = #{(x, y) ∈ S × S | G.Adj x y}, and
     S, |S| ≥ 2, 0 < ε ≤ 1/2: disjoint A, B ⊆ S with |A|, |B| ≥ ε^(k-1)|S|/k, and every a ∈ A has
     ≤ ε|B| neighbours in B in G, or every a ∈ A has ≤ ε|B| neighbours in B in Gᶜ.
     Proof: split S into k parts V_1..V_k; greedily pick v_1 ∈ V_1, …, shrinking V_j to the
-    H-pattern neighbourhood of v_i (neighbours if ij ∈ H, non-neighbours otherwise); a step
-    fails on ≥ half of V_i ⇒ pigeonhole gives A (≥ |V_i|/(2k)) and B = some V_j; if no step
-    fails, v_1..v_k is an induced H. (For |S| < k², singletons A = {a}, B = {b} work.)
+    H-pattern neighbourhood of v_i (neighbours if ij ∈ H, non-neighbours otherwise), keeping a
+    factor ε; if no v_i ∈ V_i works, pigeonhole over the k - i later parts gives A ⊆ V_i
+    (≥ |V_i|/(k-i)) and B = some V_j; if no step fails, v_1..v_k is an induced H. (For |S| < k,
+    singletons A = {a}, B = {b} work.)
 (B) Averaging: a sparse set has a sparse subset of every smaller size (delete a vertex of
     maximum degree inside S: density does not increase).
 (C) Recursion (FS Lemma 2.2): DensityProp (3ε₁/2) ε₂ δ₁ ∧ DensityProp ε₁ (3ε₂/2) δ₂ ⇒
@@ -187,6 +188,161 @@ theorem exists_subset_card_eq_sparse {G : SimpleGraph V} {ε : ℝ} {S : Finset 
 
 /-! ### Section 2: (A) the bipartite lemma -/
 
+/-- `2 m ε^m ≤ 1` for `m ≥ 1` and `0 ≤ ε ≤ 1/2`. -/
+theorem two_mul_pow_mul_le_one {ε : ℝ} (hε0 : 0 ≤ ε) (hε : ε ≤ 1 / 2) {m : ℕ} (hm : 1 ≤ m) :
+    2 * ε ^ m * m ≤ 1 := by
+  obtain ⟨n, rfl⟩ : ∃ n, m = n + 1 := ⟨m - 1, by omega⟩
+  have h1 : ε ^ (n + 1) ≤ (1 / 2) ^ (n + 1) := pow_le_pow_left₀ hε0 hε _
+  have h2 : ((n + 1 : ℕ) : ℝ) ≤ 2 ^ n := by exact_mod_cast Nat.succ_le_of_lt Nat.lt_two_pow_self
+  have h3 : (1 / 2 : ℝ) ^ (n + 1) * 2 ^ n = 1 / 2 := by
+    rw [pow_succ, mul_right_comm, ← mul_pow]; norm_num
+  calc 2 * ε ^ (n + 1) * ((n + 1 : ℕ) : ℝ) ≤ 2 * (1 / 2) ^ (n + 1) * 2 ^ n := by gcongr
+    _ = 1 := by rw [mul_assoc, h3]; norm_num
+
+/-- `n` pairwise disjoint subsets of `S`, each of size `t`, when `n * t ≤ |S|`. -/
+theorem exists_disjoint_parts (S : Finset V) (t n : ℕ) (h : n * t ≤ S.card) :
+    ∃ W : Fin n → Finset V, (∀ i j, i ≠ j → Disjoint (W i) (W j)) ∧ (∀ j, W j ⊆ S) ∧
+      ∀ j, (W j).card = t := by
+  induction n generalizing S with
+  | zero => exact ⟨Fin.elim0, fun i => i.elim0, fun i => i.elim0, fun i => i.elim0⟩
+  | succ n ih =>
+    rw [Nat.succ_mul] at h
+    obtain ⟨W0, hW0S, hW0⟩ := exists_subset_card_eq (s := S) (n := t) (by omega)
+    obtain ⟨W', hd, hsub, hc⟩ := ih (S \ W0) (by rw [card_sdiff_of_subset hW0S, hW0]; omega)
+    have h0 : ∀ j, Disjoint W0 (W' j) := fun j =>
+      disjoint_left.2 fun x hx hx' => (mem_sdiff.1 (hsub j hx')).2 hx
+    refine ⟨Fin.cons W0 W', ?_, ?_, ?_⟩
+    · intro i j hij
+      induction i using Fin.cases <;> induction j using Fin.cases
+      · exact absurd rfl hij
+      · simpa using h0 _
+      · simpa using (h0 _).symm
+      · simp only [Fin.cons_succ]
+        exact hd _ _ (fun h => hij (h ▸ rfl))
+    · intro j
+      induction j using Fin.cases
+      · simpa using hW0S
+      · simpa using (hsub _).trans sdiff_subset
+    · intro j
+      induction j using Fin.cases <;> simp [hW0, hc]
+
+/-- Greedy embedding (Fox–Sudakov Lemma 4.1): given pairwise disjoint parts `W j` of size `≥ s`,
+either `H'` embeds as an induced subgraph with vertex `j` in `W j`, or there are disjoint
+`A, B ⊆ T` with `|A|, |B| ≥ 2 ε^m s / ε` such that every `a ∈ A` has at most `ε|B|`
+neighbours in `B` in `G` or every `a ∈ A` has at most `ε|B|` neighbours in `B` in `Gᶜ`. -/
+theorem greedy_embed_or_pair (G : SimpleGraph V) {ε : ℝ} (hε0 : 0 < ε) (hε : ε ≤ 1 / 2)
+    (T : Finset V) (m : ℕ) (H' : SimpleGraph (Fin m)) (W : Fin m → Finset V) (s : ℝ)
+    (hs : 0 < s) (hW : ∀ i j, i ≠ j → Disjoint (W i) (W j)) (hWT : ∀ j, W j ⊆ T)
+    (hWs : ∀ j, s ≤ (W j).card) :
+    (∃ g : Fin m ↪ V, (∀ j, g j ∈ W j) ∧ H' = G.comap g) ∨
+    ∃ A B : Finset V, A ⊆ T ∧ B ⊆ T ∧ Disjoint A B ∧
+      2 * ε ^ m * s ≤ ε * A.card ∧ 2 * ε ^ m * s ≤ ε * B.card ∧
+      ((∀ a ∈ A, ((B.filter (G.Adj a)).card : ℝ) ≤ ε * B.card) ∨
+       (∀ a ∈ A, ((B.filter (Gᶜ.Adj a)).card : ℝ) ≤ ε * B.card)) := by
+  induction m generalizing s with
+  | zero =>
+    left
+    refine ⟨⟨Fin.elim0, fun a => a.elim0⟩, fun j => j.elim0, ?_⟩
+    ext a
+    exact a.elim0
+  | succ m ih =>
+    set N : V → Fin m → Finset V := fun v j => (W j.succ).filter
+      (fun w => if H'.Adj 0 j.succ then G.Adj v w else Gᶜ.Adj v w) with hN
+    by_cases hgood : ∃ v ∈ W 0, ∀ j, ε * (W j.succ).card ≤ (N v j).card
+    · obtain ⟨v, hv, hvj⟩ := hgood
+      have hNsub : ∀ j, N v j ⊆ W j.succ := fun j => filter_subset _ _
+      rcases ih (H'.comap (Fin.succEmb m)) (fun j => N v j) (ε * s) (mul_pos hε0 hs)
+        (fun i j hij => (hW _ _ (fun h => hij (Fin.succ_injective _ h))).mono (hNsub i) (hNsub j))
+        (fun j => (hNsub j).trans (hWT _))
+        (fun j => (mul_le_mul_of_nonneg_left (hWs _) hε0.le).trans (hvj j)) with
+        ⟨g', hg'W, hg'⟩ | ⟨A, B, hA, hB, hAB, hAc, hBc, hdeg⟩
+      · left
+        have hvg : v ∉ Set.range g' := by
+          rintro ⟨j, rfl⟩
+          exact disjoint_left.1 (hW 0 j.succ (Fin.succ_ne_zero j).symm) hv (hNsub j (hg'W j))
+        have hpat : ∀ j, (if H'.Adj 0 j.succ then G.Adj v (g' j) else Gᶜ.Adj v (g' j)) :=
+          fun j => (mem_filter.1 (hg'W j)).2
+        refine ⟨⟨Fin.cons v g', Fin.cons_injective_iff.2 ⟨hvg, g'.injective⟩⟩, ?_, ?_⟩
+        · intro j
+          induction j using Fin.cases
+          · simpa using hv
+          · simpa using hNsub _ (hg'W _)
+        · ext a b
+          simp only [comap_adj, Function.Embedding.coeFn_mk]
+          induction a using Fin.cases <;> induction b using Fin.cases
+          · simp
+          · rename_i j
+            have := hpat j
+            simp only [Fin.cons_zero, Fin.cons_succ]
+            split_ifs at this with h
+            · simp [h, this]
+            · simp only [h, false_iff]
+              exact ((compl_adj G _ _).1 this).2
+          · rename_i j
+            have := hpat j
+            simp only [Fin.cons_zero, Fin.cons_succ]
+            split_ifs at this with h
+            · simp [H'.adj_symm h, G.adj_symm this]
+            · rw [H'.adj_comm, G.adj_comm]
+              simp only [h, false_iff]
+              exact ((compl_adj G _ _).1 this).2
+          · rename_i i j
+            simp only [Fin.cons_succ]
+            have := congrArg (fun K : SimpleGraph (Fin m) => K.Adj i j) hg'
+            simpa using this
+      · right
+        refine ⟨A, B, hA, hB, hAB, ?_, ?_, hdeg⟩
+        · rw [pow_succ]; convert hAc using 1; ring
+        · rw [pow_succ]; convert hBc using 1; ring
+    · push_neg at hgood
+      right
+      have hW0 : (W 0).Nonempty := card_pos.1 (by exact_mod_cast hs.trans_le (hWs 0))
+      have hm : 1 ≤ m := by
+        rcases Nat.eq_zero_or_pos m with rfl | h
+        · obtain ⟨v, hv⟩ := hW0
+          obtain ⟨j, -⟩ := hgood v hv
+          exact j.elim0
+        · exact h
+      have hkey := two_mul_pow_mul_le_one hε0.le hε hm
+      have hm0 : (0 : ℝ) < m := by exact_mod_cast hm
+      let f : V → Fin m := fun v => if h : v ∈ W 0 then (hgood v h).choose else ⟨0, hm⟩
+      have hf : ∀ v ∈ W 0, ((N v (f v)).card : ℝ) < ε * (W (f v).succ).card := by
+        intro v hv
+        simp only [f, dif_pos hv]
+        exact (hgood v hv).choose_spec
+      obtain ⟨j, -, hj⟩ := exists_le_card_fiber_of_nsmul_le_card_of_maps_to (s := W 0)
+        (t := univ) (f := f) (b := s / (m : ℝ)) (fun a _ => mem_univ _) ⟨⟨0, hm⟩, mem_univ _⟩
+        (by rw [card_univ, Fintype.card_fin, nsmul_eq_mul, mul_div_cancel₀ _ hm0.ne']
+            exact hWs 0)
+      have hpow : 0 ≤ ε ^ m := pow_nonneg hε0.le _
+      have hsA : 2 * ε ^ m * s ≤ s / m := by
+        rw [le_div_iff₀ hm0]
+        nlinarith [mul_le_mul_of_nonneg_right hkey hs.le]
+      have hsB : 2 * ε ^ m * s ≤ s := by
+        have : (1 : ℝ) ≤ m := by exact_mod_cast hm
+        nlinarith [mul_le_mul_of_nonneg_left this (by positivity : 0 ≤ 2 * ε ^ m)]
+      refine ⟨(W 0).filter (fun x => f x = j), W j.succ, (filter_subset _ _).trans (hWT 0),
+        hWT _, (hW 0 j.succ (Fin.succ_ne_zero j).symm).mono_left (filter_subset _ _), ?_, ?_, ?_⟩
+      · rw [pow_succ]
+        nlinarith [mul_le_mul_of_nonneg_left (hsA.trans hj) hε0.le]
+      · rw [pow_succ]
+        nlinarith [mul_le_mul_of_nonneg_left (hsB.trans (hWs j.succ)) hε0.le]
+      · by_cases hadj : H'.Adj 0 j.succ
+        · left
+          intro a ha
+          obtain ⟨ha0, rfl⟩ := mem_filter.1 ha
+          refine le_of_lt (lt_of_eq_of_lt ?_ (hf a ha0))
+          congr 2
+          ext w
+          simp [hN, hadj]
+        · right
+          intro a ha
+          obtain ⟨ha0, rfl⟩ := mem_filter.1 ha
+          refine le_of_lt (lt_of_eq_of_lt ?_ (hf a ha0))
+          congr 2
+          ext w
+          simp [hN, hadj]
+
 theorem bipartite_lemma (hk : 2 ≤ Fintype.card α) {ε : ℝ} (hε0 : 0 < ε) (hε : ε ≤ 1 / 2)
     (H : SimpleGraph α) (G : SimpleGraph V) (S : Finset V) (hS : 2 ≤ S.card)
     (hfree : FreeOn H G S) :
@@ -195,7 +351,77 @@ theorem bipartite_lemma (hk : 2 ≤ Fintype.card α) {ε : ℝ} (hε0 : 0 < ε) 
       ε ^ (Fintype.card α - 1) * S.card / Fintype.card α ≤ B.card ∧
       ((∀ a ∈ A, ((B.filter (G.Adj a)).card : ℝ) ≤ ε * B.card) ∨
        (∀ a ∈ A, ((B.filter (Gᶜ.Adj a)).card : ℝ) ≤ ε * B.card)) := by
-  sorry
+  set k := Fintype.card α with hkdef
+  have hk0 : (0 : ℝ) < k := by exact_mod_cast (by omega : 0 < k)
+  have hp0 : 0 < ε ^ (k - 1) := pow_pos hε0 _
+  have hp1 : ε ^ (k - 1) ≤ 1 := pow_le_one₀ hε0.le (by linarith)
+  rcases lt_or_ge S.card k with hSk | hSk
+  · obtain ⟨a, ha, b, hb, hab⟩ := one_lt_card.1 (by omega : 1 < S.card)
+    have hbound : ε ^ (k - 1) * S.card / k ≤ 1 := by
+      rw [div_le_one hk0]
+      have : (S.card : ℝ) ≤ k := by exact_mod_cast hSk.le
+      nlinarith
+    refine ⟨{a}, {b}, by simpa using ha, by simpa using hb, disjoint_singleton.2 hab,
+      by simpa using hbound, by simpa using hbound, ?_⟩
+    by_cases h : G.Adj a b
+    · right
+      intro x hx
+      rw [mem_singleton] at hx
+      subst hx
+      have : ({b} : Finset V).filter (Gᶜ.Adj x) = ∅ := by
+        rw [filter_eq_empty_iff]
+        intro y hy
+        rw [mem_singleton] at hy
+        subst hy
+        simp [h]
+      rw [this]
+      simp
+      linarith
+    · left
+      intro x hx
+      rw [mem_singleton] at hx
+      subst hx
+      have : ({b} : Finset V).filter (G.Adj x) = ∅ := by
+        rw [filter_eq_empty_iff]
+        intro y hy
+        rw [mem_singleton] at hy
+        subst hy
+        exact h
+      rw [this]
+      simp
+      linarith
+  · set t := S.card / k with htdef
+    have ht1 : 1 ≤ t := Nat.div_pos hSk (by omega)
+    obtain ⟨W, hWd, hWS, hWc⟩ := exists_disjoint_parts S t k (Nat.mul_div_le S.card k)
+    let e := Fintype.equivFin α
+    rcases greedy_embed_or_pair G hε0 hε S k (H.comap e.symm) W t
+        (by exact_mod_cast ht1) hWd hWS (fun j => by rw [hWc]) with
+      ⟨g, hgW, hg⟩ | ⟨A, B, hA, hB, hAB, hAc, hBc, hdeg⟩
+    · exfalso
+      apply hfree
+      refine ⟨e.toEmbedding.trans g, fun a => hWS _ (hgW _), ?_⟩
+      ext a b
+      have := congrArg (fun K : SimpleGraph (Fin k) => K.Adj (e a) (e b)) hg
+      simpa using this
+    · have hS2 : (S.card : ℝ) ≤ 2 * (k * t) := by
+        have h1 := Nat.div_add_mod S.card k
+        have h2 := Nat.mod_lt S.card (by omega : 0 < k)
+        have h3 : k ≤ k * t := Nat.le_mul_of_pos_right k ht1
+        have : S.card ≤ 2 * (k * t) := by rw [← htdef] at h1; omega
+        exact_mod_cast this
+      have key : ∀ X : Finset V, 2 * ε ^ k * t ≤ ε * X.card →
+          ε ^ (k - 1) * S.card / k ≤ X.card := by
+        intro X hX
+        have hk1 : ε ^ k = ε * ε ^ (k - 1) := by
+          rw [← pow_succ']
+          congr 1
+          omega
+        rw [hk1] at hX
+        have h2 : 2 * ε ^ (k - 1) * t ≤ X.card :=
+          le_of_mul_le_mul_left (by linarith) hε0
+        rw [div_le_iff₀ hk0]
+        nlinarith [mul_le_mul_of_nonneg_left hS2 hp0.le, mul_le_mul_of_nonneg_left h2 hk0.le]
+      exact ⟨A, B, hA, hB, hAB, key A hAc, key B hBc, hdeg⟩
 
 /-! ### Section 3: (C), (D) the density theorem -/
 
@@ -207,7 +433,7 @@ theorem densityProp_one {ε₁ ε₂ : ℝ} (h : 1 ≤ ε₁ + ε₂) : DensityP
   sorry
 
 theorem densityProp_step (hk : 2 ≤ Fintype.card α) {ε₁ ε₂ δ₁ δ₂ : ℝ} (h1 : 0 < ε₁)
-    (h2 : 0 < ε₂) (h1' : ε₁ ≤ 1 / 2) (h2' : ε₂ ≤ 1 / 2) (hδ₁ : 0 ≤ δ₁) (hδ₂ : 0 ≤ δ₂)
+    (h2 : 0 < ε₂) (h1' : ε₁ ≤ 1) (h2' : ε₂ ≤ 1) (hδ₁ : 0 ≤ δ₁) (hδ₂ : 0 ≤ δ₂)
     (hP1 : DensityProp V α (3 / 2 * ε₁) ε₂ δ₁) (hP2 : DensityProp V α ε₁ (3 / 2 * ε₂) δ₂) :
     DensityProp V α ε₁ ε₂
       ((min ε₁ ε₂ / 4) ^ Fintype.card α / Fintype.card α * min δ₁ δ₂) := by
