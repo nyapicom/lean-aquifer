@@ -27,7 +27,11 @@ DOCS = [
 
 class NLTests(unittest.IsolatedAsyncioTestCase):
     def test_words(self):
-        self.assertEqual(name_words("Imo2017P6.HForm.eval_mul"), "imo 2017 p 6 h form eval mul")
+        self.assertEqual(name_words("Imo2017P6.HForm.eval_mul"), "imo 2017 p 6 h form hform eval mul")
+        # a one-letter prefix is kept joined, and Greek letters are spelled out on both sides
+        # (dogfood/log/2026-12-03-erdos50-singular.md friction 6)
+        self.assertIn("lintegral", name_words("exists_pos_setLIntegral_lt_of_measure_lt").split())
+        self.assertEqual(fts_query("epsilon-δ"), '"epsilon" OR "delta"')
         self.assertEqual(fts_query("The product of the polynomials"), '"product" OR "polynomials"')
         self.assertEqual(fts_query("the a of"), "")
         # Mathlib's abbreviations in names have English words; an en dash joins a phrase

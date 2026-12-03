@@ -62,7 +62,12 @@ def name_words(name: str) -> str:
     words = []
     for p in parts:
         # camelCase / PascalCase / digits
-        words += re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+", p)
+        ws = re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+", p)
+        words += ws
+        # a one-letter prefix is also kept joined to its word (`setLIntegral` -> "l integral" and
+        # "lintegral"; the one-letter word is dropped from queries, dogfood/log/
+        # 2026-12-03-erdos50-singular.md friction 6)
+        words += [a + b for a, b in zip(ws, ws[1:]) if len(a) == 1 and a.isupper() and b[:1].isupper()]
     return " ".join(w.lower() for w in words)
 
 
@@ -75,7 +80,7 @@ NAME_GLOSS = {
     "gt": "greater than larger", "sq": "square", "sqrt": "square root", "pow": "power",
     "zpow": "integer power", "mul": "product times multiplication", "add": "sum plus addition",
     "sub": "difference minus subtraction", "div": "quotient division", "neg": "negation minus",
-    "inv": "inverse reciprocal", "card": "cardinality number of elements size count",
+    "inv": "inverse reciprocal", "lintegral": "lebesgue integral", "card": "cardinality number of elements size count",
     "ncard": "cardinality number of elements size count", "dvd": "divides divisor divisibility",
     "abs": "absolute value", "nonneg": "nonnegative", "pos": "positive", "ne": "not equal distinct",
     "eq": "equal", "iff": "if and only if equivalent", "mem": "membership element belongs",
@@ -92,6 +97,19 @@ def name_gloss(words: str) -> str:
     return " ".join(dict.fromkeys(NAME_GLOSS[w] for w in words.split() if w in NAME_GLOSS))
 
 
+# Docstrings write `ε`, `δ`, `μ`; queries say "epsilon", "delta" (dogfood/log/
+# 2026-12-03-erdos50-singular.md friction 6: "… (epsilon delta)" missed a docstring "in terms
+# of `ε` and `δ`"). Both sides spell the letters out.
+GREEK = dict(zip("αβγδεζηθικλμνξπρστυφχψωΓΔΘΛΞΠΣΦΨΩϵϕ", (
+    "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi pi rho sigma tau "
+    "upsilon phi chi psi omega gamma delta theta lambda xi pi sigma phi psi omega epsilon phi").split()))
+GREEK_RE = re.compile("[" + "".join(GREEK) + "]")
+
+
+def spell_greek(text: str) -> str:
+    return GREEK_RE.sub(lambda m: f" {GREEK[m.group()]} ", text)
+
+
 def fold(text: str) -> str:
     """Lower case without diacritics, as the index tokenizer (`remove_diacritics 2`) stores words:
     "Füredi", "Erdős", "Lindström" are matched as "furedi", "erdos", "lindstrom" (dogfooding
@@ -100,7 +118,7 @@ def fold(text: str) -> str:
 
 
 def fts_query(text: str) -> str:
-    words = [w for w in re.findall(r"[A-Za-z]+|\d+", fold(text)) if w not in STOP and len(w) > 1]
+    words = [w for w in re.findall(r"[A-Za-z]+|\d+", fold(spell_greek(text))) if w not in STOP and len(w) > 1]
     return " OR ".join(f'"{w}"' for w in dict.fromkeys(words))
 
 
@@ -108,7 +126,7 @@ def phrase_query(text: str) -> str:
     """FTS5 phrases of the adjacent content words of the query (separated by spaces or hyphens
     or dashes only, so that a pair does not cross a comma or a stop word; "Cauchy–Schwarz" with
     an en dash is the pair "cauchy schwarz" like "Cauchy-Schwarz")."""
-    text = fold(text)
+    text = fold(spell_greek(text))
     toks = list(re.finditer(r"[A-Za-z]+|\d+", text))
     pairs = []
     for a, b in zip(toks, toks[1:]):
@@ -256,8 +274,8 @@ class NLIndex:
                        (d["name"], json.dumps({k: d.get(k) for k in (
                            "name", "id", "corpus", "module", "role", "status", "trust", "axioms",
                            "sources", "type", "doc", "module_doc")} | {"summary": summary}),
-                        words, summary, uses, d.get("doc") or "",
-                        "\n".join(d.get("dep_docs") or []), d.get("module_doc") or "",
+                        words, summary, uses, spell_greek(d.get("doc") or ""),
+                        spell_greek("\n".join(d.get("dep_docs") or [])), spell_greek(d.get("module_doc") or ""),
                         d.get("type") or d.get("type_words") or ""))
             db.execute("INSERT INTO sym VALUES (?,?)", (d["name"], sym_terms(
                 d.get("sym_name", d["name"]) + " " + (d.get("type") or d.get("sym_type") or ""))))

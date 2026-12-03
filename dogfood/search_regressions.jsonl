@@ -16,3 +16,5 @@
 {"query": "f (i + 1) - f i", "expect": ["Finset.sum_range_sub", "Finset.eq_sum_range_sub", "Finset.sum_range_tsub"], "within": 5, "origin": "Q-NL-1 #2 as a formula (ADR 0023: Mathlib types as tokens in reading order with adjacent pairs)"}
 {"query": "(∑ i ∈ s, f i) ^ 2 ≤ #s * ∑ i ∈ s, f i ^ 2", "expect": ["sq_sum_le_card_mul_sum_sq"], "within": 5, "origin": "dogfood/log/2026-12-02-erdos30-erdos-turan.md, Cauchy–Schwarz as a formula (ADR 0023)"}
 {"query": "n.totient * ∏ p ∈ n.primeFactors, p = n * ∏ p ∈ n.primeFactors, (p - 1)", "expect": ["Nat.totient_mul_prod_primeFactors"], "within": 5, "origin": "dogfood/log/2026-12-02-erdos50-schoenberg.md friction 4 as a formula (ADR 0023)"}
+{"query": "absolutely continuous finite measure: measure of a set is small when its Lebesgue measure is small (epsilon delta)", "expect": ["MeasureTheory.exists_pos_setLIntegral_lt_of_measure_lt"], "within": 5, "origin": "dogfood/log/2026-12-03-erdos50-singular.md"}
+{"query": "totient of n divided by n equals product over prime factors of (1 - 1/p)", "expect": ["Nat.totient_mul_prod_primeFactors"], "within": 10, "origin": "dogfood/log/2026-12-02-erdos50-schoenberg.md"}
