@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-03（Claude。Erdős 53 `variants.upper` を Palomar に申請、Erdős 30 を再申請）
+最終更新: 2026-12-03（Claude。改修候補 2・3・5 を直した）
 
 ## 目標と今の進め方
 
@@ -26,17 +26,14 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [5 回目](retro/2026-12-03.md)）。
 
-1. 次: 下の候補のうち 30 分で直せるもの（2・3・5）をその場で直し、次の問題（番号順で 53 の次）
+1. 次: 次の問題（番号順で 53 の次。Plan から）
 
 ## 改修の候補
 
 `[回数|費用]`（費用は余分に使った道具の呼び出しの数の合計、— は記録にない）。費用の順。回数 2 以上か費用 10 以上は次の問題の前に直す（dogfood/README.md ルール 4）。
 
 1. `[1|4]` `search(source="erdos:N")` に主張ごとの category（research open/solved）・`formal_proof` の有無・本体が `sorry` かが出ず、題材の選び方（ルール 2）に served のソースを shell で読んだ（Erdős 53 friction 1）
-2. `[1|3]` `get(Erdos53.sumsAndProducts)`（formal-conjectures の定義）が not found。`search(name=)` は型だけで定義の本体を返さない（同 4。`get` は中核の外だが、served の定義が引けないのは壊れている）
-3. `[1|1]` `check` の style warning の中身（使わない simp の引数、非推奨の名前）は `details=true` でしか出ない（同 2）
-4. `[1|0]` 失敗した `check` の `related_by_meaning` が作業中でない `sorry` の分も並べて長い（同 3）
-5. `[1|0]` 構文の誤りがあっても `check` が `ok: true` で、`decl_counts` に読まれなかった宣言が出ない（同 8）
+2. `[1|0]` 失敗した `check` の `related_by_meaning` が作業中でない `sorry` の分も並べて長い（同 3）
 
 ## 投稿（非同期）
 

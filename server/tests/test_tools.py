@@ -62,6 +62,46 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(full["messages"], msgs)
             self.assertNotIn("style_warnings", full)
 
+    async def test_check_lists_style_warnings_one_line_each(self):
+        msgs = [{"severity": "warning", "line": 8, "text": "This simp argument is unused:\n  Nat.add_comm\n\nHint: Omit it\n\nNote: This linter can be disabled with …"},
+                {"severity": "warning", "line": 9, "text": "`A.b` has been deprecated: Use `A.c` instead"}]
+        r = {"messages": [dict(m) for m in msgs]}
+        main.compact_messages(r)
+        self.assertEqual(r["style"], ["line 8: This simp argument is unused: Nat.add_comm",
+                                      "line 9: `A.b` has been deprecated: Use `A.c` instead"])
+
+    def test_check_names_declarations_dropped_by_a_syntax_error(self):
+        source = "namespace Foo\ndef good := 1\ntheorem broken : True := by\n  exact (trivial\n" \
+                 "private lemma after : True := trivial\nend Foo\n"
+        r = {"passed": False, "decls": [{"name": "Foo.good"}, {"name": "Foo.broken"}]}
+        main.not_elaborated(r, source)
+        self.assertEqual(r["not_elaborated"], [{"name": "after", "line": 5}])
+        r = {"passed": False, "decls": [{"name": "Foo.good"}, {"name": "Foo.broken"}, {"name": "Foo.after"}]}
+        main.not_elaborated(r, source)
+        self.assertNotIn("not_elaborated", r)
+
+    async def test_get_falls_back_to_a_constant_of_the_environment(self):
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root)
+        os.makedirs(os.path.join(root, "FC", "ErdosProblems"))
+        with open(os.path.join(root, "FC", "ErdosProblems", "53.lean"), "w") as f:
+            f.write("namespace Erdos53\n\ndef sumsAndProducts (A : Finset ℤ) : Finset ℤ :=\n  A\n\n"
+                    "set_option x false in\ntheorem t : True := trivial\n")
+
+        async def request(req):
+            if req["op"] == "get":
+                return {"ok": False, "error": "not found"}
+            return {"ok": True, "results": [{"query": req["queries"][0], "candidates": [
+                {"name": "Erdos53.sumsAndProducts", "type": "Finset ℤ → Finset ℤ", "module": "FC.ErdosProblems.«53»"}]}]}
+        server = SimpleNamespace(request=AsyncMock(side_effect=request), project=root)
+        with patch.object(main, "lean", server, create=True), \
+                patch.dict(main.source_roots, {"fc": root}, clear=True):
+            r = await main.get("Erdos53.sumsAndProducts")
+            missing = await main.get("Erdos53.other")
+        self.assertEqual(r["source"], "def sumsAndProducts (A : Finset ℤ) : Finset ℤ :=\n  A")
+        self.assertFalse(r["stored"])
+        self.assertEqual(missing["error"], "not found")
+
     async def test_check_suggests_names_for_unknown_identifiers(self):
         async def request(req):
             if req["op"] == "check":

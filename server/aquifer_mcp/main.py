@@ -66,20 +66,32 @@ attempts: Attempts
 source_roots: dict[str, str] = {}  # corpus -> directory of its Lean sources
 
 DECL_START = re.compile(r"^(?:@\[|/--|private |protected |noncomputable |theorem |lemma |problem |def |abbrev |"
-                        r"instance |structure |inductive |class |namespace |end |section |open |variable )")
+                        r"instance |structure |inductive |class |namespace |end |section |open |variable |set_option |attribute |#)")
 
 
-def proof_body(corpus: str, module: str, name: str) -> str | None:
-    """The source text of a declaration (from its keyword to the next top-level declaration)."""
-    root = source_roots.get(corpus)
-    if not root:
-        return None
-    path = os.path.join(root, *module.split(".")) + ".lean"
-    if not os.path.exists(path):
+def module_path(root: str, module: str) -> str:
+    # `FormalConjectures.ErdosProblems.«53»` is the file `FormalConjectures/ErdosProblems/53.lean`
+    return os.path.join(root, *[c.strip("«»") for c in module.split(".")]) + ".lean"
+
+
+DECL_KEYWORDS = "theorem|lemma|problem|def|abbrev|structure|inductive|class|instance"
+
+
+def proof_body(corpus: str | None, module: str, name: str) -> str | None:
+    """The source text of a declaration (from its keyword to the next top-level declaration).
+    Without a known corpus root, the served project's packages are looked in (Mathlib, ...)."""
+    roots = [source_roots[corpus]] if corpus in source_roots else list(source_roots.values())
+    if lean_project := getattr(globals().get("lean"), "project", None):
+        pkgs = os.path.join(lean_project, ".lake", "packages")
+        if os.path.isdir(pkgs):
+            roots += [os.path.join(pkgs, d) for d in sorted(os.listdir(pkgs))]
+    path = next((p for p in (module_path(r, module) for r in roots) if os.path.exists(p)), None)
+    if path is None:
         return None
     lines = open(path, encoding="utf-8").read().split("\n")
     last = name.split(".")[-1]
-    pat = re.compile(rf"^(?:@\[[^\]]*\]\s*)?(?:private |protected )?(?:theorem|lemma|problem)\s+{re.escape(last)}(?![\w'])")
+    pat = re.compile(rf"^(?:@\[[^\]]*\]\s*)?(?:noncomputable )?(?:private |protected )?(?:noncomputable )?"
+                     rf"(?:{DECL_KEYWORDS})\s+(?:[\w.]*\.)?{re.escape(last)}(?![\w'])")
     for i, line in enumerate(lines):
         if pat.match(line):
             j = i + 1
@@ -273,6 +285,23 @@ async def get(id_or_name: str, fields: list[str] | None = None) -> dict:
     r = await lean.request({"op": "get", **ref(id_or_name)})
     if r.get("ok") and fields and "proof_body" in fields:
         r["proof_body"] = proof_body(r["corpus"], r["module"], r["name"])
+    if r.get("error") == "not found" and not id_or_name.startswith("v0:stmt:"):
+        # Not a stored statement, but a constant of the environment (a definition of a served
+        # corpus, a Mathlib lemma): its type, module and source text. The definition of
+        # `Erdos53.sumsAndProducts` was read with grep (dogfood/log/2026-12-03-erdos53-upper.md friction 4).
+        found = await lean.request({"op": "names", "queries": [id_or_name], "limit": 20})
+        exact = [c for res in found.get("results", []) for c in res.get("candidates", [])
+                 if c.get("name") == id_or_name]
+        if exact:
+            c = exact[0]
+            r = {"ok": True, "name": c["name"], "type": c.get("type"), "module": c.get("module"),
+                 "stored": False, "note": "a constant of the environment, not a stored statement"}
+            body = proof_body(None, c["module"], c["name"]) if c.get("module") else None
+            # a definition's body is what is asked for; a long proof only with `fields`
+            if body and (len(body) <= 2000 or (fields and "proof_body" in fields)):
+                r["source"] = body
+            elif body:
+                r["source_chars"] = len(body)
     return finish(r)
 
 
@@ -547,6 +576,27 @@ def compact_decls(r: dict) -> None:
     r["decl_counts"] = counts
 
 
+SOURCE_DECL = re.compile(r"^(?:@\[[^\]]*\]\s*)?(?:(?:private|protected|noncomputable|nonrec)\s+)*"
+                         r"(?:theorem|lemma|def|abbrev|structure|inductive|class)\s+([^\s:({\[]+)", re.M)
+
+
+def not_elaborated(r: dict, source: str) -> None:
+    """Declarations written in the file that are missing from `decls`: a syntax error drops the
+    declaration it is in, and the counts looked the same as before the lemma was added
+    (dogfood/log/2026-12-03-erdos53-upper.md friction 8)."""
+    decls = r.get("decls")
+    if r.get("passed") or not isinstance(decls, list):
+        return
+    have = [d.get("name", "") for d in decls]
+    missing = []
+    for m in SOURCE_DECL.finditer(source):
+        name = m.group(1)
+        if not any(h == name or h.endswith("." + name) or h.endswith("." + name.split(".")[-1]) for h in have):
+            missing.append({"name": name, "line": source.count("\n", 0, m.start()) + 1})
+    if missing:
+        r["not_elaborated"] = missing
+
+
 def redeclares_served(r: dict) -> bool:
     """Three or more errors redeclare constants of modules outside the file's imports: the file is
     a served module itself. One clash is an unlucky name, reported with `outside_imports`."""
@@ -580,6 +630,19 @@ def compact_messages(r: dict) -> None:
     if len(keep) < len(msgs):
         r["messages"] = keep
         r["style_warnings"] = len(msgs) - len(keep)
+        # one line each, so that an unused simp argument or a deprecated name can be fixed
+        # without a second check with `details=True` (dogfood/log/2026-12-03-erdos53-upper.md friction 2)
+        style, seen = [], set()
+        for m in msgs:
+            if m in keep:
+                continue
+            # the first paragraph: "This simp argument is unused:" names the argument on its next line
+            first = " ".join(m.get("text", "").strip().split("\n\n")[0].split())
+            if first in seen:
+                continue
+            seen.add(first)
+            style.append(f"line {m.get('line')}: {first[:140]}")
+        r["style"] = style[:8] + ([f"... {len(style) - 8} more (details=True)"] if len(style) > 8 else [])
     # a skeleton of 13 `sorry` lemmas listed them twice, by name (`sorry_decls`) and as 13
     # identical warnings (dogfood/log/2026-12-02-erdos50-schoenberg.md friction 3): keep the lines
     sorry = [m for m in r["messages"] if m.get("severity") == "warning"
@@ -599,7 +662,9 @@ async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
     computation has not been authenticated, "rejected": other axioms). Declarations using `sorry`
     are listed by name in `sorry_decls` (their "declaration uses `sorry`" warnings by line in
     `sorry_lines`), those that only use such a declaration in `sorry_dependents`; L1 declarations are only counted in `decl_counts`, and style warnings (linters, deprecated
-    names) in `style_warnings`; set `details=True` to list them all.
+    names) in `style_warnings` (their first lines in `style`); set `details=True` to list them all.
+    Declarations written in the file but missing from the result (dropped by a syntax error) are
+    listed in `not_elaborated`.
     An error about an unknown identifier carries `did_you_mean`: existing constants with close
     names and their types; an error applying a constant carries its variants (`c₀`, `c'`) there, and an error on the
     line of a deprecated name carries the deprecation (it names the replacement) in `deprecated`. A name clash or ambiguity with a constant of a module your file does
@@ -634,6 +699,8 @@ async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
         if not details:
             compact_messages(r)
         return finish(r)
+    if isinstance(r, dict):
+        not_elaborated(r, file)
     if isinstance(r, dict) and not details:
         compact_decls(r)
         compact_messages(r)
