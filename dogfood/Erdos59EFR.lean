@@ -4,9 +4,8 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/59.lean, Apac
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos59-efr.md).
 
-次: (A4) と (A) を subagent で（(A1)(A2)(A3)(C)(D)(E)(F) は済み）。
-(A4) `exists_embedding_of_uniform`（s で帰納。最後の類で A3、残りは A2 で縮めて帰納法の仮定）と (A)
-→ (B)（`szemeredi_regularity`・`regularityReduced_edges_card_aux`）→ (G)。
+次: (G) `real_bound` を subagent で（(A)(C)(D)(E)(F) は済み）。その後 (B) `exists_blowup_approx`
+（`szemeredi_regularity`・`regularityReduced_edges_card_aux`。親が補題に分けてから）。
 -/
 import FormalConjectures.ErdosProblems.«59»
 
@@ -178,14 +177,124 @@ lemma exists_common_nbhd {α : Type*} [DecidableEq α] (G : SimpleGraph α) [Dec
     ∃ T ⊆ X, #T = k ∧ ∀ j, (d - δ) ^ k * #(V j) ≤ #{y ∈ V j | ∀ x ∈ T, G.Adj x y} :=
   exists_common_nbhd_aux G V X k hδ hδd hβ hu hX k le_rfl
 
+/-- (A4') Located form of the key lemma, stated for all `d > 0` so that it can be proved by
+induction on the number `s` of classes. -/
+lemma exists_embedding_of_uniform_aux (t s : ℕ) : ∀ d : ℝ, 0 < d →
+    ∃ δ > (0 : ℝ), ∃ N₀ : ℕ, ∀ {α : Type} [Fintype α] [DecidableEq α] (G : SimpleGraph α)
+      [DecidableRel G.Adj] (V : Fin s → Finset α), (∀ i, N₀ ≤ #(V i)) →
+      (∀ i j, i ≠ j → G.IsUniform δ (V i) (V j) ∧ d ≤ G.edgeDensity (V i) (V j)) →
+      ∃ f : Fin s × Fin t → α, Function.Injective f ∧ (∀ p, f p ∈ V p.1) ∧
+        ∀ p q, p.1 ≠ q.1 → G.Adj (f p) (f q) := by
+  induction s with
+  | zero =>
+    intro d hd
+    refine ⟨1, one_pos, 0, fun G _ V _ _ => ⟨fun p => p.1.elim0, fun p => p.1.elim0,
+      fun p => p.1.elim0, fun p => p.1.elim0⟩⟩
+  | succ s ih =>
+    intro d hd
+    set e : ℝ := min d 1 / 2 with he
+    have he0 : 0 < e := by positivity
+    have he1 : e ≤ 1 / 2 := by have := min_le_right d 1; rw [he]; linarith
+    have hed : 2 * e ≤ d := by have := min_le_left d 1; rw [he]; linarith
+    obtain ⟨δ', hδ', N', hN'⟩ := ih e he0
+    set β : ℝ := e ^ t with hβ
+    have hβ0 : 0 < β := by positivity
+    have hβ1 : β ≤ 1 := pow_le_one₀ he0.le (by linarith)
+    set δ : ℝ := min (min e (β / 2 * δ')) (min β (1 / (2 * (s + 1)))) with hδ
+    have hδ0 : 0 < δ := by positivity
+    have hδe : δ ≤ e := (min_le_left _ _).trans (min_le_left _ _)
+    have hδβ' : δ ≤ β / 2 * δ' := (min_le_left _ _).trans (min_le_right _ _)
+    have hδβ : δ ≤ β := (min_le_right _ _).trans (min_le_left _ _)
+    have hδs : δ ≤ 1 / (2 * (s + 1)) := (min_le_right _ _).trans (min_le_right _ _)
+    have hde : e ≤ d - δ := by linarith
+    refine ⟨δ, hδ0, max (2 * t + 1) ⌈N' / β⌉₊, ?_⟩
+    intro α _ _ G _ V hV hu
+    have hsδ : (s : ℝ) * δ ≤ 1 / 2 := by
+      calc (s : ℝ) * δ ≤ (s : ℝ) * (1 / (2 * (s + 1))) := by gcongr
+        _ ≤ 1 / 2 := by
+          rw [mul_one_div, div_le_iff₀ (by positivity)]; linarith
+    have hXc : (2 * t + 1 : ℝ) ≤ #(V (Fin.last s)) := by
+      exact_mod_cast (le_max_left _ _).trans (hV (Fin.last s))
+    have hX : (s : ℝ) * δ * #(V (Fin.last s)) + t < #(V (Fin.last s)) := by
+      have := mul_le_mul_of_nonneg_right hsδ (Nat.cast_nonneg (α := ℝ) #(V (Fin.last s)))
+      linarith
+    have hδdt : δ ≤ (d - δ) ^ t := hδβ.trans (pow_le_pow_left₀ he0.le hde t)
+    obtain ⟨T, hTX, hTc, hW⟩ := exists_common_nbhd G (fun j : Fin s => V j.castSucc)
+      (V (Fin.last s)) t hδ0 (by linarith) hδdt
+      (fun j => hu _ _ (Fin.castSucc_lt_last j).ne') hX
+    set W : Fin s → Finset α := fun j => {y ∈ V j.castSucc | ∀ x ∈ T, G.Adj x y} with hWdef
+    have hWβ : ∀ j, β * #(V j.castSucc) ≤ #(W j) := fun j => by
+      convert (mul_le_mul_of_nonneg_right (pow_le_pow_left₀ he0.le hde t) (Nat.cast_nonneg _)).trans
+        (hW j) using 3
+      rw [hWdef]; dsimp only; congr
+    have hWN : ∀ j, N' ≤ #(W j) := by
+      intro j
+      have h1 : (N' : ℝ) ≤ β * ⌈N' / β⌉₊ := by
+        rw [← div_le_iff₀' hβ0]; exact Nat.le_ceil _
+      have h2 : (⌈N' / β⌉₊ : ℝ) ≤ #(V j.castSucc) := by
+        exact_mod_cast (le_max_right _ _).trans (hV j.castSucc)
+      have : (N' : ℝ) ≤ #(W j) :=
+        h1.trans ((mul_le_mul_of_nonneg_left h2 hβ0.le).trans (hWβ j))
+      exact_mod_cast this
+    have hWu : ∀ i j, i ≠ j → G.IsUniform δ' (W i) (W j) ∧ e ≤ G.edgeDensity (W i) (W j) := by
+      intro i j hij
+      have hij' : i.castSucc ≠ j.castSucc := Fin.castSucc_injective _ |>.ne hij
+      have h := isUniform_subset G hδ0 hδβ hβ1 (hu _ _ hij').1 (hu _ _ hij').2
+        (filter_subset _ _) (filter_subset _ _) (hWβ i) (hWβ j)
+      refine ⟨h.1.mono ?_, by linarith [h.2]⟩
+      rw [div_le_iff₀ hβ0]; linarith
+    obtain ⟨f', hinj', hmem', hadj'⟩ := hN' G W hWN hWu
+    set g : Fin t → α := fun b => ((Finset.equivFinOfCardEq hTc).symm b : α) with hg
+    have hgT : ∀ b, g b ∈ T := fun b => ((Finset.equivFinOfCardEq hTc).symm b).2
+    have hginj : Function.Injective g :=
+      Subtype.val_injective.comp (Finset.equivFinOfCardEq hTc).symm.injective
+    set F : Fin (s + 1) × Fin t → α :=
+      fun p => Fin.lastCases (motive := fun _ => Fin t → α) g (fun i b => f' (i, b)) p.1 p.2
+      with hF
+    have hFadj : ∀ p q, p.1 ≠ q.1 → G.Adj (F p) (F q) := by
+      rintro ⟨i, b⟩ ⟨j, c⟩ hij
+      induction i using Fin.lastCases with
+      | last =>
+        induction j using Fin.lastCases with
+        | last => exact absurd rfl hij
+        | cast j =>
+          simp only [hF, Fin.lastCases_last, Fin.lastCases_castSucc]
+          exact (mem_filter.1 (hmem' (j, c))).2 _ (hgT b)
+      | cast i =>
+        induction j using Fin.lastCases with
+        | last =>
+          simp only [hF, Fin.lastCases_last, Fin.lastCases_castSucc]
+          exact ((mem_filter.1 (hmem' (i, b))).2 _ (hgT c)).symm
+        | cast j =>
+          simp only [hF, Fin.lastCases_castSucc]
+          exact hadj' (i, b) (j, c) fun h => hij (congrArg Fin.castSucc h)
+    refine ⟨F, ?_, ?_, hFadj⟩
+    · rintro ⟨i, b⟩ ⟨j, c⟩ hEq
+      by_cases hij : i = j
+      · subst hij
+        induction i using Fin.lastCases with
+        | last =>
+          simp only [hF, Fin.lastCases_last] at hEq
+          rw [hginj hEq]
+        | cast i =>
+          simp only [hF, Fin.lastCases_castSucc] at hEq
+          have := hinj' hEq
+          simp only [Prod.mk.injEq] at this
+          rw [this.2]
+      · exact absurd hEq (G.ne_of_adj (hFadj (i, b) (j, c) hij))
+    · rintro ⟨i, b⟩
+      induction i using Fin.lastCases with
+      | last => simpa [hF] using hTX (hgT b)
+      | cast i => simpa [hF] using (filter_subset _ _ : W i ⊆ _) (hmem' (i, b))
+
 /-- (A4) Located form of the key lemma: the `i`-th class of the copy of `K_s(t)` lies in `V i`. -/
 lemma exists_embedding_of_uniform (s t : ℕ) {d : ℝ} (hd : 0 < d) :
     ∃ δ > (0 : ℝ), ∃ N₀ : ℕ, ∀ {α : Type} [Fintype α] [DecidableEq α] (G : SimpleGraph α)
       [DecidableRel G.Adj] (V : Fin s → Finset α), (∀ i, N₀ ≤ #(V i)) →
       (∀ i j, i ≠ j → G.IsUniform δ (V i) (V j) ∧ d ≤ G.edgeDensity (V i) (V j)) →
       ∃ f : Fin s × Fin t → α, Function.Injective f ∧ (∀ p, f p ∈ V p.1) ∧
-        ∀ p q, p.1 ≠ q.1 → G.Adj (f p) (f q) := by
-  sorry
+        ∀ p q, p.1 ≠ q.1 → G.Adj (f p) (f q) :=
+  exists_embedding_of_uniform_aux t s d hd
 
 /-- (A) Key lemma (Komlós–Simonovits form): for every `s`, `t` and density `d > 0` there are
 `δ > 0` and `N₀` such that any `s` sets of size at least `N₀`, pairwise `δ`-uniform with density
@@ -195,7 +304,10 @@ lemma exists_completeEquipartite_of_uniform (s t : ℕ) {d : ℝ} (hd : 0 < d) :
       [DecidableRel G.Adj] (V : Fin s → Finset α), (∀ i, N₀ ≤ #(V i)) →
       (∀ i j, i ≠ j → G.IsUniform δ (V i) (V j) ∧ d ≤ G.edgeDensity (V i) (V j)) →
       completeEquipartiteGraph s t ⊑ G := by
-  sorry
+  obtain ⟨δ, hδ, N₀, h⟩ := exists_embedding_of_uniform s t hd
+  refine ⟨δ, hδ, N₀, fun G _ V hV hu => ?_⟩
+  obtain ⟨f, hinj, -, hadj⟩ := h G V hV hu
+  exact ⟨⟨⟨f, fun {p q} hpq => hadj p q (completeEquipartiteGraph_adj.1 hpq)⟩, hinj⟩⟩
 
 /-! ### (B), (C) Regularity: approximation by a blow-up of a clique-free graph -/
 
