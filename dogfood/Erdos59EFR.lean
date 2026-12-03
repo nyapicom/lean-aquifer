@@ -4,8 +4,9 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/59.lean, Apac
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos59-efr.md).
 
-次: (G) `real_bound` を subagent で（(A)(C)(D)(E)(F) は済み）。その後 (B) `exists_blowup_approx`
-（`szemeredi_regularity`・`regularityReduced_edges_card_aux`。親が補題に分けてから）。
+次: (B1) `card_unreduced_lt`・(B2) `div_le_card_part` を subagent で（ほかは済み）。その後 (B) を
+key lemma (A)（d = γ/8）・Szemerédi（ε₁ = min (γ/4) δ、l = ⌈4/γ⌉₊、M = bound ε₁ l）・B1・B2 で組む。
+R は部分の番号付け e : P.parts ↪ Fin M で、一様かつ密な組をつなぐ。
 -/
 import FormalConjectures.ErdosProblems.«59»
 
@@ -330,6 +331,22 @@ lemma comap_cliqueFree {α β : Type*} (f : α → β) {R : SimpleGraph β} {m :
     exact hs.isClique hx hy hxy
   · rw [card_image_of_injOn hinj, hs.card_eq]
 
+/-- (B1) Edges lost by the reduced graph, with independent uniformity `ε₁`, density `d` and
+partition size `η` (Mathlib's `regularityReduced_edges_card_aux` ties them as `ε/8`, `ε/4`, `ε`). -/
+lemma card_unreduced_lt {α : Type*} [Fintype α] [DecidableEq α] [Nonempty α]
+    (G : SimpleGraph α) [DecidableRel G.Adj] {P : Finpartition (univ : Finset α)} {ε₁ d η : ℝ}
+    (hε₁ : 0 < ε₁) (hd : 0 < d) (hη : 0 < η) (hP : P.IsEquipartition)
+    (hPu : P.IsUniform G ε₁) (hP' : 4 / η ≤ #P.parts) :
+    2 * (#G.edgeFinset - #(G.regularityReduced P ε₁ d).edgeFinset : ℝ) <
+      (4 * ε₁ + η / 2 + 4 * d) * (Fintype.card α ^ 2 : ℕ) := by
+  sorry
+
+/-- (B2) Parts of an equipartition have at least `|α| / (2 |P|)` elements. -/
+lemma div_le_card_part {α : Type*} [Fintype α] [DecidableEq α] {P : Finpartition (univ : Finset α)}
+    (hP : P.IsEquipartition) {s : Finset α} (hs : s ∈ P.parts) :
+    (Fintype.card α : ℝ) / (2 * #P.parts) ≤ #s := by
+  sorry
+
 /-- (B) Every `K_{r+1}(t)`-free graph on `Fin n` is, up to `γ n²` edges, contained in a blow-up
 of a `K_{r+1}`-free graph on at most `M` vertices (`M` depends on `r`, `t`, `γ` only). -/
 lemma exists_blowup_approx (r t : ℕ) {γ : ℝ} (hγ : 0 < γ) :
@@ -550,13 +567,72 @@ lemma extremalNumber_ge_of_not_bipartite {k : ℕ} (H : SimpleGraph (Fin k))
 
 /-! ### (G) The final estimate -/
 
+/-- For `δ > 0` there is `γ ∈ (0, 1/2]` with `γ log(1/γ) + log(1/(1-γ)) ≤ δ`
+(the entropy-type term tends to `0` as `γ → 0⁺`). -/
+lemma exists_small_entropy {δ : ℝ} (hδ : 0 < δ) :
+    ∃ γ > (0 : ℝ), γ ≤ 1 / 2 ∧ γ * Real.log (1 / γ) + Real.log (1 / (1 - γ)) ≤ δ := by
+  have hc : ContinuousAt (fun γ : ℝ => -(γ * Real.log γ) - Real.log (1 - γ)) 0 :=
+    (Real.continuous_mul_log.continuousAt).neg.sub
+      ((continuousAt_const.sub continuousAt_id).log (by change (1 : ℝ) - 0 ≠ 0; norm_num))
+  have hev : ∀ᶠ γ in nhds (0 : ℝ), -(γ * Real.log γ) - Real.log (1 - γ) < δ ∧ γ < 1 / 2 :=
+    (hc.eventually (Iio_mem_nhds (show _ < δ by simpa using hδ))).and
+      (Iio_mem_nhds (by norm_num))
+  have hev' : ∀ᶠ γ in nhdsWithin (0 : ℝ) (Set.Ioi 0),
+      (-(γ * Real.log γ) - Real.log (1 - γ) < δ ∧ γ < 1 / 2) ∧ γ ∈ Set.Ioi 0 :=
+    (hev.filter_mono nhdsWithin_le_nhds).and self_mem_nhdsWithin
+  obtain ⟨γ, ⟨h1, h2⟩, h3⟩ := hev'.exists
+  refine ⟨γ, h3, h2.le, ?_⟩
+  rw [one_div, Real.log_inv, one_div, Real.log_inv]
+  linarith
+
 /-- (G) For `ε > 0` there is `γ ∈ (0, 1/2]` such that for every `M`, eventually
 `M^n · 2^(M²) · 2^X · (1/γ)^(γn²) · (1/(1-γ))^(n²) ≤ 2^((1+ε) X)` whenever `X ≥ n²/4 - 1`. -/
 lemma real_bound {ε : ℝ} (hε : 0 < ε) :
     ∃ γ > (0 : ℝ), γ ≤ 1 / 2 ∧ ∀ M : ℕ, ∀ᶠ n : ℕ in atTop, ∀ X : ℝ, (n : ℝ) ^ 2 / 4 - 1 ≤ X →
       (M : ℝ) ^ n * 2 ^ (M ^ 2) * (2 : ℝ) ^ X * (1 / γ) ^ (γ * n ^ 2) *
           (1 / (1 - γ)) ^ ((n : ℝ) ^ 2) ≤ (2 : ℝ) ^ ((1 + ε) * X) := by
-  sorry
+  obtain ⟨γ, hγ, hγ2, hc⟩ := exists_small_entropy (δ := Real.log 2 * (ε / 8))
+    (by positivity)
+  refine ⟨γ, hγ, hγ2, fun M => ?_⟩
+  have hA := tendsto_natCast_atTop_atTop (R := ℝ).eventually_ge_atTop
+    (8 * ((M : ℝ) + (M : ℝ) ^ 2 + ε) / ε + 1)
+  filter_upwards [hA] with n hn X hX
+  have hl2 : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  have h1γ : 0 < 1 - γ := by linarith
+  -- each factor as a power of `2`
+  have hM : (M : ℝ) ^ n ≤ (2 : ℝ) ^ ((M : ℝ) * n) := by
+    rw [Real.rpow_mul (by norm_num), Real.rpow_natCast, Real.rpow_natCast]
+    gcongr
+    exact_mod_cast (Nat.lt_two_pow_self).le
+  have hM2 : (2 : ℝ) ^ (M ^ 2) = (2 : ℝ) ^ ((M : ℝ) ^ 2) := by
+    rw [← Real.rpow_natCast]; push_cast; rfl
+  have hγn : (1 / γ) ^ (γ * (n : ℝ) ^ 2) * (1 / (1 - γ)) ^ ((n : ℝ) ^ 2) ≤
+      (2 : ℝ) ^ (ε / 8 * (n : ℝ) ^ 2) := by
+    rw [Real.rpow_def_of_pos (by positivity), Real.rpow_def_of_pos (by positivity),
+      Real.rpow_def_of_pos (by norm_num), ← Real.exp_add, Real.exp_le_exp]
+    have := mul_le_mul_of_nonneg_right hc (sq_nonneg (n : ℝ))
+    nlinarith
+  calc (M : ℝ) ^ n * 2 ^ (M ^ 2) * (2 : ℝ) ^ X * (1 / γ) ^ (γ * n ^ 2) *
+          (1 / (1 - γ)) ^ ((n : ℝ) ^ 2)
+      = (M : ℝ) ^ n * 2 ^ (M ^ 2) * (2 : ℝ) ^ X * ((1 / γ) ^ (γ * n ^ 2) *
+          (1 / (1 - γ)) ^ ((n : ℝ) ^ 2)) := by ring
+    _ ≤ (2 : ℝ) ^ ((M : ℝ) * n) * (2 : ℝ) ^ ((M : ℝ) ^ 2) * (2 : ℝ) ^ X *
+          (2 : ℝ) ^ (ε / 8 * (n : ℝ) ^ 2) := by
+        rw [hM2]; gcongr
+    _ = (2 : ℝ) ^ ((M : ℝ) * n + (M : ℝ) ^ 2 + X + ε / 8 * (n : ℝ) ^ 2) := by
+        rw [Real.rpow_add (by norm_num), Real.rpow_add (by norm_num),
+          Real.rpow_add (by norm_num)]
+    _ ≤ (2 : ℝ) ^ ((1 + ε) * X) := by
+        apply Real.rpow_le_rpow_of_exponent_le (by norm_num)
+        have hn' : 8 * ((M : ℝ) + (M : ℝ) ^ 2 + ε) ≤ ε * n := by
+          have := (div_le_iff₀ hε).1 (le_trans (le_add_of_nonneg_right zero_le_one) hn)
+          linarith
+        have hn1 : (1 : ℝ) ≤ n := by
+          have : 0 ≤ 8 * ((M : ℝ) + (M : ℝ) ^ 2 + ε) / ε := by positivity
+          linarith
+        have hM0 : (0 : ℝ) ≤ M := by positivity
+        nlinarith [mul_le_mul_of_nonneg_left hn' (by linarith : (0 : ℝ) ≤ n),
+          mul_le_mul_of_nonneg_left hX hε.le, sq_nonneg (M : ℝ)]
 
 /-! ### The theorem -/
 
