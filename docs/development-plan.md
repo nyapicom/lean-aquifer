@@ -38,7 +38,6 @@
 3. `[1|1]` `uses_outside_imports` が、自分の import では別のインスタンスで通る宣言にも出る（59 EFR friction 23）
 4. `[1|1]` 省いた明示できるインスタンス引数の「failed to synthesize」に手がかりがない（Erdős 61 friction 7）
 5. `[1|0]` エラーの表示の雑音: 連鎖のエラーに無関係な `deprecated`、`Finset.image` が `do` 記法、消えた変数の `did_you_mean`（bnss23 friction 5・7・10）
-6. `[外部|—]` `sorry` のゴールに他の subagent の失敗（`stuck_goals`）を出す、`sorry` の補題が目標の言い換えかの検出（[related-systems.md](related-systems.md) の Nexus 1・2。Erdős 61 `p5` の記録に同じ種類の friction が出たら費用を付けて上げる）
 
 直したもの（改修の周 8 回目: 長いファイルの `check(only=)`・取り消された呼び出しの応答のずれ・接続時の起動、調べ物のフックの誤検知、`note_hidden_args` の漏れと誤り、`open` の下の曖昧な名前）は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
 
