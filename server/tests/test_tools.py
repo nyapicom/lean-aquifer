@@ -115,6 +115,23 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(r["stored"])
         self.assertEqual(missing["error"], "not found")
 
+    async def test_name_search_shows_an_exactly_named_deprecated_constant_first(self):
+        dep = {"use": "SimpleGraph.cliqueFree_iff_isEmpty_copy_top_fin", "since": "2026-07-04"}
+
+        async def request(req):
+            if req["op"] == "decl_brief":
+                return {"ok": True, "decls": [{"name": "SimpleGraph.cliqueFree_iff", "type": "T", "module": "M",
+                                               "kind": "theorem", "deprecated": dep}]}
+            return {"ok": True, "results": [{"query": q, "candidates": [
+                {"name": "SimpleGraph.cliqueFree_map_iff", "type": "U", "module": "M"}] if i == 0 else []}
+                for i, q in enumerate(req["queries"])]}
+        server = SimpleNamespace(request=AsyncMock(side_effect=request))
+        with patch.object(main, "lean", server, create=True):
+            r = await main.search(name="SimpleGraph.cliqueFree_iff")
+        self.assertEqual(r["results"][0], {"name": "SimpleGraph.cliqueFree_iff", "module": "M", "type": "T",
+                                           "deprecated": dep})
+        self.assertEqual(r["results"][1]["name"], "SimpleGraph.cliqueFree_map_iff")
+
     async def test_check_suggests_names_for_unknown_identifiers(self):
         async def request(req):
             if req["op"] == "check":

@@ -608,6 +608,13 @@ def Server.declBrief (s : Server) (req : Json) : IO Json := do
     let module := (s.env.getModuleIdxFor? n).map fun i => toString s.env.header.moduleNames[i.toNat]!
     let mut b := Json.mkObj [("name", name), ("type", ← s.ppType n), ("module", toJson module),
       ("kind", if ci matches .thmInfo _ then "theorem" else "definition")]
+    -- a deprecated name and its replacement, before it is used (the name search leaves deprecated
+    -- names out; dogfood/log/2026-12-03-erdos59-efr.md friction 26)
+    if let some d := Linter.deprecatedAttr.getParam? s.env n then
+      b := b.setObjVal! "deprecated" <| Json.mkObj <|
+        (d.newName?.map (fun m => [("use", toJson (toString m))])).getD [] ++
+        (d.text?.map (fun t => [("text", toJson t)])).getD [] ++
+        (d.since?.map (fun t => [("since", toJson t)])).getD []
     if ci matches .thmInfo _ then
       match ← runMeta s.env s.heartbeats (collectAxioms n) with
       | .ok axs =>

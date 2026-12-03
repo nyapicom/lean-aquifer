@@ -166,6 +166,8 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
       entries of `AquiferMemo.Sidon` (name, kind, first sentence of the docstring, status, axioms).
     - `name`: a name or fragment such as "Nat.Coprime.mul" or "ordCompl_mul": constants of the whole
       environment (Mathlib included, docstring or not) whose name contains its words, with types.
+      Deprecated names are left out, except one named exactly: it comes first with `deprecated`
+      (`use`: the replacement).
     - `module`: a module ("Mathlib.Order.LeftRightLim") or a namespace ("StieltjesFunction"): the
       names it declares, without types, sorted (a namespace's grouped by module, relative to
       it; up to 300). With `name`, only names containing all of its words. An unknown module
@@ -242,7 +244,13 @@ async def search_inner(goal, source, query, opens, limit, mode, proved_only, nam
         for res in r["results"][1:]:
             first += [c for c in res["candidates"] if c["name"].endswith(tails) and c not in first]
         rest = [c for c in r["results"][0]["candidates"] if c not in first]
-        return {"ok": True, "results": (first + rest)[:min(limit, 20)]}
+        # the name table leaves deprecated names out: a query naming one exactly gets it with its
+        # replacement first (`cliqueFree_iff` was looked up with grep, dogfood/log/2026-12-03-erdos59-efr.md
+        # friction 26)
+        brief = await lean.request({"op": "decl_brief", "names": [name.strip()] + joins})
+        old = [{k: c[k] for k in ("name", "module", "type", "deprecated") if k in c}
+               for c in brief.get("decls", []) if c.get("deprecated")]
+        return {"ok": True, "results": (old + first + rest)[:min(limit, 20)]}
     if source:
         if not 1 <= limit <= 200:
             return {"ok": False, "error": "limit between 1 and 200 for source search"}
