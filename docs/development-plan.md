@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-03（Claude。改修の周 5 回目を終えた（候補 4 件すべて）。次は使用の周、Erdős 51）
+最終更新: 2026-12-03（Claude。使用の周: Erdős 53 `variants.upper` の Plan を終えた）
 
 ## 目標と今の進め方
 
@@ -26,7 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [5 回目](retro/2026-12-03.md)）。
 
-1. 次: 使用の周。Erdős 51 から（50 の残り `erdos_50` は未解決）。区間のルールで進め、Plan の先行調査は `search(source="erdos:N")`（ADR 0027）、記録の `## 数字` に `prior_art` を書く。改修の周 5 回目（先行調査の最小版・`search(module=)`・`sorry_dependents`・言葉の検索のギリシャ文字と 1 文字の接頭辞）は[改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)
+1. 次: 使用の周、Erdős 53 `variants.upper`（51 は `research open` で対象外）。Plan 済み: [作業ファイル](../dogfood/Erdos53Upper.lean) の「次:」の行から Work（補題 6 個を節ごとに subagent へ）。[記録](../dogfood/log/2026-12-03-erdos53-upper.md)
 
 ## 改修の候補
 
