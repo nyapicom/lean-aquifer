@@ -4,7 +4,7 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/61.lean, Apac
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos61-erha89.md).
 
-Status: in progress (Sections 1, 2 done). 次: Work 節 3a（`densityProp_mono`・`densityProp_one`・`densityProp_step`）。
+Status: in progress (Sections 1, 2, 3a done). 次: Work 節 3b・4a（`densityProp_eps`・`exists_indep_of_sparse`）、その後 `erha89`（(F)）。
 -/
 import FormalConjectures.ErdosProblems.«61»
 
@@ -427,17 +427,193 @@ theorem bipartite_lemma (hk : 2 ≤ Fintype.card α) {ε : ℝ} (hε0 : 0 < ε) 
 
 theorem densityProp_mono {ε₁ ε₂ δ δ' : ℝ} (h : DensityProp V α ε₁ ε₂ δ) (hδ : δ' ≤ δ) :
     DensityProp V α ε₁ ε₂ δ' := by
-  sorry
+  intro H G S hf
+  obtain ⟨T, hT, hc, hs⟩ := h H G S hf
+  exact ⟨T, hT, le_trans (mul_le_mul_of_nonneg_right hδ (Nat.cast_nonneg _)) hc, hs⟩
 
 theorem densityProp_one {ε₁ ε₂ : ℝ} (h : 1 ≤ ε₁ + ε₂) : DensityProp V α ε₁ ε₂ 1 := by
-  sorry
+  intro H G S _
+  refine ⟨S, subset_rfl, by simp, ?_⟩
+  by_contra hcon
+  rw [not_or] at hcon
+  obtain ⟨hG, hGc⟩ := hcon
+  unfold Sparse at hG hGc
+  push_neg at hG hGc
+  have hsum := pairs_add_pairs_compl G S
+  have hN : ((S.card * (S.card - 1) : ℕ) : ℝ) = (S.card : ℝ) * ((S.card : ℝ) - 1) := by
+    rcases Nat.eq_zero_or_pos S.card with h0 | h0
+    · simp [h0]
+    · rw [Nat.cast_mul, Nat.cast_sub h0]; simp
+  have hN0 : 0 ≤ (S.card : ℝ) * ((S.card : ℝ) - 1) := by
+    rw [← hN]; exact Nat.cast_nonneg _
+  have hcast : (pairs G S : ℝ) + pairs Gᶜ S = (S.card : ℝ) * ((S.card : ℝ) - 1) := by
+    rw [← hN, ← hsum]; push_cast; ring
+  nlinarith
+
+/-- `pairs G S` as the sum of the degrees inside `S`. -/
+theorem pairs_eq_sum (G : SimpleGraph V) (S : Finset V) :
+    pairs G S = ∑ x ∈ S, (S.filter (G.Adj x)).card := by
+  simp only [pairs, card_filter, sum_product]
+
+/-- Double counting edges between `A` and `B` from either side. -/
+theorem sum_card_filter_adj_comm (G : SimpleGraph V) (A B : Finset V) :
+    ∑ b ∈ B, (A.filter (G.Adj b)).card = ∑ a ∈ A, (B.filter (G.Adj a)).card := by
+  have := sum_card_bipartiteAbove_eq_sum_card_bipartiteBelow G.Adj (s := B) (t := A)
+  simp only [bipartiteAbove, bipartiteBelow] at this
+  rw [this]
+  refine sum_congr rfl fun a _ => ?_
+  simp only [G.adj_comm]
+
+/-- Pairs in a disjoint union: those inside `A`, inside `B`, and twice the cross pairs. -/
+theorem pairs_union (G : SimpleGraph V) {A B : Finset V} (h : Disjoint A B) :
+    pairs G (A ∪ B) = pairs G A + pairs G B + 2 * ∑ b ∈ B, (A.filter (G.Adj b)).card := by
+  have hc : ∀ x, ((A ∪ B).filter (G.Adj x)).card =
+      (A.filter (G.Adj x)).card + (B.filter (G.Adj x)).card := by
+    intro x
+    rw [filter_union, card_union_of_disjoint (disjoint_filter_filter h)]
+  have hs : ∑ a ∈ A, (B.filter (G.Adj a)).card = ∑ b ∈ B, (A.filter (G.Adj b)).card :=
+    (sum_card_filter_adj_comm G A B).symm
+  rw [pairs_eq_sum, pairs_eq_sum, pairs_eq_sum, sum_union h]
+  simp only [hc, sum_add_distrib]
+  rw [hs]
+  ring
+
+/-- One case of (C) for a graph `G'`: from a density property with `3/2 ε` (or another outcome
+`Q`) and a pair `A, B` with every `a ∈ A` having at most `μ|B|` neighbours in `B`, a subset of
+size `≥ μ δ L` that is `ε`-sparse in `G'` or satisfies `Q`. -/
+theorem step_case (G' : SimpleGraph V) (Q : Finset V → Prop) {S A B : Finset V} {ε μ δ L : ℝ}
+    (hε : 0 < ε) (hμ0 : 0 ≤ μ) (hμ : μ ≤ ε / 4) (hμ1 : μ ≤ 1 / 2) (hδ : 0 ≤ δ) (hL : 0 ≤ L)
+    (hP : ∀ S' ⊆ S, ∃ T ⊆ S', δ * S'.card ≤ T.card ∧ (Sparse G' (3 / 2 * ε) T ∨ Q T))
+    (hA : A ⊆ S) (hB : B ⊆ S) (hAB : Disjoint A B) (hLA : L ≤ A.card) (hLB : L ≤ B.card)
+    (hdeg : ∀ a ∈ A, ((B.filter (G'.Adj a)).card : ℝ) ≤ μ * B.card) :
+    ∃ T ⊆ S, μ * δ * L ≤ T.card ∧ (Sparse G' ε T ∨ Q T) := by
+  have hδL : 0 ≤ δ * L := mul_nonneg hδ hL
+  have hμδL : μ * δ * L ≤ δ * L / 2 := by nlinarith
+  set x := δ * L / 2 with hx
+  set a := ⌈x⌉₊ with ha
+  rcases Nat.eq_zero_or_pos a with ha0 | ha0
+  · refine ⟨∅, empty_subset _, ?_, Or.inl (sparse_of_card_le_one (by simp))⟩
+    have : x ≤ 0 := Nat.ceil_eq_zero.1 ha0
+    simp only [card_empty, CharP.cast_eq_zero]
+    linarith
+  have ha1 : (1 : ℝ) ≤ a := by exact_mod_cast ha0
+  have hxa : x ≤ a := Nat.le_ceil x
+  obtain ⟨T₁, hT₁A, hT₁c, hT₁⟩ := hP A hA
+  have hxT₁ : x ≤ T₁.card := by nlinarith [mul_le_mul_of_nonneg_left hLA hδ]
+  rcases hT₁ with hT₁ | hT₁
+  swap
+  · exact ⟨T₁, hT₁A.trans hA, by linarith, Or.inr hT₁⟩
+  obtain ⟨A', hA'T, hA'c, hA'⟩ := exists_subset_card_eq_sparse hT₁ (Nat.ceil_le.2 hxT₁)
+  set p : V → Prop := fun b => ((A'.filter (G'.Adj b)).card : ℝ) ≤ ε / 2 * a with hp
+  set B₁ := B.filter p with hB₁
+  have hsum : ∑ b ∈ B, ((A'.filter (G'.Adj b)).card : ℝ) ≤ a * (μ * B.card) := by
+    rw [← Nat.cast_sum, sum_card_filter_adj_comm, Nat.cast_sum]
+    calc _ ≤ ∑ u ∈ A', μ * (B.card : ℝ) := sum_le_sum fun u hu => hdeg u (hT₁A (hA'T hu))
+      _ = _ := by rw [sum_const, nsmul_eq_mul, hA'c]
+  have hB₁c : (B.card : ℝ) / 2 ≤ B₁.card := by
+    have hsplit := sum_filter_add_sum_filter_not B p
+      (fun b => ((A'.filter (G'.Adj b)).card : ℝ))
+    have hnot : ((B.filter (fun b => ¬ p b)).card : ℝ) * (ε / 2 * a) ≤
+        ∑ b ∈ B.filter (fun b => ¬ p b), ((A'.filter (G'.Adj b)).card : ℝ) := by
+      rw [← nsmul_eq_mul]
+      refine card_nsmul_le_sum _ _ _ fun b hb => ?_
+      exact le_of_lt (not_le.1 (mem_filter.1 hb).2)
+    have hnn : 0 ≤ ∑ b ∈ B.filter p, ((A'.filter (G'.Adj b)).card : ℝ) :=
+      sum_nonneg fun _ _ => Nat.cast_nonneg _
+    have hcard := card_filter_add_card_filter_not (s := B) p
+    have hpos : 0 < ε / 2 * a := by positivity
+    have h1 : ((B.filter (fun b => ¬ p b)).card : ℝ) * (ε / 2 * a) ≤
+        (B.card / 2) * (ε / 2 * a) := by
+      have : (a : ℝ) * (μ * B.card) ≤ (B.card / 2) * (ε / 2 * a) := by
+        have := mul_le_mul_of_nonneg_left hμ (by positivity : (0 : ℝ) ≤ a * B.card)
+        nlinarith
+      linarith
+    have h2 := le_of_mul_le_mul_right h1 hpos
+    have h3 : (B₁.card : ℝ) + (B.filter (fun b => ¬ p b)).card = B.card := by
+      exact_mod_cast hcard
+    linarith
+  obtain ⟨T₂, hT₂B, hT₂c, hT₂⟩ := hP B₁ ((filter_subset _ _).trans hB)
+  have hxT₂ : x ≤ T₂.card := by
+    nlinarith [mul_le_mul_of_nonneg_left hB₁c hδ, mul_le_mul_of_nonneg_left hLB hδ]
+  rcases hT₂ with hT₂ | hT₂
+  swap
+  · exact ⟨T₂, hT₂B.trans ((filter_subset _ _).trans hB), by linarith, Or.inr hT₂⟩
+  obtain ⟨B', hB'T, hB'c, hB'⟩ := exists_subset_card_eq_sparse hT₂ (Nat.ceil_le.2 hxT₂)
+  have hB'B₁ : B' ⊆ B₁ := hB'T.trans hT₂B
+  have hdisj : Disjoint A' B' :=
+    hAB.mono (hA'T.trans hT₁A) (hB'B₁.trans (filter_subset _ _))
+  refine ⟨A' ∪ B', union_subset (hA'T.trans (hT₁A.trans hA))
+    (hB'B₁.trans ((filter_subset _ _).trans hB)), ?_, Or.inl ?_⟩
+  · rw [card_union_of_disjoint hdisj, hA'c, hB'c]
+    push_cast
+    linarith
+  · have hcross : (∑ b ∈ B', ((A'.filter (G'.Adj b)).card : ℝ)) ≤ a * (ε / 2 * a) := by
+      calc _ ≤ ∑ b ∈ B', ε / 2 * (a : ℝ) :=
+            sum_le_sum fun b hb => (mem_filter.1 (hB'B₁ hb)).2
+        _ = _ := by rw [sum_const, nsmul_eq_mul, hB'c]
+    unfold Sparse at hA' hB' ⊢
+    rw [hA'c] at hA'
+    rw [hB'c] at hB'
+    rw [pairs_union _ hdisj, card_union_of_disjoint hdisj, hA'c, hB'c]
+    push_cast
+    nlinarith
 
 theorem densityProp_step (hk : 2 ≤ Fintype.card α) {ε₁ ε₂ δ₁ δ₂ : ℝ} (h1 : 0 < ε₁)
     (h2 : 0 < ε₂) (h1' : ε₁ ≤ 1) (h2' : ε₂ ≤ 1) (hδ₁ : 0 ≤ δ₁) (hδ₂ : 0 ≤ δ₂)
     (hP1 : DensityProp V α (3 / 2 * ε₁) ε₂ δ₁) (hP2 : DensityProp V α ε₁ (3 / 2 * ε₂) δ₂) :
     DensityProp V α ε₁ ε₂
       ((min ε₁ ε₂ / 4) ^ Fintype.card α / Fintype.card α * min δ₁ δ₂) := by
-  sorry
+  intro H G S hfree
+  set k := Fintype.card α with hkdef
+  set m := min ε₁ ε₂ with hmdef
+  set δ := min δ₁ δ₂ with hδdef
+  have hm0 : 0 < m := lt_min h1 h2
+  have hm1 : m ≤ ε₁ := min_le_left _ _
+  have hm2 : m ≤ ε₂ := min_le_right _ _
+  have hk0 : (0 : ℝ) < k := by exact_mod_cast (by omega : 0 < k)
+  have hk1 : (1 : ℝ) ≤ k := by exact_mod_cast (by omega : 1 ≤ k)
+  have hμ0 : 0 < m / 4 := by positivity
+  have hμ : m / 4 ≤ 1 / 4 := by linarith
+  have hδ0 : 0 ≤ δ := le_min hδ₁ hδ₂
+  have hc0 : 0 ≤ (m / 4) ^ k / k := by positivity
+  have hc1 : (m / 4) ^ k / k ≤ 1 := by
+    rw [div_le_one hk0]
+    exact (pow_le_one₀ hμ0.le (by linarith)).trans hk1
+  rcases lt_or_ge S.card 2 with hS | hS
+  · have hfree1 : FreeOn H G S := by
+      rintro ⟨g, hg, -⟩
+      obtain ⟨u, v, huv⟩ := Fintype.exists_pair_of_one_lt_card (by omega : 1 < k)
+      exact huv (g.injective (card_le_one.1 (by omega) _ (hg u) _ (hg v)))
+    obtain ⟨T, hTS, hTc, -⟩ := hP1 H G S hfree1
+    refine ⟨T, hTS, ?_, Or.inl (sparse_of_card_le_one ((card_le_card hTS).trans (by omega)))⟩
+    have hS0 : (0 : ℝ) ≤ S.card := Nat.cast_nonneg _
+    have : δ ≤ δ₁ := min_le_left _ _
+    calc (m / 4) ^ k / k * δ * S.card ≤ 1 * δ * S.card := by gcongr
+      _ ≤ δ₁ * S.card := by rw [one_mul]; exact mul_le_mul_of_nonneg_right this hS0
+      _ ≤ _ := hTc
+  obtain ⟨A, B, hA, hB, hAB, hAc, hBc, hdeg⟩ :=
+    bipartite_lemma hk hμ0 (by linarith) H G S hS hfree
+  set L := (m / 4) ^ (k - 1) * S.card / k with hL
+  have hL0 : 0 ≤ L := by positivity
+  have hcL : (m / 4) ^ k / k * S.card = m / 4 * L := by
+    rw [hL, show k = (k - 1) + 1 by omega, pow_succ]
+    simp only [Nat.add_sub_cancel]
+    push_cast
+    field_simp
+  have key : ∀ δ' : ℝ, δ ≤ δ' → (m / 4) ^ k / k * δ * S.card ≤ m / 4 * δ' * L := by
+    intro δ' hδ'
+    calc (m / 4) ^ k / k * δ * S.card = δ * (m / 4 * L) := by rw [← hcL]; ring
+      _ ≤ δ' * (m / 4 * L) := mul_le_mul_of_nonneg_right hδ' (by positivity)
+      _ = _ := by ring
+  rcases hdeg with hdeg | hdeg
+  · obtain ⟨T, hTS, hTc, hT⟩ := step_case G (Sparse Gᶜ ε₂) h1 hμ0.le (by linarith) (by linarith)
+      hδ₁ hL0 (fun S' hS' => hP1 H G S' (hfree.mono hS')) hA hB hAB hAc hBc hdeg
+    exact ⟨T, hTS, (key δ₁ (min_le_left _ _)).trans hTc, hT⟩
+  · obtain ⟨T, hTS, hTc, hT⟩ := step_case Gᶜ (Sparse G ε₁) h2 hμ0.le (by linarith) (by linarith)
+      hδ₂ hL0 (fun S' hS' => by
+        obtain ⟨T, hT, hc, hs⟩ := hP2 H G S' (hfree.mono hS')
+        exact ⟨T, hT, hc, hs.symm⟩) hA hB hAB hAc hBc (by convert hdeg)
+    exact ⟨T, hTS, (key δ₂ (min_le_right _ _)).trans hTc, hT.symm⟩
 
 /-- (D) The density theorem with an explicit number `N` of steps. -/
 theorem densityProp_eps (hk : 2 ≤ Fintype.card α) {ε : ℝ} (hε0 : 0 < ε) (hε : ε ≤ 1 / 2)
