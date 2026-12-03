@@ -4,7 +4,7 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/61.lean, Apac
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos61-bnss23.md).
 
-次: Work 節 4（`thm44`・`divisive`、論文 §4〜5.1。方針はこのコメントの (4.4)・(5.1)）。
+次: Work 節 5（`dp_one`・`dp_step`・`dp_iter`・`thm52_comb`、論文 5.2。方針はこのコメントの (5.2)）。
 -/
 import FormalConjectures.ErdosProblems.«61»
 import AquiferMemo.InducedFree
@@ -1451,19 +1451,330 @@ theorem lemma43 {α : Type u} [Fintype α] [DecidableEq α] (H : SimpleGraph α)
     (hA.isBlowup (div_le_div_of_nonneg_right hT (by positivity)))
   exact (final43 hk1 hx0 hxk hx1 (Nat.cast_nonneg _) (by omega) hT).trans hb
 
+section Blockade44
+
+variable {V : Type*} [Fintype V] [DecidableEq V] {α : Type u} [Fintype α] [DecidableEq α]
+
+/-- `0 < x ≤ 1/(8k)` forces `k ≥ 1` and `x ≤ 1/8`. -/
+theorem small_x {k : ℕ} {x : ℝ} (hx0 : 0 < x) (hx : x ≤ 1 / (8 * k)) : 1 ≤ k ∧ x ≤ 1 / 8 := by
+  rcases Nat.eq_zero_or_pos k with hk | hk
+  · subst hk; norm_num at hx; linarith
+  · refine ⟨hk, hx.trans (one_div_le_one_div_of_le (by norm_num) ?_)⟩
+    have : (1 : ℝ) ≤ k := by exact_mod_cast hk
+    linarith
+
+/-- Subsets of a sparse set stay sparse. -/
+theorem SparseTo.mono_left {G : SimpleGraph V} {x : ℝ} {A A' B : Finset V} (h : SparseTo G x A B)
+    (hA : A' ⊆ A) : SparseTo G x A' B := fun a ha => h a (hA ha)
+
+/-- A restricted blockade in `S` is one in every `S' ⊇ S`. -/
+theorem IsRestrictedBlockade.mono_set {G : SimpleGraph V} {x : ℝ} {L w : ℕ} {B : ℕ → Finset V}
+    {S S' : Finset V} (h : IsRestrictedBlockade G x L w B S) (hS : S ⊆ S') :
+    IsRestrictedBlockade G x L w B S' :=
+  ⟨fun i hi => ⟨(h.1 i hi).1.trans hS, (h.1 i hi).2⟩, h.2.1, h.2.2⟩
+
+/-- Keep the first `L'` blocks of a restricted blockade, with a width `w'` they all have. -/
+theorem IsRestrictedBlockade.take {G : SimpleGraph V} {x : ℝ} {L L' w w' : ℕ}
+    {B : ℕ → Finset V} {S : Finset V} (h : IsRestrictedBlockade G x L w B S) (hL : L' ≤ L)
+    (hw : ∀ i < L', w' ≤ (B i).card) : IsRestrictedBlockade G x L' w' B S := by
+  refine ⟨fun i hi => ⟨(h.1 i (by omega)).1, hw i hi⟩, fun i j hij hj => h.2.1 i j hij (by omega),
+    fun i hi => ?_⟩
+  rcases h.2.2 i (by omega) with h' | h'
+  · exact Or.inl fun j hij hj => h' j hij (by omega)
+  · exact Or.inr fun j hij hj => h' j hij (by omega)
+
+/-- (4.4) Concatenation: the blocks `B 0, …, B (m-1)` of a restricted blockade `B 0, …, B m`,
+followed by a restricted blockade inside its last block `B m`, form a restricted blockade. -/
+theorem IsRestrictedBlockade.append {G : SimpleGraph V} {x : ℝ} {m L w w' : ℕ}
+    {B C : ℕ → Finset V} {S : Finset V} (hB : IsRestrictedBlockade G x (m + 1) 0 B S)
+    (hC : IsRestrictedBlockade G x L w' C (B m)) (hw : ∀ i < m, w ≤ (B i).card) (hw' : w ≤ w') :
+    IsRestrictedBlockade G x (m + L) w (fun i => if i < m then B i else C (i - m)) S := by
+  have hCB : ∀ i < L, C i ⊆ B m := fun i hi => (hC.1 i hi).1
+  have hBm : B m ⊆ S := (hB.1 m (by omega)).1
+  refine ⟨fun i hi => ?_, fun i j hij hj => ?_, fun i hi => ?_⟩
+  · by_cases him : i < m
+    · simp only [him, if_true]; exact ⟨(hB.1 i (by omega)).1, hw i him⟩
+    · simp only [him, if_false]
+      exact ⟨(hCB _ (by omega)).trans hBm, hw'.trans (hC.1 _ (by omega)).2⟩
+  · by_cases hjm : j < m
+    · simp only [hjm, show i < m by omega, if_true]; exact hB.2.1 i j hij (by omega)
+    · by_cases him : i < m
+      · simp only [him, hjm, if_true, if_false]
+        exact (hB.2.1 i m him (by omega)).mono_right (hCB _ (by omega))
+      · simp only [him, hjm, if_false]
+        exact hC.2.1 _ _ (by omega) (by omega)
+  · by_cases him : i < m
+    · simp only [him, if_true]
+      have key : ∀ G' : SimpleGraph V, (∀ j, i < j → j < m + 1 → SparseTo G' x (B j) (B i)) →
+          ∀ j, i < j → j < m + L →
+            SparseTo G' x (if j < m then B j else C (j - m)) (B i) := by
+        intro G' h j hij hj
+        by_cases hjm : j < m
+        · simp only [hjm, if_true]; exact h j hij (by omega)
+        · simp only [hjm, if_false]
+          exact (h m him (by omega)).mono_left (hCB _ (by omega))
+      rcases hB.2.2 i (by omega) with h | h
+      · exact Or.inl (key G h)
+      · exact Or.inr (key Gᶜ h)
+    · simp only [him, if_false]
+      have key : ∀ G' : SimpleGraph V,
+          (∀ j, i - m < j → j < L → SparseTo G' x (C j) (C (i - m))) →
+          ∀ j, i < j → j < m + L →
+            SparseTo G' x (if j < m then B j else C (j - m)) (C (i - m)) := by
+        intro G' h j hij hj
+        simp only [show ¬ j < m by omega, if_false]
+        exact h _ (by omega) (by omega)
+      rcases hC.2.2 (i - m) (by omega) with h | h
+      · exact Or.inl (key G h)
+      · exact Or.inr (key Gᶜ h)
+
+/-- With no vertices, `H` has the empty copy. -/
+theorem one_le_ind_of_isEmpty [IsEmpty α] (H : SimpleGraph α) (G : SimpleGraph V)
+    (S : Finset V) : 1 ≤ ind H G S := by
+  unfold ind
+  refine Finset.card_pos.mpr ⟨Function.Embedding.ofIsEmpty, ?_⟩
+  simp only [mem_filter, mem_univ, true_and]
+  exact ⟨fun a => isEmptyElim a, by ext a; exact isEmptyElim a⟩
+
+/-- (4.4) `(2k)^m x^(2d) ≤ 1` for `m < 2 log (1/x)` and `d = ⌈log (2k)⌉₊`. -/
+theorem pow_mul_pow_le_one {k m : ℕ} (hk : 1 ≤ k) {x : ℝ} (hx0 : 0 < x)
+    (hm : (m : ℝ) < 2 * Real.log (1 / x)) :
+    (2 * k : ℝ) ^ m * x ^ (2 * ⌈Real.log (2 * k)⌉₊) ≤ 1 := by
+  set d := ⌈Real.log (2 * k)⌉₊
+  have hk1 : (1 : ℝ) ≤ k := by exact_mod_cast hk
+  have h2k : (0 : ℝ) < 2 * k := by positivity
+  have h1 : (2 * k : ℝ) ≤ exp d := (Real.log_le_iff_le_exp h2k).mp (Nat.le_ceil _)
+  have h2 : exp (m : ℝ) * x ^ 2 ≤ 1 := by
+    have : exp (m : ℝ) ≤ exp (2 * Real.log (1 / x)) := (exp_lt_exp.mpr hm).le
+    rw [show 2 * Real.log (1 / x) = Real.log ((1 / x) ^ 2) by rw [Real.log_pow]; norm_num,
+      exp_log (by positivity)] at this
+    calc exp (m : ℝ) * x ^ 2 ≤ (1 / x) ^ 2 * x ^ 2 := by gcongr
+      _ = 1 := by field_simp
+  calc (2 * k : ℝ) ^ m * x ^ (2 * d) ≤ exp d ^ m * x ^ (2 * d) := by gcongr
+    _ = (exp (m : ℝ) * x ^ 2) ^ d := by
+        rw [mul_pow, ← pow_mul, ← Real.exp_nat_mul, ← Real.exp_nat_mul, mul_comm (m : ℝ) (d : ℝ)]
+    _ ≤ 1 := pow_le_one₀ (by positivity) h2
+
+/-- The conclusion of 4.4 for `H` with constants `k₁`, `k₂`. -/
+def Out44 (H : SimpleGraph α) (k₁ k₂ : ℕ) : Prop :=
+  ∀ {W : Type} [Fintype W] [DecidableEq W] (G : SimpleGraph W) (S : Finset W)
+      (x : ℝ), 0 < x → x ≤ 1 / (8 * Fintype.card α) →
+      (ind H G S : ℝ) < x ^ k₁ * (S.card : ℝ) ^ Fintype.card α →
+      ∃ L : ℕ, 2 * Real.log (1 / x) ≤ L ∧ ∃ B : ℕ → Finset W,
+        IsRestrictedBlockade G x L ⌊x ^ k₂ * S.card⌋₊ B S
+
+/-- (4.4) The induction step: 4.4 for `H - g` gives 4.4 for `H` (with 4.3, `a₀ = k₁'`). -/
+theorem step44 (H : SimpleGraph α) (g : α) {k₁' k₂' : ℕ} (ih : Out44 (del H g) k₁' k₂') :
+    ∃ k₁ k₂ : ℕ, Out44 H k₁ k₂ := by
+  obtain ⟨β, γ, h43⟩ := lemma43 H g k₁'
+  have hcard : Fintype.card {a // a ≠ g} = Fintype.card α - 1 := by
+    simp [Fintype.card_subtype_compl, Fintype.card_subtype_eq]
+  set k := Fintype.card α with hk
+  have hk1 : 1 ≤ k := Fintype.card_pos_iff.mpr ⟨g⟩
+  set d := ⌈Real.log (2 * k)⌉₊ with hd
+  refine ⟨γ + 2 * d * k, k₂' + β + 2 * d + 1, ?_⟩
+  intro W _ _ G S x hx0 hx hind
+  set n := S.card with hn
+  set K₂ := k₂' + β + 2 * d + 1 with hK₂
+  have hx8 := (small_x hx0 hx).2
+  have hx1 : x ≤ 1 := by linarith
+  by_cases hw0 : x ^ K₂ * n < 1
+  · refine ⟨⌈2 * Real.log (1 / x)⌉₊, Nat.le_ceil _, fun _ => ∅, ?_⟩
+    rw [Nat.floor_eq_zero.mpr hw0]
+    exact ⟨fun i _ => ⟨empty_subset _, by simp⟩, fun i j _ _ => disjoint_empty_left _,
+      fun i _ => Or.inl fun j _ _ a ha => absurd ha (notMem_empty a)⟩
+  push_neg at hw0
+  have hfl : ∀ {c : ℕ}, x ^ K₂ * n ≤ c → ⌊x ^ K₂ * n⌋₊ ≤ c := fun h => Nat.floor_le_of_le h
+  have hpow : x ^ K₂ * n ≤ x ^ (k₂' + β) * (x ^ (2 * d) * n) := by
+    rw [← mul_assoc, ← pow_add]
+    exact mul_le_mul_of_nonneg_right (pow_le_pow_of_le_one hx0.le hx1 (by omega)) (by positivity)
+  have hstep : ∀ m (B : ℕ → Finset W), IsRestrictedBlockade G x (m + 1) 0 B S →
+      (∀ i < m, x ^ K₂ * n ≤ (B i).card) → (n : ℝ) ≤ (2 * k) ^ m * (B m).card →
+      (m : ℝ) < 2 * Real.log (1 / x) →
+      (∃ L : ℕ, 2 * Real.log (1 / x) ≤ L ∧ ∃ B : ℕ → Finset W,
+        IsRestrictedBlockade G x L ⌊x ^ K₂ * n⌋₊ B S) ∨
+      ∃ B' : ℕ → Finset W, IsRestrictedBlockade G x (m + 1 + 1) 0 B' S ∧
+        (∀ i < m + 1, x ^ K₂ * n ≤ (B' i).card) ∧
+        (n : ℝ) ≤ (2 * k) ^ (m + 1) * (B' (m + 1)).card := by
+    intro m B hB hBw hBm hm
+    have hT : x ^ (2 * d) * n ≤ (B m).card := by
+      have := pow_mul_pow_le_one hk1 hx0 hm
+      calc x ^ (2 * d) * n ≤ x ^ (2 * d) * ((2 * k) ^ m * (B m).card) := by gcongr
+        _ = ((2 * k : ℝ) ^ m * x ^ (2 * d)) * (B m).card := by ring
+        _ ≤ 1 * (B m).card := by gcongr
+        _ = _ := one_mul _
+    have hT2 : 2 ≤ (B m).card := by
+      have hle : x ^ K₂ ≤ x ^ (2 * d + 1) := pow_le_pow_of_le_one hx0.le hx1 (by omega)
+      have h' : (2 : ℝ) ≤ (B m).card := by
+        calc (2 : ℝ) ≤ 2 * (x ^ K₂ * n) := by linarith
+          _ ≤ 2 * (x ^ (2 * d + 1) * n) := by gcongr
+          _ = (2 * x) * (x ^ (2 * d) * n) := by ring
+          _ ≤ 1 * (x ^ (2 * d) * n) := by gcongr; linarith
+          _ ≤ _ := by linarith
+      exact_mod_cast h'
+    rcases h43 G (B m) x hx0 hx hT2 with ⟨A, hAT, hAc, hAind⟩ | h2 |
+        ⟨A, hAT, B', hB'T, hdisj, hAc, hB'c, hsp⟩
+    · -- (1): 4.4 for `H - g` inside `A`
+      left
+      by_cases hk2 : 1 < k
+      · have hx' : x ≤ 1 / (8 * Fintype.card {a // a ≠ g}) := by
+          rw [hcard]
+          refine hx.trans (one_div_le_one_div_of_le ?_ ?_)
+          · have : (0 : ℝ) < ((k - 1 : ℕ) : ℝ) := Nat.cast_pos.mpr (by omega)
+            positivity
+          · have : ((k - 1 : ℕ) : ℝ) ≤ k := Nat.cast_le.mpr (Nat.sub_le k 1)
+            linarith
+        obtain ⟨L, hL, C, hC⟩ := ih G A x hx0 hx' (by rw [hcard]; exact hAind)
+        refine ⟨m + L, by push_cast; linarith [(Nat.cast_nonneg m : (0 : ℝ) ≤ m)], _,
+          hB.append (hC.mono_set hAT) (fun i hi => hfl (hBw i hi)) (Nat.floor_le_floor ?_)⟩
+        calc x ^ K₂ * n ≤ x ^ (k₂' + β) * (x ^ (2 * d) * n) := hpow
+          _ ≤ x ^ (k₂' + β) * (B m).card := by gcongr
+          _ = x ^ k₂' * (x ^ β * (B m).card) := by rw [pow_add]; ring
+          _ ≤ x ^ k₂' * A.card := by gcongr
+      · exfalso
+        have hk1' : k = 1 := by omega
+        haveI : IsEmpty {a // a ≠ g} := Fintype.card_eq_zero_iff.mp (by omega)
+        have h1 : (1 : ℝ) ≤ ind (del H g) G A := by
+          exact_mod_cast one_le_ind_of_isEmpty (del H g) G A
+        rw [hk1', Nat.sub_self, pow_zero, mul_one] at hAind
+        have : x ^ k₁' ≤ 1 := pow_le_one₀ hx0.le hx1
+        linarith
+    · -- (2) contradicts the hypothesis
+      exfalso
+      have hm' := ind_mono H G ((hB.1 m (by omega)).1)
+      have : x ^ (γ + 2 * d * k) * (n : ℝ) ^ k ≤ x ^ γ * ((B m).card : ℝ) ^ k := by
+        calc x ^ (γ + 2 * d * k) * (n : ℝ) ^ k = x ^ γ * (x ^ (2 * d) * n) ^ k := by
+              rw [mul_pow, ← pow_mul, pow_add]; ring
+          _ ≤ x ^ γ * ((B m).card : ℝ) ^ k := by gcongr
+      have : (ind H G (B m) : ℝ) ≤ ind H G S := by exact_mod_cast hm'
+      linarith
+    · -- (3) a longer restricted blockade
+      right
+      have hC : IsRestrictedBlockade G x 2 0 (fun i => if i = 0 then A else B') (B m) := by
+        refine ⟨fun i hi => ?_, fun i j hij hj => ?_, fun i hi => ?_⟩
+        · interval_cases i <;> simp [hAT, hB'T]
+        · obtain rfl : i = 0 := by omega
+          obtain rfl : j = 1 := by omega
+          simpa using hdisj
+        · interval_cases i
+          · rcases hsp with h | h
+            · refine Or.inl fun j hij hj => ?_
+              obtain rfl : j = 1 := by omega
+              simpa using h
+            · refine Or.inr fun j hij hj => ?_
+              obtain rfl : j = 1 := by omega
+              simpa using h
+          · exact Or.inl fun j hij hj => by omega
+      refine ⟨_, hB.append hC (w := 0) (fun i _ => Nat.zero_le _) le_rfl, fun i hi => ?_, ?_⟩
+      · by_cases him : i < m
+        · simp only [him, if_true]; exact hBw i him
+        · rw [show i = m by omega]
+          simp only [lt_irrefl, if_false, Nat.sub_self, if_true]
+          calc x ^ K₂ * n ≤ x ^ (k₂' + β) * (x ^ (2 * d) * n) := hpow
+            _ ≤ x ^ β * (x ^ (2 * d) * n) := mul_le_mul_of_nonneg_right
+                (pow_le_pow_of_le_one hx0.le hx1 (by omega)) (by positivity)
+            _ ≤ x ^ β * (B m).card := by gcongr
+            _ ≤ A.card := hAc
+      · simp only [show ¬ m + 1 < m by omega, if_false, show m + 1 - m = 1 by omega,
+          one_ne_zero]
+        calc (n : ℝ) ≤ (2 * k) ^ m * (B m).card := hBm
+          _ ≤ (2 * k) ^ m * (2 * k * B'.card) := by gcongr
+          _ = (2 * k) ^ (m + 1) * B'.card := by ring
+  have hmain : ∀ m, (∃ L : ℕ, 2 * Real.log (1 / x) ≤ L ∧ ∃ B : ℕ → Finset W,
+        IsRestrictedBlockade G x L ⌊x ^ K₂ * n⌋₊ B S) ∨
+      ∃ B : ℕ → Finset W, IsRestrictedBlockade G x (m + 1) 0 B S ∧
+        (∀ i < m, x ^ K₂ * n ≤ (B i).card) ∧ (n : ℝ) ≤ (2 * k) ^ m * (B m).card := by
+    intro m
+    induction m with
+    | zero =>
+      refine Or.inr ⟨fun _ => S, ⟨fun i _ => ⟨subset_refl _, Nat.zero_le _⟩,
+        fun i j hij hj => by omega, fun i _ => Or.inl fun j hij hj => by omega⟩,
+        fun i hi => by omega, by simp only [pow_zero, one_mul]; exact le_rfl⟩
+    | succ m ihm =>
+      rcases ihm with hG | ⟨B, hB, hBw, hBm⟩
+      · exact Or.inl hG
+      by_cases hm : (m : ℝ) < 2 * Real.log (1 / x)
+      · exact hstep m B hB hBw hBm hm
+      · exact Or.inl ⟨m, not_lt.mp hm, B, hB.take (by omega) fun i hi => hfl (hBw i hi)⟩
+  rcases hmain ⌈2 * Real.log (1 / x)⌉₊ with hG | ⟨B, hB, hBw, -⟩
+  · exact hG
+  · exact ⟨_, Nat.le_ceil _, B, hB.take (by omega) fun i hi => hfl (hBw i hi)⟩
+
+/-- (4.4) by induction on the number of vertices. -/
+theorem thm44_aux (N : ℕ) : ∀ {α : Type u} [Fintype α] [DecidableEq α] (H : SimpleGraph α),
+    Fintype.card α = N → ∃ k₁ k₂ : ℕ, Out44 H k₁ k₂ := by
+  induction N with
+  | zero =>
+    intro α _ _ H hN
+    refine ⟨0, 0, fun G S x hx0 hx _ => ?_⟩
+    exact absurd (small_x hx0 hx).1 (by omega)
+  | succ N ih =>
+    intro α _ _ H hN
+    obtain ⟨g⟩ : Nonempty α := Fintype.card_pos_iff.mp (by omega)
+    have hcard : Fintype.card {a // a ≠ g} = N := by
+      simp [Fintype.card_subtype_compl, Fintype.card_subtype_eq, hN]
+    obtain ⟨k₁', k₂', h'⟩ := ih (del H g) hcard
+    exact step44 H g h'
+
+/-- (5.1) A subsequence of the blocks of a restricted blockade, on which the later blocks are
+sparse in one graph `G'`, is a blockade in `G'`. -/
+theorem exists_blockade_of_subseq {G' : SimpleGraph V} {x : ℝ} {L w : ℕ} {B : ℕ → Finset V}
+    {S : Finset V} (hB : ∀ i < L, B i ⊆ S ∧ w ≤ (B i).card)
+    (hdisj : ∀ i j, i < j → j < L → Disjoint (B i) (B j)) (P : Finset ℕ)
+    (hP : ∀ i ∈ P, i < L) (hsp : ∀ i ∈ P, ∀ j, i < j → j < L → SparseTo G' x (B j) (B i)) :
+    ∃ B' : ℕ → Finset V, IsBlockade G' x P.card w B' S := by
+  refine ⟨fun j => if h : j < P.card then B (P.orderEmbOfFin rfl ⟨j, h⟩) else ∅,
+    fun i hi => ?_, fun i j hij hj => ?_⟩
+  · simp only [hi, dif_pos]
+    exact hB _ (hP _ (P.orderEmbOfFin_mem rfl _))
+  · have hi : i < P.card := by omega
+    simp only [hi, hj, dif_pos]
+    have hlt : P.orderEmbOfFin rfl ⟨i, hi⟩ < P.orderEmbOfFin rfl ⟨j, hj⟩ :=
+      (P.orderEmbOfFin rfl).strictMono (Fin.mk_lt_mk.mpr hij)
+    have hjL := hP _ (P.orderEmbOfFin_mem rfl ⟨j, hj⟩)
+    exact ⟨hdisj _ _ hlt hjL, hsp _ (P.orderEmbOfFin_mem rfl _) _ hlt hjL⟩
+
+end Blockade44
+
 /-- (4.4) -/
 theorem thm44 {α : Type u} [Fintype α] [DecidableEq α] (H : SimpleGraph α) :
     ∃ k₁ k₂ : ℕ, ∀ {W : Type} [Fintype W] [DecidableEq W] (G : SimpleGraph W) (S : Finset W)
       (x : ℝ), 0 < x → x ≤ 1 / (8 * Fintype.card α) →
       (ind H G S : ℝ) < x ^ k₁ * (S.card : ℝ) ^ Fintype.card α →
       ∃ L : ℕ, 2 * Real.log (1 / x) ≤ L ∧ ∃ B : ℕ → Finset W,
-        IsRestrictedBlockade G x L ⌊x ^ k₂ * S.card⌋₊ B S := by
-  sorry
+        IsRestrictedBlockade G x L ⌊x ^ k₂ * S.card⌋₊ B S :=
+  thm44_aux _ H rfl
 
 /-- (5.1) -/
 theorem divisive {α : Type u} [Fintype α] [DecidableEq α] (H : SimpleGraph α) :
     ∃ d : ℕ, 0 < d ∧ Divisive H d := by
-  sorry
+  obtain ⟨k₁, k₂, h44⟩ := thm44 H
+  refine ⟨k₂ + 1, Nat.succ_pos _, ?_⟩
+  intro W _ _ G S x hx0 hx hS hfree
+  have hind : (ind H G S : ℝ) < x ^ k₁ * (S.card : ℝ) ^ Fintype.card α := by
+    rw [(freeOn_iff_ind_eq_zero H G S).mp hfree, Nat.cast_zero]
+    have : (0 : ℝ) < S.card := by exact_mod_cast hS.card_pos
+    positivity
+  obtain ⟨L, hL, B, hB⟩ := h44 G S x hx0 hx hind
+  have hx1 : x ≤ 1 := by linarith [(small_x hx0 hx).2]
+  have hw : ∀ i < L, B i ⊆ S ∧ ⌊x ^ (k₂ + 1) * S.card⌋₊ ≤ (B i).card := fun i hi =>
+    ⟨(hB.1 i hi).1, (Nat.floor_le_floor (mul_le_mul_of_nonneg_right
+      (pow_le_pow_of_le_one hx0.le hx1 (by omega)) (Nat.cast_nonneg _))).trans (hB.1 i hi).2⟩
+  set p : ℕ → Prop := fun i => ∀ j, i < j → j < L → SparseTo G x (B j) (B i)
+  have hPQ := Finset.card_filter_add_card_filter_not (s := range L) p
+  rw [card_range] at hPQ
+  have hL' : ∀ (P : Finset ℕ), L ≤ 2 * P.card → Real.log (1 / x) ≤ P.card := fun P h => by
+    have : (L : ℝ) ≤ 2 * P.card := by exact_mod_cast h
+    linarith
+  rcases le_total L (2 * ((range L).filter p).card) with h | h
+  · obtain ⟨B', hB'⟩ := exists_blockade_of_subseq hw hB.2.1 ((range L).filter p)
+      (fun i hi => mem_range.mp (mem_filter.mp hi).1) fun i hi => (mem_filter.mp hi).2
+    exact ⟨_, hL' _ h, B', Or.inl hB'⟩
+  · obtain ⟨B', hB'⟩ := exists_blockade_of_subseq (G' := Gᶜ) hw hB.2.1
+      ((range L).filter fun i => ¬ p i)
+      (fun i hi => mem_range.mp (mem_filter.mp hi).1) fun i hi =>
+        (hB.2.2 i (mem_range.mp (mem_filter.mp hi).1)).resolve_left (mem_filter.mp hi).2
+    exact ⟨_, hL' _ (by omega), B', Or.inr hB'⟩
 
 /-! ### Section 4: (5.2) density increment -/
 
