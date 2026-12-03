@@ -282,6 +282,8 @@ async def search_inner(goal, source, query, opens, limit, mode, proved_only, nam
 @mcp.tool(structured_output=False)
 async def get(id_or_name: str, fields: list[str] | None = None) -> dict:
     """A stored statement by ID ("v0:stmt:…") or Lean name: type, status, axioms, role, sources.
+    Any other constant of the environment (Mathlib's included): its whole type, axioms, module,
+    and the source text of a definition (how it is stated, e.g. the direction of an inequality).
 
     `fields` may contain "proof_body" to also return the declaration's source text (the proof)."""
     r = await lean.request({"op": "get", **ref(id_or_name)})
@@ -291,12 +293,15 @@ async def get(id_or_name: str, fields: list[str] | None = None) -> dict:
         # Not a stored statement, but a constant of the environment (a definition of a served
         # corpus, a Mathlib lemma): its type, module and source text. The definition of
         # `Erdos53.sumsAndProducts` was read with grep (dogfood/log/2026-12-03-erdos53-upper.md friction 4).
-        found = await lean.request({"op": "names", "queries": [id_or_name], "limit": 20})
-        exact = [c for res in found.get("results", []) for c in res.get("candidates", [])
-                 if c.get("name") == id_or_name]
+        # `decl_brief` gives the whole type (the name search cuts it at 300 characters, and the
+        # right side of `regularityReduced_adj` was read with grep, dogfood/log/2026-12-03-erdos59-efr.md
+        # friction 3) and the axioms of a theorem
+        brief = await lean.request({"op": "decl_brief", "names": [id_or_name]})
+        exact = [c for c in brief.get("decls", []) if c.get("name") == id_or_name]
         if exact:
             c = exact[0]
-            r = {"ok": True, "name": c["name"], "type": c.get("type"), "module": c.get("module"),
+            r = {"ok": True, **{k: c[k] for k in ("name", "type", "module", "kind", "axioms", "trust", "status")
+                                if k in c},
                  "stored": False, "note": "a constant of the environment, not a stored statement"}
             body = proof_body(None, c["module"], c["name"]) if c.get("module") else None
             # a definition's body is what is asked for; a long proof only with `fields`

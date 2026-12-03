@@ -102,8 +102,10 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         async def request(req):
             if req["op"] == "get":
                 return {"ok": False, "error": "not found"}
-            return {"ok": True, "results": [{"query": req["queries"][0], "candidates": [
-                {"name": "Erdos53.sumsAndProducts", "type": "Finset ℤ → Finset ℤ", "module": "FC.ErdosProblems.«53»"}]}]}
+            self.assertEqual(req["op"], "decl_brief")  # the whole type, not the name search's cut one
+            return {"ok": True, "decls": [
+                {"name": n, "type": "Finset ℤ → Finset ℤ", "module": "FC.ErdosProblems.«53»", "kind": "definition"}
+                for n in req["names"] if n == "Erdos53.sumsAndProducts"]}
         server = SimpleNamespace(request=AsyncMock(side_effect=request), project=root)
         with patch.object(main, "lean", server, create=True), \
                 patch.dict(main.source_roots, {"fc": root}, clear=True):
