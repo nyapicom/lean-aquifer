@@ -498,8 +498,12 @@ def camel_joins(name: str) -> list[str]:
         if not a or not b or not b[0].isalpha():
             continue
         joined = parts[:i] + [a + b[0].upper() + b[1:]] + parts[i + 2:]
-        out.append((prefix + "." if prefix else "") + "_".join(joined))
-    return out[:3]
+        out.append((a, (prefix + "." if prefix else "") + "_".join(joined)))
+    # `not_mem` -> `notMem` is Mathlib's most common rename; it was cut off by the limit when it
+    # came late in the name (`card_insert_of_not_mem`, dogfood/log/2026-12-03-erdos59-efr.md
+    # friction 14)
+    out.sort(key=lambda p: p[0] != "not")
+    return [n for _, n in out][:3]
 
 
 async def suggest_names(r: dict) -> None:

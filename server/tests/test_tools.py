@@ -401,6 +401,16 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class CamelJoinTests(unittest.TestCase):
+    def test_not_mem_first(self):
+        # dogfood/log/2026-12-03-erdos59-efr.md friction 14
+        self.assertEqual(main.camel_joins("Finset.card_insert_of_not_mem")[0],
+                         "Finset.card_insert_of_notMem")
+
+    def test_finset_sum(self):
+        self.assertIn("tendsto_finsetSum", main.camel_joins("tendsto_finset_sum"))
+
+
 class ProvenanceTests(unittest.TestCase):
     def test_memo_results_carry_provenance_and_reload_on_change(self):
         import tempfile
