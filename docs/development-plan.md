@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-03（Claude。使用の周: Erdős 53 `variants.upper` を証明した）
+最終更新: 2026-12-03（Claude。Erdős 53 `variants.upper` を Palomar に申請、Erdős 30 を再申請）
 
 ## 目標と今の進め方
 
@@ -26,8 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [5 回目](retro/2026-12-03.md)）。
 
-1. 次: Erdős 53 `variants.upper`（[作業ファイル](../dogfood/Erdos53Upper.lean)、[記録](../dogfood/log/2026-12-03-erdos53-upper.md)。verify L1、上流にリンクも公開の証明もない）を Palomar に申請する（ルール 6。手順は [投稿の記録](../dogfood/log/2026-12-02-publish-erdos30-bounds.md)）。1 区切り
-2. その後: 下の候補のうち 30 分で直せるもの（2・3・5）をその場で直し、次の問題（番号順で 53 の次）
+1. 次: 下の候補のうち 30 分で直せるもの（2・3・5）をその場で直し、次の問題（番号順で 53 の次）
 
 ## 改修の候補
 
@@ -41,7 +40,10 @@
 
 ## 投稿（非同期）
 
-- Erdős 30 `balogh_furedi_roy`・`obryant`（https://github.com/nyapicom/erdos30-sidon-bounds commit 6b66ea7）: 初回の `g0kawo8fh80o` は Palomar 側の運用の問題（`api-credits-exhausted`）で `review-failed`。2026-12-03 に同じ commit で申請し直した: submission `yvu4v6gnqj4n`（[投稿の記録](../dogfood/log/2026-12-02-publish-erdos30-bounds.md)、状態の確認は `/Users/admin/g/erdos30-preflight/doc/status.sh submission`）。審査結果が出たらユーザーに見せ、登録と formal-conjectures への PR（Google CLA が要る）は指示を受けてから。トークンはリポジトリの外（`/Users/admin/g/erdos30-preflight/secret/`）
+状態の確認は `/Users/admin/g/erdos30-preflight/doc/status.sh submission 3000 <submission id>`。審査結果が出たらユーザーに見せ、登録と formal-conjectures への PR（Google CLA が要る）は指示を受けてから。トークンはリポジトリの外（`/Users/admin/g/erdos30-preflight/secret/`）
+
+- Erdős 30 `balogh_furedi_roy`・`obryant`（https://github.com/nyapicom/erdos30-sidon-bounds commit 6b66ea7）: 1 回目は `review-failed`（Palomar 側の api-credits-exhausted）、2 回目は `dispatch-lost`。2026-12-03 に同じ commit で 3 回目: submission `hjtrsnfu8d4z`（`awaiting-review`）。[投稿の記録](../dogfood/log/2026-12-02-publish-erdos30-bounds.md)
+- Erdős 53 `variants.upper`（https://github.com/nyapicom/erdos53-sums-products commit 6c8ffe8）: 2026-12-03 に申請、submission `p1hdq4hcb87q`。[記録](../dogfood/log/2026-12-03-erdos53-upper.md)
 
 ## 保留中（測定）
 
