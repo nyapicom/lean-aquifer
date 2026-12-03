@@ -45,8 +45,10 @@ In the order they paid off over 19 problems (ADR 0024, 0025):
 | Earlier failed approaches for a statement | `attempt_list(stmt_id)`; record with `attempt_record` |
 | Rarely needed | `search(goal=...)` (unifies a closed goal), `resolve`, `get`, `expand` |
 
-If none of these gives what you need and you fall back to `grep` over Mathlib's source, that is
-friction: log it with its cost (the number of extra calls).
+Do not `grep`, `find`, `sed` or `cat` Mathlib, the served corpora or the memo files: a hook
+(`dogfood/lookup_guard.py`, ADR 0028) blocks it. If Aquifer cannot answer, add
+`# aquifer-miss: <the failed Aquifer call>` to the command to pass, and log it as friction with
+its cost: each one shows what Aquifer lacks.
 
 Query writing: describe *what you want to show and where you are stuck*, in mathematical English,
 with the objects named by their usual names ("circumcenter of the triangle formed by the
