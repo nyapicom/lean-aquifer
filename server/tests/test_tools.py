@@ -637,3 +637,123 @@ class RelatedRepeatTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([x["line"] for x in first["related_by_meaning"]], [3, 9])
         self.assertEqual([x["line"] for x in second["related_by_meaning"]], [9])
         self.assertEqual(second["related_repeated"], [3])
+
+
+class PartialCheckTests(unittest.IsolatedAsyncioTestCase):
+    SRC = ("import Mathlib\n\ndef f (n : ℕ) : ℕ := n + 1\n\n"
+           "theorem a (n : ℕ) : f n = n + 1 := by\n  rfl\n\n"
+           "/-- doc -/\n@[simp] lemma b : (fun x : ℕ => x) = id := by\n  funext x\n  rfl\n\n"
+           "theorem c : f 0 = 1 := by\n  simp [f]\n\n"
+           "theorem d : ∀ n : ℕ, n = n\n  | 0 => rfl\n  | n + 1 => rfl\n")
+
+    def test_other_theorems_take_sorry_and_lines_are_kept(self):
+        from aquifer_mcp.partial import skip_proofs
+        new, skipped, unknown = skip_proofs(self.SRC, ["c", "zz"])
+        lines = new.split("\n")
+        self.assertEqual(len(lines), len(self.SRC.split("\n")))
+        self.assertEqual(lines[2], "def f (n : ℕ) : ℕ := n + 1")  # definitions are kept
+        self.assertEqual(lines[4], "theorem a (n : ℕ) : f n = n + 1 := sorry")
+        self.assertEqual(lines[8], "@[simp] lemma b : (fun x : ℕ => x) = id := sorry")
+        self.assertEqual(lines[12:14], ["theorem c : f 0 = 1 := by", "  simp [f]"])
+        self.assertIn("  | 0 => rfl", lines)  # no `:=` at depth 0: kept whole
+        self.assertEqual(skipped, {5: "a", 9: "b"})
+        self.assertEqual(unknown, ["zz"])
+
+    async def test_check_only_drops_what_the_skipped_proofs_add(self):
+        sent = {}
+
+        def answer(req):
+            sent.update(req)
+            return {"ok": True, "passed": False, "decls": [
+                {"name": "a", "line": 5, "trust": "rejected", "axioms": ["sorryAx"]},
+                {"name": "c", "line": 13, "trust": "rejected", "axioms": ["sorryAx"]},
+                {"name": "f", "line": 3, "trust": "L1", "axioms": []},
+                {"name": "d", "line": 16, "trust": "L1", "axioms": []}],
+                "messages": [{"severity": "warning", "line": 5, "text": "declaration uses `sorry`"},
+                             {"severity": "warning", "line": 9, "text": "declaration uses `sorry`"}]}
+        server = SimpleNamespace(request=AsyncMock(side_effect=answer))
+        with patch.object(main, "lean", server, create=True):
+            r = await main.check(self.SRC, suggest=False, only=["c"])
+        self.assertIn(":= sorry", sent["file"])
+        self.assertTrue(r["passed"])  # no errors in what was elaborated
+        self.assertEqual(r["skipped_proofs"], 2)
+        self.assertNotIn("sorry_lines", r)
+        self.assertNotIn("sorry_dependents", r)
+        self.assertNotIn("not_elaborated", r)
+        self.assertIn("note_only", r)
+
+
+class LeanProcessTests(unittest.IsolatedAsyncioTestCase):
+    async def test_a_cancelled_request_does_not_shift_the_answers(self):
+        from aquifer_mcp.lean import LeanServer
+        with tempfile.TemporaryDirectory() as d:
+            script = os.path.join(d, "echo.py")
+            open(script, "w").write(
+                "import json, sys, time\n"
+                "for line in sys.stdin:\n"
+                "    req = json.loads(line)\n"
+                "    time.sleep(req.get('sleep', 0))\n"
+                "    print(json.dumps({'ok': True, 'op': req['op']}), flush=True)\n")
+            lean = LeanServer(d, "serve", [])
+            lean.cmd = [sys.executable, script]
+            try:
+                with self.assertRaises(asyncio.TimeoutError):
+                    await asyncio.wait_for(lean.request({"op": "slow", "sleep": 0.5}), 0.1)
+                self.assertEqual(lean.owed, 1)
+                self.assertEqual((await lean.request({"op": "fast"}))["op"], "fast")
+                self.assertEqual(lean.owed, 0)
+            finally:
+                await lean.stop()
+
+
+class MessageNoteTests(unittest.IsolatedAsyncioTestCase):
+    async def run_check(self, msgs, source="source", briefs=()):
+        async def answer(req):
+            if req["op"] == "decl_brief":
+                return {"ok": True, "decls": [b for b in briefs if b["name"] in req["names"]]}
+            return {"ok": True, "passed": False, "decls": [], "messages": [dict(m) for m in msgs]}
+        server = SimpleNamespace(request=AsyncMock(side_effect=answer))
+        with patch.object(main, "lean", server, create=True):
+            return await main.check(source, suggest=False)
+
+    async def test_types_alike_up_to_bound_names_differ_in_hidden_arguments(self):
+        r = await self.run_check([{"severity": "error", "line": 3, "text":
+            "Type mismatch\n  h\nhas type\n  #({i ∈ s | p i}) ≤ 3\nbut is expected to have type\n  #({ψ ∈ s | p ψ}) ≤ 3"}])
+        m = r["messages"][0]
+        self.assertIn("bound variables", m["note_hidden_args"])
+        self.assertNotIn("differs", m)
+
+    async def test_rewrite_pattern_that_is_only_text_is_not_noted_as_hidden(self):
+        r = await self.run_check([
+            {"severity": "error", "line": 3, "text": "Tactic `rewrite` failed: Did not find an occurrence of the "
+             "pattern\n  c * B\nin the target expression\n  m * (2 * c * B) = 5\n\n⊢ False"},
+            {"severity": "error", "line": 4, "text": "Tactic `rewrite` failed: Did not find an occurrence of the "
+             "pattern\n  l\nin the target expression\n  8 ≤ lam\n\n⊢ False"}])
+        a, b = r["messages"]
+        self.assertNotIn("note_hidden_args", a)
+        self.assertIn("not as a subterm", a["note_not_subterm"])
+        self.assertNotIn("note_hidden_args", b)
+        self.assertNotIn("note_not_subterm", b)
+
+    async def test_motive_explanation_stays_out_of_differs(self):
+        r = await self.run_check([{"severity": "error", "line": 3, "text":
+            "Type mismatch\n  h\nhas type\n  a_long_name_one + a_long_name_two = a_long_name_three\nbut is expected "
+            "to have type\n  a_long_name_one + a_long_name_two = a_long_name_four\n\nThe motive is not type correct"}])
+        self.assertEqual(r["messages"][0]["differs"], ["a_long_name_three", "a_long_name_four"])
+
+    async def test_a_name_meaning_several_constants_under_open_is_noted(self):
+        source = "import Mathlib\nopen Finset Filter\n  rw [mem_sdiff] at h\n  exact (mem_pi.mp h)\n"
+        briefs = [{"name": "Finset.mem_sdiff", "type": "a ∈ s \\ t ↔ a ∈ s ∧ a ∉ t"},
+                  {"name": "Filter.mem_sdiff", "type": "s ∈ f \\ g ↔ …"},
+                  {"name": "Finset.mem_pi", "type": "…"}, {"name": "Filter.mem_pi", "type": "…", "protected": True}]
+        r = await self.run_check([{"severity": "error", "line": 3, "text": "Tactic `rewrite` failed"},
+                                  {"severity": "error", "line": 4, "text": "type mismatch"}], source, briefs)
+        a, b = r["messages"]
+        self.assertEqual([x["name"] for x in a["ambiguous"][0]["means"]], ["Finset.mem_sdiff", "Filter.mem_sdiff"])
+        self.assertNotIn("ambiguous", b)  # a protected name is not reached by `open`
+
+    async def test_ambiguity_error_keeps_only_listed_outside_constants(self):
+        r = await self.run_check([{"severity": "error", "line": 3, "text":
+            "Ambiguous term\n  mem_pi.mp h\nPossible interpretations:\n  Filter.mem_pi : …\n\n  Finset.mem_pi : …",
+            "outside_imports": [{"name": "h", "module": "Compfiles.Usa1975P1"}]}])
+        self.assertNotIn("outside_imports", r["messages"][0])

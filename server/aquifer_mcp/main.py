@@ -11,6 +11,7 @@ are provisional (`v0:stmt:…`, ADR 0010 §2).
 """
 import sqlite3
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -22,7 +23,7 @@ from mcp.types import TextContent
 
 from .attempts import Attempts
 from . import hot
-from . import memo
+from . import memo, partial, terms
 from .prior_art import attach as attach_prior_art, mark_work, prior_art
 from .renames import renames
 from . import source_context
@@ -732,11 +733,19 @@ def explain_hidden_args(m: dict) -> None:
     """A type mismatch or failed `rw` whose two sides print alike, differing only in instances:
     `exact`, `rw` and `simpa` failed on `DecidableRel` and `Fintype edgeSet` instances and the
     proof went round with `convert` (dogfood/log/2026-12-03-erdos59-efr.md friction 5, 8, 16).
-    Lean prints the differing application with `@` for a mismatch, and nothing for `rw`."""
+    Lean prints the differing application with `@` for a mismatch, and nothing for `rw`; when it
+    shows only other names for bound variables, the difference is hidden too (bnss23 friction 4, 8).
+    A `rw` pattern is noted only where it occurs as a subterm of the printed target (bnss23
+    friction 3, 12: `c * #B` in `2 * c * #B`, `l` in `lam`)."""
     text = m.get("text", "")
     mm = MISMATCH.search(text)
     if mm:
-        a, b = (" ".join(x.split()) for x in mm.groups())
+        # the expected type ends at the first blank line: a motive error goes on with an
+        # explanation, which went into `differs` (bnss23 friction 8)
+        a, b = (" ".join(x.split("\n\n")[0].split()) for x in mm.groups())
+        if terms.same_up_to_binders(a, b):
+            m["note_hidden_args"] = "the types are the same up to the names of bound variables: " + HIDDEN_ARGS
+            return
         if a != b and len(a) + len(b) > 60:
             da, db = term_diff(a, b)
             if da or db:
@@ -748,9 +757,15 @@ def explain_hidden_args(m: dict) -> None:
     if rw:
         pat = " ".join(rw.group(1).split())
         target = " ".join(rw.group(2).split("\n\n")[0].split())
-        if pat and pat in target:
+        found, sub = terms.subterm_occurrences(pat, target)
+        if sub:
             m["note_hidden_args"] = "the pattern occurs in the target as printed: " + HIDDEN_ARGS + \
                 "; `set_option pp.explicit true in` before the declaration shows them"
+        elif found:
+            m["note_not_subterm"] = (
+                "the pattern's text occurs in the target but not as a subterm: operators of the same "
+                "precedence group to the left (`a * b * c` is `(a * b) * c`; `^`, `∧`, `∨`, `→` to the "
+                "right). Reassociate first (`mul_assoc`, `add_assoc`) or rewrite a subterm")
 
 
 def compact_messages(r: dict) -> None:
@@ -798,8 +813,92 @@ def compact_messages(r: dict) -> None:
         r["sorry_lines"] = [m.get("line") for m in sorry]
 
 
+OPEN_LINE = re.compile(r"^\s*open\s+(?:scoped\s+)?(.*)$")
+NAME_USE = re.compile(r"(?<![\w.'`@])([^\W\d][\w'!?₀-₉]*(?:\.[^\W\d][\w'!?₀-₉]*)*)")
+
+
+def file_opens(source: str) -> list[str]:
+    """Namespaces opened by `open` lines of the file (`open A B in` included)."""
+    out: list[str] = []
+    for line in source.split("\n"):
+        m = OPEN_LINE.match(line)
+        if not m:
+            continue
+        body = re.sub(r"\(.*?\)|\bhiding\b.*|\brenaming\b.*", "", m.group(1))
+        for w in body.split():
+            if w == "in":
+                break
+            if re.fullmatch(r"[^\W\d][\w'.]*", w) and w not in out:
+                out.append(w)
+    return out
+
+
+async def note_ambiguous(r: dict, source: str) -> None:
+    """An error on a line that uses a name meaning several constants under the file's `open`s:
+    with `open Finset Filter`, `rw [mem_sdiff]` silently took `Filter.mem_sdiff`, and
+    `(mem_sdiff.mp h).1` failed as "projections cannot be used on functions" without saying
+    that the name was ambiguous (dogfood/log/2026-12-03-erdos61-bnss23.md friction 2, 9)."""
+    errors = [m for m in r.get("messages") or [] if m.get("severity") == "error"
+              and "mbiguous" not in m.get("text", "") and isinstance(m.get("line"), int)]
+    opens = file_opens(source)
+    if not errors or not opens:
+        return
+    lines = source.split("\n")
+    wanted: dict[int, list[tuple[str, list[str]]]] = {}
+    names: set[str] = set()
+    for k, m in enumerate(errors):
+        text = re.sub(r"--.*", "", lines[m["line"] - 1]) if 0 < m["line"] <= len(lines) else ""
+        uses = []
+        for word in dict.fromkeys(NAME_USE.findall(text)):
+            parts = word.split(".")
+            for n in range(1, len(parts) + 1):
+                stem = ".".join(parts[:n])
+                cands = [stem] + [f"{ns}.{stem}" for ns in opens]
+                uses.append((stem, cands))
+                names.update(cands)
+        wanted[k] = uses
+    if not names or len(names) > 600:
+        return
+    found = await lean.request({"op": "decl_brief", "names": sorted(names)})
+    brief = {d["name"]: d for d in (found.get("decls") or [])
+             if isinstance(found, dict) and not d.get("protected")} if isinstance(found, dict) else {}
+    for k, m in enumerate(errors):
+        out, done = [], set()
+        for stem, cands in wanted[k]:
+            root = stem.split(".")[0]
+            if root in done:
+                continue
+            hits = [c for c in cands if c in brief]
+            if len(hits) >= 2:
+                done.add(root)
+                out.append({"name": stem, "means": [
+                    {"name": c, "type": " ".join(str(brief[c].get("type", "")).split())[:160]} for c in hits]})
+        if out:
+            m["ambiguous"] = out[:3]
+            m["note_ambiguous"] = ("under the file's `open`s these names mean several constants; Lean "
+                                   "takes the first interpretation that elaborates (`rw`/`simp` may take "
+                                   "the wrong one silently): qualify the one you mean")
+
+
+def unrelated_outside(r: dict) -> None:
+    """On an ambiguity error the Lean side names every word of the message found in a module the
+    file does not import, local hypotheses included (`h` of a Compfiles problem, bnss23 friction 2):
+    keep the constants listed as interpretations."""
+    for m in r.get("messages") or []:
+        text = m.get("text", "")
+        if "mbiguous" not in text or not m.get("outside_imports"):
+            continue
+        keep = [o for o in m["outside_imports"] if re.search(
+            rf"^\s*(?:_root_\.)?{re.escape(o.get('name', ''))} :", text, re.M)]
+        if keep:
+            m["outside_imports"] = keep
+        else:
+            del m["outside_imports"]
+
+
 @mcp.tool(structured_output=False)
-async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
+async def check(file: str, suggest: bool = True, details: bool = False,
+                only: list[str] | None = None) -> dict:
     """Elaborate a Lean file against the served Mathlib (in seconds). `file` is the file's text
     or the absolute path of a `.lean` file (line numbers refer to that file). Imports must be modules of
     the served environment (e.g. `import Mathlib`). Returns `passed`, the messages (errors with
@@ -829,14 +928,28 @@ arguments (and a `rw` whose pattern occurs in the target as printed) carries `no
     definitions (natural-language search); they are not applied: read the type before using one.
     A `sorry` goal answered in an earlier check is not answered again (its line in `related_repeated`).
     Set `suggest=False` to skip retrieval. This is a resident-environment check: final files
-    should also be compiled with their declared imports."""
+    should also be compiled with their declared imports.
+    `only`: names of theorems/lemmas whose proofs to elaborate; every other theorem's proof is
+    taken as `sorry` (statements, definitions and instances are still elaborated, line numbers
+    are unchanged). For a long file (one request has a time limit, about 60 s): pass the
+    declarations you changed; their `sorry` warnings and dependents are not reported for the
+    skipped ones (`skipped_proofs` counts them). Run a full `check` or `verify` at the end."""
     enabled = suggest and os.environ.get("AQUIFER_CHECK_SUGGESTIONS", "on") != "off"
     by_meaning = enabled and os.environ.get("AQUIFER_NL_SEARCH") != "off" and \
         os.environ.get("AQUIFER_CHECK_NL_SUGGESTIONS", "on") != "off"
     file, error = lean_source(file)
     if error:
         return error
-    r = await lean.request({"op": "check", "file": file, "suggest": enabled, "goal_text": by_meaning})
+    skipped, unknown = {}, []
+    sent = file
+    if only:
+        sent, skipped, unknown = partial.skip_proofs(file, only)
+    r = await lean.request({"op": "check", "file": sent, "suggest": enabled, "goal_text": by_meaning})
+    if isinstance(r, dict) and only:
+        partial.drop_skipped(r, skipped)
+        r["skipped_proofs"] = len(skipped)
+        if unknown:
+            r["only_unknown"] = unknown  # no theorem or lemma of the file has these names
     if isinstance(r, dict) and redeclares_served(r):
         # The file is (a version of) a module the resident environment already loads, e.g. a
         # memo file after `memo_sync.py`: every declaration "has already been declared". Compile it
@@ -853,6 +966,11 @@ arguments (and a `rw` whose pattern occurs in the target as printed) carries `no
         return finish(r)
     if isinstance(r, dict):
         not_elaborated(r, file)
+        if skipped and r.get("not_elaborated"):
+            names = set(skipped.values())
+            r["not_elaborated"] = [d for d in r["not_elaborated"] if d["name"] not in names]
+            if not r["not_elaborated"]:
+                del r["not_elaborated"]
         if r.get("uses_outside_imports"):
             # the file relies on a constant (often an instance found by search) of a module it
             # does not import: `verify` may fail (dogfood/log/2026-12-03-erdos59-efr.md friction
@@ -860,9 +978,19 @@ arguments (and a `rw` whose pattern occurs in the target as printed) carries `no
             r["note_outside"] = ("declarations use constants of modules the file does not import "
                                  "(`uses_outside_imports`), so `verify` may fail there; run `verify` "
                                  "or give the instance yourself")
+    if isinstance(r, dict) and r.get("ok") and not r.get("passed"):
+        unrelated_outside(r)
+        await note_ambiguous(r, file)
     if isinstance(r, dict) and not details:
         compact_decls(r)
         compact_messages(r)
+    if isinstance(r, dict) and only and r.get("ok"):
+        # everything after a skipped proof depends on a `sorry`: not worth listing. `passed`
+        # here means no errors in what was elaborated
+        r.pop("sorry_dependents", None)
+        r["passed"] = not any(m.get("severity") == "error" for m in r.get("messages") or [])
+        r["note_only"] = ("proofs of the theorems not in `only` were taken as `sorry`: run a full "
+                          "`check` or `verify` before relying on the file")
     if isinstance(r, dict) and r.get("ok"):
         await suggest_names(r)
     goals = r.pop("open_goals", None) if isinstance(r, dict) else None
@@ -1047,12 +1175,23 @@ def setup(a: argparse.Namespace, keep=None) -> None:
     watch = [os.path.abspath(k) for _, k, _, _ in a.corpus] + [os.path.abspath(f) for f in a.local] + \
         [os.path.abspath(a.serve_bin)]
     lean = LeanServer(os.path.abspath(a.project), os.path.abspath(a.serve_bin), args, watch)
+    lean.autowarm = os.environ.get("AQUIFER_WARM", "on") != "off"
     attempts = Attempts(a.attempts)
+
+
+@contextlib.asynccontextmanager
+async def warm_on_connect(_server):
+    """Start the Lean process when the client connects rather than on the first tool call: its
+    import takes about 100 s, and a new session's first `get` timed out twice
+    (dogfood/log/2026-12-03-erdos61-bnss23.md friction 11). `AQUIFER_WARM=off` keeps the old way."""
+    lean.warm()
+    yield {}
 
 
 def main() -> None:
     a = parse_args()
     setup(a)
+    mcp._mcp_server.lifespan = warm_on_connect
     # a changed aquifer_mcp/*.py is loaded before the next tool call, without a reconnect
     # (AQUIFER_HOT_RELOAD=off keeps the code fixed, e.g. for a benchmark run)
     if os.environ.get("AQUIFER_HOT_RELOAD", "on") != "off":

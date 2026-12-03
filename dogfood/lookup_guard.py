@@ -12,8 +12,11 @@ import re
 import sys
 
 GUARDED = re.compile(r"\.lake/packages|ingest/work/served|dogfood/Memo|/mathlib/|Mathlib/[A-Z]")
-LOOKUP = re.compile(r"(^|[|;&(`\s])(grep|rg|egrep|find|sed|awk|cat|head|tail|less)\s")
+LOOKUP_CMDS = {"grep", "rg", "egrep", "find", "sed", "awk", "cat", "head", "tail", "less"}
 BYPASS = re.compile(r"#\s*aquifer-(miss|dev):\s*\S")
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1")
+# stdout to a file (not `2>`, `>&2`, `>/dev/null`): the command copies, it does not show
+TO_FILE = re.compile(r"(?<![0-9&>])>>?\s*(?!&|/dev/null)[^\s|;&]")
 
 MESSAGE = (
     "Blocked by dogfood/lookup_guard.py (ADR 0028): look this up with Aquifer "
@@ -23,13 +26,55 @@ MESSAGE = (
 )
 
 
+def strip_heredocs(cmd: str) -> str:
+    """Drop the bodies of here-documents: text appended to a log is not a lookup."""
+    out, end = [], None
+    for line in cmd.split("\n"):
+        if end is not None:
+            if line.strip() == end:
+                end = None
+            continue
+        out.append(line)
+        m = HEREDOC.search(line)
+        if m:
+            end = m.group(2)
+    return "\n".join(out)
+
+
+def is_lookup(cmd: str) -> bool:
+    """A lookup command (grep, sed, cat, ...) that reads the served sources or the memo and shows
+    what it read. Not: `git add dogfood/Memo/...`, a commit message or a here-document that
+    mentions those paths, a copy of a memo file to another file (`cat … > out`, `sed … > out`,
+    `sed -i`) (dogfood/log/2026-12-03-erdos61-bnss23.md friction 14, 16). `cd` into a guarded
+    directory makes the later lookups of the command guarded."""
+    cmd = strip_heredocs(cmd)
+    inside = False
+    for pipeline in re.split(r"\n|;|&&|\|\|", cmd):
+        copies = bool(TO_FILE.search(pipeline))
+        for stage in pipeline.split("|"):
+            words = [w for w in stage.split() if not re.fullmatch(r"\w+=\S*", w)]
+            if not words:
+                continue
+            name = words[0].rsplit("/", 1)[-1].strip("(`")
+            if name == "cd":
+                inside = bool(GUARDED.search(stage))
+                continue
+            if name == "xargs" and len(words) > 1:
+                name = words[1].rsplit("/", 1)[-1]
+            if name not in LOOKUP_CMDS or copies or (name == "sed" and "-i" in words):
+                continue
+            if inside or GUARDED.search(stage) or (name == "xargs" and GUARDED.search(pipeline)):
+                return True
+    return False
+
+
 def main() -> None:
     data = json.load(sys.stdin)
     tool = data.get("tool_name")
     inp = data.get("tool_input") or {}
     if tool == "Bash":
         cmd = inp.get("command", "")
-        blocked = bool(GUARDED.search(cmd) and LOOKUP.search(cmd) and not BYPASS.search(cmd))
+        blocked = is_lookup(cmd) and not BYPASS.search(cmd)
     elif tool == "Read":
         path = inp.get("file_path", "")
         blocked = bool(re.search(r"\.lake/packages|ingest/work/served", path))

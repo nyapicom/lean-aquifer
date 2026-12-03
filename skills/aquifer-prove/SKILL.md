@@ -36,6 +36,7 @@ In the order they paid off over 19 problems (ADR 0024, 0025):
 | Need | Tool |
 |---|---|
 | Elaborate my file; fix an error | `check(file)` — an unknown or renamed name comes with `did_you_mean`, a deprecated one with `deprecated`; open goals with `suggestions` and `related_by_meaning` |
+| Elaborate part of a long file (one request has a ~60 s limit) | `check(file, only=["lemma_i_changed", …])` — the other theorems' proofs are taken as `sorry`; full `check`/`verify` at the end |
 | A result I can describe in words or as a formula (memo, corpora and Mathlib) | `search(query=..., proved_only=True)` |
 | A Mathlib name I half remember | `search(name="IsEquivalent tendsto_div")` (words separated by spaces) |
 | The API of one Mathlib file or namespace | `search(module="StieltjesFunction", name="measure")` (names only; instead of `grep` on the sources) |

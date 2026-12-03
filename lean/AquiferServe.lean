@@ -608,6 +608,8 @@ def Server.declBrief (s : Server) (req : Json) : IO Json := do
     let module := (s.env.getModuleIdxFor? n).map fun i => toString s.env.header.moduleNames[i.toNat]!
     let mut b := Json.mkObj [("name", name), ("type", ← s.ppType n), ("module", toJson module),
       ("kind", if ci matches .thmInfo _ then "theorem" else "definition")]
+    -- a protected name is not reached by `open` (the MCP layer's ambiguity note needs this)
+    if isProtected s.env n then b := b.setObjVal! "protected" true
     -- a deprecated name and its replacement, before it is used (the name search leaves deprecated
     -- names out; dogfood/log/2026-12-03-erdos59-efr.md friction 26)
     if let some d := Linter.deprecatedAttr.getParam? s.env n then
