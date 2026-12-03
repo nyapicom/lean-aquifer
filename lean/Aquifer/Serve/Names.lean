@@ -21,16 +21,18 @@ def nameTokens (n : Name) : Array String :=
 
 /-- The searchable constants of `env`: no internal or private names, no instances or
 auxiliary declarations, nothing from Lean's own implementation, and no deprecated aliases. -/
+def listable (env : Environment) (c : Name) : Bool :=
+  !(c.isInternalDetail || isPrivateName c || isAuxRecursor env c || isNoConfusion env c ||
+    (`Lean).isPrefixOf c || Linter.isDeprecated env c || isInstanceCore env c)
+
 def nameTable (env : Environment) : Array (Name × Array String) := Id.run do
   let mut out := #[]
   for i in [0:env.header.moduleNames.size] do
     let m := env.header.moduleNames[i]!
     if (`Lean).isPrefixOf m || (`Lake).isPrefixOf m then continue
     for c in env.header.moduleData[i]!.constNames do
-      if c.isInternalDetail || isPrivateName c || isAuxRecursor env c || isNoConfusion env c then
-        continue
-      if (`Lean).isPrefixOf c || Linter.isDeprecated env c || isInstanceCore env c then continue
-      out := out.push (c, nameTokens c)
+      if listable env c then
+        out := out.push (c, nameTokens c)
   return out
 
 /-- Constants whose name is close to `q`. Each word of `q` that the candidate has counts 5,

@@ -23,6 +23,7 @@ from mcp.types import TextContent
 from .attempts import Attempts
 from . import hot
 from . import memo
+from .prior_art import attach as attach_prior_art, mark_work, prior_art
 from .lexical import LexicalIndex
 from .nl import NLIndex, goal_query, load_summaries
 from .lean import LeanServer
@@ -123,7 +124,7 @@ async def resolve(statement: str, opens: list[str] | None = None) -> dict:
 @mcp.tool(structured_output=False)
 async def search(goal: str | None = None, source: str | None = None, query: str | None = None,
                  opens: list[str] | None = None, limit: int = 10, mode: str = "auto",
-                 proved_only: bool = False, name: str | None = None) -> dict:
+                 proved_only: bool = False, name: str | None = None, module: str | None = None) -> dict:
     """Find stored results that close or reduce a goal, match a description, or share a source.
 
     - `query`: plain English (or keywords) describing the fact, object or problem you need, e.g.
@@ -145,16 +146,68 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
       statement formalizing that problem (problem statements and their auxiliary lemmas), the
       problem's own file first, up to `limit` (`total` gives the count; `proved_only` applies).
       Each row's `axioms` is an index into the response's `axiom_sets`; `other_sources` lists
-      the sources besides the one asked for.
+      the sources besides the one asked for. Prior art comes with it: `work_proof` (a work file
+      here that restates and proves the statement), `public_proofs` (GitHub code search for the
+      statement's name: repository and path) and `prior_art.repos` (public repositories with a
+      proof for this problem number). These are links, not checked by Aquifer.
       With the memo served, `source="memo"` lists the memo topics and `source="memo:Sidon"` the
       entries of `AquiferMemo.Sidon` (name, kind, first sentence of the docstring, status, axioms).
     - `name`: a name or fragment such as "Nat.Coprime.mul" or "ordCompl_mul": constants of the whole
       environment (Mathlib included, docstring or not) whose name contains its words, with types.
+    - `module`: a module ("Mathlib.Order.LeftRightLim") or a namespace ("StieltjesFunction"): the
+      names it declares, without types, sorted (a namespace's grouped by module, relative to
+      it; up to 300). With `name`, only names containing all of its words. An unknown module
+      returns `modules_like`.
     A result with `external_proof` is not proved here, but a proof of it is linked elsewhere
     (formal-conjectures' `formal_proof`: kind and link; not checked by Aquifer).
     A memo result's `provenance` is an index into the response's `provenance_sets`.
     Mathlib itself is not indexed; use `exact?` / Loogle for Mathlib lemmas."""
+    if module:
+        return finish(await module_listing(module, name))
     return finish(await search_inner(goal, source, query, opens, limit, mode, proved_only, name))
+
+
+MODULE_LIMIT = 300
+# equation lemmas and `congr_simp` lemmas generated for a definition
+GENERATED = re.compile(r"\.(?:congr_simp|eq_def|eq_\d+|sizeOf_spec)$")
+
+
+def name_words(s: str) -> list[str]:
+    return [w for w in re.split(r"[._\s]+", s.lower()) if w]
+
+
+async def module_listing(module: str, words: str | None) -> dict:
+    """`search(module=…)`: a module's or namespace's names (dogfood/log/2026-12-03-erdos50-singular.md
+    friction 5: the API of `StieltjesFunction` and `LeftRightLim` was read with `grep` 12 times)."""
+    r = await lean.request({"op": "module_decls", "module": module})
+    if not r.get("ok") and "modules_like" in r:
+        # a guessed path (`Mathlib.Order.LeftRightLim` for `Mathlib.Topology.Order.LeftRightLim`):
+        # the modules named like its last component; one of them is listed directly
+        like = (await lean.request({"op": "module_decls", "module": module.rsplit(".", 1)[-1]})) \
+            if "." in module else r
+        cands = [m for m in like.get("modules_like", []) if m.rsplit(".", 1)[-1] == module.rsplit(".", 1)[-1]]
+        if len(cands) == 1:
+            r = await lean.request({"op": "module_decls", "module": cands[0]})
+            r["guessed"] = cands[0]
+        else:
+            r["modules_like"] = like.get("modules_like", [])
+            return r
+    if not r.get("ok"):
+        return r
+    want = name_words(words or "")
+    total, shown, out = 0, 0, {}
+    for m, names in r["modules"].items():
+        keep = sorted(n for n in names if all(w in n.lower() for w in want) and not GENERATED.search(n))
+        total += len(keep)
+        if keep and shown < MODULE_LIMIT:
+            out[m] = keep[:MODULE_LIMIT - shown]
+            shown += len(out[m])
+    res = {"ok": True, r["kind"]: r.get("guessed", module), "total": total, "modules": out}
+    if "guessed" in r:
+        res["note_module"] = f"no module {module}; listed {r['guessed']}"
+    if total > shown:
+        res["note"] = f"first {shown} of {total}; give `name` words to narrow"
+    return res
 
 
 async def search_inner(goal, source, query, opens, limit, mode, proved_only, name) -> dict:
@@ -163,14 +216,26 @@ async def search_inner(goal, source, query, opens, limit, mode, proved_only, nam
             return {"ok": False, "error": "limit at least 1 for name search"}
         # A larger limit is cut to 20 instead of refused: `limit=30` cost a second call
         # (dogfood/log/2026-12-02-erdos50-schoenberg.md friction 1).
-        r = await lean.request({"op": "names", "queries": [name], "limit": min(limit, 20)})
-        return {"ok": True, "results": r["results"][0]["candidates"]} if r.get("ok") else r
+        # also the camelCase joins of the last words (`Measure finset_sum_apply` reaches
+        # `Measure.finsetSum_apply`, dogfood/log/2026-12-03-erdos50-singular.md friction 3): a
+        # candidate ending in a joined word comes first
+        joins = camel_joins(name.strip().replace(" ", "."))
+        r = await lean.request({"op": "names", "queries": [name] + joins, "limit": min(limit, 20)})
+        if not r.get("ok"):
+            return r
+        first, rest = [], []
+        tails = tuple(j.rsplit(".", 1)[-1] for j in joins)
+        for res in r["results"][1:]:
+            first += [c for c in res["candidates"] if c["name"].endswith(tails) and c not in first]
+        rest = [c for c in r["results"][0]["candidates"] if c not in first]
+        return {"ok": True, "results": (first + rest)[:min(limit, 20)]}
     if source:
         if not 1 <= limit <= 200:
             return {"ok": False, "error": "limit between 1 and 200 for source search"}
         if (source == "memo" or source.startswith("memo:")) and "memo" in source_roots:
             return await memo.listing(lean, source_roots["memo"], source, limit, proved_only)
-        return limit_source(await lean.request({"op": "source", "source": source}), source, limit, proved_only)
+        r = limit_source(await lean.request({"op": "source", "source": source}), source, limit, proved_only)
+        return await attach_prior_art(r, source)
     if query:
         if os.environ.get("AQUIFER_NL_SEARCH") == "off":
             return {"ok": False, "error": "natural-language search disabled"}
@@ -197,7 +262,7 @@ async def search_inner(goal, source, query, opens, limit, mode, proved_only, nam
             except (ValueError, sqlite3.Error) as exc:
                 result["lexical_error"] = str(exc)
         return result
-    return {"ok": False, "error": "give `goal`, `query`, `name` or `source`"}
+    return {"ok": False, "error": "give `goal`, `query`, `name`, `module` or `source`"}
 
 
 @mcp.tool(structured_output=False)
@@ -373,6 +438,7 @@ def finish(r):
     (`hot`), but a failed reload or changed tool descriptions are reported. Rebuilding
     `aquifer-serve` needs no reconnect either: the Lean process restarts by itself."""
     mark_external(r)
+    mark_work(r)
     mark_provenance(r)
     r = prune(r)
     if isinstance(r, dict):
@@ -671,6 +737,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                    help="formal_proof annotations (ingest/fc/FormalProofs.lean) shown as `external_proof`")
     p.add_argument("--provenance", action="append", default=[],
                    help="origins of corpus declarations (memo-provenance.ndjson), shown as `provenance`")
+    p.add_argument("--work-dir", help="proof work files (dogfood/*.lean) shown as `work_proof`")
+    p.add_argument("--prior-art", help="public repositories by problem (ingest/prior_art_sync.py)")
+    p.add_argument("--prior-art-cache", help="cache of GitHub code searches; without it none are run")
     p.add_argument("--attempts", required=True)
     return p.parse_args(argv)
 
@@ -696,6 +765,10 @@ def setup(a: argparse.Namespace, keep=None) -> None:
         args += ["--exclude", os.path.abspath(f)]
     external_proofs.update(load_external_proofs(a.external_proofs))
     provenance.paths = [os.path.abspath(f) for f in a.provenance]
+    prior_art.work_dir = os.path.abspath(a.work_dir) if getattr(a, "work_dir", None) else None
+    prior_art.index_path = os.path.abspath(a.prior_art) if getattr(a, "prior_art", None) else None
+    prior_art.cache_path = os.path.abspath(a.prior_art_cache) if getattr(a, "prior_art_cache", None) else None
+    prior_art.live = prior_art.cache_path is not None
     nl_index.denied = set(a.deny_source)
     nl_index.summaries = load_summaries(a.nl_summaries)
     # Mathlib's docstrings in the natural-language search; off by default so that the recorded

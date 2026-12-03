@@ -38,6 +38,7 @@ In the order they paid off over 19 problems (ADR 0024, 0025):
 | Elaborate my file; fix an error | `check(file)` — an unknown or renamed name comes with `did_you_mean`, a deprecated one with `deprecated`; open goals with `suggestions` and `related_by_meaning` |
 | A result I can describe in words or as a formula (memo, corpora and Mathlib) | `search(query=..., proved_only=True)` |
 | A Mathlib name I half remember | `search(name="IsEquivalent tendsto_div")` (words separated by spaces) |
+| The API of one Mathlib file or namespace | `search(module="StieltjesFunction", name="measure")` (names only; instead of `grep` on the sources) |
 | What a memo topic holds | `search(source="memo:Sidon")` (topics: `source="memo"`) |
 | Everything stored about a named problem | `search(source="erdos:50")` |
 | Final standalone compile and axiom audit | `verify(file, declaration)` |
@@ -61,9 +62,10 @@ hypotheses go to `goal`.
 Work in one file per target (the *work file*) plus one memo file per topic (see Memo). Each cycle:
 
 ### 1. Plan
-- Prior art first: does a Lean proof of this statement (or a stronger one) already exist? The
-  `formal_proof` link in formal-conjectures, `gh search code "<theorem name>"`, and the READMEs of
-  known proof repositories. A public proof decides whether to post it, and its README may give
+- Prior art first: does a Lean proof of this statement (or a stronger one) already exist?
+  `search(source="erdos:N")` returns `external_proof` (formal-conjectures' `formal_proof`),
+  `work_proof` (a work file here), `public_proofs` (GitHub code search for the name) and
+  `prior_art.repos` (repositories laid out by problem number); open the READMEs of the hits. A public proof decides whether to post it, and its README may give
   the route (read the proof idea, not the Lean code).
 - `attempt_list` for the target, `search(source=...)` if it has a source ID, and 2–3
   `search(query=...)` on the main idea of the intended proof.

@@ -138,8 +138,8 @@ bench/                  -- 指標の計測（重複率、再利用の効果、�
 
 **中核の 3 つ**（優先は作業記録で時間を使った順に、ふりかえりで見直す）
 
-- A. 作業台: `check` の誤りから直し方へ（改名・非推奨・引数の違い。`did_you_mean`・`deprecated` は入れた）、モジュールの宣言の一覧、ゴールへの候補
-- B. 先行調査: 主張（formal-conjectures の名前、出典、型、言葉）から、外部の Lean の証明（formal-conjectures の `formal_proof`、公開リポジトリ、Mathlib の PR、Palomar）と、要る道具が Mathlib・メモにあるかを返す。対象のリポジトリとライセンスは Q-PRIOR-1
+- A. 作業台: `check` の誤りから直し方へ（改名・非推奨・引数の違い。`did_you_mean`・`deprecated` は入れた）、モジュールの宣言の一覧（`search(module=)`）、ゴールへの候補
+- B. 先行調査: 主張（formal-conjectures の名前、出典、型、言葉）から、外部の Lean の証明（formal-conjectures の `formal_proof`、公開リポジトリ、Mathlib の PR、Palomar）と、要る道具が Mathlib・メモにあるかを返す。最小版は `search(source=…)` の `work_proof`・`public_proofs`・`prior_art`（リンクだけ。ADR 0027）。Mathlib の PR と Palomar は未対応
 - C. 図書館: メモの自動収録、作業ファイルで証明した主張の索引（出典で引ける）、一般化と重複の束ね、使われないものの整理、上流への昇格
 
 1. **解析のみ**（サービスは作らない）

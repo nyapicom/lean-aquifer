@@ -20,6 +20,7 @@ Protocol: one JSON object per line on stdin, one per line on stdout, in order.
   {"op": "mathlib_doc_page", "start": 0}   (Mathlib declarations with docstrings, for the NL search)
   {"op": "decl_brief", "names": ["…"]}   (type, module, axioms and trust of any declaration)
   {"op": "names", "queries": ["Nat.Coprime.mul"], "limit": 5}   (constants with names close to each)
+  {"op": "module_decls", "module": "Mathlib.Order.LeftRightLim"}   (a module's or namespace's names)
 Every response has "ok": true/false; on false, "error" says why.
 -/
 import Aquifer.Serve.Elab
@@ -610,6 +611,34 @@ def Server.names (s : Server) (table : Array (Name × Array String)) (req : Json
     out := out.push <| Json.mkObj [("query", q), ("candidates", Json.arr cs)]
   return Json.mkObj [("ok", true), ("results", Json.arr out)]
 
+/-- The names declared in a module (`Mathlib.Order.LeftRightLim`), or else under a namespace
+(`StieltjesFunction`, grouped by module), in declaration order: listing an API by name
+(dogfood/log/2026-12-03-erdos50-singular.md friction 5, `grep` of the sources 12 times). When
+neither exists, modules whose name contains the query. -/
+def Server.moduleDecls (s : Server) (req : Json) : IO Json := do
+  let .ok q := req.getObjValAs? String "module" | return err "missing module"
+  let n := q.trimAscii.toString.toName
+  let names := s.env.header.moduleNames
+  if let some i := names.idxOf? n then
+    let cs := s.env.header.moduleData[i]!.constNames.filter (listable s.env)
+    return Json.mkObj [("ok", true), ("kind", "module"),
+      ("modules", Json.mkObj [(q, toJson (cs.map toString))])]
+  let mut groups : Std.HashMap Nat (Array String) := {}
+  let mut order : Array Nat := #[]
+  for i in [0:names.size] do
+    for c in s.env.header.moduleData[i]!.constNames do
+      if n.isPrefixOf c && c != n && listable s.env c then
+        unless groups.contains i do order := order.push i
+        groups := groups.alter i fun a => some ((a.getD #[]).push
+          (toString (c.replacePrefix n .anonymous)))
+  if !order.isEmpty then
+    return Json.mkObj [("ok", true), ("kind", "namespace"), ("modules", Json.mkObj <|
+      order.toList.map fun i => (toString names[i]!, toJson (groups.getD i #[])))]
+  let low := q.toLower
+  let close := names.filter (fun m => (toString m).toLower.contains low) |>.extract 0 20
+  return Json.mkObj [("ok", false), ("error", s!"no module or namespace {q}"),
+    ("modules_like", toJson (close.map toString))]
+
 def Server.handle (s : Server) (decls : Thunk (Array (Name × Name)))
     (table : Thunk (Array (Name × Array String))) (line : String) : IO Json := do
   let some req := (Json.parse line).toOption | return err "invalid JSON"
@@ -618,6 +647,7 @@ def Server.handle (s : Server) (decls : Thunk (Array (Name × Name)))
   | some "mathlib_doc_page" => s.mathlibDocPage decls.get req
   | some "decl_brief" => s.declBrief req
   | some "names" => s.names table.get req
+  | some "module_decls" => s.moduleDecls req
   | some "lexical_page" =>
     let start := (req.getObjValAs? Nat "start").toOption.getD 0
     let stop := min (start + 128) s.index.entries.size

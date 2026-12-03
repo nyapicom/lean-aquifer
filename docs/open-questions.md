@@ -77,6 +77,7 @@
 ### 先行調査（ADR 0024）
 
 - **Q-PRIOR-1** 先行調査の対象と取り方。候補: formal-conjectures の `formal_proof`（取り込み済み）、plby/lean-proofs（Apache-2.0）、lefttosolve2/open-math-agents、GuillaumeBAUD-coder/open-math-agents（ライセンスなし）、ChironTheCentaur/rh-lab-*、Mathlib の開いた PR、Palomar の公開の提出。決めること: (1) 取り込む（索引にする）か、`gh search code` を問い合わせ時に呼ぶか、(2) ライセンスのないリポジトリは、リンクと主張の名前だけを持ち、証明の本文は持たない（不変条件 8）か、(3) 主張との照合の仕方（formal-conjectures の名前が一致するもの、型の正規化キー、言葉）。
+  - 2026-12-03 に最小版を決めた（ADR 0027）: (1) 問題番号で並ぶリポジトリは索引、それ以外は問い合わせ時のコード検索（キャッシュ付き）、(2) リンクと名前だけ、(3) 名前で照合。残り: Mathlib の開いた PR、Palomar の公開の提出、名前の違う証明（型・言葉での照合）
 
 ### 外部への報告
 

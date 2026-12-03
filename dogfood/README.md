@@ -26,7 +26,7 @@
    - `/clear` の区切りは Plan の後と Finish の後（改修の周や申請は 1 つで 1 区切り）。subagent を使わずに親が Work をした区間は、節が終わるか `check` が 10 回を超えたところでも区切る
    - 区切りでは、作業ファイルの冒頭のコメントに「次:」の行（次に埋める `sorry` と方針、1〜3 行）を書き、in progress でコミットし、ユーザーに `/clear` してよいと伝える。再開は開発計画の現在地 → 「次:」の行 → `check`
    - `server/aquifer_mcp/*.py` の変更は次の呼び出しで読み込み直されるので再接続は頼まない。結果に `server_stale` か `server_tools_changed` が出たときだけ `/mcp` での aquifer の再接続も伝える（ADR 0022）
-6. **投稿**: 投稿に値する主張（上流の formal-conjectures にリンクも開いた PR もなく、公開の Lean の証明も見つからない研究の結果。`gh search code "erdos_<番号>"` で探す。Erdős 43 `parts.ii` は plby/lean-proofs に証明があった）を証明したら、その場で Palomar への申請まで進める（2026-12-02 ユーザーの指示）。手順は [投稿の記録](log/2026-12-02-publish-erdos30-bounds.md)（PalomarTemplate の形の公開リポジトリ、事前検査が `status: pass`、エージェントの手順で申請）。申請の内容（リポジトリ・commit・Comparator の設定・関係 maintainer）は事前に確かめなくてよい（2026-12-02 に包括的に了承済み）。申請したら記録とユーザーへの報告に書く。審査の状態はふりかえりのときに見る（常時の監視はしない）。登録（取り消し不可）と formal-conjectures への PR は、審査結果をユーザーに見せて指示を受けてから。登録の直前に審査結果を読み直す（差し替わることがある）
+6. **投稿**: 投稿に値する主張（上流の formal-conjectures にリンクも開いた PR もなく、公開の Lean の証明も見つからない研究の結果。`search(source="erdos:<番号>")` の `work_proof`・`public_proofs`・`prior_art` で探す（ADR 0027）。Erdős 43 `parts.ii` は plby/lean-proofs に証明があった）を証明したら、その場で Palomar への申請まで進める（2026-12-02 ユーザーの指示）。手順は [投稿の記録](log/2026-12-02-publish-erdos30-bounds.md)（PalomarTemplate の形の公開リポジトリ、事前検査が `status: pass`、エージェントの手順で申請）。申請の内容（リポジトリ・commit・Comparator の設定・関係 maintainer）は事前に確かめなくてよい（2026-12-02 に包括的に了承済み）。申請したら記録とユーザーへの報告に書く。審査の状態はふりかえりのときに見る（常時の監視はしない）。登録（取り消し不可）と formal-conjectures への PR は、審査結果をユーザーに見せて指示を受けてから。登録の直前に審査結果を読み直す（差し替わることがある）
 7. **先行研究**: 設計の新しい領域に入るときに一度だけ調べる（毎周はしない）。
 
 ## 道具と場所

@@ -1,0 +1,102 @@
+import json
+import os
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from aquifer_mcp import prior_art as pa
+
+HEADER = """/-
+Statement from formal-conjectures (FormalConjectures/ErdosProblems/50.lean, Apache-2.0),
+`Erdos50.erdos_50_singular`, restated here so that it can be proved.
+(log: dogfood/log/2026-12-03-erdos50-singular.md).
+-/
+import Mathlib
+-- a comment mentioning sorry does not count
+theorem erdos_50_singular : True := trivial
+"""
+
+TAIL_HEADER = """/-
+Statements from formal-conjectures (36.lean): `minimum_overlap.variants.upper.haugland_2022`
+and `AquiferMemo.Overlap` (memo).
+-/
+theorem x : True := by sorry
+"""
+
+
+class PriorArtTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.work = os.path.join(self.tmp.name, "dogfood")
+        os.makedirs(self.work)
+        for name, text in [("Erdos50Singular.lean", HEADER), ("Haugland.lean", TAIL_HEADER),
+                           ("Imo.lean", "/-\nStatement from Compfiles, `theorem`\n-/\n")]:
+            with open(os.path.join(self.work, name), "w") as f:
+                f.write(text)
+        self.p = pa.PriorArt()
+        self.p.work_dir = self.work
+        self.p.cache_path = os.path.join(self.tmp.name, "cache.json")
+        self.p.live = True
+        self.p.index_path = os.path.join(self.tmp.name, "index.ndjson")
+        with open(self.p.index_path, "w") as f:
+            f.write(json.dumps({"problem": "erdos:43", "repo": "plby/lean-proofs", "license": "none",
+                                "path": "src/latest/ErdosProblems/Erdos43.lean", "url": "u"}) + "\n")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_work_files_by_full_name_and_tail(self):
+        w = self.p.work_proof("Erdos50.erdos_50_singular")
+        self.assertEqual(w, {"file": "dogfood/Erdos50Singular.lean", "sorry_free": True,
+                             "log": "dogfood/log/2026-12-03-erdos50-singular.md"})
+        self.assertEqual(self.p.work_proof("Erdos36.minimum_overlap.variants.upper.haugland_2022")["sorry_free"], False)
+        self.assertIsNone(self.p.work_proof("Erdos50.erdos_50"))
+        self.assertIsNone(self.p.work_proof("AquiferMemo.Overlap"))
+        self.assertIsNone(self.p.work_proof("Foo.theorem"))  # not a formal-conjectures header
+
+    def test_repos_by_problem(self):
+        self.assertEqual(self.p.repos("erdos:43"), [{"repo": "plby/lean-proofs", "license": "none", "url": "u"}])
+        self.assertEqual(self.p.repos("erdos:44"), [])
+
+    async def test_code_search_keeps_whole_names_and_caches(self):
+        calls = []
+
+        class Proc:
+            returncode = 0
+
+            def __init__(self, q):
+                self.q = q
+
+            async def communicate(self):
+                return json.dumps([
+                    {"repository": {"nameWithOwner": "google-deepmind/formal-conjectures"}, "path": "50.lean",
+                     "textMatches": [{"fragment": "theorem erdos_50 :"}]},
+                    {"repository": {"nameWithOwner": "a/b"}, "path": "P.lean",
+                     "textMatches": [{"fragment": "theorem erdos_50 :"}]},
+                    {"repository": {"nameWithOwner": "c/d"}, "path": "Q.lean",
+                     "textMatches": [{"fragment": "theorem erdos_500 :"}]}]).encode(), b""
+
+        async def fake_exec(*args, **kw):
+            calls.append(args[3])
+            return Proc(args[3])
+
+        with patch.object(pa, "prior_art", self.p), \
+                patch("asyncio.create_subprocess_exec", fake_exec):
+            r = await pa.attach({"ok": True, "statements": [{"name": "Erdos50.erdos_50"}]}, "erdos:50")
+            self.assertEqual(r["statements"][0]["public_proofs"], {"a/b": ["P.lean"]})
+            self.assertIn("code_search", r["prior_art"])
+            await pa.attach({"ok": True, "statements": [{"name": "Erdos50.erdos_50"}]}, "erdos:50")
+        self.assertEqual(calls, ["erdos_50"])  # the second call used the cache
+
+    def test_query_drops_the_namespace_only(self):
+        self.assertEqual(pa.PriorArt.query_for("Erdos43.erdos_43.parts.ii"), "erdos_43.parts.ii")
+        self.assertEqual(pa.PriorArt.query_for("erdos_43.parts.ii"), "erdos_43.parts.ii")
+
+    def test_mark_work_on_any_result(self):
+        with patch.object(pa, "prior_art", self.p):
+            r = pa.mark_work({"result": {"name": "Erdos50.erdos_50_singular"}})
+        self.assertEqual(r["result"]["work_proof"]["file"], "dogfood/Erdos50Singular.lean")
+
+
+if __name__ == "__main__":
+    unittest.main()

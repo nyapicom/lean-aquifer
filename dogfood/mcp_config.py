@@ -41,6 +41,12 @@ proofs = os.path.join(serve, "fc-formal-proofs.ndjson")
 if os.path.exists(proofs):
     j = args.index("--attempts")
     args[j:j] = ["--external-proofs", os.path.abspath(proofs)]
+# prior art (ADR 0027): the work files here, public repositories by problem
+# (ingest/prior_art_sync.py) and cached GitHub code searches, shown by `search(source=…)`
+j = args.index("--attempts")
+args[j:j] = ["--work-dir", HERE, "--prior-art-cache", os.path.abspath(os.path.join(serve, "prior-art-cache.json"))]
+if os.path.exists(os.path.join(serve, "prior-art.ndjson")):
+    args[j:j] = ["--prior-art", os.path.abspath(os.path.join(serve, "prior-art.ndjson"))]
 out = os.path.join(HERE, "mcp.local.json")
 json.dump(cfg, open(out, "w"), indent=1)
 print(out)

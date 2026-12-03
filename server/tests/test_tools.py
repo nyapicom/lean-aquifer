@@ -155,6 +155,25 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual([s["name"] for s in r["statements"]], ["E30.b", "Other.b"])
             self.assertEqual(r["total"], 2)
 
+    async def test_module_listing_guesses_the_path_filters_and_drops_generated(self):
+        def answer(req):
+            m = req["module"]
+            if m == "Mathlib.Order.LeftRightLim":
+                return {"ok": False, "error": "no module", "modules_like": []}
+            if m == "LeftRightLim":
+                return {"ok": False, "error": "no module", "modules_like": [
+                    "Mathlib.Topology.Order.LeftRightLim", "Mathlib.Topology.Order.LeftRightLimExtra"]}
+            return {"ok": True, "kind": "module", "modules": {m: [
+                "Monotone.leftLim_le", "Function.rightLim", "Function.rightLim.eq_def", "Monotone.le_rightLim"]}}
+        server = SimpleNamespace(request=AsyncMock(side_effect=answer))
+        with patch.object(main, "lean", server, create=True):
+            r = await main.search(module="Mathlib.Order.LeftRightLim", name="right lim")
+        self.assertEqual(r["module"], "Mathlib.Topology.Order.LeftRightLim")
+        self.assertIn("note_module", r)
+        self.assertEqual(r["modules"], {"Mathlib.Topology.Order.LeftRightLim":
+                                        ["Function.rightLim", "Monotone.le_rightLim"]})
+        self.assertEqual(r["total"], 2)
+
     async def test_source_search_lists_each_axiom_set_once(self):
         std, sorry = ["propext", "Classical.choice"], ["propext", "sorryAx"]
         rows = [{"name": "E.a", "sources": ["erdos:30"], "axioms": sorry},

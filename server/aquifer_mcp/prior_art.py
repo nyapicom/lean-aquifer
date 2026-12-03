@@ -1,0 +1,210 @@
+"""Prior art for a problem (ADR 0024 B, ADR 0027): where a Lean proof of a statement already is.
+
+Three sources, all links only (no proof text is stored, invariant 8; nothing here is checked by
+Aquifer):
+
+- work files: `dogfood/*.lean` whose header says which formal-conjectures statement they restate
+  ("Statement from formal-conjectures (…), `Erdos50.erdos_50_singular`"). `search(source=…)`
+  returned such statements as `unproven` and did not lead to the work file
+  (dogfood/log/2026-12-02-erdos36-haugland.md, 2026-12-03-erdos50-singular.md friction 1).
+- an index of public repositories laid out by problem number (`ingest/prior_art_sync.py` writes
+  `prior-art.ndjson`: one row per repository and problem).
+- GitHub code search for the statement's name (`gh search code`), cached. It was run by hand
+  before each problem (`gh search code "erdos_<N>"`, dogfood/README.md rule 6).
+"""
+import asyncio
+import json
+import os
+import re
+import time
+
+HEADER = re.compile(r"\A\s*/-(.*?)-/", re.S)
+TOKEN = re.compile(r"`([^`\s]+)`")
+SORRY = re.compile(r"\bsorry\b")
+LOG = re.compile(r"(dogfood/log/[\w.-]+\.md)")
+# the statements themselves, not proofs of them
+STATEMENT_REPOS = {"google-deepmind/formal-conjectures"}
+CACHE_DAYS = 7
+MAX_LIVE = 6  # GitHub allows 10 code searches a minute
+
+
+class PriorArt:
+    def __init__(self) -> None:
+        self.work_dir: str | None = None
+        self.index_path: str | None = None
+        self.cache_path: str | None = None
+        self.live = False  # code search only with a cache (setup)
+        self._work: tuple[tuple, dict[str, dict]] = ((), {})
+        self._index: tuple[float, list[dict]] = (0, [])
+
+    # -- work files -------------------------------------------------------------------------
+    def work(self) -> dict[str, dict]:
+        """Statement token (a full name or its tail) -> the work file restating it."""
+        if not self.work_dir or not os.path.isdir(self.work_dir):
+            return {}
+        files = sorted(f for f in os.listdir(self.work_dir) if f.endswith(".lean"))
+        stamp = tuple((f, os.stat(os.path.join(self.work_dir, f)).st_mtime_ns) for f in files)
+        if stamp == self._work[0]:
+            return self._work[1]
+        out: dict[str, dict] = {}
+        root = os.path.dirname(os.path.abspath(self.work_dir))
+        for f in files:
+            path = os.path.join(self.work_dir, f)
+            with open(path, encoding="utf-8") as fh:
+                text = fh.read()
+            m = HEADER.match(text)
+            if not m or "formal-conjectures" not in m.group(1):
+                continue
+            body = re.sub(r"/-.*?-/|--[^\n]*", "", text[m.end():], flags=re.S)
+            entry = {"file": os.path.relpath(path, root), "sorry_free": not SORRY.search(body)}
+            if (log := LOG.search(m.group(1))):
+                entry["log"] = log.group(1)
+            for t in TOKEN.findall(m.group(1)):
+                if ("." in t or "_" in t) and not t.startswith(("AquiferMemo", "dogfood/")):
+                    out.setdefault(t, entry)
+        self._work = (stamp, out)
+        return out
+
+    def work_proof(self, name: str) -> dict | None:
+        w = self.work()
+        if name in w:
+            return w[name]
+        for t, e in w.items():
+            if name.endswith("." + t):
+                return e
+        return None
+
+    # -- repository index ---------------------------------------------------------------------
+    def repos(self, source: str) -> list[dict]:
+        p = self.index_path
+        if not p or not os.path.exists(p):
+            return []
+        mtime = os.stat(p).st_mtime
+        if mtime != self._index[0]:
+            with open(p, encoding="utf-8") as f:
+                rows = [json.loads(line) for line in f if line.startswith("{")]
+            self._index = (mtime, rows)
+        return [{k: v for k, v in r.items() if k not in ("problem", "path")} for r in self._index[1]
+                if r.get("problem") == source]
+
+    # -- code search ---------------------------------------------------------------------------
+    def _cache(self) -> dict:
+        if self.cache_path and os.path.exists(self.cache_path):
+            try:
+                with open(self.cache_path, encoding="utf-8") as f:
+                    return json.load(f)
+            except (OSError, ValueError):
+                return {}
+        return {}
+
+    def _save(self, cache: dict) -> None:
+        if self.cache_path:
+            tmp = self.cache_path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(cache, f, ensure_ascii=False)
+            os.replace(tmp, self.cache_path)
+
+    @staticmethod
+    def query_for(name: str) -> str:
+        """`Erdos50.erdos_50_singular` -> `erdos_50_singular`: other repositories keep the
+        statement's name but rarely formal-conjectures' namespace."""
+        head, _, tail = name.partition(".")
+        return tail if tail and head[:1].isupper() else name
+
+    async def _gh(self, q: str) -> dict[str, list[str]] | str:
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                "gh", "search", "code", q, "--language", "lean", "--json", "repository,path,textMatches",
+                "--limit", "30", stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+            out, err = await asyncio.wait_for(proc.communicate(), 20)
+        except (OSError, asyncio.TimeoutError) as exc:
+            return f"gh search code failed: {exc}"
+        if proc.returncode != 0:
+            return "gh search code failed: " + err.decode(errors="replace").strip()[:200]
+        # the search matches prefixes (`erdos_50` finds `erdos_500`): keep files whose matched
+        # fragment has the name as a whole word
+        word = re.compile(r"(?<![\w.'])" + re.escape(q) + r"(?![\w'])")
+        hits: dict[str, list[str]] = {}
+        for h in json.loads(out or b"[]"):
+            repo = h["repository"]["nameWithOwner"]
+            if repo in STATEMENT_REPOS or not any(word.search(t.get("fragment", ""))
+                                                  for t in h.get("textMatches") or []):
+                continue
+            paths = hits.setdefault(repo, [])
+            if len(paths) < 5:
+                paths.append(h["path"])
+        return hits
+
+    async def code_search(self, names: list[str]) -> tuple[dict[str, dict], list[str], str | None]:
+        """Name -> {repository: up to 5 paths} (cached for CACHE_DAYS), errors, and the oldest search date used."""
+        if not self.live:
+            return {}, [], None
+        cache = self._cache()
+        now = time.time()
+        todo = []
+        for n in names:
+            q = self.query_for(n)
+            c = cache.get(q)
+            if not c or now - c["at"] > CACHE_DAYS * 86400:
+                todo.append(q)
+        errors = []
+        if todo:
+            results = await asyncio.gather(*(self._gh(q) for q in todo[:MAX_LIVE]))
+            for q, r in zip(todo, results):
+                if isinstance(r, str):
+                    errors.append(r)
+                else:
+                    cache[q] = {"at": now, "hits": r}
+            if len(todo) > MAX_LIVE:
+                errors.append(f"{len(todo) - MAX_LIVE} names not searched (rate limit); ask again in a minute")
+            self._save(cache)
+        out, oldest = {}, None
+        for n in names:
+            c = cache.get(self.query_for(n))
+            if c:
+                out[n] = c["hits"]
+                oldest = c["at"] if oldest is None else min(oldest, c["at"])
+        date = time.strftime("%Y-%m-%d", time.localtime(oldest)) if oldest else None
+        return out, errors, date
+
+
+prior_art = PriorArt()
+
+
+def mark_work(obj):
+    """Add `work_proof` (the work file restating that statement) to every result naming one."""
+    if isinstance(obj, dict):
+        for v in obj.values():
+            mark_work(v)
+        name = obj.get("name")
+        if isinstance(name, str) and "work_proof" not in obj and (w := prior_art.work_proof(name)):
+            obj["work_proof"] = w
+    elif isinstance(obj, list):
+        for v in obj:
+            mark_work(v)
+    return obj
+
+
+async def attach(r: dict, source: str) -> dict:
+    """`search(source=…)`: each statement row gets `public_proofs` (code search hits: repository ->
+    paths), and the
+    response gets `prior_art` (indexed repositories for the problem, the search date)."""
+    if not r.get("ok") or not isinstance(r.get("statements"), list):
+        return r
+    names = [s["name"] for s in r["statements"] if isinstance(s.get("name"), str)]
+    hits, errors, date = await prior_art.code_search(names)
+    for s in r["statements"]:
+        if hits.get(s.get("name")):
+            s["public_proofs"] = hits[s["name"]]
+    info: dict = {}
+    repos = prior_art.repos(source)
+    if repos:
+        info["repos"] = repos
+    if date:
+        info["code_search"] = f"gh search code <name without namespace> --language lean, {date}"
+    if errors:
+        info["errors"] = errors
+    if info:
+        info["note"] = "links only, not checked by Aquifer; a hit may restate the statement without proving it"
+        r["prior_art"] = info
+    return r
