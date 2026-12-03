@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-03（Claude。Erdős 61 p5 の Plan）
+最終更新: 2026-12-04（Claude。外部の類似の取り組みの調査）
 
 ## 目標と今の進め方
 
@@ -38,6 +38,7 @@
 3. `[1|1]` `uses_outside_imports` が、自分の import では別のインスタンスで通る宣言にも出る（59 EFR friction 23）
 4. `[1|1]` 省いた明示できるインスタンス引数の「failed to synthesize」に手がかりがない（Erdős 61 friction 7）
 5. `[1|0]` エラーの表示の雑音: 連鎖のエラーに無関係な `deprecated`、`Finset.image` が `do` 記法、消えた変数の `did_you_mean`（bnss23 friction 5・7・10）
+6. `[外部|—]` `sorry` のゴールに他の subagent の失敗（`stuck_goals`）を出す、`sorry` の補題が目標の言い換えかの検出（[related-systems.md](related-systems.md) の Nexus 1・2。Erdős 61 `p5` の記録に同じ種類の friction が出たら費用を付けて上げる）
 
 直したもの（改修の周 8 回目: 長いファイルの `check(only=)`・取り消された呼び出しの応答のずれ・接続時の起動、調べ物のフックの誤検知、`note_hidden_args` の漏れと誤り、`open` の下の曖昧な名前）は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
 
