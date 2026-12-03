@@ -4,7 +4,7 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/61.lean, Apac
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos61-bnss23.md).
 
-次: Work 節 5（`dp_one`・`dp_step`・`dp_iter`・`thm52_comb`、論文 5.2。方針はこのコメントの (5.2)）。
+次: Work 節 6（`thm52_bound`・`final_bound`、解析の評価。方針はこのコメントの (5.2)・(5.3)）。
 -/
 import FormalConjectures.ErdosProblems.«61»
 import AquiferMemo.InducedFree
@@ -1782,9 +1782,174 @@ section Increment
 
 variable {V : Type*} [Fintype V] [DecidableEq V] {α : Type u} [Fintype α] [DecidableEq α]
 
+/-- `pairs G S ≤ |S| (|S| - 1)` (as reals), and the right side is nonnegative. -/
+theorem pairs_le_card_mul (G : SimpleGraph V) (S : Finset V) :
+    (pairs G S : ℝ) ≤ (S.card : ℝ) * ((S.card : ℝ) - 1) ∧
+      0 ≤ (S.card : ℝ) * ((S.card : ℝ) - 1) := by
+  have hsum := pairs_add_pairs_compl G S
+  have hN : ((S.card * (S.card - 1) : ℕ) : ℝ) = (S.card : ℝ) * ((S.card : ℝ) - 1) := by
+    rcases Nat.eq_zero_or_pos S.card with h0 | h0
+    · simp [h0]
+    · rw [Nat.cast_mul, Nat.cast_sub h0]; simp
+  have hle : pairs G S ≤ S.card * (S.card - 1) := by omega
+  refine ⟨?_, ?_⟩
+  · rw [← hN]; exact_mod_cast hle
+  · rw [← hN]; exact Nat.cast_nonneg _
+
 theorem dp_one (H : SimpleGraph α) (G : SimpleGraph V) {m ε₁ ε₂ : ℝ} (h : 1 ≤ ε₁ ∨ 1 ≤ ε₂) :
     DP H G m ε₁ ε₂ 1 := by
-  sorry
+  intro F _ _
+  refine ⟨F, subset_rfl, by simp, ?_⟩
+  rcases h with h | h
+  · left
+    obtain ⟨h1, h2⟩ := pairs_le_card_mul G F
+    unfold Sparse; nlinarith
+  · right
+    obtain ⟨h1, h2⟩ := pairs_le_card_mul Gᶜ F
+    unfold Sparse; nlinarith
+
+/-- `DP` is symmetric under complementing `H` and `G` (swapping `ε₁` and `ε₂`). -/
+theorem DP.compl {H : SimpleGraph α} {G : SimpleGraph V} {m ε₁ ε₂ β : ℝ}
+    (h : DP H G m ε₁ ε₂ β) : DP Hᶜ Gᶜ m ε₂ ε₁ β := by
+  intro F hF hfree
+  obtain ⟨T, hT, hc, hs⟩ := h F hF (freeOn_compl.mp hfree)
+  exact ⟨T, hT, hc, by rw [compl_compl]; exact hs.symm⟩
+
+/-- (5.2, claim (1)) the edge count of `T = ⋃ C_i`: `L` blocks of size `c`, density `p ε`
+inside, `2x` between: `L p ε c (c-1) + 2x c² L (L-1) ≤ ε (Lc) (Lc - 1)`. -/
+theorem dp_count {c L p x z ε : ℝ} (hc : c = 0 ∨ 1 ≤ c) (hL : 1 ≤ L) (hz1 : z < 1)
+    (hz0 : 0 < z) (hpL : p ≤ z * L) (hx : 2 * x ≤ (1 - z) * ε) (hε : 0 ≤ ε) :
+    L * p * ε * c * (c - 1) + 2 * x * c ^ 2 * L * (L - 1) ≤ ε * (L * c) * (L * c - 1) := by
+  rcases hc with rfl | hc
+  · simp
+  have hA : 0 ≤ L * ε * c * (c - 1) := by
+    have : 0 ≤ c - 1 := by linarith
+    have : 0 ≤ L * ε * c := by positivity
+    positivity
+  have hB : 0 ≤ c ^ 2 * L * (L - 1) := by
+    have : 0 ≤ L - 1 := by linarith
+    have : 0 ≤ c ^ 2 * L := by positivity
+    positivity
+  have h1 : L * p * ε * c * (c - 1) ≤ L * (z * L) * ε * c * (c - 1) := by
+    have e1 : L * p * ε * c * (c - 1) = p * (L * ε * c * (c - 1)) := by ring
+    have e2 : L * (z * L) * ε * c * (c - 1) = (z * L) * (L * ε * c * (c - 1)) := by ring
+    rw [e1, e2]; exact mul_le_mul_of_nonneg_right hpL hA
+  have h2 : 2 * x * c ^ 2 * L * (L - 1) ≤ (1 - z) * ε * c ^ 2 * L * (L - 1) := by
+    have e1 : 2 * x * c ^ 2 * L * (L - 1) = 2 * x * (c ^ 2 * L * (L - 1)) := by ring
+    have e2 : (1 - z) * ε * c ^ 2 * L * (L - 1) = (1 - z) * ε * (c ^ 2 * L * (L - 1)) := by ring
+    rw [e1, e2]; exact mul_le_mul_of_nonneg_right hx hB
+  have h3 : 0 ≤ ε * L * c * ((c - 1) * (1 - z) + z * (L - 1)) := by
+    have : 0 ≤ (c - 1) * (1 - z) + z * (L - 1) := by
+      have : 0 ≤ (c - 1) * (1 - z) := mul_nonneg (by linarith) (by linarith)
+      have : 0 ≤ z * (L - 1) := mul_nonneg hz0.le (by linarith)
+      linarith
+    have : 0 ≤ ε * L * c := by positivity
+    positivity
+  have e : ε * (L * c) * (L * c - 1) - (L * (z * L) * ε * c * (c - 1) +
+      (1 - z) * ε * c ^ 2 * L * (L - 1)) = ε * L * c * ((c - 1) * (1 - z) + z * (L - 1)) := by
+    ring
+  linarith
+
+/-- A union of sets `x`-sparse to `B` is `x`-sparse to `B`. -/
+theorem SparseTo.union {G : SimpleGraph V} {x : ℝ} {A A' B : Finset V} (h : SparseTo G x A B)
+    (h' : SparseTo G x A' B) : SparseTo G x (A ∪ A') B := fun a ha =>
+  (mem_union.mp ha).elim (h a) (h' a)
+
+/-- (5.2, claim (1)) for a blockade in `G`: either a large `Gᶜ`-sparse set, or `T = ⋃ C_i`. -/
+theorem dp_core (H : SimpleGraph α) (G : SimpleGraph V) {L : ℕ} {x η p z m ε₁ ε₂ γ : ℝ}
+    {F : Finset V} {B : ℕ → Finset V} {w : ℕ} (hF : m ≤ F.card) (hfree : FreeOn H G F)
+    (hw : 2 * η * F.card ≤ w) (hB : IsBlockade G x L w B F)
+    (hz0 : 0 < z) (hz1 : z < 1) (hp : 1 ≤ p) (hpL : p ≤ z * L) (hx0 : 0 ≤ x)
+    (hx1 : 2 * x ≤ (1 - z) * ε₁) (hη : 0 < η) (hγ : 0 ≤ γ)
+    (h₁ : DP H G (η * m) (p * ε₁) ε₂ γ) :
+    ∃ T ⊆ F, η * γ * F.card ≤ T.card ∧ (Sparse G ε₁ T ∨ Sparse Gᶜ ε₂ T) := by
+  set c : ℕ := ⌈η * γ * F.card⌉₊ with hc_def
+  have hε₁ : 0 ≤ ε₁ := by
+    by_contra hneg
+    push_neg at hneg
+    nlinarith
+  have claim : ∀ k ≤ L, (∃ T ⊆ F, η * γ * F.card ≤ T.card ∧ Sparse Gᶜ ε₂ T) ∨
+      ∃ T ⊆ F, T.card = k * c ∧ (∀ i, i + k < L → Disjoint (B i) T ∧ SparseTo G x T (B i)) ∧
+        (pairs G T : ℝ) ≤ k * p * ε₁ * c * (c - 1) + 2 * x * c ^ 2 * k * (k - 1) := by
+    intro k
+    induction k with
+    | zero =>
+      intro _
+      right
+      refine ⟨∅, empty_subset _, by simp, fun i _ => ⟨disjoint_empty_right _, ?_⟩, ?_⟩
+      · intro a ha; simp at ha
+      · simp [pairs]
+    | succ k ih =>
+      intro hk
+      rcases ih (by omega) with hesc | ⟨T, hTF, hTc, hTB, hTp⟩
+      · exact Or.inl hesc
+      set i := L - (k + 1) with hi_def
+      have hik : i + k < L := by omega
+      obtain ⟨hdisj, hsp⟩ := hTB i hik
+      obtain ⟨hBiF, hBiw⟩ := hB.1 i (by omega)
+      have hcr : (cross G (B i) T : ℝ) ≤ x * (B i).card * T.card := by
+        rw [cross_comm]
+        have := cross_le_of_sparseTo hsp
+        linarith
+      obtain ⟨B', hB'B, hB'c, hB'sp⟩ := exists_half_sparseTo G hx0 (B i) T hcr
+      have hB'η : η * F.card ≤ B'.card := by
+        have : (w : ℝ) ≤ (B i).card := by exact_mod_cast hBiw
+        linarith
+      have hB'm : η * m ≤ B'.card :=
+        (mul_le_mul_of_nonneg_left hF hη.le).trans hB'η
+      obtain ⟨C, hCB', hCc, hCs⟩ := h₁ B' hB'm (hfree.mono (hB'B.trans hBiF))
+      have hCF : C ⊆ F := hCB'.trans (hB'B.trans hBiF)
+      have hCη : η * γ * F.card ≤ C.card := by
+        have := mul_le_mul_of_nonneg_left hB'η hγ
+        linarith
+      rcases hCs with hCs | hCs
+      swap
+      · exact Or.inl ⟨C, hCF, hCη, hCs⟩
+      right
+      obtain ⟨C', hC'C, hC'c, hC's⟩ :=
+        exists_subset_card_eq_sparse hCs (t := c) (Nat.ceil_le.mpr hCη)
+      have hC'B : C' ⊆ B i := hC'C.trans (hCB'.trans hB'B)
+      have hdCT : Disjoint C' T := disjoint_of_subset_left hC'B hdisj
+      refine ⟨C' ∪ T, union_subset (hC'C.trans hCF) hTF, ?_, ?_, ?_⟩
+      · rw [card_union_of_disjoint hdCT, hC'c, hTc]; ring
+      · intro j hj
+        have hji : j < i := by omega
+        obtain ⟨hdj, hspj⟩ := hB.2 j i hji (by omega)
+        obtain ⟨hdT, hspT⟩ := hTB j (by omega)
+        exact ⟨disjoint_union_right.mpr ⟨disjoint_of_subset_right hC'B hdj, hdT⟩,
+          (hspj.mono_left hC'B).union hspT⟩
+      · rw [pairs_union G hdCT]
+        have hcross : (∑ b ∈ T, ((C'.filter (G.Adj b)).card : ℝ)) ≤ 2 * x * c * (k * c) := by
+          have h1 : (∑ b ∈ T, ((C'.filter (G.Adj b)).card : ℝ)) = (cross G C' T : ℝ) := by
+            rw [cross_comm, cross_eq_sum, Nat.cast_sum]
+          have h2 := cross_le_of_sparseTo (hB'sp.mono_left (hC'C.trans hCB'))
+          rw [h1]
+          rw [hC'c, hTc] at h2
+          push_cast at h2
+          linarith
+        have hC'p : (pairs G C' : ℝ) ≤ p * ε₁ * (c * (c - 1)) := by
+          have := hC's; unfold Sparse at this; rw [hC'c] at this; linarith
+        push_cast
+        nlinarith
+  rcases claim L le_rfl with ⟨T, hTF, hTc, hTs⟩ | ⟨T, hTF, hTc, -, hTp⟩
+  · exact ⟨T, hTF, hTc, Or.inr hTs⟩
+  have hL : (1 : ℝ) ≤ L := by
+    rcases Nat.eq_zero_or_pos L with h0 | h0
+    · rw [h0, Nat.cast_zero] at hpL; nlinarith
+    · exact_mod_cast h0
+  refine ⟨T, hTF, ?_, Or.inl ?_⟩
+  · rw [hTc, Nat.cast_mul]
+    have h1 : η * γ * F.card ≤ c := Nat.le_ceil _
+    have h2 : (0 : ℝ) ≤ c := Nat.cast_nonneg _
+    nlinarith
+  · unfold Sparse
+    rw [hTc, Nat.cast_mul]
+    have hc01 : (c : ℝ) = 0 ∨ 1 ≤ (c : ℝ) := by
+      rcases Nat.eq_zero_or_pos c with h | h
+      · left; exact_mod_cast h
+      · right; exact_mod_cast h
+    have := dp_count hc01 hL hz1 hz0 hpL hx1 hε₁
+    linarith
 
 /-- (5.2, claim (1)) One step of the density increment. -/
 theorem dp_step (H : SimpleGraph α) (G : SimpleGraph V) {L : ℕ} {x η p z m ε₁ ε₂ γ₁ γ₂ : ℝ}
@@ -1795,7 +1960,62 @@ theorem dp_step (H : SimpleGraph α) (G : SimpleGraph V) {L : ℕ} {x η p z m �
     (hγ₁ : 0 ≤ γ₁) (hγ₂ : 0 ≤ γ₂)
     (h₁ : DP H G (η * m) (p * ε₁) ε₂ γ₁) (h₂ : DP H G (η * m) ε₁ (p * ε₂) γ₂) :
     DP H G m ε₁ ε₂ (η * min γ₁ γ₂) := by
-  sorry
+  intro F hF hfree
+  obtain ⟨B, w, hw, hB | hB⟩ := hblk F hF hfree
+  · obtain ⟨T, hTF, hTc, hTs⟩ :=
+      dp_core H G hF hfree hw hB hz0 hz1 hp hpL hx0 hx1 hη hγ₁ h₁
+    refine ⟨T, hTF, le_trans ?_ hTc, hTs⟩
+    have := mul_le_mul_of_nonneg_left (min_le_left γ₁ γ₂) hη.le
+    have h0 : (0 : ℝ) ≤ F.card := Nat.cast_nonneg _
+    nlinarith
+  · obtain ⟨T, hTF, hTc, hTs⟩ :=
+      dp_core Hᶜ Gᶜ hF (freeOn_compl.mpr hfree) hw hB hz0 hz1 hp hpL hx0 hx2 hη hγ₂ h₂.compl
+    refine ⟨T, hTF, le_trans ?_ hTc, ?_⟩
+    · have := mul_le_mul_of_nonneg_left (min_le_right γ₁ γ₂) hη.le
+      have h0 : (0 : ℝ) ≤ F.card := Nat.cast_nonneg _
+      nlinarith
+    · rw [compl_compl] at hTs; exact hTs.symm
+
+/-- (5.2) `dp_step` iterated `s` times, with blockades available at the thresholds
+`η^j m`, `j < s`. -/
+theorem dp_iter_aux (H : SimpleGraph α) (G : SimpleGraph V) {L : ℕ} {x η p z : ℝ}
+    (hz0 : 0 < z) (hz1 : z < 1) (hp : 1 ≤ p) (hpL : p ≤ z * L) (hx0 : 0 ≤ x) (hη : 0 < η)
+    (s : ℕ) : ∀ m ε₁ ε₂ : ℝ, 0 ≤ ε₁ → 0 ≤ ε₂ → 1 ≤ p ^ s * ε₁ * ε₂ →
+      2 * x ≤ (1 - z) * ε₁ → 2 * x ≤ (1 - z) * ε₂ →
+      (∀ j < s, ∀ F : Finset V, η ^ j * m ≤ F.card → FreeOn H G F →
+        ∃ B : ℕ → Finset V, ∃ w : ℕ,
+          2 * η * F.card ≤ w ∧ (IsBlockade G x L w B F ∨ IsBlockade Gᶜ x L w B F)) →
+      DP H G m ε₁ ε₂ (η ^ s) := by
+  induction s with
+  | zero =>
+    intro m ε₁ ε₂ h1 h2 hpe _ _ _
+    rw [pow_zero]
+    apply dp_one
+    by_contra hcon
+    push_neg at hcon
+    rw [pow_zero, one_mul] at hpe
+    nlinarith
+  | succ s ih =>
+    intro m ε₁ ε₂ h1 h2 hpe hx1 hx2 hblk
+    have hz' : 0 ≤ 1 - z := by linarith
+    have hblk' : ∀ j < s, ∀ F : Finset V, η ^ j * (η * m) ≤ F.card → FreeOn H G F →
+        ∃ B : ℕ → Finset V, ∃ w : ℕ,
+          2 * η * F.card ≤ w ∧ (IsBlockade G x L w B F ∨ IsBlockade Gᶜ x L w B F) :=
+      fun j hj F hF hfree => hblk (j + 1) (by omega) F (by rw [pow_succ]; linarith) hfree
+    have k1 : DP H G (η * m) (p * ε₁) ε₂ (η ^ s) := by
+      refine ih _ _ _ (by positivity) h2 (by rw [pow_succ] at hpe; linarith) ?_ hx2 hblk'
+      have : (1 - z) * ε₁ ≤ (1 - z) * (p * ε₁) := by
+        apply mul_le_mul_of_nonneg_left _ hz'; nlinarith
+      linarith
+    have k2 : DP H G (η * m) ε₁ (p * ε₂) (η ^ s) := by
+      refine ih _ _ _ h1 (by positivity) (by rw [pow_succ] at hpe; linarith) hx1 ?_ hblk'
+      have : (1 - z) * ε₂ ≤ (1 - z) * (p * ε₂) := by
+        apply mul_le_mul_of_nonneg_left _ hz'; nlinarith
+      linarith
+    have hblk0 := hblk 0 (by omega)
+    simp only [pow_zero, one_mul] at hblk0
+    have := dp_step H G hblk0 hz0 hz1 hp hpL hx0 hx1 hx2 hη (by positivity) (by positivity) k1 k2
+    rwa [min_self, ← pow_succ'] at this
 
 /-- (5.2) Iterating `dp_step` `t` times. -/
 theorem dp_iter (H : SimpleGraph α) (G : SimpleGraph V) {L t : ℕ} {x η p z n ε : ℝ}
@@ -1805,7 +2025,20 @@ theorem dp_iter (H : SimpleGraph α) (G : SimpleGraph V) {L t : ℕ} {x η p z n
     (hx : 2 * x ≤ (1 - z) * ε) (hη : 0 < η) (hη1 : η ≤ 1) (hn : 0 ≤ n)
     (hpt : 1 ≤ p ^ t * ε ^ 2) :
     DP H G n ε ε (η ^ t) := by
-  sorry
+  have hε : 0 ≤ ε := by
+    by_contra hneg
+    push_neg at hneg
+    nlinarith
+  refine dp_iter_aux H G hz0 hz1 hp hpL hx0 hη t n ε ε hε hε (by nlinarith) hx hx
+    fun j hj F hF hfree => hblk F ?_ hfree
+  have : η ^ t ≤ η ^ j := pow_le_pow_of_le_one hη.le hη1 hj.le
+  nlinarith
+
+/-- `y / 2 ≤ ⌊y⌋₊` for `y ≥ 1`. -/
+theorem half_le_floor {y : ℝ} (hy : 1 ≤ y) : y / 2 ≤ ⌊y⌋₊ := by
+  have h1 : (1 : ℝ) ≤ ⌊y⌋₊ := by exact_mod_cast Nat.floor_pos.mpr hy
+  have h2 := Nat.lt_floor_add_one y
+  linarith
 
 /-- (5.2) with the parameters `z = 1/2`, `x = ε/4`, `L = ⌈log (4/ε)⌉₊`, `p = L/2`,
 `η = x^d/4`. -/
@@ -1815,7 +2048,67 @@ theorem thm52_comb {α : Type u} [Fintype α] [DecidableEq α] (H : SimpleGraph 
     (hL : 2 ≤ Real.log (4 / ε)) (t : ℕ) (ht : 1 ≤ ((⌈Real.log (4 / ε)⌉₊ : ℝ) / 2) ^ t * ε ^ 2) :
     ∃ T : Finset W, (ε / 4) ^ d * ((ε / 4) ^ d / 4) ^ t / 2 * Fintype.card W ≤ T.card ∧
       (Sparse G ε T ∨ Sparse Gᶜ ε T) := by
-  sorry
+  set x : ℝ := ε / 4 with hx_def
+  set η : ℝ := x ^ d / 4 with hη_def
+  set L₀ : ℕ := ⌈Real.log (4 / ε)⌉₊ with hL₀
+  have hk : 1 ≤ Fintype.card α := by
+    rcases Nat.eq_zero_or_pos (Fintype.card α) with h | h
+    · rw [h, Nat.cast_zero, mul_zero, div_zero] at hε; linarith
+    · exact h
+  have hkR : (1 : ℝ) ≤ Fintype.card α := by exact_mod_cast hk
+  have hε1 : ε ≤ 1 / 2 := hε.trans (by
+    rw [div_le_div_iff₀ (by positivity) (by norm_num)]; linarith)
+  have hx0 : 0 < x := by positivity
+  have hx1 : x ≤ 1 := by linarith
+  have hx8 : x ≤ 1 / (8 * Fintype.card α) := by
+    have : 1 / (8 * (Fintype.card α : ℝ)) = 1 / (2 * Fintype.card α) / 4 := by
+      field_simp; ring
+    rw [this]; linarith
+  have hxd1 : x ^ d ≤ 1 := pow_le_one₀ hx0.le hx1
+  have hxd0 : 0 < x ^ d := by positivity
+  have hη0 : 0 < η := by positivity
+  have hη1 : η ≤ 1 := by linarith
+  have hn : (0 : ℝ) ≤ Fintype.card W := Nat.cast_nonneg _
+  have hηt : 0 ≤ η ^ t := by positivity
+  by_cases hbig : 1 ≤ x ^ d * η ^ t * Fintype.card W
+  · have hblk : ∀ F : Finset W, η ^ t * (Fintype.card W : ℝ) ≤ F.card → FreeOn H G F →
+        ∃ B : ℕ → Finset W, ∃ w : ℕ,
+          2 * η * F.card ≤ w ∧ (IsBlockade G x L₀ w B F ∨ IsBlockade Gᶜ x L₀ w B F) := by
+      intro F hF hfree
+      have hy : 1 ≤ x ^ d * F.card := by
+        have := mul_le_mul_of_nonneg_left hF hxd0.le
+        linarith
+      have hFne : F.Nonempty := by
+        rw [← card_pos]
+        by_contra h0
+        push_neg at h0
+        have : F.card = 0 := by omega
+        rw [this, Nat.cast_zero, mul_zero] at hy
+        linarith
+      obtain ⟨L, hLl, B, hB⟩ := hd G F x hx0 hx8 hFne hfree
+      have hLL : L₀ ≤ L := Nat.ceil_le.mpr (by
+        have : 1 / x = 4 / ε := by rw [hx_def]; field_simp
+        rw [← this]; exact hLl)
+      refine ⟨B, _, ?_, hB.imp (fun h => h.take hLL) (fun h => h.take hLL)⟩
+      have := half_le_floor hy
+      rw [hη_def]; linarith
+    have hL₀ : (2 : ℝ) ≤ L₀ := hL.trans (Nat.le_ceil _)
+    have hdp := dp_iter H G (L := L₀) (z := 1 / 2) (p := (L₀ : ℝ) / 2) hblk (by norm_num)
+      (by norm_num) (by linarith) (by linarith) hx0.le (by rw [hx_def]; linarith) hη0 hη1 hn ht
+    obtain ⟨T, -, hTc, hTs⟩ := hdp univ (by rw [card_univ]) hG
+    refine ⟨T, ?_, hTs⟩
+    rw [card_univ] at hTc
+    have : x ^ d * η ^ t / 2 * Fintype.card W ≤ η ^ t * Fintype.card W := by
+      have := mul_nonneg hηt hn
+      nlinarith
+    linarith
+  · push_neg at hbig
+    rcases isEmpty_or_nonempty W with hW | ⟨⟨v⟩⟩
+    · refine ⟨∅, by simp, Or.inl (sparse_of_card_le_one (by simp))⟩
+    · refine ⟨{v}, ?_, Or.inl (sparse_of_card_le_one (by simp))⟩
+      rw [card_singleton, Nat.cast_one]
+      have : x ^ d * η ^ t / 2 * Fintype.card W = x ^ d * η ^ t * Fintype.card W / 2 := by ring
+      rw [this]; linarith
 
 end Increment
 
