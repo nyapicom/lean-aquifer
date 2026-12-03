@@ -50,7 +50,7 @@
 
 状態の確認は `/Users/admin/g/erdos30-preflight/doc/status.sh submission 3000 <submission id>`。審査結果が出たらユーザーに見せ、登録と formal-conjectures への PR（Google CLA が要る）は指示を受けてから。トークンはリポジトリの外（`/Users/admin/g/erdos30-preflight/secret/`）
 
-- 登録済みの 4 件（Erdős 30 `balogh_furedi_roy`・`obryant`、53 `upper`、59 EFR、61 `erha89`）は、formal-conjectures に `formal_proof` のリンクの PR を出した（2026-12-03、ユーザーが Google CLA に署名した後）: #9195（30）・#9196（53）・#9197（59）・#9198（61）。CLA の確認は通過。59（000052）・61（000055）の entry は 12:42 UTC 時点で Palomar のデータに未公開（公開は 000051 で止まっている。こちらの誤りではない）。ふりかえりのときに、公開とレビューの指摘を見る。手順は [記録](../dogfood/log/2026-12-02-publish-erdos30-bounds.md) の末尾。61 `erha89` の formalization.yaml の `relationship: "follows"` は v0.4 のスキーマにない（直すかはユーザーに相談）
+- 登録済みの 4 件（Erdős 30 `balogh_furedi_roy`・`obryant`、53 `upper`、59 EFR、61 `erha89`）は、formal-conjectures に `formal_proof` のリンクの PR を出した（2026-12-03、ユーザーが Google CLA に署名した後）: #9195（30）・#9196（53）・#9197（59）・#9198（61）。CLA の確認は通過。59（000052）・61（000055）の entry は 12:42 UTC 時点で Palomar のデータに未公開（Palomar の公開が 000051 で止まっている）。ふりかえりのときに、公開とレビューの指摘を見る。手順は [記録](../dogfood/log/2026-12-02-publish-erdos30-bounds.md) の末尾。61 `erha89` の formalization.yaml の `relationship: "follows"` は v0.4 のスキーマにない（直すかはユーザーに相談）
 - 2026-12-03 12:06 UTC 申請、審査待ち: Erdős 61 `variants.bnss23`（https://github.com/nyapicom/erdos61-bnss23 commit b252013）: `m0jojqqk2oaz`。[記録](../dogfood/log/2026-12-03-erdos61-bnss23.md)。以後の投稿は formalization.yaml を `check-jsonschema` で確かめる
 
 ## 保留中（測定）
