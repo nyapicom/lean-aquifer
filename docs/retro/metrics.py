@@ -42,7 +42,7 @@ def repo_part() -> None:
     addenda = sum(len(re.findall(r"^## 追記", a.read_text(), re.M)) for a in adrs)
     print(f"ADRs: {len(adrs)} (sections titled 追記: {addenda})")
     plan = (ROOT / "docs/development-plan.md").read_text()
-    open_cands = [l for l in plan.splitlines() if re.match(r"\s*- \[[0-9—|]+\]", l)]
+    open_cands = [l for l in plan.splitlines() if re.match(r"\s*(?:-|\d+\.) `?\[[0-9—|]+\]", l)]
     print(f"open fix candidates in the plan: {len(open_cands)}")
     if size("docs/development-plan.md") > PLAN_LIMIT:
         print(f"WARNING: the development plan is over {PLAN_LIMIT} bytes; move what is done to the logs (ADR 0025)")
