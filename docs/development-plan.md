@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-03（Claude。改修の周 6 回目）
+最終更新: 2026-12-03（Claude。Erdős 61 `erha89` の Plan）
 
 ## 目標と今の進め方
 
@@ -26,8 +26,8 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [5 回目](retro/2026-12-03.md)）。
 
-1. 次: 次の問題（ルール 2 の規則で選ぶ。`search(source="erdos:N")` の `category` で選べるかを確かめる）
-2. その後にふりかえり 6（5 の後の 3 問: 53 `upper`・59 EFR・次）
+1. 次: Erdős 61 `variants.erha89` の Work（`dogfood/Erdos61EH.lean` の「次:」の行。節ごとに subagent。[記録](../dogfood/log/2026-12-03-erdos61-erha89.md)）。Erdős 60 の 2 主張は飛ばした（理由は記録）
+2. その後にふりかえり 6（5 の後の 3 問: 53 `upper`・59 EFR・61 `erha89`）
 
 ## 改修の候補
 
