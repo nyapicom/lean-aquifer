@@ -159,7 +159,12 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
       ("kind", Json.str (if ci matches .thmInfo _ then "theorem" else if ci matches .axiomInfo _ then "axiom" else "def")),
       ("trust", Json.str trust),
       ("axioms", toJson (axs.map toString))]
-    decls := decls.push <| Json.mkObj (extra ++ base)
+    -- the line of the name, where "declaration uses `sorry`" is reported: tells a declaration
+    -- with its own `sorry` from one that only uses a `sorry` lemma (Python's `sorry_dependents`)
+    let line : List (String × Json) := match declRangeExt.find? cmd.env n with
+      | some r => [("line", toJson r.selectionRange.pos.line)]
+      | none => []
+    decls := decls.push <| Json.mkObj (extra ++ base ++ line)
   let errorPos := cmd.messages.toList.toArray.filterMap fun m =>
     if m.severity == .error then some (inputCtx.fileMap.ofPosition m.pos) else none
   let sites := goalSites cmd.infoState.trees.toArray inputCtx.fileMap errorPos

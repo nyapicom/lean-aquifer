@@ -530,12 +530,20 @@ def compact_decls(r: dict) -> None:
     for d in decls:
         counts[d.get("trust", "?")] = counts.get(d.get("trust", "?"), 0) + 1
     r["decls"] = [d for d in decls if d.get("trust") != "L1" and "sorryAx" not in (d.get("axioms") or [])]
-    sorry = [d["name"] for d in decls if "sorryAx" in (d.get("axioms") or []) and "name" in d]
+    sorry = [d for d in decls if "sorryAx" in (d.get("axioms") or []) and "name" in d]
     if sorry:
         # A skeleton of ten `sorry` lemmas repeated the same axiom list ten times (~3 thousand
         # characters, dogfood/log/2026-12-02-erdos43-parts-ii.md friction 3); their lines are in
         # the "declaration uses `sorry`" warnings.
-        r["sorry_decls"] = sorry
+        # Declarations that only use a `sorry` lemma have no warning of their own at their line:
+        # they go to `sorry_dependents` (23 names mixed 18 to fill with 5 that only use them,
+        # dogfood/log/2026-12-03-erdos50-singular.md friction 2).
+        warned = {m.get("line") for m in r.get("messages") or [] if m.get("severity") == "warning"
+                  and m.get("text", "").strip() == "declaration uses `sorry`"}
+        own = [d["name"] for d in sorry if "line" not in d or d["line"] in warned]
+        r["sorry_decls"] = own
+        if len(own) < len(sorry):
+            r["sorry_dependents"] = [d["name"] for d in sorry if d["name"] not in own]
     r["decl_counts"] = counts
 
 
@@ -590,7 +598,7 @@ async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
     axioms and trust level ("unverified": native-shaped or legacy native axioms whose
     computation has not been authenticated, "rejected": other axioms). Declarations using `sorry`
     are listed by name in `sorry_decls` (their "declaration uses `sorry`" warnings by line in
-    `sorry_lines`); L1 declarations are only counted in `decl_counts`, and style warnings (linters, deprecated
+    `sorry_lines`), those that only use such a declaration in `sorry_dependents`; L1 declarations are only counted in `decl_counts`, and style warnings (linters, deprecated
     names) in `style_warnings`; set `details=True` to list them all.
     An error about an unknown identifier carries `did_you_mean`: existing constants with close
     names and their types; an error applying a constant carries its variants (`c₀`, `c'`) there, and an error on the

@@ -174,6 +174,18 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
                                         ["Function.rightLim", "Monotone.le_rightLim"]})
         self.assertEqual(r["total"], 2)
 
+    def test_sorry_decls_keep_their_own_sorry_and_list_dependents_apart(self):
+        sx = ["propext", "sorryAx"]
+        r = {"decls": [{"name": "a1", "trust": "rejected", "axioms": sx, "line": 3},
+                       {"name": "b1", "trust": "rejected", "axioms": sx, "line": 8},
+                       {"name": "c1", "trust": "L1", "axioms": [], "line": 10}],
+             "messages": [{"severity": "warning", "line": 3, "text": "declaration uses `sorry`"}]}
+        main.compact_decls(r)
+        main.compact_messages(r)
+        self.assertEqual(r["sorry_decls"], ["a1"])
+        self.assertEqual(r["sorry_dependents"], ["b1"])
+        self.assertEqual(r["sorry_lines"], [3])
+
     async def test_source_search_lists_each_axiom_set_once(self):
         std, sorry = ["propext", "Classical.choice"], ["propext", "sorryAx"]
         rows = [{"name": "E.a", "sources": ["erdos:30"], "axioms": sorry},

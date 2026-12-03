@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-03（Claude。改修の周: 先行調査の最小版と `search(module=)` を入れた。残り 2 件）
+最終更新: 2026-12-03（Claude。改修の周: 先行調査の最小版・`search(module=)`・`sorry_dependents` を入れた。残り 1 件）
 
 ## 目標と今の進め方
 
@@ -26,7 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [5 回目](retro/2026-12-03.md)）。
 
-1. 次: 改修の周の続き。先行調査の最小版（ADR 0027）と `search(module=)` は入れた（[改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)）。残りは下の 2 件（言葉の検索が Mathlib の補題に届かない、`check` の `sorry` の表示）
+1. 次: 改修の周の続き。先行調査の最小版（ADR 0027）・`search(module=)`・`check` の `sorry_dependents` は入れた（[改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)）。残りは下の 1 件（言葉の検索が Mathlib の補題に届かない）
 2. その後の使用の周は Erdős 51 から（50 の残り `erdos_50` は未解決）。区間のルールで進め、記録の `## 数字` に `prior_art` を書く
 
 ## 改修の候補
@@ -34,7 +34,6 @@
 `[回数|費用]`（費用は余分に使った道具の呼び出しの数の合計、— は記録にない）。費用の順。回数 2 以上か費用 10 以上は次の問題の前に直す（dogfood/README.md ルール 4）。
 
 - [2|1] 言葉の検索が Mathlib の補題に届かない: docstring のない `exists_pos_setLIntegral_lt_of_measure_lt`（50 singular friction 6）、`Nat.totient_mul_prod_primeFactors`（[50 schoenberg](../dogfood/log/2026-12-02-erdos50-schoenberg.md) friction 4）
-- [2|—] `check` の `sorry` の表示が重い: `sorry_decls` に `sorry` の補題を使うだけの宣言も並ぶ（50 singular friction 2）、同じ宣言の「declaration uses `sorry`」の警告が重複して並ぶ（50 schoenberg friction 3）
 
 ## 投稿（非同期）
 
