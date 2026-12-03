@@ -24,6 +24,8 @@ from .attempts import Attempts
 from . import hot
 from . import memo
 from .prior_art import attach as attach_prior_art, mark_work, prior_art
+from .renames import renames
+from . import source_context
 from .lexical import LexicalIndex
 from .nl import NLIndex, goal_query, load_summaries
 from .lean import LeanServer
@@ -158,7 +160,9 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
       statement formalizing that problem (problem statements and their auxiliary lemmas), the
       problem's own file first, up to `limit` (`total` gives the count; `proved_only` applies).
       Each row's `axioms` is an index into the response's `axiom_sets`; `other_sources` lists
-      the sources besides the one asked for. Prior art comes with it: `work_proof` (a work file
+      the sources besides the one asked for. The rows of the problem's own file carry `doc` (the
+      statement's docstring: literature, what it claims) and `statement` (as written), and
+      `definitions` gives that file's definitions they use (doc and source). Prior art comes with it: `work_proof` (a work file
       here that restates and proves the statement), `public_proofs` (GitHub code search for the
       statement's name: repository and path) and `prior_art.repos` (public repositories with a
       proof for this problem number). These are links, not checked by Aquifer.
@@ -167,7 +171,8 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
     - `name`: a name or fragment such as "Nat.Coprime.mul" or "ordCompl_mul": constants of the whole
       environment (Mathlib included, docstring or not) whose name contains its words, with types.
       Deprecated names are left out, except one named exactly: it comes first with `deprecated`
-      (`use`: the replacement).
+      (`use`: the replacement); a name Mathlib renamed and deleted brings the current
+      name first, with `renamed_from`.
     - `module`: a module ("Mathlib.Order.LeftRightLim") or a namespace ("StieltjesFunction"): the
       names it declares, without types, sorted (a namespace's grouped by module, relative to
       it; up to 300). With `name`, only names containing all of its words. An unknown module
@@ -247,9 +252,23 @@ async def search_inner(goal, source, query, opens, limit, mode, proved_only, nam
         # the name table leaves deprecated names out: a query naming one exactly gets it with its
         # replacement first (`cliqueFree_iff` was looked up with grep, dogfood/log/2026-12-03-erdos59-efr.md
         # friction 26)
-        brief = await lean.request({"op": "decl_brief", "names": [name.strip()] + joins})
+        # a name Mathlib renamed and then deleted gets the current name first, with
+        # `renamed_from` (dogfood/log/2026-12-03-erdos61-erha89.md friction 8)
+        moved = renames.lookup(name.strip().replace(" ", "."))
+        new = [n for t in moved for n in t["new"]][:12]
+        brief = await lean.request({"op": "decl_brief", "names": [name.strip()] + joins + new})
+        decls = {c.get("name"): c for c in brief.get("decls", [])}
         old = [{k: c[k] for k in ("name", "module", "type", "deprecated") if k in c}
                for c in brief.get("decls", []) if c.get("deprecated")]
+        for t in moved:
+            for n in t["new"]:
+                c = decls.get(n)
+                if c and not c.get("deprecated") and all(o["name"] != n for o in old):
+                    old.append(dict({k: c[k] for k in ("name", "module", "type") if k in c},
+                                    renamed_from=t["old"], since=t["since"]))
+        names = {o["name"] for o in old}
+        first = [c for c in first if c["name"] not in names]
+        rest = [c for c in rest if c["name"] not in names]
         return {"ok": True, "results": (old + first + rest)[:min(limit, 20)]}
     if source:
         if not 1 <= limit <= 200:
@@ -257,6 +276,7 @@ async def search_inner(goal, source, query, opens, limit, mode, proved_only, nam
         if (source == "memo" or source.startswith("memo:")) and "memo" in source_roots:
             return await memo.listing(lean, source_roots["memo"], source, limit, proved_only)
         r = limit_source(await lean.request({"op": "source", "source": source}), source, limit, proved_only)
+        add_source_context(r)
         return await attach_prior_art(r, source)
     if query:
         if os.environ.get("AQUIFER_NL_SEARCH") == "off":
@@ -480,6 +500,23 @@ def limit_source(r: dict, source: str, limit: int, proved_only: bool) -> dict:
     return r
 
 
+def add_source_context(r: dict) -> None:
+    """The docstring and the statement as written for the rows of the problem's own file (the
+    first row's module), and the file's definitions they use (`source_context`)."""
+    rows = r.get("statements") if r.get("ok") else None
+    if not rows or not rows[0].get("module"):
+        return
+    first = rows[0]
+    root = source_roots.get(first.get("corpus"))
+    path = module_path(root, first["module"]) if root else None
+    if not path or not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        defs = source_context.annotate(rows, {first["module"]: f.read()})
+    if defs:
+        r["definitions"] = defs
+
+
 def compact_source_rows(rows: list[dict], source: str) -> tuple[list[dict], list[list[str]]]:
     """Shorten a source listing without dropping information (retro 2026-12-02-3, Try 2: 20 rows
     took about 6 thousand characters). `sources` lists only the sources other than the one asked
@@ -551,10 +588,13 @@ async def suggest_names(r: dict) -> None:
     unknown identifier: guessed Mathlib names were the most frequent friction (ADR 0018 addendum 4).
     An error applying a constant (`Function expected`, `Application type mismatch`) carries its
     variants `c₀` and `c'` when they exist: the name was right but Mathlib moved the version with
-    these arguments (dogfood/log/2026-12-02-erdos50-schoenberg.md friction 2)."""
+    these arguments (dogfood/log/2026-12-02-erdos50-schoenberg.md friction 2).
+    A name Mathlib renamed and then deleted (`renames`) gets the current name first, with
+    `renamed_from` (dogfood/log/2026-12-03-erdos61-erha89.md friction 5, 8, 10)."""
     wanted: dict[str, list[dict]] = {}
     variants: dict[str, list[str]] = {}
     renamed: dict[str, list[str]] = {}
+    moved: dict[str, list[dict]] = {}
     for m in r.get("messages", []):
         if m.get("severity") != "error":
             continue
@@ -563,10 +603,12 @@ async def suggest_names(r: dict) -> None:
             name = (match.group(1) or match.group(2)).strip("«»")
             wanted.setdefault(name, [])
             renamed.setdefault(name, camel_joins(name))
+            moved.setdefault(name, renames.lookup(name))
         elif (match := MISAPPLIED.search(m.get("text", ""))) and "." in (head := match.group(1) or match.group(2)):
             variants[head] = [head + s for s in VARIANT_SUFFIXES]
     queries = (list(wanted)[:5] + [v for vs in list(variants.values())[:3] for v in vs]
-               + [v for vs in list(renamed.values())[:2] for v in vs])
+               + [v for vs in list(renamed.values())[:2] for v in vs]
+               + [n for ts in list(moved.values())[:3] for t in ts for n in t["new"]][:12])
     if not queries:
         return
     found = await lean.request({"op": "names", "queries": queries, "limit": 5})
@@ -580,6 +622,15 @@ async def suggest_names(r: dict) -> None:
         first = [exact[v] for v in vs if v in exact]
         if first:
             wanted[name] = first + [c for c in wanted.get(name, []) if c not in first]
+    for name, ts in moved.items():
+        first = []
+        for t in ts:
+            for n in t["new"]:
+                if n in exact and all(c["name"] != n for c in first):
+                    first.append(dict(exact[n], renamed_from=t["old"], since=t["since"]))
+        if first:
+            names = {c["name"] for c in first}
+            wanted[name] = first + [c for c in wanted.get(name, []) if c["name"] not in names]
     for m in r.get("messages", []):
         if m.get("severity") != "error":
             continue
@@ -761,7 +812,8 @@ async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
     Declarations written in the file but missing from the result (dropped by a syntax error) are
     listed in `not_elaborated`.
     An error about an unknown identifier carries `did_you_mean`: existing constants with close
-    names and their types; an error applying a constant carries its variants (`c₀`, `c'`) there, and an error on the
+    names and their types (a name Mathlib renamed and then deleted: the current name first, with
+    `renamed_from`); an error applying a constant carries its variants (`c₀`, `c'`) there, and an error on the
     line of a deprecated name carries the deprecation (it names the replacement) in `deprecated`. A type
 mismatch carries the differing parts in `differs`; one that differs only in implicit or instance
 arguments (and a `rw` whose pattern occurs in the target as printed) carries `note_hidden_args`. A name clash or ambiguity with a constant of a module your file does
@@ -951,6 +1003,7 @@ def setup(a: argparse.Namespace, keep=None) -> None:
     prior_art.index_path = os.path.abspath(a.prior_art) if getattr(a, "prior_art", None) else None
     prior_art.cache_path = os.path.abspath(a.prior_art_cache) if getattr(a, "prior_art_cache", None) else None
     prior_art.live = prior_art.cache_path is not None
+    renames.configure(os.path.dirname(prior_art.index_path) if prior_art.index_path else None)
     nl_index.denied = set(a.deny_source)
     nl_index.summaries = load_summaries(a.nl_summaries)
     # Mathlib's docstrings in the natural-language search; off by default so that the recorded

@@ -516,3 +516,103 @@ class ReloadTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotEqual(v1, v2)
             lean.stop.assert_awaited_once()
             self.assertNotEqual(idx.version, v2)  # the index is rebuilt at its next search
+
+
+class RenameTests(unittest.IsolatedAsyncioTestCase):
+    """Names Mathlib renamed and then deleted (dogfood/log/2026-12-03-erdos61-erha89.md friction 5,
+    8, 10): the table from ingest/mathlib_renames.py leads to the current name."""
+
+    def setUp(self):
+        import json
+        from aquifer_mcp.renames import Renames
+        self.dir = tempfile.mkdtemp()
+        rows = [{"old": "Finset.card_insert_of_not_mem", "new": ["Finset.card_insert_of_notMem",
+                 "card_insert_of_notMem"], "since": "2025-05-23"},
+                {"old": "le_or_lt", "new": ["le_or_gt"], "since": "2025-05-11"},
+                {"old": "LE.le.le_or_lt", "new": ["LE.le.ge_or_lt"], "since": "2025-05-11"},
+                {"old": "a_old", "new": ["a_mid"], "since": "1"},
+                {"old": "a_mid", "new": ["a_new"], "since": "2"}]
+        with open(os.path.join(self.dir, "mathlib-renames.ndjson"), "w") as f:
+            f.writelines(json.dumps(r) + "\n" for r in rows)
+        self.renames = Renames()
+        self.renames.configure(self.dir)
+
+    def tearDown(self):
+        shutil.rmtree(self.dir)
+
+    def test_bare_name_under_open_matches_by_suffix(self):
+        self.assertEqual(self.renames.candidates("card_insert_of_not_mem")[0], "Finset.card_insert_of_notMem")
+
+    def test_exact_old_name_wins_alone(self):
+        self.assertEqual(self.renames.candidates("le_or_lt"), ["le_or_gt"])
+
+    def test_follows_later_renames(self):
+        self.assertEqual(self.renames.candidates("a_old"), ["a_mid", "a_new"])
+
+    async def test_check_puts_the_current_name_first(self):
+        async def request(req):
+            if req["op"] == "check":
+                return {"ok": True, "passed": False, "decls": [], "messages": [
+                    {"severity": "error", "line": 5, "text": "Unknown identifier `card_insert_of_not_mem`"}]}
+            return {"ok": True, "results": [{"query": q, "candidates": [
+                {"name": q if q == "Finset.card_insert_of_notMem" else "List.insert_of_not_mem", "type": "T"}]}
+                for q in req["queries"]]}
+        server = SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(side_effect=request))
+        with patch.object(main, "lean", server, create=True), patch.object(main, "renames", self.renames), \
+                patch.dict("os.environ", {"AQUIFER_CHECK_SUGGESTIONS": "off"}):
+            r = await main.check("source")
+        first = r["messages"][0]["did_you_mean"][0]
+        self.assertEqual(first["name"], "Finset.card_insert_of_notMem")
+        self.assertEqual(first["renamed_from"], "Finset.card_insert_of_not_mem")
+
+
+class SourceContextTests(unittest.TestCase):
+    """dogfood/log/2026-12-03-erdos61-erha89.md friction 1, 12: the docstring and the definitions a
+    statement uses were read from the served file with grep."""
+
+    TEXT = """/-
+Copyright
+-/
+module
+
+/-!
+# Erdős Problem 61
+theorem not_a_decl : True := trivial
+-/
+
+namespace Erdos61
+
+/-
+A lower bound.
+-/
+def IsLB (f : ℕ → ℝ) : Prop :=
+  Base f
+
+/-- base -/
+def Base (f : ℕ → ℝ) : Prop := True
+
+def Unused : Prop := True
+
+/--
+Erdős and Hajnal [ErHa89] proved it.
+-/
+@[category research solved, AMS 5]
+theorem erdos_61.variants.erha89 :
+    ∃ c > (0 : ℝ), IsLB (fun n => c) := by
+  sorry
+
+end Erdos61
+"""
+
+    def test_doc_statement_and_used_definitions(self):
+        from aquifer_mcp import source_context
+        rows = [{"name": "Erdos61.erdos_61.variants.erha89", "module": "M"}, {"name": "Other.x", "module": "N"}]
+        defs = source_context.annotate(rows, {"M": self.TEXT})
+        self.assertEqual(rows[0]["doc"], "Erdős and Hajnal [ErHa89] proved it.")
+        self.assertEqual(rows[0]["statement"],
+                         "theorem erdos_61.variants.erha89 : ∃ c > (0 : ℝ), IsLB (fun n => c)")
+        self.assertNotIn("doc", rows[1])
+        self.assertEqual([d["name"] for d in defs], ["IsLB", "Base"])
+        self.assertEqual(defs[0]["doc"], "A lower bound.")
+        self.assertTrue(defs[0]["source"].startswith("def IsLB"))
+        self.assertNotIn("not_a_decl", [d["name"] for d in source_context.parse(self.TEXT)])
