@@ -3,7 +3,7 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/53.lean, Apac
 `Erdos53.erdos_53.variants.upper`, restated here so that it can be proved.
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos53-upper.md).
-次: Work の節を subagent に 1 つずつ（(a) は済み）。(b) card_sumsAndProducts_le、(c) exists_primes_le_sq
+次: Work の節を subagent に 1 つずつ（(a)・(b) は済み）。(c) exists_primes_le_sq
 （Chebyshev.pi_ge' を x = E² で）、(d) real_bound（L = E log E、log L ≤ 2 log E）。
 -/
 import FormalConjectures.ErdosProblems.«53»
@@ -109,7 +109,26 @@ every element of `A` lies in `[1, M]` and the product of every nonempty subset o
 lemma card_sumsAndProducts_le (A P : Finset ℤ) (M : ℕ)
     (hA : ∀ a ∈ A, 1 ≤ a ∧ a ≤ M) (hP : ∀ S ⊆ A, S.Nonempty → ∏ b ∈ S, b ∈ P) :
     (Erdos53.sumsAndProducts A).card ≤ A.card * M + P.card := by
-  sorry
+  unfold Erdos53.sumsAndProducts
+  refine (card_union_le _ _).trans (add_le_add ?_ ?_)
+  · calc _ ≤ (Icc (1 : ℤ) ((A.card * M : ℕ) : ℤ)).card := card_le_card ?_
+      _ = A.card * M := by rw [Int.card_Icc, add_sub_cancel_right, Int.toNat_natCast]
+    intro x hx
+    simp only [mem_image, mem_erase, mem_powerset] at hx
+    obtain ⟨B, ⟨hBne, hBA⟩, rfl⟩ := hx
+    have hB : B.Nonempty := nonempty_iff_ne_empty.2 hBne
+    rw [mem_Icc]
+    constructor
+    · calc (1 : ℤ) ≤ B.card • (1 : ℤ) := by simpa using hB.card_pos
+        _ ≤ ∑ b ∈ B, b := card_nsmul_le_sum _ _ _ fun b hb => (hA b (hBA hb)).1
+    · calc ∑ b ∈ B, b ≤ B.card • (M : ℤ) := sum_le_card_nsmul _ _ _ fun b hb => (hA b (hBA hb)).2
+        _ ≤ (A.card * M : ℕ) := by
+          rw [nsmul_eq_mul]; push_cast
+          exact mul_le_mul_of_nonneg_right (by exact_mod_cast card_le_card hBA) (by positivity)
+  · refine card_le_card fun x hx => ?_
+    simp only [mem_image, mem_erase, mem_powerset] at hx
+    obtain ⟨B, ⟨hBne, hBA⟩, rfl⟩ := hx
+    exact hP B hBA (nonempty_iff_ne_empty.2 hBne)
 
 /-- The final numerical inequality: with `n = E ^ E`,
 `n (E²)^(E·E) + (nE + 1)^E ≤ exp (8 (log n)² / log (log n))` for `E ≥ 2`. -/
