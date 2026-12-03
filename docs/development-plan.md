@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-03（Claude。Erdős 59 EFR の Finish）
+最終更新: 2026-12-03（Claude。Erdős 59 EFR の Palomar 申請）
 
 ## 目標と今の進め方
 
@@ -26,9 +26,8 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [5 回目](retro/2026-12-03.md)）。
 
-1. 次: Erdős 59 `variants.erdos_frankl_rodl`（verify L1、2026-12-03）を Palomar に申請する（ルール 6。[記録](../dogfood/log/2026-12-03-erdos59-efr.md)）
-2. その後: 改修だけの周（候補が 5 件を超えた。候補 1・2 は回数 2 以上で必須）
-3. 次の問題の後にふりかえり 6（5 の後の 3 問: 53 `upper`・59 EFR・次）
+1. 次: 改修だけの周（候補が 5 件を超えた。候補 1・2 は回数 2 以上で必須）
+2. 次の問題の後にふりかえり 6（5 の後の 3 問: 53 `upper`・59 EFR・次）
 
 ## 改修の候補
 
@@ -48,6 +47,7 @@
 状態の確認は `/Users/admin/g/erdos30-preflight/doc/status.sh submission 3000 <submission id>`。審査結果が出たらユーザーに見せ、登録と formal-conjectures への PR（Google CLA が要る）は指示を受けてから。トークンはリポジトリの外（`/Users/admin/g/erdos30-preflight/secret/`）
 
 - Erdős 30 `balogh_furedi_roy`・`obryant`（https://github.com/nyapicom/erdos30-sidon-bounds commit 6b66ea7）: 1 回目は `review-failed`（Palomar 側の api-credits-exhausted）、2 回目は `dispatch-lost`。2026-12-03 に同じ commit で 3 回目: submission `hjtrsnfu8d4z`（`awaiting-review`）。[投稿の記録](../dogfood/log/2026-12-02-publish-erdos30-bounds.md)
+- Erdős 59 `variants.erdos_frankl_rodl`（https://github.com/nyapicom/erdos59-efr commit 54ba523）: 2026-12-03 に申請、submission `p8ghjuvwaems`。[記録](../dogfood/log/2026-12-03-erdos59-efr.md)
 - Erdős 53 `variants.upper`（https://github.com/nyapicom/erdos53-sums-products commit 6c8ffe8）: 2026-12-03 に申請、submission `p1hdq4hcb87q`。[記録](../dogfood/log/2026-12-03-erdos53-upper.md)
 
 ## 保留中（測定）
