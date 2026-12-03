@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-03（Claude。Erdős 61 `erha89` の Finish）
+最終更新: 2026-12-03（Claude。Erdős 61 `erha89` の Palomar への申請）
 
 ## 目標と今の進め方
 
@@ -26,8 +26,8 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [5 回目](retro/2026-12-03.md)）。
 
-1. 次: Erdős 61 `erha89` の Palomar への申請（ルール 6。先行の Lean の証明なし。[記録](../dogfood/log/2026-12-03-erdos61-erha89.md)）
-2. その後にふりかえり 6（5 の後の 3 問: 53 `upper`・59 EFR・61 `erha89`）。候補が 5 件を超えているので、その後に改修の周 7
+1. 次: ふりかえり 6（5 の後の 3 問: 53 `upper`・59 EFR・61 `erha89`）
+2. 候補が 5 件を超えているので、その後に改修の周 7
 
 ## 改修の候補
 
@@ -51,6 +51,7 @@
 - Erdős 30 `balogh_furedi_roy`・`obryant`（https://github.com/nyapicom/erdos30-sidon-bounds commit 6b66ea7）: 1 回目は `review-failed`（Palomar 側の api-credits-exhausted）、2 回目は `dispatch-lost`。2026-12-03 に同じ commit で 3 回目: submission `hjtrsnfu8d4z`（`awaiting-review`）。[投稿の記録](../dogfood/log/2026-12-02-publish-erdos30-bounds.md)
 - Erdős 59 `variants.erdos_frankl_rodl`（https://github.com/nyapicom/erdos59-efr commit 54ba523）: 2026-12-03 に申請、submission `p8ghjuvwaems`。[記録](../dogfood/log/2026-12-03-erdos59-efr.md)
 - Erdős 53 `variants.upper`（https://github.com/nyapicom/erdos53-sums-products commit 6c8ffe8）: 2026-12-03 に申請、submission `p1hdq4hcb87q`。[記録](../dogfood/log/2026-12-03-erdos53-upper.md)
+- Erdős 61 `variants.erha89`（https://github.com/nyapicom/erdos61-erdos-hajnal commit a0cf707）: 2026-12-03 に申請、submission `qzqncz01wvv5`。[記録](../dogfood/log/2026-12-03-erdos61-erha89.md)
 
 ## 保留中（測定）
 
