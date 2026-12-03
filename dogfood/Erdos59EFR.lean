@@ -4,8 +4,8 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/59.lean, Apac
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos59-efr.md).
 
-次: (A3) `exists_common_nbhd`（A1 で貪欲に 1 点ずつ）を subagent で（(A1)(A2)(C)(D)(E)(F) は済み）。
-その後 (A4) `exists_embedding_of_uniform`（s で帰納。最後の類で A3、残りは A2 で縮めて帰納法の仮定）と (A)
+次: (A4) と (A) を subagent で（(A1)(A2)(A3)(C)(D)(E)(F) は済み）。
+(A4) `exists_embedding_of_uniform`（s で帰納。最後の類で A3、残りは A2 で縮めて帰納法の仮定）と (A)
 → (B)（`szemeredi_regularity`・`regularityReduced_edges_card_aux`）→ (G)。
 -/
 import FormalConjectures.ErdosProblems.«59»
@@ -109,6 +109,65 @@ lemma isUniform_subset {α : Type*} [DecidableEq α] (G : SimpleGraph α) [Decid
   rw [abs_sub_lt_iff] at h1 h2 ⊢
   constructor <;> linarith [h1.1, h1.2, h2.1, h2.2]
 
+/-- (A3') Greedy step, by induction on the number `m ≤ k` of chosen vertices. -/
+lemma exists_common_nbhd_aux {α : Type*} [DecidableEq α] (G : SimpleGraph α)
+    [DecidableRel G.Adj] {s : ℕ} (V : Fin s → Finset α) (X : Finset α) {δ d : ℝ} (k : ℕ)
+    (hδ : 0 < δ) (hδd : δ ≤ d) (hβ : δ ≤ (d - δ) ^ k)
+    (hu : ∀ j, G.IsUniform δ X (V j) ∧ d ≤ G.edgeDensity X (V j))
+    (hX : s * δ * #X + k < #X) (m : ℕ) (hm : m ≤ k) :
+    ∃ T ⊆ X, #T = m ∧ ∀ j, (d - δ) ^ m * #(V j) ≤ #{y ∈ V j | ∀ x ∈ T, G.Adj x y} := by
+  induction m with
+  | zero => exact ⟨∅, empty_subset _, rfl, fun j => by simp⟩
+  | succ m ih =>
+    obtain ⟨T, hTX, hTc, hT⟩ := ih (by omega)
+    set Y' : Fin s → Finset α := fun j => {y ∈ V j | ∀ x ∈ T, G.Adj x y} with hY'
+    have hlarge : ∀ j, δ * #(V j) ≤ #(Y' j) := by
+      intro j
+      have hd1 : d ≤ 1 := (hu j).2.trans (by exact_mod_cast G.edgeDensity_le_one _ _)
+      have : (d - δ) ^ k ≤ (d - δ) ^ m :=
+        pow_le_pow_of_le_one (by linarith) (by linarith) (by omega)
+      have h0 : (0 : ℝ) ≤ #(V j) := Nat.cast_nonneg _
+      calc δ * #(V j) ≤ (d - δ) ^ m * #(V j) := by gcongr; linarith
+        _ ≤ _ := hT j
+    set B : Fin s → Finset α :=
+      fun j => {x ∈ X | (#{y ∈ Y' j | G.Adj x y} : ℝ) < (d - δ) * #(Y' j)} with hB
+    have hBc : ∀ j, (#(B j) : ℝ) ≤ δ * #X := fun j =>
+      card_bad_lt G hδ (hu j).1 (hu j).2 (filter_subset _ _) (hlarge j)
+    set S := T ∪ univ.biUnion B with hS
+    have hSc : (#S : ℝ) ≤ m + s * δ * #X := by
+      have h1 : #S ≤ #T + ∑ j, #(B j) :=
+        (card_union_le _ _).trans (Nat.add_le_add_left card_biUnion_le _)
+      have h2 : (∑ j, (#(B j) : ℝ)) ≤ ∑ _j : Fin s, δ * #X := sum_le_sum fun j _ => hBc j
+      rw [sum_const, card_univ, Fintype.card_fin, nsmul_eq_mul] at h2
+      have h1' : (#S : ℝ) ≤ #T + ∑ j, (#(B j) : ℝ) := by exact_mod_cast h1
+      rw [hTc] at h1'
+      linarith
+    obtain ⟨x, hxX, hxS⟩ : ∃ x ∈ X, x ∉ S := by
+      by_contra hne
+      push Not at hne
+      have := card_le_card (fun x hx => hne x hx)
+      have : (#X : ℝ) ≤ #S := by exact_mod_cast this
+      have : (m : ℝ) + 1 ≤ k := by exact_mod_cast hm
+      linarith
+    have hxT : x ∉ T := fun h => hxS (mem_union_left _ h)
+    have hxB : ∀ j, x ∉ B j := fun j h =>
+      hxS (mem_union_right _ (mem_biUnion.2 ⟨j, mem_univ _, h⟩))
+    refine ⟨insert x T, insert_subset hxX hTX, by rw [card_insert_of_notMem hxT, hTc], ?_⟩
+    intro j
+    have heq : ({y ∈ V j | ∀ z ∈ insert x T, G.Adj z y} : Finset α) =
+        {y ∈ Y' j | G.Adj x y} := by
+      ext y
+      simp only [hY', mem_filter, forall_mem_insert]
+      tauto
+    rw [heq]
+    have hnb : (d - δ) * #(Y' j) ≤ (#{y ∈ Y' j | G.Adj x y} : ℝ) := by
+      have := hxB j
+      simp only [hB, mem_filter, not_and, not_lt] at this
+      exact this hxX
+    calc (d - δ) ^ (m + 1) * #(V j) = (d - δ) * ((d - δ) ^ m * #(V j)) := by ring
+      _ ≤ (d - δ) * #(Y' j) := mul_le_mul_of_nonneg_left (hT j) (by linarith)
+      _ ≤ _ := hnb
+
 /-- (A3) Greedy step: if `X` is `δ`-uniform with density at least `d` towards every `V j`, and
 `X` is large, there are `k` vertices of `X` whose common neighbourhood in every `V j` has at least
 `(d - δ)^k |V j|` elements. -/
@@ -116,8 +175,8 @@ lemma exists_common_nbhd {α : Type*} [DecidableEq α] (G : SimpleGraph α) [Dec
     {s : ℕ} (V : Fin s → Finset α) (X : Finset α) {δ d : ℝ} (k : ℕ) (hδ : 0 < δ) (hδd : δ ≤ d)
     (hβ : δ ≤ (d - δ) ^ k) (hu : ∀ j, G.IsUniform δ X (V j) ∧ d ≤ G.edgeDensity X (V j))
     (hX : s * δ * #X + k < #X) :
-    ∃ T ⊆ X, #T = k ∧ ∀ j, (d - δ) ^ k * #(V j) ≤ #{y ∈ V j | ∀ x ∈ T, G.Adj x y} := by
-  sorry
+    ∃ T ⊆ X, #T = k ∧ ∀ j, (d - δ) ^ k * #(V j) ≤ #{y ∈ V j | ∀ x ∈ T, G.Adj x y} :=
+  exists_common_nbhd_aux G V X k hδ hδd hβ hu hX k le_rfl
 
 /-- (A4) Located form of the key lemma: the `i`-th class of the copy of `K_s(t)` lies in `V i`. -/
 lemma exists_embedding_of_uniform (s t : ℕ) {d : ℝ} (hd : 0 < d) :
