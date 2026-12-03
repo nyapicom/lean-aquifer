@@ -4,8 +4,8 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/59.lean, Apac
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos59-efr.md).
 
-次: (D) `ncard_approx_le` を subagent で（(C)(F1)(F2)(E) は済み）。
-その後 (A1)(A2) → (A) key lemma（`completeEquipartiteGraph_succ_isContained_iff` で帰納）
+次: (A1) `card_bad_lt`・(A2) `isUniform_subset` を subagent で（(C)(D)(E)(F) は済み）。
+その後 (A) key lemma（`completeEquipartiteGraph_succ_isContained_iff` で帰納）
 → (B)（`szemeredi_regularity`・`regularityReduced_edges_card_aux`）→ (G)。
 -/
 import FormalConjectures.ErdosProblems.«59»
@@ -97,6 +97,63 @@ lemma exists_blowup_approx (r t : ℕ) {γ : ℝ} (hγ : 0 < γ) :
 
 /-! ### (D), (E) Counting -/
 
+/-- The number of sets of at most `q` edges of a graph on `Fin n` is at most
+`∑_{j ≤ q} C(n², j)`. -/
+lemma card_finset_sym2_le (n q : ℕ) :
+    #{B : Finset (Sym2 (Fin n)) | #B ≤ q} ≤ ∑ j ∈ range (q + 1), (n ^ 2).choose j := by
+  classical
+  have hS : Fintype.card (Sym2 (Fin n)) ≤ n ^ 2 := by
+    have := Fintype.card_le_of_surjective _ (Sym2.mk_surjective (α := Fin n))
+    simpa [sq] using this
+  calc #{B : Finset (Sym2 (Fin n)) | #B ≤ q}
+      ≤ #((range (q + 1)).biUnion fun j => powersetCard j (univ : Finset (Sym2 (Fin n)))) := by
+        apply card_le_card
+        intro B hB
+        simp only [mem_filter, mem_univ, true_and] at hB
+        simp only [mem_biUnion, mem_range, mem_powersetCard, subset_univ, true_and]
+        exact ⟨#B, by omega, rfl⟩
+    _ ≤ ∑ j ∈ range (q + 1), #(powersetCard j (univ : Finset (Sym2 (Fin n)))) := card_biUnion_le
+    _ ≤ ∑ j ∈ range (q + 1), (n ^ 2).choose j := by
+        gcongr with j
+        rw [card_powersetCard, card_univ]
+        exact Nat.choose_le_choose j hS
+
+/-- For a fixed blow-up `R.comap f` of a `K_{r+1}`-free `R`, the graphs on `Fin n` with at most
+`q` edges outside it are at most `2^ex(n, K_{r+1}) · ∑_{j ≤ q} C(n², j)`. -/
+lemma card_approx_fixed_le (n M r q : ℕ) (f : Fin n → Fin M) (R : SimpleGraph (Fin M))
+    (hR : R.CliqueFree (r + 1)) :
+    #{G : SimpleGraph (Fin n) | (G.edgeSet \ (R.comap f).edgeSet).ncard ≤ q} ≤
+      2 ^ extremalNumber n (⊤ : SimpleGraph (Fin (r + 1))) *
+        ∑ j ∈ range (q + 1), (n ^ 2).choose j := by
+  classical
+  set E := (R.comap f).edgeFinset with hEdef
+  have hE : #E ≤ extremalNumber n (⊤ : SimpleGraph (Fin (r + 1))) := by
+    have := card_edgeFinset_le_extremalNumber (comap_cliqueFree f hR).free_top_fin
+    convert this using 1
+    · simp only [hEdef]; congr 1; ext; simp
+    · simp
+  let φ : SimpleGraph (Fin n) → Finset (Sym2 (Fin n)) × Finset (Sym2 (Fin n)) :=
+    fun G => (G.edgeFinset ∩ E, G.edgeFinset \ E)
+  have hinj : Function.Injective φ := by
+    intro G H h
+    simp only [φ, Prod.mk.injEq] at h
+    have : G.edgeFinset = H.edgeFinset := by
+      rw [← sdiff_union_inter G.edgeFinset E, ← sdiff_union_inter H.edgeFinset E, h.1, h.2]
+    exact edgeFinset_inj.1 this
+  calc #{G : SimpleGraph (Fin n) | (G.edgeSet \ (R.comap f).edgeSet).ncard ≤ q}
+      ≤ #(E.powerset ×ˢ (univ.filter fun B : Finset (Sym2 (Fin n)) => #B ≤ q)) := by
+        refine card_le_card_of_injOn φ (fun G hG => ?_) hinj.injOn
+        simp only [coe_filter, Set.mem_ofPred_eq, mem_univ, true_and] at hG
+        simp only [φ, mem_coe, mem_product, mem_powerset, inter_subset_right, true_and,
+          mem_filter, mem_univ]
+        convert hG using 1
+        rw [← Set.ncard_coe_finset]
+        congr 1
+        simp [hEdef]
+    _ = 2 ^ #E * #(univ.filter fun B : Finset (Sym2 (Fin n)) => #B ≤ q) := by
+        rw [card_product, card_powerset]
+    _ ≤ _ := Nat.mul_le_mul (Nat.pow_le_pow_right two_pos hE) (card_finset_sym2_le n q)
+
 /-- (D) Graphs on `Fin n` that are, up to `q` edges, contained in a blow-up of a `K_{r+1}`-free
 graph on `Fin M`, are at most `M^n · 2^(M²) · 2^ex(n, K_{r+1}) · ∑_{j ≤ q} C(n², j)`. -/
 lemma ncard_approx_le (n M r q : ℕ) :
@@ -104,7 +161,41 @@ lemma ncard_approx_le (n M r q : ℕ) :
         R.CliqueFree (r + 1) ∧ (G.edgeSet \ (R.comap f).edgeSet).ncard ≤ q}.ncard : ℝ) ≤
       (M : ℝ) ^ n * 2 ^ (M ^ 2) * 2 ^ extremalNumber n (⊤ : SimpleGraph (Fin (r + 1))) *
         ∑ j ∈ range (q + 1), ((n ^ 2).choose j : ℝ) := by
-  sorry
+  classical
+  set B := 2 ^ extremalNumber n (⊤ : SimpleGraph (Fin (r + 1))) *
+    ∑ j ∈ range (q + 1), (n ^ 2).choose j with hB
+  have hcardR : Fintype.card (SimpleGraph (Fin M)) ≤ 2 ^ (M ^ 2) := by
+    have := Fintype.card_le_of_injective (fun G : SimpleGraph (Fin M) => G.Adj)
+      (fun G H h => SimpleGraph.ext h)
+    simpa [Fintype.card_fun, ← pow_mul, sq] using this
+  let T : (Fin n → Fin M) × SimpleGraph (Fin M) → Finset (SimpleGraph (Fin n)) := fun p =>
+    univ.filter fun G => p.2.CliqueFree (r + 1) ∧
+      (G.edgeSet \ (p.2.comap p.1).edgeSet).ncard ≤ q
+  have hT : ∀ p, #(T p) ≤ B := by
+    rintro ⟨f, R⟩
+    by_cases hR : R.CliqueFree (r + 1)
+    · refine (card_le_card ?_).trans (card_approx_fixed_le n M r q f R hR)
+      intro G hG
+      simp only [T, mem_filter, mem_univ, true_and] at hG ⊢
+      exact hG.2
+    · simp [T, hR]
+  have hsub : {G : SimpleGraph (Fin n) | ∃ f : Fin n → Fin M, ∃ R : SimpleGraph (Fin M),
+      R.CliqueFree (r + 1) ∧ (G.edgeSet \ (R.comap f).edgeSet).ncard ≤ q} ⊆
+      ↑((univ : Finset ((Fin n → Fin M) × SimpleGraph (Fin M))).biUnion T) := by
+    rintro G ⟨f, R, hR, hq⟩
+    simp only [coe_biUnion, coe_univ, Set.mem_univ, Set.iUnion_true, Set.mem_iUnion, mem_coe]
+    exact ⟨(f, R), by simp only [T, mem_filter, mem_univ, true_and]; exact ⟨hR, hq⟩⟩
+  have hN : {G : SimpleGraph (Fin n) | ∃ f : Fin n → Fin M, ∃ R : SimpleGraph (Fin M),
+      R.CliqueFree (r + 1) ∧ (G.edgeSet \ (R.comap f).edgeSet).ncard ≤ q}.ncard ≤
+      M ^ n * 2 ^ (M ^ 2) * 2 ^ extremalNumber n (⊤ : SimpleGraph (Fin (r + 1))) *
+        ∑ j ∈ range (q + 1), (n ^ 2).choose j := by
+    refine (Set.ncard_le_ncard hsub (finite_toSet _)).trans ?_
+    rw [Set.ncard_coe_finset]
+    refine card_biUnion_le.trans ((sum_le_sum fun p _ => hT p).trans ?_)
+    rw [sum_const, card_univ, Fintype.card_prod, Fintype.card_fun, Fintype.card_fin,
+      Fintype.card_fin, smul_eq_mul, mul_assoc (M ^ n * 2 ^ (M ^ 2)), ← hB]
+    gcongr
+  exact_mod_cast hN
 
 /-- (E) Binomial tail: `∑_{j ≤ q} C(N, j) ≤ (1/γ)^q (1/(1-γ))^N` for `0 < γ ≤ 1/2`. -/
 lemma sum_choose_le (N q : ℕ) {γ : ℝ} (hγ : 0 < γ) (hγ' : γ ≤ 1 / 2) :
