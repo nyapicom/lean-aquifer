@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-03（Claude。Erdős 59 EFR の Plan）
+最終更新: 2026-12-03（Claude。Erdős 59 EFR の Finish）
 
 ## 目標と今の進め方
 
@@ -14,26 +14,34 @@
 |---|---|---|
 | 段階 1（解析） | 主張の完全一致の重複は小さい（コーパス内 0.3%）。同じ問題の別々の形式化は正規化ではほぼ一致せず、出典では束ねられる | [ADR 0007](decisions/0007-stage1-findings-and-direction.md)〜[0009](decisions/0009-l2-minimal.md)、`bench/stage1/` |
 | 段階 2（読み取り専用 MCP） | 基盤の補題は見つかれば効く（T4 で約 22% 短縮）。ただし AI が自分から検索を呼ぶかが律速 | [ADR 0010](decisions/0010-stage2-read-only-mcp.md)〜[0014](decisions/0014-natural-language-search.md)、`bench/` |
-| ドッグフーディング（19 問） | すべて verify L1（競技の幾何 3 問、formal-conjectures の Erdős 16 主張: 16・30 の 7 主張・36・41・43・44・50 `schoenberg`・`singular`・53 `upper`・168）。問題をまたいだメモの使用は 10 / 18（同じ分野が続いたとき）。道具の使われ方は ADR 0024 の表 | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
+| ドッグフーディング（20 問） | すべて verify L1（競技の幾何 3 問、formal-conjectures の Erdős 17 主張: 16・30 の 7 主張・36・41・43・44・50 `schoenberg`・`singular`・53 `upper`・59 EFR・168）。問題をまたいだメモの使用は 10 / 18（同じ分野が続いたとき）。道具の使われ方は ADR 0024 の表 | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
 
 ## 現在地
 
 - 動いているもの: MCP の `search`（goal・出典・名前・言葉。言葉の検索は `AQUIFER_NL_MATHLIB=on` で Mathlib も対象。ADR 0023）、`check`（候補・`did_you_mean`・`deprecated`）、`verify`、`get`・`expand`・`resolve`、試行の記録
-- 証明済み: `dogfood/*.lean`（作業ファイル 19 個）。メモは `dogfood/Memo/*.lean` の 10 分野・計 252 件（一覧は `search(source="memo")`）
+- 証明済み: `dogfood/*.lean`（作業ファイル 20 個）。メモは `dogfood/Memo/*.lean` の 11 分野・計 252 件（memo_sync の数）（一覧は `search(source="memo")`）
 - 起動・メモの同期・回帰テストは [dogfood/README.md](../dogfood/README.md) の「道具と場所」
 
 ## 次の作業
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [5 回目](retro/2026-12-03.md)）。
 
-1. 次: Erdős 59 `variants.erdos_frankl_rodl` の Finish（証明は verify L1。メモ・数字・候補の振り分け・Palomar への申請）
+1. 次: Erdős 59 `variants.erdos_frankl_rodl`（verify L1、2026-12-03）を Palomar に申請する（ルール 6。[記録](../dogfood/log/2026-12-03-erdos59-efr.md)）
+2. その後: 改修だけの周（候補が 5 件を超えた。候補 1・2 は回数 2 以上で必須）
+3. 次の問題の後にふりかえり 6（5 の後の 3 問: 53 `upper`・59 EFR・次）
 
 ## 改修の候補
 
 `[回数|費用]`（費用は余分に使った道具の呼び出しの数の合計、— は記録にない）。費用の順。回数 2 以上か費用 10 以上は次の問題の前に直す（dogfood/README.md ルール 4）。
 
-1. `[1|4]` `search(source="erdos:N")` に主張ごとの category（research open/solved）・`formal_proof` の有無・本体が `sorry` かが出ず、題材の選び方（ルール 2）に served のソースを shell で読んだ（Erdős 53 friction 1）
-2. `[1|0]` 失敗した `check` の `related_by_meaning` が作業中でない `sorry` の分も並べて長い（同 3）
+1. `[2|7]` `search(source="erdos:N")` に主張ごとの category（research open/solved）・`formal_proof` の有無・本体が `sorry` かが出ず、題材の選び方（ルール 2）に served のソースを shell で読んだ（Erdős 53 friction 1、59 EFR friction 1）
+2. `[3|4]` 表示が同じ型の不一致（`DecidableRel`・`Fintype edgeSet` のインスタンスの違い）で `exact`・`rw`・`simpa` が落ち、`convert` で回避した。`check` がインスタンスの違いだと言わない（59 EFR friction 5・8・16）
+3. `[1|4]` `prior_art.repos` は問題番号でリポジトリを示すだけで、どの主張を証明しているかが分からず `gh api` で読んだ（59 EFR friction 2）
+4. `[1|2]` `get` が Mathlib の定数の型を「…」で切る（59 EFR friction 3）
+5. `[1|1]` 定義の形（`IsUniform` の不等式の向き）を見る手段がなく grep した（59 EFR friction 12）
+6. `[1|1]` 非推奨の置き換え先を使う前に知る手段がない（`search(name=)` に deprecated が出ない）（59 EFR friction 26）
+7. `[1|1]` `uses_outside_imports` が、自分の import では別のインスタンスで通る宣言にも出る（59 EFR friction 23）
+8. `[1|0]` 失敗した `check` の `related_by_meaning` が作業中でない `sorry` の分も並べて長い（Erdős 53 friction 3）
 
 ## 投稿（非同期）
 
