@@ -4,7 +4,7 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/61.lean, Apac
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos61-erha89.md).
 
-Status: in progress (Sections 1, 2, 3a done). 次: Work 節 3b・4a（`densityProp_eps`・`exists_indep_of_sparse`）、その後 `erha89`（(F)）。
+Status: in progress (all but `erha89` done). 次: Work 節 4b（`erha89`、(F)。M = ⌈√(log n)/(2k)⌉, ε = (2/3)^M, c = 1/(10k)）。
 -/
 import FormalConjectures.ErdosProblems.«61»
 
@@ -619,14 +619,133 @@ theorem densityProp_step (hk : 2 ≤ Fintype.card α) {ε₁ ε₂ δ₁ δ₂ :
 theorem densityProp_eps (hk : 2 ≤ Fintype.card α) {ε : ℝ} (hε0 : 0 < ε) (hε : ε ≤ 1 / 2)
     (N : ℕ) (hN : 1 ≤ (3 / 2 : ℝ) ^ N * ε) :
     DensityProp V α ε ε (((ε / 4) ^ Fintype.card α / Fintype.card α) ^ (2 * N)) := by
-  sorry
+  obtain ⟨c, hcdef⟩ : ∃ c : ℝ, c = (ε / 4) ^ Fintype.card α / Fintype.card α := ⟨_, rfl⟩
+  obtain ⟨e, hedef⟩ : ∃ e : ℕ → ℝ, e = fun i => (3 / 2 : ℝ) ^ i * ε := ⟨_, rfl⟩
+  rw [← hcdef]
+  have hk0 : (0 : ℝ) < Fintype.card α := by exact_mod_cast (by omega : 0 < Fintype.card α)
+  have hk1 : (1 : ℝ) ≤ Fintype.card α := by exact_mod_cast (by omega : 1 ≤ Fintype.card α)
+  have hc0 : 0 ≤ c := by rw [hcdef]; positivity
+  have hc1 : c ≤ 1 := by
+    rw [hcdef, div_le_one hk0]
+    exact (pow_le_one₀ (by positivity) (by linarith)).trans hk1
+  have he0 : ∀ i, 0 < e i := fun i => by rw [hedef]; positivity
+  have hεe : ∀ i, ε ≤ e i := fun i => by
+    rw [hedef]; exact le_mul_of_one_le_left hε0.le (one_le_pow₀ (by norm_num))
+  have hes : ∀ i, e (i + 1) = 3 / 2 * e i := fun i => by rw [hedef]; simp only [pow_succ]; ring
+  have heN : 1 ≤ e N := by rw [hedef]; exact hN
+  have key : ∀ r i j, i ≤ N → j ≤ N → (N - i) + (N - j) = r →
+      DensityProp V α (e i) (e j) (c ^ r) := by
+    intro r
+    induction r with
+    | zero =>
+      intro i j hi hj hr
+      have : i = N := by omega
+      subst this
+      exact densityProp_mono (densityProp_one (by linarith [he0 j])) (pow_le_one₀ hc0 hc1)
+    | succ r ih =>
+      intro i j hi hj hr
+      by_cases h1 : 1 ≤ e i + e j
+      · exact densityProp_mono (densityProp_one h1) (pow_le_one₀ hc0 hc1)
+      push_neg at h1
+      have hiN : i < N := by
+        rcases lt_or_eq_of_le hi with h | h
+        · exact h
+        · subst h; linarith [he0 j]
+      have hjN : j < N := by
+        rcases lt_or_eq_of_le hj with h | h
+        · exact h
+        · subst h; linarith [he0 i]
+      have hP1 := ih (i + 1) j (by omega) hj (by omega)
+      have hP2 := ih i (j + 1) hi (by omega) (by omega)
+      rw [hes] at hP1
+      rw [hes] at hP2
+      have hst := densityProp_step hk (he0 i) (he0 j) (by linarith [he0 j]) (by linarith [he0 i])
+        (pow_nonneg hc0 r) (pow_nonneg hc0 r) hP1 hP2
+      refine densityProp_mono hst ?_
+      rw [min_self, pow_succ']
+      gcongr ?_ * _
+      rw [hcdef]
+      gcongr
+      exact le_min (hεe i) (hεe j)
+  have h := key (2 * N) 0 0 (Nat.zero_le _) (Nat.zero_le _) (by omega)
+  simpa [hedef] using h
 
 /-! ### Section 4: (E) Turán-type bound and (F) the conclusion -/
+
+/-- Greedy independent set: if every vertex of `R` has at most `D` neighbours in `R`, then `R`
+has an independent subset `I` with `|R| ≤ (D + 1) |I|`. -/
+theorem exists_indep_greedy (G : SimpleGraph V) (D : ℕ) (R : Finset V)
+    (hR : ∀ v ∈ R, (R.filter (G.Adj v)).card ≤ D) :
+    ∃ I ⊆ R, G.IsIndepSet (I : Set V) ∧ R.card ≤ (D + 1) * I.card := by
+  induction R using Finset.strongInduction with
+  | H R ih =>
+    rcases R.eq_empty_or_nonempty with h | ⟨v, hv⟩
+    · exact ⟨∅, empty_subset _, by simp [SimpleGraph.IsIndepSet], by simp [h]⟩
+    set N := insert v (R.filter (G.Adj v)) with hN
+    set R' := R \ N with hR'
+    have hss : R' ⊂ R := by
+      refine ssubset_of_subset_of_ne sdiff_subset ?_
+      intro heq
+      have : v ∈ R' := heq ▸ hv
+      rw [hR', Finset.mem_sdiff] at this
+      exact this.2 (mem_insert_self _ _)
+    obtain ⟨I', hI'R, hI', hI'c⟩ := ih R' hss (fun w hw =>
+      (card_le_card (filter_subset_filter _ sdiff_subset)).trans (hR w (sdiff_subset hw)))
+    have hvI : v ∉ I' := fun h => by
+      have := hI'R h
+      rw [hR', Finset.mem_sdiff] at this
+      exact this.2 (mem_insert_self _ _)
+    refine ⟨insert v I', insert_subset hv (hI'R.trans sdiff_subset), ?_, ?_⟩
+    · unfold SimpleGraph.IsIndepSet at hI' ⊢
+      rw [coe_insert, Set.pairwise_insert]
+      refine ⟨hI', fun b hb _ => ?_⟩
+      have hbR := hI'R hb
+      rw [hR', Finset.mem_sdiff, hN, mem_insert, mem_filter, not_or, not_and] at hbR
+      have hnb : ¬ G.Adj v b := hbR.2.2 hbR.1
+      exact ⟨hnb, fun h => hnb h.symm⟩
+    · rw [card_insert_of_notMem hvI]
+      have h1 : R.card ≤ R'.card + N.card := card_le_card_sdiff_add_card
+      have h2 : N.card ≤ D + 1 := (card_insert_le _ _).trans (by have := hR v hv; omega)
+      nlinarith
 
 theorem exists_indep_of_sparse {G : SimpleGraph V} {ε : ℝ} (hε : 0 ≤ ε) {T : Finset V}
     (hT : Sparse G ε T) :
     ∃ I ⊆ T, G.IsIndepSet (I : Set V) ∧ (T.card : ℝ) / (2 * (2 * ε * T.card + 1)) ≤ I.card := by
-  sorry
+  set X := T.filter (fun v => ¬ ((T.filter (G.Adj v)).card : ℝ) ≤ 2 * ε * T.card) with hX
+  set R := T.filter (fun v => ((T.filter (G.Adj v)).card : ℝ) ≤ 2 * ε * T.card) with hR
+  have hRX : R.card + X.card = T.card := card_filter_add_card_filter_not _
+  have hsum : (pairs G T : ℝ) = ∑ x ∈ T, ((T.filter (G.Adj x)).card : ℝ) := by
+    rw [pairs_eq_sum]; push_cast; rfl
+  have hXle : ∑ x ∈ X, ((T.filter (G.Adj x)).card : ℝ) ≤
+      ∑ x ∈ T, ((T.filter (G.Adj x)).card : ℝ) :=
+    sum_le_sum_of_subset_of_nonneg (filter_subset _ _) (fun _ _ _ => Nat.cast_nonneg _)
+  have hT0 : (0 : ℝ) ≤ T.card := Nat.cast_nonneg _
+  have hXc : 2 * (X.card : ℝ) ≤ T.card := by
+    rcases X.eq_empty_or_nonempty with h | h
+    · rw [h]; simp
+    · have hlt : ∑ x ∈ X, (2 * ε * T.card) < ∑ x ∈ X, ((T.filter (G.Adj x)).card : ℝ) :=
+        sum_lt_sum_of_nonempty h (fun x hx => by
+          rw [hX, mem_filter] at hx; exact lt_of_not_ge hx.2)
+      rw [sum_const, nsmul_eq_mul] at hlt
+      unfold Sparse at hT
+      have hεT : 0 ≤ ε * T.card := mul_nonneg hε hT0
+      by_contra hcon
+      push_neg at hcon
+      nlinarith
+  have hdeg : ∀ v ∈ R, (R.filter (G.Adj v)).card ≤ ⌊2 * ε * T.card⌋₊ := by
+    intro v hv
+    rw [hR, mem_filter] at hv
+    apply Nat.le_floor
+    refine le_trans ?_ hv.2
+    exact_mod_cast card_le_card (filter_subset_filter _ (filter_subset _ _))
+  obtain ⟨I, hIR, hI, hIc⟩ := exists_indep_greedy G _ R hdeg
+  refine ⟨I, hIR.trans (filter_subset _ _), hI, ?_⟩
+  have hfl : (⌊2 * ε * T.card⌋₊ : ℝ) ≤ 2 * ε * T.card := Nat.floor_le (by positivity)
+  have hIc' : (R.card : ℝ) ≤ ((⌊2 * ε * T.card⌋₊ : ℝ) + 1) * I.card := by exact_mod_cast hIc
+  have hRX' : (R.card : ℝ) + X.card = T.card := by exact_mod_cast hRX
+  have hI0 : (0 : ℝ) ≤ I.card := Nat.cast_nonneg _
+  rw [div_le_iff₀ (by positivity)]
+  nlinarith
 
 theorem erha89 :
     ∀ {α : Type*} [Fintype α] [DecidableEq α] (H : SimpleGraph α),
