@@ -3,8 +3,7 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/53.lean, Apac
 `Erdos53.erdos_53.variants.upper`, restated here so that it can be proved.
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos53-upper.md).
-次: Work の節を subagent に 1 つずつ（(a)・(b) は済み）。(c) exists_primes_le_sq
-（Chebyshev.pi_ge' を x = E² で）、(d) real_bound（L = E log E、log L ≤ 2 log E）。
+次: Work の節を subagent に 1 つずつ（(a)〜(c) は済み）。(d) real_bound（L = E log E、log L ≤ 2 log E）。
 -/
 import FormalConjectures.ErdosProblems.«53»
 
@@ -30,11 +29,39 @@ numbers). -/
 def boxProd (B : Finset ℕ) (E : ℕ) : Finset ℕ :=
   (Fintype.piFinset fun _ : B => range E).image fun e => ∏ q : B, (q : ℕ) ^ e q
 
+/-- `n ^ 2 ≤ 2 ^ n` for `n ≥ 4`. -/
+lemma sq_le_two_pow {n : ℕ} (hn : 4 ≤ n) : n ^ 2 ≤ 2 ^ n := by
+  induction n, hn using Nat.le_induction with
+  | base => norm_num
+  | succ m hm ih =>
+    have h2 : 2 ^ (m + 1) = 2 * 2 ^ m := by ring
+    nlinarith
+
+/-- For `E ≥ 4` there are at least `E` primes up to `E ^ 2`. -/
+lemma le_primeCounting_sq {E : ℕ} (hE : 4 ≤ E) : E ≤ (E ^ 2).primeCounting := by
+  have h4 : 4 ≤ E ^ 2 := le_trans hE (Nat.le_self_pow two_ne_zero E)
+  have hpi := Chebyshev.pi_ge_of_four_le h4
+  have hE0 : (0 : ℝ) < E := by exact_mod_cast (by omega : 0 < E)
+  have hlog : 0 < Real.log ((E ^ 2 : ℕ) : ℝ) :=
+    Real.log_pos (by exact_mod_cast (by omega : 1 < E ^ 2))
+  have hle : Real.log ((E ^ 2 : ℕ) : ℝ) ≤ E * Real.log 2 := by
+    rw [← Real.log_pow]
+    exact Real.log_le_log (by positivity) (by exact_mod_cast sq_le_two_pow hE)
+  have : (E : ℝ) ≤ ((E ^ 2 : ℕ) : ℝ) * Real.log 2 / Real.log ((E ^ 2 : ℕ) : ℝ) := by
+    rw [le_div_iff₀ hlog]
+    calc (E : ℝ) * Real.log ((E ^ 2 : ℕ) : ℝ) ≤ E * (E * Real.log 2) :=
+          mul_le_mul_of_nonneg_left hle hE0.le
+      _ = ((E ^ 2 : ℕ) : ℝ) * Real.log 2 := by push_cast; ring
+  exact_mod_cast this.trans hpi
+
 /-- For all large `E` there are `E` distinct primes, each at most `E ^ 2`
 (from Chebyshev's lower bound on the prime counting function). -/
 lemma exists_primes_le_sq :
     ∃ E₀ : ℕ, ∀ E ≥ E₀, ∃ B : Finset ℕ, B.card = E ∧ ∀ p ∈ B, p.Prime ∧ p ≤ E ^ 2 := by
-  sorry
+  refine ⟨4, fun E hE => ?_⟩
+  obtain ⟨B, hBs, hBc⟩ := Finset.exists_subset_card_eq
+    (le_primeCounting_sq hE |>.trans_eq (Nat.primesLE_card_eq_primeCounting _).symm)
+  exact ⟨B, hBc, fun p hp => (Nat.mem_primesLE.1 (hBs hp)).symm⟩
 
 /-- Membership in a box of smooth numbers: `a = ∏ q^(e q)` for some exponents `e q < E`. -/
 lemma mem_boxProd {B : Finset ℕ} {E a : ℕ} :
