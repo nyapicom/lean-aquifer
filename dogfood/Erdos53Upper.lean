@@ -157,12 +157,66 @@ lemma card_sumsAndProducts_le (A P : Finset ℤ) (M : ℕ)
     obtain ⟨B, ⟨hBne, hBA⟩, rfl⟩ := hx
     exact hP B hBA (nonempty_iff_ne_empty.2 hBne)
 
+/-- The count of sums and products, in `ℕ`: `n (E²)^(E·E) + (nE + 1)^E ≤ E^(4E²)` for `n = E^E`. -/
+lemma nat_bound {E : ℕ} (hE : 2 ≤ E) :
+    E ^ E * (E ^ 2) ^ (E * E) + (E ^ E * E + 1) ^ E ≤ E ^ (4 * (E * E)) := by
+  have h1 : 1 ≤ E := by omega
+  have hA : E ^ E * (E ^ 2) ^ (E * E) ≤ E ^ (3 * (E * E)) := by
+    rw [← pow_mul, ← pow_add]
+    apply pow_le_pow_right₀ h1
+    nlinarith
+  have hB0 : E ^ E * E + 1 ≤ E ^ (E + 2) := by
+    have hp : 1 ≤ E ^ E * E := Nat.one_le_iff_ne_zero.mpr (by positivity)
+    calc E ^ E * E + 1 ≤ E ^ E * E * 2 := by omega
+      _ ≤ E ^ E * E * E := Nat.mul_le_mul_left _ hE
+      _ = E ^ (E + 2) := by ring
+  have hB : (E ^ E * E + 1) ^ E ≤ E ^ (3 * (E * E)) := by
+    calc (E ^ E * E + 1) ^ E ≤ (E ^ (E + 2)) ^ E := Nat.pow_le_pow_left hB0 _
+      _ = E ^ ((E + 2) * E) := by rw [pow_mul]
+      _ ≤ E ^ (3 * (E * E)) := pow_le_pow_right₀ h1 (by nlinarith)
+  have h2 : 2 ≤ E ^ (E * E) :=
+    le_trans hE (Nat.le_self_pow (by positivity) _)
+  calc E ^ E * (E ^ 2) ^ (E * E) + (E ^ E * E + 1) ^ E ≤ 2 * E ^ (3 * (E * E)) := by omega
+    _ ≤ E ^ (E * E) * E ^ (3 * (E * E)) := Nat.mul_le_mul_right _ h2
+    _ = E ^ (4 * (E * E)) := by rw [← pow_add]; ring_nf
+
+/-- With `ℓ = log E` and `E ≥ 2`: `0 < log (E ℓ) ≤ 2 ℓ`. -/
+lemma log_log_bounds {E : ℝ} (hE : 2 ≤ E) :
+    0 < Real.log (E * Real.log E) ∧ Real.log (E * Real.log E) ≤ 2 * Real.log E := by
+  have hℓ : Real.log 2 ≤ Real.log E := Real.log_le_log (by norm_num) hE
+  have h2 := Real.log_two_gt_d9
+  have hℓE : Real.log E ≤ E := (Real.log_le_sub_one_of_pos (by linarith)).trans (by linarith)
+  constructor
+  · apply Real.log_pos; nlinarith
+  · calc Real.log (E * Real.log E) ≤ Real.log (E * E) :=
+          Real.log_le_log (by nlinarith) (by nlinarith)
+      _ = 2 * Real.log E := by
+          rw [Real.log_mul (by linarith) (by linarith)]; ring
+
 /-- The final numerical inequality: with `n = E ^ E`,
 `n (E²)^(E·E) + (nE + 1)^E ≤ exp (8 (log n)² / log (log n))` for `E ≥ 2`. -/
 lemma real_bound {E : ℕ} (hE : 2 ≤ E) :
     ((E ^ E * (E ^ 2) ^ (E * E) + (E ^ E * E + 1) ^ E : ℕ) : ℝ) ≤
       Real.exp (8 * Real.log ((E ^ E : ℕ) : ℝ) ^ 2 / Real.log (Real.log ((E ^ E : ℕ) : ℝ))) := by
-  sorry
+  have hEr : (2 : ℝ) ≤ E := by exact_mod_cast hE
+  have hEpos : (0 : ℝ) < E := by linarith
+  set ℓ := Real.log (E : ℝ) with hℓdef
+  have hℓ : 0 < ℓ := Real.log_pos (by linarith)
+  have hL : Real.log ((E ^ E : ℕ) : ℝ) = E * ℓ := by
+    rw [Nat.cast_pow, Real.log_pow]
+  obtain ⟨hLL0, hLL⟩ := log_log_bounds hEr
+  have step1 : ((E ^ E * (E ^ 2) ^ (E * E) + (E ^ E * E + 1) ^ E : ℕ) : ℝ) ≤
+      Real.exp (4 * (E * E) * ℓ) := by
+    calc ((E ^ E * (E ^ 2) ^ (E * E) + (E ^ E * E + 1) ^ E : ℕ) : ℝ)
+        ≤ ((E ^ (4 * (E * E)) : ℕ) : ℝ) := by exact_mod_cast nat_bound hE
+      _ = Real.exp (Real.log (((E : ℝ)) ^ (4 * (E * E)))) := by
+          rw [Real.exp_log (by positivity)]; push_cast; ring
+      _ = Real.exp (4 * (E * E) * ℓ) := by
+          rw [Real.log_pow]; push_cast; ring
+  refine step1.trans (Real.exp_le_exp.mpr ?_)
+  rw [hL, le_div_iff₀ hLL0]
+  have : 0 ≤ 4 * ((E : ℝ) * E) * ℓ := by positivity
+  nlinarith [mul_le_mul_of_nonneg_left hLL this]
 
 /-- Erdős 53, upper variant: there are arbitrarily large sets of integers with at most
 `exp (c (log |A|)² / log log |A|)` sums and products of distinct elements. -/
