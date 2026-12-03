@@ -243,6 +243,28 @@ def outsideImports (env : Environment) (reach : NameSet) (text : String) : Array
       out := out.push <| Json.mkObj [("name", toString n), ("module", toString m)]
   return out
 
+/-- The resident environment also holds instances and lemmas of modules the file does not import
+(Compfiles' `Imo2020P4.instFintypeEdgeSetOfFinite` was found by instance search and three lemmas
+passed `check` but failed `verify`, dogfood/log/2026-12-03-erdos59-efr.md friction 21). Name the
+constants of such modules that the file's declarations use. -/
+def usedOutsideImports (env : Environment) (reach : NameSet) (fileEnv : Environment) : Array Json := Id.run do
+  let mut out := #[]
+  let mut seen : NameSet := {}
+  for (n, ci) in fileEnv.constants.map₂.toList do
+    let used := ci.type.getUsedConstants ++
+      (ci.value? (allowOpaque := true) |>.map (·.getUsedConstants) |>.getD #[])
+    for c in used do
+      if seen.contains c then continue
+      let some i := env.getModuleIdxFor? c | continue
+      let m := env.header.moduleNames[i.toNat]!
+      unless reach.contains m do
+        seen := seen.insert c
+        -- the user's declaration, not its auxiliary `_proof_i` / `match_i`
+        let mut d := n
+        while d.isInternal && !d.getPrefix.isAnonymous do d := d.getPrefix
+        out := out.push <| Json.mkObj [("decl", toString d), ("name", toString c), ("module", toString m)]
+  return out
+
 def Server.check (s : Server) (req : Json) : IO Json := do
   let some src := (req.getObjValAs? String "file").toOption | return err "missing \"file\""
   let opts := maxHeartbeats.set ({} : Options) s.heartbeats
@@ -262,14 +284,16 @@ def Server.check (s : Server) (req : Json) : IO Json := do
     -- natural-language suggestions of the MCP layer (ADR 0014)
     let wantText := (req.getObjValAs? Bool "goal_text").toOption.getD false
     let goals ← if wantText && !r.ok then openGoals r else pure #[]
-    let reach ← if r.ok then pure {} else reachableModules s.env src
+    let reach ← reachableModules s.env src
+    let outside := usedOutsideImports s.env reach r.env
     let messages := r.messages.map fun m =>
       let text := (m.getObjValAs? String "text").toOption.getD ""
       let out := if r.ok then #[] else outsideImports s.env reach text
       if out.isEmpty then m else m.setObjVal! "outside_imports" (Json.arr out)
     return Json.mkObj ([("ok", Json.bool true), ("passed", Json.bool r.ok), ("messages", Json.arr messages),
       ("decls", Json.arr decls)] ++ (if sugg.isEmpty then [] else [("suggestions", Json.arr sugg)])
-      ++ (if goals.isEmpty then [] else [("open_goals", Json.arr goals)]))
+      ++ (if goals.isEmpty then [] else [("open_goals", Json.arr goals)])
+      ++ (if outside.isEmpty then [] else [("uses_outside_imports", Json.arr outside)]))
 
 /-- Corpus-local definitions a statement depends on, dependencies first (Mathlib and core
 constants are not expanded: they are named only). -/

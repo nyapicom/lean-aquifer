@@ -674,6 +674,8 @@ async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
     line of a deprecated name carries the deprecation (it names the replacement) in `deprecated`. A name clash or ambiguity with a constant of a module your file does
     not import carries `outside_imports` (that constant and its module): the resident
     environment loads every corpus, `verify` would not see it; rename or qualify yours.
+    Declarations that use a constant of such a module (e.g. an instance found by search) are
+    listed in `uses_outside_imports`: `verify` may fail on them.
     A file that redeclares many served constants (a memo file already synced) is compiled
     with its own imports instead (`environment: "own_imports"`, no suggestions).
     Failed checks can include stored results for open goals. `proof_checked` means the proof
@@ -705,6 +707,13 @@ async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
         return finish(r)
     if isinstance(r, dict):
         not_elaborated(r, file)
+        if r.get("uses_outside_imports"):
+            # the file relies on a constant (often an instance found by search) of a module it
+            # does not import: `verify` may fail (dogfood/log/2026-12-03-erdos59-efr.md friction
+            # 21). `passed` is kept: with its own imports the same proof may find another instance
+            r["note_outside"] = ("declarations use constants of modules the file does not import "
+                                 "(`uses_outside_imports`), so `verify` may fail there; run `verify` "
+                                 "or give the instance yourself")
     if isinstance(r, dict) and not details:
         compact_decls(r)
         compact_messages(r)

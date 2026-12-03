@@ -44,6 +44,17 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(full["decls"], decls)
             self.assertNotIn("decl_counts", full)
 
+    async def test_check_notes_constants_outside_imports(self):
+        # dogfood/log/2026-12-03-erdos59-efr.md friction 21
+        used = [{"decl": "foo", "name": "Imo2020P4.instFintypeEdgeSetOfFinite", "module": "Compfiles.Imo2020P4"}]
+        server = SimpleNamespace(request=AsyncMock(side_effect=lambda req: {
+            "ok": True, "passed": True, "messages": [], "decls": [], "uses_outside_imports": used}))
+        with patch.object(main, "lean", server, create=True), \
+                patch.dict("os.environ", {"AQUIFER_CHECK_SUGGESTIONS": "off"}):
+            r = await main.check("source")
+            self.assertEqual(r["uses_outside_imports"], used)
+            self.assertIn("verify", r["note_outside"])
+
     async def test_check_counts_style_warnings_instead_of_listing_them(self):
         msgs = [{"severity": "warning", "line": 1, "text": "declaration uses `sorry`"},
                 {"severity": "warning", "line": 2, "text": "Unused variable `h`\n\nNote: This linter can be disabled with …"},

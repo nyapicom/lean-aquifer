@@ -4,9 +4,9 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/59.lean, Apac
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos59-efr.md).
 
-次: (B1) `card_unreduced_lt`・(B2) `div_le_card_part` を subagent で（ほかは済み）。その後 (B) を
-key lemma (A)（d = γ/8）・Szemerédi（ε₁ = min (γ/4) δ、l = ⌈4/γ⌉₊、M = bound ε₁ l）・B1・B2 で組む。
-R は部分の番号付け e : P.parts ↪ Fin M で、一様かつ密な組をつなぐ。
+次: (B) `exists_blowup_approx` を subagent で（ほかはすべて済み）。key lemma (A)（d = γ/8）・
+Szemerédi（ε₁ = min (γ/4) δ、l = ⌈4/γ⌉₊、M = bound ε₁ l）・B1（η = γ）・B2 で組む。
+R は部分の番号付け e : P.parts ↪ Fin M で、ε₁-一様かつ密度 γ/8 以上の組をつなぐ。
 -/
 import FormalConjectures.ErdosProblems.«59»
 
@@ -331,6 +331,27 @@ lemma comap_cliqueFree {α β : Type*} (f : α → β) {R : SimpleGraph β} {m :
     exact hs.isClique hx hy hxy
   · rw [card_image_of_injOn hinj, hs.card_eq]
 
+/-- Mathlib's `SimpleGraph.unreduced_edges_subset` with independent uniformity `ε` and density
+`δ` in place of `ε / 8`, `ε / 4` (proof copied from Mathlib, Apache-2.0). -/
+lemma unreduced_edges_subset' {α : Type*} [DecidableEq α] {A : Finset α}
+    {P : Finpartition A} (G : SimpleGraph α) [DecidableRel G.Adj] {ε δ : ℝ} :
+    (A ×ˢ A).filter (fun (x, y) ↦ G.Adj x y ∧ ¬ (G.regularityReduced P ε δ).Adj x y) ⊆
+      (P.nonUniforms G ε).biUnion (fun (U, V) ↦ U ×ˢ V) ∪ P.parts.biUnion offDiag ∪
+        (P.sparsePairs G δ).biUnion fun (U, V) ↦ G.interedges U V := by
+  rintro ⟨x, y⟩
+  simp only [mem_filter, regularityReduced_adj, not_and, not_exists,
+    not_le, mem_biUnion, mem_union, mem_product, Prod.exists, mem_offDiag, and_imp,
+    or_assoc, and_assoc, P.mk_mem_nonUniforms, Finpartition.mk_mem_sparsePairs, mem_interedges_iff]
+  intro hx hy h h'
+  replace h' := h' h
+  obtain ⟨U, hU, hx⟩ := P.exists_mem hx
+  obtain ⟨V, hV, hy⟩ := P.exists_mem hy
+  obtain rfl | hUV := eq_or_ne U V
+  · exact Or.inr (Or.inl ⟨U, hU, hx, hy, G.ne_of_adj h⟩)
+  by_cases h₂ : G.IsUniform ε U V
+  · exact Or.inr <| Or.inr ⟨U, V, hU, hV, hUV, h' _ hU _ hV hx hy hUV h₂, hx, hy, h⟩
+  · exact Or.inl ⟨U, V, hU, hV, hUV, h₂, hx, hy⟩
+
 /-- (B1) Edges lost by the reduced graph, with independent uniformity `ε₁`, density `d` and
 partition size `η` (Mathlib's `regularityReduced_edges_card_aux` ties them as `ε/8`, `ε/4`, `ε`). -/
 lemma card_unreduced_lt {α : Type*} [Fintype α] [DecidableEq α] [Nonempty α]
@@ -339,13 +360,47 @@ lemma card_unreduced_lt {α : Type*} [Fintype α] [DecidableEq α] [Nonempty α]
     (hPu : P.IsUniform G ε₁) (hP' : 4 / η ≤ #P.parts) :
     2 * (#G.edgeFinset - #(G.regularityReduced P ε₁ d).edgeFinset : ℝ) <
       (4 * ε₁ + η / 2 + 4 * d) * (Fintype.card α ^ 2 : ℕ) := by
-  sorry
+  -- proof adapted from Mathlib's `SimpleGraph.regularityReduced_edges_card_aux` (Apache-2.0)
+  let A := (P.nonUniforms G ε₁).biUnion fun (U, V) ↦ U ×ˢ V
+  let B := P.parts.biUnion offDiag
+  let C := (P.sparsePairs G d).biUnion fun (U, V) ↦ G.interedges U V
+  calc
+    _ = (#((univ ×ˢ univ).filter fun (x, y) ↦
+          G.Adj x y ∧ ¬(G.regularityReduced P ε₁ d).Adj x y) : ℝ) := by
+      rw [univ_product_univ, mul_sub, filter_and_not, cast_card_sdiff]
+      · congr 1 <;> norm_cast <;> convert two_mul_card_edgeFinset _
+      · gcongr with xy _
+        exact fun hxy ↦ regularityReduced_le hxy
+    _ ≤ #(A ∪ B ∪ C) := by gcongr; exact unreduced_edges_subset' G
+    _ ≤ #(A ∪ B) + #C := mod_cast (card_union_le _ _)
+    _ ≤ #A + #B + #C := by gcongr; exact mod_cast card_union_le _ _
+    _ < 4 * ε₁ * Fintype.card α ^ 2 + _ + _ := by
+      gcongr; exact hP.sum_nonUniforms_lt univ_nonempty hε₁ hPu
+    _ ≤ _ + η / 2 * Fintype.card α ^ 2 + 4 * d * Fintype.card α ^ 2 := by
+      gcongr
+      · exact hP.card_biUnion_offDiag_le hη hP'
+      · exact hP.card_interedges_sparsePairs_le (G := G) (ε := d) hd.le
+    _ = _ := by push_cast; ring
+
+/-- `n < 2 k ⌊n / k⌋` for `0 < k ≤ n` (copied from Mathlib's private
+`SimpleGraph.aux` in `Triangle/Removal.lean`, Apache-2.0). -/
+lemma Nat.lt_two_mul_div_mul {n k : ℕ} (hk : 0 < k) (hn : k ≤ n) : n < 2 * k * (n / k) := by
+  rw [mul_assoc, two_mul, ← add_lt_add_iff_right (n % k), add_right_comm, add_assoc,
+    Nat.mod_add_div n k, add_comm, add_lt_add_iff_right]
+  apply (Nat.mod_lt n hk).trans_le
+  simpa using Nat.mul_le_mul_left k ((Nat.one_le_div_iff hk).2 hn)
 
 /-- (B2) Parts of an equipartition have at least `|α| / (2 |P|)` elements. -/
 lemma div_le_card_part {α : Type*} [Fintype α] [DecidableEq α] {P : Finpartition (univ : Finset α)}
     (hP : P.IsEquipartition) {s : Finset α} (hs : s ∈ P.parts) :
     (Fintype.card α : ℝ) / (2 * #P.parts) ≤ #s := by
-  sorry
+  -- proof adapted from Mathlib's private `SimpleGraph.card_bound` (Apache-2.0)
+  have := Finset.Nonempty.card_pos ⟨_, hs⟩
+  calc
+    _ ≤ ↑(Fintype.card α / #P.parts) :=
+      (div_le_iff₀' (by positivity)).2 <|
+        mod_cast (Nat.lt_two_mul_div_mul ‹_› P.card_parts_le_card).le
+    _ ≤ (#s : ℝ) := mod_cast hP.average_le_card_part hs
 
 /-- (B) Every `K_{r+1}(t)`-free graph on `Fin n` is, up to `γ n²` edges, contained in a blow-up
 of a `K_{r+1}`-free graph on at most `M` vertices (`M` depends on `r`, `t`, `γ` only). -/
@@ -390,9 +445,8 @@ lemma card_approx_fixed_le (n M r q : ℕ) (f : Fin n → Fin M) (R : SimpleGrap
   set E := (R.comap f).edgeFinset with hEdef
   have hE : #E ≤ extremalNumber n (⊤ : SimpleGraph (Fin (r + 1))) := by
     have := card_edgeFinset_le_extremalNumber (comap_cliqueFree f hR).free_top_fin
-    convert this using 1
-    · simp only [hEdef]; congr 1; ext; simp
-    · simp
+    -- robust to which `Fintype edgeSet` instance is found (`check` loads other corpora)
+    convert this using 1 <;> first | (simp only [hEdef]; congr 1; ext; simp) | simp
   let φ : SimpleGraph (Fin n) → Finset (Sym2 (Fin n)) × Finset (Sym2 (Fin n)) :=
     fun G => (G.edgeFinset ∩ E, G.edgeFinset \ E)
   have hinj : Function.Injective φ := by
@@ -520,7 +574,8 @@ lemma extremalNumber_top_le {k : ℕ} (H : SimpleGraph (Fin k)) {r : ℕ} (hr : 
 
 /-- The complete bipartite graph `K_{a,b}` has `a * b` edges. (Proof copied from
 formal-conjectures `Erdos742.complete_bipartite_edge_count`, Apache-2.0.) -/
-lemma card_edgeFinset_completeBipartiteGraph (a b : ℕ) :
+lemma card_edgeFinset_completeBipartiteGraph (a b : ℕ)
+    [Fintype (completeBipartiteGraph (Fin a) (Fin b)).edgeSet] :
     #(completeBipartiteGraph (Fin a) (Fin b)).edgeFinset = a * b := by
   rw [← Set.ncard_coe_finset, coe_edgeFinset]
   let φ : Fin a × Fin b → Sym2 (Fin a ⊕ Fin b) :=
