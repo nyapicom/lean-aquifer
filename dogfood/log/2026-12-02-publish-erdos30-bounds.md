@@ -39,3 +39,10 @@
 - 状態の確認は `status.sh submission 3000 <submission id>`（トークンは `secret/access_token.<submission id>`）
 
 - 2026-12-03 11:27 UTC 登録（ユーザーの指示）: 審査（`codex:gpt-6-sol`、blocking なし・警告なし・コメントなし）をユーザーに見せ、「全部登録したい」の指示で、直前に `GET /api/review` の `review_sha256` が見せたものと同じことを確かめて `POST /register`（`{"ok":true}`、`registration_consent: true`）。`registered_url` は登録直後は空
+
+## formal-conjectures への PR（2026-12-03）
+- ユーザーが Google CLA に署名した（氏名と GitHub アカウントを登録する形。commit は GitHub の匿名のアドレスのままで `cla/google` が通った）
+- 登録の URL（`status.sh submission 200000 <id>` の `registered_url`）: 30 は PALOMAR-2026-12-03-000049、53 は 000051、59 は 000052、61 `erha89` は 000055
+- 上流の main（b60645c）の主張が、証明した served の版と同じ文面であることを diff で確かめた（30 には他の人の `lindstrom` のリンクが増えただけ）。同じ主張への開いた PR はない（#8277 は 30 の別の主張）
+- 問題ごとに 1 本: `@[category research solved, AMS n,\n  formal_proof using lean4 at\n    "<registered_url>"]` を足すだけ。上流の Mathlib のキャッシュを取って 4 ファイルをビルドした（通過）。本文は Palomar の entry、リポジトリと commit、主張の照合の方法、AI を使ったこと。commit に `Co-Authored-By` は付けない（CLA のボット）
+- #9195（30）・#9196（53）・#9197（59）・#9198（61）。`cla/google` は通過
