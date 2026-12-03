@@ -4,7 +4,7 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/61.lean, Apac
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos61-erha89.md).
 
-Status: in progress (all but `erha89` done). 次: Work 節 4b（`erha89`、(F)。M = ⌈√(log n)/(2k)⌉, ε = (2/3)^M, c = 1/(10k)）。
+Status: proved (verify L1, standard axioms). 次: Finish（メモ・記録・候補）。
 -/
 import FormalConjectures.ErdosProblems.«61»
 
@@ -747,10 +747,170 @@ theorem exists_indep_of_sparse {G : SimpleGraph V} {ε : ℝ} (hε : 0 ≤ ε) {
   rw [div_le_iff₀ (by positivity)]
   nlinarith
 
+/-- (E') The Turán-type bound in a simpler form: a sparse set has an independent subset of size
+at least `min (|T| / 4) (1 / (8 ε))`. -/
+theorem exists_indep_min_of_sparse {G : SimpleGraph V} {ε : ℝ} (hε : 0 < ε) {T : Finset V}
+    (hT : Sparse G ε T) :
+    ∃ I ⊆ T, G.IsIndepSet (I : Set V) ∧ min ((T.card : ℝ) / 4) (1 / (8 * ε)) ≤ I.card := by
+  obtain ⟨I, hIT, hI, hc⟩ := exists_indep_of_sparse hε.le hT
+  refine ⟨I, hIT, hI, le_trans ?_ hc⟩
+  have ht : (0 : ℝ) ≤ T.card := Nat.cast_nonneg _
+  rcases le_or_gt (2 * ε * T.card) 1 with h | h
+  · refine (min_le_left _ _).trans ?_
+    rw [div_le_div_iff₀ (by norm_num) (by positivity)]
+    nlinarith
+  · refine (min_le_right _ _).trans ?_
+    rw [div_le_div_iff₀ (by positivity) (by positivity)]
+    nlinarith
+
+/-- (F, combinatorial part) A graph on `V` with no induced copy of `H` has an independent set or
+a clique of size at least `min (δ |V| / 4) (1 / (8 ε))`, with `δ` from `densityProp_eps`. -/
+theorem indepNum_or_cliqueNum_ge (hk : 2 ≤ Fintype.card α) (H : SimpleGraph α)
+    (G : SimpleGraph V) (hfree : ¬ ∃ g : α ↪ V, H = G.comap g) {ε : ℝ} (hε0 : 0 < ε)
+    (hε : ε ≤ 1 / 2) (N : ℕ) (hN : 1 ≤ (3 / 2 : ℝ) ^ N * ε) :
+    min (((ε / 4) ^ Fintype.card α / Fintype.card α) ^ (2 * N) * Fintype.card V / 4)
+        (1 / (8 * ε)) ≤ (G.indepNum : ℝ) ∨
+    min (((ε / 4) ^ Fintype.card α / Fintype.card α) ^ (2 * N) * Fintype.card V / 4)
+        (1 / (8 * ε)) ≤ (G.cliqueNum : ℝ) := by
+  have hF : FreeOn H G univ := fun ⟨g, _, hg⟩ => hfree ⟨g, hg⟩
+  obtain ⟨T, -, hTc, hT⟩ := densityProp_eps (V := V) hk hε0 hε N hN H G univ hF
+  rw [card_univ] at hTc
+  have key : min (((ε / 4) ^ Fintype.card α / Fintype.card α) ^ (2 * N) * Fintype.card V / 4)
+      (1 / (8 * ε)) ≤ min ((T.card : ℝ) / 4) (1 / (8 * ε)) :=
+    min_le_min (by linarith) le_rfl
+  rcases hT with hT | hT
+  · left
+    obtain ⟨I, -, hI, hIc⟩ := exists_indep_min_of_sparse hε0 hT
+    exact key.trans (hIc.trans (by exact_mod_cast hI.card_le_indepNum))
+  · right
+    obtain ⟨I, -, hI, hIc⟩ := exists_indep_min_of_sparse hε0 hT
+    rw [← indepNum_compl]
+    exact key.trans (hIc.trans (by exact_mod_cast hI.card_le_indepNum))
+
+/-- (F, analytic part) For `k ≥ 2`, `s ≥ 400 k`, `M = ⌈s / (2k)⌉₊` and `ε = (2/3)^M`:
+`exp (s / (10 k)) ≤ min (δ exp (s²) / 4) (1 / (8 ε))` with `δ = ((ε/4)^k / k)^(2M)`. -/
+theorem exp_le_min_bound {k : ℕ} (hk : 2 ≤ k) {s : ℝ} (hs : 400 * k ≤ s) :
+    exp (s / (10 * k)) ≤
+      min ((((2 / 3 : ℝ) ^ ⌈s / (2 * k)⌉₊ / 4) ^ k / k) ^ (2 * ⌈s / (2 * k)⌉₊) * exp (s ^ 2) / 4)
+        (1 / (8 * (2 / 3 : ℝ) ^ ⌈s / (2 * k)⌉₊)) := by
+  set M := ⌈s / (2 * k)⌉₊ with hM
+  have hk0 : (2 : ℝ) ≤ k := by exact_mod_cast hk
+  have hs0 : 0 ≤ s := by nlinarith
+  have hM1 : s / (2 * k) ≤ M := Nat.le_ceil _
+  have hM2 : (M : ℝ) < s / (2 * k) + 1 := Nat.ceil_lt_add_one (by positivity)
+  have hd : s / (2 * k) * (2 * k) = s := div_mul_cancel₀ _ (by positivity)
+  have hM1' : s ≤ 2 * k * M := by nlinarith
+  have hM2' : 2 * k * (M : ℝ) ≤ s + 2 * k := by nlinarith
+  have hM0 : (0 : ℝ) ≤ M := Nat.cast_nonneg _
+  set b := log (3 / 2 : ℝ) with hbdef
+  have hb1 : 1 / 3 ≤ b := by
+    have := Real.one_sub_inv_le_log_of_pos (by norm_num : (0 : ℝ) < 3 / 2)
+    norm_num at this ⊢; linarith
+  have hb2 : b ≤ 1 / 2 := by
+    have := Real.log_le_sub_one_of_pos (by norm_num : (0 : ℝ) < 3 / 2)
+    linarith
+  have h32 : (3 / 2 : ℝ) ^ M = exp (M * b) := by
+    rw [Real.exp_nat_mul, hbdef, exp_log (by norm_num)]
+  have h23 : (2 / 3 : ℝ) ^ M = exp (-(M * b)) := by
+    rw [exp_neg, ← h32, ← inv_pow]; norm_num
+  have he1 : 2 ≤ exp 1 := by linarith [add_one_le_exp (1 : ℝ)]
+  have he2 : 4 ≤ exp 2 := by
+    rw [show (2 : ℝ) = 1 + 1 by norm_num, exp_add]; nlinarith
+  have he7 : 8 ≤ exp 7 := by linarith [add_one_le_exp (7 : ℝ)]
+  have hek : (k : ℝ) ≤ exp k := by linarith [add_one_le_exp (k : ℝ)]
+  refine le_min ?_ ?_
+  · -- the `δ n` part
+    have hε4 : exp (-(M * b + 2)) ≤ (2 / 3 : ℝ) ^ M / 4 := by
+      rw [h23, neg_add, exp_add, le_div_iff₀ (by norm_num), mul_assoc]
+      refine mul_le_of_le_one_right (exp_pos _).le ?_
+      rw [exp_neg]; rw [inv_mul_le_iff₀ (exp_pos _)]; linarith
+    have hbase : exp (-(k * (M * b + 3))) ≤ ((2 / 3 : ℝ) ^ M / 4) ^ k / k := by
+      have : exp (-(k * (M * b + 3))) = exp (-(M * b + 2)) ^ k * exp (-k) := by
+        rw [← Real.exp_nat_mul, ← exp_add]; ring_nf
+      rw [this, le_div_iff₀ (by positivity), mul_assoc]
+      have hk1 : exp (-k) * k ≤ 1 := by rw [exp_neg, inv_mul_le_iff₀ (exp_pos _)]; linarith
+      calc exp (-(M * b + 2)) ^ k * (exp (-k) * k) ≤ exp (-(M * b + 2)) ^ k * 1 :=
+            mul_le_mul_of_nonneg_left hk1 (by positivity)
+        _ ≤ _ := by rw [mul_one]; exact pow_le_pow_left₀ (exp_pos _).le hε4 k
+    have hδ : exp (-(2 * M * (k * (M * b + 3)))) ≤
+        (((2 / 3 : ℝ) ^ M / 4) ^ k / k) ^ (2 * M) := by
+      have : exp (-(2 * M * (k * (M * b + 3)))) = exp (-(k * (M * b + 3))) ^ (2 * M) := by
+        rw [← Real.exp_nat_mul]; push_cast; ring_nf
+      rw [this]
+      exact pow_le_pow_left₀ (exp_pos _).le hbase _
+    have hpoly : s / (10 * k) + 2 + 2 * M * (k * (M * b + 3)) ≤ s ^ 2 := by
+      have h1 : s / (10 * k) ≤ s := by
+        rw [div_le_iff₀ (by positivity)]; nlinarith
+      have h2 : M * b ≤ M / 2 := by nlinarith
+      have h3 : 2 * M * (k * (M * b + 3)) ≤ k * M * (M + 6) := by
+        have : 0 ≤ k * (M : ℝ) := by positivity
+        nlinarith
+      have h4 : 4 * (M : ℝ) ≤ s + 2 * k := by nlinarith
+      have h5 : k * (M : ℝ) * (M + 6) ≤ (s / 2 + k) * ((s + 2 * k) / 4 + 6) :=
+        mul_le_mul (by linarith) (by linarith) (by positivity) (by positivity)
+      have hks : (k : ℝ) ≤ s / 400 := by linarith
+      nlinarith
+    calc exp (s / (10 * k)) ≤ exp (-(2 * M * (k * (M * b + 3)))) * exp (s ^ 2) * exp (-2) := by
+          rw [← exp_add, ← exp_add, exp_le_exp]; linarith
+      _ ≤ (((2 / 3 : ℝ) ^ M / 4) ^ k / k) ^ (2 * M) * exp (s ^ 2) * (1 / 4) := by
+          gcongr
+          rw [exp_neg, inv_le_comm₀ (exp_pos _) (by norm_num)]; norm_num; exact he2
+      _ = _ := by ring
+  · -- the `1 / ε` part
+    rw [h23, le_div_iff₀ (by positivity)]
+    calc exp (s / (10 * k)) * (8 * exp (-(M * b))) ≤ exp (s / (10 * k)) * (exp 7 * exp (-(M * b))) := by
+          gcongr
+      _ = exp (s / (10 * k) + 7 - M * b) := by rw [← exp_add, ← exp_add]; ring_nf
+      _ ≤ exp 0 := by
+          rw [exp_le_exp]
+          have h1 : s / (10 * k) ≤ s / (20 * k) + s / (20 * k) := by ring_nf; rfl
+          have h2 : s / (20 * k) ≤ M / 10 := by
+            rw [div_le_iff₀ (by positivity)]; nlinarith
+          have h3 : (20 : ℝ) ≤ s / (20 * k) := by
+            rw [le_div_iff₀ (by positivity)]; nlinarith
+          nlinarith
+      _ = 1 := exp_zero
+
 theorem erha89 :
     ∀ {α : Type*} [Fintype α] [DecidableEq α] (H : SimpleGraph α),
       ∃ c > (0 : ℝ), Erdos61.IsErdosHajnalLowerBound H
         (fun n : ℕ => exp (c * sqrt (log n))) := by
-  sorry
+  intro α _ _ H
+  by_cases hk : 2 ≤ Fintype.card α
+  · refine ⟨1 / (10 * Fintype.card α), by positivity, ?_⟩
+    have hs : Tendsto (fun n : ℕ => sqrt (log n)) atTop atTop :=
+      (tendsto_sqrt_atTop.comp tendsto_log_atTop).comp tendsto_natCast_atTop_atTop
+    filter_upwards [hs.eventually_ge_atTop (400 * Fintype.card α), eventually_ge_atTop 1]
+      with n hn hn1 G hG
+    have hkR : (2 : ℝ) ≤ Fintype.card α := by exact_mod_cast hk
+    set s := sqrt (log n) with hsdef
+    set M := ⌈s / (2 * Fintype.card α)⌉₊ with hM
+    have hM2 : 2 ≤ M := by
+      have : (2 : ℝ) ≤ M := le_trans (by rw [le_div_iff₀ (by positivity)]; nlinarith)
+        (Nat.le_ceil _)
+      exact_mod_cast this
+    have hε0 : 0 < (2 / 3 : ℝ) ^ M := by positivity
+    have hε : (2 / 3 : ℝ) ^ M ≤ 1 / 2 :=
+      (pow_le_pow_of_le_one (by norm_num) (by norm_num) hM2).trans (by norm_num)
+    have hN : 1 ≤ (3 / 2 : ℝ) ^ M * (2 / 3) ^ M := by rw [← mul_pow]; norm_num
+    have hn' : (Fintype.card (Fin n) : ℝ) = exp (s ^ 2) := by
+      rw [Fintype.card_fin, hsdef, sq_sqrt (log_nonneg (by exact_mod_cast hn1)),
+        exp_log (by positivity)]
+    have hb := exp_le_min_bound hk hn
+    have hcomb := indepNum_or_cliqueNum_ge hk H G hG hε0 hε M hN
+    rw [hn'] at hcomb
+    have heq : exp (1 / (10 * Fintype.card α) * s) = exp (s / (10 * Fintype.card α)) := by
+      ring_nf
+    rcases hcomb with h | h
+    · left; rw [ge_iff_le, heq]; exact hb.trans h
+    · right; rw [ge_iff_le, heq]; exact hb.trans h
+  · refine ⟨1, one_pos, ?_⟩
+    have : Subsingleton α := Fintype.card_le_one_iff_subsingleton.mp (by omega)
+    filter_upwards [eventually_ge_atTop 1] with n hn G hG
+    exfalso
+    apply hG
+    refine ⟨⟨fun _ => ⟨0, hn⟩, fun a b _ => Subsingleton.elim a b⟩, ?_⟩
+    ext a b
+    simp [Subsingleton.elim a b]
 
 end Erdos61EHDogfood
