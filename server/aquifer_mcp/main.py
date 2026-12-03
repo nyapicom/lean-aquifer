@@ -640,6 +640,55 @@ def redeclares_served(r: dict) -> bool:
 STYLE_WARNING = re.compile(r"This linter can be disabled|has been deprecated|syntax is preferred over")
 
 
+MISMATCH = re.compile(r"has type\n(.*?)\nbut is expected to have type\n(.*)", re.S)
+REWRITE_MISS = re.compile(r"Did not find an occurrence of the pattern\n(.*?)\nin the target expression\n(.*?)(?:\n\n|$)", re.S)
+HIDDEN_ARGS = ("they differ only in implicit or instance arguments (often `Decidable…`/`Fintype` "
+               "instances from `classical`, `open Classical` or another lemma): close it with "
+               "`convert … using n`, or let the lemma take the instance as an argument (`[DecidableRel …]`) "
+               "so that it unifies with either")
+
+
+def term_diff(a: str, b: str) -> tuple[str, str]:
+    """The parts of two printed terms between their longest common prefix and suffix, widened to
+    whole tokens."""
+    i = 0
+    while i < min(len(a), len(b)) and a[i] == b[i]:
+        i += 1
+    j = 0
+    while j < min(len(a), len(b)) - i and a[-1 - j] == b[-1 - j]:
+        j += 1
+    while i > 0 and a[i - 1] not in " (":
+        i -= 1
+    while j > 0 and a[len(a) - j] not in " )":
+        j -= 1
+    return a[i:len(a) - j].strip(), b[i:len(b) - j].strip()
+
+
+def explain_hidden_args(m: dict) -> None:
+    """A type mismatch or failed `rw` whose two sides print alike, differing only in instances:
+    `exact`, `rw` and `simpa` failed on `DecidableRel` and `Fintype edgeSet` instances and the
+    proof went round with `convert` (dogfood/log/2026-12-03-erdos59-efr.md friction 5, 8, 16).
+    Lean prints the differing application with `@` for a mismatch, and nothing for `rw`."""
+    text = m.get("text", "")
+    mm = MISMATCH.search(text)
+    if mm:
+        a, b = (" ".join(x.split()) for x in mm.groups())
+        if a != b and len(a) + len(b) > 60:
+            da, db = term_diff(a, b)
+            if da or db:
+                m["differs"] = [da[:200], db[:200]]
+        if "@" in a and "@" in b:
+            m["note_hidden_args"] = "the types print alike up to the `@` parts: " + HIDDEN_ARGS
+        return
+    rw = REWRITE_MISS.search(text)
+    if rw:
+        pat = " ".join(rw.group(1).split())
+        target = " ".join(rw.group(2).split("\n\n")[0].split())
+        if pat and pat in target:
+            m["note_hidden_args"] = "the pattern occurs in the target as printed: " + HIDDEN_ARGS + \
+                "; `set_option pp.explicit true in` before the declaration shows them"
+
+
 def compact_messages(r: dict) -> None:
     """Count style warnings (linters, deprecated names) instead of listing them: they repeat on
     every check of a growing file and bury the errors (dogfood/log/2026-12-02-erdos30-bfr.md)."""
@@ -658,6 +707,8 @@ def compact_messages(r: dict) -> None:
     for m in keep:
         if m.get("severity") == "error" and m.get("line") in deprecated:
             m["deprecated"] = deprecated[m.get("line")]
+        if m.get("severity") == "error":
+            explain_hidden_args(m)
     if len(keep) < len(msgs):
         r["messages"] = keep
         r["style_warnings"] = len(msgs) - len(keep)
@@ -698,7 +749,9 @@ async def check(file: str, suggest: bool = True, details: bool = False) -> dict:
     listed in `not_elaborated`.
     An error about an unknown identifier carries `did_you_mean`: existing constants with close
     names and their types; an error applying a constant carries its variants (`c₀`, `c'`) there, and an error on the
-    line of a deprecated name carries the deprecation (it names the replacement) in `deprecated`. A name clash or ambiguity with a constant of a module your file does
+    line of a deprecated name carries the deprecation (it names the replacement) in `deprecated`. A type
+mismatch carries the differing parts in `differs`; one that differs only in implicit or instance
+arguments (and a `rw` whose pattern occurs in the target as printed) carries `note_hidden_args`. A name clash or ambiguity with a constant of a module your file does
     not import carries `outside_imports` (that constant and its module): the resident
     environment loads every corpus, `verify` would not see it; rename or qualify yours.
     Declarations that use a constant of such a module (e.g. an instance found by search) are

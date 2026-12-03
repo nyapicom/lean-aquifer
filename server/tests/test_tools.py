@@ -182,6 +182,23 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r["messages"], [{**msgs[1], "deprecated": "`A.b` has been deprecated: Use `A.c` instead"}])
         self.assertEqual(r["style_warnings"], 2)
 
+    async def test_mismatch_in_instances_only_is_explained(self):
+        msgs = [{"severity": "error", "line": 5, "text": "Type mismatch\n  h\nhas type\n  (@Finset.filter ℕ p inst✝ s).card = 1\n"
+                 "but is expected to have type\n  (@Finset.filter ℕ p (fun x => Classical.propDecidable (p x)) s).card = 1"},
+                {"severity": "error", "line": 9, "text": "Tactic `rewrite` failed: Did not find an occurrence of the pattern\n"
+                 "  (Finset.filter p s).card\nin the target expression\n  (Finset.filter p s).card = 1\n\ns : Finset ℕ\n⊢ x"},
+                {"severity": "error", "line": 12, "text": "Tactic `rewrite` failed: Did not find an occurrence of the pattern\n"
+                 "  a + b\nin the target expression\n  b + a = 1\n\n⊢ b + a = 1"}]
+        server = SimpleNamespace(request=AsyncMock(side_effect=lambda req: {
+            "ok": True, "passed": False, "decls": [], "messages": [dict(m) for m in msgs]}))
+        with patch.object(main, "lean", server, create=True):
+            r = await main.check("source", suggest=False)
+        a, b, c = r["messages"]
+        self.assertEqual(a["differs"], ["inst✝", "(fun x => Classical.propDecidable (p x))"])
+        self.assertIn("instance", a["note_hidden_args"])
+        self.assertIn("pp.explicit", b["note_hidden_args"])
+        self.assertNotIn("note_hidden_args", c)
+
     async def test_results_with_a_linked_proof_say_so(self):
         link = {"kind": "lean4", "link": "https://example.org/P.lean"}
         server = SimpleNamespace(request=AsyncMock(return_value={"ok": True, "results": [
