@@ -827,6 +827,7 @@ arguments (and a `rw` whose pattern occurs in the target as printed) carries `no
     term was kernel checked in that local context; use its `hint` at the indicated line.
     `related_by_meaning` lists proved results related in meaning to a `sorry` goal and to your own
     definitions (natural-language search); they are not applied: read the type before using one.
+    A `sorry` goal answered in an earlier check is not answered again (its line in `related_repeated`).
     Set `suggest=False` to skip retrieval. This is a resident-environment check: final files
     should also be compiled with their declared imports."""
     enabled = suggest and os.environ.get("AQUIFER_CHECK_SUGGESTIONS", "on") != "off"
@@ -874,8 +875,15 @@ arguments (and a `rw` whose pattern occurs in the target as printed) carries `no
         # (an unknown identifier, `ring`, `omega`, a rewrite) the goal text matched unrelated
         # results in every logged case, and the useful hits were all at a `sorry`
         # (dogfood/log/2026-12-02-erdos30-singer.md friction 2, 2026-12-02-erdos36-mrs.md friction 1).
+        # A goal already answered in an earlier `check` (same goal text) is not answered again:
+        # a subagent filling one section got the same results for the other sections' `sorry`s
+        # on every check, unrelated memo entries among them (dogfood/log/2026-12-03-erdos53-upper.md
+        # friction 3, 2026-12-03-erdos61-erha89.md friction 6). Their lines are in `related_repeated`.
+        sorry_goals = [g for g in goals if g.get("at") == "sorry"]
+        repeated = [g["line"] for g in sorry_goals if goal_key(g) in related_seen]
         try:
-            for g in [g for g in goals if g.get("at") == "sorry"][:3]:
+            for g in [g for g in sorry_goals if goal_key(g) not in related_seen][:3]:
+                remember_related(g)
                 found = [x for x in await nl_index.search(lean, goal_query(g), 3, proved_only=True)
                          if x["name"] not in shown]
                 shown |= {x["name"] for x in found}
@@ -886,7 +894,23 @@ arguments (and a `rw` whose pattern occurs in the target as printed) carries `no
             r["related_error"] = str(exc)
         if related:
             r["related_by_meaning"] = related
+        if repeated:
+            r["related_repeated"] = repeated
     return finish(r)
+
+
+# goals at a `sorry` whose related results were already returned (oldest first)
+related_seen: dict[str, None] = {}
+
+
+def goal_key(g: dict) -> str:
+    return " ".join(g.get("goal", "").split())
+
+
+def remember_related(g: dict) -> None:
+    related_seen[goal_key(g)] = None
+    while len(related_seen) > 2000:
+        del related_seen[next(iter(related_seen))]
 
 
 @mcp.tool(structured_output=False)
@@ -1017,6 +1041,7 @@ def setup(a: argparse.Namespace, keep=None) -> None:
         args += ["--deny-source", sid]
     if keep is not None:
         lean, attempts = keep.lean, keep.attempts
+        related_seen.update(getattr(keep, "related_seen", {}))
         return
     # a rebuilt `aquifer-serve` is picked up like a changed corpus file: the process restarts
     watch = [os.path.abspath(k) for _, k, _, _ in a.corpus] + [os.path.abspath(f) for f in a.local] + \

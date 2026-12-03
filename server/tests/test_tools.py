@@ -616,3 +616,24 @@ end Erdos61
         self.assertEqual(defs[0]["doc"], "A lower bound.")
         self.assertTrue(defs[0]["source"].startswith("def IsLB"))
         self.assertNotIn("not_a_decl", [d["name"] for d in source_context.parse(self.TEXT)])
+
+
+class RelatedRepeatTests(unittest.IsolatedAsyncioTestCase):
+    """dogfood/log/2026-12-03-erdos53-upper.md friction 3, 2026-12-03-erdos61-erha89.md friction 6:
+    the other sections' `sorry` goals got the same related results on every check."""
+
+    async def test_a_sorry_goal_is_answered_once(self):
+        goals = [{"at": "sorry", "line": 3, "goal": "⊢ A"}, {"at": "sorry", "line": 9, "goal": "⊢ B"}]
+        server = SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(side_effect=lambda req: {
+            "ok": True, "passed": False, "messages": [], "decls": [], "open_goals": [dict(g) for g in goals]}))
+        nl = SimpleNamespace(search=AsyncMock(side_effect=lambda lean, q, n, proved_only: [
+            {"name": "R" + q[-1], "type": "T"}]))
+        with patch.object(main, "lean", server, create=True), patch.object(main, "nl_index", nl), \
+                patch.dict(main.related_seen, {}, clear=True), \
+                patch.dict("os.environ", {"AQUIFER_CHECK_SUGGESTIONS": "on", "AQUIFER_NL_SEARCH": "on"}):
+            first = await main.check("source")
+            goals[1]["goal"] = "⊢ B'"  # the section being worked on changed
+            second = await main.check("source")
+        self.assertEqual([x["line"] for x in first["related_by_meaning"]], [3, 9])
+        self.assertEqual([x["line"] for x in second["related_by_meaning"]], [9])
+        self.assertEqual(second["related_repeated"], [3])

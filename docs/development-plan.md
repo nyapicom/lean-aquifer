@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-03（Claude。ふりかえり 6）
+最終更新: 2026-12-03（Claude。改修の周 7）
 
 ## 目標と今の進め方
 
@@ -26,23 +26,19 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [6 回目](retro/2026-12-03-2.md)）。
 
-1. 次: 改修の周 7（候補 8 件を 5 件以下に。回数 2 以上の 1・3 は必ず。3 は記録の場面そのもの（`open Finset` の下の裸の名前）で再現してから直す）
-2. その後、ルール 2 で次の問題（Erdős 61 の次）
+1. 次: ルール 2 で次の問題（Erdős 61 の次）。Plan で `search(source=)` の `doc`・`definitions`、Work で `did_you_mean` の `renamed_from` が使われるかを記録に書く（改修の周 7 の確かめ）
 
 ## 改修の候補
 
 `[回数|費用]`（費用は余分に使った道具の呼び出しの数の合計、— は記録にない）。費用の順。回数 2 以上か費用 10 以上は次の問題の前に直す（dogfood/README.md ルール 4）。
 
-1. `[2|6]` `search(source=)` の行に主張が使う定義・docstring（文献・説明）が出ず、served のファイルを `find`・`grep` で読んだ（Erdős 61 friction 1・12）
-2. `[1|4]` `prior_art.repos` は問題番号でリポジトリを示すだけで、どの主張を証明しているかが分からず `gh api` で読んだ（59 EFR friction 2）
-3. `[4|3]` 改名・削除された名前（`le_or_lt`・`card_insert_of_not_mem`・`filter_card_add_filter_neg_card_eq_card`）から、`did_you_mean` も `search(name=)` も今の名前に行けない（59 EFR friction 14、Erdős 61 friction 5・8・10）。59 で直したと書いたが、`open Finset` の下の裸の `card_insert_of_not_mem` は 2026-12-03 にも `card_insert_of_notMem` を出さない（ふりかえり 6 で再現）
-4. `[1|2]` 「synthesized type class instance is not definitionally equal」の失敗に `note_hidden_args` が出ない（Erdős 61 friction 4）
-5. `[1|1]` `uses_outside_imports` が、自分の import では別のインスタンスで通る宣言にも出る（59 EFR friction 23）
-6. `[1|1]` 省いた明示できるインスタンス引数の「failed to synthesize」に手がかりがない（Erdős 61 friction 7）
-7. `[1|1]` 曖昧な名前（`open Filter` の `mem_sdiff`）が `rw` の「did not find the pattern」になり、曖昧さが分からない（Erdős 61 friction 9）
-8. `[2|0]` `check` の `related_by_meaning` が作業中でない `sorry` の分も並べ、無関係なメモ（`Regularity`）も出て長い（Erdős 53 friction 3、61 friction 6）
+1. `[1|4]` `prior_art.repos` は問題番号でリポジトリを示すだけで、どの主張を証明しているかが分からず `gh api` で読んだ（59 EFR friction 2）
+2. `[1|2]` 「synthesized type class instance is not definitionally equal」の失敗に `note_hidden_args` が出ない（Erdős 61 friction 4）
+3. `[1|1]` `uses_outside_imports` が、自分の import では別のインスタンスで通る宣言にも出る（59 EFR friction 23）
+4. `[1|1]` 省いた明示できるインスタンス引数の「failed to synthesize」に手がかりがない（Erdős 61 friction 7）
+5. `[1|1]` 曖昧な名前（`open Filter` の `mem_sdiff`）が `rw` の「did not find the pattern」になり、曖昧さが分からない（Erdős 61 friction 9）
 
-直したもの（改修の周 6 回目: category・`note_hidden_args`・`get` の全体の型・非推奨の名前）は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
+直したもの（改修の周 7 回目: 消えた古い名前の改名の表・`search(source=)` の docstring と定義・`related_by_meaning` の繰り返し）は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
 
 ## 投稿（非同期）
 
