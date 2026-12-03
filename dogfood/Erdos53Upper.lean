@@ -3,8 +3,7 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/53.lean, Apac
 `Erdos53.erdos_53.variants.upper`, restated here so that it can be proved.
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos53-upper.md).
-次: Work の節を subagent に 1 つずつ。(a) card_boxProd・mem_boxProd_bounds・prod_mem_boxProd
-（Nat.factorization で指数を読む）、(b) card_sumsAndProducts_le、(c) exists_primes_le_sq
+次: Work の節を subagent に 1 つずつ（(a) は済み）。(b) card_sumsAndProducts_le、(c) exists_primes_le_sq
 （Chebyshev.pi_ge' を x = E² で）、(d) real_bound（L = E log E、log L ≤ 2 log E）。
 -/
 import FormalConjectures.ErdosProblems.«53»
@@ -37,23 +36,72 @@ lemma exists_primes_le_sq :
     ∃ E₀ : ℕ, ∀ E ≥ E₀, ∃ B : Finset ℕ, B.card = E ∧ ∀ p ∈ B, p.Prime ∧ p ≤ E ^ 2 := by
   sorry
 
+/-- Membership in a box of smooth numbers: `a = ∏ q^(e q)` for some exponents `e q < E`. -/
+lemma mem_boxProd {B : Finset ℕ} {E a : ℕ} :
+    a ∈ boxProd B E ↔ ∃ e : B → ℕ, (∀ q, e q < E) ∧ ∏ q : B, (q : ℕ) ^ e q = a := by
+  simp [boxProd, Fintype.mem_piFinset]
+
+/-- Over a set of primes `B`, the exponent of `q ∈ B` in `∏ q' : B, q' ^ e q'` is `e q`. -/
+lemma factorization_prod_pow_primes {B : Finset ℕ} (hB : ∀ p ∈ B, p.Prime) (e : B → ℕ)
+    (q : B) : (∏ q' : B, (q' : ℕ) ^ e q').factorization q = e q := by
+  rw [Nat.factorization_prod fun q' _ => pow_ne_zero _ (hB _ q'.2).ne_zero,
+    Finset.sum_apply', Finset.sum_eq_single q]
+  · simp [(hB _ q.2).factorization_pow]
+  · intro b _ hb
+    simp [(hB _ b.2).factorization_pow, Subtype.coe_injective.ne hb]
+  · simp
+
 /-- A box of smooth numbers over a set of primes `B` with exponents `< E` has exactly
 `E ^ |B|` elements (unique factorization). -/
 lemma card_boxProd {B : Finset ℕ} (hB : ∀ p ∈ B, p.Prime) (E : ℕ) :
     (boxProd B E).card = E ^ B.card := by
-  sorry
+  rw [boxProd, card_image_of_injective, Fintype.card_piFinset]
+  · simp
+  · intro e e' h
+    funext q
+    have := congrArg (fun n => n.factorization q) h
+    simp only at this
+    rwa [factorization_prod_pow_primes hB, factorization_prod_pow_primes hB] at this
 
 /-- Elements of a box of smooth numbers over primes `≤ M` with exponents `< E` lie in
 `[1, M ^ (|B| E)]`. -/
 lemma mem_boxProd_bounds {B : Finset ℕ} {M E a : ℕ} (hB : ∀ p ∈ B, p.Prime ∧ p ≤ M)
     (ha : a ∈ boxProd B E) : 1 ≤ a ∧ a ≤ M ^ (B.card * E) := by
-  sorry
+  obtain ⟨e, he, rfl⟩ := mem_boxProd.1 ha
+  refine ⟨Nat.one_le_iff_ne_zero.2 (Finset.prod_ne_zero_iff.2
+    fun q _ => pow_ne_zero _ (hB _ q.2).1.ne_zero), ?_⟩
+  calc ∏ q : B, (q : ℕ) ^ e q ≤ ∏ _q : B, M ^ E := by
+        refine Finset.prod_le_prod fun q _ => ?_
+        have hq := hB _ q.2
+        calc (q : ℕ) ^ e q ≤ M ^ e q := Nat.pow_le_pow_left hq.2 _
+          _ ≤ M ^ E := Nat.pow_le_pow_right (hq.1.pos.trans_le hq.2) (he q).le
+    _ = M ^ (B.card * E) := by
+        rw [Finset.prod_const, Finset.card_univ, Fintype.card_coe, ← pow_mul, mul_comm]
 
 /-- The product of a set `S` of at most `k` elements of the box with exponents `< E` lies in the
 box with exponents `< k E + 1`. -/
 lemma prod_mem_boxProd {B S : Finset ℕ} {E k : ℕ} (hS : S ⊆ boxProd B E) (hk : S.card ≤ k) :
     ∏ a ∈ S, a ∈ boxProd B (k * E + 1) := by
-  sorry
+  have key : ∀ T ⊆ boxProd B E, ∃ e : B → ℕ, (∀ q, e q ≤ T.card * (E - 1)) ∧
+      ∏ q : B, (q : ℕ) ^ e q = ∏ a ∈ T, a := by
+    intro T
+    induction T using Finset.induction_on with
+    | empty => intro _; exact ⟨0, fun _ => by simp, by simp⟩
+    | insert a T haT ih =>
+      intro hT
+      obtain ⟨e, he, hprod⟩ := ih ((Finset.subset_insert _ _).trans hT)
+      obtain ⟨ea, hea, rfl⟩ := mem_boxProd.1 (hT (Finset.mem_insert_self _ _))
+      refine ⟨ea + e, fun q => ?_, ?_⟩
+      · rw [Finset.card_insert_of_notMem haT, add_mul, one_mul]
+        have := hea q; have := he q
+        simp only [Pi.add_apply]; omega
+      · rw [Finset.prod_insert haT, ← hprod, ← Finset.prod_mul_distrib]
+        simp [pow_add]
+  obtain ⟨e, he, hprod⟩ := key S hS
+  refine mem_boxProd.2 ⟨e, fun q => ?_, hprod⟩
+  have h1 := he q
+  have h2 : S.card * (E - 1) ≤ k * E := Nat.mul_le_mul hk (Nat.sub_le _ _)
+  omega
 
 /-- The number of sums and products of distinct elements of `A` is at most `|A| M + |P|` when
 every element of `A` lies in `[1, M]` and the product of every nonempty subset of `A` lies in
