@@ -26,7 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [5 回目](retro/2026-12-03.md)）。
 
-1. 次: Erdős 59 `variants.erdos_frankl_rodl` の Work（残りは (B) `exists_blowup_approx` だけ。`dogfood/Erdos59EFR.lean` 冒頭の「次:」から。記録は `dogfood/log/2026-12-03-erdos59-efr.md`）
+1. 次: Erdős 59 `variants.erdos_frankl_rodl` の Finish（証明は verify L1。メモ・数字・候補の振り分け・Palomar への申請）
 
 ## 改修の候補
 

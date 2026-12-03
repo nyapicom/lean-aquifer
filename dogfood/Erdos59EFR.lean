@@ -4,9 +4,7 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/59.lean, Apac
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos59-efr.md).
 
-次: (B) `exists_blowup_approx` を subagent で（ほかはすべて済み）。key lemma (A)（d = γ/8）・
-Szemerédi（ε₁ = min (γ/4) δ、l = ⌈4/γ⌉₊、M = bound ε₁ l）・B1（η = γ）・B2 で組む。
-R は部分の番号付け e : P.parts ↪ Fin M で、ε₁-一様かつ密度 γ/8 以上の組をつなぐ。
+Status: proved (verify L1). 次: Finish（メモ・記録の数字・候補・投稿）。
 -/
 import FormalConjectures.ErdosProblems.«59»
 
@@ -409,7 +407,81 @@ lemma exists_blowup_approx (r t : ℕ) {γ : ℝ} (hγ : 0 < γ) :
       (completeEquipartiteGraph (r + 1) t).Free G →
       ∃ f : Fin n → Fin M, ∃ R : SimpleGraph (Fin M), R.CliqueFree (r + 1) ∧
         ((G.edgeSet \ (R.comap f).edgeSet).ncard : ℝ) ≤ γ * n ^ 2 := by
-  sorry
+  classical
+  obtain ⟨δ, hδ, N₀, hA⟩ := exists_completeEquipartite_of_uniform (r + 1) t
+    (d := γ / 8) (by positivity)
+  set ε₁ : ℝ := min (γ / 4) δ with hε₁
+  have hε₁0 : 0 < ε₁ := lt_min (by positivity) hδ
+  have hε₁γ : ε₁ ≤ γ / 4 := min_le_left _ _
+  have hε₁δ : ε₁ ≤ δ := min_le_right _ _
+  set l : ℕ := ⌈4 / γ⌉₊ with hl
+  have hl1 : 1 ≤ l := Nat.one_le_iff_ne_zero.2 (by
+    rw [hl, Ne, Nat.ceil_eq_zero, not_le]; positivity)
+  set M : ℕ := SzemerediRegularity.bound ε₁ l with hM
+  refine ⟨M, eventually_atTop.2 ⟨max l (2 * M * N₀), fun n hn G hG => ?_⟩⟩
+  have hln : l ≤ n := (le_max_left _ _).trans hn
+  have hMn : 2 * M * N₀ ≤ n := (le_max_right _ _).trans hn
+  have : Nonempty (Fin n) := ⟨⟨0, by omega⟩⟩
+  obtain ⟨P, hPe, hlP, hPM, hPu⟩ := szemeredi_regularity G hε₁0 (l := l)
+    (by simpa using hln)
+  have hcardP : ∀ U ∈ P.parts, N₀ ≤ #U := by
+    intro U hU
+    have h1 := div_le_card_part hPe hU
+    rw [Fintype.card_fin] at h1
+    have hP0 : (0 : ℝ) < #P.parts := by exact_mod_cast (hl1.trans hlP)
+    have hPM' : (#P.parts : ℝ) ≤ M := by exact_mod_cast hPM
+    have hMn' : (2 * M * N₀ : ℝ) ≤ n := by exact_mod_cast hMn
+    have : (N₀ : ℝ) ≤ #U := by
+      refine le_trans ?_ h1
+      rw [le_div_iff₀ (by positivity)]
+      nlinarith [Nat.cast_nonneg (α := ℝ) N₀]
+    exact_mod_cast this
+  set e : P.parts → Fin M := fun U => Fin.castLE hPM (Finset.equivFinOfCardEq rfl U) with he
+  have heinj : Function.Injective e := fun U V h =>
+    (Finset.equivFinOfCardEq rfl).injective (Fin.castLE_injective hPM h)
+  have : Nonempty P.parts := by
+    obtain ⟨U, hU, -⟩ := P.exists_mem (mem_univ (⟨0, by omega⟩ : Fin n))
+    exact ⟨⟨U, hU⟩⟩
+  set W : Fin M → Finset (Fin n) := fun i => ((Function.invFun e i : P.parts) : Finset (Fin n)) with hW
+  have hWmem : ∀ i, W i ∈ P.parts := fun i => (Function.invFun e i).2
+  have hWe : ∀ U, W (e U) = U := fun U => by
+    simp only [hW, Function.leftInverse_invFun heinj U]
+  set R : SimpleGraph (Fin M) := SimpleGraph.fromRel fun i j =>
+    G.IsUniform ε₁ (W i) (W j) ∧ γ / 8 ≤ G.edgeDensity (W i) (W j) with hR
+  set f : Fin n → Fin M := fun v => e ⟨P.part v, P.part_mem.2 (mem_univ v)⟩ with hf
+  refine ⟨f, R, ?_, ?_⟩
+  · rw [cliqueFree_iff_isEmpty_copy_top_fin]
+    refine ⟨fun φ => hG ?_⟩
+    refine hA G (fun i => W (φ i)) (fun i => hcardP _ (hWmem _)) ?_
+    intro i j hij
+    have := φ.toHom.map_adj ((top_adj _ _).2 hij)
+    rcases ((fromRel_adj _ _ _).1 this).2 with h | h
+    · exact ⟨h.1.mono hε₁δ, h.2⟩
+    · exact ⟨(IsUniform.symm h.1).mono hε₁δ, by rw [edgeDensity_comm]; exact h.2⟩
+  · set G' := G.regularityReduced P ε₁ (γ / 8) with hG'
+    have hle : G' ≤ R.comap f := by
+      intro a b h
+      rw [hG', regularityReduced_adj] at h
+      obtain ⟨-, U, hU, V, hV, ha, hb, hUV, hu, hd⟩ := h
+      have hfa : f a = e ⟨U, hU⟩ := congrArg e (Subtype.ext ((P.part_eq_iff_mem hU).2 ha))
+      have hfb : f b = e ⟨V, hV⟩ := congrArg e (Subtype.ext ((P.part_eq_iff_mem hV).2 hb))
+      rw [comap_adj, hfa, hfb, hR, fromRel_adj, hWe, hWe]
+      refine ⟨fun h => hUV ?_, Or.inl ⟨hu, hd⟩⟩
+      exact congrArg Subtype.val (heinj h)
+    have hB1 := card_unreduced_lt G hε₁0 (by positivity : (0 : ℝ) < γ / 8) hγ hPe hPu
+      (le_trans (Nat.le_ceil _) (by exact_mod_cast hlP))
+    rw [Fintype.card_fin] at hB1
+    push_cast at hB1
+    have hcount : ((G.edgeSet \ G'.edgeSet).ncard : ℝ) =
+        #G.edgeFinset - #G'.edgeFinset := by
+      rw [← coe_edgeFinset G, ← coe_edgeFinset G', ← coe_sdiff, Set.ncard_coe_finset,
+        cast_card_sdiff (edgeFinset_mono regularityReduced_le)]
+    have hle' : (G.edgeSet \ (R.comap f).edgeSet).ncard ≤ (G.edgeSet \ G'.edgeSet).ncard :=
+      Set.ncard_le_ncard (Set.sdiff_subset_sdiff_right (edgeSet_mono hle)) (Set.toFinite _)
+    have hle'' : ((G.edgeSet \ (R.comap f).edgeSet).ncard : ℝ) ≤
+        ((G.edgeSet \ G'.edgeSet).ncard : ℝ) := by exact_mod_cast hle'
+    have hn2 : (0 : ℝ) ≤ (n : ℝ) ^ 2 := by positivity
+    nlinarith
 
 /-! ### (D), (E) Counting -/
 
