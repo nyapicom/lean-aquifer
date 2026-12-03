@@ -4,7 +4,7 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/61.lean, Apac
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos61-bnss23.md).
 
-次: Work 節 2（`thm24`、論文 §3。方針はこのコメントの (2.4)）。
+次: Work 節 3（`lemma43`、論文 §4。方針はこのコメントの (4.3)）。
 -/
 import FormalConjectures.ErdosProblems.«61»
 import AquiferMemo.InducedFree
@@ -393,6 +393,383 @@ section Counting
 
 variable {V : Type*} [Fintype V] [DecidableEq V] {α : Type u} [Fintype α] [DecidableEq α]
 
+/-- `H` with the edges `g j`, `j ∉ T`, removed (paper: `H_t` for `T = {h_1, …, h_t}`). -/
+def HT (H : SimpleGraph α) (g : α) (T : Finset α) : SimpleGraph α where
+  Adj a b := H.Adj a b ∧ (a = g → b ∈ T) ∧ (b = g → a ∈ T)
+  symm := ⟨fun _ _ h => ⟨h.1.symm, h.2.2, h.2.1⟩⟩
+  loopless := ⟨fun a h => H.loopless.irrefl a h.1⟩
+
+theorem HT_adj_of_ne {H : SimpleGraph α} {g : α} {T : Finset α} {a b : α} (ha : a ≠ g)
+    (hb : b ≠ g) : (HT H g T).Adj a b ↔ H.Adj a b := by
+  simp [HT, ha, hb]
+
+theorem HT_adj_left {H : SimpleGraph α} {g : α} {T : Finset α} {b : α} :
+    (HT H g T).Adj g b ↔ H.Adj g b ∧ b ∈ T := by
+  simp only [HT]
+  constructor
+  · rintro ⟨h1, h2, -⟩; exact ⟨h1, by simpa using h2⟩
+  · rintro ⟨h1, h2⟩
+    refine ⟨h1, fun _ => h2, fun hb => ?_⟩
+    subst hb; exact absurd h1 (H.irrefl)
+
+theorem HT_neighborFinset (H : SimpleGraph α) (g : α) : HT H g (H.neighborFinset g) = H := by
+  ext a b
+  simp only [HT, mem_neighborFinset]
+  constructor
+  · exact fun h => h.1
+  · intro h
+    refine ⟨h, fun ha => ?_, fun hb => ?_⟩
+    · subst ha; exact h
+    · subst hb; exact h.symm
+
+/-- Copies of `HT H g T` with `g ↦ A` and the other vertices `↦ B`, as injective maps
+(paper: `τ_t`). -/
+noncomputable def tau (H : SimpleGraph α) (g : α) (G : SimpleGraph V) (A B : Finset V)
+    (T : Finset α) : ℕ :=
+  (univ.filter fun f : α → V => Function.Injective f ∧ f g ∈ A ∧ (∀ a, a ≠ g → f a ∈ B) ∧
+    ∀ i j, (G.Adj (f i) (f j) ↔ (HT H g T).Adj i j)).card
+
+/-- `τ` for all neighbours of `g` counts some induced copies of `H` in `A ∪ B`. -/
+theorem tau_le_ind (H : SimpleGraph α) (g : α) (G : SimpleGraph V) (A B : Finset V) :
+    tau H g G A B (H.neighborFinset g) ≤ ind H G (A ∪ B) := by
+  unfold tau ind
+  rw [HT_neighborFinset]
+  calc _ ≤ (Finset.image (fun e : α ↪ V => (⇑e : α → V))
+        (univ.filter fun f : α ↪ V => (∀ a, f a ∈ A ∪ B) ∧ H = G.comap f)).card := by
+        refine card_le_card fun f hf => ?_
+        simp only [mem_filter, mem_univ, true_and] at hf
+        obtain ⟨hinj, hg, hB, hadj⟩ := hf
+        refine mem_image.mpr ⟨Function.Embedding.mk f hinj, ?_, rfl⟩
+        simp only [mem_filter, mem_univ, true_and]
+        refine ⟨fun a => ?_, ?_⟩
+        · by_cases ha : a = g
+          · subst ha; exact mem_union_left _ hg
+          · exact mem_union_right _ (hB a ha)
+        · ext i j
+          simp [hadj]
+    _ ≤ _ := card_image_le
+
+/-- `e` on `α ∖ {g}` extended by `g ↦ a`. -/
+def glue1 (g : α) (a : V) (e : {i // i ≠ g} → V) : α → V := fun i =>
+  if hi : i = g then a else e ⟨i, hi⟩
+
+theorem glue1_g {g : α} (a : V) (e : {i // i ≠ g} → V) : glue1 g a e g = a := dif_pos rfl
+
+theorem glue1_j {g : α} (a : V) (e : {i // i ≠ g} → V) (j : {i // i ≠ g}) :
+    glue1 g a e j = e j := dif_neg j.2
+
+theorem ne_cases (g i : α) : g = i ∨ ∃ j : {a // a ≠ g}, (j : α) = i := by
+  by_cases hi : i = g
+  · exact Or.inl hi.symm
+  · exact Or.inr ⟨⟨i, hi⟩, rfl⟩
+
+/-- Not (i) of 2.4: each `a ∈ A` with a copy of `H - g` among its non-neighbours in `B` gives a
+copy of `H` with `g` isolated, so `τ_∅ ≥ x^b (x|B|)^(k-1) |A|`. -/
+theorem tau_empty_ge (H : SimpleGraph α) (g : α) (G : SimpleGraph V) (b : ℕ) {x : ℝ}
+    (hx0 : 0 ≤ x) (A B : Finset V) (hAB : Disjoint A B)
+    (hnon : ∀ a ∈ A, x * B.card ≤ ((B.filter fun v => ¬ G.Adj a v).card : ℝ))
+    (hi : ∀ B' ⊆ B, x * B.card ≤ B'.card →
+      x ^ b * (B'.card : ℝ) ^ (Fintype.card α - 1) ≤ ind (del H g) G B') :
+    x ^ b * (x * B.card) ^ (Fintype.card α - 1) * A.card ≤ tau H g G A B ∅ := by
+  set k := Fintype.card α
+  set Ba : V → Finset V := fun a => B.filter fun v => ¬ G.Adj a v with hBa
+  set I : V → Finset ({a // a ≠ g} ↪ V) := fun a =>
+    univ.filter fun e => (∀ i, e i ∈ Ba a) ∧ del H g = G.comap e with hI
+  have hIc : ∀ a, (I a).card = ind (del H g) G (Ba a) := fun a => rfl
+  have hcard : (A.sigma I).card ≤ tau H g G A B ∅ := by
+    unfold tau
+    refine card_le_card_of_injOn (fun p : Σ _ : V, {a // a ≠ g} ↪ V => glue1 g p.1 p.2) ?_ ?_
+    · rintro ⟨a, e⟩ hp
+      simp only [mem_coe, mem_sigma, hI, hBa, mem_filter, mem_univ, true_and] at hp
+      obtain ⟨haA, heB, hdel⟩ := hp
+      have hne : ∀ i, e i ≠ a := fun i he =>
+        Finset.disjoint_left.mp hAB haA (by rw [← he]; exact (heB i).1)
+      simp only [mem_coe, mem_filter, mem_univ, true_and]
+      refine ⟨fun i j hij => ?_, by rw [glue1_g]; exact haA, fun i hi => ?_, fun i j => ?_⟩
+      · rcases ne_cases g i with rfl | ⟨i, rfl⟩ <;> rcases ne_cases g j with rfl | ⟨j, rfl⟩ <;>
+          simp only [glue1_g, glue1_j] at hij
+        · rfl
+        · exact absurd hij.symm (hne j)
+        · exact absurd hij (hne i)
+        · exact congrArg Subtype.val (e.injective hij)
+      · rcases ne_cases g i with rfl | ⟨i, rfl⟩
+        · exact absurd rfl hi
+        · rw [glue1_j]; exact (heB i).1
+      · rcases ne_cases g i with rfl | ⟨i, rfl⟩ <;> rcases ne_cases g j with rfl | ⟨j, rfl⟩ <;>
+          simp only [glue1_g, glue1_j]
+        · simp
+        · rw [HT_adj_left]; simp [(heB j).2]
+        · rw [G.adj_comm, (HT H g ∅).adj_comm, HT_adj_left]; simp [(heB i).2]
+        · rw [HT_adj_of_ne i.2 j.2]
+          show G.Adj (e i) (e j) ↔ (del H g).Adj i j
+          rw [hdel]; rfl
+    · rintro ⟨a, e⟩ - ⟨a', e'⟩ - he
+      simp only at he
+      have ha : a = a' := by simpa [glue1_g] using congrFun he g
+      subst ha
+      have : e = e' := DFunLike.ext _ _ fun j => by simpa [glue1_j] using congrFun he j
+      subst this; rfl
+  rw [card_sigma] at hcard
+  have hcard' : (∑ a ∈ A, ((I a).card : ℝ)) ≤ tau H g G A B ∅ := by exact_mod_cast hcard
+  refine le_trans ?_ hcard'
+  calc x ^ b * (x * B.card) ^ (k - 1) * A.card = ∑ _a ∈ A, x ^ b * (x * B.card) ^ (k - 1) := by
+        rw [sum_const, nsmul_eq_mul]; ring
+    _ ≤ ∑ a ∈ A, ((I a).card : ℝ) := sum_le_sum fun a ha => ?_
+  rw [hIc]
+  refine le_trans ?_ (hi (Ba a) (filter_subset _ _) (hnon a ha))
+  gcongr
+  exact hnon a ha
+
+/-- The vertices other than `g` and `h`. -/
+abbrev J2 (g h : α) := {i : α // i ≠ g ∧ i ≠ h}
+
+/-- Maps `ψ` of `α ∖ {g, h}` into `B` that are induced copies of `H` there. -/
+noncomputable def Psi (H : SimpleGraph α) (g h : α) (G : SimpleGraph V) (B : Finset V) :
+    Finset (J2 g h → V) :=
+  univ.filter fun ψ => Function.Injective ψ ∧ (∀ j, ψ j ∈ B) ∧
+    ∀ i j, (G.Adj (ψ i) (ψ j) ↔ H.Adj i j)
+
+/-- Paper `U(ψ)`: vertices of `A` with the pattern of `g` in `HT H g T` towards `ψ`. -/
+noncomputable def Uset (H : SimpleGraph α) (g h : α) (T : Finset α) (G : SimpleGraph V)
+    (A : Finset V) (ψ : J2 g h → V) : Finset V :=
+  A.filter fun u => ∀ j, (G.Adj u (ψ j) ↔ H.Adj g j ∧ j.1 ∈ T)
+
+/-- Paper `V(ψ)`: vertices of `B` outside `ψ` with the pattern of `h` towards `ψ`. -/
+noncomputable def Vset (H : SimpleGraph α) (g h : α) (G : SimpleGraph V) (B : Finset V)
+    (ψ : J2 g h → V) : Finset V :=
+  B.filter fun v => (∀ j, ψ j ≠ v) ∧ ∀ j, (G.Adj v (ψ j) ↔ H.Adj h j)
+
+/-- `ψ` extended by `g ↦ u`, `h ↦ v`. -/
+def glue (g h : α) (ψ : J2 g h → V) (u v : V) : α → V := fun i =>
+  if hg : i = g then u else if hh : i = h then v else ψ ⟨i, hg, hh⟩
+
+theorem glue_g {g h : α} (ψ : J2 g h → V) (u v : V) : glue g h ψ u v g = u := dif_pos rfl
+
+theorem glue_h {g h : α} (hgh : g ≠ h) (ψ : J2 g h → V) (u v : V) : glue g h ψ u v h = v := by
+  unfold glue; rw [dif_neg (Ne.symm hgh), dif_pos rfl]
+
+theorem glue_j {g h : α} (ψ : J2 g h → V) (u v : V) (j : J2 g h) : glue g h ψ u v j = ψ j := by
+  unfold glue; rw [dif_neg j.2.1, dif_neg j.2.2]
+
+theorem J2_cases (g h i : α) : g = i ∨ h = i ∨ ∃ j : J2 g h, (j : α) = i := by
+  by_cases hg : i = g
+  · exact Or.inl hg.symm
+  by_cases hh : i = h
+  · exact Or.inr (Or.inl hh.symm)
+  exact Or.inr (Or.inr ⟨⟨i, hg, hh⟩, rfl⟩)
+
+theorem glue_injective {g h : α} (hgh : g ≠ h) {ψ : J2 g h → V} {u v : V}
+    (hψ : Function.Injective ψ) (hu : ∀ j, ψ j ≠ u) (hv : ∀ j, ψ j ≠ v) (huv : u ≠ v) :
+    Function.Injective (glue g h ψ u v) := by
+  intro i j e
+  rcases J2_cases g h i with rfl | rfl | ⟨i, rfl⟩ <;>
+    rcases J2_cases g h j with rfl | rfl | ⟨j, rfl⟩ <;>
+    simp only [glue_g, glue_h hgh, glue_j] at e
+  all_goals first
+    | rfl
+    | exact absurd e huv
+    | exact absurd e.symm huv
+    | exact absurd e (hu _)
+    | exact absurd e.symm (hu _)
+    | exact absurd e (hv _)
+    | exact absurd e.symm (hv _)
+    | exact congrArg Subtype.val (hψ e)
+
+theorem glue_adj {g h : α} (hgh : g ≠ h) {G : SimpleGraph V} {K : SimpleGraph α}
+    {ψ : J2 g h → V} {u v : V} (hψ : ∀ i j : J2 g h, G.Adj (ψ i) (ψ j) ↔ K.Adj i j)
+    (hu : ∀ j : J2 g h, G.Adj u (ψ j) ↔ K.Adj g j) (hv : ∀ j : J2 g h, G.Adj v (ψ j) ↔ K.Adj h j)
+    (huv : G.Adj u v ↔ K.Adj g h) (i j : α) :
+    G.Adj (glue g h ψ u v i) (glue g h ψ u v j) ↔ K.Adj i j := by
+  rcases J2_cases g h i with rfl | rfl | ⟨i, rfl⟩ <;>
+    rcases J2_cases g h j with rfl | rfl | ⟨j, rfl⟩ <;>
+    simp only [glue_g, glue_h hgh, glue_j]
+  all_goals first
+    | exact huv
+    | (rw [G.adj_comm, K.adj_comm]; exact huv)
+    | exact hu _
+    | (rw [G.adj_comm, K.adj_comm]; exact hu _)
+    | exact hv _
+    | (rw [G.adj_comm, K.adj_comm]; exact hv _)
+    | exact hψ _ _
+    | simp
+
+/-- Adjacent pairs of `U(ψ) × V(ψ)` give copies of `H_{T + h}`. -/
+theorem sum_cross_le_tau (H : SimpleGraph α) (g h : α) (G : SimpleGraph V) (A B : Finset V)
+    (hAB : Disjoint A B) (T : Finset α) (hgh : H.Adj g h) :
+    ∑ ψ ∈ Psi H g h G B, cross G (Uset H g h T G A ψ) (Vset H g h G B ψ) ≤
+      tau H g G A B (insert h T) := by
+  have hne : g ≠ h := H.ne_of_adj hgh
+  have hS : ∑ ψ ∈ Psi H g h G B, cross G (Uset H g h T G A ψ) (Vset H g h G B ψ) =
+      ((Psi H g h G B).sigma fun ψ => (Uset H g h T G A ψ ×ˢ Vset H g h G B ψ).filter
+        fun p => G.Adj p.1 p.2).card := by
+    rw [card_sigma]; rfl
+  rw [hS]
+  unfold tau
+  refine card_le_card_of_injOn (fun p => glue g h p.1 p.2.1 p.2.2) ?_ ?_
+  · rintro ⟨ψ, u, v⟩ hp
+    simp only [mem_coe, mem_sigma, mem_filter, mem_product, Psi, Uset, Vset, mem_univ,
+      true_and] at hp
+    obtain ⟨⟨hψi, hψB, hψa⟩, ⟨⟨huA, hua⟩, hvB, hvψ, hva⟩, huv⟩ := hp
+    have hψu : ∀ j, ψ j ≠ u := fun j e =>
+      Finset.disjoint_left.mp hAB huA (by rw [← e]; exact hψB j)
+    have hvu : u ≠ v := fun e => Finset.disjoint_left.mp hAB huA (by rw [e]; exact hvB)
+    simp only [mem_coe, mem_filter, mem_univ, true_and]
+    refine ⟨glue_injective hne hψi hψu hvψ hvu, by rw [glue_g]; exact huA, fun a ha => ?_,
+      glue_adj hne ?_ ?_ ?_ ?_⟩
+    · rcases J2_cases g h a with rfl | rfl | ⟨j, rfl⟩
+      · exact absurd rfl ha
+      · rw [glue_h hne]; exact hvB
+      · rw [glue_j]; exact hψB j
+    · intro i j; rw [hψa, HT_adj_of_ne i.2.1 j.2.1]
+    · intro j; rw [hua, HT_adj_left, mem_insert, or_iff_right j.2.2]
+    · intro j; rw [hva, HT_adj_of_ne (Ne.symm hne) j.2.1]
+    · rw [HT_adj_left]; exact iff_of_true huv ⟨hgh, mem_insert_self _ _⟩
+  · rintro ⟨ψ, u, v⟩ - ⟨ψ', u', v'⟩ - e
+    simp only at e
+    have hu : u = u' := by simpa [glue_g] using congrFun e g
+    have hv : v = v' := by simpa [glue_h hne] using congrFun e h
+    have hψ : ψ = ψ' := funext fun j => by simpa [glue_j] using congrFun e j
+    subst hu hv hψ; rfl
+
+/-- Every copy of `H_T` comes from a triple `(ψ, u, v)` with `u ∈ U(ψ)`, `v ∈ V(ψ)`. -/
+theorem tau_le_sum (H : SimpleGraph α) (g h : α) (G : SimpleGraph V) (A B : Finset V)
+    (T : Finset α) (hgh : g ≠ h) :
+    tau H g G A B T ≤
+      ∑ ψ ∈ Psi H g h G B, (Uset H g h T G A ψ).card * (Vset H g h G B ψ).card := by
+  have hS : ∑ ψ ∈ Psi H g h G B, (Uset H g h T G A ψ).card * (Vset H g h G B ψ).card =
+      ((Psi H g h G B).sigma fun ψ => Uset H g h T G A ψ ×ˢ Vset H g h G B ψ).card := by
+    rw [card_sigma]; simp_rw [card_product]
+  rw [hS]
+  unfold tau
+  refine card_le_card_of_injOn
+    (fun f => (⟨fun j => f j, (f g, f h)⟩ : Σ _ : J2 g h → V, V × V)) ?_ ?_
+  · intro f hf
+    simp only [mem_coe, mem_filter, mem_univ, true_and] at hf
+    obtain ⟨hinj, hgA, hB, hadj⟩ := hf
+    simp only [mem_coe, mem_sigma, mem_product, Psi, Uset, Vset, mem_filter, mem_univ, true_and]
+    refine ⟨⟨fun i j e => Subtype.ext (hinj e), fun j => hB _ j.2.1, fun i j => ?_⟩,
+      ⟨hgA, fun j => ?_⟩, hB h (Ne.symm hgh), fun j he => ?_, fun j => ?_⟩
+    · rw [hadj, HT_adj_of_ne i.2.1 j.2.1]
+    · rw [hadj, HT_adj_left]
+    · exact j.2.2 (hinj he)
+    · rw [hadj, HT_adj_of_ne (Ne.symm hgh) j.2.1]
+  · intro f _ f' _ e
+    simp only [Sigma.mk.inj_iff, heq_eq_eq, Prod.mk.injEq] at e
+    obtain ⟨e1, e2, e3⟩ := e
+    funext i
+    rcases J2_cases g h i with rfl | rfl | ⟨j, rfl⟩
+    · exact e2
+    · exact e3
+    · exact congrFun e1 j
+
+theorem card_Psi_mul_le (H : SimpleGraph α) (g h : α) (G : SimpleGraph V) (B : Finset V)
+    (hgh : g ≠ h) : (Psi H g h G B).card * B.card ≤ B.card ^ (Fintype.card α - 1) := by
+  have hsub : Psi H g h G B ⊆ Fintype.piFinset fun _ : J2 g h => B := by
+    intro ψ hψ
+    rw [Fintype.mem_piFinset]
+    exact (mem_filter.1 hψ).2.2.1
+  have hc : Fintype.card (J2 g h) + 1 = Fintype.card α - 1 := by
+    rw [Fintype.card_subtype]
+    have e : (univ.filter fun i : α => i ≠ g ∧ i ≠ h) = (univ.erase g).erase h := by
+      ext i; simp [and_comm]
+    rw [e, card_erase_of_mem (mem_erase.2 ⟨Ne.symm hgh, mem_univ _⟩),
+      card_erase_of_mem (mem_univ _), card_univ]
+    have h2 := card_le_univ ({g, h} : Finset α)
+    rw [card_pair hgh] at h2
+    omega
+  calc (Psi H g h G B).card * B.card ≤ B.card ^ Fintype.card (J2 g h) * B.card := by
+        gcongr
+        calc _ ≤ _ := card_le_card hsub
+          _ = _ := by rw [Fintype.card_piFinset, prod_const, card_univ]
+    _ = _ := by rw [← pow_succ, hc]
+
+/-- Averaging: if `∑ R < y ∑ P` and the bad indices carry at most half of `∑ P`, some good index
+has `R ≤ 2 y P`. -/
+theorem exists_good_of_sum {ι : Type*} (s : Finset ι) (P R : ι → ℝ) (good : ι → Prop) {y : ℝ}
+    (hy : 0 ≤ y) (hlt : ∑ i ∈ s, R i < y * ∑ i ∈ s, P i) (hR : ∀ i ∈ s, 0 ≤ R i)
+    (hbad : 2 * ∑ i ∈ s.filter (fun i => ¬ good i), P i ≤ ∑ i ∈ s, P i) :
+    ∃ i ∈ s, good i ∧ R i ≤ 2 * y * P i := by
+  by_contra hcon
+  push_neg at hcon
+  have hsplit := sum_filter_add_sum_filter_not s good P
+  have hRs : ∑ i ∈ s.filter good, R i ≤ ∑ i ∈ s, R i :=
+    sum_le_sum_of_subset_of_nonneg (filter_subset _ _) (fun i hi _ => hR i hi)
+  have hgood : ∑ i ∈ s.filter good, 2 * y * P i ≤ ∑ i ∈ s.filter good, R i :=
+    sum_le_sum fun i hi => (hcon i (mem_filter.1 hi).1 (mem_filter.1 hi).2).le
+  rw [← mul_sum] at hgood
+  nlinarith [mul_nonneg hy (show 0 ≤ 2 * ∑ i ∈ s.filter good, P i - ∑ i ∈ s, P i by linarith)]
+
+/-- Not (ii) and the first `t` with `τ_t < y τ_{t-1}` along a chain of subsets. -/
+theorem chain_step {ι : Type*} [DecidableEq ι] (f : Finset ι → ℝ) {y : ℝ} (hy : 0 ≤ y)
+    (S : Finset ι) :
+    y ^ S.card * f ∅ ≤ f S ∨ ∃ T w, w ∉ T ∧ insert w T ⊆ S ∧ f (insert w T) < y * f T ∧
+      y ^ T.card * f ∅ ≤ f T := by
+  induction S using Finset.induction_on with
+  | empty => left; simp
+  | insert w0 S0 hw0 ih =>
+    rcases ih with ih | ⟨T, w, hT, hsub, hlt, hge⟩
+    · by_cases hc : y * f S0 ≤ f (insert w0 S0)
+      · left
+        rw [card_insert_of_notMem hw0, pow_succ]
+        calc y ^ S0.card * y * f ∅ = y * (y ^ S0.card * f ∅) := by ring
+          _ ≤ y * f S0 := mul_le_mul_of_nonneg_left ih hy
+          _ ≤ _ := hc
+      · exact Or.inr ⟨S0, w0, hw0, subset_refl _, lt_of_not_ge hc, ih⟩
+    · exact Or.inr ⟨T, w, hT, hsub.trans (subset_insert _ _), hlt, hge⟩
+
+/-- The step `τ(T + h) < y τ(T)` with `τ(T) ≥ 2 z |A| |B|^(k-1)` gives (iii) of 2.4. -/
+theorem step_iii (H : SimpleGraph α) (g h : α) (G : SimpleGraph V) (A B : Finset V)
+    (hAB : Disjoint A B) (T : Finset α) (hgh : H.Adj g h) {y z : ℝ} (hy : 0 ≤ y) (hz : 0 ≤ z)
+    (hlt : (tau H g G A B (insert h T) : ℝ) < y * tau H g G A B T)
+    (hbig : 2 * (z * A.card * (B.card : ℝ) ^ (Fintype.card α - 1)) ≤ tau H g G A B T) :
+    ∃ A' ⊆ A, ∃ B' ⊆ B, z * A.card ≤ A'.card ∧ z * B.card ≤ B'.card ∧
+      (cross G A' B' : ℝ) ≤ 2 * y * A'.card * B'.card := by
+  have hne : g ≠ h := H.ne_of_adj hgh
+  set Ψ := Psi H g h G B
+  set U := Uset H g h T G A
+  set W := Vset H g h G B
+  set P : (J2 g h → V) → ℝ := fun ψ => ((U ψ).card : ℝ) * (W ψ).card with hP
+  set R : (J2 g h → V) → ℝ := fun ψ => (cross G (U ψ) (W ψ) : ℝ) with hR
+  have h1 : ∑ ψ ∈ Ψ, R ψ ≤ tau H g G A B (insert h T) := by
+    simp only [hR]; exact_mod_cast sum_cross_le_tau H g h G A B hAB T hgh
+  have h2 : (tau H g G A B T : ℝ) ≤ ∑ ψ ∈ Ψ, P ψ := by
+    simp only [hP]; exact_mod_cast tau_le_sum H g h G A B T hne
+  have h3 : (Ψ.card : ℝ) * B.card ≤ (B.card : ℝ) ^ (Fintype.card α - 1) := by
+    exact_mod_cast card_Psi_mul_le H g h G B hne
+  set good : (J2 g h → V) → Prop := fun ψ => z * A.card ≤ (U ψ).card ∧ z * B.card ≤ (W ψ).card
+  have hbadP : ∀ ψ ∈ Ψ.filter (fun ψ => ¬ good ψ), P ψ ≤ z * A.card * B.card := by
+    intro ψ hψ
+    have hb := (mem_filter.1 hψ).2
+    have hU : ((U ψ).card : ℝ) ≤ A.card := by exact_mod_cast card_le_card (filter_subset _ _)
+    have hW : ((W ψ).card : ℝ) ≤ B.card := by exact_mod_cast card_le_card (filter_subset _ _)
+    simp only [good, not_and_or, not_le] at hb
+    simp only [hP]
+    rcases hb with hb | hb
+    · calc ((U ψ).card : ℝ) * (W ψ).card ≤ (z * A.card) * B.card :=
+            mul_le_mul hb.le hW (Nat.cast_nonneg _) (by positivity)
+        _ = _ := rfl
+    · calc ((U ψ).card : ℝ) * (W ψ).card ≤ A.card * (z * B.card) :=
+            mul_le_mul hU hb.le (Nat.cast_nonneg _) (Nat.cast_nonneg _)
+        _ = z * A.card * B.card := by ring
+  have hbad : 2 * ∑ ψ ∈ Ψ.filter (fun ψ => ¬ good ψ), P ψ ≤ ∑ ψ ∈ Ψ, P ψ := by
+    have hs : ∑ ψ ∈ Ψ.filter (fun ψ => ¬ good ψ), P ψ ≤ Ψ.card * (z * A.card * B.card) := by
+      calc _ ≤ ∑ _ψ ∈ Ψ.filter (fun ψ => ¬ good ψ), z * A.card * B.card := sum_le_sum hbadP
+        _ = (Ψ.filter (fun ψ => ¬ good ψ)).card * (z * A.card * B.card) := by
+          rw [sum_const, nsmul_eq_mul]
+        _ ≤ Ψ.card * (z * A.card * B.card) :=
+          mul_le_mul_of_nonneg_right (by exact_mod_cast card_le_card (filter_subset _ _))
+            (by positivity)
+    have : (Ψ.card : ℝ) * (z * A.card * B.card) ≤ z * A.card * (B.card : ℝ) ^ (Fintype.card α - 1) := by
+      calc (Ψ.card : ℝ) * (z * A.card * B.card) = z * A.card * (Ψ.card * B.card) := by ring
+        _ ≤ _ := mul_le_mul_of_nonneg_left h3 (by positivity)
+    linarith
+  have hlt' : ∑ ψ ∈ Ψ, R ψ < y * ∑ ψ ∈ Ψ, P ψ :=
+    lt_of_le_of_lt h1 (lt_of_lt_of_le hlt (mul_le_mul_of_nonneg_left h2 hy))
+  obtain ⟨ψ, -, hg, hRψ⟩ := exists_good_of_sum Ψ P R good hy hlt'
+    (fun ψ _ => Nat.cast_nonneg _) (by convert hbad)
+  refine ⟨U ψ, filter_subset _ _, W ψ, filter_subset _ _, hg.1, hg.2, ?_⟩
+  simpa [hR, hP, mul_assoc] using hRψ
+
 /-- (2.4) Paper §3. The exponent `b + (1 + c) k` may be enlarged if the proof needs it (only
 `lemma43` uses this). -/
 theorem thm24 (H : SimpleGraph α) (g : α) (G : SimpleGraph V) (b c : ℕ) {x : ℝ} (hx0 : 0 < x)
@@ -405,7 +782,70 @@ theorem thm24 (H : SimpleGraph α) (g : α) (G : SimpleGraph V) (b c : ℕ) {x :
     (∃ A' ⊆ A, ∃ B' ⊆ B, x ^ (b + (1 + c) * Fintype.card α) * A.card ≤ A'.card ∧
         x ^ (b + (1 + c) * Fintype.card α) * B.card ≤ B'.card ∧
         (cross G A' B' : ℝ) ≤ 2 * x ^ c * A'.card * B'.card) := by
-  sorry
+  set k := Fintype.card α with hk
+  have hx1 : x ≤ 1 := by linarith
+  by_cases hi : ∃ B' ⊆ B, x * B.card ≤ B'.card ∧
+      (ind (del H g) G B' : ℝ) < x ^ b * (B'.card : ℝ) ^ (k - 1)
+  · exact Or.inl hi
+  push_neg at hi
+  by_cases hii : x ^ (b + (1 + c) * k) * A.card * (B.card : ℝ) ^ (k - 1) ≤ ind H G (A ∪ B)
+  · exact Or.inr (Or.inl hii)
+  right; right
+  push_neg at hii
+  have h0 := tau_empty_ge H g G b hx0.le A B hAB hnon hi
+  set M : ℝ := x ^ (b + (k - 1)) * A.card * (B.card : ℝ) ^ (k - 1) with hM
+  have hMe : M = x ^ b * (x * B.card) ^ (k - 1) * A.card := by rw [hM, mul_pow, pow_add]; ring
+  have hM0 : 0 ≤ M := by positivity
+  have h0' : M ≤ tau H g G A B ∅ := by rw [hMe]; exact h0
+  set f : Finset α → ℝ := fun T => (tau H g G A B T : ℝ) with hf
+  have hxc : 0 ≤ x ^ c := by positivity
+  -- `x^a |A| |B|^(k-1) ≤ (x^c)^n M / x` for `n ≤ k`
+  have hpow : ∀ n : ℕ, n ≤ k → x ^ (b + (1 + c) * k) ≤ x ^ (b + (k - 1)) * (x ^ c) ^ n * x := by
+    intro n hn
+    have e : x ^ (b + (k - 1)) * (x ^ c) ^ n * x = x ^ (b + (k - 1) + c * n + 1) := by
+      rw [← pow_mul, ← pow_add, ← pow_succ]
+    rw [e]
+    refine pow_le_pow_of_le_one hx0.le hx1 ?_
+    have : c * n ≤ c * k := Nat.mul_le_mul_left c hn
+    have : 1 ≤ k := Fintype.card_pos_iff.mpr ⟨g⟩
+    have : (1 + c) * k = k + c * k := by ring
+    omega
+  rcases chain_step f hxc (H.neighborFinset g) with hN | ⟨T, w, hwT, hsub, hlt, hge⟩
+  · exfalso
+    have hNk : (H.neighborFinset g).card ≤ k := card_le_univ _
+    have h1 : x ^ (b + (1 + c) * k) * A.card * (B.card : ℝ) ^ (k - 1) ≤
+        (x ^ c) ^ (H.neighborFinset g).card * M := by
+      have := hpow _ hNk
+      have hA : (0 : ℝ) ≤ A.card * (B.card : ℝ) ^ (k - 1) := by positivity
+      calc _ = x ^ (b + (1 + c) * k) * (A.card * (B.card : ℝ) ^ (k - 1)) := by ring
+        _ ≤ x ^ (b + (k - 1)) * (x ^ c) ^ (H.neighborFinset g).card * x *
+            (A.card * (B.card : ℝ) ^ (k - 1)) := mul_le_mul_of_nonneg_right this hA
+        _ = x * ((x ^ c) ^ (H.neighborFinset g).card * M) := by rw [hM]; ring
+        _ ≤ 1 * ((x ^ c) ^ (H.neighborFinset g).card * M) :=
+          mul_le_mul_of_nonneg_right hx1 (by positivity)
+        _ = _ := one_mul _
+    have h2 : (x ^ c) ^ (H.neighborFinset g).card * M ≤ f ∅ * (x ^ c) ^ (H.neighborFinset g).card := by
+      rw [mul_comm (f ∅)]; exact mul_le_mul_of_nonneg_left h0' (by positivity)
+    have h3 : (f (H.neighborFinset g) : ℝ) ≤ ind H G (A ∪ B) := by
+      simp only [hf]; exact_mod_cast tau_le_ind H g G A B
+    have : (x ^ c) ^ (H.neighborFinset g).card * f ∅ ≤ f (H.neighborFinset g) := hN
+    nlinarith
+  · have hgw : H.Adj g w := (mem_neighborFinset _ _ _).mp (hsub (mem_insert_self _ _))
+    have hTk : T.card ≤ k := card_le_univ _
+    refine step_iii H g w G A B hAB T hgw hxc (by positivity) hlt ?_
+    have := hpow _ hTk
+    have hA : (0 : ℝ) ≤ A.card * (B.card : ℝ) ^ (k - 1) := by positivity
+    have hTM : (x ^ c) ^ T.card * M ≤ f T := by
+      refine le_trans ?_ hge
+      exact mul_le_mul_of_nonneg_left h0' (by positivity)
+    calc 2 * (x ^ (b + (1 + c) * k) * A.card * (B.card : ℝ) ^ (k - 1))
+        = 2 * (x ^ (b + (1 + c) * k) * (A.card * (B.card : ℝ) ^ (k - 1))) := by ring
+      _ ≤ 2 * (x ^ (b + (k - 1)) * (x ^ c) ^ T.card * x * (A.card * (B.card : ℝ) ^ (k - 1))) := by
+        gcongr
+      _ = (2 * x) * ((x ^ c) ^ T.card * M) := by rw [hM]; ring
+      _ ≤ 1 * ((x ^ c) ^ T.card * M) := mul_le_mul_of_nonneg_right (by linarith) (by positivity)
+      _ = (x ^ c) ^ T.card * M := one_mul _
+      _ ≤ f T := hTM
 
 end Counting
 
