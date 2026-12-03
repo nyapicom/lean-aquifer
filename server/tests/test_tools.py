@@ -192,6 +192,20 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r["results"][0]["external_proof"], [link])
         self.assertNotIn("external_proof", r["results"][1])
 
+    async def test_formal_conjectures_statements_carry_their_category(self):
+        server = SimpleNamespace(request=AsyncMock(return_value={"ok": True, "results": [
+            {"name": "Erdos59.erdos_59.variants.c4", "status": "unproven"}, {"name": "Other.x"}]}))
+        with tempfile.TemporaryDirectory() as d:
+            proofs = os.path.join(d, "fc-formal-proofs.ndjson")
+            open(proofs, "w").close()
+            with open(os.path.join(d, "fc-categories.ndjson"), "w") as f:
+                f.write('{"category":"research open","n":"Erdos59.erdos_59.variants.c4"}\n')
+            cats = main.load_categories([proofs])
+        with patch.object(main, "lean", server, create=True), patch.dict(main.categories, cats, clear=True):
+            r = await main.search(source="erdos:59")
+        self.assertEqual(r["results"][0]["category"], "research open")
+        self.assertNotIn("category", r["results"][1])
+
     async def test_source_search_keeps_the_problems_own_file_first_up_to_limit(self):
         rows = [{"name": "Other.a", "sources": ["erdos:241", "erdos:30"], "status": "unproven"},
                 {"name": "E30.a", "sources": ["erdos:30"], "status": "unproven"},

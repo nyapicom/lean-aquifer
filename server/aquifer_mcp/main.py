@@ -171,7 +171,9 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
       it; up to 300). With `name`, only names containing all of its words. An unknown module
       returns `modules_like`.
     A result with `external_proof` is not proved here, but a proof of it is linked elsewhere
-    (formal-conjectures' `formal_proof`: kind and link; not checked by Aquifer).
+    (formal-conjectures' `formal_proof`: kind and link; not checked by Aquifer). A
+    formal-conjectures statement carries its `category` ("research open", "research solved",
+    "textbook", "test", "API"); `status: "unproven"` means its body is `sorry`.
     A memo result's `provenance` is an index into the response's `provenance_sets`.
     Mathlib itself is not indexed; use `exact?` / Loogle for Mathlib lemmas."""
     if module:
@@ -328,16 +330,41 @@ def load_external_proofs(paths: list[str]) -> dict[str, list[dict]]:
     return out
 
 
+categories: dict[str, str] = {}
+
+
+def load_categories(proof_paths: list[str]) -> dict[str, str]:
+    """formal-conjectures' `@[category …]` ("research open", "research solved", "textbook", "test",
+    "API"; ingest/fc/Categories.lean), from `fc-categories.ndjson` next to the formal_proof file,
+    so that no new server argument (and reconnect) is needed. Choosing a problem (dogfood/README.md
+    rule 2) read the served sources with a shell for it (dogfood/log/2026-12-03-erdos59-efr.md
+    friction 1)."""
+    out: dict[str, str] = {}
+    for p in proof_paths:
+        c = os.path.join(os.path.dirname(os.path.abspath(p)), "fc-categories.ndjson")
+        if os.path.exists(c):
+            with open(c, encoding="utf-8") as f:
+                for line in f:
+                    if line.startswith("{"):
+                        t = json.loads(line)
+                        out[t["n"]] = t["category"]
+    return out
+
+
 def mark_external(obj):
     """Add `external_proof` to every result naming a statement with a proof linked elsewhere: its
     status here stays `unproven` (the proof is not in this environment and not checked), but it
-    is not an open problem (Erdős 16 `variant.erdos` had one and showed only `unproven`)."""
+    is not an open problem (Erdős 16 `variant.erdos` had one and showed only `unproven`). Add
+    formal-conjectures' `category` too."""
     if isinstance(obj, dict):
         for v in obj.values():
             mark_external(v)
-        links = external_proofs.get(obj.get("name")) if isinstance(obj.get("name"), str) else None
+        name = obj.get("name") if isinstance(obj.get("name"), str) else None
+        links = external_proofs.get(name) if name else None
         if links:
             obj["external_proof"] = links
+        if name in categories and "category" not in obj:
+            obj["category"] = categories[name]
     elif isinstance(obj, list):
         for v in obj:
             mark_external(v)
@@ -852,6 +879,7 @@ def setup(a: argparse.Namespace, keep=None) -> None:
     for f in a.exclude:
         args += ["--exclude", os.path.abspath(f)]
     external_proofs.update(load_external_proofs(a.external_proofs))
+    categories.update(load_categories(a.external_proofs))
     provenance.paths = [os.path.abspath(f) for f in a.provenance]
     prior_art.work_dir = os.path.abspath(a.work_dir) if getattr(a, "work_dir", None) else None
     prior_art.index_path = os.path.abspath(a.prior_art) if getattr(a, "prior_art", None) else None

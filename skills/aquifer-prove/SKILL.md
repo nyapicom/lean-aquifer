@@ -65,7 +65,9 @@ Work in one file per target (the *work file*) plus one memo file per topic (see 
 - Prior art first: does a Lean proof of this statement (or a stronger one) already exist?
   `search(source="erdos:N")` returns `external_proof` (formal-conjectures' `formal_proof`),
   `work_proof` (a work file here), `public_proofs` (GitHub code search for the name) and
-  `prior_art.repos` (repositories laid out by problem number); open the READMEs of the hits. A public proof decides whether to post it, and its README may give
+  `prior_art.repos` (repositories laid out by problem number); open the READMEs of the hits.
+  Each formal-conjectures row has its `category` ("research solved", "research open", …), and
+  `status: "unproven"` means the body is `sorry`: choosing a problem needs no reading of sources. A public proof decides whether to post it, and its README may give
   the route (read the proof idea, not the Lean code).
 - `attempt_list` for the target, `search(source=...)` if it has a source ID, and 2–3
   `search(query=...)` on the main idea of the intended proof.
