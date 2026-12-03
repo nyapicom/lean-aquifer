@@ -1,0 +1,187 @@
+/-
+Statement from formal-conjectures (FormalConjectures/ErdosProblems/59.lean, Apache-2.0),
+`Erdos59.erdos_59.variants.erdos_frankl_rodl`, restated here so that it can be proved.
+Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
+(log: dogfood/log/2026-12-03-erdos59-efr.md).
+
+次: (C) `comap_cliqueFree`・(F1)(F2)・(E) `sum_choose_le` から subagent で埋める。
+その後 (D) → (A1)(A2) → (A) key lemma（`completeEquipartiteGraph_succ_isContained_iff` で帰納）
+→ (B)（`szemeredi_regularity`・`regularityReduced_edges_card_aux`）→ (G)。
+-/
+import FormalConjectures.ErdosProblems.«59»
+
+/-
+Proof sketch (Erdős–Frankl–Rödl 1986, via Szemerédi's regularity lemma).
+Let r + 1 = χ(H) ≥ 3 (H is not bipartite) and t = k, so H ⊑ K := K_{r+1}(t)
+(`completeEquipartiteGraph (r+1) t`) and H is not r-colourable.
+(A) Key lemma: if V₀, …, V_r are large and pairwise δ-uniform with density ≥ d (δ small in
+    terms of d, r, t), then G contains K_{r+1}(t). Greedy: pick t vertices of V₀ whose common
+    neighbourhood in every other Vⱼ has size ≥ (d - δ)^t |Vⱼ| (few bad vertices, A1), then
+    recurse on the common neighbourhoods, which are still uniform and dense (A2).
+(B) For H-free G on Fin n: regularity partition P (≤ M parts) and the reduced graph G'
+    (uniform, dense pairs only) misses ≤ γ n² edges of G. Label the parts by f : Fin n → Fin M
+    and let R join two labels when their parts are uniform and dense. R is K_{r+1}-free by (A),
+    and G' ≤ R.comap f.
+(C) R.comap f is K_{r+1}-free, so it has ≤ ex(n, K_{r+1}) edges.
+(D) So numFree H n ≤ M^n · 2^(M²) · 2^ex(n,K_{r+1}) · ∑_{j ≤ γn²} C(n², j).
+(E) ∑_{j ≤ q} C(N, j) ≤ (1/γ)^q (1/(1-γ))^N for q ≤ γ N, γ ≤ 1/2.
+(F) ex(n, K_{r+1}) = e(Turán(n, r)) ≤ ex(n, H) (Turán's graph is r-colourable), and
+    ex(n, H) ≥ n²/4 - 1 (a complete bipartite graph is H-free).
+(G) n log M + M² + (γ log(1/γ) + log(1/(1-γ))) n² ≤ ε (n²/4 - 1) for γ small, n large.
+-/
+
+namespace Erdos59EFRDogfood
+
+open Finset Filter SimpleGraph
+
+/-! ### (A) Embedding a complete equipartite graph into uniform dense pairs -/
+
+/-- (A1) Few bad vertices: if `(X, Y)` is `δ`-uniform with density at least `d` and `Y' ⊆ Y` has
+at least `δ |Y|` elements, fewer than `δ |X|` vertices of `X` have fewer than `(d - δ) |Y'|`
+neighbours in `Y'`. -/
+lemma card_bad_lt {α : Type*} [DecidableEq α] (G : SimpleGraph α) [DecidableRel G.Adj]
+    {X Y Y' : Finset α} {δ d : ℝ} (hδ : 0 < δ) (hu : G.IsUniform δ X Y)
+    (hd : d ≤ G.edgeDensity X Y) (hY' : Y' ⊆ Y) (hcard : δ * #Y ≤ #Y') :
+    (#{x ∈ X | (#{y ∈ Y' | G.Adj x y} : ℝ) < (d - δ) * #Y'} : ℝ) < δ * #X := by
+  sorry
+
+/-- (A2) Uniformity passes to large subsets: if `(X, Y)` is `δ`-uniform with density at least
+`d`, and `X' ⊆ X`, `Y' ⊆ Y` have at least `β |X|`, `β |Y|` elements with `δ ≤ β ≤ 1`, then
+`(X', Y')` is `2δ/β`-uniform with density at least `d - δ`. -/
+lemma isUniform_subset {α : Type*} [DecidableEq α] (G : SimpleGraph α) [DecidableRel G.Adj]
+    {X Y X' Y' : Finset α} {δ d β : ℝ} (hδ : 0 < δ) (hδβ : δ ≤ β) (hβ : β ≤ 1)
+    (hu : G.IsUniform δ X Y) (hd : d ≤ G.edgeDensity X Y) (hX' : X' ⊆ X) (hY' : Y' ⊆ Y)
+    (hXc : β * #X ≤ #X') (hYc : β * #Y ≤ #Y') :
+    G.IsUniform (2 * δ / β) X' Y' ∧ d - δ ≤ G.edgeDensity X' Y' := by
+  sorry
+
+/-- (A) Key lemma (Komlós–Simonovits form): for every `s`, `t` and density `d > 0` there are
+`δ > 0` and `N₀` such that any `s` sets of size at least `N₀`, pairwise `δ`-uniform with density
+at least `d`, contain a copy of `K_s(t)`. -/
+lemma exists_completeEquipartite_of_uniform (s t : ℕ) {d : ℝ} (hd : 0 < d) :
+    ∃ δ > (0 : ℝ), ∃ N₀ : ℕ, ∀ {α : Type} [Fintype α] [DecidableEq α] (G : SimpleGraph α)
+      [DecidableRel G.Adj] (V : Fin s → Finset α), (∀ i, N₀ ≤ #(V i)) →
+      (∀ i j, i ≠ j → G.IsUniform δ (V i) (V j) ∧ d ≤ G.edgeDensity (V i) (V j)) →
+      completeEquipartiteGraph s t ⊑ G := by
+  sorry
+
+/-! ### (B), (C) Regularity: approximation by a blow-up of a clique-free graph -/
+
+/-- (C) The blow-up of a `K_m`-free graph is `K_m`-free. -/
+lemma comap_cliqueFree {α β : Type*} (f : α → β) {R : SimpleGraph β} {m : ℕ}
+    (hR : R.CliqueFree m) : (R.comap f).CliqueFree m := by
+  sorry
+
+/-- (B) Every `K_{r+1}(t)`-free graph on `Fin n` is, up to `γ n²` edges, contained in a blow-up
+of a `K_{r+1}`-free graph on at most `M` vertices (`M` depends on `r`, `t`, `γ` only). -/
+lemma exists_blowup_approx (r t : ℕ) {γ : ℝ} (hγ : 0 < γ) :
+    ∃ M : ℕ, ∀ᶠ n : ℕ in atTop, ∀ G : SimpleGraph (Fin n),
+      (completeEquipartiteGraph (r + 1) t).Free G →
+      ∃ f : Fin n → Fin M, ∃ R : SimpleGraph (Fin M), R.CliqueFree (r + 1) ∧
+        ((G.edgeSet \ (R.comap f).edgeSet).ncard : ℝ) ≤ γ * n ^ 2 := by
+  sorry
+
+/-! ### (D), (E) Counting -/
+
+/-- (D) Graphs on `Fin n` that are, up to `q` edges, contained in a blow-up of a `K_{r+1}`-free
+graph on `Fin M`, are at most `M^n · 2^(M²) · 2^ex(n, K_{r+1}) · ∑_{j ≤ q} C(n², j)`. -/
+lemma ncard_approx_le (n M r q : ℕ) :
+    ({G : SimpleGraph (Fin n) | ∃ f : Fin n → Fin M, ∃ R : SimpleGraph (Fin M),
+        R.CliqueFree (r + 1) ∧ (G.edgeSet \ (R.comap f).edgeSet).ncard ≤ q}.ncard : ℝ) ≤
+      (M : ℝ) ^ n * 2 ^ (M ^ 2) * 2 ^ extremalNumber n (⊤ : SimpleGraph (Fin (r + 1))) *
+        ∑ j ∈ range (q + 1), ((n ^ 2).choose j : ℝ) := by
+  sorry
+
+/-- (E) Binomial tail: `∑_{j ≤ q} C(N, j) ≤ (1/γ)^q (1/(1-γ))^N` for `0 < γ ≤ 1/2`. -/
+lemma sum_choose_le (N q : ℕ) {γ : ℝ} (hγ : 0 < γ) (hγ' : γ ≤ 1 / 2) :
+    ∑ j ∈ range (q + 1), (N.choose j : ℝ) ≤ (1 / γ) ^ q * (1 / (1 - γ)) ^ N := by
+  sorry
+
+/-! ### (F) Extremal numbers -/
+
+/-- (F1) If `H` is not `r`-colourable, `ex(n, K_{r+1}) ≤ ex(n, H)`. -/
+lemma extremalNumber_top_le {k : ℕ} (H : SimpleGraph (Fin k)) {r : ℕ} (hr : ¬ H.Colorable r)
+    (n : ℕ) : extremalNumber n (⊤ : SimpleGraph (Fin (r + 1))) ≤ extremalNumber n H := by
+  sorry
+
+/-- (F2) A non-bipartite `H` has `ex(n, H) ≥ n²/4 - 1`. -/
+lemma extremalNumber_ge_of_not_bipartite {k : ℕ} (H : SimpleGraph (Fin k))
+    (hH : ¬ H.IsBipartite) (n : ℕ) : (n : ℝ) ^ 2 / 4 - 1 ≤ extremalNumber n H := by
+  sorry
+
+/-! ### (G) The final estimate -/
+
+/-- (G) For `ε > 0` there is `γ ∈ (0, 1/2]` such that for every `M`, eventually
+`M^n · 2^(M²) · 2^X · (1/γ)^(γn²) · (1/(1-γ))^(n²) ≤ 2^((1+ε) X)` whenever `X ≥ n²/4 - 1`. -/
+lemma real_bound {ε : ℝ} (hε : 0 < ε) :
+    ∃ γ > (0 : ℝ), γ ≤ 1 / 2 ∧ ∀ M : ℕ, ∀ᶠ n : ℕ in atTop, ∀ X : ℝ, (n : ℝ) ^ 2 / 4 - 1 ≤ X →
+      (M : ℝ) ^ n * 2 ^ (M ^ 2) * (2 : ℝ) ^ X * (1 / γ) ^ (γ * n ^ 2) *
+          (1 / (1 - γ)) ^ ((n : ℝ) ^ 2) ≤ (2 : ℝ) ^ ((1 + ε) * X) := by
+  sorry
+
+/-! ### The theorem -/
+
+/-- Erdős–Frankl–Rödl: for non-bipartite `H`, the number of labelled `H`-free graphs on `n`
+vertices is at most `2^((1+ε) ex(n, H))` for large `n`. -/
+theorem erdos_frankl_rodl {k : ℕ} (H : SimpleGraph (Fin k)) (hH : ¬ H.IsBipartite) :
+    ∀ ε > (0 : ℝ), ∀ᶠ n : ℕ in atTop,
+      (Erdos59.numFree H n : ℝ) ≤ (2 : ℝ) ^ ((1 + ε) * (extremalNumber n H : ℝ)) := by
+  classical
+  intro ε hε
+  -- the chromatic number `r + 1`
+  have hex : ∃ c, H.Colorable c := ⟨_, H.colorable_of_fintype⟩
+  have hc3 : 3 ≤ Nat.find hex := by
+    by_contra h
+    exact hH ((Nat.find_spec hex).mono (by omega))
+  set r := Nat.find hex - 1 with hr
+  have hcol : H.Colorable (r + 1) := by
+    rw [hr, Nat.sub_add_cancel (by omega)]; exact Nat.find_spec hex
+  have hnr : ¬ H.Colorable r := Nat.find_min hex (by omega)
+  -- `H ⊑ K_{r+1}(k)`
+  have hHK : H ⊑ completeEquipartiteGraph (r + 1) k := by
+    obtain ⟨C⟩ := hcol
+    refine isContained_completeEquipartiteGraph_of_colorable C k fun i => ?_
+    simpa using Fintype.card_subtype_le (fun v => v ∈ C.colorClass i)
+  obtain ⟨γ, hγ, hγ2, hreal⟩ := real_bound hε
+  obtain ⟨M, hM⟩ := exists_blowup_approx r k hγ
+  filter_upwards [hM, hreal M] with n hn hrn
+  set X : ℝ := (extremalNumber n H : ℝ)
+  set q : ℕ := ⌊γ * (n : ℝ) ^ 2⌋₊
+  have hq : (q : ℝ) ≤ γ * n ^ 2 := Nat.floor_le (by positivity)
+  -- `H`-free graphs are approximated by blow-ups
+  have hsub : {G : SimpleGraph (Fin n) | H.Free G} ⊆
+      {G : SimpleGraph (Fin n) | ∃ f : Fin n → Fin M, ∃ R : SimpleGraph (Fin M),
+        R.CliqueFree (r + 1) ∧ (G.edgeSet \ (R.comap f).edgeSet).ncard ≤ q} := by
+    intro G hG
+    have hK : (completeEquipartiteGraph (r + 1) k).Free G := fun hK => hG (hHK.trans hK)
+    obtain ⟨f, R, hR, hcard⟩ := hn G hK
+    exact ⟨f, R, hR, Nat.le_floor hcard⟩
+  have h1 : (Erdos59.numFree H n : ℝ) ≤
+      ({G : SimpleGraph (Fin n) | ∃ f : Fin n → Fin M, ∃ R : SimpleGraph (Fin M),
+        R.CliqueFree (r + 1) ∧ (G.edgeSet \ (R.comap f).edgeSet).ncard ≤ q}.ncard : ℝ) := by
+    unfold Erdos59.numFree
+    exact_mod_cast Set.ncard_le_ncard hsub (Set.toFinite _)
+  refine h1.trans ((ncard_approx_le n M r q).trans ?_)
+  refine le_trans ?_ (hrn X (extremalNumber_ge_of_not_bipartite H hH n))
+  have h2 : (2 : ℝ) ^ extremalNumber n (⊤ : SimpleGraph (Fin (r + 1))) ≤ (2 : ℝ) ^ X := by
+    rw [← Real.rpow_natCast]
+    exact Real.rpow_le_rpow_of_exponent_le (by norm_num)
+      (by simp only [X]; exact_mod_cast extremalNumber_top_le H hnr n)
+  have h3 : ∑ j ∈ range (q + 1), ((n ^ 2).choose j : ℝ) ≤
+      (1 / γ) ^ (γ * n ^ 2) * (1 / (1 - γ)) ^ ((n : ℝ) ^ 2) := by
+    refine (sum_choose_le (n ^ 2) q hγ hγ2).trans ?_
+    have hγ1 : (1 : ℝ) ≤ 1 / γ := by rw [le_div_iff₀ hγ]; linarith
+    have e : (1 / (1 - γ)) ^ (n ^ 2) = (1 / (1 - γ)) ^ ((n : ℝ) ^ 2) := by
+      rw [← Real.rpow_natCast]; push_cast; rfl
+    rw [e]
+    refine mul_le_mul_of_nonneg_right ?_
+      (Real.rpow_nonneg (div_nonneg zero_le_one (by linarith)) _)
+    rw [← Real.rpow_natCast]
+    exact Real.rpow_le_rpow_of_exponent_le hγ1 hq
+  have h0 : (0 : ℝ) ≤ (M : ℝ) ^ n * 2 ^ (M ^ 2) := by positivity
+  calc _ ≤ (M : ℝ) ^ n * 2 ^ (M ^ 2) * (2 : ℝ) ^ X *
+        ((1 / γ) ^ (γ * n ^ 2) * (1 / (1 - γ)) ^ ((n : ℝ) ^ 2)) := by
+        gcongr
+    _ = _ := by ring
+
+end Erdos59EFRDogfood
