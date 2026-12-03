@@ -4,8 +4,8 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/59.lean, Apac
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos59-efr.md).
 
-次: (A1) `card_bad_lt`・(A2) `isUniform_subset` を subagent で（(C)(D)(E)(F) は済み）。
-その後 (A) key lemma（`completeEquipartiteGraph_succ_isContained_iff` で帰納）
+次: (A3) `exists_common_nbhd`（A1 で貪欲に 1 点ずつ）を subagent で（(A1)(A2)(C)(D)(E)(F) は済み）。
+その後 (A4) `exists_embedding_of_uniform`（s で帰納。最後の類で A3、残りは A2 で縮めて帰納法の仮定）と (A)
 → (B)（`szemeredi_regularity`・`regularityReduced_edges_card_aux`）→ (G)。
 -/
 import FormalConjectures.ErdosProblems.«59»
@@ -36,14 +36,47 @@ open Finset Filter SimpleGraph
 
 /-! ### (A) Embedding a complete equipartite graph into uniform dense pairs -/
 
+/-- The number of edges between `s` and `t` is the sum over `x ∈ s` of the number of
+neighbours of `x` in `t`. -/
+lemma card_interedges_eq_sum {α : Type*} (G : SimpleGraph α) [DecidableRel G.Adj]
+    (s t : Finset α) : #(G.interedges s t) = ∑ x ∈ s, #{y ∈ t | G.Adj x y} := by
+  rw [SimpleGraph.interedges, Rel.interedges, card_filter, sum_product]
+  exact sum_congr rfl fun x _ => (card_filter _ _).symm
+
 /-- (A1) Few bad vertices: if `(X, Y)` is `δ`-uniform with density at least `d` and `Y' ⊆ Y` has
-at least `δ |Y|` elements, fewer than `δ |X|` vertices of `X` have fewer than `(d - δ) |Y'|`
+at least `δ |Y|` elements, at most `δ |X|` vertices of `X` have fewer than `(d - δ) |Y'|`
 neighbours in `Y'`. -/
 lemma card_bad_lt {α : Type*} [DecidableEq α] (G : SimpleGraph α) [DecidableRel G.Adj]
     {X Y Y' : Finset α} {δ d : ℝ} (hδ : 0 < δ) (hu : G.IsUniform δ X Y)
     (hd : d ≤ G.edgeDensity X Y) (hY' : Y' ⊆ Y) (hcard : δ * #Y ≤ #Y') :
-    (#{x ∈ X | (#{y ∈ Y' | G.Adj x y} : ℝ) < (d - δ) * #Y'} : ℝ) < δ * #X := by
-  sorry
+    (#{x ∈ X | (#{y ∈ Y' | G.Adj x y} : ℝ) < (d - δ) * #Y'} : ℝ) ≤ δ * #X := by
+  set B := {x ∈ X | (#{y ∈ Y' | G.Adj x y} : ℝ) < (d - δ) * #Y'} with hBdef
+  by_contra h
+  rw [not_le] at h
+  have hBX : B ⊆ X := filter_subset _ _
+  have hB := hu hBX hY' (by linarith) (by linarith)
+  have hBpos : (0 : ℝ) < #B := lt_of_le_of_lt (by positivity) h
+  have hBne : B.Nonempty := card_pos.1 (by exact_mod_cast hBpos)
+  obtain ⟨x₀, hx₀⟩ := hBne
+  have hx₀' := (mem_filter.1 hx₀).2
+  have hY'pos : (0 : ℝ) < #Y' := by
+    rcases (Nat.cast_nonneg (α := ℝ) #Y').lt_or_eq with h' | h'
+    · exact h'
+    · rw [← h', mul_zero] at hx₀'
+      exact absurd hx₀' (not_lt.2 (Nat.cast_nonneg _))
+  have hsum : (∑ x ∈ B, (#{y ∈ Y' | G.Adj x y} : ℝ)) < ∑ _x ∈ B, (d - δ) * #Y' :=
+    sum_lt_sum_of_nonempty ⟨x₀, hx₀⟩ (fun x hx => (mem_filter.1 hx).2)
+  rw [sum_const, nsmul_eq_mul] at hsum
+  have hdens : (G.edgeDensity B Y' : ℝ) =
+      (∑ x ∈ B, (#{y ∈ Y' | G.Adj x y} : ℝ)) / (#B * #Y') := by
+    rw [← card_interedges_div_card, card_interedges_eq_sum]
+    push_cast
+    rfl
+  have hlt : (G.edgeDensity B Y' : ℝ) < d - δ := by
+    rw [hdens, div_lt_iff₀ (by positivity)]
+    linarith
+  have := (abs_sub_lt_iff.1 hB).2
+  linarith
 
 /-- (A2) Uniformity passes to large subsets: if `(X, Y)` is `δ`-uniform with density at least
 `d`, and `X' ⊆ X`, `Y' ⊆ Y` have at least `β |X|`, `β |Y|` elements with `δ ≤ β ≤ 1`, then
@@ -53,6 +86,46 @@ lemma isUniform_subset {α : Type*} [DecidableEq α] (G : SimpleGraph α) [Decid
     (hu : G.IsUniform δ X Y) (hd : d ≤ G.edgeDensity X Y) (hX' : X' ⊆ X) (hY' : Y' ⊆ Y)
     (hXc : β * #X ≤ #X') (hYc : β * #Y ≤ #Y') :
     G.IsUniform (2 * δ / β) X' Y' ∧ d - δ ≤ G.edgeDensity X' Y' := by
+  have hβ0 : 0 < β := hδ.trans_le hδβ
+  have hX0 : (0 : ℝ) ≤ #X := Nat.cast_nonneg _
+  have hY0 : (0 : ℝ) ≤ #Y := Nat.cast_nonneg _
+  have hXδ : (#X : ℝ) * δ ≤ #X' := by nlinarith
+  have hYδ : (#Y : ℝ) * δ ≤ #Y' := by nlinarith
+  have h1 := hu hX' hY' hXδ hYδ
+  refine ⟨?_, by linarith [(abs_sub_lt_iff.1 h1).2]⟩
+  intro X'' hX'' Y'' hY'' hXc'' hYc''
+  have key : ∀ (A A' A'' : Finset α), β * #A ≤ #A' →
+      (#A' : ℝ) * (2 * δ / β) ≤ #A'' → (#A : ℝ) * δ ≤ #A'' := by
+    intro A A' A'' hA hA''
+    have hA0 : (0 : ℝ) ≤ #A := Nat.cast_nonneg _
+    have : (#A' : ℝ) * (2 * δ / β) ≥ β * #A * (2 * δ / β) :=
+      mul_le_mul_of_nonneg_right hA (by positivity)
+    have e : β * #A * (2 * δ / β) = 2 * δ * #A := by field_simp
+    nlinarith
+  have h2 := hu (hX''.trans hX') (hY''.trans hY') (key X X' X'' hXc hXc'')
+    (key Y Y' Y'' hYc hYc'')
+  have hle : 2 * δ ≤ 2 * δ / β := by
+    rw [le_div_iff₀ hβ0]; nlinarith
+  rw [abs_sub_lt_iff] at h1 h2 ⊢
+  constructor <;> linarith [h1.1, h1.2, h2.1, h2.2]
+
+/-- (A3) Greedy step: if `X` is `δ`-uniform with density at least `d` towards every `V j`, and
+`X` is large, there are `k` vertices of `X` whose common neighbourhood in every `V j` has at least
+`(d - δ)^k |V j|` elements. -/
+lemma exists_common_nbhd {α : Type*} [DecidableEq α] (G : SimpleGraph α) [DecidableRel G.Adj]
+    {s : ℕ} (V : Fin s → Finset α) (X : Finset α) {δ d : ℝ} (k : ℕ) (hδ : 0 < δ) (hδd : δ ≤ d)
+    (hβ : δ ≤ (d - δ) ^ k) (hu : ∀ j, G.IsUniform δ X (V j) ∧ d ≤ G.edgeDensity X (V j))
+    (hX : s * δ * #X + k < #X) :
+    ∃ T ⊆ X, #T = k ∧ ∀ j, (d - δ) ^ k * #(V j) ≤ #{y ∈ V j | ∀ x ∈ T, G.Adj x y} := by
+  sorry
+
+/-- (A4) Located form of the key lemma: the `i`-th class of the copy of `K_s(t)` lies in `V i`. -/
+lemma exists_embedding_of_uniform (s t : ℕ) {d : ℝ} (hd : 0 < d) :
+    ∃ δ > (0 : ℝ), ∃ N₀ : ℕ, ∀ {α : Type} [Fintype α] [DecidableEq α] (G : SimpleGraph α)
+      [DecidableRel G.Adj] (V : Fin s → Finset α), (∀ i, N₀ ≤ #(V i)) →
+      (∀ i j, i ≠ j → G.IsUniform δ (V i) (V j) ∧ d ≤ G.edgeDensity (V i) (V j)) →
+      ∃ f : Fin s × Fin t → α, Function.Injective f ∧ (∀ p, f p ∈ V p.1) ∧
+        ∀ p q, p.1 ≠ q.1 → G.Adj (f p) (f q) := by
   sorry
 
 /-- (A) Key lemma (Komlós–Simonovits form): for every `s`, `t` and density `d > 0` there are
