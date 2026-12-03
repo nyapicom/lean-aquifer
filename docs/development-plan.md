@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-03（Claude。改修の周 8）
+最終更新: 2026-12-03（Claude。Erdős 61 p5 の Plan）
 
 ## 目標と今の進め方
 
@@ -26,7 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [6 回目](retro/2026-12-03-2.md)）。
 
-1. 次: Erdős 61 の次の主張（ルール 2）
+1. 次: Erdős 61 `p5`（NSS23）の Work 節 1（`dogfood/Erdos61P5.lean` の冒頭の「次:」、[記録](../dogfood/log/2026-12-03-erdos61-p5.md)。7 節の予定）
 2. ふりかえり 7 回目は、ふりかえり 6 の後の 3 問目（bnss23 の後あと 2 問）を解いた後
 
 ## 改修の候補
