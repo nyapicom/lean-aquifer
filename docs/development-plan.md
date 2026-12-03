@@ -41,7 +41,7 @@
 6. `[1|1]` `search(source="erdos:N")` の並びが名前の順で、ファイルの中の順（ルール 2 の番号順）が分からない（bnss23 friction 1）
 7. `[1|1]` `uses_outside_imports` が、自分の import では別のインスタンスで通る宣言にも出る（59 EFR friction 23）
 8. `[1|1]` 省いた明示できるインスタンス引数の「failed to synthesize」に手がかりがない（Erdős 61 friction 7）
-9. `[1|0]` エラーの表示の雑音: 連鎖のエラーに無関係な `deprecated`、`Finset.image` が `do` 記法、消えた局所変数の `did_you_mean` に無関係な定数（bnss23 friction 5・7・10）
+9. `[1|0]` エラーの表示の雑音: 連鎖のエラーに無関係な `deprecated`、`Finset.image` が `do` 記法、消えた変数の `did_you_mean`（bnss23 friction 5・7・10）
 10. `[1|2]` 調べ物のフックが、メモのパスを含む `git add` や記録の編集も止める（bnss23 friction 14）
 
 直したもの（改修の周 7 回目: 消えた古い名前の改名の表・`search(source=)` の docstring と定義・`related_by_meaning` の繰り返し）は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
