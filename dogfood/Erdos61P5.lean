@@ -4,7 +4,7 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/61.lean, Apac
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos61-p5.md).
 
-次: Work 節 7b（`thm15`・`p5`）。`thm15` は各 `F ⊆ S`（`|F| ≥ ε^(2a)|S|`）に `lemma73`（`x = ε`、`P5` なしを `freeOn_compl` で house なしに）を当て、制限された集合が出れば `ε^a|F| ≥ ε^(3a)|S|` で結論、出なければ blockade を `thm74` の仮定に渡す（同じ `a`）。`p5` は `ε = n^(-1/(3a+1))` とメモの `exists_indep_greedy`。節 1〜7a（`rodl`〜`lemma73`・`thm74`）は証明済み。
+次: Finish（verify 済み。メモの同期・記録の数字・候補の振り分け）
 -/
 import FormalConjectures.ErdosProblems.«61»
 import AquiferMemo.InducedFree
@@ -3726,15 +3726,97 @@ theorem thm74 (G : SimpleGraph V) (S : Finset V) {ε : ℝ} (hε : 0 < ε) (hε2
   have : ((𝒜.card : ℝ) * ε) * (𝒞.card * ε) < 1 := by nlinarith
   nlinarith
 
+/-- A set of size `≥ y²` in which every vertex has at most `|T| / y²` neighbours (`y ≥ 2`)
+has an independent subset of size `≥ y` (greedy, memo `exists_indep_greedy`). To get a
+homogeneous set of polynomial size from a polynomial-size max-degree-sparse set. -/
+theorem exists_indep_of_maxSparse (G : SimpleGraph V) {y : ℝ} (hy : 2 ≤ y) {T : Finset V}
+    (hT : MaxSparse G (1 / y ^ 2) T) (hTc : y ^ 2 ≤ T.card) :
+    ∃ I ⊆ T, G.IsIndepSet (I : Set V) ∧ y ≤ (I.card : ℝ) := by
+  set D := ⌊1 / y ^ 2 * T.card⌋₊ with hD
+  obtain ⟨I, hIT, hI, hIc⟩ := exists_indep_greedy G D T fun v hv =>
+    Nat.le_floor (hT v hv)
+  refine ⟨I, hIT, hI, ?_⟩
+  have hD' : (D : ℝ) ≤ 1 / y ^ 2 * T.card := Nat.floor_le (by positivity)
+  have h1 : (T.card : ℝ) ≤ (1 / y ^ 2 * T.card + 1) * I.card := by
+    have : (T.card : ℝ) ≤ (D + 1) * I.card := by exact_mod_cast hIc
+    nlinarith [Nat.cast_nonneg (α := ℝ) I.card]
+  have hy0 : 0 < y ^ 2 := by positivity
+  have h2 : (T.card : ℝ) * y ^ 2 ≤ (T.card + y ^ 2) * I.card := by
+    have := mul_le_mul_of_nonneg_right h1 hy0.le
+    have e : (1 / y ^ 2 * T.card + 1) * I.card * y ^ 2 = (T.card + y ^ 2) * I.card := by
+      field_simp
+    linarith
+  by_contra hlt
+  push Not at hlt
+  have h3 : (T.card : ℝ) * y ^ 2 < (T.card + y ^ 2) * y :=
+    h2.trans_lt (mul_lt_mul_of_pos_left hlt (by positivity))
+  have h4 : y ^ 2 * (y ^ 2 - y) ≤ (T.card : ℝ) * (y ^ 2 - y) :=
+    mul_le_mul_of_nonneg_right hTc (by nlinarith)
+  have h5 : 2 * y ^ 3 ≤ y * y ^ 3 := mul_le_mul_of_nonneg_right hy (by positivity)
+  nlinarith
+
 /-- (1.5) `P5` has the polynomial Rödl property. -/
 theorem thm15 : ∃ a : ℕ, 1 ≤ a ∧ ∀ {ε : ℝ}, 0 < ε → ε < 1 / 2 →
     ∀ {V : Type} [Fintype V] [DecidableEq V] (G : SimpleGraph V) (S : Finset V),
       FreeOn (pathGraph 5) G S → ∃ T ⊆ S, ε ^ (3 * a) * S.card ≤ T.card ∧ Restricted G ε T := by
-  sorry
+  obtain ⟨a, ha, h73⟩ := lemma73
+  refine ⟨a, ha, ?_⟩
+  intro ε hε hε2 V _ _ G S hS
+  have hS' : FreeOn house Gᶜ S := (freeOn_compl (H := pathGraph 5) (G := G) (S := S)).mpr hS
+  have hR : ∀ T : Finset V, Restricted Gᶜ ε T → Restricted G ε T := fun T h =>
+    h.symm.imp_left (by simp)
+  by_cases hex : ∃ T ⊆ S, ε ^ (3 * a) * S.card ≤ T.card ∧ Restricted Gᶜ ε T
+  · obtain ⟨T, hT, hTc, hTr⟩ := hex
+    exact ⟨T, hT, hTc, hR T hTr⟩
+  exfalso
+  apply hex
+  apply thm74 Gᶜ S hε hε2 a ha
+  intro F hFS hF
+  rcases h73 hε hε2 Gᶜ F (hS'.mono hFS) with ⟨T, hTF, hTc, hTr⟩ | h
+  · exfalso
+    apply hex
+    refine ⟨T, hTF.trans hFS, ?_, hTr⟩
+    calc ε ^ (3 * a) * S.card = ε ^ a * (ε ^ (2 * a) * S.card) := by ring
+      _ ≤ ε ^ a * F.card := mul_le_mul_of_nonneg_left hF (by positivity)
+      _ ≤ T.card := hTc
+  · exact h
 
 /-- (1.2) Erdős 61 for `P5`. -/
 theorem p5 : ∃ c > (0 : ℝ), Erdos61.IsErdosHajnalLowerBound (pathGraph 5)
     (fun n : ℕ => (n : ℝ) ^ c) := by
-  sorry
+  obtain ⟨a, ha, h15⟩ := thm15
+  set c : ℝ := 1 / (6 * a + 2) with hc
+  have hc0 : 0 < c := by rw [hc]; positivity
+  refine ⟨c, hc0, ?_⟩
+  have hs : Tendsto (fun n : ℕ => (n : ℝ) ^ c) atTop atTop :=
+    (tendsto_rpow_atTop hc0).comp tendsto_natCast_atTop_atTop
+  filter_upwards [hs.eventually_ge_atTop 2] with n hn G hG
+  set y := (n : ℝ) ^ c with hy
+  have hy2 : (2:ℝ) ≤ y := hn
+  have hy0 : 0 < y := by linarith
+  have hn' : y ^ (6 * a + 2) = (n : ℝ) := by
+    rw [hy, ← Real.rpow_natCast, ← Real.rpow_mul (Nat.cast_nonneg n)]
+    have : c * ((6 * a + 2 : ℕ) : ℝ) = 1 := by
+      rw [hc]; push_cast; field_simp
+    rw [this, Real.rpow_one]
+  have hF : FreeOn (pathGraph 5) G univ := fun ⟨g, _, hg⟩ => hG ⟨g, hg⟩
+  have hε0 : 0 < 1 / y ^ 2 := by positivity
+  have hε2 : 1 / y ^ 2 < 1 / 2 := by
+    rw [div_lt_div_iff₀ (by positivity) (by norm_num)]; nlinarith
+  obtain ⟨T, -, hTc, hT⟩ := h15 hε0 hε2 G univ hF
+  have hTc' : y ^ 2 ≤ T.card := by
+    have : (1 / y ^ 2) ^ (3 * a) * ((univ : Finset (Fin n)).card : ℝ) = y ^ 2 := by
+      rw [card_univ, Fintype.card_fin, ← hn', div_pow, one_pow, ← pow_mul]
+      field_simp
+      ring
+    linarith
+  rcases hT with hT | hT
+  · left
+    obtain ⟨I, -, hI, hIc⟩ := exists_indep_of_maxSparse G hy2 hT hTc'
+    exact hIc.trans (by exact_mod_cast hI.card_le_indepNum)
+  · right
+    obtain ⟨I, -, hI, hIc⟩ := exists_indep_of_maxSparse Gᶜ hy2 hT hTc'
+    rw [← indepNum_compl]
+    exact hIc.trans (by exact_mod_cast hI.card_le_indepNum)
 
 end Erdos61P5Dogfood
