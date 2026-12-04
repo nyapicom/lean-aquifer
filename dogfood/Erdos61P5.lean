@@ -4,7 +4,7 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/61.lean, Apac
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos61-p5.md).
 
-次: Work 節 7（`lemma73`・`thm74`・`thm15`・`p5`: 7.3 は Rödl と 4.4（補グラフ）と Claim 7.3.1 で `lemma72` を使う、7.4 は完全／反完全な分割の木、1.5 は 7.3 と 7.4、最後に `p5`）。節 1〜6（`rodl`・4.1〜4.4・`comb`・5.2〜5.5・6.1〜6.2・7.1〜7.2）は証明済み。方針は下の骨組みのコメント。
+次: Work 節 7b（`thm15`・`p5`）。`thm15` は各 `F ⊆ S`（`|F| ≥ ε^(2a)|S|`）に `lemma73`（`x = ε`、`P5` なしを `freeOn_compl` で house なしに）を当て、制限された集合が出れば `ε^a|F| ≥ ε^(3a)|S|` で結論、出なければ blockade を `thm74` の仮定に渡す（同じ `a`）。`p5` は `ε = n^(-1/(3a+1))` とメモの `exists_indep_greedy`。節 1〜7a（`rodl`〜`lemma73`・`thm74`）は証明済み。
 -/
 import FormalConjectures.ErdosProblems.«61»
 import AquiferMemo.InducedFree
@@ -57,9 +57,9 @@ Pure: each pair complete or anticomplete. `SparseBlk x`: later blocks `x`-sparse
     gives (ii)); keep only `|B_i| ≥ ε²m` (trimming breaks anticonnectedness); use `ε^(d-6)` in
     both directions. Claim 7.1.2: no vertex mixed on `≥ yℓ` blocks (a house otherwise).
 (7.2) `lemma72`: maximal anticomplete chain, then 7.1 with `y^(1/2)`.
-(7.3) `lemma73`: Rödl with `t ≥ 36d²`, 4.4 on the complement, Claim 7.3.1. The paper only treats
-    `x < 4^-6`; for `x ∈ [4^-6, 1/2)` use the case `x' = 4^-6` (a `x'`-restricted set is
-    `x`-restricted, and `k ≤ 1/x'` must be handled: take a larger `a`).
+(7.3) `lemma73`: Rödl with `t ≥ 36d²`, 4.4 on the complement, Claim 7.3.1 (`lemma73_descent`:
+    the minimal `y` replaced by steps `y ↦ y^d` while `y > x`). The paper only treats
+    `x < 4^-6`; the descent covers `x ∈ [4^-6, 1/2)` too (no step is needed: `y = 4^-6 ≤ x`).
 (7.4) `thm74`: maximal pure blockade indexed by a cograph — here a cotree: build the tree of
     complete/anticomplete splits directly (an inductive family of leaves), keep
     `Σ |leaf|^(1/a) ≥ |S|^(1/a)` and leaves `≥ ε^(3a)|S|`; Claim 7.4.1: `≥ ε^-2` leaves.
@@ -3251,6 +3251,148 @@ theorem lemma72 : ∃ d : ℕ, 40 ≤ d ∧ ∀ {y : ℝ}, 0 < y → y ≤ 4⁻�
 
 /-! ### Section 7: 7.3, 7.4, 1.5, the theorem -/
 
+/-- The first `k'` blocks of a `(k, w)`-blockade, `k' ≤ k`, form a `(k', w)`-blockade. To shorten
+a blockade to a prescribed length. -/
+theorem IsBlk.trunc {B : ℕ → Finset V} {k k' : ℕ} {w : ℝ} {S : Finset V} (h : IsBlk B k w S)
+    (hk : k' ≤ k) : IsBlk B k' w S :=
+  ⟨fun i hi => h.sub i (by omega), fun i hi j hj => h.disj i (by omega) j (by omega),
+    fun i hi => h.card i (by omega)⟩
+
+/-- A pair `A, B` anticomplete in `Gᶜ` (disjoint) is a complete blockade of length 2 in `G`.
+To turn 4.4 applied to the complement into a complete blockade. -/
+theorem completeBlk_two_of_anticomplete_compl (G : SimpleGraph V) (A B : Finset V)
+    (hAB : Disjoint A B) (hanti : Anticomplete Gᶜ A B) :
+    CompleteBlk G (fun i => if i = 0 then A else B) 2 := by
+  have hc : Complete G A B := by
+    intro a ha b hb
+    by_contra h
+    exact hanti a ha b hb ((compl_adj G a b).mpr
+      ⟨fun hab => Finset.disjoint_left.mp hAB ha (hab ▸ hb), h⟩)
+  intro i hi j hj hij
+  interval_cases i <;> interval_cases j <;> simp at hij ⊢
+  · exact hc
+  · exact fun b hb a ha => (hc a ha b hb).symm
+
+/-- (Claim 7.3.1, as a descent) Starting from a `4⁻⁶`-sparse set of size `≥ (4⁻⁶)^t |S|`,
+repeated use of 7.2 (outcome (i) replaces `y` by `y^d`) reaches a `y`-sparse set of size
+`≥ y^t |S|` with `x^d ≤ y ≤ x`, unless some complete or anticomplete `(k, |S|/k^(2b))`-blockade
+with `2 ≤ k ≤ 1/x` exists. The minimal `y` of the paper replaced by induction on the number of
+steps. -/
+theorem lemma73_descent {d t b : ℕ} (hd : 40 ≤ d) (ht : 36 * d ^ 2 ≤ t)
+    (hb : 18 * d ^ 3 + t ≤ b) (G : SimpleGraph V) (S : Finset V) (hS : FreeOn house G S)
+    {x : ℝ} (hx : 0 < x) (hx2 : x < 1 / 2)
+    (h72 : ∀ {y : ℝ}, 0 < y → y ≤ 4⁻¹ ^ 6 → ∀ F : Finset V, FreeOn house G F →
+      MaxSparse G y F →
+      (∃ T ⊆ F, y ^ (16 * d ^ 3) * F.card ≤ T.card ∧ MaxSparse G (y ^ d) T) ∨
+      ∃ k : ℕ, √(1 / y) ≤ k ∧ ∃ B, IsBlk B k (y ^ (18 * d ^ 3) * F.card) F ∧
+        (CompleteBlk G B k ∨ AntiBlk G B k))
+    (hno : ¬ ∃ k : ℕ, 2 ≤ k ∧ (k : ℝ) ≤ 1 / x ∧ ∃ B, IsBlk B k (S.card / (k : ℝ) ^ (2 * b)) S ∧
+        (CompleteBlk G B k ∨ AntiBlk G B k))
+    (F₀ : Finset V) (hF₀ : F₀ ⊆ S) (hF₀c : ((4:ℝ)⁻¹ ^ 6) ^ t * S.card ≤ F₀.card)
+    (hF₀s : MaxSparse G (4⁻¹ ^ 6) F₀) :
+    ∃ y : ℝ, x ^ d ≤ y ∧ y ≤ x ∧ ∃ F ⊆ S, y ^ t * S.card ≤ F.card ∧ MaxSparse G y F := by
+  set c : ℝ := 4⁻¹ ^ 6 with hc
+  clear_value c
+  have hc0 : 0 < c := by rw [hc]; positivity
+  have hc1 : c < 1 := by norm_num [hc]
+  have hS0 : (0:ℝ) ≤ S.card := by positivity
+  have hxd : x ^ d ≤ c := by
+    have h1 : x ^ d ≤ (1/2) ^ d := pow_le_pow_left₀ hx.le hx2.le d
+    have h2 : ((1:ℝ)/2) ^ d ≤ (1/2) ^ 12 :=
+      pow_le_pow_of_le_one (by norm_num) (by norm_num) (by omega)
+    have h3 : ((1:ℝ)/2) ^ 12 = c := by norm_num [hc]
+    exact h1.trans (h2.trans h3.le)
+  have key : ∀ n : ℕ, ∃ y : ℝ, x ^ d ≤ y ∧ y ≤ c ∧ (y ≤ x ∨ y ≤ c ^ (n + 1)) ∧
+      ∃ F ⊆ S, y ^ t * S.card ≤ F.card ∧ MaxSparse G y F := by
+    intro n
+    induction n with
+    | zero => exact ⟨c, hxd, le_rfl, Or.inr (by simp), F₀, hF₀, hF₀c, hF₀s⟩
+    | succ n ih =>
+      obtain ⟨y, hy1, hy2, hy3, F, hFS, hFc, hFs⟩ := ih
+      by_cases hyx : y ≤ x
+      · exact ⟨y, hy1, hy2, Or.inl hyx, F, hFS, hFc, hFs⟩
+      push_neg at hyx
+      have hy0 : 0 < y := hx.trans hyx
+      have hy1' : y ≤ 1 := hy2.trans hc1.le
+      have hy3' : y ≤ c ^ (n + 1) := hy3.resolve_left (not_le.mpr hyx)
+      rcases h72 hy0 hy2 F (hS.mono hFS) hFs with ⟨T, hTF, hTc, hTs⟩ | ⟨k, hk, B, hB, hBc⟩
+      · have hyd : y ^ d ≤ y * y := by
+          rw [← pow_two]; exact pow_le_pow_of_le_one hy0.le hy1' (by omega)
+        refine ⟨y ^ d, pow_le_pow_left₀ hx.le hyx.le d, ?_, Or.inr ?_, T, hTF.trans hFS, ?_, hTs⟩
+        · exact (pow_le_of_le_one hy0.le hy1' (by omega)).trans hy2
+        · calc y ^ d ≤ y * y := hyd
+            _ ≤ c ^ (n + 1) * c := mul_le_mul hy3' hy2 hy0.le (by positivity)
+            _ = c ^ (n + 1 + 1) := by ring
+        · have e1 : (y ^ d) ^ t ≤ y ^ (16 * d ^ 3) * y ^ t := by
+            rw [← pow_mul, ← pow_add]
+            apply pow_le_pow_of_le_one hy0.le hy1'
+            have : 16 * d ^ 3 ≤ d * t - t := by
+              have h1 : d * t - t = (d - 1) * t := by rw [Nat.sub_mul, one_mul]
+              rw [h1]
+              calc 16 * d ^ 3 ≤ (d - 1) * (36 * d ^ 2) := by
+                    have : 16 * d ^ 3 + 36 * d ^ 2 ≤ d * (36 * d ^ 2) := by nlinarith
+                    rw [Nat.sub_mul, one_mul]; omega
+                _ ≤ (d - 1) * t := Nat.mul_le_mul_left _ ht
+            have : t ≤ d * t := Nat.le_mul_of_pos_left t (by omega)
+            omega
+          calc (y ^ d) ^ t * S.card ≤ y ^ (16 * d ^ 3) * y ^ t * S.card :=
+                mul_le_mul_of_nonneg_right e1 hS0
+            _ = y ^ (16 * d ^ 3) * (y ^ t * S.card) := by ring
+            _ ≤ y ^ (16 * d ^ 3) * F.card := mul_le_mul_of_nonneg_left hFc (by positivity)
+            _ ≤ T.card := hTc
+      · exfalso
+        apply hno
+        set r := √(1 / y) with hr
+        have hr2 : r * r = 1 / y := Real.mul_self_sqrt (by positivity)
+        have hr64 : 2 ≤ r := by
+          rw [hr, Real.le_sqrt (by norm_num) (by positivity), le_div_iff₀ hy0]
+          have : y ≤ 4⁻¹ ^ 6 := hc ▸ hy2
+          nlinarith
+        set k' := ⌈r⌉₊ with hk'
+        have hk'k : k' ≤ k := Nat.ceil_le.mpr hk
+        have hrk : r ≤ k' := Nat.le_ceil r
+        have hk'r : (k' : ℝ) < r + 1 := Nat.ceil_lt_add_one (by linarith)
+        refine ⟨k', ?_, ?_, B, ?_, ?_⟩
+        · have : (2:ℝ) ≤ k' := hr64.trans hrk
+          exact_mod_cast this
+        · calc (k' : ℝ) ≤ r * r := by nlinarith
+            _ = 1 / y := hr2
+            _ ≤ 1 / x := one_div_le_one_div_of_le hx hyx.le
+        · refine (hB.trunc hk'k).mono hFS ?_
+          have hk2 : 1 / y ≤ (k' : ℝ) ^ 2 := by rw [← hr2]; nlinarith
+          have hyb : 1 ≤ y ^ b * (k' : ℝ) ^ (2 * b) := by
+            have h1 : (1 / y) ^ b ≤ ((k' : ℝ) ^ 2) ^ b := pow_le_pow_left₀ (by positivity) hk2 b
+            have h2 : y ^ b * (1 / y) ^ b = 1 := by
+              rw [← mul_pow, mul_one_div_cancel hy0.ne', one_pow]
+            rw [pow_mul]
+            calc (1:ℝ) = y ^ b * (1 / y) ^ b := h2.symm
+              _ ≤ y ^ b * ((k' : ℝ) ^ 2) ^ b := mul_le_mul_of_nonneg_left h1 (by positivity)
+          have hk0 : (0:ℝ) < (k' : ℝ) ^ (2 * b) := by
+            have : (0:ℝ) < k' := by linarith
+            positivity
+          rw [div_le_iff₀ hk0]
+          have e : y ^ b ≤ y ^ (18 * d ^ 3) * y ^ t := by
+            rw [← pow_add]; exact pow_le_pow_of_le_one hy0.le hy1' hb
+          have e2 : y ^ b * S.card ≤ y ^ (18 * d ^ 3) * F.card := by
+            calc y ^ b * S.card ≤ y ^ (18 * d ^ 3) * y ^ t * S.card :=
+                  mul_le_mul_of_nonneg_right e hS0
+              _ = y ^ (18 * d ^ 3) * (y ^ t * S.card) := by ring
+              _ ≤ y ^ (18 * d ^ 3) * F.card := mul_le_mul_of_nonneg_left hFc (by positivity)
+          calc (S.card : ℝ) ≤ y ^ b * (k' : ℝ) ^ (2 * b) * S.card := by nlinarith
+            _ = y ^ b * S.card * (k' : ℝ) ^ (2 * b) := by ring
+            _ ≤ y ^ (18 * d ^ 3) * F.card * (k' : ℝ) ^ (2 * b) :=
+                mul_le_mul_of_nonneg_right e2 hk0.le
+        · rcases hBc with h | h
+          · exact Or.inl fun i hi j hj => h i (by omega) j (by omega)
+          · exact Or.inr fun i hi j hj => h i (by omega) j (by omega)
+  obtain ⟨n, hn⟩ := exists_pow_lt_of_lt_one hx hc1
+  obtain ⟨y, hy1, hy2, hy3, F, hFS, hFc, hFs⟩ := key n
+  refine ⟨y, hy1, ?_, F, hFS, hFc, hFs⟩
+  rcases hy3 with h | h
+  · exact h
+  · have : c ^ (n + 1) ≤ c ^ n := pow_le_pow_of_le_one hc0.le hc1.le (by omega)
+    linarith
+
 /-- (7.3 = 3.5) -/
 theorem lemma73 : ∃ a : ℕ, 1 ≤ a ∧ ∀ {x : ℝ}, 0 < x → x < 1 / 2 →
     ∀ {V : Type} [Fintype V] [DecidableEq V] (G : SimpleGraph V) (S : Finset V),
@@ -3258,7 +3400,226 @@ theorem lemma73 : ∃ a : ℕ, 1 ≤ a ∧ ∀ {x : ℝ}, 0 < x → x < 1 / 2 �
       (∃ T ⊆ S, x ^ a * S.card ≤ T.card ∧ Restricted G x T) ∨
       ∃ k : ℕ, 2 ≤ k ∧ (k : ℝ) ≤ 1 / x ∧ ∃ B, IsBlk B k (S.card / (k : ℝ) ^ a) S ∧
         (CompleteBlk G B k ∨ AntiBlk G B k) := by
-  sorry
+  obtain ⟨d, hd40, h72⟩ := lemma72
+  set c : ℝ := 4⁻¹ ^ 6 with hc
+  clear_value c
+  have hc0 : 0 < c := by rw [hc]; positivity
+  have hc1 : c < 1 := by norm_num [hc]
+  obtain ⟨δ, hδ, hR⟩ := rodl house c hc0 (by norm_num [hc])
+  obtain ⟨t₀, ht₀⟩ := exists_pow_lt_of_lt_one hδ hc1
+  set t := t₀ + 36 * d ^ 2 with ht
+  have hct : c ^ t ≤ δ := (pow_le_pow_of_le_one hc0.le hc1.le (by omega)).trans ht₀.le
+  set b := d * t + 12 * t + 18 * d ^ 3 + 6 with hb
+  clear_value t b
+  refine ⟨2 * b, by omega, ?_⟩
+  intro x hx hx2 V _ _ G S hS
+  have hS0 : (0:ℝ) ≤ S.card := by positivity
+  by_cases hsmall : x ^ (2 * b) * S.card ≤ 1
+  · left
+    rcases S.eq_empty_or_nonempty with rfl | ⟨v, hv⟩
+    · exact ⟨∅, subset_refl _, by simp, Or.inl (by simp [MaxSparse])⟩
+    · refine ⟨{v}, by simpa using hv, by simpa using hsmall, Or.inl ?_⟩
+      intro w hw
+      rw [mem_singleton] at hw
+      subst hw
+      simp [Finset.filter_singleton, hx.le]
+  push_neg at hsmall
+  by_contra hcon
+  simp only [not_or] at hcon
+  obtain ⟨h1, h2⟩ := hcon
+  have hpow : (1/2:ℝ) ^ (2 * b) * 64 ≤ c ^ t := by
+    have e1 : (1/2:ℝ) ^ (2 * b) ≤ (1/2) ^ (12 * t + 6) :=
+      pow_le_pow_of_le_one (by norm_num) (by norm_num) (by omega)
+    have e2 : (1/2:ℝ) ^ (12 * t + 6) * 64 = c ^ t := by
+      have h12 : (1/2:ℝ) ^ 12 = c := by norm_num [hc]
+      rw [pow_add, pow_mul, h12]; ring
+    nlinarith
+  have hxa : x ^ (2 * b) ≤ (1/2) ^ (2 * b) := pow_le_pow_left₀ hx.le hx2.le _
+  obtain ⟨S', hS'S, hS'c, hS'r⟩ := hR G S hS
+  have hS'c' : c ^ t * S.card ≤ S'.card :=
+    (mul_le_mul_of_nonneg_right hct hS0).trans hS'c
+  have hbig : (64:ℝ) < S'.card := by
+    calc (64:ℝ) < 64 * (x ^ (2 * b) * S.card) := by linarith
+      _ ≤ 64 * ((1/2) ^ (2 * b) * S.card) := by gcongr
+      _ = (1/2:ℝ) ^ (2 * b) * 64 * S.card := by ring
+      _ ≤ c ^ t * S.card := mul_le_mul_of_nonneg_right hpow hS0
+      _ ≤ S'.card := hS'c'
+  rcases hS'r with hsp | hsp
+  · obtain ⟨y, hy1, hy2, F, hFS, hFc, hFs⟩ := lemma73_descent (t := t) (b := b) hd40 (by omega) (by omega) G S hS
+      hx hx2 (fun hy hy6 F hF hsp => h72 hy (hy6.trans hc.ge) G F hF hsp) h2 S' hS'S (by rw [← hc]; exact hS'c')
+      (by rw [← hc]; exact hsp)
+    apply h1
+    refine ⟨F, hFS, ?_, Or.inl (hFs.sub subset_rfl ?_)⟩
+    · have e1 : x ^ (2 * b) ≤ (x ^ d) ^ t := by
+        rw [← pow_mul]; exact pow_le_pow_of_le_one hx.le (by linarith) (by omega)
+      have e2 : (x ^ d) ^ t ≤ y ^ t := pow_le_pow_left₀ (by positivity) hy1 t
+      calc x ^ (2 * b) * S.card ≤ y ^ t * S.card :=
+            mul_le_mul_of_nonneg_right (e1.trans e2) hS0
+        _ ≤ F.card := hFc
+    · exact mul_le_mul_of_nonneg_right hy2 (by positivity)
+  · have hP5 : FreeOn (pathGraph 5) Gᶜ S' := by
+      have := (freeOn_compl (H := house) (G := G) (S := S)).mpr hS
+      simpa [house] using this.mono hS'S
+    have h2T : 2 ≤ S'.card := by
+      have : (2:ℝ) ≤ S'.card := by linarith
+      exact_mod_cast this
+    have hsp32 : MaxSparse Gᶜ (1 / 32) S' := hsp.sub subset_rfl (by
+      have : c ≤ 1 / 32 := by rw [hc]; norm_num
+      exact mul_le_mul_of_nonneg_right this (by positivity))
+    obtain ⟨A, hA, B, hB, hAB, hAc, hBc, hanti⟩ := lemma44 Gᶜ S' hP5 h2T hsp32
+    have hw : (S.card : ℝ) / ((2:ℕ) : ℝ) ^ (2 * b) ≤ S'.card / 32 := by
+      push_cast
+      rw [div_le_div_iff₀ (by positivity) (by norm_num)]
+      have h22 : (1/2:ℝ) ^ (2 * b) * 2 ^ (2 * b) = 1 := by
+        rw [← mul_pow]; norm_num
+      have e : (S.card : ℝ) = (1/2:ℝ) ^ (2 * b) * S.card * 2 ^ (2 * b) := by
+        linear_combination (-(S.card:ℝ)) * h22
+      have : (1/2:ℝ) ^ (2 * b) * S.card * 32 ≤ S'.card := by
+        have h0 : 0 ≤ (1/2:ℝ) ^ (2 * b) * S.card := mul_nonneg (pow_nonneg (by norm_num) _) hS0
+        have := mul_le_mul_of_nonneg_right hpow hS0
+        linarith
+      calc (S.card : ℝ) * 32 = (1/2:ℝ) ^ (2 * b) * S.card * 32 * 2 ^ (2 * b) := by
+            nth_rewrite 1 [e]; ring
+        _ ≤ S'.card * 2 ^ (2 * b) := mul_le_mul_of_nonneg_right this (by positivity)
+    obtain ⟨hBlk, -⟩ := pureBlk_two_of_anticomplete_compl G S A B (hA.trans hS'S)
+      (hB.trans hS'S) hAB hanti (hw.trans hAc) (hw.trans hBc)
+    refine h2 ⟨2, le_rfl, ?_, _, hBlk, Or.inl (completeBlk_two_of_anticomplete_compl G A B hAB hanti)⟩
+    push_cast
+    rw [le_div_iff₀ hx]; linarith
+
+/-- A family `𝒜` of disjoint, pairwise anticomplete sets inside `A`, each of size `≥ w`: a stable
+set of leaves of a cotree (with `Gᶜ`, a clique of leaves). To collect blocks that together form a
+sparse set. -/
+def StabFam (G : SimpleGraph V) (A : Finset V) (w : ℝ) (𝒜 : Finset (Finset V)) : Prop :=
+  (∀ X ∈ 𝒜, X ⊆ A ∧ w ≤ X.card) ∧
+    ∀ X ∈ 𝒜, ∀ Y ∈ 𝒜, X ≠ Y → Disjoint X Y ∧ Anticomplete G X Y
+
+/-- The cotree invariant of 7.4 for a set `A`: a stable family `𝒜` and a clique family `𝒞`
+(each of blocks of size `≥ w` inside `A`) with `|A|^r ≤ #𝒜 · #𝒞 · M`. It is the fact
+`α · ω ≥ #leaves` of a cotree, weighted by `|leaf|^r ≤ M`. -/
+def CoInv (G : SimpleGraph V) (w M r : ℝ) (A : Finset V) : Prop :=
+  ∃ 𝒜 𝒞 : Finset (Finset V), StabFam G A w 𝒜 ∧ StabFam Gᶜ A w 𝒞 ∧
+    (A.card : ℝ) ^ r ≤ 𝒜.card * 𝒞.card * M
+
+/-- The cotree invariant is symmetric under complementation (swap the two families). -/
+theorem CoInv.compl {G : SimpleGraph V} {w M r : ℝ} {A : Finset V} (h : CoInv G w M r A) :
+    CoInv Gᶜ w M r A := by
+  obtain ⟨𝒜, 𝒞, h1, h2, h3⟩ := h
+  refine ⟨𝒞, 𝒜, h2, by rwa [compl_compl], ?_⟩
+  rw [mul_comm (𝒞.card : ℝ)]; exact h3
+
+/-- A leaf: a set `A` with `w ≤ |A|` and `|A|^r ≤ M` satisfies the cotree invariant with both
+families `{A}`. -/
+theorem coInv_leaf (G : SimpleGraph V) {w M r : ℝ} {A : Finset V} (hw : w ≤ A.card)
+    (hM : (A.card : ℝ) ^ r ≤ M) : CoInv G w M r A := by
+  have hS : ∀ H : SimpleGraph V, StabFam H A w {A} := fun H =>
+    ⟨fun X hX => by rw [mem_singleton.mp hX]; exact ⟨subset_rfl, hw⟩,
+      fun X hX Y hY h => absurd ((mem_singleton.mp hX).trans (mem_singleton.mp hY).symm) h⟩
+  exact ⟨{A}, {A}, hS G, hS Gᶜ, by simpa using hM⟩
+
+/-- The union step of a cotree: if `A` contains an anticomplete blockade `B 0, …, B (k-1)` whose
+blocks satisfy the cotree invariant and `|A|^r ≤ Σ |B i|^r`, then `A` satisfies it (stable
+families add up, the largest clique family is kept). -/
+theorem coInv_split (G : SimpleGraph V) {w M r : ℝ} (hw : 0 < w) (hM : 0 ≤ M) (A : Finset V)
+    (B : ℕ → Finset V) (k : ℕ) (hk : 1 ≤ k) (hsub : ∀ i < k, B i ⊆ A)
+    (hdisj : ∀ i < k, ∀ j < k, i ≠ j → Disjoint (B i) (B j)) (hanti : AntiBlk G B k)
+    (hinv : ∀ i < k, CoInv G w M r (B i))
+    (hsum : (A.card : ℝ) ^ r ≤ ∑ i ∈ range k, ((B i).card : ℝ) ^ r) : CoInv G w M r A := by
+  have h' : ∀ i, ∃ 𝒜 𝒞 : Finset (Finset V), i < k → StabFam G (B i) w 𝒜 ∧
+      StabFam Gᶜ (B i) w 𝒞 ∧ ((B i).card : ℝ) ^ r ≤ 𝒜.card * 𝒞.card * M := by
+    intro i
+    by_cases hi : i < k
+    · obtain ⟨𝒜, 𝒞, h⟩ := hinv i hi; exact ⟨𝒜, 𝒞, fun _ => h⟩
+    · exact ⟨∅, ∅, fun h => absurd h hi⟩
+  choose 𝒜 𝒞 h𝒜 using h'
+  obtain ⟨i₀, hi₀, hmax⟩ := exists_max_image (range k) (fun i => (𝒞 i).card)
+    ⟨0, mem_range.mpr (by omega)⟩
+  rw [mem_range] at hi₀
+  refine ⟨(range k).biUnion 𝒜, 𝒞 i₀, ⟨fun X hX => ?_, fun X hX Y hY hXY => ?_⟩, ?_, ?_⟩
+  · rw [mem_biUnion] at hX
+    obtain ⟨i, hi, hXi⟩ := hX
+    rw [mem_range] at hi
+    have h1 := (h𝒜 i hi).1.1 X hXi
+    exact ⟨h1.1.trans (hsub i hi), h1.2⟩
+  · rw [mem_biUnion] at hX hY
+    obtain ⟨i, hi, hXi⟩ := hX
+    obtain ⟨j, hj, hYj⟩ := hY
+    rw [mem_range] at hi hj
+    by_cases hij : i = j
+    · subst hij; exact (h𝒜 i hi).1.2 X hXi Y hYj hXY
+    · have hX' := ((h𝒜 i hi).1.1 X hXi).1
+      have hY' := ((h𝒜 j hj).1.1 Y hYj).1
+      exact ⟨(hdisj i hi j hj hij).mono hX' hY',
+        fun a ha b hb => hanti i hi j hj hij a (hX' ha) b (hY' hb)⟩
+  · obtain ⟨h1, h2⟩ := (h𝒜 i₀ hi₀).2.1
+    exact ⟨fun X hX => ⟨(h1 X hX).1.trans (hsub i₀ hi₀), (h1 X hX).2⟩, h2⟩
+  · have hcard : ((range k).biUnion 𝒜).card = ∑ i ∈ range k, (𝒜 i).card := by
+      rw [card_biUnion]
+      intro i hi j hj hij
+      rw [mem_coe, mem_range] at hi hj
+      rw [Function.onFun, Finset.disjoint_left]
+      intro X hXi hXj
+      have hX1 := (h𝒜 i hi).1.1 X hXi
+      have hX2 := (h𝒜 j hj).1.1 X hXj
+      have hX0 : X = ∅ :=
+        (Finset.disjoint_self_iff_empty X).mp ((hdisj i hi j hj hij).mono hX1.1 hX2.1)
+      have := hX1.2
+      rw [hX0] at this
+      simp at this
+      linarith
+    calc (A.card : ℝ) ^ r ≤ ∑ i ∈ range k, ((B i).card : ℝ) ^ r := hsum
+      _ ≤ ∑ i ∈ range k, ((𝒜 i).card : ℝ) * (𝒞 i₀).card * M := by
+          apply sum_le_sum
+          intro i hi
+          rw [mem_range] at hi
+          refine ((h𝒜 i hi).2.2).trans ?_
+          have : ((𝒞 i).card : ℝ) ≤ (𝒞 i₀).card := by exact_mod_cast hmax i (mem_range.mpr hi)
+          gcongr
+      _ = ((range k).biUnion 𝒜).card * (𝒞 i₀).card * M := by
+          rw [← sum_mul, ← sum_mul, hcard]; push_cast; ring
+
+/-- From a stable family of `≥ 1/ε` blocks of size `≥ w` inside `S`: a set `T ⊆ S` with
+`|T| ≥ w` in which every vertex has `≤ ε|T|` neighbours (take `⌈w⌉` vertices from each block; a
+vertex sees only its own block). To finish 7.4 from a large stable or clique set of leaves. -/
+theorem maxSparse_of_stabFam (G : SimpleGraph V) {S : Finset V} {w ε : ℝ} (hε : 0 < ε)
+    (hε1 : ε ≤ 1) {𝒜 : Finset (Finset V)} (h : StabFam G S w 𝒜) (hq : 1 / ε ≤ 𝒜.card) :
+    ∃ T ⊆ S, w ≤ T.card ∧ MaxSparse G ε T := by
+  set s := ⌈w⌉₊ with hs
+  have h' : ∀ X, ∃ Y : Finset V, X ∈ 𝒜 → Y ⊆ X ∧ Y.card = s := by
+    intro X
+    by_cases hX : X ∈ 𝒜
+    · obtain ⟨Y, hY, hYc⟩ := exists_subset_card_eq (Nat.ceil_le.mpr (h.1 X hX).2)
+      exact ⟨Y, fun _ => ⟨hY, hYc⟩⟩
+    · exact ⟨∅, fun h => absurd h hX⟩
+  choose f hf using h'
+  have hcard : (𝒜.biUnion f).card = 𝒜.card * s := by
+    rw [card_biUnion]
+    · rw [sum_congr rfl (fun X hX => (hf X hX).2)]; simp
+    · intro X hX Y hY hXY
+      exact ((h.2 X (mem_coe.mp hX) Y (mem_coe.mp hY) hXY).1).mono (hf X (mem_coe.mp hX)).1
+        (hf Y (mem_coe.mp hY)).1
+  have hq1 : 1 ≤ ε * 𝒜.card := by rw [div_le_iff₀ hε] at hq; linarith
+  have hq0 : (1:ℝ) ≤ 𝒜.card := by nlinarith
+  refine ⟨𝒜.biUnion f, fun v hv => ?_, ?_, fun v hv => ?_⟩
+  · rw [mem_biUnion] at hv
+    obtain ⟨X, hX, hvX⟩ := hv
+    exact (h.1 X hX).1 ((hf X hX).1 hvX)
+  · rw [hcard]; push_cast
+    have : w ≤ (s : ℝ) := Nat.le_ceil w
+    nlinarith [Nat.cast_nonneg (α := ℝ) s]
+  · rw [mem_biUnion] at hv
+    obtain ⟨X, hX, hvX⟩ := hv
+    have hsub : (𝒜.biUnion f).filter (G.Adj v) ⊆ f X := by
+      intro u hu
+      rw [mem_filter, mem_biUnion] at hu
+      obtain ⟨⟨Y, hY, huY⟩, hadj⟩ := hu
+      by_cases hXY : X = Y
+      · subst hXY; exact huY
+      · exact absurd hadj ((h.2 X hX Y hY hXY).2 v ((hf X hX).1 hvX) u ((hf Y hY).1 huY))
+    have h1 : (((𝒜.biUnion f).filter (G.Adj v)).card : ℝ) ≤ s := by
+      rw [← (hf X hX).2]; exact_mod_cast card_le_card hsub
+    rw [hcard]; push_cast
+    nlinarith [Nat.cast_nonneg (α := ℝ) s]
 
 /-- (7.4) Splits into complete or anticomplete blockades everywhere give a restricted set. -/
 theorem thm74 (G : SimpleGraph V) (S : Finset V) {ε : ℝ} (hε : 0 < ε) (hε2 : ε < 1 / 2)
@@ -3267,7 +3628,103 @@ theorem thm74 (G : SimpleGraph V) (S : Finset V) {ε : ℝ} (hε : 0 < ε) (hε2
       ∃ k : ℕ, 2 ≤ k ∧ (k : ℝ) ≤ 1 / ε ∧ ∃ B, IsBlk B k (F.card / (k : ℝ) ^ a) F ∧
         (CompleteBlk G B k ∨ AntiBlk G B k)) :
     ∃ T ⊆ S, ε ^ (3 * a) * S.card ≤ T.card ∧ Restricted G ε T := by
-  sorry
+  rcases S.eq_empty_or_nonempty with rfl | hSne
+  · exact ⟨∅, subset_refl _, by simp, Or.inl (by simp [MaxSparse])⟩
+  have hS0 : (0:ℝ) < S.card := by exact_mod_cast hSne.card_pos
+  have hε1 : ε ≤ 1 := by linarith
+  have ha0 : a ≠ 0 := by omega
+  set w := ε ^ (3 * a) * (S.card : ℝ) with hw
+  set r : ℝ := (a:ℝ)⁻¹ with hr
+  set M := ε ^ 2 * (S.card : ℝ) ^ r with hM
+  have hw0 : 0 < w := by positivity
+  have hr0 : 0 ≤ r := by positivity
+  have hM0 : 0 ≤ M := by positivity
+  have key : ∀ n : ℕ, ∀ A ⊆ S, A.card ≤ n → w ≤ A.card → CoInv G w M r A := by
+    intro n
+    induction n with
+    | zero =>
+      intro A _ hn hwA
+      have : A.card = 0 := by omega
+      rw [this] at hwA; simp at hwA; linarith
+    | succ n ih =>
+      intro A hAS hn hwA
+      by_cases hleaf : (A.card : ℝ) < ε ^ (2 * a) * S.card
+      · apply coInv_leaf G hwA
+        calc (A.card : ℝ) ^ r ≤ (ε ^ (2 * a) * S.card) ^ r :=
+              Real.rpow_le_rpow (by positivity) hleaf.le hr0
+          _ = M := by
+              rw [Real.mul_rpow (by positivity) (by positivity), pow_mul,
+                Real.pow_rpow_inv_natCast (by positivity) ha0]
+      push_neg at hleaf
+      obtain ⟨k, hk2, hkε, B, hB, hBc⟩ := hyp A hAS hleaf
+      have hk0 : (0:ℝ) < k := by
+        have : (2:ℝ) ≤ k := by exact_mod_cast hk2
+        linarith
+      have hBw : ∀ i < k, w ≤ (B i).card := by
+        intro i hi
+        refine le_trans ?_ (hB.card i hi)
+        rw [le_div_iff₀ (by positivity)]
+        have hek : ε * k ≤ 1 := by rw [le_div_iff₀ hε] at hkε; linarith
+        calc w * (k : ℝ) ^ a = ε ^ (2 * a) * S.card * (ε * k) ^ a := by rw [hw]; ring
+          _ ≤ ε ^ (2 * a) * S.card * 1 :=
+              mul_le_mul_of_nonneg_left (pow_le_one₀ (by positivity) hek) (by positivity)
+          _ ≤ A.card := by rw [mul_one]; exact hleaf
+      have hlt : ∀ i < k, (B i).card ≤ n := by
+        intro i hi
+        obtain ⟨j, hj, hij⟩ : ∃ j < k, i ≠ j :=
+          if h : i = 0 then ⟨1, by omega, by omega⟩ else ⟨0, by omega, h⟩
+        have hd := hB.disj i hi j hj hij
+        have h1 : (B i).card + (B j).card ≤ A.card := by
+          rw [← card_union_of_disjoint hd]
+          exact card_le_card (union_subset (hB.sub i hi) (hB.sub j hj))
+        have h2 : 1 ≤ (B j).card := by
+          have : (0:ℝ) < (B j).card := hw0.trans_le (hBw j hj)
+          exact_mod_cast this
+        omega
+      have hinv : ∀ i < k, CoInv G w M r (B i) := fun i hi =>
+        ih (B i) ((hB.sub i hi).trans hAS) (hlt i hi) (hBw i hi)
+      have hsum : (A.card : ℝ) ^ r ≤ ∑ i ∈ range k, ((B i).card : ℝ) ^ r := by
+        have hterm : ∀ i ∈ range k, (A.card : ℝ) ^ r / k ≤ ((B i).card : ℝ) ^ r := by
+          intro i hi
+          have := Real.rpow_le_rpow (by positivity) (hB.card i (mem_range.mp hi)) hr0
+          rwa [Real.div_rpow (by positivity) (by positivity),
+            Real.pow_rpow_inv_natCast hk0.le ha0] at this
+        have := card_nsmul_le_sum (range k) _ _ hterm
+        rw [card_range, nsmul_eq_mul, mul_div_cancel₀ _ hk0.ne'] at this
+        exact this
+      rcases hBc with hc | han
+      · have han' : AntiBlk Gᶜ B k := fun i hi j hj hij a ha b hb hab =>
+          ((compl_adj G a b).mp hab).2 (hc i hi j hj hij a ha b hb)
+        have := coInv_split Gᶜ hw0 hM0 A B k (by omega) hB.sub hB.disj han'
+          (fun i hi => (hinv i hi).compl) hsum
+        simpa using this.compl
+      · exact coInv_split G hw0 hM0 A B k (by omega) hB.sub hB.disj han hinv hsum
+  have hwS : w ≤ S.card := by
+    rw [hw]
+    calc ε ^ (3 * a) * S.card ≤ 1 * S.card :=
+          mul_le_mul_of_nonneg_right (pow_le_one₀ hε.le hε1) hS0.le
+      _ = S.card := one_mul _
+  obtain ⟨𝒜, 𝒞, h𝒜, h𝒞, hineq⟩ := key S.card S subset_rfl le_rfl hwS
+  have hSr : 0 < (S.card : ℝ) ^ r := Real.rpow_pos_of_pos hS0 r
+  have h1 : 1 ≤ (𝒜.card : ℝ) * 𝒞.card * ε ^ 2 := by
+    rw [hM] at hineq
+    have : 1 * (S.card : ℝ) ^ r ≤ ((𝒜.card : ℝ) * 𝒞.card * ε ^ 2) * (S.card : ℝ) ^ r := by
+      rw [one_mul]; linarith [hineq, show (𝒜.card : ℝ) * 𝒞.card * (ε ^ 2 * (S.card : ℝ) ^ r)
+        = ((𝒜.card : ℝ) * 𝒞.card * ε ^ 2) * (S.card : ℝ) ^ r by ring]
+    exact le_of_mul_le_mul_right this hSr
+  by_cases hp : 1 / ε ≤ 𝒜.card
+  · obtain ⟨T, hT, hTc, hTs⟩ := maxSparse_of_stabFam G hε hε1 h𝒜 hp
+    exact ⟨T, hT, hTc, Or.inl hTs⟩
+  by_cases hq : 1 / ε ≤ 𝒞.card
+  · obtain ⟨T, hT, hTc, hTs⟩ := maxSparse_of_stabFam Gᶜ hε hε1 h𝒞 hq
+    exact ⟨T, hT, hTc, Or.inr hTs⟩
+  exfalso
+  push_neg at hp hq
+  rw [lt_div_iff₀ hε] at hp hq
+  have hp0 : (0:ℝ) ≤ 𝒜.card * ε := by positivity
+  have hq0 : (0:ℝ) ≤ 𝒞.card * ε := by positivity
+  have : ((𝒜.card : ℝ) * ε) * (𝒞.card * ε) < 1 := by nlinarith
+  nlinarith
 
 /-- (1.5) `P5` has the polynomial Rödl property. -/
 theorem thm15 : ∃ a : ℕ, 1 ≤ a ∧ ∀ {ε : ℝ}, 0 < ε → ε < 1 / 2 →
