@@ -4,7 +4,7 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/61.lean, Apac
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos61-p5.md).
 
-次: Work 節 2（`comb`、4.3）。節 1（`rodl`・4.1・4.2・4.4）は証明済み。方針は下の骨組みのコメント。
+次: Work 節 3（`lemma52`、5.2: Claim 5.2.1 の平均化、5.2.2 は 4.1 と house、4.1〜4.3 を使う）。節 1（`rodl`・4.1・4.2・4.4）と節 2（`comb`、4.3）は証明済み。方針は下の骨組みのコメント。
 -/
 import FormalConjectures.ErdosProblems.«61»
 import AquiferMemo.InducedFree
@@ -676,12 +676,389 @@ structure IsComb (G : SimpleGraph V) (A B : Finset V) (a : ℕ → V) (C : ℕ �
   adj : ∀ i < k, ∀ c ∈ C i, G.Adj (a i) c
   nonadj : ∀ i < k, ∀ j < k, i ≠ j → ∀ c ∈ C j, ¬ G.Adj (a i) c
 
+/-- Reindexing a comb: apexes `f i ∈ A` and blocks `g i ⊆ B` indexed by a finite set `I` of
+naturals (disjoint nonempty blocks of size `≥ w`, `f i` complete to `g i`, anticomplete to the
+other blocks) give a `(|I|, w)`-comb indexed by `0, …, |I|-1`. Distinctness of the apexes follows
+from the adjacencies. -/
+theorem isComb_of_finset (G : SimpleGraph V) (A B : Finset V) (I : Finset ℕ) (f : ℕ → V)
+    (g : ℕ → Finset V) {w : ℝ}
+    (hA : ∀ i ∈ I, f i ∈ A) (hsub : ∀ i ∈ I, g i ⊆ B)
+    (hdisj : ∀ i ∈ I, ∀ j ∈ I, i ≠ j → Disjoint (g i) (g j))
+    (hcard : ∀ i ∈ I, w ≤ ((g i).card : ℝ)) (hne : ∀ i ∈ I, (g i).Nonempty)
+    (hadj : ∀ i ∈ I, ∀ c ∈ g i, G.Adj (f i) c)
+    (hnon : ∀ i ∈ I, ∀ j ∈ I, i ≠ j → ∀ c ∈ g j, ¬ G.Adj (f i) c) :
+    ∃ a C, IsComb G A B a C I.card w := by
+  let e : ℕ → ℕ := fun i => if h : i < I.card then I.orderEmbOfFin rfl ⟨i, h⟩ else 0
+  have he : ∀ i < I.card, e i ∈ I := fun i h => by
+    simp only [e, dif_pos h]; exact orderEmbOfFin_mem _ _ _
+  have hinj : ∀ i < I.card, ∀ j < I.card, i ≠ j → e i ≠ e j := by
+    intro i hi j hj hij h
+    simp only [e, dif_pos hi, dif_pos hj] at h
+    exact hij (Fin.mk.inj_iff.mp ((I.orderEmbOfFin rfl).injective h))
+  refine ⟨fun i => f (e i), fun i => g (e i), ⟨fun i hi => hA _ (he i hi), ?_,
+    fun i hi => hsub _ (he i hi),
+    fun i hi j hj hij => hdisj _ (he i hi) _ (he j hj) (hinj i hi j hj hij),
+    fun i hi => hcard _ (he i hi), fun i hi => hadj _ (he i hi),
+    fun i hi j hj hij => hnon _ (he i hi) _ (he j hj) (hinj i hi j hj hij)⟩⟩
+  intro i hi j hj h
+  by_contra hij
+  obtain ⟨c, hc⟩ := hne _ (he j hj)
+  have h1 := hadj _ (he j hj) c hc
+  rw [← h] at h1
+  exact hnon _ (he i hi) _ (he j hj) (hinj i hi j hj hij) c hc h1
+
+/-- Greedy private neighbourhoods: choose `a 0, a 1, …` in `A` such that each `a i` has at least
+`t` neighbours in `D` not adjacent to the earlier `a j`, until every vertex of `A` has fewer than
+`t` such neighbours. To build a sequence of apexes with disjoint private neighbourhoods. -/
+theorem exists_greedy_private (G : SimpleGraph V) (A D : Finset V) (v₀ : V) {t : ℝ}
+    (ht : 0 < t) :
+    ∃ k : ℕ, ∃ a : ℕ → V, (∀ i < k, a i ∈ A ∧
+      t ≤ ((D.filter (fun b => (∀ j < i, ¬ G.Adj (a j) b) ∧ G.Adj (a i) b)).card : ℝ)) ∧
+      ∀ x ∈ A, ((D.filter (fun b => (∀ j < k, ¬ G.Adj (a j) b) ∧ G.Adj x b)).card : ℝ) < t := by
+  have key : ∀ m : ℕ, (∃ k : ℕ, ∃ a : ℕ → V, (∀ i < k, a i ∈ A ∧
+      t ≤ ((D.filter (fun b => (∀ j < i, ¬ G.Adj (a j) b) ∧ G.Adj (a i) b)).card : ℝ)) ∧
+      ∀ x ∈ A, ((D.filter (fun b => (∀ j < k, ¬ G.Adj (a j) b) ∧ G.Adj x b)).card : ℝ) < t) ∨
+      ∃ a : ℕ → V, (∀ i < m, a i ∈ A ∧
+        t ≤ ((D.filter (fun b => (∀ j < i, ¬ G.Adj (a j) b) ∧ G.Adj (a i) b)).card : ℝ)) ∧
+        m + (D.filter (fun b => ∀ j < m, ¬ G.Adj (a j) b)).card ≤ D.card := by
+    intro m
+    induction m with
+    | zero => exact Or.inr ⟨fun _ => v₀, by simp, by simp⟩
+    | succ m ih =>
+      rcases ih with h | ⟨a, hval, hsize⟩
+      · exact Or.inl h
+      by_cases hstop : ∀ x ∈ A,
+          ((D.filter (fun b => (∀ j < m, ¬ G.Adj (a j) b) ∧ G.Adj x b)).card : ℝ) < t
+      · exact Or.inl ⟨m, a, hval, hstop⟩
+      push_neg at hstop
+      obtain ⟨x, hx, hxt⟩ := hstop
+      right
+      let a' : ℕ → V := fun i => if i < m then a i else x
+      have ha' : ∀ j < m, a' j = a j := fun j hj => if_pos hj
+      have ham : a' m = x := if_neg (lt_irrefl m)
+      have hR : ∀ i ≤ m, ∀ b, (∀ j < i, ¬ G.Adj (a' j) b) ↔ (∀ j < i, ¬ G.Adj (a j) b) := by
+        intro i hi b
+        constructor
+        · intro h j hj; rw [← ha' j (by omega)]; exact h j hj
+        · intro h j hj; rw [ha' j (by omega)]; exact h j hj
+      refine ⟨a', ?_, ?_⟩
+      · intro i hi
+        rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hi | rfl
+        · rw [ha' i hi]
+          refine ⟨(hval i hi).1, le_of_le_of_eq (hval i hi).2 ?_⟩
+          congr 2
+          exact filter_congr fun b _ => by rw [hR i hi.le b]
+        · rw [ham]
+          refine ⟨hx, le_of_le_of_eq hxt ?_⟩
+          congr 2
+          exact filter_congr fun b _ => by rw [hR i le_rfl b]
+      · obtain ⟨b, hb⟩ : (D.filter (fun b => (∀ j < m, ¬ G.Adj (a j) b) ∧ G.Adj x b)).Nonempty := by
+          rw [← card_pos]; exact_mod_cast lt_of_lt_of_le ht hxt
+        rw [mem_filter] at hb
+        have hss : D.filter (fun b => ∀ j < m + 1, ¬ G.Adj (a' j) b) ⊂
+            D.filter (fun b => ∀ j < m, ¬ G.Adj (a j) b) := by
+          rw [Finset.ssubset_iff_of_subset]
+          · refine ⟨b, mem_filter.mpr ⟨hb.1, hb.2.1⟩, fun hb' => ?_⟩
+            have := (mem_filter.mp hb').2 m (by omega)
+            rw [ham] at this
+            exact this hb.2.2
+          · intro c hc
+            rw [mem_filter] at hc ⊢
+            exact ⟨hc.1, fun j hj => by rw [← ha' j hj]; exact hc.2 j (by omega)⟩
+        have := card_lt_card hss
+        omega
+  rcases key (D.card + 1) with h | ⟨a, -, hsize⟩
+  · exact h
+  · omega
+
+/-- Good indices (processed from the last one down): for apexes `a i` (`i < k`) with sets `P i`
+such that `a j` has no neighbour in `P i` for `j < i`, some `I ⊆ range k` has, for `i ∈ I`, at
+least `t/2` vertices of `P i` not adjacent to the other `a l` (`l ∈ I`), and, for `i ∉ I`, fewer
+than `t/2` vertices of `P i` not adjacent to any `a l` (`l ∈ I`). The selection step of the comb
+lemma. -/
+theorem exists_good_indices (G : SimpleGraph V) (a : ℕ → V) (k : ℕ) (P : ℕ → Finset V) (t : ℝ)
+    (hP : ∀ i < k, ∀ j < i, ∀ b ∈ P i, ¬ G.Adj (a j) b) :
+    ∃ I ⊆ range k, (∀ i ∈ I, t / 2 ≤
+        (((P i).filter (fun b => ∀ l ∈ I, l ≠ i → ¬ G.Adj (a l) b)).card : ℝ)) ∧
+      ∀ i < k, i ∉ I → (((P i).filter (fun b => ¬ ∃ l ∈ I, G.Adj (a l) b)).card : ℝ) < t / 2 := by
+  have key : ∀ m j, j + m = k → ∃ I : Finset ℕ, (∀ i ∈ I, j ≤ i ∧ i < k) ∧
+      (∀ i ∈ I, t / 2 ≤
+        (((P i).filter (fun b => ∀ l ∈ I, l ≠ i → ¬ G.Adj (a l) b)).card : ℝ)) ∧
+      ∀ i, j ≤ i → i < k → i ∉ I →
+        (((P i).filter (fun b => ¬ ∃ l ∈ I, G.Adj (a l) b)).card : ℝ) < t / 2 := by
+    intro m
+    induction m with
+    | zero =>
+      intro j hj
+      exact ⟨∅, by simp, by simp, fun i hi hik _ => by omega⟩
+    | succ m ih =>
+      intro j hj
+      obtain ⟨I, hIr, hIk, hIn⟩ := ih (j + 1) (by omega)
+      by_cases h : t / 2 ≤ (((P j).filter (fun b => ¬ ∃ l ∈ I, G.Adj (a l) b)).card : ℝ)
+      · refine ⟨insert j I, ?_, ?_, ?_⟩
+        · intro i hi
+          rcases mem_insert.mp hi with rfl | hi
+          · omega
+          · have := hIr i hi; omega
+        · intro i hi
+          rcases mem_insert.mp hi with rfl | hi
+          · refine h.trans ?_
+            exact_mod_cast card_le_card (fun b hb => by
+              rw [mem_filter] at hb ⊢
+              exact ⟨hb.1, fun l hl hli hadj =>
+                hb.2 ⟨l, (mem_insert.mp hl).resolve_left hli, hadj⟩⟩)
+          · refine (hIk i hi).trans ?_
+            have hji : j < i := (hIr i hi).1
+            have hik : i < k := (hIr i hi).2
+            exact_mod_cast card_le_card (fun b hb => by
+              rw [mem_filter] at hb ⊢
+              refine ⟨hb.1, fun l hl hli => ?_⟩
+              rcases mem_insert.mp hl with rfl | hl
+              · exact hP i hik l hji b hb.1
+              · exact hb.2 l hl hli)
+        · intro i hji hik hi
+          have hiI : i ∉ I := fun h' => hi (mem_insert_of_mem h')
+          have hij : i ≠ j := fun h' => hi (h' ▸ mem_insert_self j I)
+          refine lt_of_le_of_lt ?_ (hIn i (by omega) hik hiI)
+          exact_mod_cast card_le_card (fun b hb => by
+            rw [mem_filter] at hb ⊢
+            exact ⟨hb.1, fun ⟨l, hl, hadj⟩ => hb.2 ⟨l, mem_insert_of_mem hl, hadj⟩⟩)
+      · refine ⟨I, fun i hi => ⟨by have := (hIr i hi).1; omega, (hIr i hi).2⟩, hIk, ?_⟩
+        intro i hji hik hiI
+        rcases eq_or_lt_of_le hji with rfl | hlt
+        · exact not_le.mp h
+        · exact hIn i hlt hik hiI
+  obtain ⟨I, hIr, hIk, hIn⟩ := key k 0 (by omega)
+  exact ⟨I, fun i hi => mem_range.mpr (hIr i hi).2, hIk,
+    fun i hik hi => hIn i (Nat.zero_le _) hik hi⟩
+
+/-- Counting the good indices: if the private sets `P i ⊆ N(a i) ∩ D` (`i < k`) are pairwise
+disjoint with `|P i| ≥ t`, each `a i` has `≤ 3t/2` neighbours in `D`, and each index outside
+`I` has fewer than `t/2` vertices of `P i` not adjacent to `{a l : l ∈ I}`, then `k ≤ 2|I|`. -/
+theorem card_le_two_mul_good (G : SimpleGraph V) (D : Finset V) (a : ℕ → V) (P : ℕ → Finset V)
+    (k : ℕ) {t : ℝ} (ht : 0 < t) (I : Finset ℕ) (hI : I ⊆ range k)
+    (hPsub : ∀ i < k, P i ⊆ D.filter (G.Adj (a i)))
+    (hPcard : ∀ i < k, t ≤ ((P i).card : ℝ))
+    (hdeg : ∀ i < k, ((D.filter (G.Adj (a i))).card : ℝ) ≤ 3 / 2 * t)
+    (hdisj : ∀ i < k, ∀ j < k, i ≠ j → Disjoint (P i) (P j))
+    (hnk : ∀ i < k, i ∉ I →
+      (((P i).filter (fun b => ¬ ∃ l ∈ I, G.Adj (a l) b)).card : ℝ) < t / 2) :
+    (k : ℝ) ≤ 2 * I.card := by
+  set J := range k \ I with hJ
+  set Q : ℕ → Finset V := fun i => (P i).filter (fun b => ∃ l ∈ I, G.Adj (a l) b) with hQ
+  have hJk : ∀ i ∈ J, i < k ∧ i ∉ I := fun i hi => by
+    rw [hJ, Finset.mem_sdiff, mem_range] at hi; exact hi
+  have h1 : ∀ i ∈ J, t / 2 ≤ ((Q i).card : ℝ) := by
+    intro i hi
+    obtain ⟨hik, hiI⟩ := hJk i hi
+    have hs := card_filter_add_card_filter_not (s := P i) (fun b => ∃ l ∈ I, G.Adj (a l) b)
+    have hs' : ((Q i).card : ℝ) +
+        ((P i).filter (fun b => ¬ ∃ l ∈ I, G.Adj (a l) b)).card = (P i).card := by
+      exact_mod_cast hs
+    linarith [hnk i hik hiI, hPcard i hik]
+  have h2 : (J.card : ℝ) * (t / 2) ≤ ∑ i ∈ J, ((Q i).card : ℝ) := by
+    have := sum_le_sum h1
+    simpa [sum_const, nsmul_eq_mul] using this
+  have h3 : ∑ i ∈ J, (Q i).card = (J.biUnion Q).card := by
+    rw [card_biUnion]
+    intro i hi j hj hij
+    exact disjoint_filter_filter (hdisj i (hJk i hi).1 j (hJk j hj).1 hij)
+  have h4 : J.biUnion Q ⊆ I.biUnion (fun l => D.filter (G.Adj (a l)) \ P l) := by
+    intro b hb
+    rw [mem_biUnion] at hb
+    obtain ⟨i, hi, hbQ⟩ := hb
+    obtain ⟨hbP, l, hl, hadj⟩ := mem_filter.mp hbQ
+    have hlk : l < k := mem_range.mp (hI hl)
+    have hil : i ≠ l := fun h => (hJk i hi).2 (h ▸ hl)
+    rw [mem_biUnion]
+    refine ⟨l, hl, Finset.mem_sdiff.mpr ⟨?_, ?_⟩⟩
+    · exact mem_filter.mpr ⟨(mem_filter.mp (hPsub i (hJk i hi).1 hbP)).1, hadj⟩
+    · exact Finset.disjoint_left.mp (hdisj i (hJk i hi).1 l hlk hil) hbP
+  have h5 : ((I.biUnion (fun l => D.filter (G.Adj (a l)) \ P l)).card : ℝ) ≤
+      I.card * (t / 2) := by
+    have hle' : ((I.biUnion (fun l => D.filter (G.Adj (a l)) \ P l)).card : ℝ) ≤
+        ∑ l ∈ I, ((D.filter (G.Adj (a l)) \ P l).card : ℝ) := by
+      exact_mod_cast card_biUnion_le
+    refine hle'.trans ?_
+    have : ∀ l ∈ I, ((D.filter (G.Adj (a l)) \ P l).card : ℝ) ≤ t / 2 := by
+      intro l hl
+      have hlk : l < k := mem_range.mp (hI hl)
+      have hc := card_sdiff_add_card_eq_card (hPsub l hlk)
+      have hc' : ((D.filter (G.Adj (a l)) \ P l).card : ℝ) + (P l).card =
+          (D.filter (G.Adj (a l))).card := by exact_mod_cast hc
+      linarith [hdeg l hlk, hPcard l hlk]
+    have := sum_le_sum this
+    simpa [sum_const, nsmul_eq_mul] using this
+  have h6 : (J.card : ℝ) + I.card = k := by
+    have := card_sdiff_add_card_eq_card hI
+    rw [card_range] at this
+    exact_mod_cast this
+  have h7 : ((J.biUnion Q).card : ℝ) ≤
+      (I.biUnion (fun l => D.filter (G.Adj (a l)) \ P l)).card := by
+    exact_mod_cast card_le_card h4
+  have h3' : ∑ i ∈ J, ((Q i).card : ℝ) = (J.biUnion Q).card := by exact_mod_cast h3
+  have hJI : (J.card : ℝ) ≤ I.card := by
+    have : (J.card : ℝ) * (t / 2) ≤ I.card * (t / 2) := by linarith
+    exact le_of_mul_le_mul_right this (by linarith)
+  linarith
+
+/-- One layer of the comb lemma: if every vertex of `A` has `≤ 3t/2` neighbours in `D ⊆ B`, then
+either there is a `(k, |B|/k²)`-comb, or a set `U ⊆ D` with `|U|² ≤ 18 |B| t` after whose removal
+every vertex of `A` has `≤ t` neighbours in `D ∖ U`. -/
+theorem comb_layer (G : SimpleGraph V) (A B D : Finset V) (v₀ : V) (hDB : D ⊆ B) {t : ℝ}
+    (ht : 0 < t) (hdeg : ∀ x ∈ A, ((D.filter (G.Adj x)).card : ℝ) ≤ 3 / 2 * t) :
+    (∃ U ⊆ D, (U.card : ℝ) ^ 2 ≤ 18 * B.card * t ∧
+      ∀ x ∈ A, (((D \ U).filter (G.Adj x)).card : ℝ) ≤ t) ∨
+    ∃ k ≥ 1, ∃ a C, IsComb G A B a C k (B.card / (k : ℝ) ^ 2) := by
+  obtain ⟨k, a, hval, hstop⟩ := exists_greedy_private G A D v₀ ht
+  set P : ℕ → Finset V := fun i =>
+    D.filter (fun b => (∀ j < i, ¬ G.Adj (a j) b) ∧ G.Adj (a i) b) with hPdef
+  have hPmem : ∀ i b, b ∈ P i ↔ b ∈ D ∧ (∀ j < i, ¬ G.Adj (a j) b) ∧ G.Adj (a i) b :=
+    fun i b => by simp [hPdef]
+  have hPsub : ∀ i < k, P i ⊆ D.filter (G.Adj (a i)) := fun i _ b hb => by
+    rw [hPmem] at hb; exact mem_filter.mpr ⟨hb.1, hb.2.2⟩
+  have hPnon : ∀ i < k, ∀ j < i, ∀ b ∈ P i, ¬ G.Adj (a j) b := fun i _ j hj b hb =>
+    ((hPmem i b).mp hb).2.1 j hj
+  have hPadj : ∀ i, ∀ b ∈ P i, G.Adj (a i) b := fun i b hb => ((hPmem i b).mp hb).2.2
+  have hdisj : ∀ i < k, ∀ j < k, i ≠ j → Disjoint (P i) (P j) := by
+    intro i hi j hj hij
+    rw [Finset.disjoint_left]
+    intro b hbi hbj
+    rcases lt_or_gt_of_ne hij with h | h
+    · exact hPnon j hj i h b hbj (hPadj i b hbi)
+    · exact hPnon i hi j h b hbi (hPadj j b hbj)
+  have hPcard : ∀ i < k, t ≤ ((P i).card : ℝ) := fun i hi => (hval i hi).2
+  obtain ⟨I, hIk, hkept, hnk⟩ := exists_good_indices G a k P t hPnon
+  have hk2 := card_le_two_mul_good G D a P k ht I hIk hPsub hPcard
+    (fun i hi => hdeg _ (hval i hi).1) hdisj hnk
+  by_cases hcomb : 1 ≤ I.card ∧ (B.card : ℝ) ≤ (I.card : ℝ) ^ 2 * (t / 2)
+  · right
+    refine ⟨I.card, hcomb.1, ?_⟩
+    have hIpos : (0:ℝ) < (I.card : ℝ) ^ 2 := by
+      have : (1:ℝ) ≤ I.card := by exact_mod_cast hcomb.1
+      positivity
+    have hw : (B.card : ℝ) / (I.card : ℝ) ^ 2 ≤ t / 2 := by
+      rw [div_le_iff₀ hIpos]; linarith [hcomb.2]
+    have hIk' : ∀ i ∈ I, i < k := fun i hi => mem_range.mp (hIk hi)
+    apply isComb_of_finset G A B I a
+      (fun i => (P i).filter (fun b => ∀ l ∈ I, l ≠ i → ¬ G.Adj (a l) b))
+    · exact fun i hi => (hval i (hIk' i hi)).1
+    · intro i hi b hb
+      exact hDB (mem_filter.mp (hPsub i (hIk' i hi) (mem_filter.mp hb).1)).1
+    · intro i hi j hj hij
+      exact disjoint_filter_filter (hdisj i (hIk' i hi) j (hIk' j hj) hij)
+    · exact fun i hi => hw.trans (hkept i hi)
+    · intro i hi
+      have : (0:ℝ) < ((P i).filter (fun b => ∀ l ∈ I, l ≠ i → ¬ G.Adj (a l) b)).card :=
+        lt_of_lt_of_le (by linarith) (hkept i hi)
+      exact card_pos.mp (by exact_mod_cast this)
+    · intro i hi c hc
+      exact hPadj i c (mem_filter.mp hc).1
+    · intro i hi j hj hij c hc
+      exact (mem_filter.mp hc).2 i hi hij
+  · left
+    refine ⟨D.filter (fun b => ∃ j < k, G.Adj (a j) b), filter_subset _ _, ?_, ?_⟩
+    · have hU : ((D.filter (fun b => ∃ j < k, G.Adj (a j) b)).card : ℝ) ≤ k * (3 / 2 * t) := by
+        have hsub : D.filter (fun b => ∃ j < k, G.Adj (a j) b) ⊆
+            (range k).biUnion (fun j => D.filter (G.Adj (a j))) := by
+          intro b hb
+          rw [mem_filter] at hb
+          obtain ⟨j, hj, hadj⟩ := hb.2
+          exact mem_biUnion.mpr ⟨j, mem_range.mpr hj, mem_filter.mpr ⟨hb.1, hadj⟩⟩
+        have h1' : ((D.filter (fun b => ∃ j < k, G.Adj (a j) b)).card : ℝ) ≤
+            ∑ j ∈ range k, ((D.filter (G.Adj (a j))).card : ℝ) := by
+          exact_mod_cast (card_le_card hsub).trans card_biUnion_le
+        refine h1'.trans ?_
+        have := sum_le_sum (fun j (hj : j ∈ range k) => hdeg _ (hval j (mem_range.mp hj)).1)
+        simpa [sum_const, nsmul_eq_mul] using this
+      set u := ((D.filter (fun b => ∃ j < k, G.Adj (a j) b)).card : ℝ)
+      have hu0 : 0 ≤ u := by positivity
+      have hB0 : (0:ℝ) ≤ B.card := by positivity
+      rcases Nat.eq_zero_or_pos I.card with h0 | hpos
+      · have hk0 : (k:ℝ) ≤ 0 := by rw [h0] at hk2; simpa using hk2
+        have : u ≤ 0 := by nlinarith
+        nlinarith
+      · have hlt : (I.card : ℝ) ^ 2 * (t / 2) < B.card := by
+          by_contra hle
+          exact hcomb ⟨hpos, not_lt.mp hle⟩
+        have hu' : u ≤ 3 * I.card * t := by nlinarith
+        nlinarith [mul_le_mul hu' hu' hu0 (by positivity), mul_lt_mul_of_pos_right hlt ht]
+    · intro x hx
+      have heq : (D \ D.filter (fun b => ∃ j < k, G.Adj (a j) b)).filter (G.Adj x) =
+          D.filter (fun b => (∀ j < k, ¬ G.Adj (a j) b) ∧ G.Adj x b) := by
+        ext b
+        simp only [Finset.mem_sdiff, mem_filter, not_and, not_exists]
+        constructor
+        · rintro ⟨⟨hb, hn⟩, hx⟩; exact ⟨hb, hn hb, hx⟩
+        · rintro ⟨hb, hn, hx⟩; exact ⟨⟨hb, fun _ => hn⟩, hx⟩
+      rw [heq]; exact (hstop x hx).le
+
+/-- The comb lemma by induction on the number of layers: if every vertex of `A` has `≤ δ`
+neighbours in `D ⊆ B` and `δ < (3/2)^N`, then at most `20 √(|B| δ)` vertices of `D` have a
+neighbour in `A`, or there is a `(k, |B|/k²)`-comb. -/
+theorem comb_aux (G : SimpleGraph V) (A B : Finset V) (v₀ : V) (N : ℕ) :
+    ∀ D ⊆ B, ∀ δ : ℝ, 0 < δ → δ < (3 / 2 : ℝ) ^ N →
+    (∀ x ∈ A, ((D.filter (G.Adj x)).card : ℝ) ≤ δ) →
+    ((D.filter (fun b => ∃ a ∈ A, G.Adj a b)).card : ℝ) ≤ 20 * √(B.card * δ) ∨
+    ∃ k ≥ 1, ∃ a C, IsComb G A B a C k (B.card / (k : ℝ) ^ 2) := by
+  induction N with
+  | zero =>
+    intro D hD δ hδ hδ1 hdeg
+    left
+    have hempty : D.filter (fun b => ∃ a ∈ A, G.Adj a b) = ∅ := by
+      rw [filter_eq_empty_iff]
+      rintro b hb ⟨x, hx, hxb⟩
+      have h1 := hdeg x hx
+      have : 0 < (D.filter (G.Adj x)).card := card_pos.mpr ⟨b, mem_filter.mpr ⟨hb, hxb⟩⟩
+      have : (1:ℝ) ≤ (D.filter (G.Adj x)).card := by exact_mod_cast this
+      norm_num at hδ1
+      linarith
+    rw [hempty]
+    simp only [card_empty, Nat.cast_zero]
+    positivity
+  | succ N ih =>
+    intro D hD δ hδ hδN hdeg
+    have ht : 0 < 2 / 3 * δ := by positivity
+    rcases comb_layer G A B D v₀ hD ht (fun x hx => by have := hdeg x hx; linarith) with
+      ⟨U, hUD, hU2, hres⟩ | hc
+    · rcases ih (D \ U) (sdiff_subset.trans hD) (2 / 3 * δ) ht
+          (by rw [pow_succ] at hδN; linarith) hres with h | hc
+      · left
+        have hsplit : D.filter (fun b => ∃ a ∈ A, G.Adj a b) ⊆
+            U ∪ (D \ U).filter (fun b => ∃ a ∈ A, G.Adj a b) := by
+          intro b hb
+          rw [mem_filter] at hb
+          by_cases hbU : b ∈ U
+          · exact mem_union_left _ hbU
+          · exact mem_union_right _ (mem_filter.mpr ⟨Finset.mem_sdiff.mpr ⟨hb.1, hbU⟩, hb.2⟩)
+        have hc1 : ((D.filter (fun b => ∃ a ∈ A, G.Adj a b)).card : ℝ) ≤
+            U.card + ((D \ U).filter (fun b => ∃ a ∈ A, G.Adj a b)).card := by
+          exact_mod_cast (card_le_card hsplit).trans (card_union_le _ _)
+        have hB0 : (0:ℝ) ≤ B.card := by positivity
+        have hs2 : √(B.card * δ) ^ 2 = B.card * δ := sq_sqrt (by positivity)
+        have hX2 : √(B.card * (2 / 3 * δ)) ^ 2 = B.card * (2 / 3 * δ) := sq_sqrt (by positivity)
+        have hs0 := sqrt_nonneg (B.card * δ)
+        have hX0 := sqrt_nonneg (B.card * (2 / 3 * δ))
+        have hU0 : (0:ℝ) ≤ U.card := by positivity
+        have hUX : (U.card : ℝ) ≤ 4.25 * √(B.card * (2 / 3 * δ)) := by
+          nlinarith [sq_nonneg ((U.card : ℝ) - 4.25 * √(B.card * (2 / 3 * δ)))]
+        have hXs : √(B.card * (2 / 3 * δ)) ≤ 0.82 * √(B.card * δ) := by
+          nlinarith [sq_nonneg (√(B.card * (2 / 3 * δ)) - 0.82 * √(B.card * δ))]
+        nlinarith
+      · exact Or.inr hc
+    · exact Or.inr hc
+
 /-- (4.3) The comb lemma (CSSS, Lemma 2.1 with `d = 1/2`). -/
 theorem comb (G : SimpleGraph V) (A B : Finset V) (hAB : Disjoint A B) {Δ : ℝ} (hΔ : 0 < Δ)
     (hdeg : ∀ a ∈ A, ((B.filter (G.Adj a)).card : ℝ) ≤ Δ) :
     ((B.filter (fun b => ∃ a ∈ A, G.Adj a b)).card : ℝ) ≤ 20 * √(B.card * Δ) ∨
     ∃ k ≥ 1, ∃ a C, IsComb G A B a C k (B.card / (k : ℝ) ^ 2) := by
-  sorry
+  rcases isEmpty_or_nonempty V with hV | ⟨⟨v₀⟩⟩
+  · left
+    rw [Finset.eq_empty_of_isEmpty B]
+    simp
+  obtain ⟨N, hN⟩ := pow_unbounded_of_one_lt Δ (by norm_num : (1:ℝ) < 3 / 2)
+  exact comb_aux G A B v₀ N B subset_rfl Δ hΔ hN hdeg
 
 /-! ### Section 3: 5.2 -/
 
