@@ -4,7 +4,7 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/61.lean, Apac
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos61-p5.md).
 
-次: Work 節 3（`lemma52`、5.2: Claim 5.2.1 の平均化、5.2.2 は 4.1 と house、4.1〜4.3 を使う）。節 1（`rodl`・4.1・4.2・4.4）と節 2（`comb`、4.3）は証明済み。方針は下の骨組みのコメント。
+次: Work 節 4（`lemma53`・`lemma54`・`lemma55`: 5.3 は極大の `x`-sparse な鎖に `lemma52` を `G[B_n]` で、5.4 は最小の `y`、5.5 は Rödl（`ξ = c^16`）・4.4 を補グラフで・5.4）。節 1〜3（`rodl`・4.1〜4.4・`comb`・`lemma52`）は証明済み。方針は下の骨組みのコメント。
 -/
 import FormalConjectures.ErdosProblems.«61»
 import AquiferMemo.InducedFree
@@ -1062,6 +1062,238 @@ theorem comb (G : SimpleGraph V) (A B : Finset V) (hAB : Disjoint A B) {Δ : ℝ
 
 /-! ### Section 3: 5.2 -/
 
+/-- Markov count for degrees: if every vertex of `P` has at least `t` neighbours in `N`, then
+`t |P|` is at most the number of edges between `N` and `P`, counted from `N`. To bound how many
+vertices have many neighbours in a set. -/
+theorem mul_card_le_sum_of_le_deg (G : SimpleGraph V) (P N : Finset V) {t : ℝ}
+    (h : ∀ u ∈ P, t ≤ ((N.filter (G.Adj u)).card : ℝ)) :
+    t * P.card ≤ ∑ b ∈ N, ((P.filter (G.Adj b)).card : ℝ) := by
+  have hc := sum_card_filter_adj_comm G P N
+  have hc' : ∑ b ∈ N, ((P.filter (G.Adj b)).card : ℝ) =
+      ∑ a ∈ P, ((N.filter (G.Adj a)).card : ℝ) := by exact_mod_cast hc
+  rw [hc']
+  have : ∑ a ∈ P, t ≤ ∑ a ∈ P, ((N.filter (G.Adj a)).card : ℝ) := sum_le_sum h
+  simpa [mul_comm] using this
+
+/-- A vertex `u` outside an anticonnected set `D` (`Gᶜ[D]` connected) with a neighbour and a
+non-neighbour in `D` has them non-adjacent: `w, z ∈ D` with `u ~ w`, `u ≁ z` and `w ≁ z`
+(`w ≠ z`). To build a house or a `P5` from a mixed vertex. -/
+theorem exists_mixed_nonadj (G : SimpleGraph V) (D : Finset V)
+    (hD : (Gᶜ.induce (D : Set V)).Connected) {u w z : V} (hw : w ∈ D) (hz : z ∈ D)
+    (huw : G.Adj u w) (huz : ¬ G.Adj u z) :
+    ∃ w' ∈ D, ∃ z' ∈ D, G.Adj u w' ∧ ¬ G.Adj u z' ∧ Gᶜ.Adj w' z' := by
+  obtain ⟨c, hcD, hcX, d, hdD, hdX, hcd⟩ := exists_adj_cross_of_reachable Gᶜ D
+    (D.filter (G.Adj u)) hw hz (hD.preconnected _ _) (mem_filter.mpr ⟨hw, huw⟩)
+    (fun h => huz (mem_filter.mp h).2)
+  exact ⟨c, hcD, d, hdD, (mem_filter.mp hcX).2, fun h => hdX (mem_filter.mpr ⟨hdD, h⟩), hcd⟩
+
+/-- The house on five vertices of `S`: `v` adjacent to `u, w, z`; `a` adjacent to `w, z`; `u ~ w`;
+and the non-edges `va`, `au`, `uz`, `wz` (the complement is the path `v a u z w`). It contradicts
+house-freeness on `S`. -/
+theorem not_freeOn_house (G : SimpleGraph V) (S : Finset V) (hS : FreeOn house G S)
+    {v a u w z : V} (hv : v ∈ S) (ha : a ∈ S) (hu : u ∈ S) (hw : w ∈ S) (hz : z ∈ S)
+    (hva : v ≠ a) (hau : a ≠ u) (huz : u ≠ z) (hwz : Gᶜ.Adj w z)
+    (evu : G.Adj v u) (evw : G.Adj v w) (evz : G.Adj v z) (eaw : G.Adj a w) (eaz : G.Adj a z)
+    (euw : G.Adj u w) (nva : ¬ G.Adj v a) (nau : ¬ G.Adj a u) (nuz : ¬ G.Adj u z) : False := by
+  have hP : FreeOn (pathGraph 5) Gᶜ S := by
+    have h := freeOn_compl (H := pathGraph 5) (G := Gᶜ) (S := S)
+    rw [compl_compl] at h
+    exact h.mp hS
+  have nc : ∀ {p q : V}, G.Adj p q → ¬ Gᶜ.Adj p q := fun hpq h => ((compl_adj G _ _).mp h).2 hpq
+  exact not_freeOn_path5 Gᶜ S hv ha hu hz hw ((compl_adj G v a).mpr ⟨hva, nva⟩)
+    ((compl_adj G a u).mpr ⟨hau, nau⟩) ((compl_adj G u z).mpr ⟨huz, nuz⟩) hwz.symm
+    (nc evu) (nc evz) (nc evw) (nc eaz) (nc eaw) (nc euw) hP
+
+/-- Two sets, `P` nonempty, with no vertex of either mixed on the other (each vertex is complete
+or anticomplete to the other set) are complete or anticomplete to each other. To get a pure pair from "no mixed vertex". -/
+theorem complete_or_anticomplete_of_no_mixed (G : SimpleGraph V) (P Q : Finset V)
+    (hP : P.Nonempty) (hPQ : ∀ u ∈ P, (∀ c ∈ Q, G.Adj u c) ∨ ∀ c ∈ Q, ¬ G.Adj u c)
+    (hQP : ∀ u ∈ Q, (∀ c ∈ P, G.Adj u c) ∨ ∀ c ∈ P, ¬ G.Adj u c) :
+    Complete G P Q ∨ Anticomplete G P Q := by
+  obtain ⟨p₀, hp₀⟩ := hP
+  rcases hPQ p₀ hp₀ with h | h
+  · left
+    intro p hp q hq
+    rcases hQP q hq with h' | h'
+    · exact (h' p hp).symm
+    · exact absurd (h q hq).symm (h' p₀ hp₀)
+  · right
+    intro p hp q hq hpq
+    rcases hQP q hq with h' | h'
+    · exact h q hq (h' p₀ hp₀).symm
+    · exact h' p hp hpq.symm
+
+/-- (Claim 5.2.1) In a `y³`-sparse set `S` with a vertex `v` of degree `> 2y⁴|S|` and no pair
+`X, Y` as in outcome (iii) of 5.2: sets `A` of non-neighbours of `v` (`|A| > 0`) and
+`B ⊆ N(v)` with `|B| ≥ y⁴|S|`, `A` being `y²`-sparse to `B` and every vertex of `B` having at
+least `x²|A|` neighbours in `A`. -/
+theorem claim521 (G : SimpleGraph V) (S : Finset V) {x y : ℝ}
+    (hx : 0 < x) (hxy : x ≤ y) (hy : y ≤ 2⁻¹ ^ 8) (hsp : MaxSparse G (y ^ 3) S)
+    (hcard : (1 / y) ^ 4 ≤ (S.card : ℝ)) {v : V} (hv : v ∈ S)
+    (hN : 2 * y ^ 4 * S.card < ((S.filter (G.Adj v)).card : ℝ))
+    (h3 : ¬ ∃ X ⊆ S, ∃ Y ⊆ S, Disjoint X Y ∧ y ^ 4 * S.card ≤ X.card ∧
+      (1 - 4 * y) * S.card ≤ Y.card ∧ SparseTo G x Y X) :
+    ∃ A ⊆ S, ∃ B ⊆ S.filter (G.Adj v), A.Nonempty ∧ (∀ a ∈ A, a ≠ v ∧ ¬ G.Adj v a) ∧
+      y ^ 4 * S.card ≤ B.card ∧
+      (∀ a ∈ A, ((B.filter (G.Adj a)).card : ℝ) ≤ y ^ 2 * B.card) ∧
+      (∀ b ∈ B, x ^ 2 * A.card ≤ ((A.filter (G.Adj b)).card : ℝ)) := by
+  have hy0 : 0 < y := lt_of_lt_of_le hx hxy
+  have hy1 : y ≤ 1 / 256 := by norm_num at hy; linarith
+  have hS0 : (0:ℝ) ≤ S.card := by positivity
+  have hS1 : 1 ≤ y ^ 4 * S.card := by
+    have h1 : (1 / y) ^ 4 * y ^ 4 = 1 := by field_simp
+    nlinarith [pow_pos hy0 4]
+  set N := S.filter (G.Adj v) with hNdef
+  have hNS : N ⊆ S := filter_subset _ _
+  have hNy : (N.card : ℝ) ≤ y ^ 3 * S.card := hsp v hv
+  set R := S.filter (fun u => u ≠ v ∧ ¬ G.Adj v u) with hRdef
+  have hRS : R ⊆ S := filter_subset _ _
+  have hR : (S.card : ℝ) ≤ R.card + N.card + 1 := by
+    have hsub : S ⊆ R ∪ insert v N := by
+      intro u hu
+      by_cases huv : u = v
+      · exact mem_union_right _ (huv ▸ mem_insert_self v N)
+      by_cases hadj : G.Adj v u
+      · exact mem_union_right _ (mem_insert_of_mem (mem_filter.mpr ⟨hu, hadj⟩))
+      · exact mem_union_left _ (mem_filter.mpr ⟨hu, huv, hadj⟩)
+    have h1 := (card_le_card hsub).trans (card_union_le _ _)
+    have h2 := card_insert_le v N
+    have : S.card ≤ R.card + N.card + 1 := by omega
+    exact_mod_cast this
+  set A := R.filter (fun u => ((N.filter (G.Adj u)).card : ℝ) < y ^ 2 / 2 * N.card) with hAdef
+  set A' := R.filter (fun u => ¬ ((N.filter (G.Adj u)).card : ℝ) < y ^ 2 / 2 * N.card)
+    with hA'def
+  have hAR : A ⊆ R := filter_subset _ _
+  have hAS : A ⊆ S := hAR.trans hRS
+  have hNpos : (0:ℝ) < N.card := by nlinarith
+  have hA' : (A'.card : ℝ) ≤ 2 * y * S.card := by
+    have h1 := mul_card_le_sum_of_le_deg G A' N (t := y ^ 2 / 2 * N.card)
+      (fun u hu => le_of_not_gt (mem_filter.mp hu).2)
+    have h2 : ∑ b ∈ N, ((A'.filter (G.Adj b)).card : ℝ) ≤ ∑ b ∈ N, y ^ 3 * (S.card : ℝ) := by
+      apply sum_le_sum
+      intro b hb
+      have : ((A'.filter (G.Adj b)).card : ℝ) ≤ (S.filter (G.Adj b)).card := by
+        exact_mod_cast card_le_card (filter_subset_filter _ ((filter_subset _ _).trans hRS))
+      exact this.trans (hsp b (hNS hb))
+    rw [sum_const, nsmul_eq_mul] at h2
+    have hp : 0 < y ^ 2 / 2 * N.card := by positivity
+    have h4 : y ^ 2 / 2 * N.card * A'.card ≤ y ^ 2 / 2 * N.card * (2 * y * S.card) := by
+      nlinarith
+    exact le_of_mul_le_mul_left h4 hp
+  have hAA' : (A.card : ℝ) + A'.card = R.card := by
+    exact_mod_cast card_filter_add_card_filter_not (s := R) _
+  have hy3 : y ^ 3 ≤ y / 2 := by nlinarith [pow_pos hy0 2]
+  have hy4 : y ^ 4 ≤ y / 2 := by nlinarith [pow_pos hy0 3]
+  have hA : (1 - 3 * y) * S.card ≤ A.card := by
+    nlinarith [mul_le_mul_of_nonneg_right hy3 hS0, mul_le_mul_of_nonneg_right hy4 hS0]
+  have hApos : (0:ℝ) < A.card := by nlinarith
+  set N' := N.filter (fun b => ((A.filter (G.Adj b)).card : ℝ) < x ^ 2 * A.card) with hN'def
+  set B := N.filter (fun b => ¬ ((A.filter (G.Adj b)).card : ℝ) < x ^ 2 * A.card) with hBdef
+  have hAv : ∀ a ∈ A, a ≠ v ∧ ¬ G.Adj v a := fun a ha => (mem_filter.mp (hAR ha)).2
+  by_cases hN' : y ^ 4 * S.card ≤ N'.card
+  · exfalso
+    apply h3
+    set Y := A.filter (fun a => ((N'.filter (G.Adj a)).card : ℝ) ≤ x * N'.card) with hYdef
+    set Z := A.filter (fun a => ¬ ((N'.filter (G.Adj a)).card : ℝ) ≤ x * N'.card) with hZdef
+    have hN'pos : (0:ℝ) < N'.card := by linarith
+    have hZ : (Z.card : ℝ) ≤ x * A.card := by
+      have h1 := mul_card_le_sum_of_le_deg G Z N' (t := x * N'.card)
+        (fun u hu => le_of_lt (not_le.mp (mem_filter.mp hu).2))
+      have h2 : ∑ b ∈ N', ((Z.filter (G.Adj b)).card : ℝ) ≤ ∑ b ∈ N', x ^ 2 * (A.card : ℝ) := by
+        apply sum_le_sum
+        intro b hb
+        have : ((Z.filter (G.Adj b)).card : ℝ) ≤ (A.filter (G.Adj b)).card := by
+          exact_mod_cast card_le_card (filter_subset_filter _ (filter_subset _ _))
+        exact this.trans (le_of_lt (mem_filter.mp hb).2)
+      rw [sum_const, nsmul_eq_mul] at h2
+      have hp : 0 < x * N'.card := by positivity
+      have h4 : x * N'.card * Z.card ≤ x * N'.card * (x * A.card) := by nlinarith
+      exact le_of_mul_le_mul_left h4 hp
+    have hYZ : (Y.card : ℝ) + Z.card = A.card := by
+      exact_mod_cast card_filter_add_card_filter_not (s := A) _
+    refine ⟨N', (filter_subset _ _).trans hNS, Y, (filter_subset _ _).trans hAS, ?_, hN', ?_,
+      fun a ha => (mem_filter.mp ha).2⟩
+    · rw [Finset.disjoint_left]
+      intro b hb hbY
+      exact (hAv b (filter_subset _ _ hbY)).2 (mem_filter.mp (filter_subset _ _ hb)).2
+    · have hx1 : 0 ≤ 1 - x := by linarith
+      nlinarith [mul_le_mul_of_nonneg_left hA hx1, mul_nonneg hx.le hy0.le,
+        mul_nonneg (mul_nonneg hx.le hy0.le) hS0, mul_le_mul_of_nonneg_right hxy hS0]
+  · push_neg at hN'
+    have hBN : (B.card : ℝ) + N'.card = N.card := by
+      have := card_filter_add_card_filter_not (s := N)
+        (fun b => ¬ ((A.filter (G.Adj b)).card : ℝ) < x ^ 2 * A.card)
+      simp only [not_not] at this
+      exact_mod_cast this
+    refine ⟨A, hAS, B, filter_subset _ _, card_pos.mp (by exact_mod_cast hApos), hAv,
+      by linarith, ?_, fun b hb => not_lt.mp (mem_filter.mp hb).2⟩
+    intro a ha
+    have h1 : ((B.filter (G.Adj a)).card : ℝ) ≤ (N.filter (G.Adj a)).card := by
+      exact_mod_cast card_le_card (filter_subset_filter _ (filter_subset _ _))
+    have h2 := (mem_filter.mp ha).2
+    nlinarith [pow_pos hy0 2]
+
+/-- (Claim 5.2.2) A comb whose apexes are non-neighbours of `v ∈ S` and whose teeth lie in
+`N(v)`, inside a house-free `S`, gives a pure `(k, w/k²)`-blockade for every `2 ≤ k ≤ ℓ`
+(each tooth has a complete `(k, |C i|/k²)`-blockade by 4.1, or anticonnected parts `D i` that
+pairwise form pure pairs, else a house). -/
+theorem pure_of_comb (G : SimpleGraph V) (S : Finset V) (hS : FreeOn house G S) {v : V}
+    (hv : v ∈ S) (A B : Finset V) (hA : A ⊆ S) (hAv : ∀ a ∈ A, a ≠ v ∧ ¬ G.Adj v a)
+    (hB : B ⊆ S.filter (G.Adj v)) {ℓ k : ℕ} (hk : 2 ≤ k) (hkℓ : k ≤ ℓ) {a : ℕ → V}
+    {C : ℕ → Finset V} {w : ℝ} (hC : IsComb G A B a C ℓ w) :
+    ∃ D, IsBlk D k (w / (k : ℝ) ^ 2) S ∧ PureBlk G D k := by
+  have hBS : B ⊆ S := hB.trans (filter_subset _ _)
+  have hk0 : (0:ℝ) < k := by exact_mod_cast (show 0 < k by omega)
+  by_cases hcase : ∃ i < k, ∃ D, IsBlk D k ((C i).card / (k : ℝ) ^ 2) (C i) ∧ CompleteBlk G D k
+  · obtain ⟨i, hi, D, hD, hDc⟩ := hcase
+    refine ⟨D, ⟨fun j hj => (hD.sub j hj).trans ((hC.sub i (by omega)).trans hBS), hD.disj,
+      fun j hj => le_trans ?_ (hD.card j hj)⟩,
+      fun j hj j' hj' hne => Or.inl (hDc j hj j' hj' hne)⟩
+    exact div_le_div_of_nonneg_right (hC.card i (by omega)) (by positivity)
+  push_neg at hcase
+  have hT : ∀ i < k, ∃ T ⊆ C i, T.Nonempty ∧ ((C i).card : ℝ) ≤ k * T.card ∧
+      (Gᶜ.induce (T : Set V)).Connected := by
+    intro i hi
+    rcases lemma41 G (C i) k hk with h | ⟨D, hD, hDc⟩
+    · exact h
+    · exact absurd hDc (hcase i hi D hD)
+  choose! D hDsub hDne hDcard hDconn using hT
+  have hnomix : ∀ i < k, ∀ j < k, i ≠ j → ∀ u ∈ D j,
+      (∀ c ∈ D i, G.Adj u c) ∨ ∀ c ∈ D i, ¬ G.Adj u c := by
+    intro i hi j hj hij u hu
+    by_contra hcon
+    push_neg at hcon
+    obtain ⟨⟨z, hz, huz⟩, ⟨w', hw', huw⟩⟩ := hcon
+    obtain ⟨w₁, hw₁, z₁, hz₁, huw₁, huz₁, hwz⟩ :=
+      exists_mixed_nonadj G (D i) (hDconn i hi) hw' hz huw huz
+    have hiℓ : i < ℓ := by omega
+    have hjℓ : j < ℓ := by omega
+    have huC := hDsub j hj hu
+    have hwC := hDsub i hi hw₁
+    have hzC := hDsub i hi hz₁
+    have hvu := (mem_filter.mp (hB (hC.sub j hjℓ huC))).2
+    have hvw := (mem_filter.mp (hB (hC.sub i hiℓ hwC))).2
+    have hvz := (mem_filter.mp (hB (hC.sub i hiℓ hzC))).2
+    have haA := hC.apex i hiℓ
+    have nva := (hAv _ haA).2
+    exact not_freeOn_house G S hS hv (hA haA) (hBS (hC.sub j hjℓ huC)) (hBS (hC.sub i hiℓ hwC))
+      (hBS (hC.sub i hiℓ hzC)) (hAv _ haA).1.symm (fun h => nva (h ▸ hvu))
+      (fun h => Finset.disjoint_left.mp (hC.disj j hjℓ i hiℓ (Ne.symm hij)) huC (h ▸ hzC)) hwz
+      hvu hvw hvz (hC.adj i hiℓ _ hwC) (hC.adj i hiℓ _ hzC) huw₁ nva
+      (hC.nonadj i hiℓ j hjℓ hij u huC) huz₁
+  refine ⟨D, ⟨fun i hi => ((hDsub i hi).trans (hC.sub i (by omega))).trans hBS,
+    fun i hi j hj hij => disjoint_of_subset_left (hDsub i hi) (disjoint_of_subset_right
+      (hDsub j hj) (hC.disj i (by omega) j (by omega) hij)), fun i hi => ?_⟩, ?_⟩
+  · rw [div_le_iff₀ (by positivity)]
+    have h1 := hC.card i (by omega)
+    have h2 := hDcard i hi
+    have hk1 : (1:ℝ) ≤ k := by exact_mod_cast (show 1 ≤ k by omega)
+    have h0 : (0:ℝ) ≤ (D i).card := by positivity
+    nlinarith [mul_le_mul_of_nonneg_right hk1 (mul_nonneg h0 hk0.le)]
+  · intro i hi j hj hij
+    exact complete_or_anticomplete_of_no_mixed G (D i) (D j) (hDne i hi)
+      (hnomix j hj i hi (Ne.symm hij)) (hnomix i hi j hj hij)
+
 /-- (5.2) -/
 theorem lemma52 (G : SimpleGraph V) (S : Finset V) (hS : FreeOn house G S) {x y : ℝ}
     (hx : 0 < x) (hxy : x ≤ y) (hy : y ≤ 2⁻¹ ^ 8) (hsp : MaxSparse G (y ^ 3) S)
@@ -1071,7 +1303,129 @@ theorem lemma52 (G : SimpleGraph V) (S : Finset V) (hS : FreeOn house G S) {x y 
       ∃ B, IsBlk B k (S.card / (k : ℝ) ^ 26) S ∧ PureBlk G B k) ∨
     ∃ X ⊆ S, ∃ Y ⊆ S, Disjoint X Y ∧ y ^ 4 * S.card ≤ X.card ∧
       (1 - 4 * y) * S.card ≤ Y.card ∧ SparseTo G x Y X := by
-  sorry
+  by_cases h1 : MaxSparse G (2 * y ^ 4) S
+  · exact Or.inl h1
+  by_cases h3 : ∃ X ⊆ S, ∃ Y ⊆ S, Disjoint X Y ∧ y ^ 4 * S.card ≤ X.card ∧
+      (1 - 4 * y) * S.card ≤ Y.card ∧ SparseTo G x Y X
+  · exact Or.inr (Or.inr h3)
+  refine Or.inr (Or.inl ?_)
+  have hy0 : 0 < y := lt_of_lt_of_le hx hxy
+  have hy1 : y ≤ 1 / 256 := by norm_num at hy; linarith
+  have hS0 : (0:ℝ) ≤ S.card := by positivity
+  unfold MaxSparse at h1
+  push_neg at h1
+  obtain ⟨v, hv, hN⟩ := h1
+  obtain ⟨A, hAS, B, hB, hAne, hAv, hBc, hAB, hBA⟩ := claim521 G S hx hxy hy hsp hcard hv hN h3
+  have hS1 : 1 ≤ y ^ 4 * S.card := by
+    have h1 : (1 / y) ^ 4 * y ^ 4 = 1 := by field_simp
+    nlinarith [pow_pos hy0 4]
+  have hBpos : (0:ℝ) < B.card := by linarith
+  have hx2 : x ^ 2 < 1 / 2 := by
+    have := pow_le_pow_left₀ hx.le (hxy.trans hy1) 2
+    norm_num at this ⊢
+    linarith
+  obtain ⟨A₀, hA₀, hA₀c, hcov⟩ := lemma42 G (x := x ^ 2) (by positivity) hx2 A B hAne
+    (fun b hb => hBA b hb)
+  have hdisj : Disjoint A₀ B := Finset.disjoint_left.mpr fun a ha hb =>
+    (hAv a (hA₀ ha)).2 (mem_filter.mp (hB hb)).2
+  rcases comb G A₀ B hdisj (Δ := y ^ 2 * B.card) (by positivity)
+    (fun a ha => hAB a (hA₀ ha)) with hsmall | ⟨ℓ, hℓ, a, C, hC⟩
+  · exfalso
+    have hsq : √(B.card * (y ^ 2 * B.card)) = y * B.card := by
+      rw [show (B.card : ℝ) * (y ^ 2 * B.card) = (y * B.card) ^ 2 by ring]
+      exact sqrt_sq (by positivity)
+    rw [hsq] at hsmall
+    have := mul_le_mul_of_nonneg_right hy1 (by positivity : (0:ℝ) ≤ B.card)
+    linarith
+  have hℓ0 : (0:ℝ) < ℓ := by exact_mod_cast (show 0 < ℓ by omega)
+  -- `ℓ ≥ 1/y`: a tooth has `≥ |B|/ℓ²` and `≤ y²|B|` vertices
+  have hℓy : 1 / y ≤ ℓ := by
+    have h0 : 0 < ℓ := by omega
+    have hc0 : ((C 0).card : ℝ) ≤ y ^ 2 * B.card := by
+      have : ((C 0).card : ℝ) ≤ (B.filter (G.Adj (a 0))).card := by
+        exact_mod_cast card_le_card (fun c hc => mem_filter.mpr ⟨hC.sub 0 h0 hc, hC.adj 0 h0 c hc⟩)
+      exact this.trans (hAB _ (hA₀ (hC.apex 0 h0)))
+    have h1 := (hC.card 0 h0).trans hc0
+    rw [div_le_iff₀ (by positivity)] at h1
+    have h2 : 1 ≤ y ^ 2 * (ℓ : ℝ) ^ 2 :=
+      le_of_mul_le_mul_left (by linarith : (B.card : ℝ) * 1 ≤ B.card * (y ^ 2 * (ℓ : ℝ) ^ 2))
+        hBpos
+    rw [div_le_iff₀ hy0]
+    nlinarith [mul_pos hy0 hℓ0]
+  -- `ℓ ≤ 1/x²`: distinct apexes in `A₀`
+  have hℓx : (ℓ : ℝ) ≤ 1 / x ^ 2 := by
+    have : ℓ ≤ A₀.card := by
+      have himg : (range ℓ).image a ⊆ A₀ := by
+        intro b hb
+        obtain ⟨i, hi, rfl⟩ := mem_image.mp hb
+        exact hC.apex i (mem_range.mp hi)
+      have hinj : Set.InjOn a (range ℓ) := fun i hi j hj h =>
+        hC.inj i (mem_range.mp hi) j (mem_range.mp hj) h
+      have := card_le_card himg
+      rwa [card_image_of_injOn hinj, card_range] at this
+    exact (by exact_mod_cast this : (ℓ : ℝ) ≤ A₀.card).trans hA₀c
+  -- `k`: the least natural number with `ℓ ≤ k⁴`
+  have hex : ∃ m : ℕ, ℓ ≤ m ^ 4 := ⟨ℓ, Nat.le_self_pow (by norm_num) ℓ⟩
+  obtain ⟨k, hk4, hkmin, hkℓ⟩ : ∃ k : ℕ, ℓ ≤ k ^ 4 ∧ (∀ m < k, ¬ ℓ ≤ m ^ 4) ∧ k ≤ ℓ :=
+    ⟨Nat.find hex, Nat.find_spec hex, fun m hm => Nat.find_min hex hm,
+      Nat.find_min' hex (Nat.le_self_pow (by norm_num) ℓ)⟩
+  have h256 : (256:ℝ) ≤ 1 / y := by rw [le_div_iff₀ hy0]; linarith
+  have hℓ256 : 256 ≤ ℓ := by exact_mod_cast h256.trans hℓy
+  have hk4' : 4 ≤ k := by
+    by_contra hk
+    have : k ^ 4 ≤ 3 ^ 4 := Nat.pow_le_pow_left (by omega) 4
+    omega
+  have hk4r : (ℓ : ℝ) ≤ (k : ℝ) ^ 4 := by exact_mod_cast hk4
+  have hkm : ((k - 1 : ℕ) : ℝ) ^ 4 < ℓ := by
+    have := hkmin (k - 1) (by omega)
+    exact_mod_cast not_le.mp this
+  rw [Nat.cast_sub (by omega : 1 ≤ k), Nat.cast_one] at hkm
+  have hky : (1 / y) ^ (1 / 4 : ℝ) ≤ k := by
+    have h := Real.rpow_le_rpow (by positivity) (hℓy.trans hk4r) (by norm_num : (0:ℝ) ≤ 1 / 4)
+    rwa [show ((k : ℝ) ^ 4) ^ (1 / 4 : ℝ) = k by
+      rw [← Real.rpow_natCast, ← Real.rpow_mul (by positivity)]; norm_num] at h
+  have hkx : (k : ℝ) ≤ 1 / x := by
+    set t := 1 / x with ht
+    have ht256 : 256 ≤ t := by rw [ht, le_div_iff₀ hx]; linarith
+    have hxt : 1 / x ^ 2 = t ^ 2 := by rw [ht]; ring
+    have hm4 : ((k : ℝ) - 1) ^ 4 < t ^ 2 := by linarith
+    by_contra hcon
+    push_neg at hcon
+    have h1 : t - 1 < (k : ℝ) - 1 := by linarith
+    have h2 : (t - 1) ^ 2 < ((k : ℝ) - 1) ^ 2 :=
+      pow_lt_pow_left₀ h1 (by linarith) (by norm_num)
+    have h256t : 256 * t ≤ t * t := mul_le_mul_of_nonneg_right ht256 (by linarith)
+    have h3 : t ≤ (t - 1) ^ 2 := by nlinarith
+    have h4 : t ^ 2 < (((k : ℝ) - 1) ^ 2) ^ 2 :=
+      pow_lt_pow_left₀ (h3.trans_lt h2) (by linarith) (by norm_num)
+    have h5 : (((k : ℝ) - 1) ^ 2) ^ 2 = ((k : ℝ) - 1) ^ 4 := by ring
+    linarith
+  obtain ⟨D, hD, hDp⟩ := pure_of_comb G S hS hv A₀ B (hA₀.trans hAS)
+    (fun a ha => hAv a (hA₀ ha)) hB (by omega) hkℓ hC
+  refine ⟨k, hky, hkx, D, ⟨hD.sub, hD.disj, fun i hi => le_trans ?_ (hD.card i hi)⟩, hDp⟩
+  -- `|S|/k²⁶ ≤ |B|/(ℓ² k²)`: `|B| ≥ y⁴|S| ≥ |S|/k¹⁶` and `ℓ² ≤ k⁸`
+  have hk0 : (0:ℝ) < k := by positivity
+  have hyk : 1 ≤ y * (k : ℝ) ^ 4 := by
+    have := hℓy.trans hk4r
+    rw [div_le_iff₀ hy0] at this
+    linarith
+  have hyk16 : 1 ≤ y ^ 4 * (k : ℝ) ^ 16 := by
+    have := one_le_pow₀ (n := 4) hyk
+    calc (1:ℝ) ≤ (y * (k : ℝ) ^ 4) ^ 4 := this
+      _ = y ^ 4 * (k : ℝ) ^ 16 := by ring
+  have hSB : (S.card : ℝ) ≤ B.card * (k : ℝ) ^ 16 := by
+    have h1 := mul_le_mul_of_nonneg_left hyk16 hS0
+    have h2 := mul_le_mul_of_nonneg_right hBc (by positivity : (0:ℝ) ≤ (k : ℝ) ^ 16)
+    linarith
+  have hℓk : (ℓ : ℝ) ^ 2 ≤ (k : ℝ) ^ 8 := by
+    calc (ℓ : ℝ) ^ 2 ≤ ((k : ℝ) ^ 4) ^ 2 := pow_le_pow_left₀ hℓ0.le hk4r 2
+      _ = (k : ℝ) ^ 8 := by ring
+  rw [div_div, div_le_div_iff₀ (by positivity) (by positivity)]
+  calc (S.card : ℝ) * ((ℓ : ℝ) ^ 2 * (k : ℝ) ^ 2)
+      ≤ (B.card * (k : ℝ) ^ 16) * ((k : ℝ) ^ 8 * (k : ℝ) ^ 2) := by
+        apply mul_le_mul hSB (mul_le_mul_of_nonneg_right hℓk (by positivity)) (by positivity)
+          (by positivity)
+    _ = B.card * (k : ℝ) ^ 26 := by ring
 
 /-! ### Section 4: 5.3, 5.4, 5.5 -/
 
