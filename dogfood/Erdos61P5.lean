@@ -4,7 +4,7 @@ Statement from formal-conjectures (FormalConjectures/ErdosProblems/61.lean, Apac
 Proof: Aquifer dogfooding (skills/aquifer-prove), 2026-12
 (log: dogfood/log/2026-12-03-erdos61-p5.md).
 
-次: Work 節 5（`thm61`・`lemma62`: 6.1 は Induced subgraph density IV（arXiv:2307.06455）の配置の議論を改めたもの、Claim 6.1.1〜6.1.2。6.2 は `lemma55` を `x = ε^(5d)` で使い 6.1 へ）。節 1〜4（`rodl`・4.1〜4.4・`comb`・5.2〜5.5）は証明済み。方針は下の骨組みのコメント。
+次: Work 節 6（`lemma71`・`lemma72`: 7.1 は `lemma62` を `ε = y^(3d)` で使い Claim 7.1.1〜7.1.2、7.2 は極大の反完全な鎖から 7.1 を `y^(1/2)` で）。節 1〜5（`rodl`・4.1〜4.4・`comb`・5.2〜5.5・6.1〜6.2）は証明済み。方針は下の骨組みのコメント。
 -/
 import FormalConjectures.ErdosProblems.«61»
 import AquiferMemo.InducedFree
@@ -1927,7 +1927,282 @@ theorem lemma55 : ∃ d : ℕ, 40 ≤ d ∧ ∀ {x : ℝ}, 0 < x → x < 2⁻¹ 
 
 /-! ### Section 5: 6.1, 6.2 -/
 
-/-- (6.1) -/
+/-- Pairs of vertices of `S` that do not lie in one common part of `P` (paper, proof of 6.1: the
+decided pairs of a layout; a pair with a vertex outside every part is decided). -/
+noncomputable def decided (S : Finset V) (P : Finset (Finset V)) : Finset (V × V) :=
+  (S ×ˢ S).filter fun p => ¬ ∃ X ∈ P, p.1 ∈ X ∧ p.2 ∈ X
+
+/-- Adjacent pairs between two different parts of `P` that are not complete to each other
+(paper, proof of 6.1: the wrong pairs of a layout, with `J` the graph of complete pairs). -/
+noncomputable def wrong (G : SimpleGraph V) (P : Finset (Finset V)) : Finset (V × V) :=
+  (P.offDiag.filter fun XY => ¬ Complete G XY.1 XY.2).biUnion
+    fun XY => (XY.1 ×ˢ XY.2).filter fun p => G.Adj p.1 p.2
+
+/-- A layout (proof of 6.1): disjoint parts of `S` of size `≥ ε^(2d)|S|`, with
+`Σ |X|^(1/d) ≥ |S|^(1/d)` and at most `x` times as many wrong pairs as decided pairs. -/
+structure IsLayout (G : SimpleGraph V) (S : Finset V) (ε x : ℝ) (d : ℕ)
+    (P : Finset (Finset V)) : Prop where
+  sub : ∀ X ∈ P, X ⊆ S
+  disj : ∀ X ∈ P, ∀ Y ∈ P, X ≠ Y → Disjoint X Y
+  card : ∀ X ∈ P, ε ^ (2 * d) * S.card ≤ (X.card : ℝ)
+  sum : (S.card : ℝ) ^ ((d : ℝ)⁻¹) ≤ ∑ X ∈ P, (X.card : ℝ) ^ ((d : ℝ)⁻¹)
+  few_wrong : ((wrong G P).card : ℝ) ≤ x * (decided S P).card
+
+/-- Membership in `wrong`: an adjacent pair between two different, not complete parts. -/
+theorem mem_wrong {G : SimpleGraph V} {P : Finset (Finset V)} {p : V × V} :
+    p ∈ wrong G P ↔ ∃ X ∈ P, ∃ Y ∈ P, X ≠ Y ∧ ¬ Complete G X Y ∧ p.1 ∈ X ∧ p.2 ∈ Y ∧
+      G.Adj p.1 p.2 := by
+  simp only [wrong, mem_biUnion, mem_filter, mem_offDiag, mem_product, Prod.exists]
+  constructor
+  · rintro ⟨X, Y, ⟨⟨hX, hY, hXY⟩, hc⟩, ⟨h1, h2⟩, h3⟩
+    exact ⟨X, hX, Y, hY, hXY, hc, h1, h2, h3⟩
+  · rintro ⟨X, hX, Y, hY, hXY, hc, h1, h2, h3⟩
+    exact ⟨X, Y, ⟨⟨hX, hY, hXY⟩, hc⟩, ⟨h1, h2⟩, h3⟩
+
+/-- The edges between two different parts that are not complete are wrong pairs. -/
+theorem cross_le_card_wrong (G : SimpleGraph V) {P : Finset (Finset V)} {X Y : Finset V}
+    (hX : X ∈ P) (hY : Y ∈ P) (hXY : X ≠ Y) (hc : ¬ Complete G X Y) :
+    cross G X Y ≤ (wrong G P).card := by
+  unfold cross
+  apply card_le_card
+  intro p hp
+  rw [mem_filter, mem_product] at hp
+  exact mem_wrong.mpr ⟨X, hX, Y, hY, hXY, hc, hp.1.1, hp.1.2, hp.2⟩
+
+/-- Refining the parts keeps decided pairs decided. -/
+theorem decided_mono (S : Finset V) {P P' : Finset (Finset V)}
+    (h : ∀ Y ∈ P', ∃ X ∈ P, Y ⊆ X) : decided S P ⊆ decided S P' := by
+  intro p hp
+  simp only [decided, mem_filter] at hp ⊢
+  refine ⟨hp.1, fun ⟨Y, hY, h1, h2⟩ => hp.2 ?_⟩
+  obtain ⟨X, hX, hYX⟩ := h Y hY
+  exact ⟨X, hX, hYX h1, hYX h2⟩
+
+/-- In a pure or `x`-sparse blockade, two blocks that are not complete have at most
+`x |B i| |B j|` edges between them. -/
+theorem cross_le_of_pure_or_sparse (G : SimpleGraph V) {x : ℝ} (hx : 0 ≤ x) {B : ℕ → Finset V}
+    {k : ℕ} (hBG : PureBlk G B k ∨ SparseBlk G x B k) {i j : ℕ} (hi : i < k) (hj : j < k)
+    (hij : i ≠ j) (hc : ¬ Complete G (B i) (B j)) :
+    (cross G (B i) (B j) : ℝ) ≤ x * (B i).card * (B j).card := by
+  rcases hBG with hp | hs
+  · rcases hp i hi j hj hij with h | h
+    · exact absurd h hc
+    · have : cross G (B i) (B j) = 0 := by
+        unfold cross
+        rw [card_eq_zero, filter_eq_empty_iff]
+        intro p hp
+        rw [mem_product] at hp
+        exact h _ hp.1 _ hp.2
+      rw [this]
+      push_cast
+      positivity
+  · rcases lt_or_gt_of_ne hij with h | h
+    · rw [cross_comm]
+      calc (cross G (B j) (B i) : ℝ) ≤ x * (B j).card * (B i).card :=
+            cross_le_of_sparseTo (hs i hi j hj h)
+        _ = x * (B i).card * (B j).card := by ring
+    · exact cross_le_of_sparseTo (hs j hj i hi h)
+
+/-- A pure or `x`-sparse blockade is complete-or-weakly-`y`-sparse for every `y ≥ x`. -/
+theorem coWBlk_of_pure_or_sparse (G : SimpleGraph V) {x y : ℝ} (hx : 0 ≤ x) (hxy : x ≤ y)
+    {B : ℕ → Finset V} {k : ℕ} (hBG : PureBlk G B k ∨ SparseBlk G x B k) : CoWBlk G y B k := by
+  intro i hi j hj hij
+  by_cases hc : Complete G (B i) (B j)
+  · exact Or.inl hc
+  · right
+    calc (cross G (B i) (B j) : ℝ) ≤ x * (B i).card * (B j).card :=
+          cross_le_of_pure_or_sparse G hx hBG hi hj hij hc
+      _ ≤ y * (B i).card * (B j).card := by gcongr
+
+/-- (Claim 6.1.1) A layout with at least `1/ε` parts is the blockade 6.1 asks for: two parts
+that are not complete carry at most `x |S|² ≤ ε^d |X||Y|` edges. -/
+theorem claim611 (G : SimpleGraph V) (S : Finset V) {ε : ℝ} (hε : 0 < ε) (hε1 : ε < 1) {d : ℕ}
+    (hd : 1 ≤ d) {P : Finset (Finset V)} (hP : IsLayout G S ε (ε ^ (5 * d)) d P)
+    (hk : 1 / ε ≤ P.card) :
+    ∃ k : ℕ, 1 / ε ≤ k ∧ ∃ B, IsBlk B k ((ε ^ (5 * d)) ^ (2 * d) * S.card) S ∧
+      CoWBlk G (ε ^ d) B k := by
+  let e := P.equivFin
+  let B : ℕ → Finset V := fun i => if h : i < P.card then (e.symm ⟨i, h⟩ : Finset V) else ∅
+  have hBmem : ∀ i (h : i < P.card), B i ∈ P := fun i h => by
+    simp only [B, dif_pos h]; exact (e.symm ⟨i, h⟩).2
+  have hBne : ∀ i < P.card, ∀ j < P.card, i ≠ j → B i ≠ B j := by
+    intro i hi j hj hij h
+    simp only [B, dif_pos hi, dif_pos hj] at h
+    exact hij (Fin.mk.inj_iff.mp (e.symm.injective (Subtype.ext h)))
+  have hS0 : (0:ℝ) ≤ S.card := by positivity
+  have hx1 : ε ^ (5 * d) ≤ ε := pow_le_of_le_one hε.le hε1.le (by omega)
+  have hw : ∀ i < P.card, ε ^ (2 * d) * S.card ≤ (B i).card := fun i hi => hP.card _ (hBmem i hi)
+  refine ⟨P.card, hk, B, ⟨fun i hi => hP.sub _ (hBmem i hi), fun i hi j hj hij =>
+    hP.disj _ (hBmem i hi) _ (hBmem j hj) (hBne i hi j hj hij), fun i hi => le_trans ?_ (hw i hi)⟩,
+    fun i hi j hj hij => ?_⟩
+  · exact mul_le_mul_of_nonneg_right (pow_le_pow_left₀ (by positivity) hx1 _) hS0
+  · by_cases hc : Complete G (B i) (B j)
+    · exact Or.inl hc
+    · right
+      have h1 := cross_le_card_wrong G (hBmem i hi) (hBmem j hj) (hBne i hi j hj hij) hc
+      have h2 : ((decided S P).card : ℝ) ≤ S.card * S.card := by
+        have : (decided S P).card ≤ (S ×ˢ S).card := card_le_card (filter_subset _ _)
+        rw [card_product] at this
+        exact_mod_cast this
+      have h3 : ε ^ (2 * d) * S.card * (ε ^ (2 * d) * S.card) ≤ (B i).card * (B j).card :=
+        mul_le_mul (hw i hi) (hw j hj) (by positivity) (Nat.cast_nonneg _)
+      calc (cross G (B i) (B j) : ℝ) ≤ (wrong G P).card := by exact_mod_cast h1
+        _ ≤ ε ^ (5 * d) * (decided S P).card := hP.few_wrong
+        _ ≤ ε ^ (5 * d) * (S.card * S.card) := mul_le_mul_of_nonneg_left h2 (by positivity)
+        _ = ε ^ d * (ε ^ (2 * d) * S.card * (ε ^ (2 * d) * S.card)) := by ring
+        _ ≤ ε ^ d * ((B i).card * (B j).card) := mul_le_mul_of_nonneg_left h3 (by positivity)
+        _ = ε ^ d * (B i).card * (B j).card := by ring
+
+/-- (Claim 6.1.2, the refinement step) Replacing a part `A` of a layout by the blocks of a pure
+or `x`-sparse blockade in `A` (blocks of size `≥ ε^(2d)|S|` with `Σ |B i|^(1/d) ≥ |A|^(1/d)`)
+gives a layout with `k - 1` more parts: new wrong pairs lie between blocks, at most `x` times the
+newly decided pairs. -/
+theorem layout_refine (G : SimpleGraph V) (S : Finset V) {ε x w : ℝ} {d : ℕ} (hx : 0 ≤ x)
+    {P : Finset (Finset V)} (hP : IsLayout G S ε x d P) {A : Finset V} (hA : A ∈ P)
+    {k : ℕ} {B : ℕ → Finset V} (hB : IsBlk B k w A) (hw0 : 0 < w)
+    (hw : ε ^ (2 * d) * S.card ≤ w)
+    (hsum : (A.card : ℝ) ^ ((d : ℝ)⁻¹) ≤ ∑ i ∈ range k, ((B i).card : ℝ) ^ ((d : ℝ)⁻¹))
+    (hBG : PureBlk G B k ∨ SparseBlk G x B k) :
+    ∃ P', IsLayout G S ε x d P' ∧ P'.card + 1 = P.card + k := by
+  have hAS := hP.sub A hA
+  have hBA : ∀ i < k, B i ⊆ A := hB.sub
+  have hBne : ∀ i < k, (B i).Nonempty := fun i hi => by
+    rw [← card_pos]
+    have := hB.card i hi
+    exact_mod_cast (show (0:ℝ) < (B i).card by linarith)
+  have hinj : Set.InjOn B (range k : Set ℕ) := by
+    intro i hi j hj h
+    by_contra hij
+    rw [coe_range, Set.mem_Iio] at hi hj
+    have hd := hB.disj i hi j hj hij
+    rw [h] at hd
+    exact (hBne j hj).ne_empty (disjoint_self.mp hd)
+  have hdisjQ : ∀ Y ∈ P.erase A, ∀ i < k, Disjoint Y (B i) := fun Y hY i hi =>
+    disjoint_of_subset_right (hBA i hi) (hP.disj Y (mem_of_mem_erase hY) A hA (ne_of_mem_erase hY))
+  set N := (range k).image B with hN
+  have hmemN : ∀ {Y}, Y ∈ N ↔ ∃ i < k, B i = Y := by
+    intro Y; simp only [hN, mem_image, mem_range]
+  have hQN : Disjoint (P.erase A) N := by
+    rw [Finset.disjoint_left]
+    intro Y hY hYN
+    obtain ⟨i, hi, rfl⟩ := hmemN.mp hYN
+    exact (hBne i hi).ne_empty (disjoint_self.mp (hdisjQ _ hY i hi))
+  have hNc : N.card = k := by rw [hN, card_image_of_injOn hinj, card_range]
+  have hPc : 1 ≤ P.card := card_pos.mpr ⟨A, hA⟩
+  set P' := P.erase A ∪ N with hP'
+  have hP'c : P'.card + 1 = P.card + k := by
+    rw [hP', card_union_of_disjoint hQN, card_erase_of_mem hA, hNc]
+    omega
+  have hcases : ∀ {Y}, Y ∈ P' → (Y ∈ P ∧ Y ≠ A ∧ ∀ i < k, Disjoint Y (B i)) ∨ ∃ i < k, B i = Y := by
+    intro Y hY
+    rcases mem_union.mp hY with hY | hY
+    · exact Or.inl ⟨mem_of_mem_erase hY, ne_of_mem_erase hY, hdisjQ Y hY⟩
+    · exact Or.inr (hmemN.mp hY)
+  -- decided and wrong pairs
+  set R := (range k).offDiag.biUnion fun ij => B ij.1 ×ˢ B ij.2 with hR
+  set Rw := ((range k).offDiag.filter fun ij => ¬ Complete G (B ij.1) (B ij.2)).biUnion
+    fun ij => (B ij.1 ×ˢ B ij.2).filter fun p => G.Adj p.1 p.2 with hRw
+  have hdecP : decided S P ⊆ decided S P' := decided_mono S fun Y hY => by
+    rcases hcases hY with ⟨hY, -, -⟩ | ⟨i, hi, rfl⟩
+    · exact ⟨Y, hY, subset_rfl⟩
+    · exact ⟨A, hA, hBA i hi⟩
+  have hRdec : R ⊆ decided S P' := by
+    intro p hp
+    rw [hR, mem_biUnion] at hp
+    obtain ⟨⟨i, j⟩, hij, hp⟩ := hp
+    rw [mem_offDiag, mem_range, mem_range] at hij
+    rw [mem_product] at hp
+    simp only [decided, mem_filter, mem_product]
+    refine ⟨⟨hAS (hBA i hij.1 hp.1), hAS (hBA j hij.2.1 hp.2)⟩, ?_⟩
+    rintro ⟨Y, hY, h1, h2⟩
+    rcases hcases hY with ⟨-, -, hYd⟩ | ⟨l, hl, rfl⟩
+    · exact Finset.disjoint_left.mp (hYd i hij.1) h1 hp.1
+    · have hli : l = i := by
+        by_contra h; exact Finset.disjoint_left.mp (hB.disj l hl i hij.1 h) h1 hp.1
+      have hlj : l = j := by
+        by_contra h; exact Finset.disjoint_left.mp (hB.disj l hl j hij.2.1 h) h2 hp.2
+      exact hij.2.2 (hli.symm.trans hlj)
+  have hRdisj : Disjoint R (decided S P) := by
+    rw [Finset.disjoint_left]
+    intro p hp hpd
+    rw [hR, mem_biUnion] at hp
+    obtain ⟨⟨i, j⟩, hij, hp⟩ := hp
+    rw [mem_offDiag, mem_range, mem_range] at hij
+    rw [mem_product] at hp
+    simp only [decided, mem_filter] at hpd
+    exact hpd.2 ⟨A, hA, hBA i hij.1 hp.1, hBA j hij.2.1 hp.2⟩
+  have hcardR : (R.card : ℝ) = ∑ ij ∈ (range k).offDiag, ((B ij.1).card : ℝ) * (B ij.2).card := by
+    rw [hR, card_biUnion]
+    · push_cast
+      simp only [card_product, Nat.cast_mul]
+    · intro a ha b hb hab
+      rw [mem_coe, mem_offDiag, mem_range, mem_range] at ha hb
+      show Disjoint (B a.1 ×ˢ B a.2) (B b.1 ×ˢ B b.2)
+      rw [disjoint_product]
+      by_cases h1 : a.1 = b.1
+      · right; exact hB.disj _ ha.2.1 _ hb.2.1 (fun h2 => hab (Prod.ext h1 h2))
+      · left; exact hB.disj _ ha.1 _ hb.1 h1
+  have hRwR : (Rw.card : ℝ) ≤ x * R.card := by
+    have h1 : Rw.card ≤ ∑ ij ∈ (range k).offDiag.filter (fun ij => ¬ Complete G (B ij.1) (B ij.2)),
+        cross G (B ij.1) (B ij.2) := card_biUnion_le
+    have h1' : (Rw.card : ℝ) ≤ ∑ ij ∈ (range k).offDiag.filter
+        (fun ij => ¬ Complete G (B ij.1) (B ij.2)), (cross G (B ij.1) (B ij.2) : ℝ) := by
+      exact_mod_cast h1
+    rw [hcardR, mul_sum]
+    refine h1'.trans ((sum_le_sum fun ij hij => ?_).trans
+      (sum_le_sum_of_subset_of_nonneg (filter_subset _ _) fun _ _ _ => by positivity))
+    rw [mem_filter, mem_offDiag, mem_range, mem_range] at hij
+    rw [← mul_assoc]
+    exact cross_le_of_pure_or_sparse G hx hBG hij.1.1 hij.1.2.1 hij.1.2.2 hij.2
+  have hW : wrong G P' ⊆ wrong G P ∪ Rw := by
+    intro p hp
+    obtain ⟨X, hX, Y, hY, hXY, hc, h1, h2, hadj⟩ := mem_wrong.mp hp
+    rw [mem_union]
+    rcases hcases hX with ⟨hX, hXA, -⟩ | ⟨i, hi, rfl⟩ <;>
+      rcases hcases hY with ⟨hY, hYA, -⟩ | ⟨j, hj, rfl⟩
+    · exact Or.inl (mem_wrong.mpr ⟨X, hX, Y, hY, hXY, hc, h1, h2, hadj⟩)
+    · refine Or.inl (mem_wrong.mpr ⟨X, hX, A, hA, hXA, fun h => hc fun a ha b hb =>
+        h a ha b (hBA j hj hb), h1, hBA j hj h2, hadj⟩)
+    · refine Or.inl (mem_wrong.mpr ⟨A, hA, Y, hY, hYA.symm, fun h => hc fun a ha b hb =>
+        h a (hBA i hi ha) b hb, hBA i hi h1, h2, hadj⟩)
+    · right
+      rw [hRw, mem_biUnion]
+      refine ⟨(i, j), mem_filter.mpr ⟨mem_offDiag.mpr ⟨mem_range.mpr hi, mem_range.mpr hj,
+        fun h => hXY (congrArg B h)⟩, hc⟩, mem_filter.mpr ⟨mem_product.mpr ⟨h1, h2⟩, hadj⟩⟩
+  refine ⟨P', ⟨fun Y hY => ?_, fun X hX Y hY hXY => ?_, fun Y hY => ?_, ?_, ?_⟩, hP'c⟩
+  · rcases hcases hY with ⟨hY, -, -⟩ | ⟨i, hi, rfl⟩
+    · exact hP.sub Y hY
+    · exact (hBA i hi).trans hAS
+  · rcases hcases hX with ⟨hX, hXA, hXd⟩ | ⟨i, hi, rfl⟩ <;>
+      rcases hcases hY with ⟨hY, hYA, hYd⟩ | ⟨j, hj, rfl⟩
+    · exact hP.disj X hX Y hY hXY
+    · exact hXd j hj
+    · exact (hYd i hi).symm
+    · exact hB.disj i hi j hj (fun h => hXY (congrArg B h))
+  · rcases hcases hY with ⟨hY, -, -⟩ | ⟨i, hi, rfl⟩
+    · exact hP.card Y hY
+    · exact hw.trans (hB.card i hi)
+  · rw [hP', sum_union hQN, hN, sum_image hinj]
+    have := hP.sum
+    rw [← sum_erase_add P _ hA] at this
+    linarith
+  · have hc1 : ((decided S P).card : ℝ) + R.card ≤ (decided S P').card := by
+      have : (decided S P ∪ R).card ≤ (decided S P').card := card_le_card (union_subset hdecP hRdec)
+      rw [card_union_of_disjoint hRdisj.symm] at this
+      exact_mod_cast this
+    have hc2 : ((wrong G P').card : ℝ) ≤ (wrong G P).card + Rw.card := by
+      have := (card_le_card hW).trans (card_union_le _ _)
+      exact_mod_cast this
+    have := hP.few_wrong
+    calc ((wrong G P').card : ℝ) ≤ (wrong G P).card + Rw.card := hc2
+      _ ≤ x * (decided S P).card + x * R.card := add_le_add this hRwR
+      _ = x * ((decided S P).card + R.card) := by ring
+      _ ≤ x * (decided S P').card := mul_le_mul_of_nonneg_left hc1 hx
+
+/-- (6.1) Layout argument: if every subset `F` with `|F| ≥ ε^d |S|` has a pure or
+`ε^(5d)`-sparse `(k, |F|/k^d)`-blockade (`2 ≤ k ≤ ε^(-5d)`), then `S` has a blockade of length
+`≥ 1/ε` and width `ε^(10d²)|S|` whose pairs are complete or weakly `ε^d`-sparse. Proof: refine a
+layout (`IsLayout`) at its largest part until it has `1/ε` parts (`claim611`, `layout_refine`). -/
 theorem thm61 (G : SimpleGraph V) (S : Finset V) {ε : ℝ} (hε : 0 < ε) (hε2 : ε < 1 / 2)
     (d : ℕ) (hd : 1 ≤ d) (hcard : (1 / ε) ^ (10 * d ^ 2) ≤ (S.card : ℝ))
     (hyp : ∀ F ⊆ S, ε ^ d * S.card ≤ F.card →
@@ -1935,15 +2210,145 @@ theorem thm61 (G : SimpleGraph V) (S : Finset V) {ε : ℝ} (hε : 0 < ε) (hε2
         (PureBlk G B k ∨ SparseBlk G (ε ^ (5 * d)) B k)) :
     ∃ k : ℕ, 1 / ε ≤ k ∧ ∃ B, IsBlk B k ((ε ^ (5 * d)) ^ (2 * d) * S.card) S ∧
       CoWBlk G (ε ^ d) B k := by
-  sorry
+  by_contra hcon
+  have hε1 : ε < 1 := by linarith
+  set x := ε ^ (5 * d) with hxdef
+  have hx0 : 0 < x := by positivity
+  have hxε : x ≤ ε := pow_le_of_le_one hε.le hε1.le (by omega)
+  have hS1 : (1:ℝ) ≤ S.card :=
+    le_trans (one_le_pow₀ (by rw [le_div_iff₀ hε]; linarith)) hcard
+  have hd0 : d ≠ 0 := by omega
+  have hdinv : (0:ℝ) ≤ (d:ℝ)⁻¹ := by positivity
+  have step : ∀ P, IsLayout G S ε x d P → ∃ P', IsLayout G S ε x d P' ∧ P.card < P'.card := by
+    intro P hP
+    have hPc : (P.card : ℝ) < 1 / ε := by
+      by_contra h
+      push_neg at h
+      exact hcon (claim611 G S hε hε1 hd hP h)
+    have hPne : P.Nonempty := by
+      rw [nonempty_iff_ne_empty]
+      rintro rfl
+      have h1 := hP.sum
+      rw [sum_empty] at h1
+      have : (0:ℝ) < (S.card : ℝ) ^ ((d:ℝ)⁻¹) := Real.rpow_pos_of_pos (by linarith) _
+      linarith
+    obtain ⟨A, hA, hmax⟩ := exists_max_image P (fun X => X.card) hPne
+    have hAS := hP.sub A hA
+    have hsumle : ∑ X ∈ P, (X.card : ℝ) ^ ((d:ℝ)⁻¹) ≤ P.card * (A.card : ℝ) ^ ((d:ℝ)⁻¹) := by
+      have := sum_le_card_nsmul P (fun X => (X.card : ℝ) ^ ((d:ℝ)⁻¹)) ((A.card:ℝ) ^ ((d:ℝ)⁻¹))
+        (fun X hX => Real.rpow_le_rpow (by positivity) (by exact_mod_cast hmax X hX) hdinv)
+      simpa [nsmul_eq_mul] using this
+    have hroot : ε * (S.card : ℝ) ^ ((d:ℝ)⁻¹) ≤ (A.card : ℝ) ^ ((d:ℝ)⁻¹) := by
+      have h1 := hP.sum.trans hsumle
+      have h2 : (P.card:ℝ) * (A.card : ℝ) ^ ((d:ℝ)⁻¹) ≤ (1 / ε) * (A.card : ℝ) ^ ((d:ℝ)⁻¹) :=
+        mul_le_mul_of_nonneg_right hPc.le (by positivity)
+      have h3 := h1.trans h2
+      rw [div_mul_eq_mul_div, one_mul, le_div_iff₀ hε] at h3
+      linarith
+    have hAbig : ε ^ d * S.card ≤ A.card := by
+      have := pow_le_pow_left₀ (by positivity) hroot d
+      rwa [mul_pow, Real.rpow_inv_natCast_pow (by positivity) hd0,
+        Real.rpow_inv_natCast_pow (by positivity) hd0] at this
+    obtain ⟨k, hk2, hkx, B, hB, hBG⟩ := hyp A hAS hAbig
+    have hk0 : (0:ℝ) < k := by exact_mod_cast (show 0 < k by omega)
+    have hA0 : (0:ℝ) < A.card := lt_of_lt_of_le (by positivity) hAbig
+    have hw0 : 0 < (A.card : ℝ) / (k:ℝ) ^ d := by positivity
+    by_cases hkε : 1 / ε ≤ k
+    · refine absurd ⟨k, hkε, B, hB.mono hAS ?_, coWBlk_of_pure_or_sparse G hx0.le
+        (pow_le_pow_of_le_one hε.le hε1.le (by omega)) hBG⟩ hcon
+      rw [le_div_iff₀ (by positivity)]
+      have hxk : x * k ≤ 1 := by rw [le_div_iff₀ hx0] at hkx; linarith
+      have hxe : x ^ d ≤ ε ^ d := pow_le_pow_left₀ hx0.le hxε d
+      calc x ^ (2 * d) * S.card * (k:ℝ) ^ d = x ^ d * S.card * (x * k) ^ d := by ring
+        _ ≤ x ^ d * S.card * 1 :=
+            mul_le_mul_of_nonneg_left (pow_le_one₀ (by positivity) hxk) (by positivity)
+        _ ≤ ε ^ d * S.card := by rw [mul_one]; exact mul_le_mul_of_nonneg_right hxe (by positivity)
+        _ ≤ A.card := hAbig
+    · push_neg at hkε
+      have hwk : ε ^ (2 * d) * S.card ≤ (A.card : ℝ) / (k:ℝ) ^ d := by
+        rw [le_div_iff₀ (by positivity)]
+        have hek : ε * k ≤ 1 := by rw [lt_div_iff₀ hε] at hkε; linarith
+        calc ε ^ (2 * d) * S.card * (k:ℝ) ^ d = ε ^ d * S.card * (ε * k) ^ d := by ring
+          _ ≤ ε ^ d * S.card * 1 :=
+              mul_le_mul_of_nonneg_left (pow_le_one₀ (by positivity) hek) (by positivity)
+          _ ≤ A.card := by rw [mul_one]; exact hAbig
+      have hsumB : (A.card : ℝ) ^ ((d:ℝ)⁻¹) ≤ ∑ i ∈ range k, ((B i).card : ℝ) ^ ((d:ℝ)⁻¹) := by
+        have hterm : ∀ i ∈ range k,
+            (A.card : ℝ) ^ ((d:ℝ)⁻¹) / k ≤ ((B i).card : ℝ) ^ ((d:ℝ)⁻¹) := by
+          intro i hi
+          have := Real.rpow_le_rpow hw0.le (hB.card i (mem_range.mp hi)) hdinv
+          rwa [Real.div_rpow (by positivity) (by positivity),
+            Real.pow_rpow_inv_natCast hk0.le hd0] at this
+        have := card_nsmul_le_sum (range k) _ _ hterm
+        rw [card_range, nsmul_eq_mul, mul_div_cancel₀ _ hk0.ne'] at this
+        exact this
+      obtain ⟨P', hP', hc⟩ := layout_refine G S hx0.le hP hA hB hw0 hwk hsumB hBG
+      exact ⟨P', hP', by omega⟩
+  have hinit : IsLayout G S ε x d {S} := by
+    refine ⟨fun X hX => (mem_singleton.mp hX).subset, fun X hX Y hY h =>
+      absurd ((mem_singleton.mp hX).trans (mem_singleton.mp hY).symm) h, fun X hX => ?_,
+      by rw [sum_singleton], ?_⟩
+    · rw [mem_singleton.mp hX]
+      have : ε ^ (2 * d) ≤ 1 := pow_le_one₀ hε.le hε1.le
+      nlinarith
+    · have : wrong G {S} = ∅ := by
+        ext p
+        simp only [mem_wrong, mem_singleton, notMem_empty, iff_false]
+        rintro ⟨X, rfl, Y, rfl, h, -⟩
+        exact h rfl
+      rw [this, card_empty]
+      push_cast
+      positivity
+  have hall : ∀ n : ℕ, ∃ P, IsLayout G S ε x d P ∧ n ≤ P.card := by
+    intro n
+    induction n with
+    | zero => exact ⟨{S}, hinit, Nat.zero_le _⟩
+    | succ n ih =>
+      obtain ⟨P, hP, hn⟩ := ih
+      obtain ⟨P', hP', hlt⟩ := step P hP
+      exact ⟨P', hP', by omega⟩
+  obtain ⟨P, hP, hn⟩ := hall ⌈1 / ε⌉₊
+  exact hcon (claim611 G S hε hε1 hd hP ((Nat.le_ceil _).trans (by exact_mod_cast hn)))
 
-/-- (6.2 = 3.4) -/
+/-- (6.2 = 3.4) In a large house-free set, a blockade of length `≥ 1/ε` and width
+`ε^(10d²)|S|` whose pairs are complete or weakly `ε^d`-sparse: 5.5 with `x = ε^(5d)`, then 6.1. -/
 theorem lemma62 : ∃ d : ℕ, 40 ≤ d ∧ ∀ {ε : ℝ}, 0 < ε → ε < 1 / 2 →
     ∀ {V : Type} [Fintype V] [DecidableEq V] (G : SimpleGraph V) (S : Finset V),
       FreeOn house G S → (1 / ε) ^ (10 * d ^ 2) ≤ (S.card : ℝ) →
       ∃ k : ℕ, 1 / ε ≤ k ∧ ∃ B, IsBlk B k (ε ^ (10 * d ^ 2) * S.card) S ∧
         CoWBlk G (ε ^ d) B k := by
-  sorry
+  obtain ⟨d, hd40, h55⟩ := lemma55
+  refine ⟨d, hd40, ?_⟩
+  intro ε hε hε2 V _ _ G S hS hcard
+  have hε1 : ε < 1 := by linarith
+  have hd : 1 ≤ d := by omega
+  have hx : 0 < ε ^ (5 * d) := by positivity
+  have hxd : ε ^ (5 * d) < 2⁻¹ ^ d := by
+    calc ε ^ (5 * d) ≤ ε ^ d := pow_le_pow_of_le_one hε.le hε1.le (by omega)
+      _ < 2⁻¹ ^ d := pow_lt_pow_left₀ (by linarith) hε.le (by omega)
+  have hyp : ∀ F ⊆ S, ε ^ d * S.card ≤ F.card →
+      ∃ k : ℕ, 2 ≤ k ∧ (k : ℝ) ≤ 1 / ε ^ (5 * d) ∧ ∃ B, IsBlk B k (F.card / (k : ℝ) ^ d) F ∧
+        (PureBlk G B k ∨ SparseBlk G (ε ^ (5 * d)) B k) := by
+    intro F hF hFc
+    apply h55 hx hxd G F (hS.mono hF)
+    set u := 1 / ε with hu
+    have hu1 : 1 ≤ u := by rw [hu, le_div_iff₀ hε]; linarith
+    have hεu : ε * u = 1 := by rw [hu]; field_simp
+    have e1 : (1 / ε ^ (5 * d)) ^ d = u ^ (5 * d * d) := by
+      rw [hu, one_div_pow, one_div_pow, ← pow_mul]
+    rw [e1]
+    have h1 : u ^ (5 * d * d) * u ^ d ≤ u ^ (10 * d ^ 2) := by
+      rw [← pow_add]; exact pow_le_pow_right₀ hu1 (by nlinarith)
+    have h2 : ε ^ d * u ^ d = 1 := by rw [← mul_pow, hεu, one_pow]
+    calc u ^ (5 * d * d) = ε ^ d * (u ^ (5 * d * d) * u ^ d) := by
+          rw [show ε ^ d * (u ^ (5 * d * d) * u ^ d) = u ^ (5 * d * d) * (ε ^ d * u ^ d) by ring,
+            h2, mul_one]
+      _ ≤ ε ^ d * u ^ (10 * d ^ 2) := mul_le_mul_of_nonneg_left h1 (by positivity)
+      _ ≤ ε ^ d * S.card := mul_le_mul_of_nonneg_left hcard (by positivity)
+      _ ≤ F.card := hFc
+  obtain ⟨k, hk, B, hB, hBc⟩ := thm61 G S hε hε2 d hd hcard hyp
+  refine ⟨k, hk, B, ?_, hBc⟩
+  rwa [← pow_mul, show 5 * d * (2 * d) = 10 * d ^ 2 by ring] at hB
 
 /-! ### Section 6: 7.1, 7.2 -/
 
