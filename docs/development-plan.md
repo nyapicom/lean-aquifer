@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-06（Erdős 61 `c5` の comb の準備と組み立て）
+最終更新: 2026-12-06（Erdős 61 `c5` の Finish）
 
 ## 目標と今の進め方
 
@@ -14,28 +14,33 @@
 |---|---|---|
 | 段階 1（解析） | 主張の完全一致の重複は小さい（コーパス内 0.3%）。同じ問題の別々の形式化は正規化ではほぼ一致せず、出典では束ねられる | [ADR 0007](decisions/0007-stage1-findings-and-direction.md)〜[0009](decisions/0009-l2-minimal.md)、`bench/stage1/` |
 | 段階 2（読み取り専用 MCP） | 基盤の補題は見つかれば効く（T4 で約 22% 短縮）。ただし AI が自分から検索を呼ぶかが律速 | [ADR 0010](decisions/0010-stage2-read-only-mcp.md)〜[0014](decisions/0014-natural-language-search.md)、`bench/` |
-| ドッグフーディング（23 問） | すべて verify L1（競技の幾何 3 問、formal-conjectures の Erdős 20 主張: 16・30 の 7 主張・36・41・43・44・50 `schoenberg`・`singular`・53 `upper`・59 EFR・61 `erha89`・`bnss23`・`p5`・168）。問題をまたいだメモの使用は 12 / 20（同じ分野が続いたとき）。道具の使われ方は ADR 0024 の表 | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
+| ドッグフーディング（24 問） | すべて verify L1（競技の幾何 3 問、formal-conjectures の Erdős 21 主張: 16・30 の 7 主張・36・41・43・44・50 `schoenberg`・`singular`・53 `upper`・59 EFR・61 `erha89`・`bnss23`・`p5`・`c5`・168）。問題をまたいだメモの使用は 13 / 21（同じ分野が続いたとき）。道具の使われ方は ADR 0024 の表 | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
 
 ## 現在地
 
 - 動いているもの: MCP の `search`（goal・出典・名前・言葉。言葉の検索は `AQUIFER_NL_MATHLIB=on` で Mathlib も対象。ADR 0023）、`check`（候補・`did_you_mean`・`deprecated`）、`verify`、`get`・`expand`・`resolve`、試行の記録
-- 証明済み: `dogfood/*.lean`（作業ファイル 23 個）。メモは `dogfood/Memo/*.lean` の 14 分野・計 440 件（memo_sync の数）（一覧は `search(source="memo")`）
+- 証明済み: `dogfood/*.lean`（作業ファイル 24 個）。メモは `dogfood/Memo/*.lean` の 14 分野・計 443 件（memo_sync の数）（一覧は `search(source="memo")`）
 - 起動・メモの同期・回帰テストは [dogfood/README.md](../dogfood/README.md) の「道具と場所」
 
 ## 次の作業
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [6 回目](retro/2026-12-03-2.md)）。
 
-1. Erdős 61 `c5` の Work。低次数化、幅を指定する comb 補題、comb から結論への組み立てを確認した。残る `sorry` は §3.1 の `exists_critical_comb`。最小反例の低次数集合から独立な歯をもつ comb を取り出す。[作業ファイル](../dogfood/Erdos61C5.lean)、[記録](../dogfood/log/2026-12-06-erdos61-c5.md)。同値な公開 Lean 証明（lax-54）があるため投稿対象外。ふりかえり 7 回目は Finish の後
+1. ふりかえり 7 回目。Erdős 61 の `bnss23`・`p5`・`c5` の記録を比較する。
+2. 改修の周。次の問題の前に起動待ちの費用が再発した条件を確かめ、改修候補を絞る。
+
+直近の Finish は Erdős 61 `c5`（served Lean・Mathlib v4.36.0、`verify` L1）。同値な公開 Lean 証明 lax-54 があるため投稿対象外。[記録](../dogfood/log/2026-12-06-erdos61-c5.md)
 
 ## 改修の候補
 
 `[回数|費用]`（費用は余分に使った道具の呼び出しの数の合計、— は記録にない）。費用の順。回数 2 以上か費用 10 以上は次の問題の前に直す（dogfood/README.md ルール 4）。
 
-1. `[1|4]` `prior_art.repos` は問題番号だけで、どの主張の証明か分からない（59 EFR 2）
-2. `[1|2]` `let` の局所定義で `linarith` が失敗するのに注がない（p5 24）。`nlinarith` の失敗に積の候補がない（p5 27）
-3. `[1|1]` 各 1 件: `uses_outside_imports` の誤り（59 EFR 23）、省いたインスタンス引数の「failed to synthesize」（61 7）、`rw` の失敗に強制・β 簡約の注がない（p5 18）、使用例を返す道具がない（p5 17）
-4. `[1|0]` 各 1 件: `check(only=)` の失敗で宣言ごとの通過なし、同じ誤りの重複、飛ばした `sorry` への `related_by_meaning`、`omega` の反例のメタ変数（p5 20・6・9・26）
+1. `[3|10]` MCP の初回 import と索引の準備を待つ間に直接 Lean とソース参照へ退避した（c5 3・7・9）。
+2. `[1|4]` `prior_art.repos` は問題番号だけで、どの主張の証明か分からない（59 EFR 2）
+3. `[1|2]` `let` の局所定義で `linarith` が失敗するのに注がない（p5 24）。`nlinarith` の失敗に積の候補がない（p5 27）
+4. `[1|1]` 各 1 件: `uses_outside_imports` の誤り（59 EFR 23）、省いたインスタンス引数の「failed to synthesize」（61 7）、`rw` の失敗に強制・β 簡約の注がない（p5 18）、使用例を返す道具がない（p5 17）
+5. `[1|0]` 各 1 件: `check(only=)` の失敗で宣言ごとの通過なし、同じ誤りの重複、飛ばした `sorry` への `related_by_meaning`、`omega` の反例のメタ変数（p5 20・6・9・26）
+6. 各 `[1|1]` Lax Archive の索引なし、private 宣言の `not_elaborated`、メモ再ビルド中の olean 欠落、相対パスの拒否、有限集合上の最大値の言葉の検索（c5 1・2・5・6・8）。
 
 直したものは [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
 
@@ -43,7 +48,7 @@
 
 状態の確認は `/Users/admin/g/erdos30-preflight/doc/status.sh submission 3000 <submission id>`。審査結果が出たらユーザーに見せ、登録と formal-conjectures への PR（Google CLA が要る）は指示を受けてから。トークンはリポジトリの外（`/Users/admin/g/erdos30-preflight/secret/`）
 
-- Erdős 61 `p5` は 2026-12-05 に Palomar に申請済み（`renk1gm06w9f`）。次のふりかえりで審査結果を確認する。[申請の記録](../dogfood/log/2026-12-03-erdos61-p5.md)
+- Erdős 61 `p5`（`renk1gm06w9f`）は Palomar で `review-ready`。機械検証通過、審査の blocking・警告・コメントなし。登録はユーザーの指示を待つ。[申請と審査の記録](../dogfood/log/2026-12-03-erdos61-p5.md)
 - 登録済みの 4 件（Erdős 30 `balogh_furedi_roy`・`obryant`、53 `upper`、59 EFR、61 `erha89`）の formal-conjectures への `formal_proof` のリンクの PR: #9195（30）・#9196（53）・#9197（59）・#9198（61）。2026-12-04 に 2 人が approve、auto-merge 有効。必須チェックのワークフローが初めての貢献者なので維持者の承認待ち（`action_required`）で BLOCKED。承認を依頼済み。マージされたら索引の `formal_proof` を確かめる。手順は [記録](../dogfood/log/2026-12-02-publish-erdos30-bounds.md) の末尾。61 `erha89` の formalization.yaml の `relationship: "follows"` は v0.4 のスキーマにない（直すかはユーザーに相談）
 - Erdős 61 `variants.bnss23`（https://github.com/nyapicom/erdos61-bnss23 commit b252013）: `m0jojqqk2oaz`。2026-12-03 13:14 UTC に `review-ready`（`codex:gpt-6-sol`、blocking なし・警告なし・コメントなし、`review_sha256` 625d89f6…）。2026-12-04 にユーザーの指示で登録した（`review_sha256` を直前に確かめた）。次: #9195〜#9198 がマージされた後に formal-conjectures に `formal_proof` の PR（30・53・59・61 と同じ手順）。初めての貢献者でなくなればワークフローの手動承認が要らず、維持者の手間が減るため（2026-12-04 ユーザーと決めた）。[記録](../dogfood/log/2026-12-03-erdos61-bnss23.md)。以後の投稿は formalization.yaml を `check-jsonschema` で確かめる
 

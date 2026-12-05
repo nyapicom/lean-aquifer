@@ -14,7 +14,7 @@ Sum the independence numbers over the anticomplete blocks, and bound each
 block's κ below by criticality. Choose τ small enough for the sum to contradict
 the original counterexample (4.4). The square root of the product gives the exponent τ/2.
 
-次: 作業ファイル全体を check し、Erdos61C5Dogfood.c5 を verify して公理を確認する。
+検証済み: Aquifer verify L1。公理は propext, Classical.choice, Quot.sound。
 Rödl の集合 X では δ' := |X|/|G| ≥ δ とし、指数の選択は下限 δ で一様に行う。
 -/
 import FormalConjectures.ErdosProblems.«61»
