@@ -845,13 +845,14 @@ theorem card_le_two_mul_good (G : SimpleGraph V) (D : Finset V) (a : ℕ → V) 
   linarith
 
 /-- One layer of the comb lemma: if every vertex of `A` has `≤ 3t/2` neighbours in `D ⊆ B`, then
-either there is a `(k, |B|/k²)`-comb, or a set `U ⊆ D` with `|U|² ≤ 18 |B| t` after whose removal
+either there is a `(k, Γ/k²)`-comb, or a set `U ⊆ D` with `|U|² ≤ 18 Γ t` after whose removal
 every vertex of `A` has `≤ t` neighbours in `D ∖ U`. -/
-theorem comb_layer (G : SimpleGraph V) (A B D : Finset V) (v₀ : V) (hDB : D ⊆ B) {t : ℝ}
+theorem comb_layer_of_width (G : SimpleGraph V) (A B D : Finset V) (v₀ : V) (hDB : D ⊆ B)
+    {Γ t : ℝ} (hΓ : 0 ≤ Γ)
     (ht : 0 < t) (hdeg : ∀ x ∈ A, ((D.filter (G.Adj x)).card : ℝ) ≤ 3 / 2 * t) :
-    (∃ U ⊆ D, (U.card : ℝ) ^ 2 ≤ 18 * B.card * t ∧
+    (∃ U ⊆ D, (U.card : ℝ) ^ 2 ≤ 18 * Γ * t ∧
       ∀ x ∈ A, (((D \ U).filter (G.Adj x)).card : ℝ) ≤ t) ∨
-    ∃ k ≥ 1, ∃ a C, IsComb G A B a C k (B.card / (k : ℝ) ^ 2) := by
+    ∃ k ≥ 1, ∃ a C, IsComb G A B a C k (Γ / (k : ℝ) ^ 2) := by
   obtain ⟨k, a, hval, hstop⟩ := exists_greedy_private G A D v₀ ht
   set P : ℕ → Finset V := fun i =>
     D.filter (fun b => (∀ j < i, ¬ G.Adj (a j) b) ∧ G.Adj (a i) b) with hPdef
@@ -873,13 +874,13 @@ theorem comb_layer (G : SimpleGraph V) (A B D : Finset V) (v₀ : V) (hDB : D �
   obtain ⟨I, hIk, hkept, hnk⟩ := exists_good_indices G a k P t hPnon
   have hk2 := card_le_two_mul_good G D a P k ht I hIk hPsub hPcard
     (fun i hi => hdeg _ (hval i hi).1) hdisj hnk
-  by_cases hcomb : 1 ≤ I.card ∧ (B.card : ℝ) ≤ (I.card : ℝ) ^ 2 * (t / 2)
+  by_cases hcomb : 1 ≤ I.card ∧ Γ ≤ (I.card : ℝ) ^ 2 * (t / 2)
   · right
     refine ⟨I.card, hcomb.1, ?_⟩
     have hIpos : (0:ℝ) < (I.card : ℝ) ^ 2 := by
       have : (1:ℝ) ≤ I.card := by exact_mod_cast hcomb.1
       positivity
-    have hw : (B.card : ℝ) / (I.card : ℝ) ^ 2 ≤ t / 2 := by
+    have hw : Γ / (I.card : ℝ) ^ 2 ≤ t / 2 := by
       rw [div_le_iff₀ hIpos]; linarith [hcomb.2]
     have hIk' : ∀ i ∈ I, i < k := fun i hi => mem_range.mp (hIk hi)
     apply isComb_of_finset G A B I a
@@ -915,12 +916,11 @@ theorem comb_layer (G : SimpleGraph V) (A B D : Finset V) (v₀ : V) (hDB : D �
         simpa [sum_const, nsmul_eq_mul] using this
       set u := ((D.filter (fun b => ∃ j < k, G.Adj (a j) b)).card : ℝ)
       have hu0 : 0 ≤ u := by positivity
-      have hB0 : (0:ℝ) ≤ B.card := by positivity
       rcases Nat.eq_zero_or_pos I.card with h0 | hpos
       · have hk0 : (k:ℝ) ≤ 0 := by rw [h0] at hk2; simpa using hk2
         have : u ≤ 0 := by nlinarith
         nlinarith
-      · have hlt : (I.card : ℝ) ^ 2 * (t / 2) < B.card := by
+      · have hlt : (I.card : ℝ) ^ 2 * (t / 2) < Γ := by
           by_contra hle
           exact hcomb ⟨hpos, not_lt.mp hle⟩
         have hu' : u ≤ 3 * I.card * t := by nlinarith
@@ -936,13 +936,14 @@ theorem comb_layer (G : SimpleGraph V) (A B D : Finset V) (v₀ : V) (hDB : D �
       rw [heq]; exact (hstop x hx).le
 
 /-- The comb lemma by induction on the number of layers: if every vertex of `A` has `≤ δ`
-neighbours in `D ⊆ B` and `δ < (3/2)^N`, then at most `20 √(|B| δ)` vertices of `D` have a
-neighbour in `A`, or there is a `(k, |B|/k²)`-comb. -/
-theorem comb_aux (G : SimpleGraph V) (A B : Finset V) (v₀ : V) (N : ℕ) :
+neighbours in `D ⊆ B` and `δ < (3/2)^N`, then at most `20 √(Γ δ)` vertices of `D` have a
+neighbour in `A`, or there is a `(k, Γ/k²)`-comb. -/
+theorem comb_aux_of_width (G : SimpleGraph V) (A B : Finset V) (v₀ : V)
+    {Γ : ℝ} (hΓ : 0 ≤ Γ) (N : ℕ) :
     ∀ D ⊆ B, ∀ δ : ℝ, 0 < δ → δ < (3 / 2 : ℝ) ^ N →
     (∀ x ∈ A, ((D.filter (G.Adj x)).card : ℝ) ≤ δ) →
-    ((D.filter (fun b => ∃ a ∈ A, G.Adj a b)).card : ℝ) ≤ 20 * √(B.card * δ) ∨
-    ∃ k ≥ 1, ∃ a C, IsComb G A B a C k (B.card / (k : ℝ) ^ 2) := by
+    ((D.filter (fun b => ∃ a ∈ A, G.Adj a b)).card : ℝ) ≤ 20 * √(Γ * δ) ∨
+    ∃ k ≥ 1, ∃ a C, IsComb G A B a C k (Γ / (k : ℝ) ^ 2) := by
   induction N with
   | zero =>
     intro D hD δ hδ hδ1 hdeg
@@ -961,7 +962,7 @@ theorem comb_aux (G : SimpleGraph V) (A B : Finset V) (v₀ : V) (N : ℕ) :
   | succ N ih =>
     intro D hD δ hδ hδN hdeg
     have ht : 0 < 2 / 3 * δ := by positivity
-    rcases comb_layer G A B D v₀ hD ht (fun x hx => by have := hdeg x hx; linarith) with
+    rcases comb_layer_of_width G A B D v₀ hD hΓ ht (fun x hx => by have := hdeg x hx; linarith) with
       ⟨U, hUD, hU2, hres⟩ | hc
     · rcases ih (D \ U) (sdiff_subset.trans hD) (2 / 3 * δ) ht
           (by rw [pow_succ] at hδN; linarith) hres with h | hc
@@ -976,31 +977,57 @@ theorem comb_aux (G : SimpleGraph V) (A B : Finset V) (v₀ : V) (N : ℕ) :
         have hc1 : ((D.filter (fun b => ∃ a ∈ A, G.Adj a b)).card : ℝ) ≤
             U.card + ((D \ U).filter (fun b => ∃ a ∈ A, G.Adj a b)).card := by
           exact_mod_cast (card_le_card hsplit).trans (card_union_le _ _)
-        have hB0 : (0:ℝ) ≤ B.card := by positivity
-        have hs2 : √(B.card * δ) ^ 2 = B.card * δ := sq_sqrt (by positivity)
-        have hX2 : √(B.card * (2 / 3 * δ)) ^ 2 = B.card * (2 / 3 * δ) := sq_sqrt (by positivity)
-        have hs0 := sqrt_nonneg (B.card * δ)
-        have hX0 := sqrt_nonneg (B.card * (2 / 3 * δ))
+        have hs2 : √(Γ * δ) ^ 2 = Γ * δ := sq_sqrt (by positivity)
+        have hX2 : √(Γ * (2 / 3 * δ)) ^ 2 = Γ * (2 / 3 * δ) := sq_sqrt (by positivity)
+        have hs0 := sqrt_nonneg (Γ * δ)
+        have hX0 := sqrt_nonneg (Γ * (2 / 3 * δ))
         have hU0 : (0:ℝ) ≤ U.card := by positivity
-        have hUX : (U.card : ℝ) ≤ 4.25 * √(B.card * (2 / 3 * δ)) := by
-          nlinarith [sq_nonneg ((U.card : ℝ) - 4.25 * √(B.card * (2 / 3 * δ)))]
-        have hXs : √(B.card * (2 / 3 * δ)) ≤ 0.82 * √(B.card * δ) := by
-          nlinarith [sq_nonneg (√(B.card * (2 / 3 * δ)) - 0.82 * √(B.card * δ))]
+        have hUX : (U.card : ℝ) ≤ 4.25 * √(Γ * (2 / 3 * δ)) := by
+          nlinarith [sq_nonneg ((U.card : ℝ) - 4.25 * √(Γ * (2 / 3 * δ)))]
+        have hXs : √(Γ * (2 / 3 * δ)) ≤ 0.82 * √(Γ * δ) := by
+          nlinarith [sq_nonneg (√(Γ * (2 / 3 * δ)) - 0.82 * √(Γ * δ))]
         nlinarith
       · exact Or.inr hc
     · exact Or.inr hc
+
+/-- With maximum degree `Δ` from `A` into `B`, at most `20 √(Γ Δ)` vertices of `B` have a
+neighbour in `A`, or there is a comb of width at least `Γ/k²` with `k ≥ 1`.
+Choosing `Γ > B.card` rules out a comb with a single tooth. -/
+theorem comb_of_width (G : SimpleGraph V) (A B : Finset V) {Γ Δ : ℝ}
+    (hΓ : 0 ≤ Γ) (hΔ : 0 < Δ)
+    (hdeg : ∀ a ∈ A, ((B.filter (G.Adj a)).card : ℝ) ≤ Δ) :
+    ((B.filter (fun b => ∃ a ∈ A, G.Adj a b)).card : ℝ) ≤ 20 * √(Γ * Δ) ∨
+    ∃ k ≥ 1, ∃ a C, IsComb G A B a C k (Γ / (k : ℝ) ^ 2) := by
+  rcases isEmpty_or_nonempty V with hV | ⟨⟨v₀⟩⟩
+  · left
+    rw [Finset.eq_empty_of_isEmpty B]
+    simp only [filter_empty, card_empty, Nat.cast_zero]
+    positivity
+  obtain ⟨N, hN⟩ := pow_unbounded_of_one_lt Δ (by norm_num : (1:ℝ) < 3 / 2)
+  exact comb_aux_of_width G A B v₀ hΓ N B subset_rfl Δ hΔ hN hdeg
+
+/-- A layer of the comb lemma with width numerator `B.card`. -/
+theorem comb_layer (G : SimpleGraph V) (A B D : Finset V) (v₀ : V) (hDB : D ⊆ B) {t : ℝ}
+    (ht : 0 < t) (hdeg : ∀ x ∈ A, ((D.filter (G.Adj x)).card : ℝ) ≤ 3 / 2 * t) :
+    (∃ U ⊆ D, (U.card : ℝ) ^ 2 ≤ 18 * B.card * t ∧
+      ∀ x ∈ A, (((D \ U).filter (G.Adj x)).card : ℝ) ≤ t) ∨
+    ∃ k ≥ 1, ∃ a C, IsComb G A B a C k (B.card / (k : ℝ) ^ 2) :=
+  comb_layer_of_width G A B D v₀ hDB (Nat.cast_nonneg B.card) ht hdeg
+
+/-- Induction on the number of comb layers with width numerator `B.card`. -/
+theorem comb_aux (G : SimpleGraph V) (A B : Finset V) (v₀ : V) (N : ℕ) :
+    ∀ D ⊆ B, ∀ δ : ℝ, 0 < δ → δ < (3 / 2 : ℝ) ^ N →
+    (∀ x ∈ A, ((D.filter (G.Adj x)).card : ℝ) ≤ δ) →
+    ((D.filter (fun b => ∃ a ∈ A, G.Adj a b)).card : ℝ) ≤ 20 * √(B.card * δ) ∨
+    ∃ k ≥ 1, ∃ a C, IsComb G A B a C k (B.card / (k : ℝ) ^ 2) :=
+  comb_aux_of_width G A B v₀ (Nat.cast_nonneg B.card) N
 
 /-- (4.3) The comb lemma (CSSS, Lemma 2.1 with `d = 1/2`). -/
 theorem comb (G : SimpleGraph V) (A B : Finset V) (hAB : Disjoint A B) {Δ : ℝ} (hΔ : 0 < Δ)
     (hdeg : ∀ a ∈ A, ((B.filter (G.Adj a)).card : ℝ) ≤ Δ) :
     ((B.filter (fun b => ∃ a ∈ A, G.Adj a b)).card : ℝ) ≤ 20 * √(B.card * Δ) ∨
-    ∃ k ≥ 1, ∃ a C, IsComb G A B a C k (B.card / (k : ℝ) ^ 2) := by
-  rcases isEmpty_or_nonempty V with hV | ⟨⟨v₀⟩⟩
-  · left
-    rw [Finset.eq_empty_of_isEmpty B]
-    simp
-  obtain ⟨N, hN⟩ := pow_unbounded_of_one_lt Δ (by norm_num : (1:ℝ) < 3 / 2)
-  exact comb_aux G A B v₀ N B subset_rfl Δ hΔ hN hdeg
+    ∃ k ≥ 1, ∃ a C, IsComb G A B a C k (B.card / (k : ℝ) ^ 2) :=
+  comb_of_width G A B (Nat.cast_nonneg B.card) hΔ hdeg
 
 /-! ### Section 3: 5.2 -/
 

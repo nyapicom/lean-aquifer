@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-06（Erdős 61 `c5` の Plan）
+最終更新: 2026-12-06（Erdős 61 `c5` の comb の準備と組み立て）
 
 ## 目標と今の進め方
 
@@ -26,7 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [6 回目](retro/2026-12-03-2.md)）。
 
-1. Erdős 61 `c5` の Work。[作業ファイル](../dogfood/Erdos61C5.lean) の「次:」から再開する。[Plan の記録](../dogfood/log/2026-12-06-erdos61-c5.md)。同値な公開 Lean 証明（lax-54）があるため投稿対象外。ふりかえり 7 回目は Finish の後
+1. Erdős 61 `c5` の Work。低次数化、幅を指定する comb 補題、comb から結論への組み立てを確認した。残る `sorry` は §3.1 の `exists_critical_comb`。最小反例の低次数集合から独立な歯をもつ comb を取り出す。[作業ファイル](../dogfood/Erdos61C5.lean)、[記録](../dogfood/log/2026-12-06-erdos61-c5.md)。同値な公開 Lean 証明（lax-54）があるため投稿対象外。ふりかえり 7 回目は Finish の後
 
 ## 改修の候補
 
