@@ -946,6 +946,9 @@ async def check(file: str, suggest: bool = True, details: bool = False,
     names) in `style_warnings` (their first lines in `style`); set `details=True` to list them all.
     Declarations written in the file but missing from the result (dropped by a syntax error) are
     listed in `not_elaborated`.
+    A heartbeat timeout may include `heartbeat_profile` from a profiling rerun, with the
+    enclosing command's raw heartbeats (1000 per `maxHeartbeats` unit) and up to five tactic
+    invocations ranked by inclusive consumption. Only the original error has a tactic location.
     An error about an unknown identifier carries `did_you_mean`: existing constants with close
     names and their types (a name Mathlib renamed and then deleted: the current name first, with
     `renamed_from`); an error applying a constant carries its variants (`c₀`, `c'`) there, and an error on the

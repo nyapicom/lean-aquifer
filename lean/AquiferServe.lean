@@ -271,7 +271,7 @@ def Server.check (s : Server) (req : Json) : IO Json := do
   -- "forbidden": names whose use makes a declaration report `uses_forbidden` (ADR 0011 §2)
   let forbidden := ((req.getObjValAs? (Array String) "forbidden").toOption.getD #[]).foldl
     (fun acc n => acc.insert n.toName) ({} : NameSet)
-  match ← checkFile s.env src opts forbidden with
+  match ← checkFile s.env src opts forbidden (profileTimeouts := true) with
   | .error e => return err e
   | .ok r =>
     let decls := r.decls

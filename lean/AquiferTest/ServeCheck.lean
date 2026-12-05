@@ -80,3 +80,20 @@ open Lean Aquifer.Serve
     else none
   unless marked == #[3] do
     throwError "lost binder must only be marked in its original command: {r.messages}"
+
+#guard_msgs in
+#eval show CoreM Unit from do
+  let src := "set_option maxHeartbeats 2\n" ++
+    "theorem costly : True := by\n  have h : Nat := by exact 1\n  exact True.intro\n"
+  let .ok r ← checkFile (← getEnv) src (profileTimeouts := true)
+    | throwError "check failed to elaborate"
+  let some profile := r.messages.findSome? (·.getObjVal? "heartbeat_profile" |>.toOption)
+    | throwError "missing heartbeat profile: {r.messages}"
+  unless profile.getObjValAs? Nat "command_line" matches .ok 2 do
+    throwError "wrong command for heartbeat profile: {profile}"
+  let .ok tactics := profile.getObjValAs? (Array Json) "tactics"
+    | throwError "missing tactic ranking: {profile}"
+  unless tactics.any (fun tactic => match tactic.getObjValAs? Nat "inclusive_raw_heartbeats" with
+    | .ok count => count > 1000
+    | .error _ => false) do
+    throwError "missing costly tactic: {tactics}"

@@ -171,8 +171,17 @@ where
       if ← go d then return true
     return false
 
+/-- Read profiler nodes without rendering their potentially large syntax messages. -/
+private partial def profileNodes : MessageData → Array TraceData
+  | .withContext _ msg | .withNamingContext _ msg | .tagged _ msg => profileNodes msg
+  | .trace data _ children => children.foldl (fun acc child => acc ++ profileNodes child) #[data]
+  | _ => #[]
+
+private def rawHeartbeats (data : TraceData) : Nat :=
+  (data.stopTime - data.startTime).toUInt64.toNat
+
 def checkFile (env : Environment) (src : String) (opts : Options := {})
-    (forbidden : NameSet := {}) : IO (Except String CheckResult) := do
+    (forbidden : NameSet := {}) (profileTimeouts := false) : IO (Except String CheckResult) := do
   let inputCtx := Parser.mkInputContext src "<check>"
   let (header, parserState, headerMsgs) ← Parser.parseHeader inputCtx
   if headerMsgs.hasErrors then
@@ -192,6 +201,15 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
   -- Only unknown identifiers can trigger a lookup for a binder that went out of scope.
   let diagnostics ← cmd.messages.toList.mapM fun m => do
     return (m, ← m.data.toString)
+  -- Keep profiling out of the original elaboration: its overhead counts toward the budget.
+  let profile ← if profileTimeouts && diagnostics.any (fun (m, text) =>
+      m.severity == .error && text.contains "maxHeartbeats") then do
+    let opts := trace.profiler.set opts true
+    let opts := trace.profiler.useHeartbeats.set opts true
+    let opts := trace.profiler.threshold.set opts 1000
+    let profiled ← IO.processCommands inputCtx parserState (Command.mkState env {} opts)
+    pure <| profiled.commandState.messages.toList.filter (·.data.isTrace)
+  else pure []
   let unknownPositions := diagnostics.toArray.filterMap fun (m, text) =>
     if m.severity == .error && text.startsWith "Unknown identifier " then
       some (inputCtx.fileMap.ofPosition m.pos)
@@ -212,6 +230,23 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
         if let some name := (text.splitOn "`")[1]? then
           if (binders[inputCtx.fileMap.ofPosition pos]?.getD #[]).contains name then
             message := message.setObjVal! "earlier_local" (toJson name)
+    if m.severity == .error && text.contains "maxHeartbeats" then
+      let enclosing := profile.filter fun trace =>
+        let offset := inputCtx.fileMap.ofPosition pos
+        inputCtx.fileMap.ofPosition trace.pos ≤ offset &&
+          trace.endPos.any (fun stop => offset ≤ inputCtx.fileMap.ofPosition stop)
+      for trace in enclosing.reverse do
+        let nodes := profileNodes trace.data
+        if let some command := nodes.find? (·.cls == `Elab.command) then
+          let ranked := nodes.filter fun node =>
+            node.cls == `Elab.step && !node.tag.startsWith "Lean.Parser.Tactic.tacticSeq"
+          let ranked := ranked.toList.mergeSort (fun a b => rawHeartbeats a ≥ rawHeartbeats b)
+          message := message.setObjVal! "heartbeat_profile" (Json.mkObj [
+            ("command_line", toJson trace.pos.line),
+            ("command_raw_heartbeats", toJson (rawHeartbeats command)),
+            ("tactics", toJson ((ranked.take 5).map fun step => Json.mkObj [
+              ("kind", toJson step.tag), ("inclusive_raw_heartbeats", toJson (rawHeartbeats step))]))])
+          break
     if m.severity == .error && (text.contains "maximum recursion depth" || text.contains "maxHeartbeats") then
       let raw := inputCtx.fileMap.ofPosition pos
       if let some site := sites.find? (·.errorPos == some raw) then
