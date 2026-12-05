@@ -30,7 +30,10 @@ async def run(config: str, verbose: bool) -> int:
         await session.initialize()
         for c in cases:
             depth = max(c.get("within", 5), c.get("forbid_within", 0))
-            r = await session.call_tool("search", {"query": c["query"], "proved_only": True, "limit": depth})
+            args = {"query": c["query"], "proved_only": True, "limit": depth}
+            if c.get("imports"):
+                args["imports"] = c["imports"]
+            r = await session.call_tool("search", args)
             names = [x["name"] for x in json.loads(r.content[0].text).get("results", [])]
             ranks = [names.index(n) + 1 for n in c.get("expect", []) if n in names[:c.get("within", 5)]]
             bad = [n for n in names[:c.get("forbid_within", 0)]

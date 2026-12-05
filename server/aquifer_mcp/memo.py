@@ -81,7 +81,7 @@ def declarations(text: str) -> list[dict]:
     return out
 
 
-async def listing(lean, root: str, source: str, limit: int, proved_only: bool) -> dict:
+async def listing(lean, root: str, source: str, limit: int, proved_only: bool, offset: int = 0) -> dict:
     """`memo` → the topics; `memo:<Topic>` → that file's declarations (see the module docstring)."""
     if source == "memo":
         ts = topics(root)
@@ -113,7 +113,10 @@ async def listing(lean, root: str, source: str, limit: int, proved_only: bool) -
         if proved_only and d.get("kind") == "theorem" and d.get("status") != "proved":
             continue
         rows.append(d)
-    r = {"ok": True, "module": f"AquiferMemo.{topic}", "total": len(rows), "entries": rows[:limit]}
+    end = offset + limit
+    r = {"ok": True, "module": f"AquiferMemo.{topic}", "total": len(rows), "entries": rows[offset:end]}
+    if end < len(rows):
+        r["next_offset"] = end
     if sets:
         r["axiom_sets"] = sets
     if any(d.get("status") == "not_synced" for d in rows):

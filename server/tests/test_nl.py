@@ -300,6 +300,22 @@ class MemoAndAliasTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(is_alias({"doc": "**Alias** of `SetSemiring.ofSet_empty`."}))
         self.assertFalse(is_alias({"doc": "The orthocenter lies in the altitudes."}))
 
+    async def test_explicit_memo_import_reaches_beyond_the_global_word_pool(self):
+        memo = {"name": "AquiferMemo.longFact", "module": "AquiferMemo.Graph",
+                "corpus": "memo", "status": "proved",
+                "doc": "The two disjoint parts come from splitting a finite set into blocks; "
+                       "each block has a specified cardinality and all blocks are subsets of the set."}
+        other = {"name": "Other.disjoint_parts", "corpus": "compfiles", "status": "proved",
+                 "doc": "Disjoint parts."}
+        idx = NLIndex()
+        idx.load([other, memo])
+        with patch("aquifer_mcp.nl.MEMO_POOL", 1):
+            query = "disjoint parts"
+            ordinary = await idx.search(None, query, 1, parts=("words",))
+            preferred = await idx.search(None, query, 1, parts=("words",), imports=[memo["module"]])
+        self.assertEqual(ordinary[0]["name"], other["name"])
+        self.assertEqual(preferred[0]["name"], memo["name"])
+
     def test_goal_query_leaves_out_namespaces(self):
         from aquifer_mcp.nl import goal_query
         q = goal_query({"goal": "⊢ ∃ q ∈ Q, 2 ^ k % q = 1",

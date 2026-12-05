@@ -46,6 +46,8 @@ structure GoalSite where
   lctx : LocalContext
   type : Expr
   line : Nat
+  column : Nat := 0
+  errorPos : Option String.Pos.Raw := none
   /-- "sorry" or "error". -/
   kind : String
 
@@ -72,7 +74,10 @@ def goalSites (trees : Array InfoTree) (fileMap : FileMap) (errorPos : Array Str
         | g :: _, some a, some b =>
           match ti.mctxBefore.findDecl? g with
           | some d =>
-            let site : GoalSite := { ctx := { ctx with mctx := ti.mctxBefore }, lctx := d.lctx, type := d.type, line := (fileMap.toPosition a).line, kind := "error" }
+            let pos := fileMap.toPosition a
+            let site : GoalSite := {
+              ctx := { ctx with mctx := ti.mctxBefore }, lctx := d.lctx
+              type := d.type, line := pos.line, column := pos.column, kind := "error" }
             (ss, ts.push (a, b, site))
           | none => (ss, ts)
         | _, _, _ => (ss, ts)
@@ -84,7 +89,7 @@ def goalSites (trees : Array InfoTree) (fileMap : FileMap) (errorPos : Array Str
         match best with
         | some (a', b', _) => if b.byteIdx - a.byteIdx < b'.byteIdx - a'.byteIdx then some (a, b, s) else best
         | none => some (a, b, s) then
-      errs := errs.push site
+      errs := errs.push { site with errorPos := some p }
   return sorries ++ errs
 
 structure CheckResult where
@@ -131,19 +136,34 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
     return .error s!"imports outside the served environment: {missing.map (·.module) |>.toList}"
   let s ← IO.processCommands inputCtx parserState (Command.mkState env {} opts)
   let cmd := s.commandState
+  let errorPos := cmd.messages.toList.toArray.filterMap fun m =>
+    if m.severity == .error then some (inputCtx.fileMap.ofPosition m.pos) else none
+  let sites := goalSites cmd.infoState.trees.toArray inputCtx.fileMap errorPos
   let mut messages := #[]
   let mut ok := true
   for m in cmd.messages.toList do
     if m.severity == .error then ok := false
     let pos := m.pos
-    messages := messages.push <| Json.mkObj [
+    let text ← m.data.toString
+    let mut message := Json.mkObj [
       ("severity", match m.severity with | .error => "error" | .warning => "warning" | .information => "info"),
-      ("line", pos.line), ("column", pos.column), ("text", ← m.data.toString)]
+      ("line", pos.line), ("column", pos.column), ("text", text)]
+    if m.severity == .error && (text.contains "maximum recursion depth" || text.contains "maxHeartbeats") then
+      let raw := inputCtx.fileMap.ofPosition pos
+      if let some site := sites.find? (·.errorPos == some raw) then
+        message := message.setObjVal! "tactic" (Json.mkObj [("line", toJson site.line),
+          ("column", toJson site.column)])
+        try
+          let goal ← site.ctx.runMetaM site.lctx do
+            return toString (← Meta.ppExpr (← instantiateMVars site.type))
+          message := message.setObjVal! "goal" (toJson (goal.take 600).toString)
+        catch _ => pure ()
+    messages := messages.push message
   let mut decls := #[]
   for (n, ci) in cmd.env.constants.map₂.toList do
     if n.isInternal then continue
     unless ci matches .thmInfo _ || ci matches .defnInfo _ ||
-        ci matches .opaqueInfo _ || ci matches .axiomInfo _ do continue
+        ci matches .opaqueInfo _ || ci matches .axiomInfo _ || ci matches .inductInfo _ do continue
     let ctx : Core.Context := { fileName := "<check>", fileMap := default }
     let axs ← match ← auditAxioms (do
         let (a, _) ← (collectAxioms (m := CoreM) n).toIO ctx { env := cmd.env }
@@ -156,7 +176,8 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
       [("uses_forbidden", Json.bool (usesForbidden cmd.env forbidden n))]
     let base : List (String × Json) := [
       ("name", Json.str (toString n)),
-      ("kind", Json.str (if ci matches .thmInfo _ then "theorem" else if ci matches .axiomInfo _ then "axiom" else "def")),
+      ("kind", Json.str (if ci matches .thmInfo _ then "theorem" else if ci matches .axiomInfo _ then "axiom"
+        else if ci matches .inductInfo _ then "inductive" else "def")),
       ("trust", Json.str trust),
       ("axioms", toJson (axs.map toString))]
     -- the line of the name, where "declaration uses `sorry`" is reported: tells a declaration
@@ -165,9 +186,6 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
       | some r => [("line", toJson r.selectionRange.pos.line)]
       | none => []
     decls := decls.push <| Json.mkObj (extra ++ base ++ line)
-  let errorPos := cmd.messages.toList.toArray.filterMap fun m =>
-    if m.severity == .error then some (inputCtx.fileMap.ofPosition m.pos) else none
-  let sites := goalSites cmd.infoState.trees.toArray inputCtx.fileMap errorPos
   return .ok { ok, messages, decls, env := cmd.env, sites }
 
 end Aquifer.Serve

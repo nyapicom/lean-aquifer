@@ -189,16 +189,18 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r["messages"][0]["did_you_mean"],
                          [{"name": "tendsto_finsetSum", "type": "∑"}, {"name": "tendsto_finset_prod", "type": "…"}])
 
-    async def test_check_keeps_a_deprecation_on_the_line_of_an_error(self):
+    async def test_check_keeps_deprecation_for_the_failed_application(self):
         msgs = [{"severity": "warning", "line": 7, "text": "`A.b` has been deprecated: Use `A.c` instead\n\nNote: …"},
-                {"severity": "error", "line": 7, "text": "Function expected at\n  h\nbut …"},
-                {"severity": "warning", "line": 9, "text": "`A.d` has been deprecated: Use `A.e` instead"}]
+                {"severity": "error", "line": 7, "text": "Function expected at\n  A.b\nbut …"},
+                {"severity": "warning", "line": 9, "text": "`A.d` has been deprecated: Use `A.e` instead"},
+                {"severity": "error", "line": 9, "text": "Tactic `rewrite` failed"}]
         server = SimpleNamespace(request=AsyncMock(side_effect=lambda req: {
             "ok": True, "passed": False, "decls": [], "messages": [dict(m) for m in msgs]}))
         with patch.object(main, "lean", server, create=True), \
                 patch.dict("os.environ", {"AQUIFER_CHECK_SUGGESTIONS": "off"}):
             r = await main.check("source", suggest=False)
-        self.assertEqual(r["messages"], [{**msgs[1], "deprecated": "`A.b` has been deprecated: Use `A.c` instead"}])
+        self.assertEqual(r["messages"], [
+            {**msgs[1], "deprecated": "`A.b` has been deprecated: Use `A.c` instead"}, msgs[3]])
         self.assertEqual(r["style_warnings"], 2)
 
     async def test_mismatch_in_instances_only_is_explained(self):
@@ -255,6 +257,25 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
             r = await main.search(source="erdos:30", proved_only=True)
             self.assertEqual([s["name"] for s in r["statements"]], ["E30.b", "Other.b"])
             self.assertEqual(r["total"], 2)
+
+    async def test_erdos_source_order_applies_before_limit(self):
+        module = "FormalConjectures.ErdosProblems.61"
+        source = "erdos:61"
+        rows = [{"name": f"Erdos61.erdos_61.variants.{name}", "sources": [source],
+                 "module": module, "corpus": "formal-conjectures"} for name in ("a", "z")]
+        server = SimpleNamespace(request=AsyncMock(return_value={"ok": True, "statements": rows}))
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, *module.split(".")) + ".lean"
+            os.makedirs(os.path.dirname(path))
+            with open(path, "w") as f:
+                f.write("namespace Erdos61\nproblem erdos_61.variants.z : True := sorry\n"
+                        "problem erdos_61.variants.a : True := sorry\nend Erdos61\n")
+            with patch.object(main, "lean", server, create=True), \
+                    patch.dict(main.source_roots, {"formal-conjectures": root}):
+                r = await main.search(source=source, limit=1)
+        self.assertEqual(r["total"], 2)
+        self.assertEqual(r["statements"][0]["name"], rows[1]["name"])
+        self.assertIn("variants.z", r["statements"][0]["statement"])
 
     async def test_module_listing_guesses_the_path_filters_and_drops_generated(self):
         def answer(req):
@@ -329,6 +350,13 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
                     {"name": "AquiferMemo.bar", "kind": "theorem", "line": 13, "type": "True",
                      "status": "proved", "axioms": 0}])
                 self.assertEqual(r["axiom_sets"], [[]])
+                first = await main.search(source="memo:Foo", limit=1, proved_only=True)
+                self.assertEqual(first["entries"], r["entries"][:1])
+                self.assertEqual(first["next_offset"], 1)
+                last = await main.search(source="memo:Foo", limit=1, offset=first["next_offset"],
+                                         proved_only=True)
+                self.assertEqual(last["entries"], r["entries"][1:])
+                self.assertNotIn("next_offset", last)
                 missing = await main.search(source="memo:Nope")
                 self.assertFalse(missing["ok"])
                 self.assertEqual(missing["topics"], ["Foo"])
@@ -677,6 +705,7 @@ class PartialCheckTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(":= sorry", sent["file"])
         self.assertTrue(r["passed"])  # no errors in what was elaborated
         self.assertEqual(r["skipped_proofs"], 2)
+        self.assertEqual(r["decl_counts"], {"L1": 2, "sorry": 1})
         self.assertNotIn("sorry_lines", r)
         self.assertNotIn("sorry_dependents", r)
         self.assertNotIn("not_elaborated", r)

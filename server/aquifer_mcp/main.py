@@ -139,7 +139,8 @@ async def resolve(statement: str, opens: list[str] | None = None) -> dict:
 @mcp.tool(structured_output=False)
 async def search(goal: str | None = None, source: str | None = None, query: str | None = None,
                  opens: list[str] | None = None, limit: int = 10, mode: str = "auto",
-                 proved_only: bool = False, name: str | None = None, module: str | None = None) -> dict:
+                 proved_only: bool = False, name: str | None = None, module: str | None = None,
+                 offset: int = 0, imports: list[str] | None = None) -> dict:
     """Find stored results that close or reduce a goal, match a description, or share a source.
 
     - `query`: plain English (or keywords) describing the fact, object or problem you need, e.g.
@@ -147,7 +148,8 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
       multiplicative". Matches names, docstrings, the docstrings of the definitions a statement
       uses, and problem texts. Use it when your statement uses your own definitions, or when goal
       search finds nothing. Results are not applied to your goal: read the `type`, then `get` it.
-      `proved_only` keeps proved statements only.
+      `proved_only` keeps proved statements only. With `imports`, relevant memo entries
+      from the named modules (e.g. "AquiferMemo.InducedDensity") receive priority.
 
     - `goal`: a closed Lean proposition. Leading `∀`/`→` are taken as hypotheses. Returns
       candidates whose conclusion unifies with the goal's conclusion, with `hint` ("exact X" or
@@ -169,6 +171,7 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
       proof for this problem number). These are links, not checked by Aquifer.
       With the memo served, `source="memo"` lists the memo topics and `source="memo:Sidon"` the
       entries of `AquiferMemo.Sidon` (name, kind, first sentence of the docstring, status, axioms).
+      Pass the response's `next_offset` as `offset` to continue a memo topic listing.
     - `name`: a name or fragment such as "Nat.Coprime.mul" or "ordCompl_mul": constants of the whole
       environment (Mathlib included, docstring or not) whose name contains its words, with types.
       Deprecated names are left out, except one named exactly: it comes first with `deprecated`
@@ -184,9 +187,12 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
     "textbook", "test", "API"); `status: "unproven"` means its body is `sorry`.
     A memo result's `provenance` is an index into the response's `provenance_sets`.
     Mathlib itself is not indexed; use `exact?` / Loogle for Mathlib lemmas."""
+    if offset < 0 or (offset and (not source or not source.startswith("memo:")
+                                 or "memo" not in source_roots or module or name)):
+        return finish({"ok": False, "error": "offset must be nonnegative and is only used for memo topics"})
     if module:
         return finish(await module_listing(module, name))
-    return finish(await search_inner(goal, source, query, opens, limit, mode, proved_only, name))
+    return finish(await search_inner(goal, source, query, opens, limit, mode, proved_only, name, offset, imports))
 
 
 MODULE_LIMIT = 300
@@ -232,7 +238,7 @@ async def module_listing(module: str, words: str | None) -> dict:
     return res
 
 
-async def search_inner(goal, source, query, opens, limit, mode, proved_only, name) -> dict:
+async def search_inner(goal, source, query, opens, limit, mode, proved_only, name, offset=0, imports=None) -> dict:
     if name:
         if limit < 1:
             return {"ok": False, "error": "limit at least 1 for name search"}
@@ -275,7 +281,7 @@ async def search_inner(goal, source, query, opens, limit, mode, proved_only, nam
         if not 1 <= limit <= 200:
             return {"ok": False, "error": "limit between 1 and 200 for source search"}
         if (source == "memo" or source.startswith("memo:")) and "memo" in source_roots:
-            return await memo.listing(lean, source_roots["memo"], source, limit, proved_only)
+            return await memo.listing(lean, source_roots["memo"], source, limit, proved_only, offset)
         r = limit_source(await lean.request({"op": "source", "source": source}), source, limit, proved_only)
         add_source_context(r)
         return await attach_prior_art(r, source)
@@ -285,7 +291,8 @@ async def search_inner(goal, source, query, opens, limit, mode, proved_only, nam
         if not 1 <= limit <= 100:
             return {"ok": False, "error": "limit between 1 and 100"}
         try:
-            return {"ok": True, "results": await nl_index.search(lean, query, limit, proved_only)}
+            options = {"imports": imports} if imports else {}
+            return {"ok": True, "results": await nl_index.search(lean, query, limit, proved_only, **options)}
         except (ValueError, sqlite3.Error) as exc:
             return {"ok": False, "error": str(exc)}
     if goal:
@@ -494,6 +501,13 @@ def limit_source(r: dict, source: str, limit: int, proved_only: bool) -> dict:
         return r
     rows = [s for s in r["statements"] if not proved_only or s.get("status") == "proved"]
     rows.sort(key=lambda s: (s.get("sources") or [None])[0] != source)
+    if source.startswith("erdos:") and rows and (rows[0].get("sources") or [None])[0] == source:
+        first = rows[0]
+        root = source_roots.get(first.get("corpus"))
+        path = module_path(root, first["module"]) if root and first.get("module") else None
+        if path and os.path.isfile(path):
+            with open(path, encoding="utf-8") as f:
+                source_context.order_own_file(rows, first["module"], f.read(), source)
     r["total"] = len(rows)
     r["statements"], sets = compact_source_rows(rows[:limit], source)
     if sets:
@@ -645,7 +659,7 @@ async def suggest_names(r: dict) -> None:
                 m["did_you_mean"] = found_variants
 
 
-def compact_decls(r: dict) -> None:
+def compact_decls(r: dict, partial_check: bool = False) -> None:
     """Keep only the declarations that need attention: a file of 40 clean declarations otherwise
     returns ~300 lines of axioms that bury the one error (dogfood/log/2026-12-02-erdos168-limit.md)."""
     decls = r.get("decls")
@@ -653,7 +667,11 @@ def compact_decls(r: dict) -> None:
         return
     counts: dict[str, int] = {}
     for d in decls:
-        counts[d.get("trust", "?")] = counts.get(d.get("trust", "?"), 0) + 1
+        trust = d.get("trust", "?")
+        axioms = set(d.get("axioms") or [])
+        if partial_check and "sorryAx" in axioms and axioms <= {"sorryAx", "propext", "Classical.choice", "Quot.sound"}:
+            trust = "sorry"
+        counts[trust] = counts.get(trust, 0) + 1
     r["decls"] = [d for d in decls if d.get("trust") != "L1" and "sorryAx" not in (d.get("axioms") or [])]
     sorry = [d for d in decls if "sorryAx" in (d.get("axioms") or []) and "name" in d]
     if sorry:
@@ -776,18 +794,24 @@ def compact_messages(r: dict) -> None:
         return
     keep = [m for m in msgs if not (m.get("severity") == "warning"
                                     and STYLE_WARNING.search(m.get("text", "")))]
-    # a deprecated alias whose replacement takes other arguments fails on the same line, and its
-    # warning names the replacement (`Nat.totient_mul_of_prime_of_dvd` -> `Nat.totient_mul_of_dvd`,
-    # dogfood/log/2026-12-03-erdos50-singular.md friction 4): keep that line with the error
-    deprecated = {}
-    for m in msgs:
-        if m.get("severity") == "warning" and "has been deprecated" in m.get("text", ""):
-            deprecated.setdefault(m.get("line"), m.get("text", "").split("\n")[0])
+    # A warning for an alias can explain a failed application of that alias. Other
+    # diagnostics on the same line (e.g. a rewrite whose pattern did not match) keep
+    # the warning in the style summary.
     for m in keep:
-        if m.get("severity") == "error" and m.get("line") in deprecated:
-            m["deprecated"] = deprecated[m.get("line")]
-        if m.get("severity") == "error":
-            explain_hidden_args(m)
+        if m.get("severity") != "error":
+            continue
+        head = MISAPPLIED.search(m.get("text", ""))
+        if head:
+            name = head.group(1) or head.group(2)
+            for w in msgs:
+                if w.get("severity") != "warning" or w.get("line") != m.get("line"):
+                    continue
+                first = w.get("text", "").split("\n", 1)[0]
+                alias = re.match(r"^`([^`]+)` has been deprecated", first)
+                if alias and (alias[1] == name or alias[1].endswith("." + name)):
+                    m["deprecated"] = first
+                    break
+        explain_hidden_args(m)
     if len(keep) < len(msgs):
         r["messages"] = keep
         r["style_warnings"] = len(msgs) - len(keep)
@@ -982,7 +1006,7 @@ arguments (and a `rw` whose pattern occurs in the target as printed) carries `no
         unrelated_outside(r)
         await note_ambiguous(r, file)
     if isinstance(r, dict) and not details:
-        compact_decls(r)
+        compact_decls(r, partial_check=bool(only))
         compact_messages(r)
     if isinstance(r, dict) and only and r.get("ok"):
         # everything after a skipped proof depends on a `sorry`: not worth listing. `passed`

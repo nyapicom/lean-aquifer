@@ -40,3 +40,23 @@ open Lean Aquifer.Serve
   let .ok second ← checkFile env "theorem checked : True := requestLocal"
     | throwError "second check failed to elaborate its diagnostics"
   if second.ok then throwError "declaration leaked between requests"
+
+#guard_msgs in
+#eval show CoreM Unit from do
+  let env ← getEnv
+  let src := "import Lean\nopen Lean Elab Tactic\n" ++
+    "elab \"exhaust\" : tactic => do throwMaxRecDepthAt (← getRef)\n" ++
+    "structure IsBlk where\n  n : Nat\n" ++
+    "example (p : Prop) : p → p := by\n  intro h\n  exhaust\n"
+  let .ok r ← checkFile env src | throwError "check could not elaborate the file"
+  let some d := r.decls.find? (fun d => d.getObjValAs? String "name" matches .ok "IsBlk")
+    | throwError "missing elaborated structure"
+  unless d.getObjValAs? String "trust" matches .ok "L1" do
+    throwError "wrong trust: {d}"
+  let some m := r.messages.find? (fun m => m.getObjValAs? String "severity" matches .ok "error")
+    | throwError "missing recursion-depth error"
+  unless m.getObjValAs? String "goal" matches .ok "p" do
+    throwError "missing goal at the exhausted tactic: {m}"
+  let .ok tactic := m.getObjVal? "tactic" | throwError "missing tactic location"
+  unless tactic.getObjValAs? Nat "line" matches .ok 8 do
+    throwError "wrong tactic location: {tactic}"

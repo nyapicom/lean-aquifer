@@ -586,7 +586,9 @@ theorem densityProp_step (hk : 2 ≤ Fintype.card α) {ε₁ ε₂ δ₁ δ₂ :
         exact ⟨T, hT, hc, hs.symm⟩) hA hB hAB hAc hBc (by convert hdeg)
     exact ⟨T, hTS, (key δ₂ (min_le_right _ _)).trans hTc, hT.symm⟩
 
-/-- (D) The density theorem with an explicit number `N` of steps. -/
+/-- Rödl's density theorem on an arbitrary `H`-free set `S`: a large subset `T ⊆ S` is
+`ε`-sparse in `G` or its complement. This bound uses an explicit number `N` of steps and
+a density parameter independent of the ambient vertex type. -/
 theorem densityProp_eps (hk : 2 ≤ Fintype.card α) {ε : ℝ} (hε0 : 0 < ε) (hε : ε ≤ 1 / 2)
     (N : ℕ) (hN : 1 ≤ (3 / 2 : ℝ) ^ N * ε) :
     DensityProp V α ε ε (((ε / 4) ^ Fintype.card α / Fintype.card α) ^ (2 * N)) := by

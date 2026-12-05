@@ -74,6 +74,23 @@ def parse(text: str) -> list[dict]:
     return out
 
 
+def order_own_file(rows: list[dict], module: str, text: str, source: str) -> None:
+    """Put the problem's own statements in declaration order, before references."""
+    names = [d["name"] for d in parse(text)]
+
+    def position(row: dict) -> tuple[int, int]:
+        if (row.get("sources") or [None])[0] != source:
+            return (1, 0)
+        name = row.get("name", "")
+        if row.get("module") == module:
+            for i, written in enumerate(names):
+                if name == written or name.endswith("." + written):
+                    return (0, i)
+        return (0, len(names))
+
+    rows.sort(key=position)
+
+
 def last(name: str) -> str:
     return name.split(".")[-1]
 

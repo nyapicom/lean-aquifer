@@ -236,7 +236,7 @@ class NLIndex:
         # "uses" and "names" (retrieval aids, not verified; ADR 0014)
         self.summaries = dict(summaries or {})
         self.db = None
-        self.memo: list[str] = []
+        self.memo_modules: dict[str, str] = {}
         self.version = None  # the corpus version (`LeanServer.refresh`) the index was built from
         self.lock = asyncio.Lock()
 
@@ -280,7 +280,7 @@ class NLIndex:
             db.execute("INSERT INTO sym VALUES (?,?)", (d["name"], sym_terms(
                 d.get("sym_name", d["name"]) + " " + (d.get("type") or d.get("sym_type") or ""))))
         db.commit()
-        self.memo = [d["name"] for d in docs if d.get("corpus") == "memo"]
+        self.memo_modules = {d["name"]: d.get("module") or "" for d in docs if d.get("corpus") == "memo"}
         if self.db is not None:
             self.db.close()
         self.db = db
@@ -307,7 +307,8 @@ class NLIndex:
         return [m for m in memo if count[m] >= MEMO_MIN_TERMS]
 
     async def search(self, lean, query: str, limit: int, proved_only: bool = False,
-                     parts: tuple[str, ...] = ("words", "symbols", "phrases")) -> list[dict]:
+                     parts: tuple[str, ...] = ("words", "symbols", "phrases"),
+                     imports: list[str] | None = None) -> list[dict]:
         async with self.lock:
             # an index loaded directly (`load`, benchmarks) has no server to compare with
             version = self.version if lean is None else await lean.refresh()
@@ -328,13 +329,20 @@ class NLIndex:
             for r, name in enumerate(word_ranked[:depth]):
                 scores[name] = scores.get(name, 0) + WORD_WEIGHT / (RRF_K + r + 1)
             pool = set(word_ranked[:MEMO_POOL])
-            memo = self.memo_matches([m for m in self.memo if m in pool], q)
-            if memo:
-                marks = ", ".join("?" * len(memo))
+            preferred = set(imports or [])
+            imported = {name for name, module in self.memo_modules.items() if module in preferred}
+            eligible = self.memo_matches(
+                [name for name in self.memo_modules if name in pool or name in imported], q)
+            # An explicitly imported memo can score even outside the global word ranking.
+            for scope in (pool, imported):
+                matches = [name for name in eligible if name in scope]
+                if not matches:
+                    continue
+                marks = ", ".join("?" * len(matches))
                 for r, (name,) in enumerate(self.db.execute(
                         f"SELECT name FROM nl WHERE nl MATCH ? AND name IN ({marks}) "
                         f"ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?",
-                        (f"{MEMO_COLUMNS} : ({q})", *memo, MEMO_DEPTH))):
+                        (f"{MEMO_COLUMNS} : ({q})", *matches, MEMO_DEPTH))):
                     scores[name] = scores.get(name, 0) + MEMO_WEIGHT / (RRF_K + r + 1)
         pq = phrase_query(query) if "phrases" in parts else ""
         if pq and (q == "" or word_ranked):
