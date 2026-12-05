@@ -14,7 +14,7 @@ Sum the independence numbers over the anticomplete blocks, and bound each
 block's κ below by criticality. Choose τ small enough for the sum to contradict
 the original counterexample (4.4). The square root of the product gives the exponent τ/2.
 
-次: §3.1 の最小反例に comb_of_width を Γ = 2|X| で適用し、歯が 2 本以上の comb を得る。
+次: 作業ファイル全体を check し、Erdos61C5Dogfood.c5 を verify して公理を確認する。
 Rödl の集合 X では δ' := |X|/|G| ≥ δ とし、指数の選択は下限 δ で一様に行う。
 -/
 import FormalConjectures.ErdosProblems.«61»
@@ -439,7 +439,154 @@ lemma exists_critical_comb {n : ℕ} (G : SimpleGraph (Fin n)) (X : Finset (Fin 
       (∀ i < k, ∀ j < k, i ≠ j → ¬ G.Adj (a i) (a j)) ∧
       (∀ i < k, ∀ c ∈ C i, ¬ G.Adj v c) ∧
       (∀ i < k, v ∉ C i) := by
-  sorry
+  classical
+  by_contra hno
+  let τ : ℝ := 1 / (q : ℝ)
+  let K : ℝ := X.card / (3 * (X.card : ℝ) ^ τ) * G.cliqueNum
+  have hτ : 0 < τ := by dsimp [τ]; positivity
+  have hτ' : τ ≤ 1 / 4 := by
+    dsimp [τ]
+    exact one_div_le_one_div_of_le (by norm_num) (by exact_mod_cast hq)
+  have hlarge := two_lt_rpow_of_product_lt hτ G hbad
+  have hn : 0 < n := by
+    by_contra! hn
+    have he : n = 0 := by omega
+    norm_num [he, Real.zero_rpow hτ.ne'] at hlarge
+  have hx : 0 < (X.card : ℝ) := (mul_pos hδ (by exact_mod_cast hn)).trans_le hX
+  have hK : 0 ≤ K := by dsimp [K]; positivity
+  -- Charge each remaining vertex to the independent centres or to their chosen neighbours.
+  have hcover (Z : Finset (Fin n)) (hZX : Z ⊆ X) :
+      ∃ R T : Finset (Fin n), R ⊆ Z ∧ T ⊆ Z ∧ G.IsIndepSet R ∧ G.IsIndepSet T ∧
+        (Z.card : ℝ) ≤ R.card + K * T.card := by
+    induction Z using (measure Finset.card).wf.induction with
+    | h Z ih =>
+      by_cases hZ : Z.Nonempty
+      swap
+      · have he : Z = ∅ := Finset.not_nonempty_iff_eq_empty.mp hZ
+        subst Z
+        exact ⟨∅, ∅, by simp, by simp, by simp, by simp, by simp⟩
+      obtain ⟨v, hv, hmax⟩ := Finset.exists_max_image Z
+        (fun v => (Z.filter (G.Adj v)).card) hZ
+      let A := Z.filter (G.Adj v)
+      have hAZ : A ⊆ Z := filter_subset _ _
+      have hvA : v ∉ A := fun h => G.loopless.irrefl v (mem_filter.mp h).2
+      have hAproper : A ≠ univ := fun h => hvA (h ▸ mem_univ v)
+      obtain ⟨C, hCA, hC, hCp⟩ := exists_indep_subset_of_induce_product G A (hmin A hAproper)
+      let D := Z.filter (fun b => b ≠ v ∧ b ∉ A ∧ ∃ a ∈ C, G.Adj a b)
+      have hDZ : D ⊆ Z := filter_subset _ _
+      have hD (b : Fin n) (hb : b ∈ D) :
+          b ≠ v ∧ b ∉ A ∧ ∃ a ∈ C, G.Adj a b := (mem_filter.mp hb).2
+      -- A comb with one tooth would require a block larger than X.
+      have hd : (D.card : ℝ) ≤ 20 * √(2 * (X.card : ℝ) * A.card) := by
+        by_cases hAe : A.Nonempty
+        swap
+        · have he : D = ∅ := by
+            apply Finset.eq_empty_iff_forall_notMem.mpr
+            intro b hb
+            obtain ⟨a, ha, _⟩ := (hD b hb).2.2
+            exact hAe ⟨a, hCA ha⟩
+          rw [he]
+          simp only [card_empty, Nat.cast_zero]
+          positivity
+        have hdeg (a : Fin n) (ha : a ∈ C) :
+            ((D.filter (G.Adj a)).card : ℝ) ≤ A.card := by
+          exact_mod_cast (card_le_card (filter_subset_filter _ hDZ)).trans
+            (hmax a (hAZ (hCA ha)))
+        rcases comb_of_width G C D (Γ := 2 * (X.card : ℝ)) (Δ := (A.card : ℝ))
+          (by positivity) (by exact_mod_cast hAe.card_pos) hdeg with hd | ⟨k, hk, a, B, hb⟩
+        · have he (inst : DecidablePred (fun b => ∃ a ∈ C, G.Adj a b)) :
+              @Finset.filter _ (fun b => ∃ a ∈ C, G.Adj a b) inst D = D :=
+            filter_eq_self.mpr (fun b hb => (hD b hb).2.2)
+          simpa only [he] using hd
+        · exfalso
+          have hk₂ : 2 ≤ k := by
+            by_contra! hk₂
+            have hk₁ : k = 1 := by omega
+            have hwidth := hb.card 0 hk
+            have hsub : (B 0).card ≤ X.card :=
+              card_le_card ((hb.sub 0 hk).trans (hDZ.trans hZX))
+            rw [hk₁] at hwidth
+            norm_num at hwidth
+            have hsub' : ((B 0).card : ℝ) ≤ X.card := by exact_mod_cast hsub
+            linarith
+          refine hno ⟨k, hk₂, v, a, B, ?_, ?_, ?_, ?_, ?_⟩
+          · exact ⟨fun i hi => hZX (hAZ (hCA (hb.apex i hi))), hb.inj,
+              fun i hi => (hb.sub i hi).trans (hDZ.trans hZX), hb.disj, hb.card, hb.adj, hb.nonadj⟩
+          · exact fun i hi => (mem_filter.mp (hCA (hb.apex i hi))).2
+          · intro i hi j hj hij
+            exact hC (hb.apex i hi) (hb.apex j hj) (fun h => hij (hb.inj i hi j hj h))
+          · intro i hi b hb'
+            have hbd := hb.sub i hi hb'
+            exact fun h => (hD b hbd).2.1 (mem_filter.mpr ⟨hDZ hbd, h⟩)
+          · exact fun i hi hb' => (hD v (hb.sub i hi hb')).1 rfl
+      have hAc : (A.card : ℝ) ≤ (1 / 100 : ℝ) ^ (4 : ℕ) * X.card := by
+        refine (show (A.card : ℝ) ≤ ((X.filter (G.Adj v)).card : ℝ) by
+          exact_mod_cast card_le_card (filter_subset_filter _ hZX)).trans (hsparse v (hZX hv))
+      have hcharge : (A.card : ℝ) + D.card ≤ K * C.card :=
+        neighbourhood_charge_of_product hx (Nat.cast_nonneg _) hAc hτ hτ' hd hCp
+      -- Removing U excludes every edge from the remainder to v or C.
+      let U := insert v (A ∪ D)
+      let W := Z \ U
+      have hWZ : W ⊆ Z := sdiff_subset
+      have hW (b : Fin n) (hb : b ∈ W) : b ∈ Z ∧ b ≠ v ∧ b ∉ A ∧ b ∉ D := by
+        simpa [W, U, not_or] using hb
+      have hlt : W.card < Z.card :=
+        card_lt_card (Finset.ssubset_iff_subset_ne.mpr ⟨hWZ, fun h => (hW v (h ▸ hv)).2.1 rfl⟩)
+      obtain ⟨R, T, hRW, hTW, hR, hT, hc⟩ := ih W hlt (hWZ.trans hZX)
+      have hvc (b : Fin n) (hb : b ∈ W) : ¬ G.Adj v b :=
+        fun h => (hW b hb).2.2.1 (mem_filter.mpr ⟨hWZ hb, h⟩)
+      have hCt (a : Fin n) (ha : a ∈ C) (b : Fin n) (hb : b ∈ W) : ¬ G.Adj a b := by
+        obtain ⟨hbZ, hbv, hbA, hbD⟩ := hW b hb
+        exact fun h => hbD (mem_filter.mpr ⟨hbZ, hbv, hbA, a, ha, h⟩)
+      have hR' : G.IsIndepSet (insert v R : Finset (Fin n)) := by
+        intro a ha b hb hab
+        rcases Finset.mem_insert.mp ha with hav | haR
+        · rcases Finset.mem_insert.mp hb with hbv | hbR
+          · exact (hab (hav.trans hbv.symm)).elim
+          · exact fun h => hvc b (hRW hbR) (hav ▸ h)
+        · rcases Finset.mem_insert.mp hb with hbv | hbR
+          · exact fun h => hvc a (hRW haR) (hbv ▸ h.symm)
+          · exact hR haR hbR hab
+      have hT' : G.IsIndepSet (C ∪ T : Finset (Fin n)) := by
+        intro a ha b hb hab
+        rcases mem_union.mp ha with ha | ha <;> rcases mem_union.mp hb with hb | hb
+        · exact hC ha hb hab
+        · exact hCt a ha b (hTW hb)
+        · exact fun h => hCt b hb a (hTW ha) h.symm
+        · exact hT ha hb hab
+      have hvR : v ∉ R := fun h => (hW v (hRW h)).2.1 rfl
+      have hCT : Disjoint C T := disjoint_left.mpr
+        (fun a ha hb => (hW a (hTW hb)).2.2.1 (hCA ha))
+      have hUcard : U.card ≤ 1 + (A.card + D.card) := by
+        calc
+          U.card ≤ (A ∪ D).card + 1 := card_insert_le _ _
+          _ ≤ _ := by have := card_union_le A D; omega
+      have hZcard : Z.card ≤ W.card + (1 + (A.card + D.card)) := by
+        calc
+          Z.card ≤ (W ∪ U).card := card_le_card (by
+            intro a ha
+            by_cases h : a ∈ U
+            · exact mem_union_right _ h
+            · exact mem_union_left _ (mem_sdiff.mpr ⟨ha, h⟩))
+          _ ≤ W.card + U.card := card_union_le _ _
+          _ ≤ _ := Nat.add_le_add_left hUcard _
+      refine ⟨insert v R, C ∪ T, insert_subset_iff.mpr ⟨hv, hRW.trans hWZ⟩,
+        union_subset (hCA.trans hAZ) (hTW.trans hWZ), hR', hT', ?_⟩
+      rw [card_insert_of_notMem hvR, card_union_of_disjoint hCT]
+      push_cast
+      have hZcard' : (Z.card : ℝ) ≤ W.card + (1 + (A.card + D.card)) := by
+        exact_mod_cast hZcard
+      linarith
+  obtain ⟨R, T, _, _, hR, hT, hRT⟩ := hcover X (Subset.refl _)
+  have hRbound : (R.card : ℝ) ≤ G.indepNum := by exact_mod_cast hR.card_le_indepNum
+  have hTbound : (T.card : ℝ) ≤ G.indepNum := by exact_mod_cast hT.card_le_indepNum
+  let _ : Nonempty (Fin n) := ⟨⟨0, hn⟩⟩
+  have hω : (1 : ℝ) ≤ G.cliqueNum := by
+    exact_mod_cast Nat.pos_of_ne_zero (cliqueNum_ne_zero_of_finite G)
+  have hstrict := critical_cover_charge_lt hδ (show (0 : ℝ) < n by exact_mod_cast hn)
+    hX (Nat.cast_nonneg _) hω (by omega : 2 ≤ q) hscale hbad hlarge.le
+  exact (not_lt_of_ge (hRT.trans (add_le_add hRbound (mul_le_mul_of_nonneg_left hTbound hK))))
+    hstrict
 
 /-- The product form of the Erdős–Hajnal bound for induced-five-cycle-free graphs. -/
 lemma c5_product :
