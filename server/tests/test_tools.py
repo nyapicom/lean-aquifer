@@ -44,6 +44,25 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(full["decls"], decls)
             self.assertNotIn("decl_counts", full)
 
+    async def test_check_explains_lost_binder_and_monadic_bind(self):
+        messages = [
+            {"severity": "error", "text": "Unknown identifier `m`", "earlier_local": "m"},
+            {"severity": "error", "text": "Unknown identifier `m`"},
+            {"severity": "error", "text": "Application type mismatch\n  #do let a ← s; pure ⇑a"},
+            {"severity": "error", "text": "unsolved goals\n⊢ #(image (fun f => f) do\n  let a ← s\n  pure ⇑a) ≤ n"},
+        ]
+        server = SimpleNamespace(request=AsyncMock(return_value={
+            "results": [{"query": "m", "candidates": [{"name": "Green27.m", "type": "Nat"}]}],
+        }))
+        with patch.object(main, "lean", server, create=True):
+            await main.suggest_names({"messages": messages})
+        self.assertIn("note_local_scope", messages[0])
+        self.assertNotIn("earlier_local", messages[0])
+        self.assertNotIn("did_you_mean", messages[0])
+        self.assertEqual(messages[1]["did_you_mean"], [{"name": "Green27.m", "type": "Nat"}])
+        self.assertIn("monadic bind", messages[2]["note_monadic_bind"])
+        self.assertIn("monadic bind", messages[3]["note_monadic_bind"])
+
     async def test_check_notes_constants_outside_imports(self):
         # dogfood/log/2026-12-03-erdos59-efr.md friction 21
         used = [{"decl": "foo", "name": "Imo2020P4.instFintypeEdgeSetOfFinite", "module": "Compfiles.Imo2020P4"}]

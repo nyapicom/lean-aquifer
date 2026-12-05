@@ -68,3 +68,15 @@ open Lean Aquifer.Serve
   unless r.messages.any (fun m =>
       m.getObjValAs? (Array Nat) "local_use_columns" matches .ok #[5]) do
     throwError "missing resolved local in diagnostics: {r.messages}"
+
+#guard_msgs in
+#eval show CoreM Unit from do
+  let src := "example (m : Nat) (h : m = 0) : Nat := by\n" ++
+    "  obtain rfl := h\n  exact m\nexample : Nat := m\n"
+  let .ok r ← checkFile (← getEnv) src | throwError "check failed"
+  let marked := r.messages.filterMap fun msg =>
+    if msg.getObjValAs? String "earlier_local" matches .ok "m" then
+      (msg.getObjValAs? Nat "line").toOption
+    else none
+  unless marked == #[3] do
+    throwError "lost binder must only be marked in its original command: {r.messages}"

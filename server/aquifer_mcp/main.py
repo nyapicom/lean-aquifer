@@ -613,6 +613,12 @@ async def suggest_names(r: dict) -> None:
     for m in r.get("messages", []):
         if m.get("severity") != "error":
             continue
+        if name := m.pop("earlier_local", None):
+            m["note_local_scope"] = f"`{name}` was bound earlier in this declaration. Check where it went out of scope."
+            continue
+        if re.search(r"(?:#|\bimage\b[^\n]*\b)do\s+let\s+\S+\s+←", m.get("text", "")):
+            m["note_monadic_bind"] = ("Lean displays this term as a monadic bind. If a collection operation "
+                                      "was intended, qualify its name and check the receiver's type.")
         match = UNKNOWN_NAME.search(m.get("text", ""))
         if match:
             name = (match.group(1) or match.group(2)).strip("«»")
@@ -647,7 +653,7 @@ async def suggest_names(r: dict) -> None:
             names = {c["name"] for c in first}
             wanted[name] = first + [c for c in wanted.get(name, []) if c["name"] not in names]
     for m in r.get("messages", []):
-        if m.get("severity") != "error":
+        if m.get("severity") != "error" or "note_local_scope" in m:
             continue
         match = UNKNOWN_NAME.search(m.get("text", ""))
         if match:

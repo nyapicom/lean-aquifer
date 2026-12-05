@@ -121,6 +121,35 @@ private def localUseColumns (trees : Array InfoTree) (fileMap : FileMap)
         some (if cols.contains pos.column then cols else cols.push pos.column)
   return columns
 
+/-- Names bound earlier in the same command as an error. Even if a tactic removes the
+binder, it is still a better explanation of its spelling than a global name match. -/
+private def earlierBinders (trees : Array InfoTree) (errors : Array String.Pos.Raw) :
+    Std.HashMap String.Pos.Raw (Array String) := Id.run do
+  let mut result := {}
+  if errors.isEmpty then return result
+  for tree in trees do
+    let initial : Array (String.Pos.Raw × String.Pos.Raw) × Array (String.Pos.Raw × String) :=
+      (#[], #[])
+    let (commands, binders) := tree.foldInfo (init := initial) fun _ info (commands, binders) => Id.run do
+      match info with
+      | .ofCommandInfo ci =>
+        let some start := ci.stx.getPos? | return (commands, binders)
+        let some stop := ci.stx.getTailPos? | return (commands, binders)
+        return (commands.push (start, stop), binders)
+      | .ofTermInfo ti =>
+        unless ti.isBinder && ti.expr.isFVar && ti.stx.isIdent do return (commands, binders)
+        let some pos := ti.stx.getPos? (canonicalOnly := true) | return (commands, binders)
+        return (commands, binders.push (pos, ti.stx.getId.eraseMacroScopes.toString))
+      | _ => return (commands, binders)
+    unless binders.isEmpty do
+      for p in errors do
+        if commands.any (fun (start, stop) => start ≤ p && p < stop) then
+          let names := binders.foldl (fun names (pos, name) =>
+            if pos < p && !names.contains name then names.push name else names) #[]
+          unless names.isEmpty do
+            result := result.insert p names
+  return result
+
 /-- Does `n` use one of `forbidden`, directly or through other constants? Library constants (from
 modules whose root is in `libraryRoots`) are not traversed: they cannot depend on corpus
 theorems. -/
@@ -160,18 +189,29 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
   let errorLines := cmd.messages.toList.foldl (init := ({} : Std.HashSet Nat)) fun lines m =>
     if m.severity == .error then lines.insert m.pos.line else lines
   let localUses := localUseColumns cmd.infoState.trees.toArray inputCtx.fileMap errorLines
+  -- Only unknown identifiers can trigger a lookup for a binder that went out of scope.
+  let diagnostics ← cmd.messages.toList.mapM fun m => do
+    return (m, ← m.data.toString)
+  let unknownPositions := diagnostics.toArray.filterMap fun (m, text) =>
+    if m.severity == .error && text.startsWith "Unknown identifier " then
+      some (inputCtx.fileMap.ofPosition m.pos)
+    else none
+  let binders := earlierBinders cmd.infoState.trees.toArray unknownPositions
   let mut messages := #[]
   let mut ok := true
-  for m in cmd.messages.toList do
+  for (m, text) in diagnostics do
     if m.severity == .error then ok := false
     let pos := m.pos
-    let text ← m.data.toString
     let mut message := Json.mkObj [
       ("severity", match m.severity with | .error => "error" | .warning => "warning" | .information => "info"),
       ("line", pos.line), ("column", pos.column), ("text", text)]
     if m.severity == .error then
       if let some cols := localUses[pos.line]? then
         message := message.setObjVal! "local_use_columns" (toJson cols)
+      if text.startsWith "Unknown identifier " then
+        if let some name := (text.splitOn "`")[1]? then
+          if (binders[inputCtx.fileMap.ofPosition pos]?.getD #[]).contains name then
+            message := message.setObjVal! "earlier_local" (toJson name)
     if m.severity == .error && (text.contains "maximum recursion depth" || text.contains "maxHeartbeats") then
       let raw := inputCtx.fileMap.ofPosition pos
       if let some site := sites.find? (·.errorPos == some raw) then
