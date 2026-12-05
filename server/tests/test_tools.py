@@ -771,15 +771,19 @@ class MessageNoteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r["messages"][0]["differs"], ["a_long_name_three", "a_long_name_four"])
 
     async def test_a_name_meaning_several_constants_under_open_is_noted(self):
-        source = "import Mathlib\nopen Finset Filter\n  rw [mem_sdiff] at h\n  exact (mem_pi.mp h)\n"
+        source = "import Mathlib\nopen Finset Filter\n  rw [mem_sdiff] at h\n  exact (mem_pi.mp h)\n  exact (mem_sdiff h)\n"
         briefs = [{"name": "Finset.mem_sdiff", "type": "a ∈ s \\ t ↔ a ∈ s ∧ a ∉ t"},
                   {"name": "Filter.mem_sdiff", "type": "s ∈ f \\ g ↔ …"},
                   {"name": "Finset.mem_pi", "type": "…"}, {"name": "Filter.mem_pi", "type": "…", "protected": True}]
         r = await self.run_check([{"severity": "error", "line": 3, "text": "Tactic `rewrite` failed"},
-                                  {"severity": "error", "line": 4, "text": "type mismatch"}], source, briefs)
-        a, b = r["messages"]
+                                  {"severity": "error", "line": 4, "text": "type mismatch"},
+                                  {"severity": "error", "line": 5, "text": "type mismatch",
+                                   "local_use_columns": [9]}], source, briefs)
+        a, b, c = r["messages"]
         self.assertEqual([x["name"] for x in a["ambiguous"][0]["means"]], ["Finset.mem_sdiff", "Filter.mem_sdiff"])
         self.assertNotIn("ambiguous", b)  # a protected name is not reached by `open`
+        self.assertNotIn("ambiguous", c)
+        self.assertNotIn("local_use_columns", c)
 
     async def test_ambiguity_error_keeps_only_listed_outside_constants(self):
         r = await self.run_check([{"severity": "error", "line": 3, "text":

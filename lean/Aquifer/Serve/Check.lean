@@ -103,6 +103,24 @@ structure CheckResult where
   innermost tactic at each error. Used to suggest stored results (ADR 0012). -/
   sites : Array GoalSite := #[]
 
+/-- Columns of identifiers Lean resolved to locals on lines with errors. The same spelling
+can also denote an open constant, so keep the source position of each occurrence. -/
+private def localUseColumns (trees : Array InfoTree) (fileMap : FileMap)
+    (errorLines : Std.HashSet Nat) : Std.HashMap Nat (Array Nat) := Id.run do
+  let mut columns : Std.HashMap Nat (Array Nat) := {}
+  if errorLines.isEmpty then return columns
+  for tree in trees do
+    columns := tree.foldInfo (init := columns) fun _ info acc => Id.run do
+      let .ofTermInfo ti := info | return acc
+      unless ti.expr.isFVar && ti.stx.isIdent do return acc
+      let some raw := ti.stx.getPos? (canonicalOnly := true) | return acc
+      let pos := fileMap.toPosition raw
+      unless errorLines.contains pos.line do return acc
+      return acc.alter pos.line fun prev =>
+        let cols := prev.getD #[]
+        some (if cols.contains pos.column then cols else cols.push pos.column)
+  return columns
+
 /-- Does `n` use one of `forbidden`, directly or through other constants? Library constants (from
 modules whose root is in `libraryRoots`) are not traversed: they cannot depend on corpus
 theorems. -/
@@ -139,6 +157,9 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
   let errorPos := cmd.messages.toList.toArray.filterMap fun m =>
     if m.severity == .error then some (inputCtx.fileMap.ofPosition m.pos) else none
   let sites := goalSites cmd.infoState.trees.toArray inputCtx.fileMap errorPos
+  let errorLines := cmd.messages.toList.foldl (init := ({} : Std.HashSet Nat)) fun lines m =>
+    if m.severity == .error then lines.insert m.pos.line else lines
+  let localUses := localUseColumns cmd.infoState.trees.toArray inputCtx.fileMap errorLines
   let mut messages := #[]
   let mut ok := true
   for m in cmd.messages.toList do
@@ -148,6 +169,9 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
     let mut message := Json.mkObj [
       ("severity", match m.severity with | .error => "error" | .warning => "warning" | .information => "info"),
       ("line", pos.line), ("column", pos.column), ("text", text)]
+    if m.severity == .error then
+      if let some cols := localUses[pos.line]? then
+        message := message.setObjVal! "local_use_columns" (toJson cols)
     if m.severity == .error && (text.contains "maximum recursion depth" || text.contains "maxHeartbeats") then
       let raw := inputCtx.fileMap.ofPosition pos
       if let some site := sites.find? (·.errorPos == some raw) then

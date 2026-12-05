@@ -2,6 +2,8 @@
 
 開発計画の改修候補に溜まっていた「直したもの」を、ADR 0025 で開発計画から外したときにここへ移した（文面はそのまま。新しいものが上）。リンクはこのファイルからの相対に直した。
 
+- 2026-12-06 改修の周 9 回目の続き: Lean が局所変数に解決した識別子の位置を InfoTree から取り、`check` の `ambiguous` 候補からその出現を外す（p5 3・13）。Lean の回帰テストでエラー行の列番号を確認し、Python では同じ綴りでも `mem_sdiff` が局所変数を指す場合だけ注が消えることを確認した。Lean v4.36.0 の `lake test` と `lake build aquifer-serve`、Python の単体・統合テスト 82 件が通過。
+
 - 2026-12-06 改修の周 9 回目（候補 11 件 → 6 件、続きは開発計画）:
   - `search(source="memo:InducedDensity", limit=60)` は 94 件中 60 件と `next_offset: 60` を返す。MCP でその値を `offset` に渡すと残り 34 件に `exists_sparse_of_freeOn_loglog` が出た（p5 4・14）。
   - `search(source="erdos:61")` は MCP で主定理、`erha89`、`bnss23`、`p5`、`c5` のファイル順。件数の制限より先に問題のファイルの順を適用する（bnss23 1、p5 1）。

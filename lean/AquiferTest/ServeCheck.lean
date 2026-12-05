@@ -60,3 +60,11 @@ open Lean Aquifer.Serve
   let .ok tactic := m.getObjVal? "tactic" | throwError "missing tactic location"
   unless tactic.getObjValAs? Nat "line" matches .ok 8 do
     throwError "wrong tactic location: {tactic}"
+
+#guard_msgs in
+#eval show CoreM Unit from do
+  let src := "example (S : Nat) : Bool :=\n  id S\n"
+  let .ok r ← checkFile (← getEnv) src | throwError "check failed"
+  unless r.messages.any (fun m =>
+      m.getObjValAs? (Array Nat) "local_use_columns" matches .ok #[5]) do
+    throwError "missing resolved local in diagnostics: {r.messages}"

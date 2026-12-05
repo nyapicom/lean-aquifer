@@ -862,18 +862,24 @@ async def note_ambiguous(r: dict, source: str) -> None:
     with `open Finset Filter`, `rw [mem_sdiff]` silently took `Filter.mem_sdiff`, and
     `(mem_sdiff.mp h).1` failed as "projections cannot be used on functions" without saying
     that the name was ambiguous (dogfood/log/2026-12-03-erdos61-bnss23.md friction 2, 9)."""
-    errors = [m for m in r.get("messages") or [] if m.get("severity") == "error"
-              and "mbiguous" not in m.get("text", "") and isinstance(m.get("line"), int)]
+    errors = []
+    for m in r.get("messages") or []:
+        local_columns = set(m.pop("local_use_columns", []))
+        if (m.get("severity") == "error" and "mbiguous" not in m.get("text", "")
+                and isinstance(m.get("line"), int)):
+            errors.append((m, local_columns))
     opens = file_opens(source)
     if not errors or not opens:
         return
     lines = source.split("\n")
     wanted: dict[int, list[tuple[str, list[str]]]] = {}
     names: set[str] = set()
-    for k, m in enumerate(errors):
+    for k, (m, local_columns) in enumerate(errors):
         text = re.sub(r"--.*", "", lines[m["line"] - 1]) if 0 < m["line"] <= len(lines) else ""
         uses = []
-        for word in dict.fromkeys(NAME_USE.findall(text)):
+        words = dict.fromkeys(match[1] for match in NAME_USE.finditer(text)
+                              if match.start(1) not in local_columns)
+        for word in words:
             parts = word.split(".")
             for n in range(1, len(parts) + 1):
                 stem = ".".join(parts[:n])
@@ -886,7 +892,7 @@ async def note_ambiguous(r: dict, source: str) -> None:
     found = await lean.request({"op": "decl_brief", "names": sorted(names)})
     brief = {d["name"]: d for d in (found.get("decls") or [])
              if isinstance(found, dict) and not d.get("protected")} if isinstance(found, dict) else {}
-    for k, m in enumerate(errors):
+    for k, (m, _) in enumerate(errors):
         out, done = [], set()
         for stem, cands in wanted[k]:
             root = stem.split(".")[0]
