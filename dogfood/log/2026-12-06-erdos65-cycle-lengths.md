@@ -1,7 +1,7 @@
 # Erdős 65 `parts.i` — 閉路長の逆数和
 
-結果: Plan 完了。Aquifer `check` で補題 4 件の `sorry` と、その補題に依存する
-目標定理を確認。Lean のエラーとスタイル警告は 0 件。
+結果: 最小次数への帰着、最長路の指標、§2 の根付き木と基礎補題まで完了。
+GKS Theorem 4 の `sorry` が残る。
 
 規則: 前回の 61 の次から served の版で番号順に、未証明の `research solved`
 を選ぶ。62 は該当行なし、63 は外部の Lean 証明へのリンクあり、64 は
@@ -44,6 +44,29 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
   メモを `check` し、エラーは 0 件。作業ファイルには元の仮定 `hk` が未使用という
   スタイル警告があり、メモにはローカルインスタンスなどのスタイル警告が残った。
 
+## Work — 最長路と §2 の根付き木
+
+- GKS の §1–2 を読み、最長路の頂点数と、最小次数が一定割合以上の非空部分グラフでの最小値を定義した。部分グラフは辺を自由に除ける `SimpleGraph.Subgraph` で表した。
+- `memo:CycleLengths` には対応する定義や補題がなかった。名前の検索で見つけた `Walk.IsPath.length_lt_natCard` と `Walk.exists_isPath_forall_isPath_length_le_length` で最長路の上界と達成を、`Nat.sInf_le` と `Nat.sInf_mem` で GKS の最小値の上界と達成を証明した。
+- 根付き木を Mathlib の部分グラフと `IsTree` で表し、レベル、高さ、子、錐体と錐距離、各層の 4 分の 3 以上が分岐する条件、二分性、飽和性、最大性を定義した。名前と意味で既存の API を調べ、`IsTree.existsUnique_path`、`IsTree.connected`、`Connected.dist_eq_zero_iff`、`Walk.start_mem_support`、`Finite.bddAbove_range` を使った。レベル 0 は根だけで、根の錐体は木全体を覆い、有限木の最上層は非空と証明した。
+- この区間は `check` 6、`verify` 2、言葉の検索 1、名前の検索 8、メモ一覧 1。コーパスの直接参照は 0、メモ追加は 0。分岐率の修正前の `check` ではエラーとスタイル警告が 0。この時点では GKS Theorem 4 が未証明。
+
+## 組み立て — §5 の反復
+
+- Theorem 3 が小さい部分グラフを返す場合、Corollary 1 の寄与はその部分グラフの
+  頂点数より長い閉路から来る。この帰結を残る補題 `gks_descent_step` にまとめた。
+- 紙面では頂点数で反復を停止する。Lean では正の寄与があるたびに閉路長集合が
+  真に縮むので、その濃度で強い帰納法を使った。最小次数の対数の減少分を
+  各段の逆数和で補い、末端での下界につないだ。
+- 名前の検索で `Finset.sum_sdiff`、`Subgraph.hom`、`Walk.IsCycle.map` を確認。
+  重み付き有限集合の降下を言葉で検索し、同じ補題は見つからなかった。
+  `CycleLengths` メモに、単射グラフ準同型による閉路長の包含と、有限集合の
+  重み付き降下を追加した。両方と反復の補題を `verify` L1 で確認した。
+- メモの同期は 448 件。Lean のテストとサーバービルド、Python の 84 テストは通過。
+- 最終の `check` はエラー 0、残る `sorry` は `gks_descent_step` の 1 件。
+  集約用の private 宣言 3 件は `check` の宣言一覧に出ないが、反復の補題は
+  それらを含めて `verify` の独立コンパイルを通った。
+
 ## friction
 
 1. 既定の uv キャッシュがサンドボックスで書き込み不可。承認を得て同じ CLI を
@@ -54,19 +77,25 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
 3. メモのビルドと同時に出した `check` は再ビルド中の olean 欠落で終了した。
    同期完了後に再実行した。（費用: check 1）
 
+4. 最小次数の明示インスタンスと古典的な決定可能性を混ぜた境界で引数が一致しなかった。
+   `check` が隠れた引数の差を表示したので、決定可能性の一意性を使って揃えた。
+   （費用: check 1）
+5. メモ同期で集合の再ビルドに 248 秒かかった。ビルドと索引の再生成を待ってから
+   検証した。（費用: 余分な検証呼び出し 0）
+
 ## 数字
 
-check: 2
-verify: 0
-search_query: 3
-search_name: 0
-search_source: 11
+check: 26
+verify: 10
+search_query: 6
+search_name: 39
+search_source: 13
 grep_outside: 0
 papers: 1
-memo_added: 0
+memo_added: 5
 memo_reused: 0
 prior_art: none
 clears: 0
-friction: 1
-friction_cost: 1
+friction: 5
+friction_cost: 6
 fixed_now: 0

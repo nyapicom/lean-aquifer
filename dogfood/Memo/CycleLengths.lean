@@ -78,18 +78,55 @@ lemma density_to_minDegree {V : Type} [Fintype V] (G : SimpleGraph V)
   exact Nat.ceil_le.mp ((G.induce S).le_minDegree_of_forall_le_degree ⌈k⌉₊
     (fun v => Nat.ceil_le.mpr (hdegrees v)))
 
+/-- An injective graph homomorphism preserves all realized cycle lengths.
+Use this to compare a subgraph, induced or otherwise, with its ambient graph. -/
+lemma cycleLengths_subset_of_injective_hom {V W : Type*} {G : SimpleGraph V}
+    {H : SimpleGraph W} (f : G →g H) (hf : Function.Injective f) :
+    G.cycleLengths ⊆ H.cycleLengths := by
+  rintro n ⟨v, p, hp, hlen⟩
+  exact ⟨f v, p.map f, Walk.IsCycle.map hf hp, by rwa [Walk.length_map]⟩
+
 /-- An induced subgraph realizes only cycle lengths already realized in the original graph. -/
 lemma cycleLengths_induce_subset {V : Type} (G : SimpleGraph V) (S : Set V) :
     (G.induce S).cycleLengths ⊆ G.cycleLengths := by
-  intro n hn
-  obtain ⟨v, p, hp, hlen⟩ := hn
   let f : G.induce S ↪g G := SimpleGraph.Embedding.induce S
-  exact ⟨f v, p.map f.toHom, Walk.IsCycle.map f.injective hp, by simpa using hlen⟩
+  exact cycleLengths_subset_of_injective_hom f.toHom f.injective
 
 /-- In a finite graph the set of possible cycle lengths is finite, so one can sum over it. -/
 lemma cycleLengths_finite {V : Type} [Finite V] (G : SimpleGraph V) : G.cycleLengths.Finite := by
   apply (Set.finite_Iic (Nat.card V)).subset
   rintro _ ⟨v, w, hw, rfl⟩
   exact hw.length_le_natCard
+
+/-- A descent that pays for each loss of potential in a disjoint band gives
+a lower bound on the total weight in terms of the initial potential. -/
+lemma weight_ge_of_finset_descent {α β : Type*} [DecidableEq β]
+    (support : α → Finset β) (weight : β → ℝ) (potential : α → ℝ)
+    (slope threshold loss : ℝ) (hslope : 0 ≤ slope)
+    (hnonneg : ∀ b, 0 ≤ weight b)
+    (step : ∀ x, threshold < potential x →
+      slope * (potential x - threshold) ≤ ∑ b ∈ support x, weight b ∨
+        ∃ y, support y ⊂ support x ∧ potential x - loss ≤ potential y ∧
+          slope * loss ≤ ∑ b ∈ support x \ support y, weight b)
+    (x : α) :
+    slope * (potential x - threshold) ≤ ∑ b ∈ support x, weight b := by
+  suffices bound : ∀ n : ℕ, ∀ x : α, (support x).card = n →
+      slope * (potential x - threshold) ≤ ∑ b ∈ support x, weight b from
+    bound _ x rfl
+  intro n
+  induction n using Nat.strong_induction_on with
+  | ind n ih =>
+    intro x hx
+    by_cases hthreshold : threshold < potential x
+    · rcases step x hthreshold with hterminal | ⟨y, hsub, hpotential, hband⟩
+      · exact hterminal
+      · have hcard : (support y).card < n := hx ▸ Finset.card_lt_card hsub
+        have hy := ih _ hcard y rfl
+        have hchange := mul_le_mul_of_nonneg_left hpotential hslope
+        have hsum := Finset.sum_sdiff hsub.le (f := weight)
+        linarith
+    · exact (mul_nonpos_of_nonneg_of_nonpos hslope
+        (sub_nonpos.mpr (le_of_not_gt hthreshold))).trans
+        (Finset.sum_nonneg fun b _ => hnonneg b)
 
 end AquiferMemo

@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-06（Erdős 65 `parts.i` の Plan）
+最終更新: 2026-12-06（Erdős 65 `parts.i` の根付き木と逆数和の反復）
 
 ## 目標と今の進め方
 
@@ -19,14 +19,14 @@
 ## 現在地
 
 - 動いているもの: MCP の `search`（goal・出典・名前・言葉。言葉の検索は `AQUIFER_NL_MATHLIB=on` で Mathlib も対象。ADR 0023）、`check`（候補・`did_you_mean`・`deprecated`）、`verify`、`get`・`expand`・`resolve`、試行の記録
-- 証明済み: `dogfood/*.lean`（作業ファイル 24 個）。メモは `dogfood/Memo/*.lean` の 14 分野・計 443 件（memo_sync の数）（一覧は `search(source="memo")`）
+- 証明済み: `dogfood/*.lean`（作業ファイル 24 個）。メモは `dogfood/Memo/*.lean` の 15 分野・計 448 件（memo_sync の数）（一覧は `search(source="memo")`）
 - 起動・メモの同期・回帰テストは [dogfood/README.md](../dogfood/README.md) の「道具と場所」
 
 ## 次の作業
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [7 回目](retro/2026-12-06.md)）。
 
-1. Erdős 65 `parts.i` は Plan 完了。served Lean・Mathlib v4.36.0 の `check` で補題 4 件の `sorry` を確認。次は [作業ファイル](../dogfood/Erdos65CycleLengths.lean) の「次:」に従い、最小次数への帰着と誘導部分グラフの閉路長の包含を Work に渡す。同じ MCP 接続での初回起動と後続の応答は [記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)。
+1. Erdős 65 `parts.i` は最小次数への帰着、最長路の指標と GKS §2 の根付き木、§5 の反復まで進んだ。served Lean・Mathlib v4.36.0 で、逆数和の反復を `verify` L1 で確認。残る `sorry` は Corollary 1 と Theorem 3 による `gks_descent_step`。次の Work では [作業ファイル](../dogfood/Erdos65CycleLengths.lean) の「次:」に従い、§2 の各層の増大と極大な木の構成を進める。[記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)
 
 直近の Finish は Erdős 61 `c5`（served Lean・Mathlib v4.36.0、`verify` L1）。同値な公開 Lean 証明 lax-54 があるため投稿対象外。[記録](../dogfood/log/2026-12-06-erdos61-c5.md)
 
