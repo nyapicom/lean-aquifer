@@ -12,8 +12,9 @@ Corollary 1 gives constant reciprocal mass above the smaller graph's order.
 Iterate on the order, adding the contributions on disjoint length bands.
 The accumulated mass or the terminal graph's bound yields Ω(log d).
 
-次: Construct the §2 one-level extensions by attaching disjoint pairs of leaves to top vertices.
-Use these extensions to build maximal binary and saturated trees and start the crown degree bound.
+次: Transfer the branching counts below the old top to an attached tree, using the
+old/new child relations. Use disjoint pairs at enough top vertices to extend a three-quarter
+tree, then construct maximal binary and saturated trees and show the crown degree bound.
 -/
 import FormalConjectures.ErdosProblems.«65»
 import AquiferMemo.CycleLengths
@@ -317,6 +318,219 @@ lemma exists_maximal_same_root [Finite V] (hT : T.IsThreeQuarterTree) :
       le_csSup hbdd ⟨W, hExt.1.symm.trans hroot, hW, rfl⟩
     rw [← hheight, hExt.2.2.1] at hle
     omega
+
+/-- Add one edge from each fresh vertex to its assigned parent on the top level. -/
+def attachGraph (L : Set V) (parent : L → T.top)
+    (hadj : ∀ x, G.Adj (parent x).val x.val) : G.Subgraph where
+  verts := T.graph.verts ∪ L
+  Adj v w := T.graph.Adj v w ∨
+    (∃ x : L, (parent x).val = v ∧ x.val = w) ∨
+    (∃ x : L, (parent x).val = w ∧ x.val = v)
+  adj_sub := by
+    rintro v w (h | ⟨x, rfl, rfl⟩ | ⟨x, rfl, rfl⟩)
+    · exact T.graph.adj_sub h
+    · exact hadj x
+    · exact (hadj x).symm
+  edge_vert := by
+    rintro v w (h | ⟨x, rfl, rfl⟩ | ⟨x, rfl, rfl⟩)
+    · exact Or.inl (T.graph.edge_vert h)
+    · obtain ⟨y, _, hy⟩ := (parent x).property
+      exact Or.inl (hy ▸ y.property)
+    · exact Or.inr x.property
+  symm := ⟨by
+    rintro v w (h | h | h)
+    · exact Or.inl h.symm
+    · exact Or.inr (Or.inr h)
+    · exact Or.inr (Or.inl h)⟩
+
+/-- The extension contains the old subgraph. -/
+lemma le_attachGraph (L : Set V) (parent : L → T.top)
+    (hadj : ∀ x, G.Adj (parent x).val x.val) :
+    T.graph ≤ T.attachGraph L parent hadj :=
+  ⟨Set.subset_union_left, fun _ _ h => Or.inl h⟩
+
+/-- Every edge incident to a fresh vertex leads to its assigned parent. -/
+lemma attachGraph_leaf_adj_iff (L : Set V) (parent : L → T.top)
+    (hadj : ∀ x, G.Adj (parent x).val x.val)
+    (hdisj : Disjoint T.graph.verts L) (x : L) (v : V) :
+    (T.attachGraph L parent hadj).Adj x.val v ↔ (parent x).val = v := by
+  constructor
+  · rintro (h | ⟨y, hy, _⟩ | ⟨y, hy, hxy⟩)
+    · exact (Set.disjoint_left.mp hdisj (T.graph.edge_vert h) x.property).elim
+    · obtain ⟨z, _, hz⟩ := (parent y).property
+      exact (Set.disjoint_left.mp hdisj ((hz.trans hy) ▸ z.property) x.property).elim
+    · exact (Subtype.ext hxy : y = x) ▸ hy
+  · intro h
+    exact Or.inr (Or.inr ⟨x, h, rfl⟩)
+
+/-- Adding a set of fresh leaves with one parent each preserves the tree property. -/
+lemma attachGraph_isTree [Finite V] (L : Set V) (parent : L → T.top)
+    (hadj : ∀ x, G.Adj (parent x).val x.val)
+    (hdisj : Disjoint T.graph.verts L) : (T.attachGraph L parent hadj).coe.IsTree := by
+  let U := T.attachGraph L parent hadj
+  let includeOld := Subgraph.inclusion (T.le_attachGraph L parent hadj)
+  have parentOld (x : L) : (parent x).val ∈ T.graph.verts := by
+    obtain ⟨v, _, hv⟩ := (parent x).property
+    exact hv ▸ v.property
+  have reach (v : U.verts) : U.coe.Reachable (includeOld T.root) v := by
+    rcases v.property with hv | hv
+    · exact (T.isTree.connected T.root ⟨v.val, hv⟩).map includeOld
+    · let x : L := ⟨v.val, hv⟩
+      let u : T.graph.verts := ⟨(parent x).val, parentOld x⟩
+      have h : U.coe.Adj (includeOld u) v := Or.inr (Or.inl ⟨x, rfl, rfl⟩)
+      exact ((T.isTree.connected T.root u).map includeOld).trans h.reachable
+  let : Nonempty U.verts := ⟨includeOld T.root⟩
+  apply isTree_iff_connected_and_card.mpr
+  refine ⟨⟨fun u v => (reach u).symm.trans (reach v)⟩, ?_⟩
+  let f (x : L) : Sym2 V := s((parent x).val, x.val)
+  have hinj : Function.Injective f := by
+    intro x y h
+    rcases Sym2.eq_iff.mp h with ⟨_, hxy⟩ | ⟨hxy, _⟩
+    · exact Subtype.ext hxy
+    · exact (Set.disjoint_left.mp hdisj (hxy ▸ parentOld x) y.property).elim
+  have he : U.edgeSet = T.graph.edgeSet ∪ Set.range f := by
+    ext e
+    induction e using Sym2.ind with
+    | h v w =>
+      change _ ↔ s(v, w) ∈ T.graph.edgeSet ∨ s(v, w) ∈ Set.range f
+      rw [Subgraph.mem_edgeSet, Subgraph.mem_edgeSet]
+      change _ ↔ _ ∨ ∃ x : L, s((parent x).val, x.val) = s(v, w)
+      simp only [Sym2.eq_iff, exists_or]
+      rfl
+  have hd : Disjoint T.graph.edgeSet (Set.range f) := by
+    rw [Set.disjoint_left]
+    rintro _ h ⟨x, rfl⟩
+    exact Set.disjoint_left.mp hdisj
+      (T.graph.edge_vert (Subgraph.mem_edgeSet.mp h).symm) x.property
+  have coeCard (H : G.Subgraph) : H.coe.edgeSet.ncard = H.edgeSet.ncard := by
+    rw [← H.image_coe_edgeSet_coe,
+      Set.ncard_image_of_injective _ (Sym2.map.injective Subtype.val_injective)]
+  have hOld := T.isTree.ncard_edgeSet_add_one
+  change U.coe.edgeSet.ncard + 1 = U.verts.ncard
+  rw [coeCard, he, Set.ncard_union_eq hd, Set.ncard_range_of_injective hinj]
+  change _ = (T.graph.verts ∪ L).ncard
+  rw [Set.ncard_union_eq hdisj]
+  rw [coeCard] at hOld
+  change T.graph.edgeSet.ncard + Nat.card L + 1 = T.graph.verts.ncard + Nat.card L
+  change T.graph.edgeSet.ncard + 1 = T.graph.verts.ncard at hOld
+  omega
+
+/-- The rooted tree obtained by attaching fresh leaves to the top. -/
+def attachLeaves [Finite V] (L : Set V) (parent : L → T.top)
+    (hadj : ∀ x, G.Adj (parent x).val x.val)
+    (hdisj : Disjoint T.graph.verts L) : GksRootedTree G :=
+  ⟨T.attachGraph L parent hadj, T.attachGraph_isTree L parent hadj hdisj,
+    ⟨T.root.val, Or.inl T.root.property⟩⟩
+
+/-- The depth of a vertex is the length of any simple path to it from the root. -/
+lemma depth_eq_length {v : T.graph.verts} {p : T.graph.coe.Walk T.root v}
+    (hp : p.IsPath) : T.depth v = p.length := by
+  obtain ⟨q, hq⟩ := T.isTree.connected.exists_walk_length_eq_dist T.root v
+  obtain ⟨r, _, hr⟩ := T.isTree.existsUnique_path T.root v
+  have heq := (hr _ hp).trans (hr _ (q.isPath_of_length_eq_dist hq)).symm
+  exact hq.symm.trans (congrArg Walk.length heq.symm)
+
+/-- Each old vertex retains its depth when leaves are attached to the top. -/
+lemma depth_attachLeaves_old [Finite V] (L : Set V) (parent : L → T.top)
+    (hadj : ∀ x, G.Adj (parent x).val x.val)
+    (hdisj : Disjoint T.graph.verts L) (v : T.graph.verts) :
+    (T.attachLeaves L parent hadj hdisj).depth
+      ⟨v.val, Or.inl v.property⟩ = T.depth v := by
+  obtain ⟨p, hp⟩ := T.isTree.connected.exists_walk_length_eq_dist T.root v
+  let f := Subgraph.inclusion (T.le_attachGraph L parent hadj)
+  have hpath := (p.isPath_of_length_eq_dist hp).map
+    (Subgraph.inclusion.injective (T.le_attachGraph L parent hadj))
+  exact ((T.attachLeaves L parent hadj hdisj).depth_eq_length (p := p.map f) hpath).trans
+    ((p.length_map f).trans hp)
+
+/-- Each attached leaf lies exactly one level above the old top. -/
+lemma depth_attachLeaves_new [Finite V] (L : Set V) (parent : L → T.top)
+    (hadj : ∀ x, G.Adj (parent x).val x.val)
+    (hdisj : Disjoint T.graph.verts L) (x : L) :
+    (T.attachLeaves L parent hadj hdisj).depth
+      ⟨x.val, Or.inr x.property⟩ = T.height + 1 := by
+  let U := T.attachLeaves L parent hadj hdisj
+  obtain ⟨u, hu, huval⟩ := (parent x).property
+  let v : U.graph.verts := ⟨x.val, Or.inr x.property⟩
+  let f : T.graph.coe →g U.graph.coe := Subgraph.inclusion (T.le_attachGraph L parent hadj)
+  have he : U.graph.coe.Adj (f u) v := Or.inr (Or.inl ⟨x, huval.symm, rfl⟩)
+  obtain ⟨p, hp⟩ := T.isTree.connected.exists_walk_length_eq_dist T.root u
+  have hpath := (p.isPath_of_length_eq_dist hp).map
+    (Subgraph.inclusion.injective (T.le_attachGraph L parent hadj))
+  have hv : v ∉ (p.map f).support := by
+    rw [Walk.support_map]
+    intro h
+    obtain ⟨y, _, hy⟩ := List.mem_map.mp h
+    have hval : y.val = x.val := congrArg Subtype.val hy
+    exact Set.disjoint_left.mp hdisj (hval ▸ y.property) x.property
+  calc
+    U.depth v = ((p.map f).concat he).length := U.depth_eq_length (hpath.concat hv he)
+    _ = T.height + 1 := by
+      rw [Walk.length_concat, Walk.length_map, hp]
+      exact congrArg (· + 1) hu
+
+/-- Attaching a nonempty set of fresh leaves produces a one-level extension. -/
+lemma extendsOneLevel_attachLeaves [Finite V] (L : Set V) (parent : L → T.top)
+    (hadj : ∀ x, G.Adj (parent x).val x.val)
+    (hdisj : Disjoint T.graph.verts L) (hL : L.Nonempty) :
+    T.ExtendsOneLevel (T.attachLeaves L parent hadj hdisj) := by
+  let U := T.attachLeaves L parent hadj hdisj
+  refine ⟨rfl, T.le_attachGraph L parent hadj, ?_, ?_⟩
+  · apply le_antisymm
+    · apply csSup_le (show (Set.range U.depth).Nonempty from ⟨U.depth U.root, U.root, rfl⟩)
+      rintro _ ⟨v, rfl⟩
+      rcases v.property with hv | hv
+      · rw [T.depth_attachLeaves_old L parent hadj hdisj ⟨v.val, hv⟩]
+        exact (T.depth_le_height ⟨v.val, hv⟩).trans (Nat.le_succ _)
+      · exact (T.depth_attachLeaves_new L parent hadj hdisj ⟨v.val, hv⟩).le
+    · obtain ⟨v, hv⟩ := hL
+      rw [← T.depth_attachLeaves_new L parent hadj hdisj ⟨v, hv⟩]
+      exact U.depth_le_height _
+  · intro v w h hOld
+    rcases h with h | ⟨x, rfl, rfl⟩ | ⟨x, rfl, rfl⟩
+    · exact (hOld h).elim
+    · exact Or.inl ⟨(parent x).property, fun hx => Set.disjoint_left.mp hdisj hx x.property⟩
+    · exact Or.inr ⟨(parent x).property, fun hx => Set.disjoint_left.mp hdisj hx x.property⟩
+
+/-- Old vertices retain their parent-child relations after leaves are attached. -/
+lemma attachLeaves_old_child_iff [Finite V] (L : Set V) (parent : L → T.top)
+    (hadj : ∀ x, G.Adj (parent x).val x.val)
+    (hdisj : Disjoint T.graph.verts L) (v w : T.graph.verts) :
+    (⟨w.val, Or.inl w.property⟩ : (T.attachLeaves L parent hadj hdisj).graph.verts) ∈
+      (T.attachLeaves L parent hadj hdisj).children ⟨v.val, Or.inl v.property⟩ ↔
+      w ∈ T.children v := by
+  let U := T.attachLeaves L parent hadj hdisj
+  change U.graph.Adj v.val w.val ∧ U.depth _ = U.depth _ + 1 ↔
+    T.graph.Adj v.val w.val ∧ T.depth w = T.depth v + 1
+  rw [T.depth_attachLeaves_old L parent hadj hdisj w,
+    T.depth_attachLeaves_old L parent hadj hdisj v]
+  apply and_congr_left
+  intro _
+  constructor
+  · rintro (h | ⟨x, _, hx⟩ | ⟨x, _, hx⟩)
+    · exact h
+    · exact (Set.disjoint_left.mp hdisj w.property (hx ▸ x.property)).elim
+    · exact (Set.disjoint_left.mp hdisj v.property (hx ▸ x.property)).elim
+  · exact Or.inl
+
+/-- A newly attached leaf is a child of precisely its assigned parent. -/
+lemma attachLeaves_new_child_iff [Finite V] (L : Set V) (parent : L → T.top)
+    (hadj : ∀ x, G.Adj (parent x).val x.val)
+    (hdisj : Disjoint T.graph.verts L) (v : T.graph.verts) (x : L) :
+    (⟨x.val, Or.inr x.property⟩ : (T.attachLeaves L parent hadj hdisj).graph.verts) ∈
+      (T.attachLeaves L parent hadj hdisj).children ⟨v.val, Or.inl v.property⟩ ↔
+      (parent x).val = v.val := by
+  let U := T.attachLeaves L parent hadj hdisj
+  change U.graph.Adj v.val x.val ∧ U.depth _ = U.depth _ + 1 ↔ _
+  rw [T.depth_attachLeaves_new L parent hadj hdisj x,
+    T.depth_attachLeaves_old L parent hadj hdisj v]
+  have h := T.attachGraph_leaf_adj_iff L parent hadj hdisj x v.val
+  constructor
+  · exact fun hx => h.mp hx.1.symm
+  · intro hx
+    obtain ⟨u, hu, hval⟩ := (parent x).property
+    have huv : u = v := Subtype.ext (hval.trans hx)
+    exact ⟨(h.mpr hx).symm, congrArg (· + 1) (huv ▸ hu).symm⟩
 
 end GksRootedTree
 

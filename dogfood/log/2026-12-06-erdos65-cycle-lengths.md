@@ -80,6 +80,22 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
 - 次は最上層に互いに素な葉の対を加える一層拡張を構成する。
   この区間の呼び出し総数は未集計。
 
+## Work — §2 の一層拡張
+
+- 最上層への親の割当てを受け取り、各新頂点を葉として付ける部分グラフを構成した。
+  旧部分グラフからの到達可能性と、旧辺に新頂点の数だけ辺を加えることから、
+  Mathlib の `isTree_iff_connected_and_card` で木であることを示した。
+- 旧頂点への単純路を包含写像で移し、新しい葉への単純路はその親までの路を一辺延ばして作った。
+  旧頂点の深さと親子関係は保存され、各新頂点は割り当てた親の子で深さは旧高さ + 1。
+  葉の集合が空でなければ `ExtendsOneLevel` を満たす。
+- `search(source="memo:CycleLengths")` に直接使える補題はなかった。
+  辺数による木の特徴付けと、部分グラフの誘導する辺集合の写像、単純路の写像と延長を
+  Mathlib の名前・モジュール検索で見つけて使った。
+- 作業ファイル全体の `check` はエラー 0 件、追加 11 宣言は L1。
+  `extendsOneLevel_attachLeaves` の独立 `verify` も L1。
+  残る `sorry` は `gks_descent_step` の 1 件。旧層の分岐頂点数を移し、
+  互いに素な葉の対を使って三四分木を拡張するのが次の作業。
+
 ## friction
 
 1. 既定の uv キャッシュがサンドボックスで書き込み不可。承認を得て同じ CLI を
@@ -98,11 +114,11 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
 
 ## 数字
 
-check: 26
-verify: 10
-search_query: 6
-search_name: 39
-search_source: 13
+check: 29
+verify: 11
+search_query: 7
+search_name: 57
+search_source: 14
 grep_outside: 0
 papers: 1
 memo_added: 5
