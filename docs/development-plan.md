@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-06（ふりかえり 7・MCP 接続の再利用）
+最終更新: 2026-12-06（Erdős 65 `parts.i` の Plan）
 
 ## 目標と今の進め方
 
@@ -26,7 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [7 回目](retro/2026-12-06.md)）。
 
-1. 次のドッグフーディングの Plan。CLI での検索・check・verify は同じ [MCP セッション](../dogfood/README.md#道具と場所) を使い、初回・後続の時間と起動待ちによる回避の回数を記録する。
+1. Erdős 65 `parts.i` は Plan 完了。served Lean・Mathlib v4.36.0 の `check` で補題 4 件の `sorry` を確認。次は [作業ファイル](../dogfood/Erdos65CycleLengths.lean) の「次:」に従い、最小次数への帰着と誘導部分グラフの閉路長の包含を Work に渡す。同じ MCP 接続での初回起動と後続の応答は [記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)。
 
 直近の Finish は Erdős 61 `c5`（served Lean・Mathlib v4.36.0、`verify` L1）。同値な公開 Lean 証明 lax-54 があるため投稿対象外。[記録](../dogfood/log/2026-12-06-erdos61-c5.md)
 
