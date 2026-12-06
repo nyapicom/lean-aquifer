@@ -46,7 +46,7 @@
 
 状態の確認は `/Users/admin/g/erdos30-preflight/doc/status.sh submission 3000 <submission id>`。審査結果が出たらユーザーに見せ、登録と formal-conjectures への PR（Google CLA が要る）は指示を受けてから。トークンはリポジトリの外（`/Users/admin/g/erdos30-preflight/secret/`）
 
-- Erdős 61 `p5`（`renk1gm06w9f`）は Palomar で `review-ready`。機械検証通過、審査の blocking・警告・コメントなし。登録はユーザーの指示を待つ。[申請と審査の記録](../dogfood/log/2026-12-03-erdos61-p5.md)
+- Erdős 61 `p5`（`renk1gm06w9f`）は 12-06 に登録同意を送信済み。次のふりかえりで `registered` と公開 URL を確認できたら、ユーザーの指示どおり formal-conjectures に `formal_proof` の PR を出す。[申請と審査の記録](../dogfood/log/2026-12-03-erdos61-p5.md)
 - 登録済みの 4 件（Erdős 30 `balogh_furedi_roy`・`obryant`、53 `upper`、59 EFR、61 `erha89`）の formal-conjectures への `formal_proof` のリンクの PR: #9195（30）・#9196（53）・#9197（59）・#9198（61）。2026-12-04 に 2 人が approve、auto-merge 有効。必須チェックのワークフローが初めての貢献者なので維持者の承認待ち（`action_required`）で BLOCKED。承認を依頼済み。マージされたら索引の `formal_proof` を確かめる。手順は [記録](../dogfood/log/2026-12-02-publish-erdos30-bounds.md) の末尾。61 `erha89` の formalization.yaml の `relationship: "follows"` は v0.4 のスキーマにない（直すかはユーザーに相談）
 - Erdős 61 `variants.bnss23`（https://github.com/nyapicom/erdos61-bnss23 commit b252013）: `m0jojqqk2oaz`。2026-12-03 13:14 UTC に `review-ready`（`codex:gpt-6-sol`、blocking なし・警告なし・コメントなし、`review_sha256` 625d89f6…）。2026-12-04 にユーザーの指示で登録した（`review_sha256` を直前に確かめた）。次: #9195〜#9198 がマージされた後に formal-conjectures に `formal_proof` の PR（30・53・59・61 と同じ手順）。初めての貢献者でなくなればワークフローの手動承認が要らず、維持者の手間が減るため（2026-12-04 ユーザーと決めた）。[記録](../dogfood/log/2026-12-03-erdos61-bnss23.md)。以後の投稿は formalization.yaml を `check-jsonschema` で確かめる
 
