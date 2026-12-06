@@ -96,6 +96,20 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
   残る `sorry` は `gks_descent_step` の 1 件。旧層の分岐頂点数を移し、
   互いに素な葉の対を使って三四分木を拡張するのが次の作業。
 
+## Work — §2 の分岐頂点数と葉の対による拡張
+
+- 旧頂点の包含写像は、最上層までの各層と、最上層より下にある頂点の子集合を
+  それぞれ移す。単射像で濃度が変わらないため、旧最上層より下では分岐頂点数が保存される。
+- 二つの異なる新頂点が同じ親に割り当てられると、その親の子は二つ以上になる。
+  旧最上層の少なくとも 4 分の 3 に葉の対があれば、旧層の評価と合わせて拡張後も
+  三四分木になる。さらに、対象となる親の集合と `Bool` の積から木の外への単射で
+  与えられた隣接頂点の対から、像を新しい葉の集合として一層拡張を構成した。
+- `search(source="memo:CycleLengths")` に対応する補題はなかった。
+  `Set.ncard_image_of_injective`、`Set.one_lt_ncard_iff`、`Set.ncard_pos` を使った。
+  追加した 6 補題は GKS の根付き木の定義に依存するため作業ファイルに置いた。
+- 作業ファイル全体の `check` でエラー 0 件、追加 6 補題は L1。
+  残る `sorry` は `gks_descent_step` の 1 件。
+
 ## friction
 
 1. 既定の uv キャッシュがサンドボックスで書き込み不可。承認を得て同じ CLI を
@@ -112,19 +126,23 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
 5. メモ同期で集合の再ビルドに 248 秒かかった。ビルドと索引の再生成を待ってから
    検証した。（費用: 余分な検証呼び出し 0）
 
+6. 有限集合に二つの異なる元がある条件を言葉で検索すると、集合の非自明性の定義は
+   見つかったが、濃度との同値は上位に出なかった。名前の検索で
+   `Set.one_lt_ncard_iff` を見つけた。（費用: 名前の検索 1）
+
 ## 数字
 
-check: 29
-verify: 11
-search_query: 7
-search_name: 57
-search_source: 14
+check: 35
+verify: 12
+search_query: 8
+search_name: 61
+search_source: 15
 grep_outside: 0
 papers: 1
 memo_added: 5
 memo_reused: 0
 prior_art: none
 clears: 0
-friction: 5
-friction_cost: 6
+friction: 6
+friction_cost: 7
 fixed_now: 0

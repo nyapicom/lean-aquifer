@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-06（Erdős 65 `parts.i` の最上層への葉の追加）
+最終更新: 2026-12-06（Erdős 65 `parts.i` の葉の対による三四分木の拡張）
 
 ## 目標と今の進め方
 
@@ -26,7 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [7 回目](retro/2026-12-06.md)）。
 
-1. Erdős 65 `parts.i` は最小次数への帰着、最長路の指標、GKS §2 の層の増大と極大木の存在、§5 の逆数和の反復まで進んだ。§2 の一層拡張では、未使用の頂点を最上層の指定した親につなぎ、木の条件と旧頂点の深さ・親子関係を保つことを証明した。served Lean・Mathlib v4.36.0 の `check` でエラーは 0 件。残る `sorry` は Corollary 1 と Theorem 3 による `gks_descent_step`。次の Work は [作業ファイル](../dogfood/Erdos65CycleLengths.lean) の「次:」に従い、分岐する頂点を数えて、互いに素な葉の対を付けた拡張が三四分木となる条件と、極大な葉の割り当てを示す。[記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)
+1. Erdős 65 `parts.i` は最小次数への帰着、最長路の指標、GKS §2 の層の増大と極大木の存在、§5 の逆数和の反復まで進んだ。§2 では、葉を加えても旧最上層より下の分岐頂点数が保たれ、旧最上層の 4 分の 3 以上に互いに素な葉の対を割り当てると三四分木を一層拡張できることを証明した。served Lean・Mathlib v4.36.0 の `check` はエラー 0 件。残る `sorry` は Corollary 1 と Theorem 3 による `gks_descent_step`。次は [作業ファイル](../dogfood/Erdos65CycleLengths.lean) の「次:」に従い、葉の対の極大な割り当てから、選ばれなかった最上層の頂点に未使用の隣接頂点が高々一つしかないことを示す。[記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)
 
 直近の Finish は Erdős 61 `c5`（served Lean・Mathlib v4.36.0、`verify` L1）。同値な公開 Lean 証明 lax-54 があるため投稿対象外。[記録](../dogfood/log/2026-12-06-erdos61-c5.md)
 
