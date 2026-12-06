@@ -110,6 +110,17 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
 - 作業ファイル全体の `check` でエラー 0 件、追加 6 補題は L1。
   残る `sorry` は `gks_descent_step` の 1 件。
 
+## Work — §2 の葉の対の極大割り当て
+
+- 一層拡張の補題 `exists_threeQuarter_extension_of_pairs` は独立コンパイルでも L1。
+- 葉の対を割り当てられる最上層の部分集合の濃度に `Nat.sSup_mem` を使い、
+  最大の割り当てを選んだ。最上層の 4 分の 3 以上を覆うと一層拡張できるため、
+  三四分木の極大性に反する。選ばれなかった頂点に未使用の隣接頂点が二つあれば、
+  その対を既存の単射に足して濃度を増やせる。
+- `exists_maximal_top_pairs` の独立 `verify` は L1。全体の `check` はエラー 0 件、
+  残る `sorry` は `gks_descent_step` の 1 件。Lean のテストとサーバービルド、Python の 84 テストは通過。
+- 次は選ばれなかった頂点に接する木の外の辺から crown の前段を構成する。
+
 ## friction
 
 1. 既定の uv キャッシュがサンドボックスで書き込み不可。承認を得て同じ CLI を
@@ -132,11 +143,11 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
 
 ## 数字
 
-check: 35
-verify: 12
-search_query: 8
-search_name: 61
-search_source: 15
+check: ?
+verify: 14
+search_query: ?
+search_name: ?
+search_source: ?
 grep_outside: 0
 papers: 1
 memo_added: 5

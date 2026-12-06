@@ -12,9 +12,9 @@ Corollary 1 gives constant reciprocal mass above the smaller graph's order.
 Iterate on the order, adding the contributions on disjoint length bands.
 The accumulated mass or the terminal graph's bound yields Ω(log d).
 
-次: Choose a largest subset of the top admitting an injective allocation of fresh
-neighbor pairs. Use maximality to bound the unused neighbors of omitted top vertices
-for the crown degree bound, then construct maximal binary and saturated trees.
+次: Use the maximal pair allocation to form the preliminary crown graph on the old
+vertices and assigned leaves, keeping non-tree edges incident to omitted top vertices.
+Prove their degree and vertex-count bounds, then apply GKS Lemma 1.
 -/
 import FormalConjectures.ErdosProblems.«65»
 import AquiferMemo.CycleLengths
@@ -690,6 +690,83 @@ lemma exists_threeQuarter_extension_of_pairs [Finite V] (hT : T.IsThreeQuarterTr
   · change (origin (leaf (⟨w, hw⟩, true))).1.val.val = w.val
     rw [horigin_leaf]
 
+
+/-- A maximal three-quarter tree admits a largest allocation of fresh neighbor
+pairs, covering fewer than three quarters of its top. Each omitted top vertex
+has at most one neighbor outside the old tree and the allocated leaves. -/
+lemma exists_maximal_top_pairs [Finite V] (hT : T.IsMaximalThreeQuarterTree) :
+    ∃ (B : Set T.graph.verts) (pair : (B × Bool) ↪ {v : V // v ∉ T.graph.verts}),
+      B ⊆ T.level T.height ∧ (∀ p : B × Bool, G.Adj p.1.val.val (pair p).val) ∧
+      4 * B.ncard < 3 * (T.level T.height).ncard ∧
+      ∀ v ∈ T.level T.height, v ∉ B →
+        ({w | G.Adj v.val w} \ (T.graph.verts ∪
+          Set.range fun p => (pair p).val)).ncard ≤ 1 := by
+  let sizes : Set ℕ := {n | ∃ (B : Set T.graph.verts)
+      (pair : (B × Bool) ↪ {v : V // v ∉ T.graph.verts}),
+      B ⊆ T.level T.height ∧ (∀ p, G.Adj p.1.val.val (pair p).val) ∧ B.ncard = n}
+  have hnonempty : sizes.Nonempty := by
+    let pair : ((∅ : Set T.graph.verts) × Bool) ↪ {v : V // v ∉ T.graph.verts} :=
+      ⟨fun p => False.elim p.1.property, fun p => False.elim p.1.property⟩
+    exact ⟨0, ∅, pair, Set.empty_subset _, fun p => False.elim p.1.property, Set.ncard_empty _⟩
+  have hbdd : BddAbove sizes := by
+    refine ⟨(T.level T.height).ncard, ?_⟩
+    rintro _ ⟨B, _, hB, _, rfl⟩
+    exact Set.ncard_le_ncard hB
+  obtain ⟨B, pair, hB, hadj, hsize⟩ := Nat.sSup_mem hnonempty hbdd
+  refine ⟨B, pair, hB, hadj, ?_, ?_⟩
+  · by_contra! hcount
+    obtain ⟨U, hExt, hU⟩ :=
+      T.exists_threeQuarter_extension_of_pairs hT.1 B hB hcount pair hadj
+    exact hT.2 U hExt hU
+  · intro v hv hvB
+    by_contra! htwo
+    obtain ⟨x, y, hx, hy, hxy⟩ := (Set.one_lt_ncard_iff (Set.toFinite _)).mp htwo
+    have hxFresh : x ∉ T.graph.verts := fun h => hx.2 (Or.inl h)
+    have hyFresh : y ∉ T.graph.verts := fun h => hy.2 (Or.inl h)
+    let leaf (b : Bool) : {w : V // w ∉ T.graph.verts} :=
+      if b then ⟨y, hyFresh⟩ else ⟨x, hxFresh⟩
+    have hleaf : Function.Injective leaf := by
+      intro a b hab
+      cases a <;> cases b <;> simp_all [leaf, Subtype.ext_iff]
+    have hleaf_adj (b : Bool) : G.Adj v.val (leaf b).val := by
+      cases b
+      · exact hx.1
+      · exact hy.1
+    have hleaf_unused (b : Bool) (p : B × Bool) : leaf b ≠ pair p := by
+      intro h
+      have hp : (leaf b).val ∈ Set.range (fun p => (pair p).val) :=
+        ⟨p, congrArg Subtype.val h.symm⟩
+      cases b
+      · exact hx.2 (Or.inr hp)
+      · exact hy.2 (Or.inr hp)
+    let old (p : ↑(insert v B : Set T.graph.verts) × Bool) (h : p.1.val ≠ v) : B × Bool :=
+      (⟨p.1.val, (Set.mem_insert_iff.mp p.1.property).resolve_left h⟩, p.2)
+    let f (p : ↑(insert v B : Set T.graph.verts) × Bool) : {w : V // w ∉ T.graph.verts} :=
+      if h : p.1.val = v then leaf p.2 else pair (old p h)
+    have hf : Function.Injective f := by
+      intro p q heq
+      by_cases hp : p.1.val = v <;> by_cases hq : q.1.val = v
+      · simp only [f, dite_eq_left hp, dite_eq_left hq] at heq
+        exact Prod.ext (Subtype.ext (hp.trans hq.symm)) (hleaf heq)
+      · simp only [f, dite_eq_left hp, dite_eq_right hq] at heq
+        exact (hleaf_unused _ _ heq).elim
+      · simp only [f, dite_eq_right hp, dite_eq_left hq] at heq
+        exact (hleaf_unused _ _ heq.symm).elim
+      · simp only [f, dite_eq_right hp, dite_eq_right hq] at heq
+        have hold := pair.injective heq
+        exact Prod.ext (Subtype.ext (congrArg (fun p : B × Bool => p.1.val) hold))
+          (congrArg (fun p : B × Bool => p.2) hold)
+    have hinsert : (insert v B).ncard ≤ sSup sizes := by
+      apply le_csSup hbdd
+      refine ⟨insert v B, ⟨f, hf⟩, Set.insert_subset hv hB, ?_, rfl⟩
+      intro p
+      change G.Adj p.1.val.val (f p).val
+      by_cases hp : p.1.val = v
+      · simp only [f, dite_eq_left hp, hp]
+        exact hleaf_adj p.2
+      · simpa only [f, dite_eq_right hp] using hadj (old p hp)
+    rw [Set.ncard_insert_of_notMem hvB, hsize] at hinsert
+    omega
 
 end GksRootedTree
 
