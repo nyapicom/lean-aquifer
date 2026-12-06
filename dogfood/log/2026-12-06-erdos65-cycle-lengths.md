@@ -121,6 +121,20 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
   残る `sorry` は `gks_descent_step` の 1 件。Lean のテストとサーバービルド、Python の 84 テストは通過。
 - 次は選ばれなかった頂点に接する木の外の辺から crown の前段を構成する。
 
+## Work — §2 の crown の前段
+
+- `exists_crownPrecursor` で、旧木の頂点と割り当てられた葉を頂点とし、選ばれなかった
+  最上層の集合 `X` に接する木の外の辺を保持した。GKS Lemma 1 で使う上界を示すため、
+  この段では孤立頂点も含めた。
+- 最上層の頂点の木での隣接頂点は高々一つ。名前の検索で見つけた
+  `SimpleGraph.IsTree.dist_eq_dist_add_one_of_adj` と既証明の親の一意性を使った。
+  さらに、極大割り当てから得た頂点集合の外への辺が高々一本なので、
+  各 `X` の頂点の次数は元のグラフから高々 2 しか減らない。
+  最上層の頂点数は `4 * X.ncard` 未満、前段のグラフの頂点数は `18 * X.ncard` 未満。
+- 作業ファイル全体の `check` はエラー 0 件、残る `sorry` は `gks_descent_step` の 1 件。
+  `exists_crownPrecursor` の独立 `verify` は L1。次は GKS Lemma 1 の辺と頂点の削除。
+  [GKS §2, Lemma 2](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=5)
+
 ## friction
 
 1. 既定の uv キャッシュがサンドボックスで書き込み不可。承認を得て同じ CLI を
@@ -144,7 +158,7 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
 ## 数字
 
 check: ?
-verify: 14
+verify: 15
 search_query: ?
 search_name: ?
 search_source: ?

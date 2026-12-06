@@ -12,9 +12,9 @@ Corollary 1 gives constant reciprocal mass above the smaller graph's order.
 Iterate on the order, adding the contributions on disjoint length bands.
 The accumulated mass or the terminal graph's bound yields Ω(log d).
 
-次: Use the maximal pair allocation to form the preliminary crown graph on the old
-vertices and assigned leaves, keeping non-tree edges incident to omitted top vertices.
-Prove their degree and vertex-count bounds, then apply GKS Lemma 1.
+次: Prove GKS Lemma 1 by thinning edges to a minimal subgraph preserving the
+marked degree bound, then pruning low-degree vertices. Apply it to the crown
+precursor to obtain the minimum degree and marked-vertex bounds of Lemma 2.
 -/
 import FormalConjectures.ErdosProblems.«65»
 import AquiferMemo.CycleLengths
@@ -767,6 +767,94 @@ lemma exists_maximal_top_pairs [Finite V] (hT : T.IsMaximalThreeQuarterTree) :
       · simpa only [f, dite_eq_right hp] using hadj (old p hp)
     rw [Set.ncard_insert_of_notMem hvB, hsize] at hinsert
     omega
+
+/-- A top vertex has at most one tree neighbor: any neighbor must be its parent. -/
+lemma top_neighborSet_ncard_le_one [Finite V] {v : V} (hv : v ∈ T.top) :
+    (T.graph.neighborSet v).ncard ≤ 1 := by
+  obtain ⟨x, hx, rfl⟩ := hv
+  apply (not_lt.mp ?_)
+  intro h
+  obtain ⟨y, z, hy, hz, hyz⟩ := (Set.one_lt_ncard_iff (Set.toFinite _)).mp h
+  change T.graph.Adj x.val y at hy
+  change T.graph.Adj x.val z at hz
+  let y' : T.graph.verts := ⟨y, T.graph.edge_vert hy.symm⟩
+  let z' : T.graph.verts := ⟨z, T.graph.edge_vert hz.symm⟩
+  have parent {w : T.graph.verts} (hw : T.graph.coe.Adj x w) : x ∈ T.children w := by
+    refine ⟨hw.symm, ?_⟩
+    rcases T.isTree.dist_eq_dist_add_one_of_adj T.root hw with h | h
+    · exact h
+    · have hw' := T.depth_le_height w
+      change T.depth x = T.height at hx
+      change T.depth w = T.depth x + 1 at h
+      omega
+  exact hyz (congrArg Subtype.val (T.eq_of_mem_children
+    (parent (w := y') hy) (parent (w := z') hz)))
+
+/-- Retain the non-tree edges on the old vertices and the assigned leaves that meet
+an unassigned top vertex. Isolated vertices are retained for the vertex count. -/
+def crownPrecursor (S X : Set V) : G.Subgraph where
+  verts := S
+  Adj v w := G.Adj v w ∧ ¬ T.graph.Adj v w ∧ v ∈ S ∧ w ∈ S ∧ (v ∈ X ∨ w ∈ X)
+  adj_sub := fun h => h.1
+  edge_vert := fun h => h.2.2.1
+  symm := ⟨fun _ _ h => ⟨h.1.symm, fun hT => h.2.1 hT.symm,
+    h.2.2.2.1, h.2.2.1, h.2.2.2.2.symm⟩⟩
+
+/-- The graph before pruning in GKS Lemma 2. Its marked top vertices retain all
+but at most two ambient neighbors and account for more than one eighteenth of
+its vertices. -/
+lemma exists_crownPrecursor [Finite V] (hT : T.IsMaximalThreeQuarterTree) :
+    ∃ (F : G.Subgraph) (X : Set V), X ⊆ F.verts ∧ X ⊆ T.top ∧
+      (∀ v w, F.Adj v w → ¬ T.graph.Adj v w ∧ (v ∈ X ∨ w ∈ X)) ∧
+      (∀ v ∈ X, (G.neighborSet v).ncard ≤ (F.neighborSet v).ncard + 2) ∧
+      T.top.ncard < 4 * X.ncard ∧ F.verts.ncard < 18 * X.ncard := by
+  obtain ⟨B, pair, hB, _, hBsize, hmax⟩ := T.exists_maximal_top_pairs hT
+  let X := Subtype.val '' (T.level T.height \ B)
+  let S := T.graph.verts ∪ Set.range (fun p => (pair p).val)
+  let F := T.crownPrecursor S X
+  have hXS : X ⊆ S := by
+    rintro _ ⟨v, _, rfl⟩
+    exact Or.inl v.property
+  have hXT : X ⊆ T.top := by
+    rintro _ ⟨v, hv, rfl⟩
+    exact ⟨v, hv.1, rfl⟩
+  have hsplit : (T.level T.height).ncard = B.ncard + X.ncard := by
+    have hdiff := Set.ncard_sdiff hB (Set.toFinite _)
+    have himage : X.ncard = (T.level T.height \ B).ncard :=
+      Set.ncard_image_of_injective _ Subtype.val_injective
+    have hle := Set.ncard_le_ncard hB
+    omega
+  have htop : T.top.ncard = (T.level T.height).ncard :=
+    Set.ncard_image_of_injective _ Subtype.val_injective
+  have hleaf : (Set.range fun p => (pair p).val).ncard = 2 * B.ncard := by
+    have hinj : Function.Injective (fun p => (pair p).val) :=
+      Subtype.val_injective.comp pair.injective
+    rw [Set.ncard_range_of_injective hinj, Nat.card_prod, Nat.card_eq_fintype_card (α := Bool), Fintype.card_bool, Nat.mul_comm]
+    rfl
+  refine ⟨F, X, hXS, hXT, fun v w h => ⟨h.2.1, h.2.2.2.2⟩, ?_, ?_, ?_⟩
+  · intro v hv
+    have hcut : (G.neighborSet v \ S).ncard ≤ 1 := by
+      obtain ⟨x, hx, rfl⟩ := hv
+      exact hmax x hx.1 hx.2
+    have htree := T.top_neighborSet_ncard_le_one (hXT hv)
+    have hcover : G.neighborSet v ⊆
+        (F.neighborSet v ∪ T.graph.neighborSet v) ∪ (G.neighborSet v \ S) := by
+      intro w hw
+      by_cases hs : w ∈ S
+      · by_cases ht : T.graph.Adj v w
+        · exact Or.inl (Or.inr ht)
+        · exact Or.inl (Or.inl ⟨hw, ht, hXS hv, hs, Or.inl hv⟩)
+      · exact Or.inr ⟨hw, hs⟩
+    have hcard := (Set.ncard_le_ncard hcover).trans (Set.ncard_union_le _ _)
+    have hsum := Set.ncard_union_le (F.neighborSet v) (T.graph.neighborSet v)
+    omega
+  · omega
+  · change S.ncard < 18 * X.ncard
+    have hs := Set.ncard_union_le T.graph.verts (Set.range fun p => (pair p).val)
+    change S.ncard ≤ _ at hs
+    have hverts := T.verts_ncard_le_top hT.1
+    omega
+
 
 end GksRootedTree
 
