@@ -12,8 +12,8 @@ Corollary 1 gives constant reciprocal mass above the smaller graph's order.
 Iterate on the order, adding the contributions on disjoint length bands.
 The accumulated mass or the terminal graph's bound yields Ω(log d).
 
-次: Prove the §2 three-quarter-tree level-growth bounds and construct maximal trees.
-These are inputs to the crown lemmas underlying gks_descent_step.
+次: Construct the §2 one-level extensions by attaching disjoint pairs of leaves to top vertices.
+Use these extensions to build maximal binary and saturated trees and start the crown degree bound.
 -/
 import FormalConjectures.ErdosProblems.«65»
 import AquiferMemo.CycleLengths
@@ -176,6 +176,147 @@ lemma top_nonempty [Finite V] : T.top.Nonempty := by
   have h : (Set.range T.depth).Nonempty := ⟨T.depth T.root, T.root, rfl⟩
   obtain ⟨v, hv⟩ := Nat.sSup_mem h (Finite.bddAbove_range T.depth)
   exact ⟨v.val, v, hv, rfl⟩
+
+/-- A vertex of a rooted tree has at most one neighbor at the previous level. -/
+lemma eq_of_mem_children {u v w : T.graph.verts}
+    (hu : w ∈ T.children u) (hv : w ∈ T.children v) : u = v := by
+  change T.graph.coe.Adj u w ∧ T.depth w = T.depth u + 1 at hu
+  change T.graph.coe.Adj v w ∧ T.depth w = T.depth v + 1 at hv
+  obtain ⟨p, hp⟩ := T.isTree.connected.exists_walk_length_eq_dist u T.root
+  obtain ⟨q, hq⟩ := T.isTree.connected.exists_walk_length_eq_dist v T.root
+  have hpu : (Walk.cons hu.1.symm p).IsPath := by
+    apply Walk.isPath_of_length_eq_dist
+    rw [Walk.length_cons, hp, SimpleGraph.dist_comm (u := u),
+      SimpleGraph.dist_comm (u := w)]
+    exact hu.2.symm
+  have hqv : (Walk.cons hv.1.symm q).IsPath := by
+    apply Walk.isPath_of_length_eq_dist
+    rw [Walk.length_cons, hq, SimpleGraph.dist_comm (u := v),
+      SimpleGraph.dist_comm (u := w)]
+    exact hv.2.symm
+  obtain ⟨r, _, hr⟩ := T.isTree.existsUnique_path w T.root
+  simpa only [Walk.snd_cons] using congrArg Walk.snd ((hr _ hpu).trans (hr _ hqv).symm)
+
+/-- The number of vertices on successive levels grows by a factor at least (3/2). -/
+lemma level_growth [Finite V] (hT : T.IsThreeQuarterTree) {i : ℕ} (hi : i < T.height) :
+    3 * (T.level i).ncard ≤ 2 * (T.level (i + 1)).ncard := by
+  classical
+  let B : Set T.graph.verts := {v ∈ T.level i | 2 ≤ (T.children v).ncard}
+  let b := B.toFinite.toFinset
+  let kids (v : T.graph.verts) := (T.children v).toFinite.toFinset
+  have hdisjoint : (b : Set T.graph.verts).PairwiseDisjoint kids := by
+    intro u _ v _ huv
+    refine Finset.disjoint_left.mpr fun w hw hw' => huv ?_
+    exact T.eq_of_mem_children (by simpa [kids] using hw) (by simpa [kids] using hw')
+  have hsubset : b.biUnion kids ⊆ (T.level (i + 1)).toFinite.toFinset := by
+    intro w hw
+    obtain ⟨v, hv, hchild⟩ := Finset.mem_biUnion.mp hw
+    have hv' : v ∈ B := by simpa [b] using hv
+    have hchild' : w ∈ T.children v := by simpa [kids] using hchild
+    simpa only [Set.Finite.mem_toFinset] using
+      (show w ∈ T.level (i + 1) from hchild'.2.trans (congrArg (· + 1) hv'.1))
+  have hsum : 2 * B.ncard ≤ (T.level (i + 1)).ncard := by
+    calc
+      2 * B.ncard = ∑ v ∈ b, 2 := by
+        rw [Finset.sum_const, smul_eq_mul, Nat.mul_comm, Set.ncard_eq_toFinset_card B B.toFinite]
+      _ ≤ ∑ v ∈ b, (kids v).card := by
+        apply Finset.sum_le_sum
+        intro v hv
+        have hv' : v ∈ B := by simpa [b] using hv
+        rw [← Set.ncard_eq_toFinset_card (T.children v) (T.children v).toFinite]
+        exact hv'.2
+      _ = (b.biUnion kids).card := (Finset.card_biUnion hdisjoint).symm
+      _ ≤ (T.level (i + 1)).ncard := by
+        rw [Set.ncard_eq_toFinset_card (T.level (i + 1)) (T.level (i + 1)).toFinite]
+        exact Finset.card_le_card hsubset
+  have hbranch := hT.2 i hi
+  change 3 * (T.level i).ncard ≤ 4 * B.ncard at hbranch
+  omega
+
+/-- The exponential level bound, with denominators cleared as in Section 2. -/
+lemma level_growth_exp [Finite V] (hT : T.IsThreeQuarterTree) {i : ℕ} (hi : i ≤ T.height) :
+    3 ^ i ≤ 2 ^ i * (T.level i).ncard := by
+  induction i with
+  | zero => simp [T.level_zero]
+  | succ i ih =>
+      calc
+        3 ^ (i + 1) = 3 ^ i * 3 := pow_succ _ _
+        _ ≤ (2 ^ i * (T.level i).ncard) * 3 :=
+          Nat.mul_le_mul_right 3 (ih (Nat.le_of_succ_le hi))
+        _ ≤ 2 ^ (i + 1) * (T.level (i + 1)).ncard := by
+          rw [pow_succ]
+          calc
+            _ = 2 ^ i * (3 * (T.level i).ncard) := by ring
+            _ ≤ 2 ^ i * (2 * (T.level (i + 1)).ncard) :=
+              Nat.mul_le_mul_left _ (T.level_growth hT hi)
+            _ = _ := by ring
+
+/-- At any level of a three-quarter tree, the preceding levels together have at
+most twice as many vertices as that level. -/
+lemma below_level_ncard_le [Finite V] (hT : T.IsThreeQuarterTree) {i : ℕ}
+    (hi : i ≤ T.height) :
+    {v | T.depth v < i}.ncard ≤ 2 * (T.level i).ncard := by
+  induction i with
+  | zero => simp
+  | succ i ih =>
+      have hunion : {v | T.depth v < i + 1} = {v | T.depth v < i} ∪ T.level i := by
+        ext v
+        change T.depth v < i + 1 ↔ T.depth v < i ∨ T.depth v = i
+        omega
+      have hbelow := ih (Nat.le_of_succ_le hi)
+      have hgrowth := T.level_growth hT hi
+      rw [hunion]
+      exact (Set.ncard_union_le _ _).trans (by omega)
+
+/-- The top level accounts for at least one third of the vertices of a
+three-quarter tree (GKS §2, (4)). -/
+lemma verts_ncard_le_top [Finite V] (hT : T.IsThreeQuarterTree) :
+    T.graph.verts.ncard ≤ 3 * T.top.ncard := by
+  have htop : T.top.ncard = (T.level T.height).ncard :=
+    Set.ncard_image_of_injective _ Subtype.val_injective
+  have hunion : (Set.univ : Set T.graph.verts) =
+      {v | T.depth v < T.height} ∪ T.level T.height := by
+    ext v
+    change True ↔ T.depth v < T.height ∨ T.depth v = T.height
+    exact (iff_true_intro (lt_or_eq_of_le (T.depth_le_height v))).symm
+  change Nat.card T.graph.verts ≤ _
+  rw [htop, ← Set.ncard_univ, hunion]
+  have hbelow := T.below_level_ncard_le hT le_rfl
+  exact (Set.ncard_union_le _ _).trans (by omega)
+
+/-- The height of a rooted tree is strictly smaller than the ambient vertex count. -/
+lemma height_lt_natCard [Finite V] : T.height < Nat.card V := by
+  obtain ⟨_, v, hv, _⟩ := T.top_nonempty
+  obtain ⟨p, hp⟩ := T.isTree.connected.exists_walk_length_eq_dist T.root v
+  have hpath := (p.isPath_of_length_eq_dist hp).length_lt_natCard
+  have hle := Nat.card_le_card_of_injective (f := (Subtype.val : T.graph.verts → V))
+    Subtype.val_injective
+  change Nat.card T.graph.verts ≤ Nat.card V at hle
+  change T.depth v = T.height at hv
+  change p.length = T.depth v at hp
+  omega
+
+/-- Starting from any three-quarter tree, a highest three-quarter tree at the
+same root is maximal under one-level extensions. -/
+lemma exists_maximal_same_root [Finite V] (hT : T.IsThreeQuarterTree) :
+    ∃ U : GksRootedTree G, U.root.val = T.root.val ∧ T.height ≤ U.height ∧
+      U.IsMaximalThreeQuarterTree := by
+  let heights : Set ℕ :=
+    {h | ∃ U : GksRootedTree G, U.root.val = T.root.val ∧ U.IsThreeQuarterTree ∧ U.height = h}
+  have hnonempty : heights.Nonempty := ⟨T.height, T, rfl, hT, rfl⟩
+  have hbdd : BddAbove heights := by
+    refine ⟨Nat.card V, ?_⟩
+    rintro _ ⟨U, _, _, rfl⟩
+    exact U.height_lt_natCard.le
+  obtain ⟨U, hroot, hthree, hheight⟩ := Nat.sSup_mem hnonempty hbdd
+  refine ⟨U, hroot, ?_, hthree, ?_⟩
+  · rw [hheight]
+    exact le_csSup hbdd ⟨T, rfl, hT, rfl⟩
+  · intro W hExt hW
+    have hle : W.height ≤ sSup heights :=
+      le_csSup hbdd ⟨W, hExt.1.symm.trans hroot, hW, rfl⟩
+    rw [← hheight, hExt.2.2.1] at hle
+    omega
 
 end GksRootedTree
 
