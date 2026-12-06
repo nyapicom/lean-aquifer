@@ -12,9 +12,11 @@ Corollary 1 gives constant reciprocal mass above the smaller graph's order.
 Iterate on the order, adding the contributions on disjoint length bands.
 The accumulated mass or the terminal graph's bound yields Ω(log d).
 
-次: prove density_to_minDegree and cycleLengths_induce_subset before tackling the BFS lemmas.
+次: assemble reciprocal_cycleLengths_induce_le using finiteness of the ambient length set.
+Then split the GKS minimum-degree bound into the longest-path and BFS lemmas.
 -/
 import FormalConjectures.ErdosProblems.«65»
+import AquiferMemo.CycleLengths
 
 /-! A logarithmic lower bound for the reciprocal sum of distinct cycle lengths. -/
 
@@ -28,12 +30,12 @@ lemma density_to_minDegree {V : Type} [Fintype V] (G : SimpleGraph V)
     (k : ℝ) (hk : 0 < k) (hV : 0 < Fintype.card V)
     (hE : k * Fintype.card V ≤ (G.edgeSet.ncard : ℝ)) :
     ∃ S : Set V, S.Nonempty ∧ k ≤ ((G.induce S).minDegree : ℝ) := by
-  sorry
+  exact AquiferMemo.density_to_minDegree G k hV hE
 
 /-- An induced subgraph realizes only cycle lengths already realized in the original graph. -/
 lemma cycleLengths_induce_subset {V : Type} (G : SimpleGraph V) (S : Set V) :
     (G.induce S).cycleLengths ⊆ G.cycleLengths := by
-  sorry
+  exact AquiferMemo.cycleLengths_induce_subset G S
 
 /-- GKS Theorem 4, in a form uniform in real lower bounds on the minimum degree. -/
 lemma reciprocal_cycleLengths_lower_bound :
