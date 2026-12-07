@@ -135,6 +135,22 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
   `exists_crownPrecursor` の独立 `verify` は L1。次は GKS Lemma 1 の辺と頂点の削除。
   [GKS §2, Lemma 2](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=5)
 
+## Work — §2 の辺と頂点の削除、crown の完成（2026-12-07）
+
+- GKS Lemma 1 に従い、印付き頂点の次数下限を保つ辺極小の部分グラフを選んだ。
+  どの辺も、次数がちょうど下限に等しい印付き頂点に接する。低次数の頂点を一つずつ削り、
+  失った辺の数を削った頂点数と次数のしきい値の積で抑えた。
+- 元の辺数を印付き頂点の次数和で下から評価し、残った辺数を印付き頂点の被覆で上から評価した。
+  `exists_marked_degree_core_with_edge_cover` で、少なくとも 4 分の 1 の印付き頂点が残ることと、
+  残った各辺が印付き頂点に接することを示した。一般の有限グラフで使える 6 補題を
+  `Memo/CycleLengths.lean` に移した。
+- `GksRootedTree.exists_crown` は Lemma 2 の辺の条件と最小次数 `k / 72` を満たす。
+  crown に残る最上層の頂点数は元の最上層の 16 分の 1 以上、crown の頂点数の 72 分の 1 以上。
+  次は §3 Theorem 1 の Claim 1。[GKS §2, Lemma 1–2](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=4)
+- Lean・Mathlib v4.36.0 で作業ファイル全体をコンパイルした。crown とメモの公理は
+  `propext`、`Classical.choice`、`Quot.sound` のみ。残る `sorry` は
+  `gks_descent_step` の 1 件。Lean のテストとサーバービルド、Python の 84 テストが通過。
+
 ## friction
 
 1. 既定の uv キャッシュがサンドボックスで書き込み不可。承認を得て同じ CLI を
@@ -155,6 +171,11 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
    見つかったが、濃度との同値は上位に出なかった。名前の検索で
    `Set.one_lt_ncard_iff` を見つけた。（費用: 名前の検索 1）
 
+7. served 環境で辺集合を数えると IMO の別の `Fintype` が選ばれ、次数和の定理と
+   インスタンスが揃わなかった。辺集合の `Fintype` を局所で明示した。（費用: check 1）
+8. メモへ移した補題が作業ファイルの暗黙の import に依存していた。
+   `DegreeSum` と `Subgraph` をメモの import に加えて再ビルドした。（費用: ビルド 1）
+
 ## 数字
 
 check: ?
@@ -164,7 +185,7 @@ search_name: ?
 search_source: ?
 grep_outside: 0
 papers: 1
-memo_added: 5
+memo_added: 11
 memo_reused: 0
 prior_art: none
 clears: 0

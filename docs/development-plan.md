@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-06（Erdős 65 `parts.i` の crown の前段）
+最終更新: 2026-12-07（Erdős 65 `parts.i` の crown）
 
 ## 目標と今の進め方
 
@@ -19,15 +19,16 @@
 ## 現在地
 
 - 動いているもの: MCP の `search`（goal・出典・名前・言葉。言葉の検索は `AQUIFER_NL_MATHLIB=on` で Mathlib も対象。ADR 0023）、`check`（候補・`did_you_mean`・`deprecated`）、`verify`、`get`・`expand`・`resolve`、試行の記録
-- 証明済み: `dogfood/*.lean`（作業ファイル 24 個）。メモは `dogfood/Memo/*.lean` の 15 分野・計 448 件（memo_sync の数）（一覧は `search(source="memo")`）
+- 証明済み: `dogfood/*.lean`（作業ファイル 24 個）。メモは `dogfood/Memo/*.lean` の 15 分野・計 454 件（memo_sync の数）（一覧は `search(source="memo")`）
 - 起動・メモの同期・回帰テストは [dogfood/README.md](../dogfood/README.md) の「道具と場所」
 
 ## 次の作業
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [7 回目](retro/2026-12-06.md)）。
 
-1. Erdős 65 `parts.i` は最小次数への帰着、最長路の指標、GKS §2 の層の増大と極大木の存在、§5 の逆数和の反復まで進んだ。§2 では、旧層の分岐数の保存、葉の対による一層拡張、葉の対の極大割り当てを証明した。極大三四分木では最上層の 4 分の 3 未満しか割り当てられず、選ばれなかった最上層の頂点を印付き集合として crown の前段を構成した。各印付き頂点の次数低下は高々 2、頂点数は印付き集合の 18 倍未満で、独立 `verify` は L1。served Lean・Mathlib v4.36.0 の `check` はエラー 0 件。残る `sorry` は Corollary 1 と Theorem 3 による `gks_descent_step`。次は [作業ファイル](../dogfood/Erdos65CycleLengths.lean) の「次:」に従い、GKS Lemma 1 の辺と頂点の削除を証明し、crown の最小次数と印付き頂点数を評価する。 [記録](../dogfood/log/2026-12-02-publish-erdos30-bounds.md) の末尾。61 `erha89` の formalization.yaml の `relationship: "follows"` は v0.4 のスキーマにない（直すかはユーザーに相談）
+1. Erdős 65 `parts.i` は最小次数への帰着、最長路の指標、GKS §2 の三四分木と crown の構成、§5 の逆数和の反復まで証明済み。GKS Lemma 1 の辺と頂点の削除を `Memo/CycleLengths.lean` に保存し、Lemma 2 の crown の最小次数と印付き頂点数の評価に使った。残る `sorry` は Corollary 1 と Theorem 3 による `gks_descent_step`。次は [作業ファイル](../dogfood/Erdos65CycleLengths.lean) の「次:」に従い、§3 Theorem 1 の Claim 1 に向けて cone distance と join を定義する。[作業記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)
 - Erdős 61 `variants.bnss23`（https://github.com/nyapicom/erdos61-bnss23 commit b252013）: `m0jojqqk2oaz`。2026-12-03 13:14 UTC に `review-ready`（`codex:gpt-6-sol`、blocking なし・警告なし・コメントなし、`review_sha256` 625d89f6…）。2026-12-04 にユーザーの指示で登録した（`review_sha256` を直前に確かめた）。次: #9195〜#9198 がマージされた後に formal-conjectures に `formal_proof` の PR（30・53・59・61 と同じ手順）。初めての貢献者でなくなればワークフローの手動承認が要らず、維持者の手間が減るため（2026-12-04 ユーザーと決めた）。[記録](../dogfood/log/2026-12-03-erdos61-bnss23.md)。以後の投稿は formalization.yaml を `check-jsonschema` で確かめる
+- Erdős 61 `erha89` の formalization.yaml の `relationship: "follows"` は v0.4 のスキーマにない（直すかはユーザーに相談）
 
 ## 保留中（測定）
 

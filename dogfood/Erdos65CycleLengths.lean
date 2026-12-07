@@ -12,9 +12,9 @@ Corollary 1 gives constant reciprocal mass above the smaller graph's order.
 Iterate on the order, adding the contributions on disjoint length bands.
 The accumulated mass or the terminal graph's bound yields Ω(log d).
 
-次: Prove GKS Lemma 1 by thinning edges to a minimal subgraph preserving the
-marked degree bound, then pruning low-degree vertices. Apply it to the crown
-precursor to obtain the minimum degree and marked-vertex bounds of Lemma 2.
+次: Use the crown bounds in GKS §3, starting with Claim 1 of Theorem 1.
+Check binary maximality, then define cone distance and joins to control the
+marked vertices on a longest path in the pruned graph.
 -/
 import FormalConjectures.ErdosProblems.«65»
 import AquiferMemo.CycleLengths
@@ -857,6 +857,41 @@ lemma exists_crownPrecursor [Finite V] (hT : T.IsMaximalThreeQuarterTree) :
 
 
 end GksRootedTree
+
+/-- GKS Lemma 2: prune the crown precursor while retaining enough marked top
+vertices relative to both the top layer and the resulting crown. -/
+lemma GksRootedTree.exists_crown {V : Type*} [Fintype V] {G : SimpleGraph V}
+    (T : GksRootedTree G) (hT : T.IsMaximalThreeQuarterTree) (k : ℕ) (hk : 0 < k)
+    (hG : k + 2 ≤ G.minDegree) :
+    ∃ F : G.Subgraph, F.verts.Nonempty ∧
+      (∀ v w, F.Adj v w → ¬ T.graph.Adj v w ∧ (v ∈ T.top ∨ w ∈ T.top)) ∧
+      (k : ℝ) / 72 ≤ (F.coe.minDegree : ℝ) ∧
+      T.top.ncard ≤ 16 * (F.verts ∩ T.top).ncard ∧
+      F.verts.ncard ≤ 72 * (F.verts ∩ T.top).ncard := by
+  obtain ⟨P, X, hXP, hXT, hedge, hdeg, htop, hP⟩ := T.exists_crownPrecursor hT
+  have hXne : X.Nonempty := by
+    by_contra! h
+    rw [h, Set.ncard_empty] at hP
+    omega
+  have hbudget : 4 * ((k : ℝ) / 72) * (P.verts.ncard : ℝ) ≤ k * X.ncard := by
+    have hP' : (P.verts.ncard : ℝ) ≤ 18 * (X.ncard : ℝ) := by exact_mod_cast hP.le
+    nlinarith [mul_le_mul_of_nonneg_left hP' (Nat.cast_nonneg k : 0 ≤ (k : ℝ))]
+  obtain ⟨F, hF, hne, hmin, hmark, _⟩ :=
+    AquiferMemo.exists_marked_degree_core_with_edge_cover P X hXP hXne k hk ((k : ℝ) / 72) hbudget
+      (fun v hv => by
+        have hmin := hG.trans (G.minDegree_le_degree v)
+        rw [← G.ncard_neighborSet] at hmin
+        have hprecursor := hdeg v hv
+        omega)
+  refine ⟨F, hne, ?_, hmin, ?_, ?_⟩
+  · intro v w hvw
+    obtain ⟨hdisj, hmeet⟩ := hedge v w (hF.2 hvw)
+    exact ⟨hdisj, hmeet.imp (fun hv => hXT hv) (fun hw => hXT hw)⟩
+  · have hretain := Set.ncard_le_ncard (Set.inter_subset_inter_right F.verts hXT)
+    omega
+  · have hretain := Set.ncard_le_ncard (Set.inter_subset_inter_right F.verts hXT)
+    have hverts := Set.ncard_le_ncard hF.1
+    omega
 
 private structure DescentGraph where
   Vertex : Type

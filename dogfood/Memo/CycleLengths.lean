@@ -1,4 +1,6 @@
+import Mathlib.Combinatorics.SimpleGraph.DegreeSum
 import Mathlib.Combinatorics.SimpleGraph.DeleteEdges
+import Mathlib.Combinatorics.SimpleGraph.Subgraph
 import Mathlib.Tactic
 import FormalConjecturesForMathlib.Combinatorics.SimpleGraph.Circumference
 
@@ -7,7 +9,7 @@ import FormalConjecturesForMathlib.Combinatorics.SimpleGraph.Circumference
 namespace AquiferMemo
 
 open SimpleGraph
-open scoped Classical
+open scoped Classical BigOperators
 
 /-- Pruning vertices of degree below the edge density leaves a nonempty induced core. -/
 lemma density_to_minDegree {V : Type} [Fintype V] (G : SimpleGraph V)
@@ -128,5 +130,238 @@ lemma weight_ge_of_finset_descent {α β : Type*} [DecidableEq β]
     · exact (mul_nonpos_of_nonneg_of_nonpos hslope
         (sub_nonpos.mpr (le_of_not_gt hthreshold))).trans
         (Finset.sum_nonneg fun b _ => hnonneg b)
+
+/-- An edge-minimal subgraph preserving the marked degree bounds has every edge
+incident to a marked vertex whose degree reaches that bound exactly. -/
+lemma exists_minimal_marked_degree_subgraph {V : Type*} [Finite V]
+    {G : SimpleGraph V} (F : G.Subgraph) (X : Set V) (k : ℕ)
+    (hdeg : ∀ v ∈ X, k ≤ (F.neighborSet v).ncard) :
+    ∃ L : G.Subgraph, L ≤ F ∧ L.verts = F.verts ∧
+      (∀ v ∈ X, k ≤ (L.neighborSet v).ncard) ∧
+      ∀ v w, L.Adj v w →
+        (v ∈ X ∧ (L.neighborSet v).ncard = k) ∨
+        (w ∈ X ∧ (L.neighborSet w).ncard = k) := by
+  classical
+  let P (n : ℕ) := ∃ L : G.Subgraph, L ≤ F ∧ L.verts = F.verts ∧
+    (∀ v ∈ X, k ≤ (L.neighborSet v).ncard) ∧ L.edgeSet.ncard = n
+  have hP : ∃ n, P n := ⟨_, F, le_rfl, rfl, hdeg, rfl⟩
+  obtain ⟨L, hLF, hverts, hLdeg, hmin⟩ := Nat.find_spec hP
+  refine ⟨L, hLF, hverts, hLdeg, ?_⟩
+  intro v w hvw
+  by_contra! htight
+  let L' := L.deleteEdges {s(v, w)}
+  have hL' : L' ≤ L := Subgraph.deleteEdges_le _
+  have hedge : L'.edgeSet ⊂ L.edgeSet := by
+    refine lt_of_le_of_ne (Subgraph.edgeSet_mono hL') ?_
+    intro heq
+    have hmem : s(v, w) ∈ L'.edgeSet := heq.symm ▸ Subgraph.mem_edgeSet.mpr hvw
+    exact (Subgraph.deleteEdges_adj _ _ _).mp (Subgraph.mem_edgeSet.mp hmem) |>.2 rfl
+  have hpreserve : ∀ x ∈ X, k ≤ (L'.neighborSet x).ncard := by
+    intro x hx
+    have hdegx := hLdeg x hx
+    by_cases heqx : x = v
+    · subst x
+      have hcover : L.neighborSet v ⊆ insert w (L'.neighborSet v) := by
+        intro y hy
+        by_cases hyw : y = w
+        · exact Or.inl hyw
+        · refine Or.inr ⟨hy, ?_⟩
+          intro h
+          rcases Sym2.eq_iff.mp h with h | h
+          · exact hyw h.2
+          · exact (G.ne_of_adj (L.adj_sub hvw)) h.1
+      have hle := (Set.ncard_le_ncard hcover).trans (Set.ncard_insert_le _ _)
+      have hne := htight.1 hx
+      omega
+    · by_cases heqw : x = w
+      · subst x
+        have hcover : L.neighborSet w ⊆ insert v (L'.neighborSet w) := by
+          intro y hy
+          by_cases hyv : y = v
+          · exact Or.inl hyv
+          · refine Or.inr ⟨hy, ?_⟩
+            intro h
+            rcases Sym2.eq_iff.mp h with h | h
+            · exact heqx h.1
+            · exact hyv h.2
+        have hle := (Set.ncard_le_ncard hcover).trans (Set.ncard_insert_le _ _)
+        have hne := htight.2 hx
+        omega
+      · exact hdegx.trans (Set.ncard_le_ncard fun y hy => by
+          refine ⟨hy, ?_⟩
+          intro h
+          exact (Sym2.eq_iff.mp h).elim (fun h => heqx h.1) (fun h => heqw h.1))
+  have hle := Nat.find_min' hP
+    (show P L'.edgeSet.ncard from ⟨L', hL'.trans hLF, hverts, hpreserve, rfl⟩)
+  have hlt := Set.ncard_lt_ncard hedge
+  omega
+
+/-- When a vertex is deleted, at most its degree many edges disappear. -/
+lemma edge_ncard_le_delete_vertex {V : Type*} [Finite V] {G : SimpleGraph V}
+    (L : G.Subgraph) (v : V) :
+    L.edgeSet.ncard ≤ (L.deleteVerts {v}).edgeSet.ncard + (L.neighborSet v).ncard := by
+  classical
+  let I := (fun w => s(v, w)) '' L.neighborSet v
+  have hI : I.ncard ≤ (L.neighborSet v).ncard := Set.ncard_image_le (Set.toFinite _)
+  have hcover : L.edgeSet ⊆ (L.deleteVerts {v}).edgeSet ∪ I := by
+    intro e
+    induction e using Sym2.ind with
+    | h x y =>
+      intro hxy
+      have hadj := Subgraph.mem_edgeSet.mp hxy
+      by_cases hx : x = v
+      · subst x
+        exact Or.inr ⟨y, hadj, rfl⟩
+      · by_cases hy : y = v
+        · subst y
+          exact Or.inr ⟨x, hadj.symm, Sym2.eq_swap⟩
+        · exact Or.inl (Subgraph.mem_edgeSet.mpr (Subgraph.deleteVerts_adj.mpr
+            ⟨L.edge_vert hadj, hx, L.edge_vert hadj.symm, hy, hadj⟩))
+  exact (Set.ncard_le_ncard hcover).trans
+    ((Set.ncard_union_le _ _).trans (Nat.add_le_add_left hI _))
+
+/-- Pruning vertices below a real degree threshold loses at most the threshold
+times the number of deleted vertices in edges. The core may be empty. -/
+lemma exists_subgraph_pruned_degree {V : Type*} [Finite V] {G : SimpleGraph V}
+    (L : G.Subgraph) (d : ℝ) :
+    ∃ H : G.Subgraph, H ≤ L ∧
+      (∀ v ∈ H.verts, d ≤ ((H.neighborSet v).ncard : ℝ)) ∧
+      (L.edgeSet.ncard : ℝ) ≤ H.edgeSet.ncard + d * ((L.verts.ncard : ℝ) - H.verts.ncard) := by
+  classical
+  induction L using (measure (fun L : G.Subgraph => L.verts.ncard)).wf.induction with
+  | h L ih =>
+    by_cases hdeg : ∀ v ∈ L.verts, d ≤ ((L.neighborSet v).ncard : ℝ)
+    · exact ⟨L, le_rfl, hdeg, by simp⟩
+    push Not at hdeg
+    obtain ⟨v, hv, hvdeg⟩ := hdeg
+    let L' := L.deleteVerts {v}
+    have hncard : L'.verts.ncard + 1 = L.verts.ncard := by
+      change (L.verts \ {v}).ncard + 1 = L.verts.ncard
+      have hsub : {v} ⊆ L.verts := Set.singleton_subset_iff.mpr hv
+      have hle := Set.ncard_le_ncard hsub
+      rw [Set.ncard_sdiff hsub, Set.ncard_singleton] at *
+      omega
+    obtain ⟨H, hHL', hHdeg, hcost⟩ := ih L' (by show L'.verts.ncard < L.verts.ncard; omega)
+    refine ⟨H, hHL'.trans Subgraph.deleteVerts_le, hHdeg, ?_⟩
+    have hedges := edge_ncard_le_delete_vertex L v
+    change L.edgeSet.ncard ≤ L'.edgeSet.ncard + (L.neighborSet v).ncard at hedges
+    have hcast : (L.edgeSet.ncard : ℝ) ≤ L'.edgeSet.ncard + (L.neighborSet v).ncard := by
+      exact_mod_cast hedges
+    have hcardCast : (L'.verts.ncard : ℝ) + 1 = L.verts.ncard := by
+      exact_mod_cast hncard
+    nlinarith
+
+/-- The degree sum on the marked vertices gives twice the edge count as an
+upper bound on their number times their degree lower bound. -/
+lemma marked_mul_le_two_mul_edge_ncard {V : Type*} [Fintype V] {G : SimpleGraph V}
+    (L : G.Subgraph) (X : Set V) (k : ℕ)
+    (hdeg : ∀ v ∈ X, k ≤ (L.neighborSet v).ncard) :
+    k * X.ncard ≤ 2 * L.edgeSet.ncard := by
+  classical
+  let : Fintype L.spanningCoe.edgeSet := L.spanningCoe.fintypeEdgeSet
+  have hdegree (v : V) : (L.neighborSet v).ncard = L.spanningCoe.degree v := by
+    rw [Set.ncard_eq_toFinset_card _ (Set.toFinite _)]
+    change ((Set.toFinite (L.spanningCoe.neighborSet v)).toFinset).card = L.spanningCoe.degree v
+    simpa only [Set.Finite.toFinset_eq_toFinset, Set.toFinset_card] using
+      L.spanningCoe.card_neighborSet_eq_degree v
+  calc
+    k * X.ncard = ∑ _v ∈ X.toFinset, k := by rw [Set.ncard_eq_toFinset_card']; simp [Nat.mul_comm]
+    _ ≤ ∑ v ∈ X.toFinset, L.spanningCoe.degree v :=
+      Finset.sum_le_sum fun v hv => hdegree v ▸ hdeg v (Set.mem_toFinset.mp hv)
+    _ ≤ ∑ v, L.spanningCoe.degree v :=
+      Finset.sum_le_sum_of_subset (Finset.subset_univ _)
+    _ = 2 * L.edgeSet.ncard := by
+      rw [L.spanningCoe.sum_degrees_eq_twice_card_edges, edgeFinset_card]
+      congr 1
+      change Fintype.card L.spanningCoe.edgeSet = L.spanningCoe.edgeSet.ncard
+      rw [Set.ncard_eq_toFinset_card', Set.toFinset_card]
+
+/-- A subgraph covered by marked vertices with original degree at most `k` has
+at most `k` times as many edges as remaining marked vertices. -/
+lemma edge_ncard_le_marked_mul {V : Type*} [Fintype V] {G : SimpleGraph V}
+    {H L : G.Subgraph} (hHL : H ≤ L) (X : Set V) (k : ℕ)
+    (hcover : ∀ v w, H.Adj v w →
+      (v ∈ X ∧ (L.neighborSet v).ncard ≤ k) ∨ (w ∈ X ∧ (L.neighborSet w).ncard ≤ k)) :
+    H.edgeSet.ncard ≤ k * (H.verts ∩ X).ncard := by
+  classical
+  let M := (H.verts ∩ X) ∩ {v | (L.neighborSet v).ncard ≤ k}
+  let E (v : V) : Finset (Sym2 V) :=
+    ((fun w => s(v, w)) '' H.neighborSet v).toFinset
+  have hsub : H.edgeSet.toFinset ⊆ M.toFinset.biUnion E := by
+    intro e
+    induction e using Sym2.ind with
+    | h v w =>
+      intro he
+      have hadj := Subgraph.mem_edgeSet.mp (Set.mem_toFinset.mp he)
+      rw [Finset.mem_biUnion]
+      rcases hcover v w hadj with hv | hw
+      · exact ⟨v, Set.mem_toFinset.mpr ⟨⟨H.edge_vert hadj, hv.1⟩, hv.2⟩,
+          Set.mem_toFinset.mpr ⟨w, hadj, rfl⟩⟩
+      · exact ⟨w, Set.mem_toFinset.mpr ⟨⟨H.edge_vert hadj.symm, hw.1⟩, hw.2⟩,
+          Set.mem_toFinset.mpr ⟨v, hadj.symm, Sym2.eq_swap⟩⟩
+  have hsum : ∑ v ∈ M.toFinset, (E v).card ≤ ∑ _v ∈ M.toFinset, k := by
+    apply Finset.sum_le_sum
+    intro v hv
+    have hvdeg : (L.neighborSet v).ncard ≤ k := (Set.mem_toFinset.mp hv).2
+    change (((fun w => s(v, w)) '' H.neighborSet v).toFinset).card ≤ k
+    rw [← Set.ncard_eq_toFinset_card']
+    exact ((Set.ncard_image_le (Set.toFinite _)).trans
+      (Set.ncard_le_ncard fun _ hw => hHL.2 hw)).trans hvdeg
+  have hcard := (Finset.card_le_card hsub).trans
+    (Finset.card_biUnion_le.trans hsum)
+  simp only [Finset.sum_const, nsmul_eq_mul, ← Set.ncard_eq_toFinset_card'] at hcard
+  calc
+    _ ≤ M.ncard * k := hcard
+    _ ≤ (H.verts ∩ X).ncard * k :=
+      Nat.mul_le_mul_right _ (Set.ncard_le_ncard Set.inter_subset_left)
+    _ = _ := Nat.mul_comm _ _
+
+/-- GKS Lemma 1. Thin edges and prune low-degree vertices while retaining at
+least a quarter of the vertices with the original degree guarantee. -/
+lemma exists_marked_degree_core_with_edge_cover {V : Type*} [Fintype V] {G : SimpleGraph V}
+    (F : G.Subgraph) (X : Set V) (hX : X ⊆ F.verts) (hXne : X.Nonempty)
+    (k : ℕ) (hk : 0 < k) (d : ℝ)
+    (hbudget : 4 * d * (F.verts.ncard : ℝ) ≤ k * X.ncard)
+    (hdeg : ∀ v ∈ X, k ≤ (F.neighborSet v).ncard) :
+    ∃ H : G.Subgraph, H ≤ F ∧ H.verts.Nonempty ∧ d ≤ (H.coe.minDegree : ℝ) ∧
+      X.ncard ≤ 4 * (H.verts ∩ X).ncard ∧
+      (∀ v w, H.Adj v w → v ∈ X ∨ w ∈ X) := by
+  classical
+  obtain ⟨L, hLF, hverts, hLdeg, htight⟩ := exists_minimal_marked_degree_subgraph F X k hdeg
+  have hcover (v w : V) (h : L.Adj v w) : v ∈ X ∨ w ∈ X :=
+    (htight v w h).imp And.left And.left
+  obtain hdn | hdp := le_total d 0
+  · have hXL : X ⊆ L.verts := hverts.symm ▸ hX
+    refine ⟨L, hLF, hXne.mono hXL, hdn.trans (Nat.cast_nonneg _), ?_, hcover⟩
+    rw [Set.inter_eq_right.mpr hXL]
+    omega
+  obtain ⟨H, hHL, hHdeg, hcost⟩ := exists_subgraph_pruned_degree L d
+  have hlow : (k : ℝ) * X.ncard ≤ 2 * L.edgeSet.ncard := by
+    exact_mod_cast marked_mul_le_two_mul_edge_ncard L X k hLdeg
+  have hupp : (H.edgeSet.ncard : ℝ) ≤ k * (H.verts ∩ X).ncard := by
+    exact_mod_cast edge_ncard_le_marked_mul hHL X k (fun v w h =>
+      (htight v w (hHL.2 h)).imp (fun h => ⟨h.1, h.2.le⟩) (fun h => ⟨h.1, h.2.le⟩))
+  have hnonneg : 0 ≤ d * (H.verts.ncard : ℝ) := mul_nonneg hdp (Nat.cast_nonneg _)
+  have hfour : (k : ℝ) * X.ncard ≤ 4 * H.edgeSet.ncard := by
+    rw [hverts] at hcost
+    nlinarith
+  have hcount : X.ncard ≤ 4 * (H.verts ∩ X).ncard := by
+    have hmul : (k : ℝ) * (X.ncard : ℝ) ≤ (k : ℝ) * ((4 : ℝ) * (H.verts ∩ X).ncard) := by
+      linarith
+    have hk' : (0 : ℝ) < k := by exact_mod_cast hk
+    exact_mod_cast (le_of_mul_le_mul_left hmul hk')
+  have hne : H.verts.Nonempty := by
+    have hXpos := (Set.ncard_pos (Set.toFinite _)).mpr hXne
+    have hinter : (H.verts ∩ X).Nonempty := (Set.ncard_pos (Set.toFinite _)).mp (by omega)
+    exact hinter.mono Set.inter_subset_left
+  refine ⟨H, hHL.trans hLF, hne, ?_, hcount, fun v w h => hcover v w (hHL.2 h)⟩
+  let : Nonempty H.verts := hne.to_subtype
+  apply Nat.ceil_le.mp
+  apply H.coe.le_minDegree_of_forall_le_degree
+  intro v
+  apply Nat.ceil_le.mpr
+  rw [H.coe_degree, ← Subgraph.finset_card_neighborSet_eq_degree]
+  rw [← Set.ncard_eq_toFinset_card']
+  exact hHdeg v v.property
 
 end AquiferMemo
