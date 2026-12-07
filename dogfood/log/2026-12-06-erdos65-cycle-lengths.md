@@ -151,6 +151,17 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
   `propext`、`Classical.choice`、`Quot.sound` のみ。残る `sorry` は
   `gks_descent_step` の 1 件。Lean のテストとサーバービルド、Python の 84 テストが通過。
 
+## Work — §3 の join と cone distance（2026-12-07）
+
+- GKS §2 の定義を使い、crown の辺または木の外を経由する二辺の道を
+  `IsJoin` とし、距離別に印付き頂点を集める `topWithNeighbor` を定義した。
+  木の外から crown の辺で戻る先は最上層にある。
+- 共通の cone の高さは距離の上界であり、距離は対称で、最小の高さを実現する
+  共通の cone が存在する。Aquifer の `search(name="csInf_le")` で上界に使う
+  補題を確認した。全体の `check` はエラー 0 件、残る `sorry` は
+  `gks_descent_step` の 1 件。
+  [GKS §2–3](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=5)
+
 ## friction
 
 1. 既定の uv キャッシュがサンドボックスで書き込み不可。承認を得て同じ CLI を

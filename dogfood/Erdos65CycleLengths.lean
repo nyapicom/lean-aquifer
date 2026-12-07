@@ -12,9 +12,9 @@ Corollary 1 gives constant reciprocal mass above the smaller graph's order.
 Iterate on the order, adding the contributions on disjoint length bands.
 The accumulated mass or the terminal graph's bound yields Ω(log d).
 
-次: Use the crown bounds in GKS §3, starting with Claim 1 of Theorem 1.
-Check binary maximality, then define cone distance and joins to control the
-marked vertices on a longest path in the pruned graph.
+次: For GKS §3 Claim 1, construct a binary maximal tree and bound the top of each
+cone by two to the power of its height. Then use successive joins along a pruned
+crown path to place all its marked vertices in one small cone.
 -/
 import FormalConjectures.ErdosProblems.«65»
 import AquiferMemo.CycleLengths
@@ -131,6 +131,48 @@ noncomputable def coneHeight (v : T.graph.verts) : ℕ :=
 noncomputable def coneDistance (v w : T.graph.verts) : ℕ :=
   sInf {n | ∃ u : T.graph.verts, v ∈ T.cone u ∧ w ∈ T.cone u ∧ T.coneHeight u = n}
 
+/-- A crown join is a crown edge or a two-edge path through a vertex outside the tree. -/
+def IsJoin (F : G.Subgraph) (x t : T.graph.verts) : Prop :=
+  x ≠ t ∧ (F.Adj x.val t.val ∨
+    ∃ y ∉ T.graph.verts, F.Adj x.val y ∧ F.Adj y t.val)
+
+/-- The marked top vertices admitting a join of the specified cone distance. -/
+def topWithNeighbor (F : G.Subgraph) (n : ℕ) : Set V :=
+  {x | x ∈ F.verts ∧ x ∈ T.top ∧
+    ∃ v t : T.graph.verts, v.val = x ∧ T.IsJoin F v t ∧ T.coneDistance v t = n}
+
+/-- Reversing the edges of a crown join gives a join in the other direction. -/
+lemma isJoin_symm {F : G.Subgraph} {x t : T.graph.verts}
+    (h : T.IsJoin F x t) : T.IsJoin F t x := by
+  obtain ⟨hne, hedge | ⟨y, hy, hxy, hyt⟩⟩ := h
+  · exact ⟨hne.symm, Or.inl hedge.symm⟩
+  · exact ⟨hne.symm, Or.inr ⟨y, hy, hyt.symm, hxy.symm⟩⟩
+
+/-- An out-of-tree join in a crown can only terminate at the top level. -/
+lemma mem_top_of_outside_adj {F : G.Subgraph}
+    (hF : ∀ v w, F.Adj v w → v ∈ T.top ∨ w ∈ T.top)
+    {y t : V} (hy : y ∉ T.graph.verts) (hyt : F.Adj y t) : t ∈ T.top := by
+  rcases hF y t hyt with hyTop | ht
+  · obtain ⟨v, _, rfl⟩ := hyTop
+    exact (hy v.property).elim
+  · exact ht
+
+/-- The height of any common cone bounds the cone distance of the two vertices. -/
+lemma coneDistance_le_coneHeight {u v w : T.graph.verts}
+    (hv : v ∈ T.cone u) (hw : w ∈ T.cone u) :
+    T.coneDistance v w ≤ T.coneHeight u := by
+  unfold coneDistance
+  exact csInf_le (OrderBot.bddBelow _) ⟨u, hv, hw, rfl⟩
+
+/-- Cone distance is symmetric because the same cones contain both vertices. -/
+lemma coneDistance_comm (v w : T.graph.verts) :
+    T.coneDistance v w = T.coneDistance w v := by
+  unfold coneDistance
+  congr 1
+  ext n
+  exact ⟨fun ⟨u, hv, hw, hn⟩ => ⟨u, hw, hv, hn⟩,
+    fun ⟨u, hw, hv, hn⟩ => ⟨u, hv, hw, hn⟩⟩
+
 /-- In a three-quarter tree, at least three quarters of the vertices on every nonterminal level branch. -/
 def IsThreeQuarterTree : Prop :=
   0 < T.height ∧ ∀ i < T.height,
@@ -171,6 +213,24 @@ lemma cone_root : T.cone T.root = Set.univ := by
 lemma depth_le_height [Finite V] (v : T.graph.verts) :
     T.depth v ≤ T.height := by
   exact le_csSup (Finite.bddAbove_range T.depth) ⟨v, rfl⟩
+
+/-- Every cone has height at most the remaining depth above its root. -/
+lemma coneHeight_le [Finite V] (u : T.graph.verts) :
+    T.coneHeight u ≤ T.height - T.depth u := by
+  unfold coneHeight
+  apply csSup_le
+  · obtain ⟨p, hp, _⟩ := T.isTree.existsUnique_path T.root u
+    exact ⟨0, u, ⟨p, hp, p.end_mem_support⟩, Nat.sub_self _⟩
+  · rintro _ ⟨v, _, rfl⟩
+    exact Nat.sub_le_sub_right (T.depth_le_height v) _
+
+/-- Some common cone realizes the cone distance, since the root cone contains both vertices. -/
+lemma exists_coneHeight_eq_coneDistance (v w : T.graph.verts) :
+    ∃ u, v ∈ T.cone u ∧ w ∈ T.cone u ∧ T.coneHeight u = T.coneDistance v w := by
+  let heights : Set ℕ := {n | ∃ u, v ∈ T.cone u ∧ w ∈ T.cone u ∧ T.coneHeight u = n}
+  have hn : heights.Nonempty :=
+    ⟨T.coneHeight T.root, T.root, by simp [T.cone_root], by simp [T.cone_root], rfl⟩
+  exact Nat.sInf_mem hn
 
 /-- The top level of a finite rooted tree contains a vertex. -/
 lemma top_nonempty [Finite V] : T.top.Nonempty := by

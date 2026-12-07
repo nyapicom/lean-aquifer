@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-07（Erdős 65 `parts.i` の crown）
+最終更新: 2026-12-07（Erdős 65 `parts.i` の cone と join）
 
 ## 目標と今の進め方
 
@@ -26,7 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [7 回目](retro/2026-12-06.md)）。
 
-1. Erdős 65 `parts.i` は最小次数への帰着、最長路の指標、GKS §2 の三四分木と crown の構成、§5 の逆数和の反復まで証明済み。GKS Lemma 1 の辺と頂点の削除を `Memo/CycleLengths.lean` に保存し、Lemma 2 の crown の最小次数と印付き頂点数の評価に使った。残る `sorry` は Corollary 1 と Theorem 3 による `gks_descent_step`。次は [作業ファイル](../dogfood/Erdos65CycleLengths.lean) の「次:」に従い、§3 Theorem 1 の Claim 1 に向けて cone distance と join を定義する。[作業記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)
+1. Erdős 65 `parts.i` は最小次数への帰着、最長路の指標、GKS §2 の三四分木と crown の構成、§5 の逆数和の反復まで証明済み。GKS Lemma 1 の辺と頂点の削除を `Memo/CycleLengths.lean` に保存し、Lemma 2 の crown の最小次数と印付き頂点数の評価に使った。残る `sorry` は Corollary 1 と Theorem 3 による `gks_descent_step`。§3 用の join と距離別の印付き頂点集合を定義し、cone distance を実現する共通の cone の存在を証明した。次は [作業ファイル](../dogfood/Erdos65CycleLengths.lean) の「次:」に従い、二分極大木の構成と cone の最上層の濃度評価を行う。[作業記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)
 - Erdős 61 `variants.bnss23`（https://github.com/nyapicom/erdos61-bnss23 commit b252013）: `m0jojqqk2oaz`。2026-12-03 13:14 UTC に `review-ready`（`codex:gpt-6-sol`、blocking なし・警告なし・コメントなし、`review_sha256` 625d89f6…）。2026-12-04 にユーザーの指示で登録した（`review_sha256` を直前に確かめた）。次: #9195〜#9198 がマージされた後に formal-conjectures に `formal_proof` の PR（30・53・59・61 と同じ手順）。初めての貢献者でなくなればワークフローの手動承認が要らず、維持者の手間が減るため（2026-12-04 ユーザーと決めた）。[記録](../dogfood/log/2026-12-03-erdos61-bnss23.md)。以後の投稿は formalization.yaml を `check-jsonschema` で確かめる
 - Erdős 61 `erha89` の formalization.yaml の `relationship: "follows"` は v0.4 のスキーマにない（直すかはユーザーに相談）
 
