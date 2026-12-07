@@ -12,9 +12,9 @@ Corollary 1 gives constant reciprocal mass above the smaller graph's order.
 Iterate on the order, adding the contributions on disjoint length bands.
 The accumulated mass or the terminal graph's bound yields Ω(log d).
 
-次: For GKS §3 Claim 1, construct a binary maximal tree and bound the top of each
-cone by two to the power of its height. Then use successive joins along a pruned
-crown path to place all its marked vertices in one small cone.
+次: For GKS §3 Claim 1, construct a binary maximal three-quarter tree using
+binary extensions by pairs. Then use the cone bounds and successive joins along
+a pruned crown path to place its marked vertices in one small cone.
 -/
 import FormalConjectures.ErdosProblems.«65»
 import AquiferMemo.CycleLengths
@@ -257,6 +257,130 @@ lemma eq_of_mem_children {u v w : T.graph.verts}
     exact hv.2.symm
   obtain ⟨r, _, hr⟩ := T.isTree.existsUnique_path w T.root
   simpa only [Walk.snd_cons] using congrArg Walk.snd ((hr _ hpu).trans (hr _ hqv).symm)
+
+/-- Every path from the root in a tree is a shortest walk. -/
+lemma path_length_eq_depth {v : T.graph.verts} {p : T.graph.coe.Walk T.root v}
+    (hp : p.IsPath) : p.length = T.depth v := by
+  obtain ⟨q, hq⟩ := T.isTree.connected.exists_walk_length_eq_dist T.root v
+  obtain ⟨r, _, hr⟩ := T.isTree.existsUnique_path T.root v
+  exact congrArg Walk.length ((hr p hp).trans (hr q (q.isPath_of_length_eq_dist hq)).symm)
+    |>.trans hq
+
+/-- The index of a vertex on a root path is its depth. -/
+lemma depth_getVert {v : T.graph.verts} {p : T.graph.coe.Walk T.root v}
+    (hp : p.IsPath) {i : ℕ} (hi : i ≤ p.length) : T.depth (p.getVert i) = i := by
+  rw [← T.path_length_eq_depth (hp.take i), Walk.take_length, min_eq_left hi]
+
+/-- A vertex on a root path occurs at exactly its tree depth. -/
+lemma mem_support_iff_depth_getVert {u v : T.graph.verts}
+    {p : T.graph.coe.Walk T.root v} (hp : p.IsPath) :
+    u ∈ p.support ↔ T.depth u ≤ p.length ∧ p.getVert (T.depth u) = u := by
+  constructor
+  · intro hu
+    obtain ⟨i, hi, hle⟩ := Walk.mem_support_iff_exists_getVert.mp hu
+    have hd := T.depth_getVert hp hle
+    rw [hi] at hd
+    exact ⟨hd.trans_le hle, hd ▸ hi⟩
+  · rintro ⟨_, hu⟩
+    rw [← hu]
+    exact p.getVert_mem_support _
+
+/-- A cone at depth at least that of another cone with a common vertex lies inside it. -/
+lemma cone_subset_of_common {u v w : T.graph.verts} (hu : w ∈ T.cone u)
+    (hv : w ∈ T.cone v) (hd : T.depth u ≤ T.depth v) : T.cone v ⊆ T.cone u := by
+  classical
+  obtain ⟨p, hp, hup⟩ := hu
+  obtain ⟨p', hp', hvp'⟩ := hv
+  obtain ⟨r, _, hr⟩ := T.isTree.existsUnique_path T.root w
+  have heq := (hr p' hp').trans (hr p hp).symm
+  subst p'
+  intro x hx
+  obtain ⟨q, hq, hvq⟩ := hx
+  obtain ⟨t, _, ht⟩ := T.isTree.existsUnique_path T.root v
+  have hprefix := (ht _ (hp.takeUntil hvp')).trans (ht _ (hq.takeUntil hvq)).symm
+  have hindex : T.depth u ≤ (p.takeUntil v hvp').length := by
+    rw [T.path_length_eq_depth (hp.takeUntil hvp')]
+    exact hd
+  have hget : (p.takeUntil v hvp').getVert (T.depth u) = u :=
+    (Walk.getVert_takeUntil hvp' hindex).trans ((T.mem_support_iff_depth_getVert hp).mp hup).2
+  rw [hprefix] at hget hindex
+  refine ⟨q, hq, ?_⟩
+  have huq := (Walk.getVert_takeUntil hvq hindex).symm.trans hget
+  exact huq ▸ q.getVert_mem_support (T.depth u)
+
+/-- In a binary tree each level of a cone has at most two to the power of its relative depth
+vertices. This bounds the marked vertices that can be confined to a small cone. -/
+lemma cone_level_ncard_le [Finite V] (hT : T.IsBinary) (u : T.graph.verts) (i : ℕ) :
+    (T.cone u ∩ T.level (T.depth u + i)).ncard ≤ 2 ^ i := by
+  classical
+  let layer (j : ℕ) := (T.cone u ∩ T.level (T.depth u + j)).toFinite.toFinset
+  let kids (v : T.graph.verts) := (T.children v).toFinite.toFinset
+  rw [Set.ncard_eq_toFinset_card _ (Set.toFinite _)]
+  change (layer i).card ≤ 2 ^ i
+  induction i with
+  | zero =>
+      have hsubset : layer 0 ⊆ {u} := by
+        intro w hw
+        have hw' : w ∈ T.cone u ∩ T.level (T.depth u + 0) := by simpa [layer] using hw
+        obtain ⟨p, hp, hu⟩ := hw'.1
+        have hd : T.depth w = T.depth u := by simpa [level] using hw'.2
+        have hget := ((T.mem_support_iff_depth_getVert hp).mp hu).2
+        rw [← hd, ← T.path_length_eq_depth hp, Walk.getVert_length] at hget
+        simpa using hget
+      simpa using Finset.card_le_card hsubset
+  | succ i ih =>
+      have hsubset : layer (i + 1) ⊆ (layer i).biUnion kids := by
+        intro w hw
+        have hw' : w ∈ T.cone u ∩ T.level (T.depth u + (i + 1)) := by
+          simpa [layer] using hw
+        obtain ⟨p, hp, hu⟩ := hw'.1
+        have hlen : p.length = T.depth u + (i + 1) :=
+          (T.path_length_eq_depth hp).trans hw'.2
+        let j := T.depth u + i
+        have hj : j + 1 = p.length := by dsimp [j]; omega
+        have hjlt : j < p.length := by omega
+        let v := p.getVert j
+        have hv : T.depth v = j := T.depth_getVert hp hjlt.le
+        have huv : v ∈ T.cone u := by
+          refine ⟨p.take j, hp.take j, ?_⟩
+          have hle : T.depth u ≤ j := Nat.le_add_right _ _
+          have hget := ((T.mem_support_iff_depth_getVert hp).mp hu).2
+          have hget' : (p.take j).getVert (T.depth u) = u := by
+            rw [Walk.take_getVert, min_eq_right hle, hget]
+          exact hget' ▸ (p.take j).getVert_mem_support (T.depth u)
+        have hchild : w ∈ T.children v := by
+          refine ⟨?_, ?_⟩
+          · have h := p.adj_getVert_succ hjlt
+            rwa [hj, Walk.getVert_length] at h
+          · exact (T.path_length_eq_depth hp).symm.trans (hj.symm.trans (congrArg (· + 1) hv.symm))
+        exact Finset.mem_biUnion.mpr ⟨v, by simpa [layer] using
+          (show v ∈ T.cone u ∩ T.level (T.depth u + i) from ⟨huv, hv⟩),
+          by simpa [kids] using hchild⟩
+      calc
+        (layer (i + 1)).card ≤ ((layer i).biUnion kids).card := Finset.card_le_card hsubset
+        _ ≤ (layer i).card * 2 := Finset.card_biUnion_le_card_mul _ _ _ (fun v _ => by
+          simpa only [kids, ← Set.ncard_eq_toFinset_card] using hT v)
+        _ ≤ 2 ^ i * 2 := Nat.mul_le_mul_right _ ih
+        _ = 2 ^ (i + 1) := (pow_succ _ _).symm
+
+/-- At the last level of the tree a cone has at most two to the power of its height vertices. -/
+lemma cone_top_ncard_le [Finite V] (hT : T.IsBinary) (u : T.graph.verts) :
+    (Subtype.val '' (T.cone u ∩ T.level T.height)).ncard ≤ 2 ^ T.coneHeight u := by
+  rw [Set.ncard_image_of_injective _ Subtype.val_injective]
+  by_cases h : (T.cone u ∩ T.level T.height).Nonempty
+  · obtain ⟨w, hw⟩ := h
+    let k := T.height - T.depth u
+    have hk : T.depth u + k = T.height := Nat.add_sub_of_le (T.depth_le_height u)
+    have hkHeight : k ≤ T.coneHeight u := by
+      unfold coneHeight
+      apply le_csSup
+      · refine ⟨T.height, ?_⟩
+        rintro _ ⟨v, _, rfl⟩
+        exact (Nat.sub_le _ _).trans (T.depth_le_height v)
+      · exact ⟨w, hw.1, congrArg (· - T.depth u) hw.2⟩
+    rw [← hk]
+    exact (T.cone_level_ncard_le hT u k).trans (pow_le_pow_right₀ (by decide) hkHeight)
+  · simp [Set.not_nonempty_iff_eq_empty.mp h]
 
 /-- The number of vertices on successive levels grows by a factor at least (3/2). -/
 lemma level_growth [Finite V] (hT : T.IsThreeQuarterTree) {i : ℕ} (hi : i < T.height) :

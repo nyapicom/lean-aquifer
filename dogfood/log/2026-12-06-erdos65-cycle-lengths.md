@@ -162,6 +162,20 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
   `gks_descent_step` の 1 件。
   [GKS §2–3](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=5)
 
+## Work — §3 の二分木の cone の濃度（2026-12-07）
+
+- 根からの単純路では頂点の深さが道に沿った添字に一致する。道の先頭部分の
+  一意性から、共通頂点を持つ二つの cone の一方がもう一方に含まれることを示した。
+- cone の相対深さ `i + 1` の層を深さ `i` の頂点の子で覆い、二分木なら相対
+  深さ `i` の層の濃度が高々 `2 ^ i` と示した。最上層に届く cone では相対深さが
+  cone の高さに一致する。追加した補題は GKS の根付き木の定義に依存するため
+  作業ファイルに置いた。
+- Aquifer の個別および全体の `check` は Lean のエラー 0 件。残る `sorry` は
+  `gks_descent_step` の 1 件。Lean v4.36.0 で作業ファイルを宣言済みの import
+  から検証した。Lean のテストとサーバービルド、Python の 84 テストが通過。
+  次は二分極大三四分木の構成。
+  [GKS §3, Claim 1](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=7)
+
 ## friction
 
 1. 既定の uv キャッシュがサンドボックスで書き込み不可。承認を得て同じ CLI を
@@ -187,6 +201,13 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
 8. メモへ移した補題が作業ファイルの暗黙の import に依存していた。
    `DegreeSum` と `Subgraph` をメモの import に加えて再ビルドした。（費用: ビルド 1）
 
+9. cone の層を数えるとき、集合の `ncard` と `toFinset` の `card` を
+   定義的同値として扱えなかった。`Set.ncard_eq_toFinset_card` で変換した。
+   （費用: check 1）
+10. Aquifer の全体の `check` は既存の private 宣言 3 件を
+    `not_elaborated` と報告した。宣言済みの import を使う Lean の直接実行で
+    確認した。（費用: Lean の直接実行 1）
+
 ## 数字
 
 check: ?
@@ -200,6 +221,6 @@ memo_added: 11
 memo_reused: 0
 prior_art: none
 clears: 0
-friction: 6
-friction_cost: 7
+friction: 10
+friction_cost: 11
 fixed_now: 0
