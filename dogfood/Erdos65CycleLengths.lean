@@ -12,9 +12,9 @@ Corollary 1 gives constant reciprocal mass above the smaller graph's order.
 Iterate on the order, adding the contributions on disjoint length bands.
 The accumulated mass or the terminal graph's bound yields Ω(log d).
 
-次: For GKS §3 Claim 1, construct a binary maximal three-quarter tree using
-binary extensions by pairs. Then use the cone bounds and successive joins along
-a pruned crown path to place its marked vertices in one small cone.
+次: For GKS §3 Claim 1, restrict the crown to edges touching the marked top
+vertices before pruning. Use successive joins along a pruned crown path and
+the cone bounds to place its marked vertices in a single small cone.
 -/
 import FormalConjectures.ErdosProblems.«65»
 import AquiferMemo.CycleLengths
@@ -606,13 +606,31 @@ def attachLeaves [Finite V] (L : Set V) (parent : L → T.top)
   ⟨T.attachGraph L parent hadj, T.attachGraph_isTree L parent hadj hdisj,
     ⟨T.root.val, Or.inl T.root.property⟩⟩
 
-/-- The depth of a vertex is the length of any simple path to it from the root. -/
-lemma depth_eq_length {v : T.graph.verts} {p : T.graph.coe.Walk T.root v}
-    (hp : p.IsPath) : T.depth v = p.length := by
-  obtain ⟨q, hq⟩ := T.isTree.connected.exists_walk_length_eq_dist T.root v
-  obtain ⟨r, _, hr⟩ := T.isTree.existsUnique_path T.root v
+/-- A simple path in a tree has length equal to the distance between its endpoints. -/
+lemma dist_eq_path_length {u v : T.graph.verts} {p : T.graph.coe.Walk u v}
+    (hp : p.IsPath) : T.graph.coe.dist u v = p.length := by
+  obtain ⟨q, hq⟩ := T.isTree.connected.exists_walk_length_eq_dist u v
+  obtain ⟨r, _, hr⟩ := T.isTree.existsUnique_path u v
   have heq := (hr _ hp).trans (hr _ (q.isPath_of_length_eq_dist hq)).symm
   exact hq.symm.trans (congrArg Walk.length heq.symm)
+
+/-- The depth of a vertex is the length of any simple path to it from the root. -/
+lemma depth_eq_length {v : T.graph.verts} {p : T.graph.coe.Walk T.root v}
+    (hp : p.IsPath) : T.depth v = p.length :=
+  T.dist_eq_path_length hp
+
+/-- Inclusion of rooted trees with a common root preserves all old depths. -/
+lemma depth_inclusion {W : GksRootedTree G} (hsub : T.graph ≤ W.graph)
+    (hroot : T.root.val = W.root.val) (v : T.graph.verts) :
+    W.depth (Subgraph.inclusion hsub v) = T.depth v := by
+  obtain ⟨p, hp⟩ := T.isTree.connected.exists_walk_length_eq_dist T.root v
+  let f := Subgraph.inclusion hsub
+  have hr : f T.root = W.root := Subtype.ext hroot
+  have hpath := (p.isPath_of_length_eq_dist hp).map (Subgraph.inclusion.injective hsub)
+  have hd : W.graph.coe.dist (f T.root) (f v) = T.depth v := by
+    exact (W.dist_eq_path_length hpath).trans ((p.length_map f).trans hp)
+  change W.graph.coe.dist W.root (f v) = T.depth v
+  simpa only [hr] using hd
 
 /-- Each old vertex retains its depth when leaves are attached to the top. -/
 lemma depth_attachLeaves_old [Finite V] (L : Set V) (parent : L → T.top)
@@ -620,12 +638,8 @@ lemma depth_attachLeaves_old [Finite V] (L : Set V) (parent : L → T.top)
     (hdisj : Disjoint T.graph.verts L) (v : T.graph.verts) :
     (T.attachLeaves L parent hadj hdisj).depth
       ⟨v.val, Or.inl v.property⟩ = T.depth v := by
-  obtain ⟨p, hp⟩ := T.isTree.connected.exists_walk_length_eq_dist T.root v
-  let f := Subgraph.inclusion (T.le_attachGraph L parent hadj)
-  have hpath := (p.isPath_of_length_eq_dist hp).map
-    (Subgraph.inclusion.injective (T.le_attachGraph L parent hadj))
-  exact ((T.attachLeaves L parent hadj hdisj).depth_eq_length (p := p.map f) hpath).trans
-    ((p.length_map f).trans hp)
+  exact T.depth_inclusion (W := T.attachLeaves L parent hadj hdisj)
+    (T.le_attachGraph L parent hadj) rfl v
 
 /-- Each attached leaf lies exactly one level above the old top. -/
 lemma depth_attachLeaves_new [Finite V] (L : Set V) (parent : L → T.top)
@@ -758,6 +772,49 @@ lemma children_attachLeaves_eq_image {v : T.graph.verts} (hv : T.depth v < T.hei
   · rintro ⟨w, hw, rfl⟩
     exact (T.attachLeaves_old_child_iff L parent hadj hdisj v w).mpr hw
 
+/-- Adding leaves preserves binary branching if each old top vertex receives at most two. -/
+lemma binary_attachLeaves (hT : T.IsBinary)
+    (hfiber : ∀ v : T.top, {x : L | parent x = v}.ncard ≤ 2) :
+    (U).IsBinary := by
+  intro v
+  let old (w : T.graph.verts) : (U).graph.verts := ⟨w.val, Or.inl w.property⟩
+  let fresh (x : L) : (U).graph.verts := ⟨x.val, Or.inr x.property⟩
+  have hold : Function.Injective old := fun _ _ h =>
+    Subtype.ext (congrArg (fun x : (U).graph.verts => x.val) h)
+  rcases v.property with hv | hv
+  · let w : T.graph.verts := ⟨v.val, hv⟩
+    change ((U).children (old w)).ncard ≤ 2
+    by_cases hbelow : T.depth w < T.height
+    · rw [T.children_attachLeaves_eq_image L parent hadj hdisj hbelow,
+        Set.ncard_image_of_injective _ hold]
+      exact hT w
+    · have htop : T.depth w = T.height := le_antisymm (T.depth_le_height w) (by omega)
+      let t : T.top := ⟨w.val, w, htop, rfl⟩
+      have hsubset : (U).children (old w) ⊆ fresh '' {x : L | parent x = t} := by
+        intro y hy
+        rcases y.property with hyOld | hyNew
+        · have hyChild : (⟨y.val, hyOld⟩ : T.graph.verts) ∈ T.children w :=
+            (T.attachLeaves_old_child_iff L parent hadj hdisj w _).mp hy
+          have hyDepth := T.depth_le_height ⟨y.val, hyOld⟩
+          have hstep : T.depth ⟨y.val, hyOld⟩ = T.depth w + 1 := hyChild.2
+          omega
+        · exact ⟨⟨y.val, hyNew⟩,
+            Subtype.ext ((T.attachLeaves_new_child_iff L parent hadj hdisj w _).mp hy),
+            rfl⟩
+      exact (Set.ncard_le_ncard hsubset).trans
+        ((Set.ncard_image_le (Set.toFinite _)).trans (hfiber t))
+  · have hdepth : (U).depth v = T.height + 1 :=
+      T.depth_attachLeaves_new L parent hadj hdisj ⟨v.val, hv⟩
+    have hempty : (U).children v = ∅ := by
+      apply Set.eq_empty_iff_forall_notMem.mpr
+      intro y hy
+      have hstep : (U).depth y = (U).depth v + 1 := hy.2
+      have hle := (U).depth_le_height y
+      have hheight := (T.extendsOneLevel_attachLeaves L parent hadj hdisj ⟨v.val, hv⟩).2.2.1
+      change (U).height = T.height + 1 at hheight
+      omega
+    simp [hempty]
+
 /-- The inclusion preserves the count of branching vertices at levels below the old top. -/
 lemma branching_attachLeaves_ncard {i : ℕ} (hi : i < T.height) :
     {v ∈ (U).level i | 2 ≤ ((U).children v).ncard}.ncard =
@@ -796,7 +853,9 @@ lemma two_leaves_branch_attachLeaves (v : T.graph.verts) {x y : L} (hxy : x ≠ 
   exact (Set.one_lt_ncard_iff (Set.toFinite _)).mpr ⟨a, b, ha, hb, hab⟩
 
 /-- Assigning disjoint pairs of fresh leaves to enough top vertices extends a three-quarter tree. -/
-lemma threeQuarter_attachLeaves (hT : T.IsThreeQuarterTree) (hL : L.Nonempty)
+lemma threeQuarter_attachLeaves_of_branching (hT : ∀ i < T.height,
+      3 * (T.level i).ncard ≤ 4 * {v ∈ T.level i | 2 ≤ (T.children v).ncard}.ncard)
+    (hL : L.Nonempty)
     (B : Set T.graph.verts) (hB : B ⊆ T.level T.height)
     (hcount : 3 * (T.level T.height).ncard ≤ 4 * B.ncard)
     (hpairs : ∀ v ∈ B, ∃ x y : L, x ≠ y ∧ (parent x).val = v.val ∧
@@ -814,7 +873,7 @@ lemma threeQuarter_attachLeaves (hT : T.IsThreeQuarterTree) (hL : L.Nonempty)
       Set.ncard_image_of_injective _ hinj]
   by_cases hbelow : i < T.height
   · rw [hlevel, T.branching_attachLeaves_ncard L parent hadj hdisj hbelow]
-    exact hT.2 i hbelow
+    exact hT i hbelow
   · have hieq : i = T.height := by omega
     have hsubset : f '' B ⊆ {v ∈ (U).level i | 2 ≤ ((U).children v).ncard} := by
       rintro _ ⟨v, hv, rfl⟩
@@ -828,16 +887,27 @@ lemma threeQuarter_attachLeaves (hT : T.IsThreeQuarterTree) (hL : L.Nonempty)
     rw [hlevel, hieq]
     exact hcount.trans (Nat.mul_le_mul_left 4 hcard)
 
+/-- An extension of a three-quarter tree by sufficiently many pairs is a three-quarter tree. -/
+lemma threeQuarter_attachLeaves (hT : T.IsThreeQuarterTree) (hL : L.Nonempty)
+    (B : Set T.graph.verts) (hB : B ⊆ T.level T.height)
+    (hcount : 3 * (T.level T.height).ncard ≤ 4 * B.ncard)
+    (hpairs : ∀ v ∈ B, ∃ x y : L, x ≠ y ∧ (parent x).val = v.val ∧
+      (parent y).val = v.val) :
+    (U).IsThreeQuarterTree :=
+  T.threeQuarter_attachLeaves_of_branching L parent hadj hdisj hT.2 hL B hB hcount hpairs
+
 end AttachLeavesCounts
 
 /-- An injective allocation of two fresh neighbors to each of enough top vertices
 produces a one-level extension that remains a three-quarter tree. -/
-lemma exists_threeQuarter_extension_of_pairs [Finite V] (hT : T.IsThreeQuarterTree)
+lemma exists_pair_extension [Finite V]
+    (hT : ∀ i < T.height,
+      3 * (T.level i).ncard ≤ 4 * {v ∈ T.level i | 2 ≤ (T.children v).ncard}.ncard)
     (B : Set T.graph.verts) (hB : B ⊆ T.level T.height)
     (hcount : 3 * (T.level T.height).ncard ≤ 4 * B.ncard)
     (pair : (B × Bool) ↪ {v : V // v ∉ T.graph.verts})
     (hp : ∀ p : B × Bool, G.Adj p.1.val.val (pair p).val) :
-    ∃ U : GksRootedTree G, T.ExtendsOneLevel U ∧ U.IsThreeQuarterTree := by
+    ∃ U : GksRootedTree G, T.ExtendsOneLevel U ∧ U.IsThreeQuarterTree ∧ (T.IsBinary → U.IsBinary) := by
   let f (p : B × Bool) : V := (pair p).val
   have hinj : Function.Injective f := fun _ _ h => pair.injective (Subtype.ext h)
   let L : Set V := Set.range f
@@ -863,17 +933,235 @@ lemma exists_threeQuarter_extension_of_pairs [Finite V] (hT : T.IsThreeQuarterTr
   have horigin_leaf (p : B × Bool) : origin (leaf p) = p := hinj (horigin (leaf p))
   refine ⟨T.attachLeaves L parent hadj hdisj,
     T.extendsOneLevel_attachLeaves L parent hadj hdisj hL,
-    T.threeQuarter_attachLeaves L parent hadj hdisj hT hL B hB hcount ?_⟩
-  intro w hw
-  refine ⟨leaf (⟨w, hw⟩, false), leaf (⟨w, hw⟩, true), ?_, ?_, ?_⟩
-  · intro h
-    have heq := congrArg origin h
-    simp only [horigin_leaf, Prod.mk.injEq, Bool.false_eq_true, and_false] at heq
-  · change (origin (leaf (⟨w, hw⟩, false))).1.val.val = w.val
-    rw [horigin_leaf]
-  · change (origin (leaf (⟨w, hw⟩, true))).1.val.val = w.val
-    rw [horigin_leaf]
+    T.threeQuarter_attachLeaves_of_branching L parent hadj hdisj hT hL B hB hcount ?_, ?_⟩
+  · intro w hw
+    refine ⟨leaf (⟨w, hw⟩, false), leaf (⟨w, hw⟩, true), ?_, ?_, ?_⟩
+    · intro h
+      have heq := congrArg origin h
+      simp only [horigin_leaf, Prod.mk.injEq, Bool.false_eq_true, and_false] at heq
+    · change (origin (leaf (⟨w, hw⟩, false))).1.val.val = w.val
+      rw [horigin_leaf]
+    · change (origin (leaf (⟨w, hw⟩, true))).1.val.val = w.val
+      rw [horigin_leaf]
+  · intro hbin
+    apply T.binary_attachLeaves L parent hadj hdisj hbin
+    intro t
+    let fiber : Set L := {x | parent x = t}
+    by_cases h : fiber.Nonempty
+    · obtain ⟨x₀, hx₀⟩ := h
+      let branch := (origin x₀).1
+      have hsubset : fiber ⊆ Set.range (fun b : Bool => leaf (branch, b)) := by
+        intro x hx
+        have heq : (origin x).1 = branch := by
+          apply Subtype.ext
+          apply Subtype.ext
+          exact congrArg (fun w : T.top => w.val) ((show parent x = t from hx).trans
+            (show parent x₀ = t from hx₀).symm)
+        refine ⟨(origin x).2, Subtype.ext ?_⟩
+        change f (branch, (origin x).2) = x.val
+        rw [← heq]
+        exact horigin x
+      refine (Set.ncard_le_ncard hsubset).trans ?_
+      rw [← Set.image_univ]
+      exact (Set.ncard_image_le (Set.toFinite _)).trans (by
+        rw [Set.ncard_univ, Nat.card_eq_fintype_card, Fintype.card_bool])
+    · have hempty : fiber = ∅ := Set.not_nonempty_iff_eq_empty.mp h
+      change fiber.ncard ≤ 2
+      simp [hempty]
 
+/-- An injective allocation of fresh neighbor pairs extends a three-quarter tree. -/
+lemma exists_threeQuarter_extension_of_pairs [Finite V] (hT : T.IsThreeQuarterTree)
+    (B : Set T.graph.verts) (hB : B ⊆ T.level T.height)
+    (hcount : 3 * (T.level T.height).ncard ≤ 4 * B.ncard)
+    (pair : (B × Bool) ↪ {v : V // v ∉ T.graph.verts})
+    (hp : ∀ p : B × Bool, G.Adj p.1.val.val (pair p).val) :
+    ∃ U : GksRootedTree G, T.ExtendsOneLevel U ∧ U.IsThreeQuarterTree := by
+  obtain ⟨U, hExt, hU, _⟩ := T.exists_pair_extension hT.2 B hB hcount pair hp
+  exact ⟨U, hExt, hU⟩
+
+/-- In a one-level extension, every fresh vertex lies one level above the old top. -/
+lemma depth_fresh_of_extendsOneLevel {W : GksRootedTree G} (h : T.ExtendsOneLevel W)
+    {v : W.graph.verts} (hv : v.val ∉ T.graph.verts) :
+    W.depth v = T.height + 1 := by
+  obtain ⟨p, hp⟩ := W.isTree.connected.exists_walk_length_eq_dist W.root v
+  have hroot : W.root.val ∈ T.graph.verts := h.1 ▸ T.root.property
+  have hne : W.root ≠ v := fun e => hv (e ▸ hroot)
+  have hpos : 0 < p.length := by
+    rw [hp]
+    exact Nat.pos_of_ne_zero (fun hz => hne (W.isTree.connected.dist_eq_zero_iff.mp hz))
+  have hlast : p.length - 1 + 1 = p.length := by omega
+  have hget : p.getVert (p.length - 1 + 1) = v := by rw [hlast, Walk.getVert_length]
+  have he := p.adj_getVert_succ (i := p.length - 1) (by omega)
+  rw [hget] at he
+  have he' : W.graph.Adj (p.getVert (p.length - 1)).val v.val := he
+  have ht : (p.getVert (p.length - 1)).val ∈ T.top :=
+    ((h.2.2.2 _ _ he' (fun he₀ => hv (T.graph.edge_vert he₀.symm))).resolve_right
+      (fun hh => by
+        obtain ⟨u, _, hu⟩ := hh.1
+        exact hv (hu ▸ u.property))).1
+  obtain ⟨u, hu, heq⟩ := ht
+  have hu' : Subgraph.inclusion h.2.1 u = p.getVert (p.length - 1) := Subtype.ext heq
+  have hd := T.depth_inclusion h.2.1 h.1 u
+  rw [hu'] at hd
+  have hpred := W.depth_getVert (p.isPath_of_length_eq_dist hp)
+    (i := p.length - 1) (by omega)
+  change T.depth u = T.height at hu
+  change p.length = W.depth v at hp
+  omega
+
+/-- From any three-quarter extension, keep two children of each branching old top vertex. -/
+lemma exists_pairs_of_threeQuarter_extension [Finite V] {W : GksRootedTree G}
+    (h : T.ExtendsOneLevel W) (hW : W.IsThreeQuarterTree) :
+    ∃ (B : Set T.graph.verts) (pair : (B × Bool) ↪ {v : V // v ∉ T.graph.verts}),
+      B ⊆ T.level T.height ∧ 3 * (T.level T.height).ncard ≤ 4 * B.ncard ∧
+        ∀ p, G.Adj p.1.val.val (pair p).val := by
+  let f := Subgraph.inclusion h.2.1
+  let B : Set T.graph.verts := {v ∈ T.level T.height | 2 ≤ (W.children (f v)).ncard}
+  have hlevels : W.level T.height = f '' T.level T.height := by
+    ext v
+    constructor
+    · intro hv
+      have hold : v.val ∈ T.graph.verts := by
+        by_contra hn
+        have hd := T.depth_fresh_of_extendsOneLevel h hn
+        change W.depth v = T.height at hv
+        omega
+      exact ⟨⟨v.val, hold⟩, (T.depth_inclusion h.2.1 h.1 ⟨v.val, hold⟩).symm.trans hv, rfl⟩
+    · rintro ⟨v, hv, rfl⟩
+      exact (T.depth_inclusion h.2.1 h.1 v).trans hv
+  have hbranches :
+      {v ∈ W.level T.height | 2 ≤ (W.children v).ncard} = f '' B := by
+    ext v
+    constructor
+    · intro hv
+      obtain ⟨u, hu, rfl⟩ := hlevels ▸ hv.1
+      exact ⟨u, ⟨hu, hv.2⟩, rfl⟩
+    · rintro ⟨u, hu, rfl⟩
+      exact ⟨hlevels.symm ▸ Set.mem_image_of_mem f hu.1, hu.2⟩
+  have hcount := hW.2 T.height (by rw [h.2.2.1]; omega)
+  rw [hbranches, hlevels, Set.ncard_image_of_injective _ (Subgraph.inclusion.injective _),
+    Set.ncard_image_of_injective _ (Subgraph.inclusion.injective _)] at hcount
+  have htwo (v : B) : ∃ x y : W.graph.verts,
+      x ∈ W.children (f v.val) ∧ y ∈ W.children (f v.val) ∧ x ≠ y :=
+    (Set.one_lt_ncard_iff (Set.toFinite _)).mp v.property.2
+  choose x y hx hy hne using htwo
+  let child (p : B × Bool) := if p.2 then y p.1 else x p.1
+  have hchild (p : B × Bool) : child p ∈ W.children (f p.1.val) := by
+    rcases p with ⟨v, b⟩
+    cases b
+    · exact hx v
+    · exact hy v
+  have hfresh (p : B × Bool) : (child p).val ∉ T.graph.verts := by
+    intro hold
+    have hle := T.depth_le_height ⟨(child p).val, hold⟩
+    have hd := T.depth_inclusion h.2.1 h.1 ⟨(child p).val, hold⟩
+    have hparent := T.depth_inclusion h.2.1 h.1 p.1.val
+    have htop : T.depth p.1.val = T.height := p.1.property.1
+    have hc : W.depth (child p) = W.depth (f p.1.val) + 1 := (hchild p).2
+    change W.depth (child p) = T.depth ⟨(child p).val, hold⟩ at hd
+    change W.depth (f p.1.val) = T.depth p.1.val at hparent
+    omega
+  let pair (p : B × Bool) : {v : V // v ∉ T.graph.verts} := ⟨(child p).val, hfresh p⟩
+  have hinj : Function.Injective pair := by
+    intro p q hpq
+    have he : child p = child q := Subtype.ext (congrArg (fun w => w.val) hpq)
+    have hpar := W.eq_of_mem_children (hchild p) (he.symm ▸ hchild q)
+    have hfst : p.1 = q.1 := Subtype.ext (Subgraph.inclusion.injective h.2.1 hpar)
+    rcases p with ⟨a, b⟩
+    rcases q with ⟨c, d⟩
+    change a = c at hfst
+    subst c
+    cases b <;> cases d
+    · rfl
+    · exact (hne a he).elim
+    · exact (hne a he.symm).elim
+    · rfl
+  refine ⟨B, ⟨pair, hinj⟩, fun _ hv => hv.1, hcount, ?_⟩
+  intro p
+  exact W.graph.adj_sub (hchild p).1
+
+/-- A maximum-height binary three-quarter tree at a fixed root is maximal
+even among one-level extensions which are allowed to have more than two children. -/
+lemma exists_binary_maximal_same_root [Finite V] (hT : T.IsThreeQuarterTree) (hB : T.IsBinary) :
+    ∃ U : GksRootedTree G, U.root.val = T.root.val ∧ T.height ≤ U.height ∧
+      U.IsMaximalThreeQuarterTree ∧ U.IsBinary := by
+  let heights : Set ℕ := {h | ∃ U : GksRootedTree G, U.root.val = T.root.val ∧
+    U.IsThreeQuarterTree ∧ U.IsBinary ∧ U.height = h}
+  have hnonempty : heights.Nonempty := ⟨T.height, T, rfl, hT, hB, rfl⟩
+  have hbdd : BddAbove heights := by
+    refine ⟨Nat.card V, ?_⟩
+    rintro _ ⟨U, _, _, _, rfl⟩
+    exact U.height_lt_natCard.le
+  obtain ⟨U, hroot, hthree, hbin, hheight⟩ := Nat.sSup_mem hnonempty hbdd
+  refine ⟨U, hroot, ?_, ⟨hthree, ?_⟩, hbin⟩
+  · rw [hheight]
+    exact le_csSup hbdd ⟨T, rfl, hT, hB, rfl⟩
+  · intro W hExt hW
+    obtain ⟨B, pair, hBtop, hcount, hadj⟩ := U.exists_pairs_of_threeQuarter_extension hExt hW
+    obtain ⟨U', hExt', hU', hbin'⟩ := U.exists_pair_extension hthree.2 B hBtop hcount pair hadj
+    have hle : U'.height ≤ sSup heights :=
+      le_csSup hbdd ⟨U', hExt'.1.symm.trans hroot, hU', hbin' hbin, rfl⟩
+    rw [← hheight, hExt'.2.2.1] at hle
+    omega
+
+/-- Two distinct neighbors at the root suffice to start a binary three-quarter
+tree and hence to construct a maximal one. -/
+lemma exists_binary_maximal_of_neighbors [Finite V] {r x y : V}
+    (hx : G.Adj r x) (hy : G.Adj r y) (hxy : x ≠ y) :
+    ∃ U : GksRootedTree G, U.root.val = r ∧ U.IsMaximalThreeQuarterTree ∧ U.IsBinary := by
+  let S : G.Subgraph :=
+    { verts := {r}
+      Adj := fun _ _ => False
+      adj_sub := False.elim
+      edge_vert := False.elim
+      symm := ⟨by intro _ _ h; exact h⟩ }
+  let root : S.verts := ⟨r, Set.mem_singleton r⟩
+  have hnonempty : Nonempty S.verts := ⟨root⟩
+  have hsub : Subsingleton S.verts := ⟨fun a b =>
+    Subtype.ext ((Set.mem_singleton_iff.mp a.property).trans
+      (Set.mem_singleton_iff.mp b.property).symm)⟩
+  let T : GksRootedTree G := ⟨S, @SimpleGraph.IsTree.of_subsingleton _ hnonempty hsub _, root⟩
+  have hzero : T.height = 0 := by
+    have hr : Set.range T.depth = {0} := by
+      ext n
+      constructor
+      · rintro ⟨v, rfl⟩
+        rw [hsub.allEq v T.root]
+        exact Set.mem_singleton_iff.mpr SimpleGraph.dist_self
+      · intro hn
+        rw [Set.mem_singleton_iff.mp hn]
+        exact ⟨T.root, SimpleGraph.dist_self⟩
+    rw [height, hr]
+    exact Nat.eq_zero_of_le_zero (csSup_le ⟨0, Set.mem_singleton 0⟩ fun _ hn =>
+      (Set.mem_singleton_iff.mp hn).le)
+  have hbin : T.IsBinary := by
+    intro v
+    have hempty : T.children v = ∅ :=
+      Set.eq_empty_iff_forall_notMem.mpr (fun _ h => h.1)
+    simp [hempty]
+  let B := T.level T.height
+  let leaves (b : Bool) : {v : V // v ∉ T.graph.verts} :=
+    if b then ⟨y, fun h => hy.ne (Set.mem_singleton_iff.mp h).symm⟩
+    else ⟨x, fun h => hx.ne (Set.mem_singleton_iff.mp h).symm⟩
+  let pair : (B × Bool) ↪ {v : V // v ∉ T.graph.verts} := by
+    refine ⟨fun p => leaves p.2, ?_⟩
+    rintro ⟨a, b⟩ ⟨c, d⟩ h
+    have hc : a = c := Subtype.ext (hsub.allEq _ _)
+    subst c
+    cases b <;> cases d <;> simp_all [leaves, Subtype.ext_iff]
+  have hadj (p : B × Bool) : G.Adj p.1.val.val (pair p).val := by
+    have hr : p.1.val.val = r := Set.mem_singleton_iff.mp p.1.val.property
+    rw [hr]
+    rcases p with ⟨v, b⟩
+    cases b
+    · exact hx
+    · exact hy
+  obtain ⟨W, hExt, hthree, hbinary⟩ :=
+    T.exists_pair_extension (fun i hi => by omega) B (subset_rfl) (by
+      change 3 * B.ncard ≤ 4 * B.ncard
+      omega) pair hadj
+  obtain ⟨U, hroot, _, hmax, hU⟩ := W.exists_binary_maximal_same_root hthree (hbinary hbin)
+  exact ⟨U, hroot.trans hExt.1.symm, hmax, hU⟩
 
 /-- A maximal three-quarter tree admits a largest allocation of fresh neighbor
 pairs, covering fewer than three quarters of its top. Each omitted top vertex

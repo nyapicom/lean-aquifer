@@ -176,6 +176,22 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
   次は二分極大三四分木の構成。
   [GKS §3, Claim 1](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=7)
 
+## Work — §3 の二分極大三四分木（2026-12-07）
+
+- 各最上層頂点への新しい葉の割り当てが高々二つなら、葉の追加は二分性を保つ。
+  逆に、任意の三四分木への一層延長では、枝分かれする各頂点から相異なる子を
+  二つずつ選べる。子の親の一意性により、この割り当ては単射になる。
+- 同じ根を持つ最大高さの二分三四分木に三四分木への一層延長があれば、選んだ対を
+  追加してさらに高い二分三四分木ができ、最大性に反する。根に相異なる隣接頂点が
+  二つあれば、根だけの木から高さ 1 の初期木を作れる。成果は
+  `GksRootedTree.exists_binary_maximal_of_neighbors` にまとめた。
+- Aquifer の名前検索 6 回で、道の最後の辺を取る `Walk.adj_getVert_succ` と
+  一頂点の木を作る `IsTree.of_subsingleton` を取得した。補題は作業ファイルの
+  根付き木の定義を用いるのでメモ追加は 0 件。Aquifer の `check` は個別 3 回と
+  全体 1 回、宣言済み import での直接実行は 6 回。全体のエラーは 0 件。
+  残る `sorry` は `gks_descent_step` の 1 件。
+  [GKS §3, Claim 1](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=7)
+
 ## friction
 
 1. 既定の uv キャッシュがサンドボックスで書き込み不可。承認を得て同じ CLI を
@@ -208,6 +224,10 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
     `not_elaborated` と報告した。宣言済みの import を使う Lean の直接実行で
     確認した。（費用: Lean の直接実行 1）
 
+11. `Set.ncard_range_le` は存在せず、名前検索でも代替は得られなかった。
+    `Set.image_univ` と `Set.ncard_image_le` で像を数え、有限性の引数を
+    `Set.toFinite` で明示した。（費用: 名前の検索 1、check 2）
+
 ## 数字
 
 check: ?
@@ -221,6 +241,6 @@ memo_added: 11
 memo_reused: 0
 prior_art: none
 clears: 0
-friction: 10
-friction_cost: 11
+friction: 11
+friction_cost: 14
 fixed_now: 0
