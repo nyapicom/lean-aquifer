@@ -364,4 +364,44 @@ lemma exists_marked_degree_core_with_edge_cover {V : Type*} [Fintype V] {G : Sim
   rw [← Set.ncard_eq_toFinset_card']
   exact hHdeg v v.property
 
+/-- If every consecutive pair `s i, s (i + 1)` with `i < L` meets `A`, then at least half
+of the `L` steps land in `A`: `L ≤ 2 * #{i ≤ L | s i ∈ A}`. Use it to count the marked
+vertices of a path whose every edge meets a marked set (a vertex cover of the path). -/
+lemma le_two_mul_card_filter_of_cover {α : Type*} (A : Set α) (s : ℕ → α) (L : ℕ)
+    (hcov : ∀ i < L, s i ∈ A ∨ s (i + 1) ∈ A) :
+    L ≤ 2 * ((Finset.range (L + 1)).filter (fun i => s i ∈ A)).card := by
+  classical
+  let c : ℕ → ℕ := fun n => ((Finset.range n).filter (fun i => s i ∈ A)).card
+  have step : ∀ n, c (n + 1) = c n + if s n ∈ A then 1 else 0 := by
+    intro n
+    simp only [c, Finset.range_add_one, Finset.filter_insert]
+    split_ifs with h
+    · rw [Finset.card_insert_of_notMem (by simp)]
+    · rfl
+  have c0 : c 0 = 0 := by simp [c]
+  change L ≤ 2 * c (L + 1)
+  induction L using Nat.strong_induction_on with
+  | _ L ih =>
+    obtain rfl | rfl | h2 : L = 0 ∨ L = 1 ∨ 2 ≤ L := by omega
+    · omega
+    · have e0 : c 1 = c 0 + if s 0 ∈ A then 1 else 0 := step 0
+      have e1 : c 2 = c 1 + if s 1 ∈ A then 1 else 0 := step 1
+      show 1 ≤ 2 * c 2
+      rcases hcov 0 (by omega) with h | h
+      · simp only [h, ↓reduceIte] at e0
+        omega
+      · simp only [h, ↓reduceIte] at e1
+        omega
+    · obtain ⟨k, rfl⟩ : ∃ k, L = k + 2 := ⟨L - 2, by omega⟩
+      have h1 : k + 1 ≤ 2 * c (k + 2) := ih (k + 1) (by omega) (fun i hi => hcov i (by omega))
+      have h0 : k ≤ 2 * c (k + 1) := ih k (by omega) (fun i hi => hcov i (by omega))
+      have e2 : c (k + 3) = c (k + 2) + if s (k + 2) ∈ A then 1 else 0 := step (k + 2)
+      have e1 : c (k + 2) = c (k + 1) + if s (k + 1) ∈ A then 1 else 0 := step (k + 1)
+      show k + 2 ≤ 2 * c (k + 3)
+      rcases hcov (k + 1) (by omega) with h | h
+      · simp only [h, ↓reduceIte] at e1
+        omega
+      · simp only [h, ↓reduceIte] at e2
+        omega
+
 end AquiferMemo

@@ -12,9 +12,9 @@ Corollary 1 gives constant reciprocal mass above the smaller graph's order.
 Iterate on the order, adding the contributions on disjoint length bands.
 The accumulated mass or the terminal graph's bound yields Ω(log d).
 
-次: For GKS §3 Claim 1, restrict the crown to edges touching the marked top
-vertices before pruning. Use successive joins along a pruned crown path and
-the cone bounds to place its marked vertices in a single small cone.
+次: GKS §3 Claim 2 from `GksRootedTree.claim1` (proved): feed it the crown of
+`exists_crown` (turn `k / 72 ≤ δ(F)` into a natural degree bound), pick `n ≥ m` with
+`|X_n| ≥ |X'| / n²` (∑ 1/i² < 1 for i ≥ m ≥ 3), then pigeonhole the n-neighbors' levels.
 -/
 import FormalConjectures.ErdosProblems.«65»
 import AquiferMemo.CycleLengths
@@ -1327,6 +1327,176 @@ lemma exists_crownPrecursor [Finite V] (hT : T.IsMaximalThreeQuarterTree) :
     have hverts := T.verts_ncard_le_top hT.1
     omega
 
+/-- A vertex lies in its own cone. -/
+lemma mem_cone_self (v : T.graph.verts) : v ∈ T.cone v := by
+  obtain ⟨p, hp, _⟩ := T.isTree.existsUnique_path T.root v
+  exact ⟨p, hp, p.end_mem_support⟩
+
+/-- The relative depth of any vertex of a cone is at most the cone's height. -/
+lemma depth_sub_le_coneHeight [Finite V] {u w : T.graph.verts} (hw : w ∈ T.cone u) :
+    T.depth w - T.depth u ≤ T.coneHeight u := by
+  unfold coneHeight
+  apply le_csSup
+  · refine ⟨T.height, ?_⟩
+    rintro _ ⟨v, _, rfl⟩
+    exact (Nat.sub_le _ _).trans (T.depth_le_height v)
+  · exact ⟨w, hw, rfl⟩
+
+/-- Every vertex has an ancestor at each smaller depth: a cone rooted at that depth
+contains it. -/
+lemma exists_cone_at_depth {w : T.graph.verts} {d : ℕ} (hd : d ≤ T.depth w) :
+    ∃ a, T.depth a = d ∧ w ∈ T.cone a := by
+  obtain ⟨p, hp, _⟩ := T.isTree.existsUnique_path T.root w
+  have hlen : d ≤ p.length := (T.path_length_eq_depth hp).symm ▸ hd
+  exact ⟨p.getVert d, T.depth_getVert hp hlen, p, hp, p.getVert_mem_support d⟩
+
+/-- A top vertex and a vertex at cone distance below `m` lie in the same cones rooted at
+depth at most `height + 1 - m`: membership of either one in such a cone implies the other. -/
+lemma mem_cone_iff_of_coneDistance_lt [Finite V] {x t a : T.graph.verts} {m : ℕ}
+    (hx : T.depth x = T.height) (hxt : T.coneDistance x t < m)
+    (ha : T.depth a ≤ T.height + 1 - m) : x ∈ T.cone a ↔ t ∈ T.cone a := by
+  obtain ⟨u, hxu, htu, hu⟩ := T.exists_coneHeight_eq_coneDistance x t
+  have hrel := T.depth_sub_le_coneHeight hxu
+  have hdu : T.depth a ≤ T.depth u := by omega
+  exact ⟨fun hxa => T.cone_subset_of_common hxa hxu hdu htu,
+    fun hta => T.cone_subset_of_common hta htu hdu hxu⟩
+
+/-- A tree vertex lies in the image of a cone exactly when it lies in the cone. -/
+lemma mem_image_cone_iff {x : V} (hx : x ∈ T.graph.verts) {a : T.graph.verts} :
+    x ∈ Subtype.val '' T.cone a ↔ (⟨x, hx⟩ : T.graph.verts) ∈ T.cone a := by
+  constructor
+  · rintro ⟨w, hw, rfl⟩
+    exact hw
+  · intro h
+    exact ⟨_, h, rfl⟩
+
+/-- GKS §3 Claim 1: a join from a vertex of `A`, all of whose joins have cone distance
+below `m`, does not leave a cone rooted at depth at most `height + 1 - m`. -/
+lemma mem_cone_iff_of_join [Finite V] {F : G.Subgraph} {A : Set V} {m : ℕ}
+    (hA : ∀ x ∈ A, x ∈ T.top ∧ ∀ v t : T.graph.verts, v.val = x → T.IsJoin F v t →
+      T.coneDistance v t < m)
+    {a x t : T.graph.verts} (ha : T.depth a ≤ T.height + 1 - m)
+    (hxA : x.val ∈ A) (hxt : T.IsJoin F x t) : x ∈ T.cone a ↔ t ∈ T.cone a := by
+  obtain ⟨⟨x', hx', hxx'⟩, hshort⟩ := hA x.val hxA
+  have hx : T.depth x = T.height := by
+    cases Subtype.ext hxx'
+    exact hx'
+  exact T.mem_cone_iff_of_coneDistance_lt hx (hshort x t rfl hxt) ha
+
+/-- GKS §3 Claim 1, along a crown path: if every edge of the path `s 0, …, s L` is a crown
+edge meeting `A`, and all joins at vertices of `A` are short, then any two tree vertices of
+the path lie in the same cones rooted at depth at most `height + 1 - m`. -/
+lemma image_cone_iff_along_path [Finite V] {F : G.Subgraph} {A : Set V} {m : ℕ}
+    (hA : ∀ x ∈ A, x ∈ T.top ∧ ∀ v t : T.graph.verts, v.val = x → T.IsJoin F v t →
+      T.coneDistance v t < m)
+    {a : T.graph.verts} (ha : T.depth a ≤ T.height + 1 - m)
+    (s : ℕ → V) (L : ℕ) (hs : ∀ i < L, F.Adj (s i) (s (i + 1)))
+    (hne : ∀ i, i + 2 ≤ L → s i ≠ s (i + 2))
+    (hcov : ∀ i < L, s i ∈ A ∨ s (i + 1) ∈ A) :
+    ∀ n i, i + n ≤ L → s i ∈ T.graph.verts → s (i + n) ∈ T.graph.verts →
+      (s i ∈ Subtype.val '' T.cone a ↔ s (i + n) ∈ Subtype.val '' T.cone a) := by
+  have hAT : ∀ x ∈ A, x ∈ T.graph.verts := fun x hx => by
+    obtain ⟨⟨x', _, rfl⟩, _⟩ := hA x hx
+    exact x'.property
+  have join : ∀ {x t : V} (hx : x ∈ T.graph.verts) (ht : t ∈ T.graph.verts),
+      T.IsJoin F ⟨x, hx⟩ ⟨t, ht⟩ → x ∈ A ∨ t ∈ A →
+      (x ∈ Subtype.val '' T.cone a ↔ t ∈ Subtype.val '' T.cone a) := by
+    intro x t hx ht hj hxt
+    rw [T.mem_image_cone_iff hx, T.mem_image_cone_iff ht]
+    rcases hxt with h | h
+    · exact T.mem_cone_iff_of_join hA ha h hj
+    · exact (T.mem_cone_iff_of_join hA ha h (T.isJoin_symm hj)).symm
+  have edge : ∀ i < L, ∀ (hi : s i ∈ T.graph.verts) (hj : s (i + 1) ∈ T.graph.verts),
+      T.IsJoin F ⟨s i, hi⟩ ⟨s (i + 1), hj⟩ := fun i hiL hi hj =>
+    ⟨fun h => (F.adj_sub (hs i hiL)).ne (congrArg Subtype.val h), Or.inl (hs i hiL)⟩
+  intro n
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    intro i hn hi hj
+    obtain rfl | rfl | h2 : n = 0 ∨ n = 1 ∨ 2 ≤ n := by omega
+    · rfl
+    · exact join hi hj (edge i (by omega) hi hj) (hcov i (by omega))
+    · obtain ⟨k, rfl⟩ : ∃ k, n = k + 2 := ⟨n - 2, by omega⟩
+      by_cases h1 : s (i + 1) ∈ T.graph.verts
+      · have e1 := join hi h1 (edge i (by omega) hi h1) (hcov i (by omega))
+        have hidx : i + 1 + (k + 1) = i + (k + 2) := by omega
+        have e2 := ih (k + 1) (by omega) (i + 1) (by omega) h1 (by rw [hidx]; exact hj)
+        rw [hidx] at e2
+        exact e1.trans e2
+      · have hiA : s i ∈ A := (hcov i (by omega)).resolve_right (fun h => h1 (hAT _ h))
+        have hi2A : s (i + 2) ∈ A :=
+          (hcov (i + 1) (by omega)).resolve_left (fun h => h1 (hAT _ h))
+        have hi2 := hAT _ hi2A
+        have e1 := join hi hi2
+          ⟨fun h => hne i (by omega) (congrArg Subtype.val h),
+            Or.inr ⟨s (i + 1), h1, hs i (by omega), hs (i + 1) (by omega)⟩⟩ (Or.inl hiA)
+        have hidx : i + 2 + k = i + (k + 2) := by omega
+        have e2 := ih k (by omega) (i + 2) (by omega) hi2 (by rw [hidx]; exact hj)
+        rw [hidx] at e2
+        exact e1.trans e2
+
+/-- GKS §3 Claim 1, the single small cone: on a crown path whose edges all meet `A`, where
+every join at a vertex of `A` has cone distance below `m ≥ 1`, all vertices of `A` on the
+path lie at the top of one cone of height below `m`. -/
+lemma exists_small_cone_of_path [Finite V] {F : G.Subgraph} {A : Set V} {m : ℕ} (hm : 1 ≤ m)
+    (hA : ∀ x ∈ A, x ∈ T.top ∧ ∀ v t : T.graph.verts, v.val = x → T.IsJoin F v t →
+      T.coneDistance v t < m)
+    (s : ℕ → V) (L : ℕ) (hs : ∀ i < L, F.Adj (s i) (s (i + 1)))
+    (hne : ∀ i, i + 2 ≤ L → s i ≠ s (i + 2))
+    (hcov : ∀ i < L, s i ∈ A ∨ s (i + 1) ∈ A) :
+    ∃ a : T.graph.verts, T.coneHeight a < m ∧
+      {x ∈ A | ∃ i ≤ L, s i = x} ⊆ Subtype.val '' (T.cone a ∩ T.level T.height) := by
+  have anchor : ∀ x : T.graph.verts, T.depth x = T.height →
+      ∃ a, T.depth a = T.height + 1 - m ∧ x ∈ T.cone a ∧ T.coneHeight a < m := by
+    intro x hx
+    obtain ⟨a, hda, hxa⟩ := T.exists_cone_at_depth (w := x) (d := T.height + 1 - m) (by omega)
+    have := T.coneHeight_le a
+    exact ⟨a, hda, hxa, by omega⟩
+  by_cases hex : ∃ i ≤ L, s i ∈ A
+  · obtain ⟨i0, hi0, hA0⟩ := hex
+    obtain ⟨⟨x0, hx0, hxeq⟩, _⟩ := hA _ hA0
+    obtain ⟨a, hda, hxa, hheight⟩ := anchor x0 hx0
+    refine ⟨a, hheight, ?_⟩
+    rintro x ⟨hxA, j, hj, rfl⟩
+    obtain ⟨⟨w, hw, hweq⟩, _⟩ := hA _ hxA
+    have hT0 : s i0 ∈ T.graph.verts := hxeq ▸ x0.property
+    have hTj : s j ∈ T.graph.verts := hweq ▸ w.property
+    have hmem0 : s i0 ∈ Subtype.val '' T.cone a := ⟨x0, hxa, hxeq⟩
+    have key : s i0 ∈ Subtype.val '' T.cone a ↔ s j ∈ Subtype.val '' T.cone a := by
+      have chain := T.image_cone_iff_along_path hA (le_of_eq hda) s L hs hne hcov
+      rcases le_total i0 j with h | h
+      · have hidx : i0 + (j - i0) = j := by omega
+        have := chain (j - i0) i0 (by omega) hT0 (by rw [hidx]; exact hTj)
+        rwa [hidx] at this
+      · have hidx : j + (i0 - j) = i0 := by omega
+        have := chain (i0 - j) j (by omega) hTj (by rw [hidx]; exact hT0)
+        rw [hidx] at this
+        exact this.symm
+    obtain ⟨w', hw', hw'eq⟩ := key.mp hmem0
+    have hww : w' = w := Subtype.ext (hw'eq.trans hweq.symm)
+    exact ⟨w', ⟨hw', hww ▸ hw⟩, hw'eq⟩
+  · obtain ⟨_, ⟨x, hx, rfl⟩⟩ := T.top_nonempty
+    obtain ⟨a, _, _, hheight⟩ := anchor x hx
+    refine ⟨a, hheight, ?_⟩
+    rintro _ ⟨hxA, j, hj, rfl⟩
+    exact absurd ⟨j, hj, hxA⟩ hex
+
+/-- GKS §3 Claim 1, upper bound: in a binary tree, a crown path as in
+`exists_small_cone_of_path` meets `A` in at most `2 ^ (m - 1)` vertices. -/
+lemma path_marked_ncard_le [Finite V] (hB : T.IsBinary) {F : G.Subgraph} {A : Set V} {m : ℕ}
+    (hm : 1 ≤ m)
+    (hA : ∀ x ∈ A, x ∈ T.top ∧ ∀ v t : T.graph.verts, v.val = x → T.IsJoin F v t →
+      T.coneDistance v t < m)
+    (s : ℕ → V) (L : ℕ) (hs : ∀ i < L, F.Adj (s i) (s (i + 1)))
+    (hne : ∀ i, i + 2 ≤ L → s i ≠ s (i + 2))
+    (hcov : ∀ i < L, s i ∈ A ∨ s (i + 1) ∈ A) :
+    {x ∈ A | ∃ i ≤ L, s i = x}.ncard ≤ 2 ^ (m - 1) := by
+  obtain ⟨a, ha, hsub⟩ := T.exists_small_cone_of_path hm hA s L hs hne hcov
+  calc
+    _ ≤ (Subtype.val '' (T.cone a ∩ T.level T.height)).ncard :=
+      Set.ncard_le_ncard hsub (Set.toFinite _)
+    _ ≤ 2 ^ T.coneHeight a := T.cone_top_ncard_le hB a
+    _ ≤ 2 ^ (m - 1) := pow_le_pow_right₀ (by decide) (by omega)
 
 end GksRootedTree
 
@@ -1364,6 +1534,75 @@ lemma GksRootedTree.exists_crown {V : Type*} [Fintype V] {G : SimpleGraph V}
   · have hretain := Set.ncard_le_ncard (Set.inter_subset_inter_right F.verts hXT)
     have hverts := Set.ncard_le_ncard hF.1
     omega
+
+/-- GKS §3 Claim 1. Let `T` be a binary rooted tree and `F` a subgraph whose marked top
+vertices `X = V(F) ∩ top(T)` have `F`-degree at least `k` and make up at least `1/72` of
+`V(F)` (as for a crown). If `2 ^ m + 2` is at most the GKS path parameter `p(G, ε)` with
+`ε δ(G) ≤ k / 576` and `m ≥ 1`, then at least half of `X` has an `i`-neighbor for some
+`i ≥ m`. Otherwise Lemma 1 gives a dense subgraph on the remaining marked vertices whose
+longest path meets them in more vertices than the top of a cone of height below `m` holds. -/
+lemma GksRootedTree.claim1 {V : Type*} [Fintype V] {G : SimpleGraph V}
+    (T : GksRootedTree G) (hB : T.IsBinary) (F : G.Subgraph)
+    (hFX : F.verts.ncard ≤ 72 * (F.verts ∩ T.top).ncard)
+    (k : ℕ) (hk : 0 < k) (hdeg : ∀ v ∈ F.verts ∩ T.top, k ≤ (F.neighborSet v).ncard)
+    (ε : ℝ) (hε : ε * (G.minDegree : ℝ) ≤ (k : ℝ) / 576)
+    (m : ℕ) (hm : 1 ≤ m) (hmp : 2 ^ m + 2 ≤ gksPathOrder G ε) :
+    (F.verts ∩ T.top).ncard ≤
+      2 * (F.verts ∩ T.top ∩ ⋃ i ≥ m, T.topWithNeighbor F i).ncard := by
+  set X := F.verts ∩ T.top with hX
+  set X' := X ∩ ⋃ i ≥ m, T.topWithNeighbor F i with hX'
+  set A := X \ X' with hAdef
+  by_contra! hlt
+  have hsplit : X.ncard = A.ncard + X'.ncard := by
+    have := Set.ncard_sdiff_add_ncard_of_subset (s := X') (t := X) Set.inter_subset_left
+    rw [← hAdef] at this
+    omega
+  have hAF : A ⊆ F.verts := fun x hx => hx.1.1
+  have hAne : A.Nonempty := Set.nonempty_of_ncard_ne_zero (by omega)
+  have hbudget : 4 * ((k : ℝ) / 576) * (F.verts.ncard : ℝ) ≤ k * A.ncard := by
+    have h1 : (F.verts.ncard : ℝ) ≤ 144 * A.ncard := by
+      exact_mod_cast (by omega : F.verts.ncard ≤ 144 * A.ncard)
+    have hk0 : (0 : ℝ) ≤ k := Nat.cast_nonneg k
+    nlinarith [mul_le_mul_of_nonneg_left h1 hk0]
+  obtain ⟨H, hHF, hHne, hHdeg, _, hHcov⟩ :=
+    AquiferMemo.exists_marked_degree_core_with_edge_cover F A hAF hAne k hk ((k : ℝ) / 576)
+      hbudget (fun v hv => hdeg v hv.1)
+  have hA : ∀ x ∈ A, x ∈ T.top ∧ ∀ v t : T.graph.verts, v.val = x → T.IsJoin F v t →
+      T.coneDistance v t < m := by
+    intro x hx
+    refine ⟨hx.1.2, fun v t hv hj => ?_⟩
+    by_contra! hge
+    exact hx.2 ⟨hx.1, Set.mem_iUnion₂.mpr ⟨_, hge, hx.1.1, hx.1.2, v, t, hv, hj, rfl⟩⟩
+  have hP := gksPathOrder_le H hHne (hε.trans hHdeg)
+  have : Nonempty H.verts := hHne.to_subtype
+  obtain ⟨u, w, p, hp, hplen⟩ := longestPathOrder_attained H.coe
+  let s : ℕ → V := fun i => (p.getVert i).val
+  have hs : ∀ i < p.length, F.Adj (s i) (s (i + 1)) := fun i hi =>
+    hHF.2 (p.adj_getVert_succ hi)
+  have hinj : ∀ i ≤ p.length, ∀ j ≤ p.length, s i = s j → i = j := fun i hi j hj h =>
+    hp.getVert_injOn hi hj (Subtype.ext h)
+  have hcov : ∀ i < p.length, s i ∈ A ∨ s (i + 1) ∈ A := fun i hi =>
+    hHcov _ _ (p.adj_getVert_succ hi)
+  have hupper := T.path_marked_ncard_le hB hm hA s p.length hs
+    (fun i hi h => by have := hinj i (by omega) (i + 2) hi h; omega) hcov
+  have hlower : p.length ≤ 2 * {x ∈ A | ∃ i ≤ p.length, s i = x}.ncard := by
+    refine (AquiferMemo.le_two_mul_card_filter_of_cover A s p.length hcov).trans
+      (Nat.mul_le_mul_left 2 ?_)
+    rw [← Finset.card_image_of_injOn (f := s), ← Set.ncard_coe_finset]
+    · apply Set.ncard_le_ncard _ (Set.toFinite _)
+      intro x hx
+      simp only [Finset.coe_image, Finset.coe_filter, Set.mem_image, Set.mem_ofPred_eq,
+        Finset.mem_range] at hx
+      obtain ⟨i, ⟨hi, hiA⟩, rfl⟩ := hx
+      exact ⟨hiA, i, by omega, rfl⟩
+    · intro i hi j hj h
+      simp only [Finset.coe_filter, Finset.mem_range, Set.mem_ofPred_eq] at hi hj
+      exact hinj i (by omega) j (by omega) h
+  have hpow : 2 * 2 ^ (m - 1) = 2 ^ m := by
+    rw [← pow_succ']
+    congr 1
+    omega
+  omega
 
 private structure DescentGraph where
   Vertex : Type

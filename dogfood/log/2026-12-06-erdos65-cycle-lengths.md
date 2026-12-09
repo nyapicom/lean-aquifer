@@ -192,6 +192,31 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
   残る `sorry` は `gks_descent_step` の 1 件。
   [GKS §3, Claim 1](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=7)
 
+## Work — §3 Claim 1（2026-12-10）
+
+- 論文 p.447 の Claim 1 を読み直した。紙面の「`S ∩ A` が高さ `m` の一つの cone の
+  top に入る」は、join の両端が根の深さ `height + 1 - m` 以下の cone に一緒に入るか
+  一緒に入らないかのどちらかであることから従う。共通頂点を持つ cone の包含
+  （`cone_subset_of_common`）を使えば、祖先の一意性の補題は不要だった。
+- 追加した補題（作業ファイル、すべて証明済み）: `mem_cone_self`、
+  `depth_sub_le_coneHeight`、`exists_cone_at_depth`、
+  `mem_cone_iff_of_coneDistance_lt`、`mem_image_cone_iff`、`mem_cone_iff_of_join`、
+  `image_cone_iff_along_path`（道の添字の差で強い帰納法。木の外の頂点は
+  out-of-tree join で飛ばす）、`exists_small_cone_of_path`、`path_marked_ncard_le`
+  （二分木で `2 ^ (m - 1)` 以下）、`GksRootedTree.claim1`。
+- `claim1` は crown の性質を仮定で受け取る形にした（`|V(F)| ≤ 72|X|`、印付き頂点の
+  次数 `≥ k`、`ε δ(G) ≤ k / 576`、`2 ^ m + 2 ≤ p(G, ε)`）。メモの GKS Lemma 1
+  （`exists_marked_degree_core_with_edge_cover`、`search(source="memo:CycleLengths")`
+  で確認）を `A = X \ X'`、`c = 144` で使い、最長路を `longestPathOrder_attained` で取った。
+  道の単射性は名前の検索で見つけた `Walk.IsPath.getVert_injOn`。
+- 道の辺がすべて `A` に接するとき `L ≤ 2 · #{i ≤ L | s i ∈ A}` を
+  `AquiferMemo.le_two_mul_card_filter_of_cover` としてメモに追加した（言葉の検索で
+  既存の同等物なし）。
+- `claim1` の独立 `verify` は L1。全体の `check` はエラー 0 件、残る `sorry` は
+  `gks_descent_step` の 1 件。呼び出しは `check` 6、`verify` 1、言葉の検索 1、
+  名前の検索 2、メモ一覧 1、`get` 1。
+  [GKS §3, Claim 1](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=7)
+
 ## friction
 
 1. 既定の uv キャッシュがサンドボックスで書き込み不可。承認を得て同じ CLI を
@@ -228,19 +253,31 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
     `Set.image_univ` と `Set.ncard_image_le` で像を数え、有限性の引数を
     `Set.toFinite` で明示した。（費用: 名前の検索 1、check 2）
 
+12. 論文の PDF は `www.renyi.hu` で 403、`users.renyi.hu` で取得できた。Aquifer は
+    論文の本文を持たないので、Claim 1 の主張と証明は画像化して読んだ。
+    （費用: 取得 2、ローカル探索 1）
+13. `omega` は `n = 0 ∨ n = 1 ∨ ∃ k, n = k + 2` を示せない。`2 ≤ n` で分けて
+    `⟨n - 2, _⟩` を与えた。（費用: check 1）
+14. `omega` の反例で、`c (0 + 1)` と `c 1`、表示が同じで `Decidable` インスタンスだけ
+    異なる `Finset.filter` の濃度が別の原子になった。`check` は `omega` の失敗には
+    `note_hidden_args` を付けない。型を明示し、補題の項から `refine` で受け取った。
+    （費用: check 1）
+15. `if_pos`、`Set.ncard_diff_add_ncard_of_subset`、`Set.mem_setOf_eq` が非推奨と
+    `style` に出た。置き換え先がそのまま示されたので追加の呼び出しなし。（費用: 0）
+
 ## 数字
 
 check: ?
-verify: 15
+verify: 16
 search_query: ?
 search_name: ?
 search_source: ?
 grep_outside: 0
 papers: 1
-memo_added: 11
-memo_reused: 0
+memo_added: 12
+memo_reused: 1
 prior_art: none
 clears: 0
-friction: 11
-friction_cost: 14
+friction: 15
+friction_cost: 19
 fixed_now: 0
