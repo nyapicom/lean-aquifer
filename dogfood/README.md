@@ -33,6 +33,7 @@
 ## 道具と場所
 
 - 起動: `python3 dogfood/mcp_config.py` で `dogfood/mcp.local.json` を作り、`claude --mcp-config dogfood/mcp.local.json` で始める。試行の記録は `dogfood/attempts.sqlite` に残る（コミットしない）
+- Codex CLI はリポジトリ直下で `python3 dogfood/mcp_config.py --codex` から起動する。Aquifer をそのセッションの MCP として登録し、`server/.venv` の Python を直接使う。追加の引数は Codex に渡る。
 - 記録: `log/<日付>-<対象>.md`。冒頭に結果・選び方、段（Plan・Work の節・Finish）ごとに使った道具・問い合わせ・結果、friction（番号付き。各行の末尾に `（費用: grep 12）` のように費用）。末尾に `## 数字` を `キー: 値` の行で置く（`metrics.py` が問題ごとの表にする。値は数、`prior_art` だけは `before`（着手前に先行の Lean の証明を見つけた）・`after`・`none`（見つからない）。数えていないものは `?`）:
 
   ```
