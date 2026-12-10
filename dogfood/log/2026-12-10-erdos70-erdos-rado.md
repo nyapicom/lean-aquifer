@@ -1,8 +1,9 @@
 # Erdős 70 `erdos_rado` — 𝔠 → (ω + n, 4)³₂
 
-結果: in progress（節 2 非可算集合まで。`dogfood/Erdos70ErdosRado.lean` は `check` 通過、`sorry` 7 個）。
+結果: verify L1（`Erdos70ErdosRado.erdos_rado`、公理 `propext`・`Classical.choice`・`Quot.sound`）。
+Plan の後、Work の 5 節をすべて subagent に任せ、詰まって返った節はなかった。`/clear` なし。
 
-次: Finish（verify 済みなら記録の数字・候補の振り分け・先行の確認・投稿）。
+次: Palomar への申請（ルール 6）、その後に改修の周（候補が 5 件を超えた）。
 
 規則: 前回の 65 の次から served の版で番号順に、未証明の `research solved` を選ぶ。
 66 は `research open`。67（Erdős の不一致問題、Tao 2016）は 2 主張とも Plan で飛ばした:
@@ -150,6 +151,23 @@ plby/lean-proofs `src/latest/ErdosProblems/Erdos67/`（437 ファイル・約 6 
 - メモ: 見送り。`omegaPlus_relIso` は `rw` 1 行で、一般の順序への埋め込みとして述べ直すほどの
   手間の節約がない。
 
+## Finish
+
+- 親の `check` は節ごとに 1 回（4 回）。`verify` 1 回（L1、型は formal-conjectures の
+  `Erdos70.erdos_70.variants.erdos_rado` と同じ）。
+- 先行の確認: `search(source="erdos:70")` は `work_proof` にこのファイルだけ（`sorry_free`）、
+  `public_proofs`・`prior_art.repos` なし。上流の formal-conjectures には `formal_proof` がない。
+  投稿に値する（ルール 6）。
+- 節ごとの subagent のトークン: 10.3 万・11.0 万・6.6 万・9.5 万・7.6 万。節 4 は親が紙の上で
+  確かめた証明の筋を渡し、1 回の `check` の直しで通った。
+- メモ: 新しい分野 `Ramsey`（5 件）と `Uncountable`（4 件）。作業ファイルの定義
+  （`TripleHom`・`PairHom`・`OmegaPlus`・`NoBlueFour`）で述べた補題はメモに移せなかった
+  （friction 6・9）。
+- 候補への振り分け: 2（429）・3（意味の変わった名前）・5（メモに移すと `Classical` が要る）・
+  6/9（作業ファイルの定義に依る補題）・8（`layout` に見出しがない）・14（`get` が別の定義の
+  本文を返す）を開発計画に。4・10・11・12・15 は Lean の側か道具がうまく働いた記録、
+  7 は無いことを確かめる手段の話、13 は中核の外（`expand`）で `get` で足りたので捨てた。
+
 ## friction
 
 1. 論文の取得で AMS（Incapsula）と Project Euclid がボット確認を返し、renyi の索引を
@@ -189,3 +207,19 @@ plby/lean-proofs `src/latest/ErdosProblems/Erdos67/`（437 ファイル・約 6 
 15. `OrderEmbedding.ofStrictMono` の値に `simp only [OrderEmbedding.coe_ofStrictMono]` が
     「進まない」（無名関数を `StrictMono` として渡した形が implicit 透過度で型が合わない）。
     `change` で解決（費用: check 1）
+
+## 数字
+check: 22
+verify: 3
+search_query: 4
+search_name: 8
+search_source: 6
+grep_outside: 1
+papers: 1
+memo_added: 9
+memo_reused: 0
+prior_art: none
+clears: 0
+friction: 15
+friction_cost: 11
+fixed_now: 0

@@ -21,7 +21,7 @@ size ℵ₁ (ℝ has no subset of type ω₁ or ω₁*). The proof:
    type ω + m with |V| < n₀ (Case 2: counting in H gives a point x₂ ∈ H with all triples with
    x₂ blue, and a blue triple of the ω + m set completes a blue 4-set).
 
-次: Finish（verify 済みなら記録の数字・候補の振り分け・先行の確認・投稿）.
+Done: verify L1 (2026-12-10). Next: Palomar submission.
 -/
 import FormalConjectures.ErdosProblems.«70»
 import AquiferMemo.Ramsey
