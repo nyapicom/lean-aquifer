@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-11（Erdős 78 `nonconstructive` の Plan）
+最終更新: 2026-12-11（Erdős 78 `nonconstructive` の Finish）
 
 ## 目標と今の進め方
 
@@ -14,23 +14,28 @@
 |---|---|---|
 | 段階 1（解析） | 主張の完全一致の重複は小さい（コーパス内 0.3%）。同じ問題の別々の形式化は正規化ではほぼ一致せず、出典では束ねられる | [ADR 0007](decisions/0007-stage1-findings-and-direction.md)〜[0009](decisions/0009-l2-minimal.md)、`bench/stage1/` |
 | 段階 2（読み取り専用 MCP） | 基盤の補題は見つかれば効く（T4 で約 22% 短縮）。ただし AI が自分から検索を呼ぶかが律速 | [ADR 0010](decisions/0010-stage2-read-only-mcp.md)〜[0014](decisions/0014-natural-language-search.md)、`bench/` |
-| ドッグフーディング（26 問） | すべて verify L1（競技の幾何 3 問、formal-conjectures の Erdős 23 主張: 16・30 の 7 主張・36・41・43・44・50 `schoenberg`・`singular`・53 `upper`・59 EFR・61 `erha89`・`bnss23`・`p5`・`c5`・65 `parts.i`・70 `erdos_rado`・168）。問題をまたいだメモの使用は 13 / 21（同じ分野が続いたとき）。道具の使われ方は ADR 0024 の表 | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
+| ドッグフーディング（27 問） | すべて verify L1（競技の幾何 3 問、formal-conjectures の Erdős 24 主張: 16・30 の 7 主張・36・41・43・44・50 `schoenberg`・`singular`・53 `upper`・59 EFR・61 `erha89`・`bnss23`・`p5`・`c5`・65 `parts.i`・70 `erdos_rado`・78 `nonconstructive`・168）。問題をまたいだメモの使用は 13 / 22（同じ分野が続いたとき）。道具の使われ方は ADR 0024 の表 | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
 
 ## 現在地
 
 - 動いているもの: MCP の `search`（goal・出典・名前・言葉。言葉の検索は `AQUIFER_NL_MATHLIB=on` で Mathlib も対象。ADR 0023）、`check`（候補・`did_you_mean`・`deprecated`）、`verify`、`get`・`expand`・`resolve`、試行の記録
-- 証明済み: `dogfood/*.lean`（作業ファイル 25 個）。メモは `dogfood/Memo/*.lean` の 17 分野・計 463 件（memo_sync の数）（一覧は `search(source="memo")`）
+- 証明済み: `dogfood/*.lean`（作業ファイル 26 個）。メモは `dogfood/Memo/*.lean` の 17 分野・計 492 件（memo_sync の数）（一覧は `search(source="memo")`）
 - 起動・メモの同期・回帰テストは [dogfood/README.md](../dogfood/README.md) の「道具と場所」
 
 ## 次の作業
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [7 回目](retro/2026-12-06.md)）。
 
-1. Erdős 78 `variants.nonconstructive`（R(k) > Cᵏ）を Plan まで（[記録](../dogfood/log/2026-12-11-erdos78-nonconstructive.md)、作業ファイル `dogfood/Erdos78Nonconstructive.lean` の冒頭の「次:」）。次は Work の節 1 から subagent に任せる。公開の証明があり投稿しない。その後に[ふりかえり](retro/README.md) 8 回目。メモに移すときは `check(imports, only)` の `local_definitions`・`opens_in_effect` を使う（周 13 の改修）
+1. 改修の周（候補が 9 件で 5 件を超え、回数 2 の候補が 2 件ある）。そのあと[ふりかえり](retro/README.md) 8 回目（65・70・78 の 3 問。Erdős 78 は [記録](../dogfood/log/2026-12-11-erdos78-nonconstructive.md)、verify L1、公開の証明があり投稿しない）。次の題材は 78 の次から
 2. 審査待ち（ふりかえりで見る）: Erdős 65 `parts.i`（submission `158wqgodhbrp`、[記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)）、Erdős 70 `erdos_rado`（submission `81xifua4dgrf`、https://github.com/nyapicom/erdos70-erdos-rado commit bd78100、[記録](../dogfood/log/2026-12-10-erdos70-erdos-rado.md)）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
+- resident 環境で compfiles のインスタンスが選ばれて Mathlib の `rw` が失敗し、正しいインスタンスを `search(name=/module=)` で引けない（インスタンスが一覧に出ない）（78 の 4）`[1|6]`
+- `prior_art` の GitHub コード検索が HTTP 429 で名前を引けない。周 13 の再試行（3 秒・10 秒）の後も 78 の Plan で 2 回続けて再発（70・78）`[2|2]`
+- メモへの移動（メモのファイルを書き換えるスクリプト）が `lookup_guard.py` に止まる。書き込みは調べ物ではない（70・78）`[2|2]`
+- `IsContained` に埋め込みを渡す型の不一致で、`differs` が `Embedding.isContained` を示さない（78 の 3）`[1|2]`
+- `verify` が未知の引数（`theorem=`）を黙って捨て、既定の `task` を探す（78 の 9）`[1|1]`
 - `did_you_mean` が存在しない補題の代わり（`Subgraph.degree_top` → `neighborSet_top`、`List.mem_concat` → `Walk.support_concat` が既に `++`）を示さない（51・62）`[2|3]`。先送り: 周 12 で名前の語の順位を試したが共通の語がなく届かない。意味で引く手段（型の形・定義の展開）が要る
 - 言葉の検索で `Set.one_lt_ncard_iff` が "two distinct elements" から出ない（6）`[1|1]`。名前に語がなく（`one lt ncard`）、周 12 の名前の順位でも 36 位
 - 同期済みのメモファイルへの `check` が 1855 秒無応答（16）`[1|1+30 分]`。メモ同期が約 5 分（5・47）`[2|0]`。先送り: 費用 0 で、`lake build` の時間なので直す手がない
