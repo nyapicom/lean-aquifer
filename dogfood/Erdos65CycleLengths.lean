@@ -2615,6 +2615,109 @@ lemma cycle_of_common_center {F : G.Subgraph} {x c₁ c₂ z z' : T.graph.verts}
     · exact absurd (h ▸ y'.property) hv
     · exact Or.inl h
 
+/-- GKS §3: `a` is an `R`-neighbor of `z`: a vertex at level `ℓ` (the level `R` of `U'`) in the
+cone of `w` but not in the cone of `s`, joined to `z`. With `s` the Claim 3 cone root and `w`
+its parent, these are the `n`-neighbors at level `ℓ` of a top vertex `z` in the cone of `s`. -/
+def IsRNbr (F : G.Subgraph) (w s : T.graph.verts) (ℓ : ℕ) (z a : T.graph.verts) : Prop :=
+  T.depth a = ℓ ∧ a ∈ T.cone w ∧ a ∉ T.cone s ∧ T.IsJoin F z a
+
+/-- GKS §3, Procedure Cycles C1: a triple `(k, a, b)` for the index `i`: an index `k > i` of
+`J`, an `R`-neighbor `a` of `z i` and an `R`-neighbor `b` of `z k`, with a join pair. -/
+def IsTriple (F : G.Subgraph) (w s : T.graph.verts) (ℓ : ℕ) (J : Set ℕ)
+    (zf : ℕ → T.graph.verts) (i k : ℕ) (a b : T.graph.verts) : Prop :=
+  i < k ∧ k ∈ J ∧ T.IsRNbr F w s ℓ (zf i) a ∧ T.IsRNbr F w s ℓ (zf k) b ∧
+    T.IsJoinPair F (zf i) a (zf k) b
+
+/-- GKS §3 Claim 5: if the triple `(k, a, b)` of the index `i` has the lowest common ancestor
+of `a`, `b` highest (`U'(a, b)` longest, C3), then every triple of a later index `i' ∈ J` has its
+lowest common ancestor at least as deep: `r(i') ≤ r(i)`. A neighbor `c` of a later `z` outside
+the cone of that ancestor would give a triple `(k, a, c)` or, if its join shares the center `v`
+of the join `(z i, a)`, the triple `(k, c, b)` through `z i — v — c`, with a longer `U'`. -/
+lemma claim5 {F : G.Subgraph} {w s : T.graph.verts} {ℓ : ℕ} {J : Set ℕ}
+    {zf : ℕ → T.graph.verts} {i i' k k' : ℕ} {a b a' b' : T.graph.verts}
+    (hzi : zf i ∈ T.cone s) (hi' : i < i') (hi'J : i' ∈ J)
+    (h : T.IsTriple F w s ℓ J zf i k a b)
+    (hmax : ∀ k₀ a₀ b₀, T.IsTriple F w s ℓ J zf i k₀ a₀ b₀ → T.lcaDepth a b ≤ T.lcaDepth a₀ b₀)
+    (h' : T.IsTriple F w s ℓ J zf i' k' a' b') :
+    T.lcaDepth a b ≤ T.lcaDepth a' b' := by
+  obtain ⟨u, hu, hau, hbu⟩ := T.exists_lca a b
+  obtain ⟨hik, hk, hRa, hRb, hpair⟩ := h
+  have key : ∀ m c, i < m → m ∈ J → T.IsRNbr F w s ℓ (zf m) c → c ∈ T.cone u := by
+    intro m c hm hmJ hcR
+    by_contra hc
+    have h1 := (T.lcaDepth_lt_of_mem_of_not_mem hau hc).1
+    have h2 := (T.lcaDepth_lt_of_mem_of_not_mem hbu hc).2
+    by_cases hp : T.IsJoinPair F (zf i) a (zf m) c
+    · have := hmax m a c ⟨hm, hmJ, hRa, hcR, hp⟩
+      omega
+    · obtain ⟨hne_mc, hmc⟩ := hcR.2.2.2
+      have hia := hRa.2.2.2
+      have hn : ¬F.Adj (zf i).val a.val ∧ ¬F.Adj (zf m).val c.val ∧
+          ¬∃ y ∉ T.graph.verts, ∃ y' ∉ T.graph.verts, y ≠ y' ∧ F.Adj (zf i).val y ∧
+            F.Adj y a.val ∧ F.Adj (zf m).val y' ∧ F.Adj y' c.val := by
+        refine ⟨fun h => hp ⟨hia, ⟨hne_mc, hmc⟩, Or.inl h⟩,
+          fun h => hp ⟨hia, ⟨hne_mc, hmc⟩, Or.inr (Or.inl h)⟩,
+          fun h => hp ⟨hia, ⟨hne_mc, hmc⟩, Or.inr (Or.inr h)⟩⟩
+      obtain ⟨hn1, hn2, hn3⟩ := hn
+      obtain ⟨v, hv, hmv, hvc⟩ := hmc.resolve_left hn2
+      have hcen : ∀ y ∉ T.graph.verts, F.Adj (zf i).val y → F.Adj y a.val → y = v := by
+        intro y hy h1 h2
+        by_contra hyv
+        exact hn3 ⟨y, hy, v, hv, hyv, h1, h2, hmv, hvc⟩
+      have hic : zf i ≠ c := fun e => hcR.2.2.1 (e ▸ hzi)
+      obtain ⟨y0, hy0, hiy0, hy0a⟩ := hia.2.resolve_left hn1
+      have hiv : F.Adj (zf i).val v := by rw [← hcen y0 hy0 hiy0 hy0a]; exact hiy0
+      have hnew : T.IsJoinPair F (zf i) c (zf k) b := by
+        refine ⟨⟨hic, Or.inr ⟨v, hv, hiv, hvc⟩⟩, hRb.2.2.2, ?_⟩
+        rcases hpair.2.2 with h | h | ⟨y, hy, y', hy', hyy, h1, h2, h3, h4⟩
+        · exact absurd h hn1
+        · exact Or.inr (Or.inl h)
+        · have hyv := hcen y hy h1 h2
+          refine Or.inr (Or.inr ⟨v, hv, y', hy', ?_, hiv, hvc, h3, h4⟩)
+          rw [← hyv]
+          exact hyy
+      have := hmax k c b ⟨hik, hk, ⟨hcR.1, hcR.2.1, hcR.2.2.1, hnew.1⟩, hRb, hnew⟩
+      omega
+  obtain ⟨hik', hk', hRa', hRb', _⟩ := h'
+  have ha' := key i' a' hi' hi'J hRa'
+  have hb' := key k' b' (by omega) hk' hRb'
+  rw [← hu]
+  exact T.le_lcaDepth ha' hb'
+
+/-- GKS §3, Procedure Cycles C2: if an index `i₀ ∈ J` has no triple although some later index
+exists, all joins in question are out-of-tree joins with one center `v`: every `z k` with
+`k ≥ i₀` in `J` is an `F`-neighbor of the same vertex `v` outside the tree. -/
+lemma exists_common_center {F : G.Subgraph} {w s : T.graph.verts} {ℓ : ℕ} {J : Set ℕ}
+    {zf : ℕ → T.graph.verts} {i₀ : ℕ}
+    (hR : ∀ k ∈ J, ∃ a, T.IsRNbr F w s ℓ (zf k) a) (hi₀ : i₀ ∈ J)
+    (htop : ∃ k ∈ J, i₀ < k)
+    (hno : ∀ k a b, ¬T.IsTriple F w s ℓ J zf i₀ k a b) :
+    ∃ v ∉ T.graph.verts, ∀ k ∈ J, i₀ ≤ k → F.Adj (zf k).val v := by
+  obtain ⟨a, hRa⟩ := hR i₀ hi₀
+  have hnp : ∀ k ∈ J, i₀ < k → ∀ b, T.IsRNbr F w s ℓ (zf k) b →
+      ¬F.Adj (zf i₀).val a.val ∧ ¬F.Adj (zf k).val b.val ∧
+        ∀ y ∉ T.graph.verts, ∀ y' ∉ T.graph.verts, F.Adj (zf i₀).val y → F.Adj y a.val →
+          F.Adj (zf k).val y' → F.Adj y' b.val → y = y' := by
+    intro k hk hik b hRb
+    have hp : ¬T.IsJoinPair F (zf i₀) a (zf k) b := fun hp => hno k a b ⟨hik, hk, hRa, hRb, hp⟩
+    refine ⟨fun h => hp ⟨hRa.2.2.2, hRb.2.2.2, Or.inl h⟩,
+      fun h => hp ⟨hRa.2.2.2, hRb.2.2.2, Or.inr (Or.inl h)⟩, ?_⟩
+    intro y hy y' hy' h1 h2 h3 h4
+    by_contra hne
+    exact hp ⟨hRa.2.2.2, hRb.2.2.2, Or.inr (Or.inr ⟨y, hy, y', hy', hne, h1, h2, h3, h4⟩)⟩
+  obtain ⟨t, ht, hit⟩ := htop
+  obtain ⟨bt, hRbt⟩ := hR t ht
+  obtain ⟨hn1, -, -⟩ := hnp t ht hit bt hRbt
+  obtain ⟨y0, hy0, h1, h2⟩ := hRa.2.2.2.2.resolve_left hn1
+  refine ⟨y0, hy0, fun k hk hik => ?_⟩
+  rcases hik.lt_or_eq with hik | rfl
+  · obtain ⟨b, hRb⟩ := hR k hk
+    obtain ⟨-, hn2, hn3⟩ := hnp k hk hik b hRb
+    obtain ⟨y, hy, h3, h4⟩ := hRb.2.2.2.2.resolve_left hn2
+    rw [hn3 y0 hy0 y hy h1 h2 h3 h4]
+    exact h3
+  · exact h1
+
 end GksRootedTree
 
 private structure DescentGraph where
