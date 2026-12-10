@@ -2125,6 +2125,30 @@ lemma GksRootedTree.claim4 {V : Type*} [Fintype V] {G : SimpleGraph V}
   have h4 : M ^ 4 * 81 ^ j * 2 ^ (4 * t) ≤ M ^ 4 * 81 ^ j * 2 ^ j := Nat.mul_le_mul_left _ h3
   omega
 
+/-- If `f` takes different values at any two indices of `s ⊆ ℕ` that are at least `2` apart,
+then `s` has at most twice as many elements as `f` has values on it: `#s ≤ 2 #f(s)`. To count
+distinct values (e.g. distinct cycle lengths) of a sequence that strictly decreases over every
+two steps. -/
+lemma card_le_two_mul_card_image_of_step (s : Finset ℕ) {β : Type*} [DecidableEq β]
+    (f : ℕ → β) (hf : ∀ i ∈ s, ∀ j ∈ s, i + 2 ≤ j → f i ≠ f j) :
+    s.card ≤ 2 * (s.image f).card := by
+  refine Finset.card_le_mul_card_image s 2 (fun b _ => ?_)
+  set t := s.filter (fun a => f a = b) with ht_def
+  by_cases ht : t.Nonempty
+  · have hsub : t ⊆ {t.min' ht, t.min' ht + 1} := by
+      intro a ha
+      have hm := t.min'_le a ha
+      have hmt := t.min'_mem ht
+      replace ha := Finset.mem_filter.mp ha
+      replace hmt := Finset.mem_filter.mp hmt
+      have : a ≤ t.min' ht + 1 := by
+        by_contra h
+        exact hf _ hmt.1 a ha.1 (by omega) (hmt.2.trans ha.2.symm)
+      simp only [Finset.mem_insert, Finset.mem_singleton]
+      omega
+    exact (Finset.card_le_card hsub).trans Finset.card_le_two
+  · rw [Finset.not_nonempty_iff_eq_empty.mp ht]
+    simp
 namespace GksRootedTree
 
 variable {V : Type*} {G : SimpleGraph V} (T : GksRootedTree G)
@@ -2370,6 +2394,226 @@ lemma not_mem_cone_of_coneDistance [Finite V] {y z a : T.graph.verts} {n : ℕ}
   have h2 := T.coneHeight_le y
   have h3 := T.depth_le_height y
   omega
+
+
+/-- The depth of the lowest common ancestor of `a` and `b`: the greatest depth (at most that
+of `a`) of a vertex whose cone contains both. The tree path `U'(a, b)` of GKS has length
+`2 (depth a - lcaDepth a b)` when `a`, `b` have the same depth. -/
+noncomputable def lcaDepth (a b : T.graph.verts) : ℕ :=
+  Nat.findGreatest (fun d => ∃ u, T.depth u = d ∧ a ∈ T.cone u ∧ b ∈ T.cone u) (T.depth a)
+
+/-- The lowest common ancestor exists: a vertex of depth `lcaDepth a b` whose cone holds both. -/
+lemma exists_lca (a b : T.graph.verts) :
+    ∃ u, T.depth u = T.lcaDepth a b ∧ a ∈ T.cone u ∧ b ∈ T.cone u := by
+  have hroot : T.root ∈ T.level 0 := by rw [T.level_zero]; rfl
+  exact Nat.findGreatest_spec (P := fun d => ∃ u, T.depth u = d ∧ a ∈ T.cone u ∧ b ∈ T.cone u)
+    (Nat.zero_le _) ⟨T.root, hroot, by simp [T.cone_root], by simp [T.cone_root]⟩
+
+/-- Every common ancestor of `a` and `b` is at most as deep as the lowest one. -/
+lemma le_lcaDepth {a b u : T.graph.verts} (ha : a ∈ T.cone u) (hb : b ∈ T.cone u) :
+    T.depth u ≤ T.lcaDepth a b :=
+  Nat.le_findGreatest (T.depth_le_of_mem_cone ha) ⟨u, rfl, ha, hb⟩
+
+/-- If `p` lies in the cone of `u` and `q` does not, their lowest common ancestor is strictly
+above `u` (in either order of the arguments). -/
+lemma lcaDepth_lt_of_mem_of_not_mem {p q u : T.graph.verts} (hp : p ∈ T.cone u)
+    (hq : q ∉ T.cone u) : T.lcaDepth p q < T.depth u ∧ T.lcaDepth q p < T.depth u := by
+  constructor
+  · obtain ⟨u', hu', hp', hq'⟩ := T.exists_lca p q
+    by_contra! h
+    exact hq (T.cone_subset_of_common hp hp' (by omega) hq')
+  · obtain ⟨u', hu', hq', hp'⟩ := T.exists_lca q p
+    by_contra! h
+    exact hq (T.cone_subset_of_common hp hp' (by omega) hq')
+
+/-- `U'(a, b)` with its length: between two vertices of the same depth there is a path `b → a`
+of `G` of length `2 (depth a - lcaDepth a b)`, each of whose vertices is an ancestor of `a` or
+of `b`. -/
+lemma exists_graph_path_lca {a b : T.graph.verts} (hd : T.depth a = T.depth b) :
+    ∃ Q : G.Walk b.val a.val, Q.IsPath ∧ Q.length = 2 * (T.depth a - T.lcaDepth a b) ∧
+      ∀ y ∈ Q.support, ∃ y' : T.graph.verts, y'.val = y ∧ (a ∈ T.cone y' ∨ b ∈ T.cone y') := by
+  by_cases hab : a = b
+  · subst hab
+    have h : T.lcaDepth a a = T.depth a :=
+      le_antisymm (Nat.findGreatest_le _) (T.le_lcaDepth (T.mem_cone_self a) (T.mem_cone_self a))
+    refine ⟨Walk.nil, Walk.IsPath.nil, by simp [h], ?_⟩
+    intro y hy
+    simp only [Walk.support_nil, List.mem_singleton] at hy
+    exact ⟨a, hy.symm, Or.inl (T.mem_cone_self a)⟩
+  · obtain ⟨u, c₁, c₂, hc₁, hc₂, hne, hac, hbc⟩ := T.exists_lca_children hab hd
+    obtain ⟨Q, hQ, hl, hs⟩ :=
+      T.exists_graph_path_through_children hc₂ hc₁ (Ne.symm hne) hbc hac
+    have hau := T.mem_cone_trans (T.child_mem_cone hc₁) hac
+    have hbu := T.mem_cone_trans (T.child_mem_cone hc₂) hbc
+    have hlca : T.lcaDepth a b = T.depth u := by
+      refine le_antisymm ?_ (T.le_lcaDepth hau hbu)
+      obtain ⟨u', hu', hau', hbu'⟩ := T.exists_lca a b
+      by_contra! h
+      have hd1 : T.depth c₁ = T.depth u + 1 := hc₁.2
+      have hd2 : T.depth c₂ = T.depth u + 1 := hc₂.2
+      have h1 : T.cone u' ⊆ T.cone c₁ := T.cone_subset_of_common hac hau' (by omega)
+      have h2 : T.cone u' ⊆ T.cone c₂ := T.cone_subset_of_common hbc hbu' (by omega)
+      exact hne (T.eq_of_mem_cone_of_depth_eq (h1 (T.mem_cone_self u'))
+        (h2 (T.mem_cone_self u')) (by omega))
+    refine ⟨Q, hQ, by rw [hl, hlca, ← hd]; omega, ?_⟩
+    intro y hy
+    obtain ⟨y', hy', _, h⟩ := hs y hy
+    exact ⟨y', hy', h.symm⟩
+
+/-- A join from `x` to `t` (a crown edge, or two crown edges through a center `y ∈ C` outside
+the tree) as a path `x → t` of `G` of length `1` or `2` whose other vertex is such a center. -/
+lemma exists_join_walk_mem (F : G.Subgraph) {x t : V} (hx : x ∈ T.graph.verts)
+    (ht : t ∈ T.graph.verts) (hxt : x ≠ t) (C : Set V)
+    (h : F.Adj x t ∨ ∃ y ∈ C, y ∉ T.graph.verts ∧ F.Adj x y ∧ F.Adj y t) :
+    ∃ J : G.Walk x t, J.IsPath ∧ 1 ≤ J.length ∧ J.length ≤ 2 ∧
+      ∀ y ∈ J.support, y = x ∨ y = t ∨ (y ∈ C ∧ y ∉ T.graph.verts) := by
+  rcases h with h | ⟨y, hyC, hy, h1, h2⟩
+  · refine ⟨Walk.cons (F.adj_sub h) Walk.nil, ?_, by simp, by simp, ?_⟩
+    · simp [Walk.cons_isPath_iff, hxt]
+    · intro w hw
+      simp only [Walk.support_cons, Walk.support_nil, List.mem_cons, List.not_mem_nil,
+        or_false] at hw
+      tauto
+  · have hxy : x ≠ y := fun e => hy (e ▸ hx)
+    have hyt : y ≠ t := fun e => hy (e ▸ ht)
+    refine ⟨Walk.cons (F.adj_sub h1) (Walk.cons (F.adj_sub h2) Walk.nil), ?_, by simp,
+      by simp, ?_⟩
+    · simp [Walk.cons_isPath_iff, hxt, hxy, hyt]
+    · intro w hw
+      simp only [Walk.support_cons, Walk.support_nil, List.mem_cons, List.not_mem_nil,
+        or_false] at hw
+      rcases hw with rfl | rfl | rfl
+      · exact Or.inl rfl
+      · exact Or.inr (Or.inr ⟨hyC, hy⟩)
+      · exact Or.inr (Or.inl rfl)
+
+/-- GKS §3, Procedure Cycles: a `(z, a)`-join and a `(z', b)`-join that are not out-of-tree
+joins with the same center (one is a crown edge, or their centers differ). These are the
+joins `J₁`, `J₂` for which `U(z, z') ∪ U'(a, b) ∪ J₁ ∪ J₂` is a cycle. -/
+def IsJoinPair (F : G.Subgraph) (z a z' b : T.graph.verts) : Prop :=
+  T.IsJoin F z a ∧ T.IsJoin F z' b ∧
+    (F.Adj z.val a.val ∨ F.Adj z'.val b.val ∨
+      ∃ y ∉ T.graph.verts, ∃ y' ∉ T.graph.verts, y ≠ y' ∧
+        F.Adj z.val y ∧ F.Adj y a.val ∧ F.Adj z'.val y' ∧ F.Adj y' b.val)
+
+/-- The two joins of a join pair as paths `J₁ : a → z`, `J₂ : z' → b` of `G` that meet the tree
+only at their ends and each other only in the tree, of total length between `2` and `4`. -/
+lemma exists_join_walks {F : G.Subgraph} {z a z' b : T.graph.verts}
+    (h : T.IsJoinPair F z a z' b) :
+    ∃ (J₁ : G.Walk a.val z.val) (J₂ : G.Walk z'.val b.val), J₁.IsPath ∧ J₂.IsPath ∧
+      (∀ y ∈ J₁.support, y ∈ T.graph.verts → y = a.val ∨ y = z.val) ∧
+      (∀ y ∈ J₂.support, y ∈ T.graph.verts → y = z'.val ∨ y = b.val) ∧
+      (∀ y ∈ J₁.support, y ∈ J₂.support → y ∈ T.graph.verts) ∧
+      2 ≤ J₁.length + J₂.length ∧ J₁.length + J₂.length ≤ 4 := by
+  obtain ⟨⟨hza, hza'⟩, ⟨hzb, hzb'⟩, hcase⟩ := h
+  have haz : a.val ≠ z.val := fun e => hza (Subtype.ext e).symm
+  have hzb'' : z'.val ≠ b.val := fun e => hzb (Subtype.ext e)
+  have hsymm : ∀ C : Set V, (F.Adj z.val a.val ∨ ∃ y ∈ C, y ∉ T.graph.verts ∧
+      F.Adj z.val y ∧ F.Adj y a.val) →
+      (F.Adj a.val z.val ∨ ∃ y ∈ C, y ∉ T.graph.verts ∧ F.Adj a.val y ∧ F.Adj y z.val) := by
+    rintro C (h | ⟨y, hyC, hy, h1, h2⟩)
+    · exact Or.inl h.symm
+    · exact Or.inr ⟨y, hyC, hy, h2.symm, h1.symm⟩
+  have key : ∀ C₁ C₂ : Set V, Disjoint C₁ C₂ →
+      (F.Adj z.val a.val ∨ ∃ y ∈ C₁, y ∉ T.graph.verts ∧ F.Adj z.val y ∧ F.Adj y a.val) →
+      (F.Adj z'.val b.val ∨ ∃ y ∈ C₂, y ∉ T.graph.verts ∧ F.Adj z'.val y ∧ F.Adj y b.val) →
+      ∃ (J₁ : G.Walk a.val z.val) (J₂ : G.Walk z'.val b.val), J₁.IsPath ∧ J₂.IsPath ∧
+        (∀ y ∈ J₁.support, y ∈ T.graph.verts → y = a.val ∨ y = z.val) ∧
+        (∀ y ∈ J₂.support, y ∈ T.graph.verts → y = z'.val ∨ y = b.val) ∧
+        (∀ y ∈ J₁.support, y ∈ J₂.support → y ∈ T.graph.verts) ∧
+        2 ≤ J₁.length + J₂.length ∧ J₁.length + J₂.length ≤ 4 := by
+    intro C₁ C₂ hC h1 h2
+    obtain ⟨J₁, hJ₁, hl₁, hu₁, hs₁⟩ :=
+      T.exists_join_walk_mem F a.property z.property haz C₁ (hsymm C₁ h1)
+    obtain ⟨J₂, hJ₂, hl₂, hu₂, hs₂⟩ :=
+      T.exists_join_walk_mem F z'.property b.property hzb'' C₂ h2
+    refine ⟨J₁, J₂, hJ₁, hJ₂, ?_, ?_, ?_, by omega, by omega⟩
+    · intro y hy hyT
+      rcases hs₁ y hy with h | h | h
+      · exact Or.inl h
+      · exact Or.inr h
+      · exact absurd hyT h.2
+    · intro y hy hyT
+      rcases hs₂ y hy with h | h | h
+      · exact Or.inl h
+      · exact Or.inr h
+      · exact absurd hyT h.2
+    · intro y hy1 hy2
+      rcases hs₁ y hy1 with h | h | h
+      · exact h ▸ a.property
+      · exact h ▸ z.property
+      rcases hs₂ y hy2 with h' | h' | h'
+      · exact h' ▸ z'.property
+      · exact h' ▸ b.property
+      exact absurd h'.1 (Set.disjoint_left.mp hC h.1)
+  rcases hcase with h | h | ⟨y, hy, y', hy', hne, h1, h2, h3, h4⟩
+  · exact key ∅ Set.univ (Set.empty_disjoint _) (Or.inl h)
+      (hzb'.imp_right fun ⟨y, hy, h⟩ => ⟨y, trivial, hy, h⟩)
+  · obtain h1 | ⟨y, hy, h1, h2⟩ := hza'
+    · exact key Set.univ ∅ (Set.disjoint_empty _) (Or.inl h1) (Or.inl h)
+    · exact key Set.univ ∅ (Set.disjoint_empty _) (Or.inr ⟨y, trivial, hy, h1, h2⟩)
+        (Or.inl h)
+  · exact key {y} {y'} (Set.disjoint_singleton.mpr hne) (Or.inr ⟨y, rfl, hy, h1, h2⟩)
+      (Or.inr ⟨y', rfl, hy', h3, h4⟩)
+
+/-- GKS §3, C1 and C3: the cycle `H(i)` of a join pair. With `z`, `z'` in the cones of two
+distinct children of `x`, `a`, `b` of the same depth outside the cone of `x`, and a join pair
+`(z, a)`, `(z', b)`, the length `(depth z - depth x) + (depth z' - depth x) +
+2 (depth a - lcaDepth a b) + e` is a cycle length for some `e ∈ [2, 4]` (the two joins). -/
+lemma cycle_of_joinPair {F : G.Subgraph} {x c₁ c₂ z z' a b : T.graph.verts}
+    (hc₁ : c₁ ∈ T.children x) (hc₂ : c₂ ∈ T.children x) (hne : c₁ ≠ c₂)
+    (hz : z ∈ T.cone c₁) (hz' : z' ∈ T.cone c₂)
+    (ha : a ∉ T.cone x) (hb : b ∉ T.cone x) (hd : T.depth a = T.depth b)
+    (h : T.IsJoinPair F z a z' b) :
+    ∃ e, 2 ≤ e ∧ e ≤ 4 ∧ (T.depth z - T.depth x) + (T.depth z' - T.depth x) +
+      2 * (T.depth a - T.lcaDepth a b) + e ∈ G.cycleLengths := by
+  obtain ⟨J₁, J₂, hJ₁, hJ₂, hJ₁T, hJ₂T, hJJ, hl1, hl2⟩ := T.exists_join_walks h
+  obtain ⟨Q, hQ, hQl, hQs⟩ := T.exists_graph_path_lca hd
+  refine ⟨J₁.length + J₂.length, hl1, hl2, ?_⟩
+  have hc := T.cycle_of_tree_paths_and_joins hc₁ hc₂ hne hz hz' ha hb hQ hQs hJ₁ hJ₂ hJ₁T hJ₂T hJJ
+  rw [hQl] at hc
+  convert hc using 1
+  ring
+
+/-- GKS §3, C2: if `z`, `z'` in the cones of two distinct children of `x` have a common
+`F`-neighbor `v` outside the tree, the tree path `U(z, z')` and `z' v z` close a cycle of
+length `(depth z - depth x) + (depth z' - depth x) + 2`. -/
+lemma cycle_of_common_center {F : G.Subgraph} {x c₁ c₂ z z' : T.graph.verts} {v : V}
+    (hc₁ : c₁ ∈ T.children x) (hc₂ : c₂ ∈ T.children x) (hne : c₁ ≠ c₂)
+    (hz : z ∈ T.cone c₁) (hz' : z' ∈ T.cone c₂) (hv : v ∉ T.graph.verts)
+    (hzv : F.Adj z.val v) (hz'v : F.Adj z'.val v) :
+    (T.depth z - T.depth x) + (T.depth z' - T.depth x) + 2 ∈ G.cycleLengths := by
+  obtain ⟨P, hP, hPl, hPs⟩ := T.exists_graph_path_through_children hc₁ hc₂ hne hz hz'
+  have hzz : z.val ≠ z'.val := by
+    intro e
+    have e' : z = z' := Subtype.ext e
+    subst e'
+    exact hne (T.eq_of_mem_cone_of_depth_eq hz hz' (by rw [hc₁.2, hc₂.2]))
+  have hzv' : z.val ≠ v := fun e => hv (e ▸ z.property)
+  have hz'v' : z'.val ≠ v := fun e => hv (e ▸ z'.property)
+  let q : G.Walk z'.val z.val :=
+    Walk.cons (F.adj_sub hz'v) (Walk.cons (F.adj_sub hzv.symm) Walk.nil)
+  have hq : q.IsPath := by
+    simp [q, Walk.cons_isPath_iff, hz'v', Ne.symm hzz, Ne.symm hzv']
+  have hzx : T.depth x + 1 ≤ T.depth z := by
+    have h1 := T.depth_le_of_mem_cone hz
+    have h2 : T.depth c₁ = T.depth x + 1 := hc₁.2
+    omega
+  have hz'x : T.depth x + 1 ≤ T.depth z' := by
+    have h1 := T.depth_le_of_mem_cone hz'
+    have h2 : T.depth c₂ = T.depth x + 1 := hc₂.2
+    omega
+  have hql : q.length = 2 := rfl
+  have hc := AquiferMemo.length_add_mem_cycleLengths_of_paths hP hq ?_ (by omega)
+  · rwa [hql, hPl] at hc
+  · intro y hyP hyq
+    obtain ⟨y', rfl, _⟩ := hPs y hyP
+    simp only [q, Walk.support_cons, Walk.support_nil, List.mem_cons, List.not_mem_nil,
+      or_false] at hyq
+    rcases hyq with h | h | h
+    · exact Or.inr h
+    · exact absurd (h ▸ y'.property) hv
+    · exact Or.inl h
 
 end GksRootedTree
 
