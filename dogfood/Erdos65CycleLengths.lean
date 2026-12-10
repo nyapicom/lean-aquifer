@@ -2979,6 +2979,70 @@ lemma theorem1 [Fintype V] (hT : T.IsMaximalThreeQuarterTree) (hB : T.IsBinary)
 
 end GksRootedTree
 
+/-- Many cycle lengths in a short range carry a fixed reciprocal mass above a low threshold:
+if `n ≥ 1`, the positive naturals in `Ls` are at most `4 n + 2` and number at least `n / 8`,
+then those at least `L` (with `16 L ≤ n`) have reciprocal sum at least `1 / 96`. Discarding
+the lengths below `L` loses at most `L ≤ n / 16` of them (GKS Corollary 1, counting form). -/
+lemma reciprocal_ge_of_many_lengths (Ls : Finset ℕ) (n L : ℕ) (hn : 1 ≤ n)
+    (hpos : ∀ l ∈ Ls, 0 < l) (hle : ∀ l ∈ Ls, l ≤ 4 * n + 2) (hcard : n ≤ 8 * Ls.card)
+    (hL : 16 * L ≤ n) :
+    (1 : ℝ) / 96 ≤ ∑ l ∈ Ls.filter (fun l => L ≤ l), (1 : ℝ) / l := by
+  have hsmall : (Ls.filter (fun l => ¬ L ≤ l)).card ≤ L := by
+    calc (Ls.filter (fun l => ¬ L ≤ l)).card ≤ (Finset.range L).card := by
+          apply Finset.card_le_card
+          intro l hl
+          simp only [Finset.mem_filter, not_le] at hl
+          exact Finset.mem_range.mpr hl.2
+      _ = L := Finset.card_range L
+  have hsplit := Finset.card_filter_add_card_filter_not (s := Ls) (fun l => L ≤ l)
+  set A := Ls.filter (fun l => L ≤ l)
+  have hA : n ≤ 16 * A.card := by omega
+  have hterm : ∀ l ∈ A, (1 : ℝ) / (4 * n + 2) ≤ (1 : ℝ) / l := by
+    intro l hl
+    have hl' := Finset.mem_filter.mp hl
+    have h0 : (0 : ℝ) < l := by exact_mod_cast hpos l hl'.1
+    have h1 : (l : ℝ) ≤ 4 * n + 2 := by exact_mod_cast hle l hl'.1
+    exact one_div_le_one_div_of_le h0 h1
+  have hsum : (A.card : ℝ) * ((1 : ℝ) / (4 * n + 2)) ≤ ∑ l ∈ A, (1 : ℝ) / l := by
+    have := Finset.card_nsmul_le_sum A (fun l => (1 : ℝ) / l) _ hterm
+    simpa [nsmul_eq_mul] using this
+  refine le_trans ?_ hsum
+  have hA' : (n : ℝ) ≤ 16 * A.card := by exact_mod_cast hA
+  have hn' : (1 : ℝ) ≤ n := by exact_mod_cast hn
+  rw [div_le_iff₀ (by norm_num), mul_one_div, div_mul_eq_mul_div, le_div_iff₀ (by positivity)]
+  nlinarith
+
+/-- GKS Theorem 1 for a graph: with `ε · 82944 ≤ 1` and minimum degree at least `148`, past a
+fixed threshold `M ≥ 2`, every `m ≥ M` with `2 ^ m + 2 ≤ p(G, ε)` has some `n ≥ m` with at
+least `n / 8` distinct cycle lengths, all at most `4 n + 2`. The tree is the binary maximal
+three-quarter tree grown from a vertex and two of its neighbors, and `k = δ(G) - 2`. -/
+lemma theorem1_graph :
+    ∃ M ≥ 2, ∀ {V : Type*} [Fintype V] [Nonempty V] (G : SimpleGraph V) (ε : ℝ),
+      ε * 82944 ≤ 1 → 148 ≤ G.minDegree → ∀ m ≥ M, 2 ^ m + 2 ≤ gksPathOrder G ε →
+        ∃ n ≥ m, ∃ Ls : Finset ℕ, (↑Ls : Set ℕ) ⊆ G.cycleLengths ∧
+          (∀ l ∈ Ls, l ≤ 4 * n + 2) ∧ n ≤ 8 * Ls.card := by
+  obtain ⟨n₃, hn₃⟩ := claim3_threshold
+  obtain ⟨n₄, hn₄⟩ := claim4_threshold
+  refine ⟨max 2 (max n₃ n₄), le_max_left _ _, ?_⟩
+  intro V _ _ G ε hε hδ m hm hmp
+  obtain ⟨r⟩ := ‹Nonempty V›
+  have hdeg : 1 < (G.neighborFinset r).card := by
+    rw [card_neighborFinset_eq_degree]
+    exact lt_of_lt_of_le (by omega) (hδ.trans (G.minDegree_le_degree r))
+  obtain ⟨x, hx, y, hy, hxy⟩ := Finset.one_lt_card.mp hdeg
+  rw [mem_neighborFinset] at hx hy
+  obtain ⟨T, -, hT, hB⟩ := GksRootedTree.exists_binary_maximal_of_neighbors hx hy hxy
+  have hεk : ε * (G.minDegree : ℝ) ≤ (((G.minDegree - 2) / 72 : ℕ) : ℝ) / 576 := by
+    have hq : G.minDegree ≤ 144 * ((G.minDegree - 2) / 72) := by omega
+    have hq' : (G.minDegree : ℝ) ≤ 144 * (((G.minDegree - 2) / 72 : ℕ) : ℝ) := by
+      exact_mod_cast hq
+    have h0 : (0 : ℝ) ≤ G.minDegree := Nat.cast_nonneg _
+    nlinarith
+  exact T.theorem1 hT hB (G.minDegree - 2) (by omega) (by omega) ε hεk m
+    (le_trans (le_max_left _ _) hm) hmp
+    (fun n hn => hn₃ n (le_trans (le_trans (le_max_left _ _) (le_max_right _ _)) (hm.trans hn)))
+    (fun n hn => hn₄ n (le_trans (le_trans (le_max_right _ _) (le_max_right _ _)) (hm.trans hn)))
+
 private structure DescentGraph where
   Vertex : Type
   finite : Fintype Vertex
