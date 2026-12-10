@@ -15,7 +15,8 @@ Proof plan (C = 5/4, n = 2 ^ (k / 2)):
    (`n.choose k ≤ n ^ k / k!`, `n ^ k ≤ 2 ^ (k * k / 2)`, `2 * 2 ^ (k / 2) < k!`).
 5. `nonconstructive`: `(5/4) ^ k < 2 ^ (k / 2) < diagonalRamsey k` for large `k`.
 
-Next: section 2 (`lt_diagonalRamsey`): restrict the witness graph to `Fin m` for `m ≤ n` and use `sInf`.
+Next: section 3 (`exists_good_graph`): count graphs on `Fin n` with a given `k`-set as a clique or
+independent set (union bound over `Finset.powersetCard k`).
 -/
 import FormalConjectures.ErdosProblems.«78»
 
@@ -84,7 +85,27 @@ theorem exists_ramsey (k : ℕ) {V : Type*} [Fintype V] (hV : 4 ^ k ≤ Fintype.
 `n < diagonalRamsey k`. -/
 theorem lt_diagonalRamsey {n k : ℕ} (G : SimpleGraph (Fin n)) (hG : G.CliqueFree k)
     (hGc : Gᶜ.CliqueFree k) : n < diagonalRamsey k := by
-  sorry
+  unfold diagonalRamsey classicalRamsey graphRamsey
+  set S := {m : ℕ | ∀ C : SimpleGraph (Fin m),
+    (completeGraph (Fin k)).IsContained C ∨ (completeGraph (Fin k)).IsContained Cᶜ} with hS
+  have hne : S.Nonempty := ⟨4 ^ k, fun C => by
+    rcases exists_ramsey k (by simp) C with h | h
+    · exact Or.inl ((not_cliqueFree_iff_top_isContained k).1 h)
+    · exact Or.inr ((not_cliqueFree_iff_top_isContained k).1 h)⟩
+  by_contra hle
+  push Not at hle
+  have hm := Nat.sInf_mem hne
+  set m := sInf S
+  let f : Fin m ↪ Fin n := (Fin.castLEEmb hle)
+  have hcompl : (G.comap f)ᶜ = Gᶜ.comap f := by
+    ext a b
+    simp [f.injective.ne_iff]
+  rcases hm (G.comap f) with h | h
+  · exact (not_cliqueFree_iff_top_isContained k).2
+      (h.trans (Embedding.comap f G).isContained) hG
+  · rw [hcompl] at h
+    exact (not_cliqueFree_iff_top_isContained k).2
+      (h.trans (Embedding.comap f Gᶜ).isContained) hGc
 
 /-! ### Section 3: counting -/
 

@@ -45,9 +45,25 @@ served の版で `formal_proof`（`external_proof`）あり。74 `sqrt`・75・7
   `Finset.card_filter_add_card_filter_not` が出て、そのまま直った。2 回目で通過（L1）。
 - メモへの移動は親（Finish）に任せる。`exists_isNClique_or_compl` は一般の形なのでメモ `Ramsey` の候補。
 
+## Work 節 2
+
+- `get` で `SimpleGraph.diagonalRamsey`・`classicalRamsey`・`graphRamsey` の定義の原文を確認
+  （`graphRamsey` は `sInf {n | ∀ C : SimpleGraph (Fin n), G.IsContained C ∨ H.IsContained Cᶜ}`）。
+- `search(name="not_cliqueFree_iff_top_isContained")`: `¬G.CliqueFree n ↔ (completeGraph (Fin n)).IsContained G`。
+- `search(module="SimpleGraph", name="Embedding comap")` → `SimpleGraph.Embedding.comap`（`G.comap f ↪g G`）。
+- 証明: `unfold` して集合 `S` を置き、`4 ^ k ∈ S`（`exists_ramsey`）で非空、`sInf S ≤ n` と仮定して
+  `Nat.sInf_mem`、`G.comap (Fin.castLEEmb _)` に制限して矛盾。補集合は
+  `(G.comap f)ᶜ = Gᶜ.comap f` を `ext; simp [f.injective.ne_iff]` で。補助補題なし。
+- `check` 2 回（`only` 1 回、全体 1 回）。1 回目は `⟨Embedding.comap f G⟩` が `IsContained`
+  （`Nonempty (Copy _ _)`）に合わず型不一致。`search(module="SimpleGraph.Embedding", name="isContained")`
+  で `Embedding.isContained` を見つけて直った。
+
 ## Friction
 
 1. `search(source="erdos:78")` の `prior_art` が GitHub の HTTP 429 で 2 件の名前を検索できず、
    77・78 を続けて引いたとき 2 回目も 429。再実行で出た（費用: search_source 1）
 2. 有限 Ramsey（グラフの 2 色、非対角の `2 ^ (a + b)` 版）が Mathlib にもメモにもなく、言葉の検索 2 回で
    「ない」ことを確かめるだけだった。自分で 40 行書いた（費用: search_query 2）
+3. `IsContained` に埋め込みを `⟨e⟩` で渡すと `Copy` との型不一致になるが、`check` の `differs` は型を
+   並べるだけで `Embedding.isContained`（埋め込みから包含へ）を示さなかった。モジュール検索で探した
+   （費用: check 1, search_name 1）
