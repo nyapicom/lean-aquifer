@@ -26,8 +26,8 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [8 回目](retro/2026-12-11.md)）。
 
-1. 改修の周 15（下の [Try] の 2 件）。その後、78 の次から次の問題（論文は Plan の subagent が読む。ADR 0029）
-2. 再申請待ち: Erdős 65 `parts.i`（`158wqgodhbrp`）と 70 `erdos_rado`（`81xifua4dgrf`）は審査で blocking（著者の欄の人間の寄与の説明、README の概略と Lean の食い違い。[ふりかえり 8](retro/2026-12-11.md)）。著者の欄の扱いをユーザーが決めた後、概略を Lean から書き直して新しい submission で出し直す
+1. 再申請（1 区切り）: Erdős 65 `parts.i`（`158wqgodhbrp`）と 70 `erdos_rado`（`81xifua4dgrf`）は審査で blocking（著者の欄の人間の寄与、README の概略と Lean の食い違い。[ふりかえり 8](retro/2026-12-11.md)）。寄与の書き方は 2026-12-11 に決まった（`dogfood/README.md` の 6）。概略は Lean から書き直し、subagent に突き合わせさせ、65 は `Erdos65GKS/GKS.lean` のモジュールの docstring も直す。新しい submission で出す
+2. 改修の周 15（下の [Try] の 2 件）。その後、78 の次から次の問題（論文は Plan の subagent が読む。ADR 0029）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
