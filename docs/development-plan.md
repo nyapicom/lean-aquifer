@@ -26,7 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [7 回目](retro/2026-12-06.md)）。
 
-1. 次の問題（Erdős 65 の次の `research solved`。ルール 2 の番号順）。ふりかえり 8 回目は 65 と次の 2 問の後。Erdős 65 `parts.i` は証明済み（2026-12-10、`verify` L1）で、Palomar に申請した（https://github.com/nyapicom/erdos65-cycle-lengths commit 2344fd9、submission `158wqgodhbrp`、審査はふりかえりで見る）。[作業記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)。2026-12-10 の改修の周 11・12 回目で直したものは[改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)
+1. Erdős 70 `erdos_rado`（𝔠 → (ω + n, 4)³₂、Erdős–Rado 1956 Theorem 31）の Work。Plan は済み（2026-12-10。67 は Matomäki–Radziwiłł に頼るので飛ばした）。骨組み `dogfood/Erdos70ErdosRado.lean` の節 1（Ramsey）から subagent に任せる。[作業記録](../dogfood/log/2026-12-10-erdos70-erdos-rado.md)。ふりかえり 8 回目は 70 と次の 1 問の後。Erdős 65 `parts.i` は Palomar に申請済み（submission `158wqgodhbrp`、審査はふりかえりで見る。[記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
