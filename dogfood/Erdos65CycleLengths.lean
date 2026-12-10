@@ -12,9 +12,8 @@ Corollary 1 gives constant reciprocal mass above the smaller graph's order.
 Iterate on the order, adding the contributions on disjoint length bands.
 The accumulated mass or the terminal graph's bound yields Ω(log d).
 
-次: the only `sorry` is `theorem3` (Theorem 2 and Corollary 3 are proved). Prove it as in the paper (log, Theorem 3
-section): Corollary 4 on the `p(G, ε)` subgraph three times, Corollary 3 via `gksPathOrder_mono` with `ε ≤ ε₂ = 1/373248`,
-`Subgraph.coeSubgraph` to return to `G.Subgraph`, and the margin `M` absorbed by a large `c₅`.
+次: Finish (verify done): no `sorry` left; `verify` of `erdos_65_parts_i` passed, L1, axioms
+`propext`, `Classical.choice`, `Quot.sound` (2026-12-10).
 -/
 import FormalConjectures.ErdosProblems.«65»
 import AquiferMemo.CycleLengths
@@ -4188,54 +4187,20 @@ lemma gks_corollary3 :
   exact hlog.trans (reciprocal_ge_log_of_almostAllEven (AquiferMemo.cycleLengths_finite G)
     (by omega) hlong hall)
 
-/-- The image of a finite graph under an injective homomorphism is a subgraph of the target
-with as many vertices and at least the same minimum degree. Use it to turn a graph found inside a
-subgraph of a subgraph (a graph on a subtype of a subtype) back into a `G.Subgraph`. -/
+/-- The image of a finite graph under an injective homomorphism is a subgraph of the target with
+as many vertices and at least the same minimum degree (memo
+`AquiferMemo.exists_subgraph_of_injective_hom`). -/
 lemma exists_subgraph_of_injective_hom {V W : Type*} [Fintype V] [Fintype W]
     {G : SimpleGraph V} {G' : SimpleGraph W} (f : G' →g G) (hf : Function.Injective f) :
-    ∃ H : G.Subgraph, H.verts.ncard = Fintype.card W ∧ G'.minDegree ≤ H.coe.minDegree := by
-  refine ⟨Subgraph.map f ⊤, ?_, ?_⟩
-  · rw [Subgraph.map_verts, Subgraph.verts_top, Set.ncard_image_of_injective _ hf,
-      Set.ncard_univ, Nat.card_eq_fintype_card]
-  by_cases hW : Nonempty W
-  · obtain ⟨w₀⟩ := hW
-    have : Nonempty (Subgraph.map f ⊤).verts :=
-      ⟨⟨f w₀, by rw [Subgraph.map_verts]; exact ⟨w₀, trivial, rfl⟩⟩⟩
-    apply le_minDegree_of_forall_le_degree
-    rintro ⟨v, hv⟩
-    rw [Subgraph.map_verts] at hv
-    obtain ⟨x, -, rfl⟩ := hv
-    rw [Subgraph.coe_degree]
-    refine (G'.minDegree_le_degree x).trans ?_
-    rw [← G'.ncard_neighborSet]
-    have himg : f '' G'.neighborSet x ⊆ (Subgraph.map f ⊤).neighborSet (f x) := by
-      rintro _ ⟨y, hy, rfl⟩
-      rw [Subgraph.mem_neighborSet, Subgraph.map_adj]
-      exact ⟨x, y, by simpa using hy, rfl, rfl⟩
-    calc (G'.neighborSet x).ncard = (f '' G'.neighborSet x).ncard :=
-          (Set.ncard_image_of_injective _ hf).symm
-      _ ≤ ((Subgraph.map f ⊤).neighborSet (f x)).ncard :=
-          Set.ncard_le_ncard himg (Set.toFinite _)
-      _ = _ := by
-          unfold Subgraph.degree
-          rw [← Nat.card_eq_fintype_card, Nat.card_coe_set_eq]
-  · rw [not_nonempty_iff] at hW
-    rw [G'.minDegree_of_subsingleton]
-    exact Nat.zero_le _
+    ∃ H : G.Subgraph, H.verts.ncard = Fintype.card W ∧ G'.minDegree ≤ H.coe.minDegree :=
+  AquiferMemo.exists_subgraph_of_injective_hom f hf
 
 /-- An injective homomorphism of finite graphs can only lower the reciprocal sum of the cycle
-lengths: `∑_{ℓ ∈ C(G')} 1/ℓ ≤ ∑_{ℓ ∈ C(G)} 1/ℓ` for `G' →g G` injective. -/
+lengths (memo `AquiferMemo.reciprocal_cycleLengths_le_of_injective_hom`). -/
 lemma reciprocal_cycleLengths_le_of_injective_hom {V W : Type} [Fintype V] [Fintype W]
     {G : SimpleGraph V} {G' : SimpleGraph W} (f : G' →g G) (hf : Function.Injective f) :
-    (∑ᶠ a ∈ G'.cycleLengths, (1 : ℝ) / a) ≤ ∑ᶠ a ∈ G.cycleLengths, (1 : ℝ) / a := by
-  have h := AquiferMemo.cycleLengths_subset_of_injective_hom f hf
-  rw [finsum_mem_eq_finite_toFinset_sum _ (AquiferMemo.cycleLengths_finite G'),
-    finsum_mem_eq_finite_toFinset_sum _ (AquiferMemo.cycleLengths_finite G)]
-  exact Finset.sum_le_sum_of_subset_of_nonneg
-    (fun a ha => by
-      have ha' : a ∈ G'.cycleLengths := by simpa using ha
-      simpa using h ha')
-    (fun _ _ _ => by positivity)
+    (∑ᶠ a ∈ G'.cycleLengths, (1 : ℝ) / a) ≤ ∑ᶠ a ∈ G.cycleLengths, (1 : ℝ) / a :=
+  AquiferMemo.reciprocal_cycleLengths_le_of_injective_hom f hf
 
 /-- For `ε ≤ 1` the whole graph is eligible in `gksPathOrder`: `ε δ(G) ≤ δ(⊤.coe)`. -/
 lemma top_eligible_of_le_one {V : Type*} [Fintype V] (G : SimpleGraph V) {ε : ℝ} (hε : ε ≤ 1) :

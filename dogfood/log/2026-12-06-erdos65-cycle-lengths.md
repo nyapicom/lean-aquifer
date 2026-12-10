@@ -1,7 +1,7 @@
 # Erdős 65 `parts.i` — 閉路長の逆数和
 
-結果: 最小次数への帰着、最長路の指標、§2 の根付き木と基礎補題まで完了。
-GKS Theorem 4 の `sorry` が残る。
+結果: 証明済み。`erdos_65_parts_i` を `verify` で L1（`propext`・`Classical.choice`・`Quot.sound`）、
+`sorry` なし（2026-12-10、GKS Theorem 3 の節で完了。Finish は未実施）。
 
 規則: 前回の 61 の次から served の版で番号順に、未証明の `research solved`
 を選ぶ。62 は該当行なし、63 は外部の Lean 証明へのリンクあり、64 は
@@ -465,6 +465,27 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
   `grep`/`sed`/`tail` 2（aquifer-miss）、描画 1。残る `sorry` は `theorem3` の 1 件。
   [GKS §4, proof of Theorem 2](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=15)
 
+## Work — §5 Theorem 3 と最終目標（2026-12-10）
+
+- 論文は読み直さず、前の節の Theorem 3 の要約（`Step 0` の節）どおりに組んだ。`ε = min(ε₂, 1/82944)`、`η = ε/8`、
+  `ε₃ = η³`、`a₃ = a₂/2`、`c₅ = 1 + |c₄|/ε₃ + 1/ε₃² + |c₀|/ε`。中間のグラフは `G.Subgraph` の入れ子ではなく
+  「型 `W` 上のグラフと `G` への単射準同型」で持ち、最後に像 `Subgraph.map f ⊤` で `G.Subgraph` に戻した
+  （`Subgraph.coeSubgraph` は使わなかった。次数と頂点数の移送が 1 補題で済む）。
+- 作業ファイルに追加（すべて証明済み）: `top_eligible_of_le_one`（`ε ≤ 1` なら `⊤` が `p(G, ε)` に適格）、
+  `exists_small_dense_graph`（Corollary 4 の 1 段: `p(G, ε)` を与える部分グラフに Corollary 4、`δ ≥ εδ(G)/8`、
+  `≤ 2p(G, ε)` 頂点）、`theorem3_step`（Corollary 3 が当たるか、`18 log²|V|` 頂点未満の次の段）、
+  `theorem3_margin`（`N ≤ 18 log²(18 log²(2x))` なら `2^(16(N+1)+M) + 2 ≤ x`、`x ≥ exp((180021+M)²)`。
+  `log y = 4 log y^{1/4} ≤ 4 y^{1/4}` を `√√y` で書き、`rpow` を避けた）、**`theorem3`**。
+- メモに 2 件: `exists_subgraph_of_injective_hom`（単射準同型の像は頂点数が同じで最小次数が下がらない部分グラフ）、
+  `reciprocal_cycleLengths_le_of_injective_hom`。作業ファイルには包み。メモの再利用:
+  `cycleLengths_subset_of_injective_hom`（言葉の検索「image of a graph under an injective homomorphism …」で 1 位）、
+  `cycleLengths_finite`（メモ一覧から `get`）。
+- **最終目標 `erdos_65_parts_i` を `verify`: passed、L1、公理は `propext`・`Classical.choice`・`Quot.sound` だけ。**
+  ファイルに `sorry` は残っていない。
+- 呼び出しは `check`（`only`）4、`verify` 2（メモ移動の前後、どちらも L1）、言葉の検索 2（漸近の不等式: メモの `eventually_mul_pow_mul_pow_lt_pow`
+  が出たが自然数の多項式対指数で合わず自分で証明、単射準同型の像: 上の 1 件）、名前の検索 1
+  （`Subgraph hom injective` で `Subgraph.hom_injective`）、メモ一覧 1、`get` 2、メモ同期 1。
+
 ## friction
 
 1. 既定の uv キャッシュがサンドボックスで書き込み不可。承認を得て同じ CLI を
@@ -635,20 +656,28 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
 64. メモの import と末尾を `grep`・`sed`・`tail` で見た（friction 21・33・39・43・49 の再発）。（費用: grep 2）
 65. 飽和した木の定義と存在の主張を読むため論文の p.443–444 を描画した（friction 41・44・55 と同じ）。（費用: 描画 1）
 66. `check(only=[...])` が `DescentGraph` と関連の定義 3 件を `not_elaborated` と報告した（friction 54 の再発）。（費用: 0）
+67. 「`exp(O((log log x)²))` は十分大きい `x` で `x` 以下」を言葉で検索して、メモの自然数の多項式対指数
+    （`eventually_mul_pow_mul_pow_lt_pow`）と無関係な Mathlib の結果だけが出た。Mathlib の `isLittleO` の
+    道具（`isLittleO_log_rpow_atTop` など）へ導く候補もなく、`log y ≤ 4 y^{1/4}` から手で示した。（費用: search_query 1）
+68. `nlinarith` の heartbeat 超過で、`heartbeat_profile` の `tactics` が空だった（どの tactic が重いかの順位なし）。
+    同じ原因で定理の主張の行にも `whnf` の超過が 2 件目として出て、原因が 2 つあるように見えた。（費用: check 1）
+69. メモへの追記で末尾（名前空間が閉じているか）を見ずに済ませるため、独立した `namespace AquiferMemo … end` の
+    ブロックを末尾に足した。`search(source="memo:…")` がファイルの末尾の状態（開いた名前空間・`open`）を
+    示せば迷わない（friction 21・33・39・43・49・64 と同類）。（費用: 0）
 
 ## 数字
 
 check: ?
-verify: 31
+verify: 33
 search_query: ?
 search_name: ?
 search_source: ?
 grep_outside: 9
 papers: 1
-memo_added: 31
-memo_reused: 8
+memo_added: 33
+memo_reused: 10
 prior_art: none
 clears: 0
-friction: 66
-friction_cost: 71
+friction: 69
+friction_cost: 73
 fixed_now: 0

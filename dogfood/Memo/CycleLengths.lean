@@ -916,3 +916,59 @@ lemma exists_trim_even {α : Type*} (t : ℕ → α) (L : ℕ) (Q : α → Prop)
   · exact ⟨0, L / 2 + 1, by omega, by omega, fun j hj => hall _ (by omega)⟩
 
 end AquiferMemo
+
+namespace AquiferMemo
+
+open SimpleGraph
+open scoped Classical
+
+/-- The image of a finite graph under an injective homomorphism is a subgraph of the target
+with as many vertices and at least the same minimum degree. Use it to turn a graph found inside a
+subgraph of a subgraph (a graph on a subtype of a subtype) back into a `G.Subgraph`. -/
+lemma exists_subgraph_of_injective_hom {V W : Type*} [Fintype V] [Fintype W]
+    {G : SimpleGraph V} {G' : SimpleGraph W} (f : G' →g G) (hf : Function.Injective f) :
+    ∃ H : G.Subgraph, H.verts.ncard = Fintype.card W ∧ G'.minDegree ≤ H.coe.minDegree := by
+  refine ⟨Subgraph.map f ⊤, ?_, ?_⟩
+  · rw [Subgraph.map_verts, Subgraph.verts_top, Set.ncard_image_of_injective _ hf,
+      Set.ncard_univ, Nat.card_eq_fintype_card]
+  by_cases hW : Nonempty W
+  · obtain ⟨w₀⟩ := hW
+    have : Nonempty (Subgraph.map f ⊤).verts :=
+      ⟨⟨f w₀, by rw [Subgraph.map_verts]; exact ⟨w₀, trivial, rfl⟩⟩⟩
+    apply le_minDegree_of_forall_le_degree
+    rintro ⟨v, hv⟩
+    rw [Subgraph.map_verts] at hv
+    obtain ⟨x, -, rfl⟩ := hv
+    rw [Subgraph.coe_degree]
+    refine (G'.minDegree_le_degree x).trans ?_
+    rw [← G'.ncard_neighborSet]
+    have himg : f '' G'.neighborSet x ⊆ (Subgraph.map f ⊤).neighborSet (f x) := by
+      rintro _ ⟨y, hy, rfl⟩
+      rw [Subgraph.mem_neighborSet, Subgraph.map_adj]
+      exact ⟨x, y, by simpa using hy, rfl, rfl⟩
+    calc (G'.neighborSet x).ncard = (f '' G'.neighborSet x).ncard :=
+          (Set.ncard_image_of_injective _ hf).symm
+      _ ≤ ((Subgraph.map f ⊤).neighborSet (f x)).ncard :=
+          Set.ncard_le_ncard himg (Set.toFinite _)
+      _ = _ := by
+          unfold Subgraph.degree
+          rw [← Nat.card_eq_fintype_card, Nat.card_coe_set_eq]
+  · rw [not_nonempty_iff] at hW
+    rw [G'.minDegree_of_subsingleton]
+    exact Nat.zero_le _
+
+/-- An injective homomorphism of finite graphs can only lower the reciprocal sum of the cycle
+lengths: `∑_{ℓ ∈ C(G')} 1/ℓ ≤ ∑_{ℓ ∈ C(G)} 1/ℓ` for `G' →g G` injective. -/
+lemma reciprocal_cycleLengths_le_of_injective_hom {V W : Type} [Fintype V] [Fintype W]
+    {G : SimpleGraph V} {G' : SimpleGraph W} (f : G' →g G) (hf : Function.Injective f) :
+    (∑ᶠ a ∈ G'.cycleLengths, (1 : ℝ) / a) ≤ ∑ᶠ a ∈ G.cycleLengths, (1 : ℝ) / a := by
+  have h := cycleLengths_subset_of_injective_hom f hf
+  rw [finsum_mem_eq_finite_toFinset_sum _ (cycleLengths_finite G'),
+    finsum_mem_eq_finite_toFinset_sum _ (cycleLengths_finite G)]
+  exact Finset.sum_le_sum_of_subset_of_nonneg
+    (fun a ha => by
+      have ha' : a ∈ G'.cycleLengths := by simpa using ha
+      simpa using h ha')
+    (fun _ _ _ => by positivity)
+
+end AquiferMemo
