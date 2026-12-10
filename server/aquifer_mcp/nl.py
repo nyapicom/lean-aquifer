@@ -26,6 +26,9 @@ WEIGHTS = (3.0, 5.0, 5.0, 4.0, 1.5, 1.0, 0.5)
 COMPETITION = re.compile(r"\b(IMO|USAMO|USA(?:MO)?|olympiads?|competitions?|(?:19|20)\d\d\s+Problem\s+\d+|"
                          r"Problem\s+\d+)\b", re.I)
 RRF_K = 20
+# how deep each ranking is read before fusion; not below `limit` * 4, and not less for a small
+# `limit`: with 50, `Walk.isPath_append` was 9th of 20 but missing from a top 10 (Erdős 65 friction 26)
+DEPTH = 80
 WORD_WEIGHT = 1.0
 FORMULA_BOOST = 1.0
 SYM_WEIGHT = 1.0
@@ -52,6 +55,13 @@ MEMO_MIN_TERMS = 2
 PHRASE_WEIGHT = 1.0
 # the phrase ranking counts only among the best word matches (Q-NL-1, ADR 0023)
 PHRASE_AMONG = 50
+# Mathlib's undocumented theorems also get a ranking of their own by the words of their name (with
+# `NAME_GLOSS`): in the word ranking their name is in the type column at weight 0.5, under every
+# docstring that shares a word ("concatenation of two paths is a path" found topological `Path`s,
+# not `Walk.isPath_append`; Erdős 65 friction 26, 67). A separate ranking keeps their 230k names
+# out of the word ranking, where they pushed out the memo entries (search regression). At 1.0 two
+# regression cases at ranks 7 and 9 dropped out of their top 10.
+NAME_WEIGHT = 0.75
 STOP = set("a an and are as at be by for from has have in into is it its of on or that the then "
            "there these this to was where which with whose show prove proof lemma theorem result "
            "statement every all any some".split())
@@ -270,6 +280,8 @@ class NLIndex:
                    "dep_docs, module_doc, type, tokenize='porter unicode61 remove_diacritics 2')")
         # identifiers, numbers and symbols of the name and type (formulas in a query)
         db.execute("CREATE VIRTUAL TABLE sym USING fts5(name UNINDEXED, tokens)")
+        db.execute("CREATE VIRTUAL TABLE nm USING fts5(name UNINDEXED, words, "
+                   "tokenize='porter unicode61 remove_diacritics 2')")
         for d in docs:
             desc = self.summaries.get(d["name"], "")
             if isinstance(desc, str):
@@ -288,6 +300,9 @@ class NLIndex:
                         words, summary, uses, spell_greek(d.get("doc") or ""),
                         spell_greek("\n".join(d.get("dep_docs") or [])), spell_greek(d.get("module_doc") or ""),
                         d.get("type") or d.get("type_words") or ""))
+            if d.get("type_words"):
+                nw = name_words(d["name"])
+                db.execute("INSERT INTO nm VALUES (?,?)", (d["name"], f"{nw} {name_gloss(nw)}"))
             db.execute("INSERT INTO sym VALUES (?,?)", (d["name"], sym_terms(
                 d.get("sym_name", d["name"]) + " " + (d.get("type") or d.get("sym_type") or ""))))
         db.commit()
@@ -328,7 +343,7 @@ class NLIndex:
                 self.version = version
         # Reciprocal rank fusion of the word ranking and the symbol ranking: a description in
         # words and a formula in the same query both count.
-        depth = max(50, limit * 4)
+        depth = max(DEPTH, limit * 4)
         scores: dict[str, float] = {}
         q = fts_query(query) if "words" in parts else ""
         word_ranked: list[str] = []
@@ -355,6 +370,10 @@ class NLIndex:
                         f"ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?",
                         (f"{MEMO_COLUMNS} : ({q})", *matches, MEMO_DEPTH))):
                     scores[name] = scores.get(name, 0) + MEMO_WEIGHT / (RRF_K + r + 1)
+        if q and NAME_WEIGHT:
+            for r, (name,) in enumerate(self.db.execute(
+                    "SELECT name FROM nm WHERE nm MATCH ? ORDER BY rank, name LIMIT ?", (q, depth))):
+                scores[name] = scores.get(name, 0) + NAME_WEIGHT / (RRF_K + r + 1)
         pq = phrase_query(query) if "phrases" in parts else ""
         if pq and (q == "" or word_ranked):
             # among the word matches only: a document that matches one phrase of the query and

@@ -2,6 +2,12 @@
 
 開発計画の改修候補に溜まっていた「直したもの」を、ADR 0025 で開発計画から外したときにここへ移した（文面はそのまま。新しいものが上）。リンクはこのファイルからの相対に直した。
 
+- 2026-12-10 改修の周 12 回目（回数 2 以上の候補 3 件を次の問題の前に。候補 5 件 → 4 件）:
+  - 言葉の検索で docstring のない Mathlib の定理（65 の 26・67、`[3|4]` のうち 2 つ）: その定理に名前の語（`NAME_GLOSS` 付き）だけの順位を別に作り、重み 0.75 で融合する（`nl.py` の `nm`。語の順位に入れるとメモが押し出される）。重み 1.0 では既存の 2 件（7・9 位）が 10 位外に落ちた。融合の前に読む深さを `limit` によらず 80 にした（50 では 20 件中 9 位の `Walk.isPath_append` が上位 10 件に出なかった）。索引の写しで重みを比べ、MCP で同じセッションの中で「the concatenation of two paths in a simple graph is a path」に `Walk.isPath_append` が 9 位（`limit=10`）、「log is little o of a power at infinity」に `isLittleO_log_rpow_atTop` が 2 位。「… is a cycle」は 7 位。3 件を検索回帰に追加し 27/27 通過。6 の `Set.one_lt_ncard_iff`（"two distinct elements"）は名前に語がなく（`one lt ncard`）、名前の順位でも 36 位で残す
+  - `did_you_mean` の存在しない補題の代わり（51・62）: 名前の語の順位で `Subgraph.degree_top` → `neighborSet_top`、`List.mem_concat` → `Walk.support_concat` を試したが届かない（共通の語がない）。先送り
+  - メモの細かい import の不足（17・50、`[2|2]`）: `check(imports=[…])`。`uses_outside_imports` をファイルの import ではなく渡したモジュールから判定し（Lean 側 `reach_imports`）、`missing_imports`（モジュール → 使う定数、`only` の宣言だけ）を返す。MCP（`mcp_session.py`）で、`import Mathlib` の下書きを 65 の当時の `memo:CycleLengths` の import で `check` すると `Mathlib.Data.Set.Card.Arithmetic`（`Finset.set_ncard_biUnion_le`）と `Mathlib.Analysis.Complex.ExponentialBounds`（`Real.exp_one_lt_d9`）が出て、足すと空になるのを確認。スキルのメモの節に手順を書いた。単体テスト
+  - Lean v4.36.0 の `lake test`・`lake build aquifer-serve`、Python の単体・統合テスト 91 件、検索回帰 27/27 が通過
+
 - 2026-12-10 改修の周 11 回目（Erdős 65 の候補 9 件 → 5 件）:
   - `search(source="memo:<Topic>")` に `file`（編集する `dogfood/Memo/…` の実パス）と `layout`（import の一覧、最上位の名前空間を閉じる最後の `end` の行 `append.before_line` と、そこで効いている `open`・`variable`、閉じていないスコープ `open_at_end`）。MCP で `memo:CycleLengths` の import 11 件と `before_line: 974`・`open SimpleGraph`・`open scoped Classical` を確認（65 の 21・33・39・43・48・49・64・69、`[8|10]`）。`test_memo.py`
   - 失敗した `omega` に `note_omega`: 同じ表示の原子（隠れたインスタンスの違い）、`?m` を含む原子（決まらなかった暗黙引数）、ファイルの上の行で `set`/`let` した名前を含む原子、使われなかった仮定の読み方。MCP で `Decidable` だけ違う `Finset.filter` の濃度 2 つ（14 の形）に注が付くのを確認。`?m` と `set` の形は小さな例で `omega` が通ってしまい再現できず、記録の文面の合成メッセージで単体テストにした（13・14・24・32・36・58・61、`[7|10]`）。32（自然数の引き算の切り捨て）は原子から読めないので対象外

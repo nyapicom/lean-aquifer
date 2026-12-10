@@ -753,6 +753,33 @@ class PartialCheckTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("note_only", r)
 
 
+class MissingImportsTests(unittest.IsolatedAsyncioTestCase):
+    async def test_imports_are_sent_and_outside_uses_become_missing_imports(self):
+        """dogfood/log/2026-12-06-erdos65-cycle-lengths.md friction 17, 50: a draft under
+        `import Mathlib` checked against the memo file's imports names the modules to add."""
+        sent = {}
+
+        def answer(req):
+            sent.update(req)
+            return {"ok": True, "passed": True, "messages": [], "decls": [], "uses_outside_imports": [
+                {"decl": "draft_ncard", "name": "Finset.set_ncard_biUnion_le",
+                 "module": "Mathlib.Data.Set.Card.Arithmetic"},
+                {"decl": "draft_e", "name": "Real.exp_one_lt_d9",
+                 "module": "Mathlib.Analysis.Complex.ExponentialBounds"},
+                {"decl": "other", "name": "Real.pi_gt_three", "module": "Mathlib.Analysis.Real.Pi.Bounds"}]}
+        server = SimpleNamespace(request=AsyncMock(side_effect=answer))
+        src = "import Mathlib\n\ntheorem draft_ncard : True := trivial\n\ntheorem draft_e : True := trivial\n"
+        with patch.object(main, "lean", server, create=True):
+            r = await main.check(src, suggest=False, only=["draft_ncard", "draft_e"],
+                                 imports=["Mathlib.Tactic"])
+        self.assertEqual(sent["reach_imports"], ["Mathlib.Tactic"])
+        self.assertEqual(r["missing_imports"], [
+            {"module": "Mathlib.Analysis.Complex.ExponentialBounds", "uses": ["Real.exp_one_lt_d9"]},
+            {"module": "Mathlib.Data.Set.Card.Arithmetic", "uses": ["Finset.set_ncard_biUnion_le"]}])
+        self.assertNotIn("uses_outside_imports", r)
+        self.assertNotIn("note_outside", r)
+
+
 class PartialGoalLineTests(unittest.TestCase):
     def test_goal_at_the_sorry_of_a_multiline_statement_is_dropped(self):
         # Erdős 65 friction 20: suggestions for skipped proofs whose `sorry` is below the name

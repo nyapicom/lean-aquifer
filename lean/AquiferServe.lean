@@ -284,7 +284,14 @@ def Server.check (s : Server) (req : Json) : IO Json := do
     -- natural-language suggestions of the MCP layer (ADR 0014)
     let wantText := (req.getObjValAs? Bool "goal_text").toOption.getD false
     let goals ← if wantText && !r.ok then openGoals r else pure #[]
-    let reach ← reachableModules s.env src
+    -- "reach_imports": judge `uses_outside_imports` against these modules instead of the file's
+    -- own imports: the imports of the memo file a draft's lemmas will move to (a draft under
+    -- `import Mathlib` passed `check`, and the memo sync then failed on a missing fine import;
+    -- dogfood/log/2026-12-06-erdos65-cycle-lengths.md friction 17, 50)
+    let reachSrc := match (req.getObjValAs? (Array String) "reach_imports").toOption with
+      | some ms => String.join (ms.toList.map (s!"import {·}\n"))
+      | none => src
+    let reach ← reachableModules s.env reachSrc
     let outside := usedOutsideImports s.env reach r.env
     let messages := r.messages.map fun m =>
       let text := (m.getObjValAs? String "text").toOption.getD ""

@@ -22,3 +22,6 @@
 {"query": "cross G A B over a disjoint union of parts is the sum; exists disjoint parts of given size", "imports": ["AquiferMemo.InducedDensity", "AquiferMemo.InducedFree"], "expect": ["AquiferMemo.cross_eq_sum"], "within": 5, "origin": "dogfood/log/2026-12-03-erdos61-p5.md friction 22"}
 {"query": "the concatenation of two paths in a simple graph that share only an endpoint is a path", "expect": ["AquiferMemo.isPath_append_of_inter"], "within": 3, "origin": "dogfood/log/2026-12-06-erdos65-cycle-lengths.md friction 26"}
 {"query": "a vertex at distance n+1 has a neighbor at distance n", "expect": ["AquiferMemo.exists_adj_dist_eq_pred"], "within": 3, "origin": "dogfood/log/2026-12-06-erdos65-cycle-lengths.md friction 63"}
+{"query": "the concatenation of two paths in a simple graph is a path", "expect": ["SimpleGraph.Walk.isPath_append", "SimpleGraph.Walk.isPath_append'"], "within": 10, "origin": "dogfood/log/2026-12-06-erdos65-cycle-lengths.md friction 26"}
+{"query": "the concatenation of two paths is a cycle", "expect": ["SimpleGraph.Walk.IsPath.isCycle_append"], "within": 10, "origin": "dogfood/log/2026-12-06-erdos65-cycle-lengths.md friction 26"}
+{"query": "log is little o of a power at infinity", "expect": ["isLittleO_log_rpow_atTop"], "within": 5, "origin": "dogfood/log/2026-12-06-erdos65-cycle-lengths.md friction 67"}

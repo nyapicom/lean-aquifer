@@ -1004,9 +1004,23 @@ def unrelated_outside(r: dict) -> None:
             del m["outside_imports"]
 
 
+def missing_imports(r: dict, only: list[str] | None) -> None:
+    """With `check(imports=…)`, `uses_outside_imports` is judged against those modules: report it
+    as the imports to add (`missing_imports`: module → constants), for the declarations in `only`
+    (and their auxiliary declarations) when given. Not a `verify` warning, so no `note_outside`."""
+    rows = r.pop("uses_outside_imports", None) or []
+    if only:
+        names = set(only)
+        rows = [x for x in rows if x.get("decl") in names or x.get("decl", "").rsplit(".", 1)[-1] in names]
+    by_module: dict[str, list[str]] = {}
+    for x in rows:
+        by_module.setdefault(x["module"], []).append(x["name"])
+    r["missing_imports"] = [{"module": m, "uses": sorted(set(ns))} for m, ns in sorted(by_module.items())]
+
+
 @mcp.tool(structured_output=False)
 async def check(file: str, suggest: bool = True, details: bool = False,
-                only: list[str] | None = None) -> dict:
+                only: list[str] | None = None, imports: list[str] | None = None) -> dict:
     """Elaborate a Lean file against the served Mathlib (in seconds). `file` is the file's text
     or the absolute path of a `.lean` file (line numbers refer to that file). Imports must be modules of
     the served environment (e.g. `import Mathlib`). Returns `passed`, the messages (errors with
@@ -1045,7 +1059,11 @@ arguments (and a `rw` whose pattern occurs in the target as printed) carries `no
     taken as `sorry` (statements, definitions and instances are still elaborated, line numbers
     are unchanged). For a long file (one request has a time limit, about 60 s): pass the
     declarations you changed; their `sorry` warnings and dependents are not reported for the
-    skipped ones (`skipped_proofs` counts them). Run a full `check` or `verify` at the end."""
+    skipped ones (`skipped_proofs` counts them). Run a full `check` or `verify` at the end.
+    `imports`: the modules the declarations will be compiled with instead of the file's own
+    imports, e.g. a memo file's (`search(source="memo:<Topic>")` gives them in `layout`). Before
+    moving lemmas from a draft under `import Mathlib`, pass these (and `only` with the lemmas):
+    `missing_imports` lists, by module, the constants those modules do not reach."""
     enabled = suggest and os.environ.get("AQUIFER_CHECK_SUGGESTIONS", "on") != "off"
     by_meaning = enabled and os.environ.get("AQUIFER_NL_SEARCH") != "off" and \
         os.environ.get("AQUIFER_CHECK_NL_SUGGESTIONS", "on") != "off"
@@ -1056,7 +1074,12 @@ arguments (and a `rw` whose pattern occurs in the target as printed) carries `no
     sent = file
     if only:
         sent, skipped, unknown = partial.skip_proofs(file, only)
-    r = await lean.request({"op": "check", "file": sent, "suggest": enabled, "goal_text": by_meaning})
+    req = {"op": "check", "file": sent, "suggest": enabled, "goal_text": by_meaning}
+    if imports is not None:
+        req["reach_imports"] = list(imports)
+    r = await lean.request(req)
+    if isinstance(r, dict) and imports is not None:
+        missing_imports(r, only)
     if isinstance(r, dict) and only:
         partial.drop_skipped(r, skipped, sent)
         r["skipped_proofs"] = len(skipped)

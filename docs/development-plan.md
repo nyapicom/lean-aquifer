@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-10（改修の周 11 回目。候補 9 件 → 5 件）
+最終更新: 2026-12-10（改修の周 12 回目。候補 5 件 → 4 件）
 
 ## 目標と今の進め方
 
@@ -26,13 +26,12 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [7 回目](retro/2026-12-06.md)）。
 
-1. 次の問題（Erdős 65 の次の `research solved`。ルール 2 の番号順）。ふりかえり 8 回目は 65 と次の 2 問の後。Erdős 65 `parts.i` は証明済み（2026-12-10、`verify` L1）で、Palomar に申請した（https://github.com/nyapicom/erdos65-cycle-lengths commit 2344fd9、submission `158wqgodhbrp`、審査はふりかえりで見る）。[作業記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)。2026-12-10 の改修の周 11 回目で直したものは[改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)
+1. 次の問題（Erdős 65 の次の `research solved`。ルール 2 の番号順）。ふりかえり 8 回目は 65 と次の 2 問の後。Erdős 65 `parts.i` は証明済み（2026-12-10、`verify` L1）で、Palomar に申請した（https://github.com/nyapicom/erdos65-cycle-lengths commit 2344fd9、submission `158wqgodhbrp`、審査はふりかえりで見る）。[作業記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)。2026-12-10 の改修の周 11・12 回目で直したものは[改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
-- 言葉の検索で docstring のない Mathlib の定理（`Walk.isPath_append`・`IsPath.isCycle_append`・`Set.one_lt_ncard_iff`・`isLittleO_log_rpow_atTop`）が出ない。名前と型の語は重み 0.5 の列だけで、docstring のある位相の `Path` などに負ける（65 の 6・26・67。メモの補題は周 11 で 1 位になった）`[3|4]`
-- `did_you_mean` が存在しない補題の代わり（`Subgraph.degree_top` → `neighborSet_top`、`List.mem_concat` → `Walk.support_concat` が既に `++`）を示さない（51・62）`[2|3]`。近い綴りの名前がないので、名前の語での言葉の検索に回す案。先送り: 上の候補と同じ索引の改修でまとめて直す
-- メモの細かい import で足りないことが同期のビルドで初めて分かる（17・50）`[2|2]`。周 11 で失敗の表示は Lean の誤りと import の調べ方だけにした。`check` の時点で気づく仕組みは残す
+- `did_you_mean` が存在しない補題の代わり（`Subgraph.degree_top` → `neighborSet_top`、`List.mem_concat` → `Walk.support_concat` が既に `++`）を示さない（51・62）`[2|3]`。先送り: 周 12 で名前の語の順位を試したが共通の語がなく届かない。意味で引く手段（型の形・定義の展開）が要る
+- 言葉の検索で `Set.one_lt_ncard_iff` が "two distinct elements" から出ない（6）`[1|1]`。名前に語がなく（`one lt ncard`）、周 12 の名前の順位でも 36 位
 - 同期済みのメモファイルへの `check` が 1855 秒無応答（16）`[1|1+30 分]`。メモ同期が約 5 分（5・47）`[2|0]`。先送り: 費用 0 で、`lake build` の時間なので直す手がない
 - `heartbeat_profile` の `tactics` が空（68）`[1|1]`
 

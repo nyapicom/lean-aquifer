@@ -146,7 +146,10 @@ Keep the memo small: before adding an entry, `search` for it (an existing entry 
 may already say it), and prefer generalizing an existing entry over adding a near-duplicate.
 
 Keep memo files by topic in `dogfood/Memo/` (e.g. `Memo/Triangle.lean`, namespace `AquiferMemo`),
-separate from the work file. After adding or changing an entry, run `python3 dogfood/memo_sync.py`
+separate from the work file. Before moving lemmas from a draft under `import Mathlib`, `check` the
+draft with `imports` set to the memo file's (`layout.imports`) and `only` set to those lemmas: add
+the modules in `missing_imports` to the memo file (otherwise the sync's build fails on them).
+After adding or changing an entry, run `python3 dogfood/memo_sync.py`
 (builds the memo in the served project, about a minute): a work file can then
 `import AquiferMemo.Triangle` (in `check` and `verify`), and the entry is found by `search` as
 corpus `memo`. A running MCP server picks the change up at its next call (it restarts its Lean
