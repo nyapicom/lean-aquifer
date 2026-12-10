@@ -12,10 +12,10 @@ Corollary 1 gives constant reciprocal mass above the smaller graph's order.
 Iterate on the order, adding the contributions on disjoint length bands.
 The accumulated mass or the terminal graph's bound yields Ω(log d).
 
-次: cycle pieces proved (`cycle_of_tree_paths_and_joins`, `exists_graph_path_same_depth`,
-`exists_join_path`, `not_mem_cone_of_coneDistance`). Next GKS p.449–452: index set I (branching x_r
-on claim4's path), z_i ∈ Z in the off-path child's cone, n-neighbors via claim2; then C1–C3, Claim 5
-(r(i') ≤ r(i)) and "≥ |I|/2 distinct lengths in [?, 4n]" as a lemma on `G.cycleLengths`.
+次: GKS Theorem 1 proved as `GksRootedTree.theorem1` (some `n ≥ m` has `≥ n/8` distinct cycle
+lengths `≤ 4n + 2`). Next: wrap it for a graph (binary maximal tree via
+`exists_binary_maximal_of_neighbors`, `m` from `claim3_threshold`/`claim4_threshold`, reciprocal
+mass `≥ 1/48`), then §4–5 (Theorem 3, Corollary 1) towards `gks_descent_step`.
 -/
 import FormalConjectures.ErdosProblems.«65»
 import AquiferMemo.CycleLengths
@@ -2125,30 +2125,6 @@ lemma GksRootedTree.claim4 {V : Type*} [Fintype V] {G : SimpleGraph V}
   have h4 : M ^ 4 * 81 ^ j * 2 ^ (4 * t) ≤ M ^ 4 * 81 ^ j * 2 ^ j := Nat.mul_le_mul_left _ h3
   omega
 
-/-- If `f` takes different values at any two indices of `s ⊆ ℕ` that are at least `2` apart,
-then `s` has at most twice as many elements as `f` has values on it: `#s ≤ 2 #f(s)`. To count
-distinct values (e.g. distinct cycle lengths) of a sequence that strictly decreases over every
-two steps. -/
-lemma card_le_two_mul_card_image_of_step (s : Finset ℕ) {β : Type*} [DecidableEq β]
-    (f : ℕ → β) (hf : ∀ i ∈ s, ∀ j ∈ s, i + 2 ≤ j → f i ≠ f j) :
-    s.card ≤ 2 * (s.image f).card := by
-  refine Finset.card_le_mul_card_image s 2 (fun b _ => ?_)
-  set t := s.filter (fun a => f a = b) with ht_def
-  by_cases ht : t.Nonempty
-  · have hsub : t ⊆ {t.min' ht, t.min' ht + 1} := by
-      intro a ha
-      have hm := t.min'_le a ha
-      have hmt := t.min'_mem ht
-      replace ha := Finset.mem_filter.mp ha
-      replace hmt := Finset.mem_filter.mp hmt
-      have : a ≤ t.min' ht + 1 := by
-        by_contra h
-        exact hf _ hmt.1 a ha.1 (by omega) (hmt.2.trans ha.2.symm)
-      simp only [Finset.mem_insert, Finset.mem_singleton]
-      omega
-    exact (Finset.card_le_card hsub).trans Finset.card_le_two
-  · rw [Finset.not_nonempty_iff_eq_empty.mp ht]
-    simp
 namespace GksRootedTree
 
 variable {V : Type*} {G : SimpleGraph V} (T : GksRootedTree G)
@@ -2839,7 +2815,7 @@ lemma exists_distinct_cycle_lengths_of_branching [Finite V] {F : G.Subgraph}
   obtain ⟨L, hL, hdec⟩ :=
     T.exists_cycle_lengths_of_branching x zf I top hs hwd hℓ hxs hxd hIt hoff hzd hzs hR
   refine ⟨I.image L, ?_, ?_,
-    card_le_two_mul_card_image_of_step I L (fun i hi j hj h => (hdec i hi j hj h).ne')⟩
+    AquiferMemo.card_le_two_mul_card_image_of_step I L (fun i hi j hj h => (hdec i hi j hj h).ne')⟩
   · intro l hl
     obtain ⟨i, hi, rfl⟩ := Finset.mem_image.mp hl
     exact (hL i hi).1

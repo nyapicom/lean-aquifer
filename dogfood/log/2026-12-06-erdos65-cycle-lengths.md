@@ -321,6 +321,34 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
   名前の検索 4、メモ一覧 1、`get` 1、メモ同期 1（約 5 分）。
   [GKS §3, Procedure Cycles](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=10)
 
+
+## Work — §3 Procedure Cycles、Claim 5、Theorem 1 の数え上げ（2026-12-10）
+
+- 論文 p.449–453 を前の節で描画した画像で読み直した（取得なし）。GKS の手続き C0–C3 は
+  逐次の定義だが、形式化では「各 `i ∈ I` に閉路長 `L i ≤ 4n + 2` があり、`i + 2 ≤ i'` なら
+  `L i' < L i`」を示す形にした。C2 の領域（三つ組のない添字以降）は長さ `2(h - d(x_i)) + 2`、
+  それより前は `U'` を最長にする三つ組（最小共通祖先の深さ `lcaDepth` を `Nat.find` で最小に）。
+  `z_n := x_n` は Claim 4 の主張から `Z` に入ると言えないので、最後の branching 頂点の道側の子の
+  cone にある `Z` の頂点を `z_top` にした（論文の `z_n` の代わり、`top = n - 1`）。
+- 作業ファイルに追加（すべて証明済み）: `lcaDepth`・`exists_lca`・`le_lcaDepth`・
+  `lcaDepth_lt_of_mem_of_not_mem`・`exists_graph_path_lca`（`U'(a, b)` の長さを
+  `2 (d a - lcaDepth a b)` に固定）、`exists_join_walk_mem`・`IsJoinPair`（同じ中心の木の外の
+  join の組でない）・`exists_join_walks`、`cycle_of_joinPair`（C3 の閉路 `H(i)`）、
+  `cycle_of_common_center`（C2 の閉路）、`IsRNbr`・`IsTriple`、`claim5`（Claim 5）、
+  `exists_common_center`（C2 の共通の中心）、`exists_cycle_lengths_of_branching`（手続きと
+  Claim 5 の組み立て）、`exists_distinct_cycle_lengths_of_branching`、`isRNbr_of_coneDistance`
+  （`n`-neighbor は `s` の親の cone にあり `s` の cone の外）、
+  `exists_distinct_cycle_lengths_of_path`（Claim 4 の道から添字・`z_i`・`z_top` を作る）、
+  `theorem1`（Claims 1–4 から、ある `n ≥ m` で `≤ 4n + 2` の相異なる閉路長が `n/8` 個以上。
+  独立 `verify` で L1）。
+- メモに 1 件: `card_le_two_mul_card_image_of_step`（2 以上離れた添字で値が異なれば
+  `#s ≤ 2 #f(s)`。Mathlib の `Finset.card_le_mul_card_image` を名前の検索で見つけた）。
+  メモの再利用: `length_add_mem_cycleLengths_of_paths`（メモ一覧で型を確かめ C2 の閉路に使った）。
+- 呼び出しは `check`（`only`）8、`verify` 2（メモ移動の前後）、名前の検索 1、メモ一覧 1、`get` 1、
+  メモ同期 1、メモの先頭と末尾の `grep`/`tail` 2（aquifer-miss）。言葉の検索は不要だった。
+  残る `sorry` は `gks_descent_step` の 1 件。
+  [GKS §3, Claim 5](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=11)
+
 ## friction
 
 1. 既定の uv キャッシュがサンドボックスで書き込み不可。承認を得て同じ CLI を
@@ -413,20 +441,31 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
     失敗になった。`(Walk.length_map _ _).trans` と型注釈付きの `have` で揃えた。
     （費用: 同じ check 内で 0）
 
+31. `choose!` が `i ∈ I →` の依存を外せず、`zo i : i ∈ I → ↑T.graph.verts` の型不一致が
+    4 か所に出た。原因は対象の型 `T.graph.verts` の `Nonempty` がないこと。`check` の誤りは
+    型の差だけで `Nonempty` の不足を示さない。`have : Nonempty T.graph.verts := ⟨s⟩` で直した。
+    （費用: check 1）
+32. `omega` の反例が `n`・`height`・`ℓ` を消した後の制約だけを示し、失敗の原因（`n = 0` で
+    `n - 1` が切り捨てられる場合）が読み取れなかった。中間の不等式を足しても通らず、
+    `depth (x i) < height` を文脈に足して通った。（費用: check 2）
+33. メモへの追記で、メモの import と末尾を `head`・`tail` で見た（friction 21 の再発）。
+    （費用: grep 2）
+34. `check(only=[...])` が変えていない `DescentGraph` と関連の定義 3 件を毎回
+    `not_elaborated` と報告した（friction 10・25 の再発）。`verify` で全体を確かめた。（費用: 0）
 
 ## 数字
 
 check: ?
-verify: 21
+verify: 23
 search_query: ?
 search_name: ?
 search_source: ?
-grep_outside: 1
+grep_outside: 3
 papers: 1
-memo_added: 20
-memo_reused: 2
+memo_added: 21
+memo_reused: 3
 prior_art: none
 clears: 0
-friction: 30
-friction_cost: 35
+friction: 34
+friction_cost: 40
 fixed_now: 0

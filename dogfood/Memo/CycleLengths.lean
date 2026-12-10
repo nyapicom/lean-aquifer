@@ -568,4 +568,28 @@ lemma length_mem_cycleLengths_of_four_paths {V : Type*} {G : SimpleGraph V} {S :
 
 end WalkCycles
 
+/-- If `f` takes different values at any two indices of `s ⊆ ℕ` that are at least `2` apart,
+then `s` has at most twice as many elements as `f` has values on it: `#s ≤ 2 #f(s)`. To count
+distinct values (e.g. distinct cycle lengths) of a sequence that strictly decreases over every
+two steps. -/
+lemma card_le_two_mul_card_image_of_step (s : Finset ℕ) {β : Type*} [DecidableEq β]
+    (f : ℕ → β) (hf : ∀ i ∈ s, ∀ j ∈ s, i + 2 ≤ j → f i ≠ f j) :
+    s.card ≤ 2 * (s.image f).card := by
+  refine Finset.card_le_mul_card_image s 2 (fun b _ => ?_)
+  set t := s.filter (fun a => f a = b) with ht_def
+  by_cases ht : t.Nonempty
+  · have hsub : t ⊆ {t.min' ht, t.min' ht + 1} := by
+      intro a ha
+      have hm := t.min'_le a ha
+      have hmt := t.min'_mem ht
+      replace ha := Finset.mem_filter.mp ha
+      replace hmt := Finset.mem_filter.mp hmt
+      have : a ≤ t.min' ht + 1 := by
+        by_contra h
+        exact hf _ hmt.1 a ha.1 (by omega) (hmt.2.trans ha.2.symm)
+      simp only [Finset.mem_insert, Finset.mem_singleton]
+      omega
+    exact (Finset.card_le_card hsub).trans Finset.card_le_two
+  · rw [Finset.not_nonempty_iff_eq_empty.mp ht]
+    simp
 end AquiferMemo
