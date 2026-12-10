@@ -2,6 +2,8 @@ import Mathlib.Combinatorics.SimpleGraph.DegreeSum
 import Mathlib.Combinatorics.SimpleGraph.DeleteEdges
 import Mathlib.Combinatorics.SimpleGraph.Subgraph
 import Mathlib.Tactic
+import Mathlib.Analysis.PSeries
+import Mathlib.Data.Set.Card.Arithmetic
 import FormalConjecturesForMathlib.Combinatorics.SimpleGraph.Circumference
 
 /-! Memo entries on the minimum-degree core and cycle lengths of a finite simple graph. -/
@@ -403,5 +405,73 @@ lemma le_two_mul_card_filter_of_cover {α : Type*} (A : Set α) (s : ℕ → α)
         omega
       · simp only [h, ↓reduceIte] at e2
         omega
+
+/-- Weighted pigeonhole for a cover: if a nonempty finite set `A` is covered by the sets
+`B i` (`i ∈ s`) and the positive weights satisfy `∑ 1 / w i ≤ 1`, then some `B i` contains
+at least a `1 / w i` fraction of `A`. Use it to pick one class of a cover that is large
+relative to a summable budget, e.g. `w i = i ^ 2` (GKS) or `w i = #s` (plain pigeonhole). -/
+theorem exists_le_mul_ncard_inter_of_cover {α ι : Type*} {A : Set α} (hA : A.Finite)
+    (hne : A.Nonempty) (s : Finset ι) (B : ι → Set α) (hcover : A ⊆ ⋃ i ∈ s, B i)
+    (w : ι → ℝ) (hw : ∀ i ∈ s, 0 < w i) (hsum : ∑ i ∈ s, (w i)⁻¹ ≤ 1) :
+    ∃ i ∈ s, (A.ncard : ℝ) ≤ w i * (A ∩ B i).ncard := by
+  by_contra! h
+  have hs : s.Nonempty := by
+    obtain ⟨x, hx⟩ := hne
+    obtain ⟨i, hi, -⟩ := Set.mem_iUnion₂.mp (hcover hx)
+    exact ⟨i, hi⟩
+  have hApos : (0 : ℝ) < A.ncard := by exact_mod_cast (Set.ncard_pos hA).mpr hne
+  have hcov : A ⊆ ⋃ i ∈ s, A ∩ B i := by
+    intro x hx
+    obtain ⟨i, hi, hxi⟩ := Set.mem_iUnion₂.mp (hcover hx)
+    exact Set.mem_iUnion₂.mpr ⟨i, hi, hx, hxi⟩
+  have h1 : (A.ncard : ℝ) ≤ ∑ i ∈ s, ((A ∩ B i).ncard : ℝ) := by
+    have := (Set.ncard_le_ncard hcov (Set.Finite.biUnion s.finite_toSet
+      (fun i _ => hA.subset Set.inter_subset_left))).trans (Finset.set_ncard_biUnion_le s _)
+    exact_mod_cast this
+  have h2 : ∑ i ∈ s, ((A ∩ B i).ncard : ℝ) < ∑ i ∈ s, (A.ncard : ℝ) * (w i)⁻¹ := by
+    apply Finset.sum_lt_sum_of_nonempty hs
+    intro i hi
+    rw [lt_mul_inv_iff₀ (hw i hi), mul_comm]
+    exact h i hi
+  rw [← Finset.mul_sum] at h2
+  nlinarith
+
+/-- Pigeonhole with inverse-square budget (GKS §3 Claim 2): if a nonempty finite set `A` is
+covered by sets `B i` with indices `i ≥ 2`, then `#A ≤ i ^ 2 * #(A ∩ B i)` for some `i`,
+since `∑_{i ≥ 2} 1 / i ^ 2 ≤ 1`. -/
+theorem exists_le_sq_mul_ncard_inter_of_cover {α : Type*} {A : Set α} (hA : A.Finite)
+    (hne : A.Nonempty) (s : Finset ℕ) (B : ℕ → Set α) (hcover : A ⊆ ⋃ i ∈ s, B i)
+    (hs : ∀ i ∈ s, 2 ≤ i) : ∃ i ∈ s, A.ncard ≤ i ^ 2 * (A ∩ B i).ncard := by
+  have hsub : s ⊆ Finset.Ioo 1 (s.sup id + 1) := by
+    intro i hi
+    have := Finset.le_sup (f := id) hi
+    have := hs i hi
+    simp only [id] at *
+    rw [Finset.mem_Ioo]
+    omega
+  have hsum : ∑ i ∈ s, (((i : ℝ) ^ 2))⁻¹ ≤ 1 := by
+    refine (Finset.sum_le_sum_of_subset_of_nonneg hsub (fun _ _ _ => by positivity)).trans ?_
+    have := sum_Ioo_inv_sq_le (α := ℝ) 1 (s.sup id + 1)
+    norm_num at this ⊢
+    linarith
+  obtain ⟨i, hi, hle⟩ := exists_le_mul_ncard_inter_of_cover hA hne s B hcover
+    (fun i => (i : ℝ) ^ 2) (fun i hi => by have := hs i hi; positivity) hsum
+  exact ⟨i, hi, by exact_mod_cast hle⟩
+
+/-- Plain pigeonhole for a cover: a nonempty finite set covered by the sets `B i` (`i ∈ s`)
+meets one of them in at least `#A / #s` elements, `#A ≤ #s * #(A ∩ B i)`. -/
+theorem exists_le_card_mul_ncard_inter_of_cover {α ι : Type*} {A : Set α} (hA : A.Finite)
+    (hne : A.Nonempty) (s : Finset ι) (B : ι → Set α) (hcover : A ⊆ ⋃ i ∈ s, B i) :
+    ∃ i ∈ s, A.ncard ≤ s.card * (A ∩ B i).ncard := by
+  have hs : s.Nonempty := by
+    obtain ⟨x, hx⟩ := hne
+    obtain ⟨i, hi, -⟩ := Set.mem_iUnion₂.mp (hcover hx)
+    exact ⟨i, hi⟩
+  have hc : (0 : ℝ) < s.card := by exact_mod_cast hs.card_pos
+  obtain ⟨i, hi, hle⟩ := exists_le_mul_ncard_inter_of_cover hA hne s B hcover
+    (fun _ => (s.card : ℝ)) (fun _ _ => hc) (by
+      rw [Finset.sum_const, nsmul_eq_mul, mul_inv_cancel₀ hc.ne'])
+  exact ⟨i, hi, by exact_mod_cast hle⟩
+
 
 end AquiferMemo
