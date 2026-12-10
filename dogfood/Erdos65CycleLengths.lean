@@ -2718,6 +2718,135 @@ lemma exists_common_center {F : G.Subgraph} {w s : T.graph.verts} {ℓ : ℕ} {J
     exact h3
   · exact h1
 
+/-- GKS §3, Procedure Cycles (C0–C3) with Claim 5. Data: the path `x` of Claim 4 below the
+Claim 3 cone root `s` (`x i` at depth `depth s + i`), the index set `I` of its branching
+vertices, and top vertices `z i` (`i ∈ I`) in the cone of a child of `x i` off the path, plus
+`z top` for an index `top` above `I`, such that the `z k` with `k > i` lie in the cone of the
+other child of `x i`; every `z k` has an `R`-neighbor at level `ℓ` in the cone of `w`
+(`depth w + n ≥ height`) outside the cone of `s`. Then each `i ∈ I` gets a cycle length
+`L i ≤ 4 n + 2` (`2 (n - i) + r(i) + e(i)` in GKS), and `L i' < L i` whenever `i + 2 ≤ i'`. -/
+lemma exists_cycle_lengths_of_branching [Finite V] {F : G.Subgraph} {w s : T.graph.verts}
+    {ℓ n : ℕ} (x zf : ℕ → T.graph.verts) (I : Finset ℕ) (top : ℕ)
+    (hs : T.depth s + (n - 1) = T.height) (hwd : T.height ≤ T.depth w + n)
+    (hℓ : ℓ ≤ T.height)
+    (hxs : ∀ i ∈ I, x i ∈ T.cone s) (hxd : ∀ i ∈ I, T.depth (x i) = T.depth s + i)
+    (hIt : ∀ i ∈ I, i < top)
+    (hoff : ∀ i ∈ I, ∃ c₁ ∈ T.children (x i), ∃ c₂ ∈ T.children (x i), c₁ ≠ c₂ ∧
+      zf i ∈ T.cone c₁ ∧ ∀ k ∈ insert top (I : Set ℕ), i < k → zf k ∈ T.cone c₂)
+    (hzd : ∀ k ∈ insert top (I : Set ℕ), T.depth (zf k) = T.height)
+    (hzs : ∀ k ∈ insert top (I : Set ℕ), zf k ∈ T.cone s)
+    (hR : ∀ k ∈ insert top (I : Set ℕ), ∃ a, T.IsRNbr F w s ℓ (zf k) a) :
+    ∃ L : ℕ → ℕ, (∀ i ∈ I, L i ∈ G.cycleLengths ∧ L i ≤ 4 * n + 2) ∧
+      ∀ i ∈ I, ∀ i' ∈ I, i + 2 ≤ i' → L i' < L i := by
+  classical
+  set J : Set ℕ := insert top (I : Set ℕ) with hJ
+  have hIJ : ∀ i ∈ I, i ∈ J := fun i hi => Set.mem_insert_of_mem _ hi
+  have htopJ : top ∈ J := Set.mem_insert _ _
+  let Tr := T.IsTriple F w s ℓ J zf
+  let C2 : ℕ → Prop := fun i => ∃ i₀ ∈ I, i₀ ≤ i ∧ ∀ k a b, ¬Tr i₀ k a b
+  have hxlt : ∀ i ∈ I, T.depth (x i) < T.height := by
+    intro i hi
+    obtain ⟨c₁, hc₁, -, -, -, hz, -⟩ := hoff i hi
+    have h1 := T.depth_le_of_mem_cone hz
+    have h2 := hzd i (hIJ i hi)
+    have h3 : T.depth c₁ = T.depth (x i) + 1 := hc₁.2
+    omega
+  have hmin : ∀ i, (∃ k a b, Tr i k a b) → ∃ k a b, Tr i k a b ∧
+      ∀ k₀ a₀ b₀, Tr i k₀ a₀ b₀ → T.lcaDepth a b ≤ T.lcaDepth a₀ b₀ := by
+    intro i hex
+    have hP : ∃ d, ∃ k a b, Tr i k a b ∧ T.lcaDepth a b = d := by
+      obtain ⟨k, a, b, h⟩ := hex
+      exact ⟨_, k, a, b, h, rfl⟩
+    obtain ⟨k, a, b, h, hd⟩ := Nat.find_spec hP
+    refine ⟨k, a, b, h, fun k₀ a₀ b₀ h₀ => ?_⟩
+    rw [hd]
+    exact Nat.find_min' hP ⟨k₀, a₀, b₀, h₀, rfl⟩
+  have hL : ∀ i ∈ I, ∃ l, l ∈ G.cycleLengths ∧ l ≤ 4 * n + 2 ∧
+      (C2 i → l = 2 * (T.height - T.depth (x i)) + 2) ∧
+      (¬C2 i → ∃ k a b e, Tr i k a b ∧
+        (∀ k₀ a₀ b₀, Tr i k₀ a₀ b₀ → T.lcaDepth a b ≤ T.lcaDepth a₀ b₀) ∧ 2 ≤ e ∧ e ≤ 4 ∧
+        l = 2 * (T.height - T.depth (x i)) + 2 * (ℓ - T.lcaDepth a b) + e) := by
+    intro i hi
+    obtain ⟨c₁, hc₁, c₂, hc₂, hne, hz, hz'⟩ := hoff i hi
+    have hxi := hxd i hi
+    by_cases hC : C2 i
+    · obtain ⟨i₀, hi₀, hi₀i, hno⟩ := hC
+      obtain ⟨v, hv, hadj⟩ :=
+        T.exists_common_center hR (hIJ i₀ hi₀) ⟨top, htopJ, hIt i₀ hi₀⟩ hno
+      have hcyc := T.cycle_of_common_center hc₁ hc₂ hne hz (hz' top htopJ (hIt i hi)) hv
+        (hadj i (hIJ i hi) hi₀i) (hadj top htopJ (by have := hIt i₀ hi₀; omega))
+      rw [hzd i (hIJ i hi), hzd top htopJ] at hcyc
+      exact ⟨_, hcyc, by omega, fun _ => by ring, fun h => absurd ⟨i₀, hi₀, hi₀i, hno⟩ h⟩
+    · have hex : ∃ k a b, Tr i k a b := by
+        by_contra hno
+        push Not at hno
+        exact hC ⟨i, hi, le_rfl, hno⟩
+      obtain ⟨k, a, b, htr, hmx⟩ := hmin i hex
+      obtain ⟨hik, hkJ, hRa, hRb, hpair⟩ := htr
+      have hnx : ∀ c, c ∉ T.cone s → c ∉ T.cone (x i) := fun c hc hcx =>
+        hc (T.mem_cone_trans (hxs i hi) hcx)
+      obtain ⟨e, he2, he4, hcyc⟩ := T.cycle_of_joinPair hc₁ hc₂ hne hz (hz' k hkJ hik)
+        (hnx a hRa.2.2.1) (hnx b hRb.2.2.1) (hRa.1.trans hRb.1.symm) hpair
+      rw [hzd i (hIJ i hi), hzd k hkJ, hRa.1] at hcyc
+      have hlw := T.le_lcaDepth hRa.2.1 hRb.2.1
+      have hb1 : ℓ - T.lcaDepth a b ≤ n := by omega
+      have hb2 : T.height - T.depth (x i) ≤ n - 1 := by omega
+      have hb3 := hxlt i hi
+      have hcyc' : 2 * (T.height - T.depth (x i)) + 2 * (ℓ - T.lcaDepth a b) + e ∈
+          G.cycleLengths := by
+        convert hcyc using 1
+        ring
+      exact ⟨_, hcyc', by omega, fun h => absurd h hC,
+        fun _ => ⟨k, a, b, e, ⟨hik, hkJ, hRa, hRb, hpair⟩, hmx, he2, he4, rfl⟩⟩
+  choose! L hLc hLb hL2 hL3 using hL
+  refine ⟨L, fun i hi => ⟨hLc i hi, hLb i hi⟩, ?_⟩
+  intro i hi i' hi' hii'
+  have hd1 := hxd i hi
+  have hd2 := hxd i' hi'
+  have hlt' := hxlt i' hi'
+  by_cases hC' : C2 i'
+  · rw [hL2 i' hi' hC']
+    by_cases hC : C2 i
+    · rw [hL2 i hi hC]
+      omega
+    · obtain ⟨k, a, b, e, -, -, he2, -, hl⟩ := hL3 i hi hC
+      rw [hl]
+      omega
+  · have hC : ¬C2 i := fun ⟨i₀, h0, h1, h2⟩ => hC' ⟨i₀, h0, by omega, h2⟩
+    obtain ⟨k, a, b, e, htr, hmx, he2, he4, hl⟩ := hL3 i hi hC
+    obtain ⟨k', a', b', e', htr', hmx', he2', he4', hl'⟩ := hL3 i' hi' hC'
+    have h5 := T.claim5 (hzs i (hIJ i hi)) (by omega) (hIJ i' hi') htr hmx htr'
+    rw [hl, hl']
+    omega
+
+/-- GKS §3, end of the proof of Theorem 1: under the hypotheses of
+`exists_cycle_lengths_of_branching`, `G` has at least `|I| / 2` distinct cycle lengths, all at
+most `4 n + 2`. -/
+lemma exists_distinct_cycle_lengths_of_branching [Finite V] {F : G.Subgraph}
+    {w s : T.graph.verts} {ℓ n : ℕ} (x zf : ℕ → T.graph.verts) (I : Finset ℕ) (top : ℕ)
+    (hs : T.depth s + (n - 1) = T.height) (hwd : T.height ≤ T.depth w + n)
+    (hℓ : ℓ ≤ T.height)
+    (hxs : ∀ i ∈ I, x i ∈ T.cone s) (hxd : ∀ i ∈ I, T.depth (x i) = T.depth s + i)
+    (hIt : ∀ i ∈ I, i < top)
+    (hoff : ∀ i ∈ I, ∃ c₁ ∈ T.children (x i), ∃ c₂ ∈ T.children (x i), c₁ ≠ c₂ ∧
+      zf i ∈ T.cone c₁ ∧ ∀ k ∈ insert top (I : Set ℕ), i < k → zf k ∈ T.cone c₂)
+    (hzd : ∀ k ∈ insert top (I : Set ℕ), T.depth (zf k) = T.height)
+    (hzs : ∀ k ∈ insert top (I : Set ℕ), zf k ∈ T.cone s)
+    (hR : ∀ k ∈ insert top (I : Set ℕ), ∃ a, T.IsRNbr F w s ℓ (zf k) a) :
+    ∃ Ls : Finset ℕ, (↑Ls : Set ℕ) ⊆ G.cycleLengths ∧ (∀ l ∈ Ls, l ≤ 4 * n + 2) ∧
+      I.card ≤ 2 * Ls.card := by
+  classical
+  obtain ⟨L, hL, hdec⟩ :=
+    T.exists_cycle_lengths_of_branching x zf I top hs hwd hℓ hxs hxd hIt hoff hzd hzs hR
+  refine ⟨I.image L, ?_, ?_,
+    card_le_two_mul_card_image_of_step I L (fun i hi j hj h => (hdec i hi j hj h).ne')⟩
+  · intro l hl
+    obtain ⟨i, hi, rfl⟩ := Finset.mem_image.mp hl
+    exact (hL i hi).1
+  · intro l hl
+    obtain ⟨i, hi, rfl⟩ := Finset.mem_image.mp hl
+    exact (hL i hi).2
+
 end GksRootedTree
 
 private structure DescentGraph where
