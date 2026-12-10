@@ -12,9 +12,10 @@ Corollary 1 gives constant reciprocal mass above the smaller graph's order.
 Iterate on the order, adding the contributions on disjoint length bands.
 The accumulated mass or the terminal graph's bound yields Ω(log d).
 
-次: Claims 1–4 proved (`claims_one_to_three`, `claim4` with `claim4_threshold`). Next GKS p.449:
-the tree U (path P plus a path P_i from each branching x_i to some z_i ∈ Z in R(x_i)), U', the
-level R of n-neighbors, then "Procedure Cycles" C0–C… defining the cycles H(i), i ∈ I.
+次: cycle pieces proved (`cycle_of_tree_paths_and_joins`, `exists_graph_path_same_depth`,
+`exists_join_path`, `not_mem_cone_of_coneDistance`). Next GKS p.449–452: index set I (branching x_r
+on claim4's path), z_i ∈ Z in the off-path child's cone, n-neighbors via claim2; then C1–C3, Claim 5
+(r(i') ≤ r(i)) and "≥ |I|/2 distinct lengths in [?, 4n]" as a lemma on `G.cycleLengths`.
 -/
 import FormalConjectures.ErdosProblems.«65»
 import AquiferMemo.CycleLengths

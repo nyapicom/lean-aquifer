@@ -292,6 +292,35 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
   残る `sorry` は `gks_descent_step` の 1 件。呼び出しは `check` 2、`verify` 1、名前の検索 2。
   [GKS §3, Claim 4](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=9)
 
+## Work — §3 U, U' と Procedure Cycles の閉路（2026-12-10）
+
+- 論文 p.449–453（Claim 4 の後から Theorem 1 の証明の終わりまで）を読んだ。PDF の `Read` は
+  pdftoppm がなく失敗し、Swift の PDFKit で p.10–13 を画像化した。閉路 `H(i)` は
+  `U(z_i, z_j)`（`x_i` を通る木の道、長さ `2(n - i)`）、`U'(a, b)`（`R` の 2 点を結ぶ木の道）、
+  join `J₁ : a → z_i`、`J₂ : z_j → b` の 4 本の道でできる。形式化の方針: 閉路は
+  `G.cycleLengths` の元として長さだけを返す。4 本の道が「`P`、`Q` は集合 `S`（木）の中で交わらず、
+  join は `S` と端点でだけ、互いには `S` の中でだけ交わる」なら閉路、という一般の補題を作り、
+  木の側は LCA を通る道の長さと「各頂点は端点の祖先」を示した。
+- メモに 4 件追加: `start_not_mem_support_tail`、`isPath_append_of_inter`（共通の頂点だけで
+  交わる 2 本の道の連結は道）、`length_add_mem_cycleLengths_of_paths`（`u → v` と `v → u` の道が
+  端点でだけ交わり長さの和が 3 以上なら和は閉路の長さ。Mathlib の `IsPath.isCycle_append`）、
+  `length_mem_cycleLengths_of_four_paths`（上の 4 本の道の閉路）。
+- 作業ファイルに追加（すべて証明済み）: `child_mem_cone`、`exists_down_path`（cone の根から
+  頂点へ下る道。根からの道の `dropUntil`）、`exists_path_through_children`（異なる子の cone の
+  2 点を結ぶ道。長さ `(d v - d u) + (d w - d u)`、頂点は `cone u` に入り端点の祖先）、
+  `exists_graph_path_through_children`（`G` への写像）、`mem_cone_trans`、
+  `exists_lca_children`（同じ深さの異なる 2 点の最小共通祖先。`Nat.findGreatest`）、
+  `exists_join_path`（join を長さ 1 か 2 の `G` の道に）、`cycle_of_tree_paths_and_joins`
+  （`H(i)` の形の閉路の長さ `(d z - d x) + (d z' - d x) + |J₂| + |Q| + |J₁| ∈ G.cycleLengths`）、
+  `exists_graph_path_same_depth`（`U'(a, b)`、長さ `2 (d a - d u)`）、
+  `not_mem_cone_of_coneDistance`（`n`-neighbor は高さ `n` 未満の cone の外。`U'` が `S` を避ける）。
+- 検索で使えたもの: `Walk.isPath_append`、`Walk.IsPath.isCycle_append`（名前の検索）。
+  言葉の検索 2 回はどちらも位相空間の `Path` を返した（friction 26）。
+- `check`（`only`）7 回、`cycle_of_tree_paths_and_joins` の独立 `verify` は L1。
+  残る `sorry` は `gks_descent_step` の 1 件。呼び出しは `check` 7、`verify` 1、言葉の検索 2、
+  名前の検索 4、メモ一覧 1、`get` 1、メモ同期 1（約 5 分）。
+  [GKS §3, Procedure Cycles](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=10)
+
 ## friction
 
 1. 既定の uv キャッシュがサンドボックスで書き込み不可。承認を得て同じ CLI を
@@ -368,21 +397,36 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
 25. `check(only=[...])` が、変えていない private 構造体 `DescentGraph` と関連の定義 3 件を
     再び `not_elaborated` と報告した（friction 10 の再発）。独立 `verify` で全体の
     コンパイルを確かめた。（費用: 0）
+26. 「共通の端点だけで交わる 2 本の道の連結は道」「同じ 2 点を結ぶ 2 本の道は閉路をなす」を
+    言葉で検索すると、位相空間の `Path` とホモトピーの定理が上位を占め、`SimpleGraph.Walk` の
+    `isPath_append`・`IsPath.isCycle_append` は出なかった。名前の検索で見つけた。
+    （費用: 言葉の検索 2、名前の検索 2）
+27. `Walk.support_eq_cons` は改名済みで、`did_you_mean` が `renamed_from` 付きで
+    `Walk.cons_tail_support` を示した。（費用: check 1）
+28. `Walk.mem_support_append_iff.mp` が「Unknown constant」になった。原因は補題が歩道を
+    明示引数に取ること（`(Walk.mem_support_append_iff _ _).mp` が必要）で、`did_you_mean` は
+    `Iff.mp` などを返し原因を示さなかった。名前の検索で型を見て直した。（費用: 名前の検索 1）
+29. 論文の PDF を `Read` で読もうとすると pdftoppm がなく失敗した。Swift の PDFKit で
+    ページを画像化した。（費用: 描画 2）
+30. `Walk.map T.graph.hom q` の端点は `T.graph.hom v` で `↑v` と構文上違い、
+    `rw [Walk.length_map]` と `rw [Walk.support_map]` が「motive is not type correct」型の
+    失敗になった。`(Walk.length_map _ _).trans` と型注釈付きの `have` で揃えた。
+    （費用: 同じ check 内で 0）
 
 
 ## 数字
 
 check: ?
-verify: 20
+verify: 21
 search_query: ?
 search_name: ?
 search_source: ?
 grep_outside: 1
 papers: 1
-memo_added: 16
+memo_added: 20
 memo_reused: 2
 prior_art: none
 clears: 0
-friction: 25
-friction_cost: 27
+friction: 30
+friction_cost: 35
 fixed_now: 0
