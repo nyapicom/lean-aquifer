@@ -46,3 +46,6 @@
 - 上流の main（b60645c）の主張が、証明した served の版と同じ文面であることを diff で確かめた（30 には他の人の `lindstrom` のリンクが増えただけ）。同じ主張への開いた PR はない（#8277 は 30 の別の主張）
 - 問題ごとに 1 本: `@[category research solved, AMS n,\n  formal_proof using lean4 at\n    "<registered_url>"]` を足すだけ。上流の Mathlib のキャッシュを取って 4 ファイルをビルドした（通過）。本文は Palomar の entry、リポジトリと commit、主張の照合の方法、AI を使ったこと。commit に `Co-Authored-By` は付けない（CLA のボット）
 - #9195（30）・#9196（53）・#9197（59）・#9198（61）。`cla/google` は通過
+
+## 古い申請の状態（2026-12-10）
+- 全申請の状態を確かめた。`g0kawo8fh80o`（2026-12-02 に `review-failed` で捨てた申請）が `review-ready` に変わっていた。同じリポジトリは `hjtrsnfu8d4z` で登録済み（PALOMAR-2026-12-03-000049）なので、重複になる登録はしない
