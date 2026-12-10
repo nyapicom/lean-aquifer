@@ -21,8 +21,7 @@ size ℵ₁ (ℝ has no subset of type ω₁ or ω₁*). The proof:
    type ω + m with |V| < n₀ (Case 2: counting in H gives a point x₂ ∈ H with all triples with
    x₂ blue, and a blue triple of the ω + m set completes a blue 4-set).
 
-次: Work, section 5 (`omegaPlus_embedding`, `erdos_rado`: translate `real_arrow` to the
-formal-conjectures statement; sections 1–4 are proved).
+次: Finish（verify 済みなら記録の数字・候補の振り分け・先行の確認・投稿）.
 -/
 import FormalConjectures.ErdosProblems.«70»
 import AquiferMemo.Ramsey
@@ -597,12 +596,68 @@ lemma real_arrow (m : ℕ) (red : ℝ → ℝ → ℝ → Prop) (hblue : NoBlueF
 
 /-! ## Section 5: the formal-conjectures statement -/
 
+/-- `ω + n` is the order type of `ℕ` followed by `Fin n` (lexicographic sum). -/
+lemma omegaPlus_relIso (n : ℕ) :
+    Nonempty (((· < ·) : (ω + n : Ordinal.{0}).ToType → _ → Prop) ≃r
+      Sum.Lex ((· < ·) : ℕ → ℕ → Prop) ((· < ·) : Fin n → Fin n → Prop)) := by
+  rw [← Ordinal.type_eq, Ordinal.type_sum_lex, Ordinal.type_nat_lt, Ordinal.type_fin,
+    Ordinal.type_toType]
+
 /-- A set of type `ω + m` contains the range of an order embedding of `ω + n` for `n ≤ m`. -/
 lemma omegaPlus_embedding {n m : ℕ} (hnm : n ≤ m) {T : Set ℝ} (hT : OmegaPlus m T) :
     ∃ e : (ω + n : Ordinal.{0}).ToType ↪o ℝ, Set.range e ⊆ T := by
-  sorry
+  obtain ⟨f, g, hf, hg, hfg, rfl⟩ := hT
+  obtain ⟨φ⟩ := omegaPlus_relIso n
+  let F : ℕ ⊕ Fin n → ℝ := Sum.elim f (fun j => g (Fin.castLE hnm j))
+  have hF : ∀ a b, Sum.Lex (· < ·) (· < ·) a b → F a < F b := by
+    intro a b h
+    cases h with
+    | inl h => exact hf h
+    | inr h => exact hg h
+    | sep => exact hfg _ _
+  refine ⟨OrderEmbedding.ofStrictMono (fun x => F (φ x))
+    (fun x y hxy => hF _ _ (φ.map_rel_iff.mpr hxy)), ?_⟩
+  rintro _ ⟨x, rfl⟩
+  change F (φ x) ∈ _
+  generalize φ x = s
+  rcases s with k | j
+  · exact Or.inl ⟨k, rfl⟩
+  · exact Or.inr ⟨_, rfl⟩
 
+/-- A triple colouring symmetric on distinct points that holds on the increasing triples of `T`
+holds on all triples of distinct points of `T`. -/
+lemma triplewise_of_tripleHom {c : ℝ → ℝ → ℝ → Prop}
+    (hc : ∀ x y z, x ≠ y → y ≠ z → x ≠ z → (c x y z ↔ c y x z) ∧ (c x y z ↔ c x z y))
+    {T : Set ℝ} (hT : TripleHom c T) : T.Triplewise c := by
+  have s12 : ∀ a b d, a ≠ b → b ≠ d → a ≠ d → c b a d → c a b d :=
+    fun a b d h1 h2 h3 h => (hc a b d h1 h2 h3).1.mpr h
+  have s23 : ∀ a b d, a ≠ b → b ≠ d → a ≠ d → c a d b → c a b d :=
+    fun a b d h1 h2 h3 h => (hc a b d h1 h2 h3).2.mpr h
+  intro x hx y hy z hz hxy hyz hxz
+  rcases hxy.lt_or_gt with h1 | h1 <;> rcases hyz.lt_or_gt with h2 | h2 <;>
+    rcases hxz.lt_or_gt with h3 | h3
+  · exact hT x hx y hy z hz h1 h2
+  · exact absurd (h1.trans h2) h3.not_gt
+  · exact s23 _ _ _ hxy hyz hxz (hT x hx z hz y hy h3 h2)
+  · exact s23 x y z hxy hyz hxz (s12 x z y hxz hyz.symm hxy (hT z hz x hx y hy h3 h1))
+  · exact s12 x y z hxy hyz hxz (hT y hy x hx z hz h1 h3)
+  · exact s12 x y z hxy hyz hxz (s23 y x z hxy.symm hxz hyz (hT y hy z hz x hx h2 h3))
+  · exact absurd (h2.trans h1) h3.not_gt
+  · exact s23 x y z hxy hyz hxz (s12 x z y hxz hyz.symm hxy
+      (s23 z x y hxz.symm hxy hyz.symm (hT z hz y hy x hx h2 h1)))
+
+/-- Erdős–Rado: `𝔠 → (ω + n, 4)³₂`. The red side of `RealCardinalRamsey3` is `real_arrow`'s red
+side (type `ω + n`), the blue side the 4-set. -/
 theorem erdos_rado (n : ℕ) (hn : 2 ≤ n) : Erdos70.RealCardinalRamsey3 (ω + n) 4 := by
-  sorry
+  intro isRed hsym
+  by_cases hblue : NoBlueFour isRed
+  · obtain ⟨T, hT, hTH⟩ := real_arrow n isRed hblue
+    obtain ⟨e, he⟩ := omegaPlus_embedding le_rfl hT
+    exact Or.inl ⟨e, (triplewise_of_tripleHom hsym hTH).mono he⟩
+  · obtain ⟨s, hs, hsH⟩ := not_not.mp hblue
+    refine Or.inr ⟨s, by simp [hs], triplewise_of_tripleHom ?_ hsH⟩
+    intro x y z h1 h2 h3
+    have := hsym x y z h1 h2 h3
+    exact ⟨not_congr this.1, not_congr this.2⟩
 
 end Erdos70ErdosRado

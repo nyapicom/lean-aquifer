@@ -2,7 +2,7 @@
 
 結果: in progress（節 2 非可算集合まで。`dogfood/Erdos70ErdosRado.lean` は `check` 通過、`sorry` 7 個）。
 
-次: Work、節 5（`omegaPlus_embedding`・`erdos_rado`、formal-conjectures の主張への翻訳）。
+次: Finish（verify 済みなら記録の数字・候補の振り分け・先行の確認・投稿）。
 
 規則: 前回の 65 の次から served の版で番号順に、未証明の `research solved` を選ぶ。
 66 は `research open`。67（Erdős の不一致問題、Tao 2016）は 2 主張とも Plan で飛ばした:
@@ -133,6 +133,23 @@ plby/lean-proofs `src/latest/ErdosProblems/Erdos67/`（437 ファイル・約 6 
 - メモ: 見送り。`blue_four` は作業ファイルの `NoBlueFour` に依り、間引きは `ramsey_pairs` を
   有限型の色で使えば済むので新しい一般補題は要らなかった。
 
+## Work 節 5（主張への変換）
+
+- `omegaPlus_embedding`・`erdos_rado` を証明（sorry 2 → 0）。補助 2 件:
+  `omegaPlus_relIso`（`(ω + n).ToType` の `<` と `ℕ ⊕ Fin n` の `Sum.Lex` の関係同型。
+  `Ordinal.type_eq`・`type_sum_lex`・`type_nat_lt`・`type_fin`・`type_toType` の `rw` 1 行）と
+  `triplewise_of_tripleHom`（対称な色が増加三つ組で成り立てば `Set.Triplewise`。6 通りの
+  順序を互換 (12)・(23) で並べ替え）。
+- 翻訳: `RealCardinalRamsey3` の `isRed` がそのまま `red`（赤 = ω + n 側、青 = 4 点側）。
+  `NoBlueFour isRed` で場合分けし、成り立てば `real_arrow n`（m = n、`hn` は使わない）と
+  `omegaPlus_embedding le_rfl`、成り立たなければその 4 点集合（`#s = 4` は `simp`）。
+- 埋め込みは `Sum.elim f (g ∘ Fin.castLE)` を関係同型と合成して `OrderEmbedding.ofStrictMono`。
+  Ordinal の `enum`/`typein` での場合分けは要らなかった。
+- `check` 2 回（`only`）、`verify` 1 回: `Erdos70ErdosRado.erdos_rado` は L1、公理
+  `propext`・`Classical.choice`・`Quot.sound`。
+- メモ: 見送り。`omegaPlus_relIso` は `rw` 1 行で、一般の順序への埋め込みとして述べ直すほどの
+  手間の節約がない。
+
 ## friction
 
 1. 論文の取得で AMS（Incapsula）と Project Euclid がボット確認を返し、renyi の索引を
@@ -164,3 +181,11 @@ plby/lean-proofs `src/latest/ErdosProblems/Erdos67/`（437 ファイル・約 6 
     `let` を名指しして直し方（型注釈付きの `have`）を示し、1 回で直った（費用: check 1）
 12. `Set.mem_biUnion (x := D) ⟨…⟩ ⟨…⟩` で集合の内包の型が決まらず無名構成子が使えない。
     `Set.mem_iUnion₂.mpr` と `(… : z₁ ∈ X D)` で解決（費用: check 1 と同じ回）
+13. `expand("Erdos70.RealCardinalRamsey3")` が `not found`（保存された主張ではなく定義のため）。
+    `search(name=...)` と `get` で本体が読めた（費用: expand 1）
+14. `get("Set.Triplewise")` の `source` が同じファイルの別の定義（名前空間なしの
+    `Triplewise`、所属条件のない形）の本文を返した。型（`Set α → …`）と食い違い、所属条件の
+    有無と引数の順番は `intro` を書いて試すまで分からなかった（費用: get 1、結果的に check 0）
+15. `OrderEmbedding.ofStrictMono` の値に `simp only [OrderEmbedding.coe_ofStrictMono]` が
+    「進まない」（無名関数を `StrictMono` として渡した形が implicit 透過度で型が合わない）。
+    `change` で解決（費用: check 1）
