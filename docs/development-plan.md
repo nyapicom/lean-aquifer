@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-10（Erdős 70 `erdos_rado` の Finish。候補 4 件 → 10 件）
+最終更新: 2026-12-10（Erdős 70 `erdos_rado` を Palomar に申請）
 
 ## 目標と今の進め方
 
@@ -26,8 +26,8 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [7 回目](retro/2026-12-06.md)）。
 
-1. Erdős 70 `erdos_rado` を Palomar に申請する（verify L1、先行の証明なし。[作業記録](../dogfood/log/2026-12-10-erdos70-erdos-rado.md)。手順は 65 の[投稿](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)と同じ。`classification.arxiv` は `math.LO`）。1 区切り
-2. 改修の周 13 回目（候補が 5 件を超えた。回数 2 の「作業ファイルの定義に依る補題」も直す）。その後、次の 1 問と[ふりかえり](retro/README.md) 8 回目。Erdős 65 `parts.i` は Palomar に申請済み（submission `158wqgodhbrp`、審査はふりかえりで見る。[記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)）
+1. 改修の周 13 回目（候補が 5 件を超えた。回数 2 の「作業ファイルの定義に依る補題」も直す）。その後、次の 1 問と[ふりかえり](retro/README.md) 8 回目
+2. 審査待ち（ふりかえりで見る）: Erdős 65 `parts.i`（submission `158wqgodhbrp`、[記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)）、Erdős 70 `erdos_rado`（submission `81xifua4dgrf`、https://github.com/nyapicom/erdos70-erdos-rado commit bd78100、[記録](../dogfood/log/2026-12-10-erdos70-erdos-rado.md)）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 

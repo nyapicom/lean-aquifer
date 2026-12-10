@@ -3,7 +3,7 @@
 結果: verify L1（`Erdos70ErdosRado.erdos_rado`、公理 `propext`・`Classical.choice`・`Quot.sound`）。
 Plan の後、Work の 5 節をすべて subagent に任せ、詰まって返った節はなかった。`/clear` なし。
 
-次: Palomar への申請（ルール 6）、その後に改修の周（候補が 5 件を超えた）。
+次: 改修の周（候補が 5 件を超えた）。Palomar には申請済み（submission `81xifua4dgrf`、末尾の「投稿」）。
 
 規則: 前回の 65 の次から served の版で番号順に、未証明の `research solved` を選ぶ。
 66 は `research open`。67（Erdős の不一致問題、Tao 2016）は 2 主張とも Plan で飛ばした:
@@ -223,3 +223,12 @@ clears: 0
 friction: 15
 friction_cost: 11
 fixed_now: 0
+
+## 投稿（2026-12-10、ルール 6）
+
+- 公開リポジトリ https://github.com/nyapicom/erdos70-erdos-rado（申請の commit bd78100、Lean・Mathlib v4.36.0）。65 のリポジトリから Lean 以外のファイルを写し、`.lake/packages` は `cp -c` で複製。`Erdos70ErdosRado/Ramsey.lean`・`Uncountable.lean` はメモ `Memo/Ramsey.lean`・`Memo/Uncountable.lean`（名前空間を `Erdos70ErdosRado.Lemmas` に）、`Proof.lean` は作業ファイルから最後の定理を除いたもの、`Solution.lean` は最後の定理。`Set.Triplewise`（FormalConjecturesForMathlib）と `Erdos70.RealCardinalRamsey3` を `Basic.lean` と `Challenge.lean` にそのまま写し、Comparator の `definition_names` に入れた。`Set.Triplewise.mono` だけ `Basic.lean` に写した
+- ローカルのビルドは 1 回目で通った（lint の警告のみ。`hn : 2 ≤ n` は証明で使わない）。`#print axioms` は propext・Classical.choice・Quot.sound
+- 主張の照合: served の環境で 70.lean を import した一時ファイルを `check` → 写した 2 つの定義は `rfl`、主張は `type_of% @Erdos70.erdos_70.variants.erdos_rado` と `Iff.rfl`（1 回で通過）
+- formalization.yaml は v0.4 のスキーマとテンプレートの検査を通過（`classification.arxiv` は `math.LO`・`math.CO`）。事前検査は 1 回目で `status: pass`、警告・エラーなし（5 分 9 秒）。CI も通過（3 分）
+- 申請: submission `81xifua4dgrf`（トークンは `/Users/admin/g/erdos30-preflight/secret/access_token.81xifua4dgrf`、表示は伏せた）。タグと gist は検証の後に消した。審査はふりかえりのときに見る
+- 準備から申請まで約 30 分。friction なし（65 の手順をそのまま使えた）
