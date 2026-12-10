@@ -1521,6 +1521,73 @@ lemma depth_bounds_of_coneDistance [Finite V] {v t : T.graph.verts}
   have h2 := T.depth_le_of_mem_cone htu
   exact ⟨by omega, T.depth_le_height t⟩
 
+/-- Successive levels of a three-quarter tree grow by a factor at least `3/2`, so `j`
+levels higher there are at least `(3/2)^j` times as many vertices (GKS §2, (3)). -/
+lemma level_growth_shift [Finite V] (hT : T.IsThreeQuarterTree) {i j : ℕ}
+    (hij : i + j ≤ T.height) :
+    3 ^ j * (T.level i).ncard ≤ 2 ^ j * (T.level (i + j)).ncard := by
+  induction j with
+  | zero => simp
+  | succ j ih =>
+      have h1 := ih (by omega)
+      have h2 := T.level_growth hT (i := i + j) (by omega)
+      calc 3 ^ (j + 1) * (T.level i).ncard = 3 * (3 ^ j * (T.level i).ncard) := by ring
+        _ ≤ 3 * (2 ^ j * (T.level (i + j)).ncard) := Nat.mul_le_mul_left 3 h1
+        _ = 2 ^ j * (3 * (T.level (i + j)).ncard) := by ring
+        _ ≤ 2 ^ j * (2 * (T.level (i + j + 1)).ncard) := Nat.mul_le_mul_left _ h2
+        _ = 2 ^ (j + 1) * (T.level (i + (j + 1))).ncard := by rw [← add_assoc]; ring
+
+/-- A vertex of a cone that is no deeper than the cone's root is the root. -/
+lemma eq_of_mem_cone_of_depth_le {u v : T.graph.verts} (hv : v ∈ T.cone u)
+    (hd : T.depth v ≤ T.depth u) : v = u := by
+  have hle := T.depth_le_of_mem_cone hv
+  obtain ⟨p, hp, hu⟩ := hv
+  have hget := ((T.mem_support_iff_depth_getVert hp).mp hu).2
+  have hlen := T.path_length_eq_depth hp
+  rw [show T.depth u = p.length by omega, Walk.getVert_length] at hget
+  exact hget
+
+/-- Cones rooted at the same depth are disjoint: a vertex has one ancestor per depth. -/
+lemma eq_of_mem_cone_of_depth_eq {u u' w : T.graph.verts} (hu : w ∈ T.cone u)
+    (hu' : w ∈ T.cone u') (hd : T.depth u = T.depth u') : u = u' :=
+  (T.eq_of_mem_cone_of_depth_le (T.cone_subset_of_common hu hu' hd.le (T.mem_cone_self u'))
+    hd.ge).symm
+
+/-- The cones rooted at one level partition the top level: for any set `Y` of tree vertices,
+the top vertices of `Y` are counted once over the cones rooted at level `d ≤ height`. -/
+lemma sum_cone_top_inter_ncard [Finite V] {d : ℕ} (hd : d ≤ T.height)
+    (Y : Set T.graph.verts) :
+    ∑ u ∈ (T.level d).toFinite.toFinset, (T.cone u ∩ T.level T.height ∩ Y).ncard =
+      (T.level T.height ∩ Y).ncard := by
+  classical
+  let anc : T.graph.verts → T.graph.verts := fun w =>
+    if h : d ≤ T.depth w then (T.exists_cone_at_depth h).choose else T.root
+  have hanc : ∀ w, d ≤ T.depth w → T.depth (anc w) = d ∧ w ∈ T.cone (anc w) := by
+    intro w h
+    simp only [anc, h, ↓reduceDIte]
+    exact (T.exists_cone_at_depth h).choose_spec
+  rw [Set.ncard_eq_toFinset_card _ (Set.toFinite _),
+    Finset.card_eq_sum_card_fiberwise (f := anc) (t := (T.level d).toFinite.toFinset)]
+  · apply Finset.sum_congr rfl
+    intro u hu
+    have hu' : T.depth u = d := by simpa [level] using hu
+    rw [Set.ncard_eq_toFinset_card _ (Set.toFinite _)]
+    congr 1
+    ext w
+    simp only [Set.Finite.mem_toFinset, Finset.mem_filter, Set.mem_inter_iff]
+    constructor
+    · rintro ⟨⟨hwc, hwh⟩, hwy⟩
+      have hwh' : T.depth w = T.height := hwh
+      obtain ⟨h1, h2⟩ := hanc w (by omega)
+      exact ⟨⟨hwh, hwy⟩, T.eq_of_mem_cone_of_depth_eq h2 hwc (h1.trans hu'.symm)⟩
+    · rintro ⟨⟨hwh, hwy⟩, rfl⟩
+      have hwh' : T.depth w = T.height := hwh
+      exact ⟨⟨(hanc w (by omega)).2, hwh⟩, hwy⟩
+  · intro w hw
+    simp only [Set.mem_inter_iff, Set.Finite.coe_toFinset] at hw ⊢
+    have hwh' : T.depth w = T.height := hw.1
+    exact (hanc w (by omega)).1
+
 end GksRootedTree
 
 /-- GKS Lemma 2: prune the crown precursor while retaining enough marked top
@@ -1710,6 +1777,141 @@ lemma GksRootedTree.claim2 {V : Type*} [Fintype V] {G : SimpleGraph V}
     _ ≤ 2 * (n ^ 2 * ((n + 1) * (A ∩ B j).ncard)) :=
         Nat.mul_le_mul_left 2 (Nat.mul_le_mul_left _ hZ)
     _ = 2 * n ^ 2 * (n + 1) * (A ∩ B j).ncard := by ring
+
+/-- A polynomial times a smaller exponential is eventually below a larger exponential:
+for naturals `a < b`, eventually `c * n ^ k * a ^ n < b ^ n`. Use it to choose a threshold
+past which a polynomial loss is absorbed by an exponential gain. -/
+lemma eventually_mul_pow_mul_pow_lt_pow (c k a b : ℕ) (hab : a < b) :
+    ∀ᶠ n in atTop, c * n ^ k * a ^ n < b ^ n := by
+  have hb : (0 : ℝ) < b := by exact_mod_cast (Nat.zero_le a).trans_lt hab
+  have hr : |(a : ℝ) / b| < 1 := by
+    rw [abs_of_nonneg (by positivity), div_lt_one hb]
+    exact_mod_cast hab
+  have ht := (tendsto_pow_const_mul_const_pow_of_abs_lt_one k hr).const_mul (c : ℝ)
+  rw [mul_zero] at ht
+  filter_upwards [ht.eventually (gt_mem_nhds one_pos)] with n hn
+  have hbn : (0 : ℝ) < (b : ℝ) ^ n := pow_pos hb n
+  have hreal : (c : ℝ) * n ^ k * a ^ n < b ^ n :=
+    calc (c : ℝ) * n ^ k * a ^ n = c * (n ^ k * ((a : ℝ) / b) ^ n) * b ^ n := by
+          rw [div_pow]; field_simp
+      _ < 1 * b ^ n := mul_lt_mul_of_pos_right hn hbn
+      _ = b ^ n := one_mul _
+  exact_mod_cast hreal
+
+/-- GKS §3 Claim 3, the threshold `n₀`: for large `n`,
+`1056 n² (n + 1) (8/9)^(n-1) < 1`, i.e. `g(n) > 1 / (33 n² (n + 1))` in (7). -/
+lemma claim3_threshold :
+    ∃ n₀, ∀ n ≥ n₀, 1056 * n ^ 2 * (n + 1) * 8 ^ (n - 1) < 9 ^ (n - 1) := by
+  obtain ⟨N, hN⟩ := eventually_atTop.mp (eventually_mul_pow_mul_pow_lt_pow (1056 * 16) 3 8 9
+    (by norm_num))
+  refine ⟨N + 2, fun n hn => ?_⟩
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
+  have hm := hN m (by omega)
+  rw [Nat.add_sub_cancel]
+  have hpoly : (m + 1) ^ 2 * (m + 1 + 1) ≤ 16 * m ^ 3 := by
+    have h1 : 1 ≤ m := by omega
+    nlinarith [h1, Nat.mul_le_mul h1 h1]
+  calc 1056 * (m + 1) ^ 2 * (m + 1 + 1) * 8 ^ m
+        = 1056 * ((m + 1) ^ 2 * (m + 1 + 1)) * 8 ^ m := by ring
+    _ ≤ 1056 * (16 * m ^ 3) * 8 ^ m := by gcongr
+    _ = 1056 * 16 * m ^ 3 * 8 ^ m := by ring
+    _ < 9 ^ m := hm
+
+/-- GKS §3 Claim 3. In a three-quarter tree, let `Z` be a set of top vertices with
+`|top T| ≤ 32 n² (n + 1) |Z|` (from `claim2` and `|top T| ≤ 16 |X|`) and `n` past the
+threshold `1056 n² (n + 1) 8^(n-1) < 9^(n-1)`. Then some cone `S` of height `n - 1`
+(rooted at depth `height - (n - 1)`) has (a) `|top S| ≥ (4/3)^(n-1)` and
+(b) `|top S| < 33 n² (n + 1) |top S ∩ Z|`. Small cones hold at most
+`|L_{h-n+1}| (4/3)^(n-1) ≤ |top T| (8/9)^(n-1)` top vertices; averaging over the large ones. -/
+lemma GksRootedTree.claim3 {V : Type*} [Fintype V] {G : SimpleGraph V}
+    (T : GksRootedTree G) (hT : T.IsThreeQuarterTree) (Z : Set V) (hZ : Z ⊆ T.top)
+    (n : ℕ) (hnh : n - 1 ≤ T.height)
+    (hZn : T.top.ncard ≤ 32 * n ^ 2 * (n + 1) * Z.ncard)
+    (hbig : 1056 * n ^ 2 * (n + 1) * 8 ^ (n - 1) < 9 ^ (n - 1)) :
+    ∃ s : T.graph.verts, T.depth s + (n - 1) = T.height ∧
+      4 ^ (n - 1) ≤ 3 ^ (n - 1) * (Subtype.val '' (T.cone s ∩ T.level T.height)).ncard ∧
+      (Subtype.val '' (T.cone s ∩ T.level T.height)).ncard <
+        33 * n ^ 2 * (n + 1) * (Subtype.val '' (T.cone s ∩ T.level T.height) ∩ Z).ncard := by
+  classical
+  set j := n - 1 with hj
+  set N := n ^ 2 * (n + 1) with hN
+  set H := T.height with hH
+  set d := H - j with hd
+  have hdj : d + j = H := by omega
+  let L := (T.level d).toFinite.toFinset
+  let Zs : Set T.graph.verts := Subtype.val ⁻¹' Z
+  let a : T.graph.verts → ℕ := fun u => (T.cone u ∩ T.level H).ncard
+  let z : T.graph.verts → ℕ := fun u => (T.cone u ∩ T.level H ∩ Zs).ncard
+  have ha : ∀ u, (Subtype.val '' (T.cone u ∩ T.level H)).ncard = a u := fun u =>
+    Set.ncard_image_of_injective _ Subtype.val_injective
+  have hz : ∀ u, (Subtype.val '' (T.cone u ∩ T.level H) ∩ Z).ncard = z u := fun u => by
+    rw [← Set.image_inter_preimage]
+    exact Set.ncard_image_of_injective _ Subtype.val_injective
+  have hza : ∀ u, z u ≤ a u := fun u => Set.ncard_le_ncard Set.inter_subset_left
+  set t := (T.level H).ncard with ht
+  have htop : T.top.ncard = t := Set.ncard_image_of_injective _ Subtype.val_injective
+  have hZc : Z.ncard = (T.level H ∩ Zs).ncard := by
+    have : Z = Subtype.val '' (T.level H ∩ Zs) := by
+      rw [Set.image_inter_preimage]
+      exact (Set.inter_eq_right.mpr hZ).symm
+    rw [this]
+    exact Set.ncard_image_of_injective _ Subtype.val_injective
+  have hsumA : ∑ u ∈ L, a u = t := by
+    have := T.sum_cone_top_inter_ncard (d := d) (by omega) Set.univ
+    simpa only [Set.inter_univ] using this
+  have hsumZ : ∑ u ∈ L, z u = Z.ncard := by
+    rw [hZc]; exact T.sum_cone_top_inter_ncard (d := d) (by omega) Zs
+  have htpos : 0 < t := by
+    rw [← htop]; exact (Set.ncard_pos (Set.toFinite _)).mpr T.top_nonempty
+  -- small and large cones
+  let small : T.graph.verts → Prop := fun u => 3 ^ j * a u < 4 ^ j
+  let Ls := L.filter small
+  let Ll := L.filter (fun u => ¬ small u)
+  have hsplitA : ∑ u ∈ Ls, a u + ∑ u ∈ Ll, a u = t :=
+    (Finset.sum_filter_add_sum_filter_not L small a).trans hsumA
+  have hsplitZ : ∑ u ∈ Ls, z u + ∑ u ∈ Ll, z u = Z.ncard :=
+    (Finset.sum_filter_add_sum_filter_not L small z).trans hsumZ
+  have hLsZ : ∑ u ∈ Ls, z u ≤ ∑ u ∈ Ls, a u := Finset.sum_le_sum fun u _ => hza u
+  have hLcard : L.card = (T.level d).ncard := (Set.ncard_eq_toFinset_card _ _).symm
+  have hsmall : 3 ^ j * ∑ u ∈ Ls, a u ≤ L.card * 4 ^ j := by
+    rw [Finset.mul_sum]
+    calc ∑ u ∈ Ls, 3 ^ j * a u ≤ ∑ _u ∈ Ls, 4 ^ j :=
+          Finset.sum_le_sum fun u hu => (Finset.mem_filter.mp hu).2.le
+      _ = Ls.card * 4 ^ j := by rw [Finset.sum_const, smul_eq_mul]
+      _ ≤ L.card * 4 ^ j := Nat.mul_le_mul_right _ (Finset.card_filter_le _ _)
+  have hgrow : 3 ^ j * L.card ≤ 2 ^ j * t := by
+    rw [hLcard, ht, ← hdj]; exact T.level_growth_shift hT (by omega)
+  have h98 : 9 ^ j * ∑ u ∈ Ls, a u ≤ 8 ^ j * t := by
+    calc 9 ^ j * ∑ u ∈ Ls, a u = 3 ^ j * (3 ^ j * ∑ u ∈ Ls, a u) := by
+          rw [← mul_assoc, ← mul_pow]; norm_num
+      _ ≤ 3 ^ j * (L.card * 4 ^ j) := Nat.mul_le_mul_left _ hsmall
+      _ = (3 ^ j * L.card) * 4 ^ j := by ring
+      _ ≤ (2 ^ j * t) * 4 ^ j := Nat.mul_le_mul_right _ hgrow
+      _ = 8 ^ j * t := by rw [show (8 : ℕ) = 2 * 4 by norm_num, mul_pow]; ring
+  have hlost : 1056 * N * ∑ u ∈ Ls, a u < t := by
+    have hpos : 0 < 9 ^ j := by positivity
+    refine Nat.lt_of_mul_lt_mul_left (a := 9 ^ j) ?_
+    calc 9 ^ j * (1056 * N * ∑ u ∈ Ls, a u) = 1056 * N * (9 ^ j * ∑ u ∈ Ls, a u) := by ring
+      _ ≤ 1056 * N * (8 ^ j * t) := Nat.mul_le_mul_left _ h98
+      _ = (1056 * N * 8 ^ j) * t := by ring
+      _ < 9 ^ j * t := Nat.mul_lt_mul_of_pos_right (by simpa only [hN, mul_assoc] using hbig) htpos
+  have hZn' : t ≤ 32 * N * Z.ncard := by rw [← htop]; simpa only [hN, mul_assoc] using hZn
+  have hkey : ∑ u ∈ Ll, a u < ∑ u ∈ Ll, 33 * N * z u := by
+    rw [← Finset.mul_sum]
+    have e1 : 33 * N * ∑ u ∈ Ll, z u + 33 * N * ∑ u ∈ Ls, z u = 33 * N * Z.ncard := by
+      rw [← hsplitZ]; ring
+    have e2 : N * ∑ u ∈ Ls, z u ≤ N * ∑ u ∈ Ls, a u := Nat.mul_le_mul_left _ hLsZ
+    have e3 : 1056 * N * ∑ u ∈ Ls, a u = 1056 * (N * ∑ u ∈ Ls, a u) := by ring
+    have e4 : 32 * N * Z.ncard = 32 * (N * Z.ncard) := by ring
+    have e5 : 33 * N * Z.ncard = 33 * (N * Z.ncard) := by ring
+    have e6 : 33 * N * ∑ u ∈ Ls, z u = 33 * (N * ∑ u ∈ Ls, z u) := by ring
+    omega
+  obtain ⟨u, hu, hlt⟩ := Finset.exists_lt_of_sum_lt hkey
+  obtain ⟨huL, hularge⟩ := Finset.mem_filter.mp hu
+  have hud : T.depth u = d := (Set.Finite.mem_toFinset _).mp huL
+  refine ⟨u, by omega, ?_, ?_⟩
+  · rw [ha]; exact not_lt.mp hularge
+  · rw [ha, hz]; simpa only [hN, mul_assoc] using hlt
 
 private structure DescentGraph where
   Vertex : Type
