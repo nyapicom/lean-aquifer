@@ -3187,6 +3187,179 @@ lemma reciprocal_cycleLengths_of_descent
       finsum_mem_eq_finite_toFinset_sum _ (AquiferMemo.cycleLengths_finite G)]
       using bound x)
 
+/-- Invariant of the GKS Lemma 4 construction (a depth-first search stopped early): every
+vertex of `Y` (the finished vertices) has all its neighbors in `S ∪ Y`, and `S` (the current
+stack) lies on a path avoiding `Y`, or is empty. -/
+def Lemma4Inv {V : Type*} (G : SimpleGraph V) (Y S : Finset V) : Prop :=
+  (∀ y ∈ Y, ∀ u, G.Adj y u → u ∈ S ∨ u ∈ Y) ∧
+    (S = ∅ ∨ ∃ u v : V, ∃ P : G.Walk u v, P.IsPath ∧ (∀ w ∈ P.support, w ∉ Y) ∧
+      ∀ w ∈ S, w ∈ P.support)
+
+/-- One step of the GKS Lemma 4 construction: extend the current path maximally away from the
+finished vertices; its free end has all neighbors on the path or finished, so it can be
+finished too. -/
+lemma lemma4Inv_step {V : Type*} [Fintype V] {G : SimpleGraph V} {Y S : Finset V}
+    (h : Lemma4Inv G Y S) (hY : Y.card < Fintype.card V) :
+    ∃ Y' S' : Finset V, Lemma4Inv G Y' S' ∧ Y'.card = Y.card + 1 := by
+  obtain ⟨hN, hS⟩ := h
+  have hstart : ∃ u v : V, ∃ P : G.Walk u v, P.IsPath ∧ (∀ w ∈ P.support, w ∉ Y) ∧
+      ∀ w ∈ S, w ∈ P.support := by
+    rcases hS with rfl | hP
+    · obtain ⟨w, hw⟩ : ∃ w, w ∉ Y := by
+        by_contra! hall
+        have : Y = Finset.univ := Finset.eq_univ_of_forall hall
+        rw [this, Finset.card_univ] at hY
+        exact lt_irrefl _ hY
+      exact ⟨w, w, Walk.nil, Walk.IsPath.nil, by simpa using hw, by simp⟩
+    · exact hP
+  let C : Set ℕ := {L | ∃ u v : V, ∃ P : G.Walk u v, P.IsPath ∧ (∀ w ∈ P.support, w ∉ Y) ∧
+      (∀ w ∈ S, w ∈ P.support) ∧ P.length = L}
+  have hCne : C.Nonempty := by
+    obtain ⟨u, v, P, hP, hPY, hPS⟩ := hstart
+    exact ⟨P.length, u, v, P, hP, hPY, hPS, rfl⟩
+  have hCbdd : BddAbove C := by
+    refine ⟨Fintype.card V, ?_⟩
+    rintro _ ⟨u, v, P, hP, -, -, rfl⟩
+    exact hP.length_lt.le
+  obtain ⟨y, v, Q, hQ, hQY, hQS, hQlen⟩ := Nat.sSup_mem hCne hCbdd
+  have hmax : ∀ u, G.Adj y u → u ∈ Q.support ∨ u ∈ Y := by
+    intro u hu
+    by_contra! hcon
+    have hP' : (Walk.cons hu.symm Q).IsPath := hQ.cons hcon.1
+    have hmem : (Walk.cons hu.symm Q).length ∈ C := by
+      refine ⟨u, v, _, hP', ?_, ?_, rfl⟩
+      · intro w hw
+        rw [Walk.support_cons, List.mem_cons] at hw
+        rcases hw with rfl | hw
+        · exact hcon.2
+        · exact hQY w hw
+      · intro w hw
+        rw [Walk.support_cons]
+        exact List.mem_cons_of_mem _ (hQS w hw)
+    have := le_csSup hCbdd hmem
+    rw [Walk.length_cons] at this
+    omega
+  have hyY : y ∉ Y := hQY y Q.start_mem_support
+  cases Q with
+  | nil =>
+    refine ⟨insert y Y, ∅, ⟨?_, Or.inl rfl⟩, Finset.card_insert_of_notMem hyY⟩
+    intro y' hy' u hu
+    right
+    rcases Finset.mem_insert.mp hy' with rfl | hy'
+    · rcases hmax u hu with h | h
+      · simp only [Walk.support_nil, List.mem_singleton] at h
+        exact absurd h.symm hu.ne
+      · exact Finset.mem_insert_of_mem h
+    · rcases hN y' hy' u hu with h | h
+      · have := hQS u h
+        simp only [Walk.support_nil, List.mem_singleton] at this
+        exact this ▸ Finset.mem_insert_self _ _
+      · exact Finset.mem_insert_of_mem h
+  | cons h Q' =>
+    rw [Walk.cons_isPath_iff] at hQ
+    refine ⟨insert y Y, Q'.support.toFinset, ⟨?_, Or.inr ⟨_, _, Q', hQ.1, ?_, fun w hw =>
+      List.mem_toFinset.mp hw⟩⟩, Finset.card_insert_of_notMem hyY⟩
+    · intro y' hy' u hu
+      have hsupp : u ∈ (Walk.cons h Q').support → u ≠ y →
+          u ∈ Q'.support.toFinset ∨ u ∈ insert y Y := by
+        intro hu1 hu2
+        rw [Walk.support_cons, List.mem_cons] at hu1
+        rcases hu1 with rfl | hu1
+        · exact absurd rfl hu2
+        · exact Or.inl (List.mem_toFinset.mpr hu1)
+      rcases Finset.mem_insert.mp hy' with rfl | hy'
+      · rcases hmax u hu with h' | h'
+        · exact hsupp h' hu.ne.symm
+        · exact Or.inr (Finset.mem_insert_of_mem h')
+      · rcases hN y' hy' u hu with h' | h'
+        · by_cases huy : u = y
+          · exact Or.inr (huy ▸ Finset.mem_insert_self _ _)
+          · exact hsupp (hQS u h') huy
+        · exact Or.inr (Finset.mem_insert_of_mem h')
+    · intro w hw
+      rw [Finset.mem_insert, not_or]
+      refine ⟨fun hwy => hQ.2 (hwy ▸ hw), hQY w ?_⟩
+      rw [Walk.support_cons]
+      exact List.mem_cons_of_mem _ hw
+
+/-- The GKS Lemma 4 construction can be run for any number of steps up to the order. -/
+lemma lemma4Inv_exists {V : Type*} [Fintype V] (G : SimpleGraph V) :
+    ∀ k ≤ Fintype.card V, ∃ Y S : Finset V, Lemma4Inv G Y S ∧ Y.card = k := by
+  intro k
+  induction k with
+  | zero => exact fun _ => ⟨∅, ∅, ⟨by simp, Or.inl rfl⟩, rfl⟩
+  | succ k ih =>
+    intro hk
+    obtain ⟨Y, S, hinv, hY⟩ := ih (by omega)
+    obtain ⟨Y', S', hinv', hY'⟩ := lemma4Inv_step hinv (by omega)
+    exact ⟨Y', S', hinv', by omega⟩
+
+/-- GKS Lemma 4 (§5): a nonempty finite graph with longest-path order `p` has a set `X` of `p`
+vertices and a set `W ⊇ X` of at most `2 p` vertices containing every neighbor of `X`, so the
+subgraph induced on `W` keeps the full degree on `X`. Use it to find a small subgraph
+(order at most twice the longest path) where half of the vertices keep their degree. -/
+lemma gks_lemma4 {V : Type*} [Fintype V] [Nonempty V] (G : SimpleGraph V) :
+    ∃ X W : Finset V, X ⊆ W ∧ X.Nonempty ∧ X.card = longestPathOrder G ∧
+      W.card ≤ 2 * longestPathOrder G ∧ ∀ x ∈ X, ∀ u, G.Adj x u → u ∈ W := by
+  obtain ⟨u, v, P, hP, hPlen⟩ := longestPathOrder_attained G
+  have hp : longestPathOrder G ≤ Fintype.card V := by
+    have := hP.length_lt
+    omega
+  obtain ⟨Y, S, ⟨hN, hS⟩, hYc⟩ := lemma4Inv_exists G _ hp
+  have hScard : S.card ≤ longestPathOrder G := by
+    rcases hS with rfl | ⟨a, b, Q, hQ, -, hQS⟩
+    · simp
+    · calc S.card ≤ Q.support.toFinset.card :=
+            Finset.card_le_card (fun w hw => List.mem_toFinset.mpr (hQS w hw))
+        _ ≤ Q.support.length := List.toFinset_card_le _
+        _ = Q.length + 1 := Walk.length_support _
+        _ ≤ _ := path_order_le_longestPathOrder hQ
+  refine ⟨Y, S ∪ Y, Finset.subset_union_right, ?_, hYc, ?_, ?_⟩
+  · rw [← Finset.card_pos, hYc, ← hPlen]
+    omega
+  · have := Finset.card_union_le S Y
+    omega
+  · intro x hx w hw
+    rcases hN x hx w hw with h | h
+    · exact Finset.mem_union_left _ h
+    · exact Finset.mem_union_right _ h
+
+/-- GKS Corollary 4 (§5): a nonempty finite graph of minimum degree `δ ≥ 1` has a nonempty
+subgraph of minimum degree at least `δ / 8` with at most twice as many vertices as a longest
+path. From Lemma 4 and GKS Lemma 1 (`exists_marked_degree_core_with_edge_cover`). -/
+lemma gks_corollary4 {V : Type*} [Fintype V] [Nonempty V] (G : SimpleGraph V)
+    (hδ : 1 ≤ G.minDegree) :
+    ∃ H : G.Subgraph, H.verts.Nonempty ∧ (G.minDegree : ℝ) / 8 ≤ (H.coe.minDegree : ℝ) ∧
+      H.verts.ncard ≤ 2 * longestPathOrder G := by
+  obtain ⟨X, W, hXW, hXne, hXc, hWc, hN⟩ := gks_lemma4 G
+  let F : G.Subgraph := (⊤ : G.Subgraph).induce (W : Set V)
+  have hFv : F.verts = (W : Set V) := rfl
+  have hnb : ∀ x ∈ (X : Set V), G.minDegree ≤ (F.neighborSet x).ncard := by
+    intro x hx
+    have hxW : x ∈ W := hXW hx
+    have heq : F.neighborSet x = G.neighborSet x := by
+      ext u
+      simp only [Subgraph.mem_neighborSet, mem_neighborSet, F, Subgraph.induce_adj,
+        Subgraph.top_adj]
+      exact ⟨fun h => h.2.2, fun h => ⟨hxW, hN x hx u h, h⟩⟩
+    rw [heq, G.ncard_neighborSet]
+    exact G.minDegree_le_degree x
+  have hWX : (W.card : ℝ) ≤ 2 * X.card := by
+    rw [hXc]
+    exact_mod_cast hWc
+  obtain ⟨H, hHF, hHne, hHdeg, -, -⟩ :=
+    AquiferMemo.exists_marked_degree_core_with_edge_cover F (X : Set V)
+      (by rw [hFv]; exact_mod_cast hXW) (by exact_mod_cast hXne) G.minDegree (by omega)
+      ((G.minDegree : ℝ) / 8)
+      (by
+        rw [hFv, Set.ncard_coe_finset, Set.ncard_coe_finset]
+        have h0 : (0 : ℝ) ≤ G.minDegree := Nat.cast_nonneg _
+        nlinarith)
+      hnb
+  refine ⟨H, hHne, hHdeg, ?_⟩
+  calc H.verts.ncard ≤ F.verts.ncard := Set.ncard_le_ncard hHF.1 (Set.toFinite _)
+    _ = W.card := by rw [hFv, Set.ncard_coe_finset]
+    _ ≤ _ := hWc
 
 /-- GKS Theorem 3, in the form the §5 descent uses (with Theorem 1's `ε₁ = 1 / 82944`): for any
 extra margin `M`, large minimum degree gives either the logarithmic reciprocal bound or a
