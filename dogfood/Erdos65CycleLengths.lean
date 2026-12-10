@@ -12,9 +12,9 @@ Corollary 1 gives constant reciprocal mass above the smaller graph's order.
 Iterate on the order, adding the contributions on disjoint length bands.
 The accumulated mass or the terminal graph's bound yields Ω(log d).
 
-次: `gks_descent_step` is proved from `theorem3` (the only `sorry`) and `corollary1_subgraph`.
-Next: Lemma 4 / Corollary 4 (§5, `|V(G')| ≤ 2 p(G)`, `δ(G') ≥ δ(G)/8`), then §4 Theorem 2
-(Lemma 3, Proposition 1, Corollary 3), then `theorem3` from them (paper p. 458–460).
+次: `theorem3` (statement checked against the paper, unchanged) is the only `sorry`. Done for it:
+Lemma 3 `gks_lemma3`, Lemma 4 / Corollary 4 `gks_corollary4`, `lt_gksPathOrder`, `gksPathOrder_mono`.
+Next: §4 Proposition 1, then Theorem 2 (saturated tree, crown, Lemma 3) and Corollary 3, then `theorem3`.
 -/
 import FormalConjectures.ErdosProblems.«65»
 import AquiferMemo.CycleLengths

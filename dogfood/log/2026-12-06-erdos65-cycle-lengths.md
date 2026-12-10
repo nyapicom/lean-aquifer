@@ -369,6 +369,43 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
   `get` 2、メモ同期 1、メモ末尾の `tail` 1（aquifer-miss）。言葉の検索は不要だった。
   [GKS §5, Theorem 3](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=18)
 
+## Work — Theorem 3 の主張の確認、Lemma 4・Corollary 4、Lemma 3（2026-12-10）
+
+- 前の節で描画した p.453–455, 458–460 の画像を読み直した（取得・描画なし）。
+- **Theorem 3 の判定: 今の主張（余裕 `M`、`p(G, 1/82944)`）は論文の証明から出る。主張は変えない。**
+  論文の証明の要約（`ε = min(ε₁, ε₂)`、`p = p(G, ε)`、`ε₁ = 1/82944`、`c₄, a₂, ε₂` は Corollary 3）:
+  1. `p(G, ε)` を与える `G₁`（`δ(G₁) ≥ εδ(G)`、`p(G₁) = p`）に Corollary 4 を当てて
+     `G₂`（`δ(G₂) ≥ δ(G₁)/8`、`|V(G₂)| ≤ 2p`）。
+  2. `p(G₂, ε) ≥ 4 log²|V(G₂)|` なら（`ε ≤ ε₂` で `p(G₂, ε₂)` も同じ）Corollary 3 で
+     `L(G) ≥ L(G₂) ≥ a₂ log δ(G₂) ≥ a₂ log(εδ/8) ≥ (a₂/2) log δ`（`δ ≥ c₅ ≥ 8c₄/ε, (8/ε)²`）。
+     でなければ `p(G₂, ε) < 4 log²(2p)`。
+  3. 同じことを 2 回繰り返す（`G₃, G₄`、`G₅, H`）。第 1 の選択肢か、`δ(H) ≥ (ε/8)³ δ(G)` かつ
+     `|V(H)| ≤ 2p(G₄, ε) < 8 log²(8 log²(2p))`。`c₅ ≥ max(8²ε⁻²c₄, 8⁴ε⁻⁴)` で次数の条件が足りる。
+  4. 余裕 `M` の吸収: `f(p) = 2^(16 (8 log²(8 log²(2p)) + 1) + M) + 2` は `exp(O((log log p)²))` なので
+     ある `c₀(M)` 以上の `p` で `f(p) ≤ p`。`p(G, ε) > εδ(G) > εc₅` だから `c₅ ≥ c₀(M)/ε` で
+     `p ≥ c₀(M)`。最後に `ε ≤ ε₁` から `p(G, ε) ≤ p(G, ε₁)`（`gksPathOrder_mono`、`G` 自身が適格）。
+     よって `2^(16(|V(H)|+1)+M) + 2 ≤ f(p) ≤ p ≤ p(G, 1/82944)`。`ε₃ = (ε/8)³ < 1`、`a₃ = a₂/2`。
+  `M` は `c₀` を大きくするだけで、`ε₃` は `M` によらない（論文の `|V(H)| < log(p/4)/16` より強い形だが
+  同じ評価から出る。`c₀` は天文学的に大きいが存在だけでよい）。論文の対数の底は効かない。
+  注意: Lean では `G₁ ⊆ G` の部分グラフの部分グラフを `G.Subgraph` に戻す変換（`Subgraph.coeSubgraph`
+  など）と、`p(G₂, ·)` を `G₂.coe` の `gksPathOrder` で取ることが要る。Theorem 2 の `log²|V|` の底は
+  Theorem 2 を形式化するときに決める。
+- 作業ファイルに追加（すべて証明済み）: `Lemma4Inv`・`lemma4Inv_step`・`lemma4Inv_exists`・`gks_lemma4`
+  （Lemma 4。論文の `S_t, y_t` の帰納的定義の代わりに、深さ優先探索の不変条件「`Y` の近傍は `S ∪ Y`、
+  `S` は `Y` を避ける道の上」を 1 段ずつ延ばす形。段は「`S` を含み `Y` を避ける道のうち最長のもの」の
+  始点を `Y` に移す）、`gks_corollary4`（Corollary 4。メモの GKS Lemma 1
+  `exists_marked_degree_core_with_edge_cover` を `W` 上の誘導部分グラフに当てた）、`gks_lemma3`
+  （Lemma 3。最小の欠けた差 `m` を `Nat.find` で取り、周期性から `k = rm + s` を作る）、
+  `minDegree_lt_longestPathOrder`、`lt_gksPathOrder`（`εδ(G) < p(G, ε)`）、`gksPathOrder_mono`。
+- メモに 2 件: `exists_consecutive_change`、`exists_modulus_two_coloring_differences`（Lemma 3 の一般形。
+  作業ファイルの `gks_lemma3` はその包み）。メモの再利用: `exists_marked_degree_core_with_edge_cover`
+  （言葉の検索「marked vertices have degree at least k ... subgraph with minimum degree k/(4c)」で 1 位）。
+- 呼び出しは `check`（`only`）5、`verify` 2、言葉の検索 2（Lemma 1 を見つけた 1、Lemma 3 の既存結果なし 1）、
+  名前の検索 1（`SimpleGraph.ncard_neighborSet`）、メモ一覧 1、`get` 1、メモ同期 1、メモの先頭と末尾の
+  `head`/`tail` 1（aquifer-miss）。残る `sorry` は `theorem3` の 1 件。
+  次は §4 Proposition 1、Theorem 2（飽和した木、crown、Lemma 3）、Corollary 3。
+  [GKS §4, Lemma 3](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=14)
+
 ## friction
 
 1. 既定の uv キャッシュがサンドボックスで書き込み不可。承認を得て同じ CLI を
@@ -488,19 +525,32 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
 41. Aquifer は論文の本文を持たず、Theorem 3・Corollary 1・Corollary 4 の主張を描画した
     ページから読んだ（friction 12・29 と同じ）。（費用: 描画 2）
 
+42. `check(only=[...])` が `DescentGraph` と関連の定義 3 件を `not_elaborated` と報告した
+    （friction 10・25・34・40 の再発）。`verify` で全体を確かめた。（費用: 0）
+43. メモへの追記で、メモの import と末尾を `head`・`tail` で見た（friction 21・33・39 の再発）。
+    （費用: grep 1）
+44. Theorem 3 の主張が論文から出るかの判定は、論文の本文を描画した画像だけが頼りだった
+    （friction 41 と同じ。今回は前の節の画像を再利用）。（費用: 0）
+45. `by_contra!` が `¬∃ x, … ∧ (P x ↔ ¬P (x + 1))` を `P x ∧ P (x+1) ∨ ¬P x ∧ ¬P (x+1)` に
+    書き換え、`.mp` が「Invalid field」になった。`did_you_mean` は `Eq.mp` などで原因（`push_neg` の
+    形）を示さなかった。`by_contra` と `tauto` で直した。（費用: check 1）
+46. `set a := … with ha` の `a` が `rw [add_assoc]` の後に展開され、`rwa` の型が合わなかった。
+    `obtain ⟨a, ha⟩ : ∃ a, a = … := ⟨_, rfl⟩` で不透明にした。（費用: check 1）
+47. メモ同期に約 5 分かかり、その間 `check` を待った（friction 5・17 と同類）。（費用: 0）
+
 ## 数字
 
 check: ?
-verify: 26
+verify: 28
 search_query: ?
 search_name: ?
 search_source: ?
-grep_outside: 4
+grep_outside: 5
 papers: 1
-memo_added: 22
-memo_reused: 4
+memo_added: 24
+memo_reused: 5
 prior_art: none
 clears: 0
-friction: 41
-friction_cost: 46
+friction: 47
+friction_cost: 48
 fixed_now: 0
