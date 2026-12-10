@@ -12,9 +12,9 @@ Corollary 1 gives constant reciprocal mass above the smaller graph's order.
 Iterate on the order, adding the contributions on disjoint length bands.
 The accumulated mass or the terminal graph's bound yields Ω(log d).
 
-次: GKS §3 Claim 2 from `GksRootedTree.claim1` (proved): feed it the crown of
-`exists_crown` (turn `k / 72 ≤ δ(F)` into a natural degree bound), pick `n ≥ m` with
-`|X_n| ≥ |X'| / n²` (∑ 1/i² < 1 for i ≥ m ≥ 3), then pigeonhole the n-neighbors' levels.
+次: GKS §3 Claim 3 from `GksRootedTree.claim2` (proved; crown with natural degrees is
+`exists_crown_nat`): pick a large cone S of height n - 1 with |top S| ≥ (4/3)^(n-1) and
+|top S ∩ Z| > |top S| / (33 n² (n+1)), using `level_growth_exp` and |X| ≥ |top T| / 16.
 -/
 import FormalConjectures.ErdosProblems.«65»
 import AquiferMemo.CycleLengths

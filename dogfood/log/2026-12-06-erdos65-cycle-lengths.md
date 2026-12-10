@@ -217,6 +217,30 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
   名前の検索 2、メモ一覧 1、`get` 1。
   [GKS §3, Claim 1](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=7)
 
+## Work — §3 Claim 2（2026-12-10）
+
+- 論文 p.447 の Claim 2 を読み直した（前の節で取得した PDF の画像）。`X'` を
+  `n ≥ m` の `X_n` で覆い、`∑ 1/i² < 1` で `|X'| ≤ n² |X_n|` の `n` を取り、
+  `n`-neighbor の深さ `h - n, …, h` の `n + 1` 段で鳩の巣にかける。
+- 二つの鳩の巣を一つの一般補題にまとめ、メモに 3 件追加した（親が 856709e で
+  コミット）: `exists_le_mul_ncard_inter_of_cover`（重み `w i > 0`、`∑ 1/w i ≤ 1` の
+  被覆で `|A| ≤ w i |A ∩ B i|`）、`exists_le_sq_mul_ncard_inter_of_cover`（`i ≥ 2`、
+  `w i = i²`）、`exists_le_card_mul_ncard_inter_of_cover`（`w = #s`）。
+  言葉の検索は Mathlib の `sum_Ioo_inv_sq_le`（`∑_{Ioo k n} 1/i² ≤ 2/(k+1)`）を
+  1 位で返し、これで `∑_{i≥2} 1/i² ≤ 1` が済んだ。重み付き鳩の巣の検索は
+  Mathlib の一様な重みの `Finset.exists_le_sum_fiber_…` だけで、添字ごとに重みが
+  違う形はなかった。和集合の濃度は名前の検索で `Finset.set_ncard_biUnion_le`。
+- 作業ファイルに追加（すべて証明済み）: `depth_le_of_mem_cone`、
+  `coneDistance_le_height`、`depth_bounds_of_coneDistance`（top 頂点の `n`-neighbor は
+  深さ `[h - n, h]`）、`GksRootedTree.exists_crown_nat`（`k/72 ≤ δ(F)` を自然数の
+  `k / 72 ≤ deg_F v` に。`Subgraph.coe_degree` と `Nat.card_coe_set_eq`）、
+  `GksRootedTree.claim2`（`claim1` の仮定に `m ≥ 2` と `F` の非空を加え、
+  `n ≥ m`、`n ≤ h`、段 `ℓ ∈ [h - n, h]`、`|X| ≤ 2 n² (n+1) |Z|` を返す）。
+- `claim2` の独立 `verify` は L1。残る `sorry` は `gks_descent_step` の 1 件。
+  呼び出しは `check` 5（うち 1 回はメモファイルで 30 分無応答）、`verify` 1、
+  言葉の検索 3、名前の検索 2、メモ一覧 1、メモ同期 4（うち 2 回は PC のスリープで中断）。
+  [GKS §3, Claim 2](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=7)
+
 ## friction
 
 1. 既定の uv キャッシュがサンドボックスで書き込み不可。承認を得て同じ CLI を
@@ -264,20 +288,31 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
     （費用: check 1）
 15. `if_pos`、`Set.ncard_diff_add_ncard_of_subset`、`Set.mem_setOf_eq` が非推奨と
     `style` に出た。置き換え先がそのまま示されたので追加の呼び出しなし。（費用: 0）
+16. 同期済みのメモファイルを `check` に渡すと 1855 秒無応答でクライアントが打ち切った
+    （own_imports への切り替えの経路と思われる）。メモ同期のビルドで代わりに確かめた。
+    （費用: check 1、30 分）
+17. 下書きは `import Mathlib` で `check` が通ったが、メモの細かい import では
+    `Finset.set_ncard_biUnion_le` が未知になり同期のビルドが失敗した。`search(name=)` は
+    モジュール `Mathlib.Data.Set.Card.Arithmetic` を返していたので、import の不足を
+    `check` 時に知らせる仕組みがあれば防げた。（費用: memo 同期 1、約 4 分）
+18. `Set.Nat.card_coe_set_eq` は改名済みで、`check` の `did_you_mean` が
+    `renamed_from` 付きで `Nat.card_coe_set_eq` を示した。（費用: check 1）
+19. メモ同期の失敗時に Python のトレースバックだけが表示され、Lean のエラーは
+    `lake` の長い出力の中にあった。ログをファイルに取り直して探した。（費用: 同期 1）
 
 ## 数字
 
 check: ?
-verify: 16
+verify: 17
 search_query: ?
 search_name: ?
 search_source: ?
 grep_outside: 0
 papers: 1
-memo_added: 12
+memo_added: 15
 memo_reused: 1
 prior_art: none
 clears: 0
-friction: 15
-friction_cost: 19
+friction: 19
+friction_cost: 23
 fixed_now: 0
