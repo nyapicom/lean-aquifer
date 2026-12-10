@@ -3043,6 +3043,52 @@ lemma theorem1_graph :
     (fun n hn => hn₃ n (le_trans (le_trans (le_max_left _ _) (le_max_right _ _)) (hm.trans hn)))
     (fun n hn => hn₄ n (le_trans (le_trans (le_max_right _ _) (le_max_right _ _)) (hm.trans hn)))
 
+/-- A subgraph has no cycle longer than its number of vertices. -/
+lemma subgraph_cycleLength_le_ncard {V : Type*} [Finite V] {G : SimpleGraph V}
+    (H : G.Subgraph) {a : ℕ} (ha : a ∈ H.coe.cycleLengths) : a ≤ H.verts.ncard := by
+  obtain ⟨v, w, hw, rfl⟩ := ha
+  rw [← Nat.card_coe_set_eq]
+  exact hw.length_le_natCard
+
+/-- GKS Corollary 1 for a graph: under the hypotheses of `theorem1_graph`, some `n ≥ m` has
+reciprocal cycle-length mass at least `1 / 96` above any `L` with `16 L ≤ n`, here written as
+the mass on cycle lengths outside any set `S` of numbers below `L`. -/
+lemma corollary1_graph :
+    ∃ M ≥ 2, ∀ {V : Type} [Fintype V] [Nonempty V] (G : SimpleGraph V) (ε : ℝ),
+      ε * 82944 ≤ 1 → 148 ≤ G.minDegree → ∀ m ≥ M, 2 ^ m + 2 ≤ gksPathOrder G ε →
+        ∃ n ≥ m, ∀ (S : Set ℕ) (L : ℕ), 16 * L ≤ n → (∀ a ∈ S, a < L) →
+          (1 : ℝ) / 96 ≤ ∑ᶠ a ∈ G.cycleLengths \ S, (1 : ℝ) / a := by
+  obtain ⟨M, hM, hthm⟩ := theorem1_graph
+  refine ⟨M, hM, ?_⟩
+  intro V _ _ G ε hε hδ m hm hmp
+  obtain ⟨n, hn, Ls, hLs, hle, hcard⟩ := hthm G ε hε hδ m hm hmp
+  refine ⟨n, hn, fun S L hL hS => ?_⟩
+  have hfin : (G.cycleLengths \ S).Finite := (AquiferMemo.cycleLengths_finite G).sdiff
+  rw [finsum_mem_eq_finite_toFinset_sum _ hfin]
+  refine (reciprocal_ge_of_many_lengths Ls n L (by omega) (fun l hl => ?_) hle hcard hL).trans
+    (Finset.sum_le_sum_of_subset_of_nonneg (fun l hl => ?_) (fun _ _ _ => by positivity))
+  · obtain ⟨v, w, hw, hlen⟩ := hLs hl
+    have := hw.three_le_length
+    omega
+  · obtain ⟨hl, hLl⟩ := Finset.mem_filter.mp hl
+    rw [Set.Finite.mem_toFinset]
+    exact ⟨hLs hl, fun hlS => absurd (hS l hlS) (not_lt.mpr hLl)⟩
+
+/-- GKS Corollary 1, as used in the §5 descent: if a subgraph `H` has fewer than `n / 16`
+vertices (`16 (|V(H)| + 1) ≤ n`), the cycle lengths of `G` that `H` does not realize carry
+reciprocal mass at least `1 / 96`. -/
+lemma corollary1_subgraph :
+    ∃ M ≥ 2, ∀ {V : Type} [Fintype V] [Nonempty V] (G : SimpleGraph V) (ε : ℝ),
+      ε * 82944 ≤ 1 → 148 ≤ G.minDegree → ∀ m ≥ M, 2 ^ m + 2 ≤ gksPathOrder G ε →
+        ∃ n ≥ m, ∀ H : G.Subgraph, 16 * (H.verts.ncard + 1) ≤ n →
+          (1 : ℝ) / 96 ≤ ∑ᶠ a ∈ G.cycleLengths \ H.coe.cycleLengths, (1 : ℝ) / a := by
+  obtain ⟨M, hM, hcor⟩ := corollary1_graph
+  refine ⟨M, hM, ?_⟩
+  intro V _ _ G ε hε hδ m hm hmp
+  obtain ⟨n, hn, hmass⟩ := hcor G ε hε hδ m hm hmp
+  exact ⟨n, hn, fun H hH => hmass _ _ hH fun a ha =>
+    Nat.lt_succ_of_le (subgraph_cycleLength_le_ncard H ha)⟩
+
 private structure DescentGraph where
   Vertex : Type
   finite : Fintype Vertex
