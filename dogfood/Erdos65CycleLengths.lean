@@ -3527,6 +3527,155 @@ lemma reciprocal_ge_log_of_almostAllEven {S : Set ℕ} (hS : S.Finite) {A B : �
   rw [hquarter] at hle
   nlinarith
 
+/-- The whole graph as a subgraph keeps the minimum degree: `δ(G) ≤ δ(⊤.coe)`. Use it to show
+the graph itself is eligible in `gksPathOrder` (so `ε δ(G) < p(G, ε)` for `ε ≤ 1`). -/
+lemma minDegree_le_top_coe_minDegree {V : Type*} [Fintype V] (G : SimpleGraph V) :
+    G.minDegree ≤ (⊤ : G.Subgraph).coe.minDegree := by
+  by_cases hV : Nonempty V
+  · have : Nonempty (⊤ : G.Subgraph).verts := ⟨⟨hV.some, trivial⟩⟩
+    apply le_minDegree_of_forall_le_degree
+    intro v
+    rw [Subgraph.coe_degree]
+    refine (G.minDegree_le_degree v).trans (le_of_eq ?_)
+    rw [← card_neighborSet_eq_degree]
+    unfold Subgraph.degree
+    exact Fintype.card_congr'
+      (congrArg (fun s : Set V => ↥s) (Subgraph.neighborSet_top (G := G) v.val)).symm
+  · rw [not_nonempty_iff] at hV
+    rw [G.minDegree_of_subsingleton]
+    exact Nat.zero_le _
+
+/-- The path parameter exceeds the relative degree bound of the graph itself:
+`ε δ(G) < p(G, ε)` for `ε ≤ 1` and nonempty `G`. -/
+lemma lt_gksPathOrder_self {V : Type*} [Fintype V] [Nonempty V] (G : SimpleGraph V)
+    {ε : ℝ} (hε : ε ≤ 1) :
+    ε * (G.minDegree : ℝ) < gksPathOrder G ε := by
+  refine lt_gksPathOrder ⊤ ⟨Classical.arbitrary V, trivial⟩ ?_
+  calc ε * (G.minDegree : ℝ) ≤ 1 * G.minDegree :=
+        mul_le_mul_of_nonneg_right hε (Nat.cast_nonneg _)
+    _ = G.minDegree := one_mul _
+    _ ≤ _ := by exact_mod_cast minDegree_le_top_coe_minDegree G
+
+/-- GKS Theorem 2 (§4), in the form Corollary 3 uses: for a suitable `ε₂ ∈ (0, 1)` and `c₂`,
+every nonempty finite graph with `δ(G) ≥ c₂` has an `h` with `(3/2)^h ≤ |V|` (the height `h'`
+of the subtree `U'` of a saturated maximal three-quarter tree, `h' ≤ h(T)`) such that the cycle
+lengths contain almost all even numbers of `[2 h + 2, (p(G, ε₂) - 1) / 3]`. Proof in the paper:
+crown of a saturated maximal tree, Lemma 1 on one of the three classes `A_i`, a long path in
+`F₁` alternating through `top(T')`, the subtree `U'` spanned by its odd vertices `Y`, a split
+`Y = Y₁ ∪ Y₂` at the root of `U'`, cycles `H(p, q)` of length `2 h' + |p - q|`, and Lemma 3
+on the colouring of the odd positions. -/
+lemma gks_theorem2 :
+    ∃ ε₂ > (0 : ℝ), ε₂ < 1 ∧ ∃ c₂ : ℝ, ∀ (V : Type) [Fintype V] [Nonempty V]
+      (G : SimpleGraph V), c₂ ≤ (G.minDegree : ℝ) →
+        ∃ h : ℕ, (3 / 2 : ℝ) ^ h ≤ Fintype.card V ∧
+          AlmostAllEven G.cycleLengths (2 * h + 2) ((gksPathOrder G ε₂ - 1) / 3) := by
+  sorry
+
+/-- The arithmetic of GKS Corollary 3: if `(3/2)^h ≤ |V|`, `9 log² |V| ≤ p`, `p ≥ 1600²`,
+`ε δ ≤ p` and `δ ≥ 12⁴ / ε²`, then the interval `[2 h + 2, (p - 1) / 3]` is long
+(`256 (2 h + 2) ≤ (p - 1) / 3`) and `(1/8) log` of its end ratio is at least `(1/32) log δ`. -/
+lemma corollary3_arith {n h p : ℕ} {δ ε : ℝ} (hε : 0 < ε) (hδ : 0 < δ)
+    (hh : (3 / 2 : ℝ) ^ h ≤ n) (hn : 1 ≤ n) (hp : 9 * Real.log n ^ 2 ≤ p)
+    (hp0 : (2560000 : ℝ) ≤ p) (hεp : ε * δ ≤ p) (hδε : 12 ^ 4 / ε ^ 2 ≤ δ) :
+    256 * (2 * h + 2) ≤ (p - 1) / 3 ∧
+      (1 / 32 : ℝ) * Real.log δ ≤
+        (1 / 8 : ℝ) * Real.log ((((p - 1) / 3 : ℕ) : ℝ) / ((2 * h + 2 : ℕ) : ℝ)) := by
+  set P : ℝ := (p : ℝ) with hP
+  set x : ℝ := Real.sqrt P with hx
+  have hP0 : (0 : ℝ) ≤ P := by positivity
+  have hxx : x * x = P := Real.mul_self_sqrt hP0
+  have hx0 : (1600 : ℝ) ≤ x := by
+    rw [hx, Real.le_sqrt (by norm_num) hP0]
+    linarith
+  -- `h ≤ 3 log n ≤ x`
+  have hn0 : (0 : ℝ) < n := by exact_mod_cast hn
+  have hlog32 : (1 / 3 : ℝ) ≤ Real.log (3 / 2) := by
+    have := Real.one_sub_inv_le_log_of_pos (show (0 : ℝ) < 3 / 2 by norm_num)
+    norm_num at this ⊢
+    linarith
+  have hhlog : (h : ℝ) * Real.log (3 / 2) ≤ Real.log n := by
+    rw [← Real.log_pow]
+    exact Real.log_le_log (by positivity) hh
+  have hlogn0 : 0 ≤ Real.log n := Real.log_nonneg (by exact_mod_cast hn)
+  have hh3 : (h : ℝ) ≤ 3 * Real.log n := by nlinarith
+  have h3x : 3 * Real.log n ≤ x := by
+    rw [hx, Real.le_sqrt (by positivity) hP0]
+    nlinarith
+  have hhx : (h : ℝ) ≤ x := hh3.trans h3x
+  -- `3 B ≥ p - 3`
+  have hp1 : 1 ≤ p := by
+    have : (1 : ℝ) ≤ p := by linarith
+    exact_mod_cast this
+  have hB3 : P - 3 ≤ 3 * (((p - 1) / 3 : ℕ) : ℝ) := by
+    have : p - 1 - 2 ≤ 3 * ((p - 1) / 3) := by omega
+    have h' : ((p - 1 - 2 : ℕ) : ℝ) ≤ 3 * (((p - 1) / 3 : ℕ) : ℝ) := by exact_mod_cast this
+    have h'' : ((p - 1 - 2 : ℕ) : ℝ) ≥ P - 3 := by
+      rw [hP]
+      rcases le_or_gt 3 p with h3 | h3
+      · rw [Nat.cast_sub (by omega), Nat.cast_sub hp1]; push_cast; linarith
+      · have : (p : ℝ) < 3 := by exact_mod_cast h3
+        have : (0 : ℝ) ≤ ((p - 1 - 2 : ℕ) : ℝ) := Nat.cast_nonneg _
+        linarith
+    linarith
+  have hA : (((2 * h + 2 : ℕ)) : ℝ) = 2 * h + 2 := by push_cast; ring
+  set B : ℝ := (((p - 1) / 3 : ℕ) : ℝ) with hB
+  constructor
+  · have : (256 : ℝ) * (2 * h + 2) ≤ B := by nlinarith
+    have : ((256 * (2 * h + 2) : ℕ) : ℝ) ≤ B := by push_cast; linarith
+    rw [hB] at this
+    exact_mod_cast this
+  · rw [hA]
+    have hA0 : (0 : ℝ) < 2 * h + 2 := by positivity
+    have hx1 : (0 : ℝ) < x := by linarith
+    have hratio : x / 12 ≤ B / (2 * h + 2) := by
+      rw [div_le_div_iff₀ (by norm_num) hA0]
+      nlinarith
+    have hlogratio : Real.log x - Real.log 12 ≤ Real.log (B / (2 * h + 2)) := by
+      rw [← Real.log_div hx1.ne' (by norm_num)]
+      exact Real.log_le_log (by positivity) hratio
+    have hlogx : Real.log P = 2 * Real.log x := by
+      rw [← hxx, Real.log_mul hx1.ne' hx1.ne']; ring
+    have hlogP : Real.log ε + Real.log δ ≤ Real.log P := by
+      rw [← Real.log_mul hε.ne' hδ.ne']
+      exact Real.log_le_log (by positivity) hεp
+    have hlogδ : 4 * Real.log 12 - 2 * Real.log ε ≤ Real.log δ := by
+      have := Real.log_le_log (by positivity) hδε
+      rw [Real.log_div (by positivity) (by positivity), Real.log_pow, Real.log_pow] at this
+      push_cast at this
+      linarith
+    nlinarith
+
+/-- GKS Corollary 3 (§4): for suitable `ε₂ ∈ (0, 1)`, `c₄` and `a₂ > 0`, every finite graph with
+`δ(G) ≥ c₄` and `p(G, ε₂) ≥ 9 log² |V(G)|` (natural logarithm) has reciprocal cycle-length sum
+at least `a₂ log δ(G)`. From Theorem 2 and Proposition 1. -/
+lemma gks_corollary3 :
+    ∃ ε₂ > (0 : ℝ), ε₂ < 1 ∧ ∃ c₄ : ℝ, ∃ a₂ > (0 : ℝ), ∀ (V : Type) [Fintype V]
+      (G : SimpleGraph V), c₄ ≤ (G.minDegree : ℝ) →
+        9 * Real.log (Fintype.card V) ^ 2 ≤ (gksPathOrder G ε₂ : ℝ) →
+          a₂ * Real.log (G.minDegree : ℝ) ≤ ∑ᶠ a ∈ G.cycleLengths, (1 : ℝ) / a := by
+  obtain ⟨ε₂, hε, hε1, c₂, hthm⟩ := gks_theorem2
+  refine ⟨ε₂, hε, hε1, max c₂ (2560000 / ε₂ + 12 ^ 4 / ε₂ ^ 2 + 1), 1 / 32, by norm_num, ?_⟩
+  intro V _ G hδ hp
+  have hδ1 : (2560000 / ε₂ + 12 ^ 4 / ε₂ ^ 2 + 1 : ℝ) ≤ G.minDegree := le_of_max_le_right hδ
+  have hpos1 : (0 : ℝ) ≤ 2560000 / ε₂ := by positivity
+  have hpos2 : (0 : ℝ) ≤ 12 ^ 4 / ε₂ ^ 2 := by positivity
+  have hδ0 : (0 : ℝ) < G.minDegree := by linarith
+  have hne : Nonempty V := by
+    by_contra hV
+    rw [not_nonempty_iff] at hV
+    rw [G.minDegree_of_subsingleton] at hδ0
+    simp at hδ0
+  obtain ⟨h, hh, hall⟩ := hthm V G (le_of_max_le_left hδ)
+  have hlt := lt_gksPathOrder_self G hε1.le
+  have hp0 : (2560000 : ℝ) ≤ gksPathOrder G ε₂ := by
+    have h1 : 2560000 / ε₂ ≤ G.minDegree := by linarith
+    have : 2560000 ≤ G.minDegree * ε₂ := (div_le_iff₀ hε).mp h1
+    linarith
+  obtain ⟨hlong, hlog⟩ := corollary3_arith hε hδ0 hh Fintype.card_pos hp hp0 hlt.le
+    (by linarith)
+  exact hlog.trans (reciprocal_ge_log_of_almostAllEven (AquiferMemo.cycleLengths_finite G)
+    (by omega) hlong hall)
+
 /-- GKS Theorem 3, in the form the §5 descent uses (with Theorem 1's `ε₁ = 1 / 82944`): for any
 extra margin `M`, large minimum degree gives either the logarithmic reciprocal bound or a
 subgraph `H` keeping a fixed fraction of the minimum degree whose order is logarithmically small
