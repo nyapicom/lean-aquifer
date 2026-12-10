@@ -15,7 +15,7 @@ Proof plan (C = 5/4, n = 2 ^ (k / 2)):
    (`n.choose k ≤ n ^ k / k!`, `n ^ k ≤ 2 ^ (k * k / 2)`, `2 * 2 ^ (k / 2) < k!`).
 5. `nonconstructive`: `(5/4) ^ k < 2 ^ (k / 2) < diagonalRamsey k` for large `k`.
 
-Next: section 1 (`exists_ramsey`).
+Next: section 2 (`lt_diagonalRamsey`): restrict the witness graph to `Fin m` for `m ≤ n` and use `sInf`.
 -/
 import FormalConjectures.ErdosProblems.«78»
 
@@ -27,11 +27,56 @@ namespace Erdos78Nonconstructive
 
 /-! ### Section 1: finite Ramsey -/
 
+/-- Off-diagonal finite Ramsey for graphs (Erdős–Szekeres, with the bound `2 ^ (a + b)`): inside
+any finite set `s` of at least `2 ^ (a + b)` vertices, a graph has an `a`-clique or an independent
+set of size `b` (a `b`-clique of the complement). Use it to find a clique or an independent set
+of given sizes in a large set of vertices. -/
+theorem exists_isNClique_or_compl {V : Type*} (G : SimpleGraph V) (a b : ℕ) (s : Finset V)
+    (hs : 2 ^ (a + b) ≤ s.card) : ∃ t ⊆ s, G.IsNClique a t ∨ Gᶜ.IsNClique b t := by
+  classical
+  obtain ⟨n, hn⟩ : ∃ n, a + b = n := ⟨_, rfl⟩
+  induction n generalizing a b s with
+  | zero =>
+    obtain ⟨rfl, rfl⟩ : a = 0 ∧ b = 0 := by omega
+    exact ⟨∅, Finset.empty_subset _, Or.inl (isNClique_zero.2 rfl)⟩
+  | succ n ih =>
+    rcases Nat.eq_zero_or_pos a with rfl | ha
+    · exact ⟨∅, Finset.empty_subset _, Or.inl (isNClique_zero.2 rfl)⟩
+    rcases Nat.eq_zero_or_pos b with rfl | hb
+    · exact ⟨∅, Finset.empty_subset _, Or.inr (isNClique_zero.2 rfl)⟩
+    rw [hn, pow_succ] at hs
+    have hpos : 0 < 2 ^ n := Nat.two_pow_pos n
+    obtain ⟨v, hv⟩ : s.Nonempty := by rw [← Finset.card_pos]; omega
+    set N := (s.erase v).filter (G.Adj v) with hN
+    set M := (s.erase v).filter (fun w => ¬ G.Adj v w) with hM
+    have hcard : N.card + M.card = s.card - 1 := by
+      rw [hN, hM, Finset.card_filter_add_card_filter_not, Finset.card_erase_of_mem hv]
+    have hNs : N ⊆ s := fun w hw => Finset.mem_of_mem_erase (Finset.mem_filter.1 hw).1
+    have hMs : M ⊆ s := fun w hw => Finset.mem_of_mem_erase (Finset.mem_filter.1 hw).1
+    by_cases hNc : 2 ^ n ≤ N.card
+    · obtain ⟨t, hts, ht | ht⟩ :=
+        ih (a - 1) b N (by rwa [show a - 1 + b = n by omega]) (by omega)
+      · refine ⟨insert v t, Finset.insert_subset hv (hts.trans hNs), Or.inl ?_⟩
+        rw [show a = a - 1 + 1 by omega]
+        exact ht.insert fun w hw => (Finset.mem_filter.1 (hts hw)).2
+      · exact ⟨t, hts.trans hNs, Or.inr ht⟩
+    · obtain ⟨t, hts, ht | ht⟩ :=
+        ih a (b - 1) M (by rw [show a + (b - 1) = n by omega]; omega) (by omega)
+      · exact ⟨t, hts.trans hMs, Or.inl ht⟩
+      · refine ⟨insert v t, Finset.insert_subset hv (hts.trans hMs), Or.inr ?_⟩
+        rw [show b = b - 1 + 1 by omega]
+        refine ht.insert fun w hw => ?_
+        have hw' := Finset.mem_filter.1 (hts hw)
+        exact (compl_adj G v w).2 ⟨(Finset.ne_of_mem_erase hw'.1).symm, hw'.2⟩
+
 /-- Finite Ramsey for graphs: every graph on at least `4 ^ k` vertices has a `k`-clique or an
 independent set of size `k` (a `k`-clique of the complement). -/
 theorem exists_ramsey (k : ℕ) {V : Type*} [Fintype V] (hV : 4 ^ k ≤ Fintype.card V)
     (G : SimpleGraph V) : ¬ G.CliqueFree k ∨ ¬ Gᶜ.CliqueFree k := by
-  sorry
+  obtain ⟨t, -, ht | ht⟩ := exists_isNClique_or_compl G k k Finset.univ
+    (by rw [Finset.card_univ, ← two_mul, pow_mul]; norm_num; exact hV)
+  · exact Or.inl fun h => h t ht
+  · exact Or.inr fun h => h t ht
 
 /-! ### Section 2: from a witness graph to the Ramsey number -/
 

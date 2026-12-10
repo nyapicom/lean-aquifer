@@ -28,7 +28,26 @@ served の版で `formal_proof`（`external_proof`）あり。74 `sqrt`・75・7
   グラフから下界）、節 3 `exists_good_graph`（数え上げ）、節 4 `count_lt`（算術）、
   節 5 `nonconstructive`。
 
+## Work 節 1
+
+- `search(source="memo:Ramsey")`: 無限の Ramsey だけ（5 件）。有限 Ramsey はない。
+- `search(query="finite Ramsey theorem for graphs: every graph on enough vertices has a k-clique or an independent set of size k", proved_only)`:
+  Mathlib の `isClique_compl`・`cliqueFree_compl` などと、メモ `InducedFree` の
+  `indepNum_or_cliqueNum_ge`（誘導部分グラフなしの場合の量的な版で、ここには使えない）。有限 Ramsey 本体はない。
+- `search(query="Erdős–Szekeres Ramsey bound: ... choose (a+b) a ...")`: 該当なし（二項係数の補題が並ぶ）。
+- `search(name="IsNClique insert")` → `SimpleGraph.IsNClique.insert`、`search(name="isNClique zero")` →
+  `SimpleGraph.isNClique_zero`。どちらも使った。
+- 補題 `exists_isNClique_or_compl`（新規）: 有限集合 `s` が `2 ^ (a + b)` 個以上なら、`t ⊆ s` で
+  `G.IsNClique a t ∨ Gᶜ.IsNClique b t`。`a + b` の帰納法で、頂点 `v` の近傍・非近傍の大きい方へ。
+  `exists_ramsey` は `a = b = k`、`s = univ` で 3 行。
+- `check` 3 回（`only` 2 回、全体 1 回）。1 回目は `Finset.filter_card_add_filter_neg_card_eq_card`
+  が改名済みで、`did_you_mean` の先頭に `renamed_from` 付きで新しい名前
+  `Finset.card_filter_add_card_filter_not` が出て、そのまま直った。2 回目で通過（L1）。
+- メモへの移動は親（Finish）に任せる。`exists_isNClique_or_compl` は一般の形なのでメモ `Ramsey` の候補。
+
 ## Friction
 
 1. `search(source="erdos:78")` の `prior_art` が GitHub の HTTP 429 で 2 件の名前を検索できず、
    77・78 を続けて引いたとき 2 回目も 429。再実行で出た（費用: search_source 1）
+2. 有限 Ramsey（グラフの 2 色、非対角の `2 ^ (a + b)` 版）が Mathlib にもメモにもなく、言葉の検索 2 回で
+   「ない」ことを確かめるだけだった。自分で 40 行書いた（費用: search_query 2）
