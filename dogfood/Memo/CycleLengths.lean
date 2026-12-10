@@ -3,6 +3,8 @@ import Mathlib.Combinatorics.SimpleGraph.DeleteEdges
 import Mathlib.Combinatorics.SimpleGraph.Subgraph
 import Mathlib.Tactic
 import Mathlib.Analysis.PSeries
+import Mathlib.NumberTheory.Harmonic.Bounds
+import Mathlib.Analysis.Complex.ExponentialBounds
 import Mathlib.Analysis.SpecificLimits.Normed
 import Mathlib.Data.Set.Card.Arithmetic
 import FormalConjecturesForMathlib.Combinatorics.SimpleGraph.Circumference
@@ -696,5 +698,144 @@ theorem exists_modulus_two_coloring_differences (P : ℕ → Prop) {n : ℕ} (hU
     rwa [show a + k % m + k / m * m = a + k by omega] at this
   rw [h1, ← h3, h2]
   exact hP0
+
+/-- GKS §4: a set `S` of naturals contains *almost all even numbers* of `[A, B]` when some
+modulus `t ≥ 2` and shift `s` leave out only the even `2 k` with `t ∣ k + s`. (The paper says
+"except the multiples of `2 t`"; the proof of Theorem 2 actually misses one residue class
+`2 h' + 2 m ℤ`, so the shift `s` is needed.) -/
+def AlmostAllEven (S : Set ℕ) (A B : ℕ) : Prop :=
+  ∃ t ≥ 2, ∃ s : ℕ, ∀ k, A ≤ 2 * k → 2 * k ≤ B → ¬ t ∣ k + s → 2 * k ∈ S
+
+/-- Lower bound on a tail of the harmonic series: `log (N + 1) - 1 - log M ≤ ∑_{M ≤ m < N} 1/(m+1)`
+for `1 ≤ M ≤ N`. Use it to bound a reciprocal sum over an interval of naturals from below
+by a logarithm of the ratio of its ends. -/
+lemma log_sub_le_sum_Ico_one_div {M N : ℕ} (_hM : 1 ≤ M) (hMN : M ≤ N) :
+    Real.log (N + 1) - 1 - Real.log M ≤ ∑ m ∈ Finset.Ico M N, (1 : ℝ) / (m + 1) := by
+  have hsplit := Finset.sum_range_add_sum_Ico (fun m : ℕ => (1 : ℝ) / (m + 1)) hMN
+  have hH : ∀ n : ℕ, ((harmonic n : ℚ) : ℝ) = ∑ m ∈ Finset.range n, (1 : ℝ) / (m + 1) := by
+    intro n
+    simp [harmonic, one_div]
+  have h1 := log_add_one_le_harmonic N
+  have h2 := harmonic_le_one_add_log M
+  rw [hH] at h1 h2
+  push_cast at h1
+  linarith
+
+/-- GKS Proposition 1 (§4), in the form used for Corollary 3: if a finite set `S` of naturals
+contains almost all even numbers of `[A, B]` (`AlmostAllEven`) with `1 ≤ A` and `256 A ≤ B`,
+then `∑_{a ∈ S} 1 / a ≥ (1/8) log (B / A)`. Of each two consecutive halves `2 m, 2 m + 1` one
+survives the excluded residue class, so the sum dominates a quarter of a harmonic tail. Use it to
+turn "all cycle lengths in a long interval up to one residue class" into a logarithmic
+reciprocal sum. -/
+lemma reciprocal_ge_log_of_almostAllEven {S : Set ℕ} (hS : S.Finite) {A B : ℕ} (hA : 1 ≤ A)
+    (hB : 256 * A ≤ B) (h : AlmostAllEven S A B) :
+    (1 / 8 : ℝ) * Real.log ((B : ℝ) / A) ≤ ∑ᶠ a ∈ S, (1 : ℝ) / a := by
+  obtain ⟨t, ht, s, hts⟩ := h
+  set M := (A + 3) / 4 with hMdef
+  set N := (B - 2) / 4 + 1 with hNdef
+  have hM1 : 1 ≤ M := by omega
+  have hMN : M ≤ N := by omega
+  have hpair : ∀ m, ∃ a, m ∈ Finset.Ico M N → a ∈ S ∧ (a = 4 * m ∨ a = 4 * m + 2) := by
+    intro m
+    by_cases hm : m ∈ Finset.Ico M N
+    · rw [Finset.mem_Ico] at hm
+      by_cases h0 : t ∣ 2 * m + s
+      · refine ⟨4 * m + 2, fun _ => ⟨?_, Or.inr rfl⟩⟩
+        have : ¬ t ∣ (2 * m + 1) + s := by
+          intro h1
+          have : t ∣ 1 :=
+            (Nat.dvd_add_right h0).mp (by rwa [show 2 * m + s + 1 = 2 * m + 1 + s by ring])
+          have := Nat.le_of_dvd one_pos this
+          omega
+        have := hts (2 * m + 1) (by omega) (by omega) this
+        simpa [show 2 * (2 * m + 1) = 4 * m + 2 by ring] using this
+      · refine ⟨4 * m, fun _ => ⟨?_, Or.inl rfl⟩⟩
+        have := hts (2 * m) (by omega) (by omega) h0
+        simpa [show 2 * (2 * m) = 4 * m by ring] using this
+    · exact ⟨0, fun h => absurd h hm⟩
+  choose g hg using hpair
+  have hinj : Set.InjOn g (Finset.Ico M N : Set ℕ) := by
+    intro x hx y hy hxy
+    rcases (hg x hx).2 with h1 | h1 <;> rcases (hg y hy).2 with h2 | h2 <;> omega
+  have hsub : (Finset.Ico M N).image g ⊆ hS.toFinset := by
+    intro a ha
+    obtain ⟨m, hm, rfl⟩ := Finset.mem_image.mp ha
+    exact hS.mem_toFinset.mpr (hg m hm).1
+  have hle : ∑ m ∈ Finset.Ico M N, (1 : ℝ) / (4 * (m + 1)) ≤ ∑ᶠ a ∈ S, (1 : ℝ) / a := by
+    rw [finsum_mem_eq_finite_toFinset_sum _ hS]
+    refine le_trans ?_ (Finset.sum_le_sum_of_subset_of_nonneg hsub
+      (fun _ _ _ => by positivity))
+    rw [Finset.sum_image hinj]
+    refine Finset.sum_le_sum fun m hm => ?_
+    have hgm : (g m : ℝ) ≤ 4 * (m + 1) := by
+      rcases (hg m hm).2 with h1 | h1 <;> rw [h1] <;> push_cast <;> linarith
+    have hgpos : (0 : ℝ) < g m := by
+      have hm1 : (1 : ℝ) ≤ m := by exact_mod_cast hM1.trans (Finset.mem_Ico.mp hm).1
+      rcases (hg m hm).2 with h1 | h1 <;> rw [h1] <;> push_cast <;> linarith
+    exact one_div_le_one_div_of_le hgpos hgm
+  have hhar := log_sub_le_sum_Ico_one_div hM1 hMN
+  have hquarter : ∑ m ∈ Finset.Ico M N, (1 : ℝ) / (4 * (m + 1)) =
+      (1 / 4) * ∑ m ∈ Finset.Ico M N, (1 : ℝ) / (m + 1) := by
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun m _ => ?_
+    field_simp
+  -- ratio bounds: `B ≤ 4 (N + 1)` and `M ≤ A`
+  have hA' : (0 : ℝ) < A := by exact_mod_cast hA
+  have hNB : (B : ℝ) ≤ 4 * ((N : ℝ) + 1) := by
+    have : B ≤ 4 * (N + 1) := by omega
+    exact_mod_cast this
+  have hMA : (M : ℝ) ≤ A := by
+    have : M ≤ A := by omega
+    exact_mod_cast this
+  have hM0 : (0 : ℝ) < M := by exact_mod_cast hM1
+  have hB0 : (0 : ℝ) < B := by
+    have : 0 < B := by omega
+    exact_mod_cast this
+  have hlogBA : Real.log ((B : ℝ) / A) ≤ Real.log 4 + Real.log ((N : ℝ) + 1) - Real.log M := by
+    rw [← Real.log_mul (by norm_num) (by positivity), ← Real.log_div (by positivity) hM0.ne']
+    apply Real.log_le_log (by positivity)
+    rw [div_le_div_iff₀ hA' hM0]
+    nlinarith
+  have hratio : (256 : ℝ) ≤ (B : ℝ) / A := by
+    rw [le_div_iff₀ hA']
+    exact_mod_cast hB
+  have hlog256 : Real.log 256 ≤ Real.log ((B : ℝ) / A) := Real.log_le_log (by norm_num) hratio
+  have hlog4 : 1 ≤ Real.log 4 := by
+    rw [Real.le_log_iff_exp_le (by norm_num)]
+    have := Real.exp_one_lt_d9
+    linarith
+  have h256 : Real.log 256 = 4 * Real.log 4 := by
+    rw [show (256 : ℝ) = 4 ^ 4 by norm_num, Real.log_pow]
+    norm_num
+  rw [hquarter] at hle
+  nlinarith
+
+/-- The counting step at the end of GKS Theorem 2: colour the positions `1, …, n` (the odd
+vertices `x_{2i-1}` of the path, by the branch `Y₁` or `Y₂` of `U'` they lie in), both colours
+used, and suppose any two positions `x < y` of different colours give the length
+`2 h + 2 (y - x)` (the cycle `H(2x - 1, 2y - 1)`). Then the lengths contain almost all even
+numbers of `[2 h + 2, 2 h + 2 (n / 3)]`: by Lemma 3 only one residue class of `2 h + 2 m ℤ`
+can be missing. -/
+lemma almostAllEven_of_coloring (S : Set ℕ) (P : ℕ → Prop) (n h : ℕ)
+    (hU : ∃ x, 1 ≤ x ∧ x ≤ n ∧ P x) (hV : ∃ x, 1 ≤ x ∧ x ≤ n ∧ ¬ P x)
+    (hS : ∀ x y, 1 ≤ x → x < y → y ≤ n → (P x ↔ ¬ P y) → 2 * h + 2 * (y - x) ∈ S) :
+    AlmostAllEven S (2 * h + 2) (2 * h + 2 * (n / 3)) := by
+  obtain ⟨m, hm, hlem⟩ := exists_modulus_two_coloring_differences P hU hV
+  refine ⟨m, hm, (m - 1) * h, fun k hk1 hk2 hdvd => ?_⟩
+  obtain ⟨d, rfl⟩ : ∃ d, k = h + d := ⟨k - h, by omega⟩
+  have hd1 : 1 ≤ d := by omega
+  have hd3 : 3 * d ≤ n := by omega
+  have hnd : ¬ m ∣ d := by
+    intro hmd
+    apply hdvd
+    have : h + d + (m - 1) * h = d + m * h := by
+      obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
+      simp only [Nat.add_sub_cancel]
+      ring
+    rw [this]
+    exact dvd_add hmd (dvd_mul_right m h)
+  obtain ⟨x, hx1, hxn, hP⟩ := hlem d hd1 hd3 hnd
+  have := hS x (x + d) hx1 (by omega) hxn hP
+  simpa [show x + d - x = d by omega, mul_add] using this
 
 end AquiferMemo
