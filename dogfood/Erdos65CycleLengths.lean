@@ -2847,6 +2847,160 @@ lemma exists_distinct_cycle_lengths_of_branching [Finite V] {F : G.Subgraph}
     obtain ⟨i, hi, rfl⟩ := Finset.mem_image.mp hl
     exact (hL i hi).2
 
+/-- GKS §3: an `n`-neighbor `t` at level `ℓ` of a top vertex `v` in the cone of `s`
+(`depth s + (n - 1) = height`, `1 ≤ n ≤ height`) is an `R`-neighbor for the parent `w` of `s`:
+it lies in the cone of `w` (the common cone of height `n` is rooted at the ancestor of `v` at
+depth `height - n`) but not in the cone of `s`. -/
+lemma isRNbr_of_coneDistance [Finite V] {F : G.Subgraph} {s w v t : T.graph.verts} {n ℓ : ℕ}
+    (hn : 1 ≤ n) (hnh : n ≤ T.height) (hs : T.depth s + (n - 1) = T.height)
+    (hw : T.depth w = T.depth s - 1) (hsw : s ∈ T.cone w)
+    (hv : T.depth v = T.height) (hvs : v ∈ T.cone s)
+    (hj : T.IsJoin F v t) (hcd : T.coneDistance v t = n) (htd : T.depth t = ℓ) :
+    T.IsRNbr F w s ℓ v t := by
+  obtain ⟨u, hvu, htu, hu⟩ := T.exists_coneHeight_eq_coneDistance v t
+  have h1 := T.depth_sub_le_coneHeight hvu
+  have h2 := T.coneHeight_le u
+  have h3 := T.depth_le_of_mem_cone hvu
+  have hvw := T.mem_cone_trans hsw hvs
+  have huw : u = w := T.eq_of_mem_cone_of_depth_eq hvu hvw (by omega)
+  subst huw
+  exact ⟨htd, htu, T.not_mem_cone_of_coneDistance hvs hcd (by omega), hj⟩
+
+/-- GKS §3 after Claim 4: from the path `s = x 0, …, x (n - 1)` of Claim 4 in a binary tree, a
+set `Z ⊆ top` of vertices with `n`-neighbors at level `ℓ`, the branching vertices of the path give
+at least half as many distinct cycle lengths at most `4 n + 2`: the `z_i` are taken in the cone
+of the child off the path, `z_top` in the cone of the path child of the last branching vertex. -/
+lemma exists_distinct_cycle_lengths_of_path [Finite V] (hB : T.IsBinary) {F : G.Subgraph}
+    {Z : Set V} {n ℓ : ℕ} (hn : 1 ≤ n) (hnh : n ≤ T.height) (hℓ : ℓ ≤ T.height)
+    (hZ : Z ⊆ T.top)
+    (hjoin : ∀ z ∈ Z, ∃ v t : T.graph.verts, v.val = z ∧ T.IsJoin F v t ∧
+      T.coneDistance v t = n ∧ T.depth t = ℓ)
+    (s : T.graph.verts) (hs : T.depth s + (n - 1) = T.height)
+    (x : ℕ → T.graph.verts) (hx0 : x 0 = s) (hxc : ∀ r < n - 1, x (r + 1) ∈ T.children (x r)) :
+    ∃ Ls : Finset ℕ, (↑Ls : Set ℕ) ⊆ G.cycleLengths ∧ (∀ l ∈ Ls, l ≤ 4 * n + 2) ∧
+      ((Finset.range n).filter (fun r => T.IsBranching Z (x r))).card ≤ 2 * Ls.card := by
+  classical
+  set I := (Finset.range n).filter (fun r => T.IsBranching Z (x r)) with hIdef
+  have hpath : ∀ d r, r + d ≤ n - 1 →
+      x (r + d) ∈ T.cone (x r) ∧ T.depth (x (r + d)) = T.depth (x r) + d := by
+    intro d
+    induction d with
+    | zero => intro r _; exact ⟨T.mem_cone_self _, rfl⟩
+    | succ d ih =>
+      intro r hr
+      obtain ⟨h1, h2⟩ := ih r (by omega)
+      have hc := hxc (r + d) (by omega)
+      have e : r + (d + 1) = r + d + 1 := by omega
+      rw [e]
+      refine ⟨T.mem_cone_trans h1 (T.child_mem_cone hc), ?_⟩
+      rw [hc.2, h2]
+      omega
+  have hmono : ∀ r r', r ≤ r' → r' ≤ n - 1 → x r' ∈ T.cone (x r) := by
+    intro r r' h h'
+    have := (hpath (r' - r) r (by omega)).1
+    rwa [Nat.add_sub_cancel' h] at this
+  have hxd : ∀ r ≤ n - 1, T.depth (x r) = T.depth s + r := by
+    intro r hr
+    have := (hpath r 0 (by omega)).2
+    rwa [Nat.zero_add, hx0] at this
+  have hxs : ∀ r ≤ n - 1, x r ∈ T.cone s := fun r hr => hx0 ▸ hmono 0 r (Nat.zero_le _) hr
+  have hZd : ∀ z : T.graph.verts, z.val ∈ Z → T.depth z = T.height := by
+    intro z hz
+    obtain ⟨z', hz', hzz⟩ := hZ hz
+    rw [← Subtype.ext hzz]
+    exact hz'
+  obtain ⟨w, hwd, hsw⟩ := T.exists_cone_at_depth (w := s) (d := T.depth s - 1) (Nat.sub_le _ _)
+  have hR : ∀ v : T.graph.verts, v.val ∈ Z → v ∈ T.cone s → ∃ a, T.IsRNbr F w s ℓ v a := by
+    intro v hvZ hvs
+    obtain ⟨v', t, hv', hj, hcd, htd⟩ := hjoin v.val hvZ
+    obtain rfl : v' = v := Subtype.ext hv'
+    exact ⟨t, T.isRNbr_of_coneDistance hn hnh hs hwd hsw (hZd v' hvZ) hvs hj hcd htd⟩
+  by_cases hI : I.Nonempty
+  swap
+  · refine ⟨∅, by simp, by simp, ?_⟩
+    rw [Finset.not_nonempty_iff_eq_empty.mp hI]
+    simp
+  have hbr : ∀ i ∈ I, ∃ c z : T.graph.verts, i < n - 1 ∧ c ∈ T.children (x i) ∧
+      c ≠ x (i + 1) ∧ z ∈ T.cone c ∧ z.val ∈ Z ∧ ∃ z' ∈ T.cone (x (i + 1)), z'.val ∈ Z := by
+    intro i hi
+    rw [hIdef, Finset.mem_filter, Finset.mem_range] at hi
+    obtain ⟨hin, c₁, hc₁, c₂, hc₂, hne, ⟨z₁, hz₁, hZ₁⟩, ⟨z₂, hz₂, hZ₂⟩⟩ := hi
+    have hilt : i < n - 1 := by
+      by_contra h
+      have h1 := hxd i (by omega)
+      have h2 : T.depth c₁ = T.depth (x i) + 1 := hc₁.2
+      have h3 := T.depth_le_height c₁
+      omega
+    have hcx := hxc i hilt
+    have h3 : x (i + 1) = c₁ ∨ x (i + 1) = c₂ := by
+      by_contra! h
+      have hsub : ({c₁, c₂, x (i + 1)} : Set T.graph.verts) ⊆ T.children (x i) := by
+        intro y hy
+        simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hy
+        rcases hy with h | h | h <;> subst h <;> assumption
+      have hcard : ({c₁, c₂, x (i + 1)} : Set T.graph.verts).ncard = 3 :=
+        Set.ncard_eq_three.mpr ⟨c₁, c₂, x (i + 1), hne, fun e => h.1 e.symm,
+          fun e => h.2 e.symm, rfl⟩
+      have := Set.ncard_le_ncard hsub (Set.toFinite _)
+      have := hB (x i)
+      omega
+    rcases h3 with h | h
+    · exact ⟨c₂, z₂, hilt, hc₂, fun e => hne (h.symm.trans e.symm), hz₂, hZ₂,
+        z₁, h ▸ hz₁, hZ₁⟩
+    · exact ⟨c₁, z₁, hilt, hc₁, fun e => hne (e.trans h), hz₁, hZ₁, z₂, h ▸ hz₂, hZ₂⟩
+  have : Nonempty T.graph.verts := ⟨s⟩
+  choose! c zo hilt hc hcne hzo hZo hon using hbr
+  set imax := I.max' hI
+  have himax : imax ∈ I := I.max'_mem hI
+  obtain ⟨ztop, hztop, hZtop⟩ := hon imax himax
+  let zf : ℕ → T.graph.verts := fun k => if k = n - 1 then ztop else zo k
+  have hzfI : ∀ i ∈ I, zf i = zo i := fun i hi => by simp [zf, (hilt i hi).ne]
+  have hzftop : zf (n - 1) = ztop := by simp [zf]
+  have hztops : ztop ∈ T.cone s :=
+    T.mem_cone_trans (hxs (imax + 1) (hilt imax himax)) hztop
+  have hzoI : ∀ k ∈ I, zo k ∈ T.cone (x k) := fun k hk =>
+    T.mem_cone_trans (T.child_mem_cone (hc k hk)) (hzo k hk)
+  have hmem : ∀ k ∈ insert (n - 1) (I : Set ℕ), (zf k).val ∈ Z ∧ zf k ∈ T.cone s := by
+    intro k hk
+    rcases hk with rfl | hk
+    · rw [hzftop]; exact ⟨hZtop, hztops⟩
+    · rw [hzfI k hk]
+      exact ⟨hZo k hk, T.mem_cone_trans (hxs k (hilt k hk).le) (hzoI k hk)⟩
+  obtain ⟨Ls, hLs, hLb, hcard⟩ := T.exists_distinct_cycle_lengths_of_branching (F := F)
+    (w := w) (s := s) (ℓ := ℓ) (n := n) x zf I (n - 1) hs (by omega) hℓ
+    (fun i hi => hxs i (hilt i hi).le) (fun i hi => hxd i (hilt i hi).le) hilt
+    (fun i hi => ⟨c i, hc i hi, x (i + 1), hxc i (hilt i hi), hcne i hi, hzfI i hi ▸ hzo i hi,
+      fun k hk hik => by
+        rcases hk with rfl | hk
+        · rw [hzftop]
+          have hle : i ≤ imax := I.le_max' i hi
+          exact T.mem_cone_trans (hmono (i + 1) (imax + 1) (by omega) (hilt imax himax)) hztop
+        · rw [hzfI k hk]
+          exact T.mem_cone_trans (hmono (i + 1) k hik (hilt k hk).le) (hzoI k hk)⟩)
+    (fun k hk => hZd _ (hmem k hk).1) (fun k hk => (hmem k hk).2)
+    (fun k hk => hR _ (hmem k hk).1 (hmem k hk).2)
+  exact ⟨Ls, hLs, hLb, hcard⟩
+
+/-- GKS Theorem 1 (§3), cycle-length form: under the hypotheses of `claims_one_to_three` and the
+threshold of `claim4` for all `n ≥ m`, some `n ≥ m` has at least `n / 8` distinct cycle lengths
+of `G`, all at most `4 n + 2`. -/
+lemma theorem1 [Fintype V] (hT : T.IsMaximalThreeQuarterTree) (hB : T.IsBinary)
+    (k : ℕ) (hk : 72 ≤ k) (hG : k + 2 ≤ G.minDegree)
+    (ε : ℝ) (hε : ε * (G.minDegree : ℝ) ≤ ((k / 72 : ℕ) : ℝ) / 576)
+    (m : ℕ) (hm : 2 ≤ m) (hmp : 2 ^ m + 2 ≤ gksPathOrder G ε)
+    (hbig : ∀ n ≥ m, 1056 * n ^ 2 * (n + 1) * 8 ^ (n - 1) < 9 ^ (n - 1))
+    (hbig4 : ∀ n ≥ m, (33 * n ^ 2 * (n + 1)) ^ 4 * 162 ^ (n - 1) < 256 ^ (n - 1)) :
+    ∃ n ≥ m, ∃ Ls : Finset ℕ, (↑Ls : Set ℕ) ⊆ G.cycleLengths ∧ (∀ l ∈ Ls, l ≤ 4 * n + 2) ∧
+      n ≤ 8 * Ls.card := by
+  obtain ⟨F, -, n, hn, hnh, ℓ, hℓ, -, Z, hZ, hjoin, s, hs, ha, hb⟩ :=
+    T.claims_one_to_three hT hB k hk hG ε hε m hm hmp hbig
+  have hZt : Z ⊆ T.top := hZ.trans Set.inter_subset_right
+  obtain ⟨x, hx0, hxc, -, hcount⟩ :=
+    T.claim4 hB Z hZt n (by omega) s hs ha hb (hbig4 n hn)
+  obtain ⟨Ls, hLs, hLb, hcard⟩ := T.exists_distinct_cycle_lengths_of_path hB (F := F)
+    (by omega) hnh hℓ hZt hjoin s hs x hx0 hxc
+  exact ⟨n, hn, Ls, hLs, hLb, by omega⟩
+
 end GksRootedTree
 
 private structure DescentGraph where
