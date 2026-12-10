@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-10（改修の周 13 回目、候補 10 件 → 5 件）
+最終更新: 2026-12-11（Erdős 78 `nonconstructive` の Plan）
 
 ## 目標と今の進め方
 
@@ -26,7 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [7 回目](retro/2026-12-06.md)）。
 
-1. 次の 1 問（ルール 2 の規則で 70 の次の該当主張）。その後に[ふりかえり](retro/README.md) 8 回目。改修の周 13 回目の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。次の問題でメモに移すときは `check(imports, only)` の `local_definitions`・`opens_in_effect` を使う
+1. Erdős 78 `variants.nonconstructive`（R(k) > Cᵏ）を Plan まで（[記録](../dogfood/log/2026-12-11-erdos78-nonconstructive.md)、作業ファイル `dogfood/Erdos78Nonconstructive.lean` の冒頭の「次:」）。次は Work の節 1 から subagent に任せる。公開の証明があり投稿しない。その後に[ふりかえり](retro/README.md) 8 回目
 2. 審査待ち（ふりかえりで見る）: Erdős 65 `parts.i`（submission `158wqgodhbrp`、[記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)）、Erdős 70 `erdos_rado`（submission `81xifua4dgrf`、https://github.com/nyapicom/erdos70-erdos-rado commit bd78100、[記録](../dogfood/log/2026-12-10-erdos70-erdos-rado.md)）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
