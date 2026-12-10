@@ -3481,14 +3481,15 @@ lemma GksRootedTree.three_halves_pow_height_le {V : Type*} [Fintype V] {G : Simp
 /-- A sequence of vertices `s a, s (a + 1), …, s (a + L)` with consecutive vertices adjacent and
 no repetition is a path of length `L` whose vertices are those of the sequence. Use it to turn an
 indexed path (positions of a longer path) into the subpath between two of its positions. -/
-lemma exists_isPath_of_seq {V : Type*} {G : SimpleGraph V} (s : ℕ → V) (a : ℕ) :
-    ∀ L : ℕ, (∀ i < L, G.Adj (s (a + i)) (s (a + i + 1))) →
-      (∀ i ≤ L, ∀ j ≤ L, s (a + i) = s (a + j) → i = j) →
-      ∃ W : G.Walk (s a) (s (a + L)), W.IsPath ∧ W.length = L ∧
-        ∀ x ∈ W.support, ∃ i ≤ L, s (a + i) = x
-  | 0, _, _ => ⟨Walk.nil, Walk.IsPath.nil, rfl, fun x hx => ⟨0, le_rfl, by simp at hx; simp [hx]⟩⟩
-  | L + 1, hadj, hinj => by
-    obtain ⟨W, hW, hlen, hsupp⟩ := exists_isPath_of_seq s a L (fun i hi => hadj i (by omega))
+lemma exists_isPath_of_seq {V : Type*} {G : SimpleGraph V} (s : ℕ → V) (a L : ℕ)
+    (hadj : ∀ i < L, G.Adj (s (a + i)) (s (a + i + 1)))
+    (hinj : ∀ i ≤ L, ∀ j ≤ L, s (a + i) = s (a + j) → i = j) :
+    ∃ W : G.Walk (s a) (s (a + L)), W.IsPath ∧ W.length = L ∧
+      ∀ x ∈ W.support, ∃ i ≤ L, s (a + i) = x := by
+  induction L with
+  | zero => exact ⟨Walk.nil, Walk.IsPath.nil, rfl, fun x hx => ⟨0, le_rfl, by simp at hx; simp [hx]⟩⟩
+  | succ L ih =>
+    obtain ⟨W, hW, hlen, hsupp⟩ := ih (fun i hi => hadj i (by omega))
       (fun i hi j hj h => hinj i (by omega) j (by omega) h)
     have hA : G.Adj (s (a + L)) (s (a + (L + 1))) := hadj L (by omega)
     refine ⟨W.concat hA, hW.concat ?_ hA, by simp [hlen], ?_⟩
@@ -3621,6 +3622,39 @@ lemma GksRootedTree.almostAllEven_of_alternating_path {V : Type*} {G : SimpleGra
   rw [hlcaD, hlen] at hcyc
   exact hcyc
 
+/-- `AlmostAllEven` passes to a shorter interval: shrinking the upper end keeps it. -/
+lemma AlmostAllEven.mono_right {S : Set ℕ} {A B B' : ℕ} (h : AlmostAllEven S A B) (hB : B' ≤ B) :
+    AlmostAllEven S A B' := by
+  unfold AlmostAllEven AquiferMemo.AlmostAllEven at h ⊢
+  obtain ⟨t, ht, s, hs⟩ := h
+  exact ⟨t, ht, s, fun k h1 h2 h3 => hs k h1 (h2.trans hB) h3⟩
+
+/-- GKS §2: a graph with a vertex `r` having two distinct neighbors has a saturated maximal
+three-quarter tree rooted at `r`: grow the breadth-first tree level by level while some
+one-level extension is a three-quarter tree (adding all vertices at the next distance only adds
+branching), and take one of greatest height. -/
+lemma GksRootedTree.exists_saturated_maximal {V : Type*} [Finite V] {G : SimpleGraph V}
+    {r x y : V} (hx : G.Adj r x) (hy : G.Adj r y) (hxy : x ≠ y) :
+    ∃ T : GksRootedTree G, T.root.val = r ∧ T.IsMaximalThreeQuarterTree ∧ T.IsSaturated := by
+  sorry
+
+/-- GKS §4, proof of Theorem 2 up to the cycles: for a saturated maximal three-quarter tree `T`
+of a graph with `δ(G) ≥ 218` and `ε δ(G) ≤ k / 864` (`k = ⌊(δ(G) - 2) / 216⌋`), the crown `F`,
+the class `A_i` (neighbors outside the tree, on the top, or on the level below) with Lemma 1,
+and a longest path of the resulting subgraph `F₁` (at least `p(G, ε)` vertices), trimmed at the
+ends, give a path `s 0, …, s (2 n - 2)` with `p(G, ε) ≤ 2 n + 1` whose even positions are tree
+vertices of one depth `ℓ ≤ h(T)` (the top of `T'`) and which meets no tree vertex below `ℓ`. -/
+lemma GksRootedTree.exists_alternating_path {V : Type*} [Fintype V] {G : SimpleGraph V}
+    (T : GksRootedTree G) (hT : T.IsMaximalThreeQuarterTree) (hS : T.IsSaturated)
+    (hδ : 218 ≤ G.minDegree) {ε : ℝ}
+    (hε : ε * G.minDegree ≤ (((G.minDegree - 2) / 72 / 3 : ℕ) : ℝ) / 864) :
+    ∃ ℓ ≤ T.height, ∃ n : ℕ, gksPathOrder G ε ≤ 2 * n + 1 ∧ ∃ s : ℕ → V,
+      (∀ i < 2 * n - 2, G.Adj (s i) (s (i + 1))) ∧
+      (∀ i ≤ 2 * n - 2, ∀ j ≤ 2 * n - 2, s i = s j → i = j) ∧
+      (∀ j < n, ∃ y : T.graph.verts, y.val = s (2 * j) ∧ T.depth y = ℓ) ∧
+      (∀ i ≤ 2 * n - 2, ∀ y : T.graph.verts, y.val = s i → ℓ ≤ T.depth y) := by
+  sorry
+
 /-- GKS Theorem 2 (§4), in the form Corollary 3 uses: for a suitable `ε₂ ∈ (0, 1)` and `c₂`,
 every nonempty finite graph with `δ(G) ≥ c₂` has an `h` with `(3/2)^h ≤ |V|` (the height `h'`
 of the subtree `U'` of a saturated maximal three-quarter tree, `h' ≤ h(T)`) such that the cycle
@@ -3634,7 +3668,35 @@ lemma gks_theorem2 :
       (G : SimpleGraph V), c₂ ≤ (G.minDegree : ℝ) →
         ∃ h : ℕ, (3 / 2 : ℝ) ^ h ≤ Fintype.card V ∧
           AlmostAllEven G.cycleLengths (2 * h + 2) ((gksPathOrder G ε₂ - 1) / 3) := by
-  sorry
+  refine ⟨1 / 373248, by norm_num, by norm_num, 1500000, ?_⟩
+  intro V _ _ G hδ
+  have hδn : 1500000 ≤ G.minDegree := by exact_mod_cast hδ
+  -- a root with two distinct neighbors
+  obtain ⟨r⟩ := ‹Nonempty V›
+  have hr : 1 < (G.neighborFinset r).card := by
+    rw [card_neighborFinset_eq_degree]; have := G.minDegree_le_degree r; omega
+  obtain ⟨x, hx, y, hy, hxy⟩ := Finset.one_lt_card.mp hr
+  rw [mem_neighborFinset] at hx hy
+  obtain ⟨T, -, hT, hS⟩ := GksRootedTree.exists_saturated_maximal hx hy hxy
+  have hk : G.minDegree ≤ 432 * ((G.minDegree - 2) / 72 / 3) := by omega
+  have hε : (1 / 373248 : ℝ) * G.minDegree ≤
+      (((G.minDegree - 2) / 72 / 3 : ℕ) : ℝ) / 864 := by
+    have : (G.minDegree : ℝ) ≤ 432 * (((G.minDegree - 2) / 72 / 3 : ℕ) : ℝ) := by exact_mod_cast hk
+    linarith
+  obtain ⟨ℓ, hℓ, n, hpn, s, hadj, hinj, heven, hlow⟩ :=
+    T.exists_alternating_path hT hS (by omega) hε
+  have hlt := lt_gksPathOrder_self G (ε := 1 / 373248) (by norm_num)
+  have hp4 : 4 < gksPathOrder G (1 / 373248) := by
+    have : (4 : ℝ) < gksPathOrder G (1 / 373248) := by
+      have : (1500000 : ℝ) ≤ G.minDegree := by exact_mod_cast hδn
+      linarith
+    exact_mod_cast this
+  obtain ⟨h', hh1, hhℓ, hall⟩ :=
+    T.almostAllEven_of_alternating_path (by omega) s hadj hinj heven hlow
+  refine ⟨h', ?_, hall.mono_right (by omega)⟩
+  calc (3 / 2 : ℝ) ^ h' ≤ (3 / 2) ^ T.height :=
+        pow_le_pow_right₀ (by norm_num) (hhℓ.trans hℓ)
+    _ ≤ Fintype.card V := T.three_halves_pow_height_le hT.1
 
 /-- The arithmetic of GKS Corollary 3: if `(3/2)^h ≤ |V|`, `9 log² |V| ≤ p`, `p ≥ 1600²`,
 `ε δ ≤ p` and `δ ≥ 12⁴ / ε²`, then the interval `[2 h + 2, (p - 1) / 3]` is long
