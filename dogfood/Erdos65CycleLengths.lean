@@ -3629,6 +3629,150 @@ lemma AlmostAllEven.mono_right {S : Set ℕ} {A B B' : ℕ} (h : AlmostAllEven S
   obtain ⟨t, ht, s, hs⟩ := h
   exact ⟨t, ht, s, fun k h1 h2 h3 => hs k h1 (h2.trans hB) h3⟩
 
+/-- A vertex at distance `n + 1` from `r` has a neighbor at distance `n` from `r` (the next
+vertex of a shortest walk back to `r`). Use it to give each vertex of a breadth-first layer a
+parent in the previous layer. -/
+lemma exists_adj_dist_eq_pred {V : Type*} {G : SimpleGraph V} {r x : V} {n : ℕ}
+    (hx : G.Reachable r x) (hd : G.dist r x = n + 1) :
+    ∃ w, G.Adj w x ∧ G.Reachable r w ∧ G.dist r w = n := by
+  obtain ⟨p, hp⟩ := hx.symm.exists_walk_length_eq_dist
+  rw [G.dist_comm, hd] at hp
+  cases p with
+  | nil => simp at hp
+  | @cons _ w _ h q =>
+    refine ⟨w, h.symm, hx.trans (SimpleGraph.Adj.reachable h), ?_⟩
+    have h1 : G.dist w r ≤ n := by
+      have := SimpleGraph.dist_le q
+      simp only [Walk.length_cons] at hp
+      omega
+    rw [G.dist_comm] at h1
+    rcases h.symm.diff_dist_adj (u := r) with h2 | h2 | h2 <;> omega
+
+/-- In a saturated tree, every tree vertex is reachable from the root at graph distance equal
+to its depth. -/
+lemma GksRootedTree.dist_eq_depth_of_saturated {V : Type*} [Finite V] {G : SimpleGraph V}
+    (T : GksRootedTree G) (hS : T.IsSaturated) (v : T.graph.verts) :
+    G.Reachable T.root.val v.val ∧ G.dist T.root.val v.val = T.depth v := by
+  have h := hS (T.depth v) (T.depth_le_height v)
+  have hv : v.val ∈ Subtype.val '' T.level (T.depth v) := ⟨v, rfl, rfl⟩
+  rw [h] at hv
+  exact hv
+
+/-- In a saturated tree, a vertex reachable from the root within the height is a tree vertex. -/
+lemma GksRootedTree.mem_verts_of_saturated {V : Type*} {G : SimpleGraph V}
+    (T : GksRootedTree G) (hS : T.IsSaturated) {v : V} (hr : G.Reachable T.root.val v)
+    (hd : G.dist T.root.val v ≤ T.height) : v ∈ T.graph.verts := by
+  have hv : v ∈ {w | G.Reachable T.root.val w ∧ G.dist T.root.val w = G.dist T.root.val v} :=
+    ⟨hr, rfl⟩
+  rw [← hS _ hd] at hv
+  obtain ⟨w, _, rfl⟩ := hv
+  exact w.property
+
+/-- GKS §2, saturated extension: if a saturated tree (three-quarter below its top) has an
+injective allocation of fresh neighbor pairs to at least three quarters of its top, attaching
+*all* vertices at the next distance (each allocated vertex to its allocated parent, the others to
+any neighbor on the top) gives a saturated three-quarter tree one level higher. -/
+lemma GksRootedTree.exists_saturated_pair_extension {V : Type*} [Finite V] {G : SimpleGraph V}
+    (T : GksRootedTree G) (hT : ∀ i < T.height,
+      3 * (T.level i).ncard ≤ 4 * {v ∈ T.level i | 2 ≤ (T.children v).ncard}.ncard)
+    (hS : T.IsSaturated) (B : Set T.graph.verts) (hB : B ⊆ T.level T.height)
+    (hcount : 3 * (T.level T.height).ncard ≤ 4 * B.ncard)
+    (pair : (B × Bool) ↪ {v : V // v ∉ T.graph.verts})
+    (hadjp : ∀ p, G.Adj p.1.val.val (pair p).val) :
+    ∃ U : GksRootedTree G, U.root.val = T.root.val ∧ U.height = T.height + 1 ∧
+      U.IsThreeQuarterTree ∧ U.IsSaturated := by
+  classical
+  set r := T.root.val with hr
+  let L : Set V := {v | G.Reachable r v ∧ G.dist r v = T.height + 1}
+  have htopdist : ∀ b : T.graph.verts, T.depth b = T.height →
+      G.Reachable r b.val ∧ G.dist r b.val = T.height := fun b hb =>
+    hb ▸ T.dist_eq_depth_of_saturated hS b
+  have hpairL : ∀ p, (pair p).val ∈ L := by
+    intro p
+    have hb := htopdist p.1.val (hB p.1.property)
+    have hadj := hadjp p
+    refine ⟨hb.1.trans hadj.reachable, ?_⟩
+    have hnot : ¬ G.dist r (pair p).val ≤ T.height := fun hle =>
+      (pair p).property (T.mem_verts_of_saturated hS (hb.1.trans hadj.reachable) hle)
+    rcases hadj.diff_dist_adj (u := r) with h | h | h <;> omega
+  have hdisj : Disjoint T.graph.verts L := by
+    rw [Set.disjoint_left]
+    intro v hv hL
+    have h1 : G.dist r v = T.depth ⟨v, hv⟩ := (T.dist_eq_depth_of_saturated hS ⟨v, hv⟩).2
+    have h2 := T.depth_le_height ⟨v, hv⟩
+    have h3 : G.dist r v = T.height + 1 := hL.2
+    omega
+  have htop : ∀ w, G.Reachable r w → G.dist r w = T.height → w ∈ T.top := by
+    intro w hw hd
+    have : w ∈ {v | G.Reachable T.root.val v ∧ G.dist T.root.val v = T.height} := ⟨hw, hd⟩
+    rw [← hS _ le_rfl] at this
+    exact this
+  have hnbr : ∀ x : L, ∃ w, G.Adj w x.val ∧ w ∈ T.top := by
+    intro x
+    obtain ⟨w, hw, hwr, hwd⟩ := exists_adj_dist_eq_pred x.property.1 x.property.2
+    exact ⟨w, hw, htop w hwr hwd⟩
+  choose nbr hnbradj hnbrtop using hnbr
+  let parent : L → T.top := fun x =>
+    if hx : ∃ p, (pair p).val = x.val then
+      ⟨(Classical.choose hx).1.val.val, ⟨(Classical.choose hx).1.val,
+        hB (Classical.choose hx).1.property, rfl⟩⟩
+    else ⟨nbr x, hnbrtop x⟩
+  have hadj : ∀ x, G.Adj (parent x).val x.val := by
+    intro x
+    by_cases hx : ∃ p, (pair p).val = x.val
+    · simp only [parent, hx, ↓reduceDIte]
+      have := hadjp (Classical.choose hx)
+      rwa [Classical.choose_spec hx] at this
+    · simp only [parent, hx, ↓reduceDIte]
+      exact hnbradj x
+  have hparent_pair : ∀ p, (parent ⟨(pair p).val, hpairL p⟩).val = p.1.val.val := by
+    intro p
+    have hx : ∃ q, (pair q).val = (pair p).val := ⟨p, rfl⟩
+    simp only [parent, hx, ↓reduceDIte]
+    have := Classical.choose_spec hx
+    rw [pair.injective (Subtype.ext this)]
+  have hBne : B.Nonempty := by
+    obtain ⟨v, hv⟩ := T.top_nonempty
+    have hpos : 0 < (T.level T.height).ncard := by
+      obtain ⟨w, hw, rfl⟩ := hv
+      exact Set.ncard_pos (Set.toFinite _) |>.mpr ⟨w, hw⟩
+    exact Set.nonempty_of_ncard_ne_zero (by omega)
+  have hL : L.Nonempty := by
+    obtain ⟨b, hb⟩ := hBne
+    exact ⟨_, hpairL (⟨b, hb⟩, true)⟩
+  let U := T.attachLeaves L parent hadj hdisj
+  have hext := T.extendsOneLevel_attachLeaves L parent hadj hdisj hL
+  refine ⟨U, rfl, hext.2.2.1, ?_, ?_⟩
+  · refine T.threeQuarter_attachLeaves_of_branching L parent hadj hdisj hT hL B hB hcount ?_
+    intro v hv
+    refine ⟨⟨_, hpairL (⟨v, hv⟩, true)⟩, ⟨_, hpairL (⟨v, hv⟩, false)⟩, ?_,
+      hparent_pair _, hparent_pair _⟩
+    intro h
+    have h' : (pair (⟨v, hv⟩, true)).val = (pair (⟨v, hv⟩, false)).val :=
+      congrArg (fun z : L => z.val) h
+    have := pair.injective (Subtype.ext h')
+    simp at this
+  · intro i hi
+    rw [hext.2.2.1] at hi
+    change Subtype.val '' U.level i = {v | G.Reachable r v ∧ G.dist r v = i}
+    rcases (Nat.lt_succ_iff.mp (Nat.lt_succ_of_le hi)).lt_or_eq with hlt | heq
+    · have hle : i ≤ T.height := by omega
+      rw [T.level_attachLeaves_eq_image L parent hadj hdisj hle, Set.image_image]
+      exact hS i hle
+    · subst heq
+      ext v
+      constructor
+      · rintro ⟨w, hw, rfl⟩
+        rcases w.property with hold | hnew
+        · have h1 := T.depth_attachLeaves_old L parent hadj hdisj ⟨w.val, hold⟩
+          have h2 := T.depth_le_height ⟨w.val, hold⟩
+          change U.depth w = T.height + 1 at hw
+          change U.depth w = T.depth ⟨w.val, hold⟩ at h1
+          omega
+        · exact hnew
+      · intro hv
+        exact ⟨⟨v, Or.inr hv⟩, T.depth_attachLeaves_new L parent hadj hdisj ⟨v, hv⟩, rfl⟩
+
 /-- GKS §2: a graph with a vertex `r` having two distinct neighbors has a saturated maximal
 three-quarter tree rooted at `r`: grow the breadth-first tree level by level while some
 one-level extension is a three-quarter tree (adding all vertices at the next distance only adds
@@ -3636,7 +3780,80 @@ branching), and take one of greatest height. -/
 lemma GksRootedTree.exists_saturated_maximal {V : Type*} [Finite V] {G : SimpleGraph V}
     {r x y : V} (hx : G.Adj r x) (hy : G.Adj r y) (hxy : x ≠ y) :
     ∃ T : GksRootedTree G, T.root.val = r ∧ T.IsMaximalThreeQuarterTree ∧ T.IsSaturated := by
-  sorry
+  classical
+  -- the one-vertex tree at `r`
+  let S : G.Subgraph :=
+    { verts := {r}
+      Adj := fun _ _ => False
+      adj_sub := False.elim
+      edge_vert := False.elim
+      symm := ⟨by intro _ _ h; exact h⟩ }
+  let root : S.verts := ⟨r, Set.mem_singleton r⟩
+  have hnonempty : Nonempty S.verts := ⟨root⟩
+  have hsub : Subsingleton S.verts := ⟨fun a b =>
+    Subtype.ext ((Set.mem_singleton_iff.mp a.property).trans
+      (Set.mem_singleton_iff.mp b.property).symm)⟩
+  let T : GksRootedTree G := ⟨S, @SimpleGraph.IsTree.of_subsingleton _ hnonempty hsub _, root⟩
+  have hzero : T.height = 0 := by
+    have hr : Set.range T.depth = {0} := by
+      ext n
+      constructor
+      · rintro ⟨v, rfl⟩
+        rw [hsub.allEq v T.root]
+        exact Set.mem_singleton_iff.mpr SimpleGraph.dist_self
+      · intro hn
+        rw [Set.mem_singleton_iff.mp hn]
+        exact ⟨T.root, SimpleGraph.dist_self⟩
+    rw [GksRootedTree.height, hr]
+    exact Nat.eq_zero_of_le_zero (csSup_le ⟨0, Set.mem_singleton 0⟩ fun _ hn =>
+      (Set.mem_singleton_iff.mp hn).le)
+  have hsat : T.IsSaturated := by
+    intro i hi
+    rw [hzero] at hi
+    obtain rfl : i = 0 := by omega
+    rw [T.level_zero, Set.image_singleton]
+    ext v
+    simp only [Set.mem_singleton_iff, Set.mem_ofPred_eq]
+    constructor
+    · rintro rfl
+      exact ⟨Reachable.refl _, SimpleGraph.dist_self⟩
+    · rintro ⟨hv, hd⟩
+      exact ((hv.dist_eq_zero_iff).mp hd).symm
+  let B := T.level T.height
+  let leaves (b : Bool) : {v : V // v ∉ T.graph.verts} :=
+    if b then ⟨y, fun h => hy.ne (Set.mem_singleton_iff.mp h).symm⟩
+    else ⟨x, fun h => hx.ne (Set.mem_singleton_iff.mp h).symm⟩
+  let pair : (B × Bool) ↪ {v : V // v ∉ T.graph.verts} := by
+    refine ⟨fun p => leaves p.2, ?_⟩
+    rintro ⟨a, b⟩ ⟨c, d⟩ h
+    have hc : a = c := Subtype.ext (hsub.allEq _ _)
+    subst c
+    cases b <;> cases d <;> simp_all [leaves, Subtype.ext_iff]
+  have hadj (p : B × Bool) : G.Adj p.1.val.val (pair p).val := by
+    have hr : p.1.val.val = r := Set.mem_singleton_iff.mp p.1.val.property
+    rw [hr]
+    rcases p with ⟨v, b⟩
+    cases b
+    · exact hx
+    · exact hy
+  obtain ⟨U₀, hU₀r, -, hU₀, hU₀s⟩ := T.exists_saturated_pair_extension (fun i hi => by omega)
+    hsat B subset_rfl (by change 3 * B.ncard ≤ 4 * B.ncard; omega) pair hadj
+  -- a saturated three-quarter tree of greatest height at `r`
+  let heights : Set ℕ := {h | ∃ U : GksRootedTree G, U.root.val = r ∧
+    U.IsThreeQuarterTree ∧ U.IsSaturated ∧ U.height = h}
+  have hne : heights.Nonempty := ⟨U₀.height, U₀, hU₀r, hU₀, hU₀s, rfl⟩
+  have hbdd : BddAbove heights := by
+    refine ⟨Nat.card V, ?_⟩
+    rintro _ ⟨U, _, _, _, rfl⟩
+    exact U.height_lt_natCard.le
+  obtain ⟨U, hroot, hthree, hUs, hheight⟩ := Nat.sSup_mem hne hbdd
+  refine ⟨U, hroot, ⟨hthree, ?_⟩, hUs⟩
+  intro W hExt hW
+  obtain ⟨B', pair', hB', hcount', hadj'⟩ := U.exists_pairs_of_threeQuarter_extension hExt hW
+  obtain ⟨U', hU'r, hU'h, hU', hU's⟩ :=
+    U.exists_saturated_pair_extension hthree.2 hUs B' hB' hcount' pair' hadj'
+  have hle : U'.height ≤ sSup heights := le_csSup hbdd ⟨U', hU'r.trans hroot, hU', hU's, rfl⟩
+  omega
 
 /-- GKS §4, proof of Theorem 2 up to the cycles: for a saturated maximal three-quarter tree `T`
 of a graph with `δ(G) ≥ 218` and `ε δ(G) ≤ k / 864` (`k = ⌊(δ(G) - 2) / 216⌋`), the crown `F`,
