@@ -3478,6 +3478,149 @@ lemma GksRootedTree.three_halves_pow_height_le {V : Type*} [Fintype V] {G : Simp
   rw [div_pow, div_le_iff₀ (by positivity)]
   nlinarith [pow_pos (show (0 : ℝ) < 2 by norm_num) T.height]
 
+/-- A sequence of vertices `s a, s (a + 1), …, s (a + L)` with consecutive vertices adjacent and
+no repetition is a path of length `L` whose vertices are those of the sequence. Use it to turn an
+indexed path (positions of a longer path) into the subpath between two of its positions. -/
+lemma exists_isPath_of_seq {V : Type*} {G : SimpleGraph V} (s : ℕ → V) (a : ℕ) :
+    ∀ L : ℕ, (∀ i < L, G.Adj (s (a + i)) (s (a + i + 1))) →
+      (∀ i ≤ L, ∀ j ≤ L, s (a + i) = s (a + j) → i = j) →
+      ∃ W : G.Walk (s a) (s (a + L)), W.IsPath ∧ W.length = L ∧
+        ∀ x ∈ W.support, ∃ i ≤ L, s (a + i) = x
+  | 0, _, _ => ⟨Walk.nil, Walk.IsPath.nil, rfl, fun x hx => ⟨0, le_rfl, by simp at hx; simp [hx]⟩⟩
+  | L + 1, hadj, hinj => by
+    obtain ⟨W, hW, hlen, hsupp⟩ := exists_isPath_of_seq s a L (fun i hi => hadj i (by omega))
+      (fun i hi j hj h => hinj i (by omega) j (by omega) h)
+    have hA : G.Adj (s (a + L)) (s (a + (L + 1))) := hadj L (by omega)
+    refine ⟨W.concat hA, hW.concat ?_ hA, by simp [hlen], ?_⟩
+    · intro hmem
+      obtain ⟨i, hi, he⟩ := hsupp _ hmem
+      have := hinj i (by omega) (L + 1) le_rfl he
+      omega
+    · intro x hx
+      rw [Walk.support_concat] at hx
+      simp only [List.mem_append, List.mem_singleton] at hx
+      rcases hx with hx | rfl
+      · obtain ⟨i, hi, he⟩ := hsupp x hx
+        exact ⟨i, by omega, he⟩
+      · exact ⟨L + 1, le_rfl, rfl⟩
+
+/-- GKS §4, the cycle `H(p, q)` of Theorem 2: two distinct tree vertices `a`, `b` of depth `ℓ`
+joined by a path `W` of `G` that meets no tree vertex of depth below `ℓ` close, together with the
+tree path `U'(a, b)`, a cycle of length `2 (ℓ - lcaDepth a b) + |W|`. -/
+lemma GksRootedTree.cycle_length_of_path_above {V : Type*} {G : SimpleGraph V}
+    (T : GksRootedTree G) {a b : T.graph.verts} {ℓ : ℕ} (ha : T.depth a = ℓ)
+    (hb : T.depth b = ℓ) (hab : a ≠ b) (W : G.Walk a.val b.val) (hW : W.IsPath)
+    (hlow : ∀ x ∈ W.support, ∀ y : T.graph.verts, y.val = x → ℓ ≤ T.depth y) :
+    2 * (ℓ - T.lcaDepth a b) + W.length ∈ G.cycleLengths := by
+  obtain ⟨Q, hQ, hQlen, hQs⟩ := T.exists_graph_path_lca (ha.trans hb.symm)
+  have hlca : T.lcaDepth a b < ℓ := by
+    obtain ⟨u, hu, hau, hbu⟩ := T.exists_lca a b
+    have hle : T.lcaDepth a b ≤ ℓ := ha ▸ Nat.findGreatest_le _
+    rcases hle.lt_or_eq with h | h
+    · exact h
+    · exfalso
+      exact hab ((T.eq_of_mem_cone_of_depth_le hau (by omega)).trans
+        (T.eq_of_mem_cone_of_depth_le hbu (by omega)).symm)
+  have hWpos : 1 ≤ W.length := by
+    by_contra! h
+    exact hab (Subtype.ext (Walk.eq_of_length_eq_zero (p := W) (by omega)))
+  have h3 : 3 ≤ W.length + Q.length := by rw [hQlen, ha]; omega
+  rw [ha] at hQlen
+  rw [← hQlen, add_comm]
+  refine AquiferMemo.length_add_mem_cycleLengths_of_paths hW hQ ?_ h3
+  intro x hxW hxQ
+  obtain ⟨y', rfl, hy'⟩ := hQs x hxQ
+  have h1 := hlow _ hxW y' rfl
+  rcases hy' with h | h
+  · have := T.depth_le_of_mem_cone h
+    exact Or.inl (congrArg Subtype.val (T.eq_of_mem_cone_of_depth_le h (by omega)).symm)
+  · have := T.depth_le_of_mem_cone h
+    exact Or.inr (congrArg Subtype.val (T.eq_of_mem_cone_of_depth_le h (by omega)).symm)
+
+/-- GKS §4, proof of Theorem 2 once the path is found: let `s 0, …, s (2 n - 2)` (`n ≥ 2`) be a
+path of `G` whose even positions `s (2 j)` are tree vertices of depth `ℓ` and which meets no tree
+vertex of depth below `ℓ`. Splitting the even positions at the lowest common ancestor of all of
+them (the root of `U'`, of height `h' ≥ 1`) into one branch `Y₁` and the rest `Y₂`, the cycles
+`H(p, q)` have lengths `2 h' + 2 (q - p)`, and Lemma 3 gives almost all even numbers of
+`[2 h' + 2, 2 h' + 2 ⌊n / 3⌋]`. -/
+lemma GksRootedTree.almostAllEven_of_alternating_path {V : Type*} {G : SimpleGraph V}
+    (T : GksRootedTree G) {ℓ n : ℕ} (hn : 2 ≤ n) (s : ℕ → V)
+    (hadj : ∀ i < 2 * n - 2, G.Adj (s i) (s (i + 1)))
+    (hinj : ∀ i ≤ 2 * n - 2, ∀ j ≤ 2 * n - 2, s i = s j → i = j)
+    (heven : ∀ j < n, ∃ y : T.graph.verts, y.val = s (2 * j) ∧ T.depth y = ℓ)
+    (hlow : ∀ i ≤ 2 * n - 2, ∀ y : T.graph.verts, y.val = s i → ℓ ≤ T.depth y) :
+    ∃ h', 1 ≤ h' ∧ h' ≤ ℓ ∧
+      AlmostAllEven G.cycleLengths (2 * h' + 2) (2 * h' + 2 * (n / 3)) := by
+  classical
+  have : Nonempty T.graph.verts := ⟨T.root⟩
+  choose! y hys hyd using heven
+  let P : ℕ → Prop := fun d => ∃ u, T.depth u = d ∧ ∀ j < n, y j ∈ T.cone u
+  have hroot : T.depth T.root = 0 := by
+    have : T.root ∈ T.level 0 := by rw [T.level_zero]; rfl
+    exact this
+  have hP0 : P 0 := ⟨T.root, hroot, fun j _ => by rw [T.cone_root]; trivial⟩
+  obtain ⟨u, hud, hu⟩ : P (Nat.findGreatest P ℓ) :=
+    Nat.findGreatest_spec (P := P) (Nat.zero_le _) hP0
+  set D := Nat.findGreatest P ℓ with hD
+  have hDℓ : D ≤ ℓ := Nat.findGreatest_le _
+  have hy01 : y 0 ≠ y 1 := by
+    intro h
+    have := hinj 0 (by omega) 2 (by omega)
+      (by rw [← hys 0 (by omega), ← hys 1 (by omega), h])
+    omega
+  have hDlt : D < ℓ := by
+    rcases hDℓ.lt_or_eq with h | h
+    · exact h
+    · exfalso
+      apply hy01
+      rw [T.eq_of_mem_cone_of_depth_le (hu 0 (by omega)) (by rw [hyd 0 (by omega)]; omega),
+        T.eq_of_mem_cone_of_depth_le (hu 1 (by omega)) (by rw [hyd 1 (by omega)]; omega)]
+  obtain ⟨c, hc, hy0c⟩ := T.exists_child_of_mem_cone (hu 0 (by omega))
+    (by rw [hud, hyd 0 (by omega)]; exact hDlt)
+  have hcd : T.depth c = D + 1 := by rw [hc.2, hud]
+  have hcu : c ∈ T.cone u := T.child_mem_cone hc
+  let Col : ℕ → Prop := fun i => y (i - 1) ∈ T.cone c
+  have hU : ∃ x, 1 ≤ x ∧ x ≤ n ∧ Col x := ⟨1, le_rfl, by omega, hy0c⟩
+  have hV : ∃ x, 1 ≤ x ∧ x ≤ n ∧ ¬ Col x := by
+    by_contra! h
+    have : P (D + 1) := ⟨c, hcd, fun j hj => by simpa [Col] using h (j + 1) (by omega) (by omega)⟩
+    exact Nat.findGreatest_is_greatest (P := P) (n := ℓ) (k := D + 1) (by omega) (by omega) this
+  refine ⟨ℓ - D, by omega, by omega, ?_⟩
+  apply almostAllEven_of_coloring G.cycleLengths Col n (ℓ - D) hU hV
+  intro x z hx hxz hz hcol
+  obtain ⟨W, hW, hWlen, hWs⟩ := exists_isPath_of_seq (G := G) s (2 * (x - 1)) (2 * (z - x))
+    (fun i hi => by
+      have := hadj (2 * (x - 1) + i) (by omega)
+      simpa [add_assoc] using this)
+    (fun i hi j hj h => by have := hinj _ (by omega) _ (by omega) h; omega)
+  have he : s (2 * (x - 1) + 2 * (z - x)) = s (2 * (z - 1)) := by congr 1; omega
+  have hab : y (x - 1) ≠ y (z - 1) := by
+    intro h
+    have := hinj (2 * (x - 1)) (by omega) (2 * (z - 1)) (by omega)
+      (by rw [← hys _ (by omega), ← hys _ (by omega), h])
+    omega
+  let W' : G.Walk (y (x - 1)).val (y (z - 1)).val :=
+    W.copy (hys _ (by omega)).symm (he.trans (hys _ (by omega)).symm)
+  have hW' : W'.IsPath := by simpa [W'] using hW
+  have hcyc := T.cycle_length_of_path_above (hyd (x - 1) (by omega)) (hyd (z - 1) (by omega))
+    hab W' hW' (by
+      intro v hv w hw
+      rw [Walk.support_copy] at hv
+      obtain ⟨i, hi, rfl⟩ := hWs v hv
+      exact hlow _ (by omega) w hw)
+  have hlcaD : T.lcaDepth (y (x - 1)) (y (z - 1)) = D := by
+    have hge := T.le_lcaDepth (hu (x - 1) (by omega)) (hu (z - 1) (by omega))
+    have hlt : T.lcaDepth (y (x - 1)) (y (z - 1)) < D + 1 := by
+      by_cases hcx : Col x
+      · have hcz : ¬ Col z := fun h => (hcol.mp hcx) h
+        rw [← hcd]; exact (T.lcaDepth_lt_of_mem_of_not_mem hcx hcz).1
+      · have hcz : Col z := by by_contra h; exact hcx (hcol.mpr h)
+        rw [← hcd]; exact (T.lcaDepth_lt_of_mem_of_not_mem hcz hcx).2
+    omega
+  have hlen : W'.length = 2 * (z - x) := by simp [W', hWlen]
+  rw [hlcaD, hlen] at hcyc
+  exact hcyc
+
 /-- GKS Theorem 2 (§4), in the form Corollary 3 uses: for a suitable `ε₂ ∈ (0, 1)` and `c₂`,
 every nonempty finite graph with `δ(G) ≥ c₂` has an `h` with `(3/2)^h ≤ |V|` (the height `h'`
 of the subtree `U'` of a saturated maximal three-quarter tree, `h' ≤ h(T)`) such that the cycle
