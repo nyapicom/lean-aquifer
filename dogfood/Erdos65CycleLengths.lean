@@ -1588,6 +1588,122 @@ lemma sum_cone_top_inter_ncard [Finite V] {d : ℕ} (hd : d ≤ T.height)
     have hwh' : T.depth w = T.height := hw.1
     exact (hanc w (by omega)).1
 
+/-- GKS §3 before Claim 4: a vertex `x` is *branching* for a set `Z` of (top) vertices when
+two distinct children of `x` both have a vertex of `Z` in their cones, i.e. neither the left
+nor the right subtree above `x` misses `Z`. -/
+def IsBranching (Z : Set V) (x : T.graph.verts) : Prop :=
+  ∃ c₁ ∈ T.children x, ∃ c₂ ∈ T.children x, c₁ ≠ c₂ ∧
+    (∃ z ∈ T.cone c₁, z.val ∈ Z) ∧ (∃ z ∈ T.cone c₂, z.val ∈ Z)
+
+/-- A strictly deeper vertex of a cone lies in the cone of one of the cone root's children:
+the first step of the root path below it. -/
+lemma exists_child_of_mem_cone {x w : T.graph.verts} (hw : w ∈ T.cone x)
+    (hd : T.depth x < T.depth w) : ∃ c ∈ T.children x, w ∈ T.cone c := by
+  obtain ⟨c, hcd, hwc⟩ := T.exists_cone_at_depth (w := w) (d := T.depth x + 1) hd
+  refine ⟨c, ⟨?_, hcd⟩, hwc⟩
+  have hcx : c ∈ T.cone x := T.cone_subset_of_common hw hwc (by omega) (T.mem_cone_self c)
+  obtain ⟨p, hp, hxp⟩ := hcx
+  have hlen := T.path_length_eq_depth hp
+  have hget := ((T.mem_support_iff_depth_getVert hp).mp hxp).2
+  have hadj := p.adj_getVert_succ (i := T.depth x) (by omega)
+  rw [hget, show T.depth x + 1 = p.length by omega, Walk.getVert_length] at hadj
+  exact hadj
+
+/-- GKS §3 Claim 4, the greedy path: in a binary tree, from a vertex `x` at `j` levels below
+the top whose cone meets a set `Z` of top vertices, follow always the child whose cone holds
+the most of `Z`. The `Z`-count at most halves at a branching vertex and stays the same
+elsewhere, so `|cone x ∩ Z| ≤ 2 ^ t` with `t` the number of branching vertices on the path. -/
+lemma exists_greedy_path [Finite V] (hB : T.IsBinary) (Z : Set V) (hZ : Z ⊆ T.top) :
+    ∀ j (x : T.graph.verts), T.depth x + j = T.height →
+      0 < (T.cone x ∩ Subtype.val ⁻¹' Z).ncard →
+      ∃ y : ℕ → T.graph.verts, y 0 = x ∧ (∀ r < j, y (r + 1) ∈ T.children (y r)) ∧
+        (∀ r ≤ j, T.depth (y r) = T.depth x + r) ∧
+        (T.cone x ∩ Subtype.val ⁻¹' Z).ncard ≤
+          2 ^ ((Finset.range (j + 1)).filter (fun r => T.IsBranching Z (y r))).card := by
+  classical
+  set Zs : Set T.graph.verts := Subtype.val ⁻¹' Z with hZs
+  have htopdepth : ∀ w ∈ Zs, T.depth w = T.height := by
+    intro w hw
+    obtain ⟨w', hw', hww⟩ := hZ hw
+    rw [← Subtype.ext hww]
+    exact hw'
+  intro j
+  induction j with
+  | zero =>
+    intro x hx _
+    refine ⟨fun _ => x, rfl, fun r hr => absurd hr (Nat.not_lt_zero r),
+      fun r hr => by simp [Nat.le_zero.mp hr], ?_⟩
+    have hsub : T.cone x ∩ Zs ⊆ {x} := by
+      rintro w ⟨hwx, hwZ⟩
+      exact T.eq_of_mem_cone_of_depth_le hwx (by rw [htopdepth w hwZ]; omega)
+    exact (Set.ncard_le_ncard hsub (Set.toFinite _)).trans
+      (by rw [Set.ncard_singleton]; exact Nat.one_le_two_pow)
+  | succ j ih =>
+    intro x hx hpos
+    let f : T.graph.verts → ℕ := fun c => (T.cone c ∩ Zs).ncard
+    let kids := (T.children x).toFinite.toFinset
+    have hkids : ∀ c, c ∈ kids ↔ c ∈ T.children x := fun c => Set.Finite.mem_toFinset _
+    obtain ⟨w0, hw0x, hw0Z⟩ := Set.nonempty_of_ncard_ne_zero hpos.ne'
+    have hcover : ∀ w ∈ T.cone x ∩ Zs, ∃ c ∈ T.children x, w ∈ T.cone c := by
+      rintro w ⟨hwx, hwZ⟩
+      exact T.exists_child_of_mem_cone hwx (by rw [htopdepth w hwZ]; omega)
+    obtain ⟨c0, hc0, _⟩ := hcover w0 ⟨hw0x, hw0Z⟩
+    obtain ⟨c, hc, hcmax⟩ := Finset.exists_max_image kids f ⟨c0, (hkids c0).mpr hc0⟩
+    rw [hkids] at hc
+    have hstep : f x ≤ (if T.IsBranching Z x then 2 else 1) * f c := by
+      split_ifs with hbr
+      · have hsub : T.cone x ∩ Zs ⊆ ⋃ c' ∈ kids, T.cone c' ∩ Zs := by
+          intro w hw
+          obtain ⟨c', hc', hwc'⟩ := hcover w hw
+          exact Set.mem_iUnion₂.mpr ⟨c', (hkids c').mpr hc', hwc', hw.2⟩
+        calc f x ≤ (⋃ c' ∈ kids, T.cone c' ∩ Zs).ncard := Set.ncard_le_ncard hsub (Set.toFinite _)
+          _ ≤ ∑ c' ∈ kids, f c' := Finset.set_ncard_biUnion_le _ _
+          _ ≤ ∑ _c' ∈ kids, f c := Finset.sum_le_sum hcmax
+          _ = kids.card * f c := by rw [Finset.sum_const, smul_eq_mul]
+          _ ≤ 2 * f c := by
+            refine Nat.mul_le_mul_right _ ?_
+            rw [← Set.ncard_eq_toFinset_card _ (Set.toFinite _)]
+            exact hB x
+      · rw [one_mul]
+        refine Set.ncard_le_ncard (fun w hw => ⟨?_, hw.2⟩) (Set.toFinite _)
+        obtain ⟨c', hc', hwc'⟩ := hcover w hw
+        by_contra hwc
+        have hne : c' ≠ c := fun h => hwc (h ▸ hwc')
+        have hfc' : 0 < f c' := (Set.ncard_pos (Set.toFinite _)).mpr ⟨w, hwc', hw.2⟩
+        have hfc : 0 < f c := hfc'.trans_le (hcmax c' ((hkids c').mpr hc'))
+        obtain ⟨z, hzc, hzZ⟩ := Set.nonempty_of_ncard_ne_zero hfc.ne'
+        exact hbr ⟨c', hc', c, hc, hne, ⟨w, hwc', hw.2⟩, ⟨z, hzc, hzZ⟩⟩
+    have hcpos : 0 < f c := by
+      by_contra! h
+      have : f c = 0 := by omega
+      rw [this, mul_zero] at hstep
+      have h0 : (T.cone x ∩ Zs).ncard ≤ 0 := hstep
+      omega
+    have hcd : T.depth c = T.depth x + 1 := hc.2
+    obtain ⟨y', hy0, hychild, hydepth, hycount⟩ := ih c (by omega) hcpos
+    refine ⟨fun r => match r with | 0 => x | r + 1 => y' r, rfl, ?_, ?_, ?_⟩
+    · intro r hr
+      cases r with
+      | zero => simpa [hy0] using hc
+      | succ r => exact hychild r (by omega)
+    · intro r hr
+      cases r with
+      | zero => simp
+      | succ r =>
+        show T.depth (y' r) = _
+        rw [hydepth r (by omega), hcd]
+        ring
+    · have hcount : ((Finset.range (j + 1 + 1)).filter (fun r => T.IsBranching Z
+            (match r with | 0 => x | r + 1 => y' r))).card =
+          ((Finset.range (j + 1)).filter (fun r => T.IsBranching Z (y' r))).card +
+            (if T.IsBranching Z x then 1 else 0) := by
+        rw [Finset.card_filter, Finset.card_filter, Finset.sum_range_succ']
+      rw [hcount, pow_add]
+      calc f x ≤ (if T.IsBranching Z x then 2 else 1) * f c := hstep
+        _ ≤ (if T.IsBranching Z x then 2 else 1) * 2 ^ ((Finset.range (j + 1)).filter
+              (fun r => T.IsBranching Z (y' r))).card := Nat.mul_le_mul_left _ hycount
+        _ = _ := by split_ifs <;> ring
+
 end GksRootedTree
 
 /-- GKS Lemma 2: prune the crown precursor while retaining enough marked top
@@ -1892,6 +2008,121 @@ lemma GksRootedTree.claim3 {V : Type*} [Fintype V] {G : SimpleGraph V}
   refine ⟨u, by omega, ?_, ?_⟩
   · rw [ha]; exact not_lt.mp hularge
   · rw [ha, hz]; simpa only [hN, mul_assoc] using hlt
+
+/-- GKS §3, Claims 1–3 chained. For a binary maximal three-quarter tree `T` and `k ≥ 72` with
+`k + 2 ≤ δ(G)`, take the crown `F` of Lemma 2 (`exists_crown_nat`, degrees `≥ k / 72`), Claim 2's
+`n ≥ m`, level `ℓ` and set `Z` of marked top vertices with `n`-neighbors at level `ℓ`; then
+`|top T| ≤ 16 |X| ≤ 32 n² (n + 1) |Z|` and Claim 3 gives the cone `S` rooted at `s`, of height
+`n - 1`, with `(4/3)^(n-1) ≤ |top S|` and `|top S| < 33 n² (n + 1) |top S ∩ Z|`. -/
+lemma GksRootedTree.claims_one_to_three {V : Type*} [Fintype V] {G : SimpleGraph V}
+    (T : GksRootedTree G) (hT : T.IsMaximalThreeQuarterTree) (hB : T.IsBinary)
+    (k : ℕ) (hk : 72 ≤ k) (hG : k + 2 ≤ G.minDegree)
+    (ε : ℝ) (hε : ε * (G.minDegree : ℝ) ≤ ((k / 72 : ℕ) : ℝ) / 576)
+    (m : ℕ) (hm : 2 ≤ m) (hmp : 2 ^ m + 2 ≤ gksPathOrder G ε)
+    (hbig : ∀ n ≥ m, 1056 * n ^ 2 * (n + 1) * 8 ^ (n - 1) < 9 ^ (n - 1)) :
+    ∃ F : G.Subgraph, (∀ v w, F.Adj v w → ¬ T.graph.Adj v w ∧ (v ∈ T.top ∨ w ∈ T.top)) ∧
+      ∃ n ≥ m, n ≤ T.height ∧ ∃ ℓ : ℕ, ℓ ≤ T.height ∧ T.height ≤ ℓ + n ∧
+        ∃ Z ⊆ F.verts ∩ T.top,
+          (∀ x ∈ Z, ∃ v t : T.graph.verts, v.val = x ∧ T.IsJoin F v t ∧
+            T.coneDistance v t = n ∧ T.depth t = ℓ) ∧
+          ∃ s : T.graph.verts, T.depth s + (n - 1) = T.height ∧
+            4 ^ (n - 1) ≤ 3 ^ (n - 1) * (Subtype.val '' (T.cone s ∩ T.level T.height)).ncard ∧
+            (Subtype.val '' (T.cone s ∩ T.level T.height)).ncard <
+              33 * n ^ 2 * (n + 1) *
+                (Subtype.val '' (T.cone s ∩ T.level T.height) ∩ Z).ncard := by
+  obtain ⟨F, hFne, hedge, hdeg, htop, hFX⟩ := T.exists_crown_nat hT k (by omega) hG
+  obtain ⟨n, hn, hnh, ℓ, hℓ, hℓn, Z, hZ, hXZ, hjoin⟩ :=
+    T.claim2 hB F hFne hFX (k / 72) (Nat.div_pos hk (by norm_num))
+      (fun v hv => hdeg v hv.1) ε hε m hm hmp
+  have hZn : T.top.ncard ≤ 32 * n ^ 2 * (n + 1) * Z.ncard := by
+    calc T.top.ncard ≤ 16 * (F.verts ∩ T.top).ncard := htop
+      _ ≤ 16 * (2 * n ^ 2 * (n + 1) * Z.ncard) := Nat.mul_le_mul_left 16 hXZ
+      _ = 32 * n ^ 2 * (n + 1) * Z.ncard := by ring
+  obtain ⟨s, hs, ha, hb⟩ :=
+    T.claim3 hT.1 Z (hZ.trans Set.inter_subset_right) n (by omega) hZn (hbig n hn)
+  exact ⟨F, hedge, n, hn, hnh, ℓ, hℓ, hℓn, Z, hZ, hjoin, s, hs, ha, hb⟩
+
+/-- GKS §3 Claim 4, the threshold `n₂`: for large `n`,
+`(33 n² (n + 1))⁴ 162^(n-1) < 256^(n-1)`, i.e. `(4/3)^(n-1) > 33 n² (n + 1) 2^((n-1)/4)`. -/
+lemma claim4_threshold :
+    ∃ n₀, ∀ n ≥ n₀, (33 * n ^ 2 * (n + 1)) ^ 4 * 162 ^ (n - 1) < 256 ^ (n - 1) := by
+  obtain ⟨N, hN⟩ := eventually_atTop.mp
+    (AquiferMemo.eventually_mul_pow_mul_pow_lt_pow ((33 * 16) ^ 4) 12 162 256 (by norm_num))
+  refine ⟨N + 2, fun n hn => ?_⟩
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
+  have hm := hN m (by omega)
+  rw [Nat.add_sub_cancel]
+  have hpoly : (m + 1) ^ 2 * (m + 1 + 1) ≤ 16 * m ^ 3 := by
+    have h1 : 1 ≤ m := by omega
+    nlinarith [h1, Nat.mul_le_mul h1 h1]
+  calc (33 * (m + 1) ^ 2 * (m + 1 + 1)) ^ 4 * 162 ^ m
+        = (33 * ((m + 1) ^ 2 * (m + 1 + 1))) ^ 4 * 162 ^ m := by ring
+    _ ≤ (33 * (16 * m ^ 3)) ^ 4 * 162 ^ m := by gcongr
+    _ = (33 * 16) ^ 4 * m ^ 12 * 162 ^ m := by ring
+    _ < 256 ^ m := hm
+
+/-- GKS §3 Claim 4. In a binary tree, let `Z` be a set of top vertices and `S` the cone of
+height `n - 1` rooted at `s` from Claim 3: `(4/3)^(n-1) ≤ |top S|` and
+`|top S| < 33 n² (n + 1) |top S ∩ Z|`. Past the threshold of `claim4_threshold`, there is a
+path `s = x 0, x 1, …, x (n-1)` going down by children to the top of `S` that contains at
+least `n / 4` branching vertices (`4 t ≥ n`). The greedy path gives
+`|top S ∩ Z| ≤ 2 ^ t`, and `(4/3)^(n-1) < 33 n² (n + 1) 2^t` forces `4 t ≥ n`. -/
+lemma GksRootedTree.claim4 {V : Type*} [Fintype V] {G : SimpleGraph V}
+    (T : GksRootedTree G) (hB : T.IsBinary) (Z : Set V) (hZ : Z ⊆ T.top)
+    (n : ℕ) (hn : 1 ≤ n) (s : T.graph.verts) (hs : T.depth s + (n - 1) = T.height)
+    (ha : 4 ^ (n - 1) ≤ 3 ^ (n - 1) * (Subtype.val '' (T.cone s ∩ T.level T.height)).ncard)
+    (hb : (Subtype.val '' (T.cone s ∩ T.level T.height)).ncard <
+      33 * n ^ 2 * (n + 1) * (Subtype.val '' (T.cone s ∩ T.level T.height) ∩ Z).ncard)
+    (hbig : (33 * n ^ 2 * (n + 1)) ^ 4 * 162 ^ (n - 1) < 256 ^ (n - 1)) :
+    ∃ x : ℕ → T.graph.verts, x 0 = s ∧ (∀ r < n - 1, x (r + 1) ∈ T.children (x r)) ∧
+      T.depth (x (n - 1)) = T.height ∧
+      n ≤ 4 * ((Finset.range n).filter (fun r => T.IsBranching Z (x r))).card := by
+  classical
+  set j := n - 1 with hj
+  set M := 33 * n ^ 2 * (n + 1) with hM
+  set Zs : Set T.graph.verts := Subtype.val ⁻¹' Z with hZs
+  have hZimg : Subtype.val '' (T.cone s ∩ T.level T.height) ∩ Z = Subtype.val '' (T.cone s ∩ Zs) := by
+    ext v
+    constructor
+    · rintro ⟨⟨w, ⟨hws, _⟩, rfl⟩, hvZ⟩
+      exact ⟨w, ⟨hws, hvZ⟩, rfl⟩
+    · rintro ⟨w, ⟨hws, hwZ⟩, rfl⟩
+      refine ⟨⟨w, ⟨hws, ?_⟩, rfl⟩, hwZ⟩
+      obtain ⟨w', hw', hww⟩ := hZ hwZ
+      rw [← Subtype.ext hww]
+      exact hw'
+  have hzc : (Subtype.val '' (T.cone s ∩ T.level T.height) ∩ Z).ncard = (T.cone s ∩ Zs).ncard := by
+    rw [hZimg]; exact Set.ncard_image_of_injective _ Subtype.val_injective
+  rw [hzc] at hb
+  have hpos : 0 < (T.cone s ∩ Zs).ncard := by
+    by_contra! h
+    have : (T.cone s ∩ Zs).ncard = 0 := by omega
+    rw [this, mul_zero] at hb
+    omega
+  obtain ⟨x, hx0, hxchild, hxdepth, hxcount⟩ := T.exists_greedy_path hB Z hZ j s hs hpos
+  have hjn : j + 1 = n := by omega
+  rw [hjn] at hxcount
+  refine ⟨x, hx0, hxchild, by rw [hxdepth j le_rfl, hs], ?_⟩
+  set t := ((Finset.range n).filter (fun r => T.IsBranching Z (x r))).card with ht
+  by_contra! hlt
+  have h1 : 4 ^ j ≤ 3 ^ j * M * 2 ^ t := by
+    calc 4 ^ j ≤ 3 ^ j * (Subtype.val '' (T.cone s ∩ T.level T.height)).ncard := ha
+      _ ≤ 3 ^ j * (M * (T.cone s ∩ Zs).ncard) := Nat.mul_le_mul_left _ hb.le
+      _ ≤ 3 ^ j * (M * 2 ^ t) := Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ hxcount)
+      _ = 3 ^ j * M * 2 ^ t := by ring
+  have h2 : (4 ^ j) ^ 4 ≤ (3 ^ j * M * 2 ^ t) ^ 4 := Nat.pow_le_pow_left h1 4
+  have h3 : 2 ^ (4 * t) ≤ 2 ^ j := Nat.pow_le_pow_right (by norm_num) (by omega)
+  have e1 : (4 ^ j) ^ 4 = 256 ^ j := by
+    rw [← pow_mul, mul_comm, pow_mul]; norm_num
+  have e2 : (3 ^ j * M * 2 ^ t) ^ 4 = M ^ 4 * 81 ^ j * 2 ^ (4 * t) := by
+    rw [mul_pow, mul_pow, ← pow_mul, ← pow_mul, mul_comm j 4, pow_mul, mul_comm t 4]
+    norm_num
+    ring
+  have e3 : M ^ 4 * 81 ^ j * 2 ^ j = M ^ 4 * 162 ^ j := by
+    rw [mul_assoc, ← mul_pow]; norm_num
+  rw [e1, e2] at h2
+  have h4 : M ^ 4 * 81 ^ j * 2 ^ (4 * t) ≤ M ^ 4 * 81 ^ j * 2 ^ j := Nat.mul_le_mul_left _ h3
+  omega
 
 private structure DescentGraph where
   Vertex : Type
