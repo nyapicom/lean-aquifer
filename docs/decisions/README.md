@@ -44,6 +44,8 @@
 | [0025](0025-loop-segments-cost-metrics.md) | ループを区間・費用・定型の数字で回す（1 問ではなく区間ごとに `/clear`、改修候補を費用で並べる、記録の `## 数字`） | Accepted |
 | [0026](0026-subagents-for-work-sections.md) | Work の節を subagent に任せ、親は計画・組み立て・記録を持つ（`/clear` は Plan と Finish の後だけ） | Accepted |
 | [0027](0027-prior-art-minimal.md) | 先行調査の最小版: `search(source=…)` に作業ファイル・公開リポジトリの索引・コード検索のリンクを付ける（取り込まず、リンクだけ） | Accepted |
+| [0028](0028-lookups-through-aquifer.md) | 調べ物は Aquifer を通す: served のソースとメモへの grep をフックで止める | Accepted |
+| [0029](0029-paper-reading-and-outline-subagents.md) | 論文を読む段と投稿の証明の概略を subagent に任せる | Accepted |
 
 ## 雛形
 

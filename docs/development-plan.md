@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-11（改修の周 14 回目）
+最終更新: 2026-12-11（ふりかえり 8 回目）
 
 ## 目標と今の進め方
 
@@ -24,21 +24,17 @@
 
 ## 次の作業
 
-進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [7 回目](retro/2026-12-06.md)）。
+進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [8 回目](retro/2026-12-11.md)）。
 
-1. [ふりかえり](retro/README.md) 8 回目（65・70・78 の 3 問。Erdős 78 は [記録](../dogfood/log/2026-12-11-erdos78-nonconstructive.md)、verify L1、公開の証明があり投稿しない）。次の題材は 78 の次から
-2. 審査待ち（ふりかえりで見る）: Erdős 65 `parts.i`（submission `158wqgodhbrp`、[記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)）、Erdős 70 `erdos_rado`（submission `81xifua4dgrf`、https://github.com/nyapicom/erdos70-erdos-rado commit bd78100、[記録](../dogfood/log/2026-12-10-erdos70-erdos-rado.md)）
+1. 改修の周 15（下の [Try] の 2 件）。その後、78 の次から次の問題（論文は Plan の subagent が読む。ADR 0029）
+2. 再申請待ち: Erdős 65 `parts.i`（`158wqgodhbrp`）と 70 `erdos_rado`（`81xifua4dgrf`）は審査で blocking（著者の欄の人間の寄与の説明、README の概略と Lean の食い違い。[ふりかえり 8](retro/2026-12-11.md)）。著者の欄の扱いをユーザーが決めた後、概略を Lean から書き直して新しい submission で出し直す
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
-- `IsContained` に埋め込みを渡す型の不一致で、`differs` が `Embedding.isContained` を示さない（78 の 3）`[1|2]`
-- `did_you_mean` が存在しない補題の代わり（`Subgraph.degree_top` → `neighborSet_top`、`List.mem_concat` → `Walk.support_concat` が既に `++`）を示さない（51・62）`[2|3]`。先送り: 周 12 で名前の語の順位を試したが共通の語がなく届かない。意味で引く手段（型の形・定義の展開）が要る
-- 言葉の検索で `Set.one_lt_ncard_iff` が "two distinct elements" から出ない（6）`[1|1]`。名前に語がなく（`one lt ncard`）、周 12 の名前の順位でも 36 位
-- 同期済みのメモファイルへの `check` が 1855 秒無応答（16）`[1|1+30 分]`。メモ同期が約 5 分（5・47）`[2|0]`。先送り: 費用 0 で、`lake build` の時間なので直す手がない
-- `heartbeat_profile` の `tactics` が空（68）`[1|1]`
-- 名前が残って意味が変わった補題（`Finset.range_subset`）の型の不一致に、今の同類の名前（`Finset.range_subset_range`）が出ない（70 の 3）`[1|1]`
+- [Try] 型の不一致・存在しない名前から、正しい補題に届かない（51・62 の `did_you_mean`、70 の 3 `Finset.range_subset` → `range_subset_range`、78 の 3 `IsContained` に `Embedding.isContained`）`[4|6]`。名前の順位では届かない（周 12）。誤った項の位置の期待型 `T` と、渡した項の型 `S`（または未知の名前の位置の期待型）から、`sorry` の候補と同じ仕組み（ライブラリ検索）で `S → T`・`T` を引いて `check` の誤りに付ける。[ふりかえり 8](retro/2026-12-11.md) で 3 件を 1 つにまとめた。次の問題の前に直す
+- [Try] 区間の担当が変わると `## 数字` の `check`・検索が `?` になる（c5・65）`[2|0]`。MCP サーバーが呼び出しごとに道具・時刻・対象のファイルを呼び出しの記録（コミットしない）に書き、`metrics.py` が `?` をそこから埋める。判定は次の 3 問の表に `?` がない
 
-- Erdős 61 `variants.bnss23`（https://github.com/nyapicom/erdos61-bnss23 commit b252013）: `m0jojqqk2oaz`。2026-12-03 13:14 UTC に `review-ready`（`codex:gpt-6-sol`、blocking なし・警告なし・コメントなし、`review_sha256` 625d89f6…）。2026-12-04 にユーザーの指示で登録した（`review_sha256` を直前に確かめた）。登録は PALOMAR-2026-12-04-000004。#9195〜#9198 のマージ後、2026-12-10 に formal-conjectures に `formal_proof` の PR [#9957](https://github.com/google-deepmind/formal-conjectures/pull/9957) を出した（同じ手順。上流 main 1315eea で `rfl`・`Iff.rfl` の照合とビルドが通過、`cla/google` 通過、ワークフローは手動承認なしで走った）。Erdős 61 `p5`（PALOMAR-2026-12-06-000023）も同じ手順で [#10054](https://github.com/google-deepmind/formal-conjectures/pull/10054) を出した（2026-12-10）。次: 2 本のマージを待つ。[記録](../dogfood/log/2026-12-03-erdos61-bnss23.md)。以後の投稿は formalization.yaml を `check-jsonschema` で確かめ、`classification.arxiv` を必ず書く（スキーマでは任意だが Palomar は必須）
+- Erdős 61 `variants.bnss23`（https://github.com/nyapicom/erdos61-bnss23 commit b252013）: `m0jojqqk2oaz`。2026-12-03 13:14 UTC に `review-ready`（`codex:gpt-6-sol`、blocking なし・警告なし・コメントなし、`review_sha256` 625d89f6…）。2026-12-04 にユーザーの指示で登録した（`review_sha256` を直前に確かめた）。登録は PALOMAR-2026-12-04-000004。#9195〜#9198 のマージ後、2026-12-10 に formal-conjectures に `formal_proof` の PR [#9957](https://github.com/google-deepmind/formal-conjectures/pull/9957) を出した（同じ手順。上流 main 1315eea で `rfl`・`Iff.rfl` の照合とビルドが通過、`cla/google` 通過、ワークフローは手動承認なしで走った）。Erdős 61 `p5`（PALOMAR-2026-12-06-000023）も同じ手順で [#10054](https://github.com/google-deepmind/formal-conjectures/pull/10054) を出した（2026-12-10）。次: 2 本のマージを待つ（2026-12-11 に maintainer 2 人が approve 済み）。[記録](../dogfood/log/2026-12-03-erdos61-bnss23.md)。以後の投稿は formalization.yaml を `check-jsonschema` で確かめ、`classification.arxiv` を必ず書く（スキーマでは任意だが Palomar は必須）
 
 ## 保留中（測定）
 

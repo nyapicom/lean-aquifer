@@ -75,8 +75,12 @@ Work in one file per target (the *work file*) plus one memo file per topic (see 
 - Reading the paper: Aquifer holds no paper text. Erdős' papers are at `users.renyi.hu`
   (`www.renyi.hu` answers 403; `Erdos.html` indexes them by number). `Read` cannot open a PDF
   here (no `pdftoppm`): render pages with `swift dogfood/render_pdf.swift <pdf> <dir> <first> <last>`
-  and read the PNGs. Render the pages with the statements and the proof once, in the scratchpad,
-  and give their paths to the Work subagents.
+  and read the PNGs. In dogfooding a fresh `general-purpose` subagent does this (ADR 0029: one
+  scanned page costs about 5k tokens, and 19 pages in the parent made a 207k-token Plan): it
+  renders and reads the pages and writes paper notes in the scratchpad (the statements used,
+  the proof steps in order with page numbers, the tools found in Mathlib or the memo), and
+  returns a short summary with the notes' path. The parent does not read the page images; the
+  Work subagents get the notes and the page paths.
 - `attempt_list` for the target, `search(source=...)` if it has a source ID, and 2–3
   `search(query=...)` on the main idea of the intended proof.
 - Write an informal proof sketch as a comment at the top of the work file (5–15 lines).
