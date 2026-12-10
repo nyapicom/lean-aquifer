@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-08（Erdős 65 `parts.i` の二分極大三四分木）
+最終更新: 2026-12-10（Erdős 65 `parts.i` を Palomar に申請）
 
 ## 目標と今の進め方
 
@@ -26,7 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [7 回目](retro/2026-12-06.md)）。
 
-1. Erdős 65 `parts.i`: **証明済み**（2026-12-10、`verify` L1、公理は propext・Classical.choice・Quot.sound。GKS 1984 の §2〜§5 を全部形式化、作業ファイル約 4500 行、メモ +33）。先行の Lean の証明なし（`search(source="erdos:65")`、`gh search code`、上流 main と開いた PR）なので、次はルール 6 の Palomar への申請（1 区切り）。その後、下の改修候補が 5 件を超えるので改修だけの周を入れる。[作業記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)
+1. 改修だけの周: 下の改修候補が 5 件を超える（9 件）ので、ルール 4 に従って費用の大きい順に直し、5 件以下にする。その後、次の問題（Erdős 65 の次の `research solved`）。Erdős 65 `parts.i` は証明済み（2026-12-10、`verify` L1、GKS 1984 の §2〜§5、メモ +33）で、Palomar に申請した（https://github.com/nyapicom/erdos65-cycle-lengths commit 2344fd9、submission `158wqgodhbrp`、審査はふりかえりで見る）。[作業記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)
 
 ### 改修候補（Erdős 65 の friction 69 件から。`[回数|費用]`、費用の大きい順）
 
@@ -40,7 +40,7 @@
 - 同期済みのメモファイルへの `check` が 1855 秒無応答（16）`[1|1+30 分]`。メモ同期が約 5 分かかる（5・47）`[2|0]`
 - `check(only)` の小さいもの: 省いた宣言の `sorry` にも候補を返す（20）、等式コンパイラで書いた省いた補題で壊れる（56）`[2|2]`。`heartbeat_profile` の `tactics` が空（68）`[1|1]`
 
-- Erdős 61 `variants.bnss23`（https://github.com/nyapicom/erdos61-bnss23 commit b252013）: `m0jojqqk2oaz`。2026-12-03 13:14 UTC に `review-ready`（`codex:gpt-6-sol`、blocking なし・警告なし・コメントなし、`review_sha256` 625d89f6…）。2026-12-04 にユーザーの指示で登録した（`review_sha256` を直前に確かめた）。登録は PALOMAR-2026-12-04-000004。#9195〜#9198 のマージ後、2026-12-10 に formal-conjectures に `formal_proof` の PR [#9957](https://github.com/google-deepmind/formal-conjectures/pull/9957) を出した（同じ手順。上流 main 1315eea で `rfl`・`Iff.rfl` の照合とビルドが通過、`cla/google` 通過、ワークフローは手動承認なしで走った）。Erdős 61 `p5`（PALOMAR-2026-12-06-000023）も同じ手順で [#10054](https://github.com/google-deepmind/formal-conjectures/pull/10054) を出した（2026-12-10）。次: 2 本のマージを待つ。[記録](../dogfood/log/2026-12-03-erdos61-bnss23.md)。以後の投稿は formalization.yaml を `check-jsonschema` で確かめる
+- Erdős 61 `variants.bnss23`（https://github.com/nyapicom/erdos61-bnss23 commit b252013）: `m0jojqqk2oaz`。2026-12-03 13:14 UTC に `review-ready`（`codex:gpt-6-sol`、blocking なし・警告なし・コメントなし、`review_sha256` 625d89f6…）。2026-12-04 にユーザーの指示で登録した（`review_sha256` を直前に確かめた）。登録は PALOMAR-2026-12-04-000004。#9195〜#9198 のマージ後、2026-12-10 に formal-conjectures に `formal_proof` の PR [#9957](https://github.com/google-deepmind/formal-conjectures/pull/9957) を出した（同じ手順。上流 main 1315eea で `rfl`・`Iff.rfl` の照合とビルドが通過、`cla/google` 通過、ワークフローは手動承認なしで走った）。Erdős 61 `p5`（PALOMAR-2026-12-06-000023）も同じ手順で [#10054](https://github.com/google-deepmind/formal-conjectures/pull/10054) を出した（2026-12-10）。次: 2 本のマージを待つ。[記録](../dogfood/log/2026-12-03-erdos61-bnss23.md)。以後の投稿は formalization.yaml を `check-jsonschema` で確かめ、`classification.arxiv` を必ず書く（スキーマでは任意だが Palomar は必須）
 
 ## 保留中（測定）
 

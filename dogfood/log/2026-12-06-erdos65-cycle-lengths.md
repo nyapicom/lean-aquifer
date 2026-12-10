@@ -687,3 +687,17 @@ clears: 0
 friction: 69
 friction_cost: 73
 fixed_now: 0
+
+## 投稿（2026-12-10、ルール 6）
+
+- 公開リポジトリ https://github.com/nyapicom/erdos65-cycle-lengths（申請の commit 2344fd9、Lean・Mathlib v4.36.0）。bnss23 のリポジトリから Lean 以外のファイルを写し、`.lake/packages` は `cp -c` で複製。`Erdos65GKS/Lemmas.lean` はメモ `Memo/CycleLengths.lean`（名前空間を `Erdos65GKS.Lemmas` に）、`Erdos65GKS/GKS.lean` は作業ファイルから最後の定理を除いたもの、`Solution.lean` は最後の定理（密度から最小次数への帰着）。`SimpleGraph.cycleLengths` は FormalConjecturesForMathlib のものを `Erdos65GKS/Basic.lean` と `Challenge.lean` にそのまま写し、Comparator の `definition_names` に入れた
+- module system への変換（`module`・`public import`・`@[expose] public section`）は機械的な置換だけで、ローカルのビルドは 1 回目で通った（lint の警告のみ）。`#print axioms` は propext・Classical.choice・Quot.sound
+- 主張の照合: served の環境で 65.lean を import した一時ファイルを `check` → 写した定義は `SimpleGraph.cycleLengths` と `rfl`、主張は `type_of% @Erdos65.erdos_65.parts.i` と `Iff.rfl`（1 回で通過）
+- formalization.yaml は v0.4 のスキーマ（`check-jsonschema`）とテンプレートの検査を通過
+- 事前検査の 1 回目（a98f470）は 58 秒で失敗: `classification.arxiv must contain 1–8 classification codes`。v0.4 のスキーマでは任意の欄だが Palomar は必須（bnss23 までは書いていたので出なかった）。`math.CO` を足した 2344fd9 で `status: pass`、警告・エラーなし（6 分 33 秒）。CI は両方の commit で通過（4〜5 分）
+- 申請: submission `158wqgodhbrp`（トークンは `/Users/admin/g/erdos30-preflight/secret/access_token.158wqgodhbrp`、表示は伏せた）。タグと gist は検証の後に消した。審査はふりかえりのときに見る
+- 準備から申請まで約 40 分（大半は CI と事前検査の待ち）
+
+friction（投稿の区間）:
+
+70. formalization.yaml の `classification.arxiv` を v0.4 のスキーマは任意とし、Palomar の事前検査だけが必須とした。スキーマの検査を通っても事前検査で落ちた（費用: 事前検査のやり直し 1）。投稿の手順に「`classification.arxiv` を必ず書く」を足す
