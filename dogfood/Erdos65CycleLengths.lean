@@ -3920,6 +3920,45 @@ lemma GksRootedTree.exists_alternating_path_of_subgraph {V : Type*} [Fintype V]
   · have := htinj (a + i) (by omega) (a + j) (by omega) h
     omega
 
+/-- GKS §4, Lemma 1 on one crown class (the step `F₁ ⊂ F` of Theorem 2): if every vertex of
+`A ⊆ V(F)` has at least `k ≥ 1` neighbors of `F` in `B` and `|V(F)| ≤ 216 |A|`, then the edges of
+`F` between `A` and `B` contain a nonempty subgraph `H` with `δ(H) ≥ k / 864` all of whose edges
+go between `A` and `B` (so all its vertices lie in `A ∪ B`). -/
+lemma exists_dense_core_between {V : Type*} [Fintype V] {G : SimpleGraph V} (F : G.Subgraph)
+    (A B : Set V) (hA : A ⊆ F.verts) (hAne : A.Nonempty) (k : ℕ) (hk : 0 < k)
+    (hF : F.verts.ncard ≤ 216 * A.ncard)
+    (hdeg : ∀ x ∈ A, k ≤ (F.neighborSet x ∩ B).ncard) :
+    ∃ H : G.Subgraph, H.verts.Nonempty ∧ (k : ℝ) / 864 ≤ (H.coe.minDegree : ℝ) ∧
+      (∀ v w, H.Adj v w → (v ∈ A ∧ w ∈ B) ∨ (w ∈ A ∧ v ∈ B)) ∧
+      ∀ v ∈ H.verts, v ∈ A ∨ v ∈ B := by
+  classical
+  let F' : G.Subgraph :=
+    { verts := F.verts
+      Adj := fun v w => F.Adj v w ∧ ((v ∈ A ∧ w ∈ B) ∨ (w ∈ A ∧ v ∈ B))
+      adj_sub := fun h => F.adj_sub h.1
+      edge_vert := fun h => F.edge_vert h.1
+      symm := ⟨fun _ _ h => ⟨h.1.symm, h.2.symm⟩⟩ }
+  have hbudget : 4 * ((k : ℝ) / 864) * (F'.verts.ncard : ℝ) ≤ k * A.ncard := by
+    have h1 : (F.verts.ncard : ℝ) ≤ 216 * A.ncard := by exact_mod_cast hF
+    have hk0 : (0 : ℝ) ≤ k := Nat.cast_nonneg k
+    change 4 * ((k : ℝ) / 864) * (F.verts.ncard : ℝ) ≤ k * A.ncard
+    nlinarith [mul_le_mul_of_nonneg_left h1 hk0]
+  obtain ⟨H, hHF, hHne, hHdeg, -, -⟩ :=
+    AquiferMemo.exists_marked_degree_core_with_edge_cover F' A hA hAne k hk ((k : ℝ) / 864)
+      hbudget (fun x hx => (hdeg x hx).trans (Set.ncard_le_ncard (fun w hw =>
+        ⟨hw.1, Or.inl ⟨hx, hw.2⟩⟩) (Set.toFinite _)))
+  have hedge : ∀ v w, H.Adj v w → (v ∈ A ∧ w ∈ B) ∨ (w ∈ A ∧ v ∈ B) :=
+    fun v w h => (hHF.2 h).2
+  refine ⟨H, hHne, hHdeg, hedge, fun v hv => ?_⟩
+  have hpos : 0 < H.coe.minDegree := by
+    have : (0 : ℝ) < (k : ℝ) / 864 := by positivity
+    exact_mod_cast this.trans_le hHdeg
+  obtain ⟨w, hw⟩ := (H.coe.degree_pos_iff_exists_adj ⟨v, hv⟩).mp
+    (by convert hpos.trans_le (H.coe.minDegree_le_degree ⟨v, hv⟩))
+  rcases hedge v w.val hw with h | h
+  · exact Or.inl h.1
+  · exact Or.inr h.2
+
 /-- GKS §4, proof of Theorem 2 up to the cycles: for a saturated maximal three-quarter tree `T`
 of a graph with `δ(G) ≥ 218` and `ε δ(G) ≤ k / 864` (`k = ⌊(δ(G) - 2) / 216⌋`), the crown `F`,
 the class `A_i` (neighbors outside the tree, on the top, or on the level below) with Lemma 1,
