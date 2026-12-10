@@ -406,6 +406,33 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
   次は §4 Proposition 1、Theorem 2（飽和した木、crown、Lemma 3）、Corollary 3。
   [GKS §4, Lemma 3](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=14)
 
+## Work — §4 Proposition 1、Corollary 3、Theorem 2 の数え上げ部分（2026-12-10）
+
+- 前の節で描画した p.453–457 の画像を読み直した（取得・描画なし）。論文の「almost all even integers」は
+  「`2t` の倍数を除く」だが、Theorem 2 の証明で欠けうるのは `2h' + 2mℤ` の剰余類（`d` が `m` の倍数のとき）で、
+  `2m` の倍数ではない。`AlmostAllEven S A B` を「ある `t ≥ 2` とずらし `s` で `t ∣ k + s` の `2k` 以外は `S` に入る」
+  と定義した。Proposition 1 の非空の仮定は、比 `B/A ≥ 256` を仮定する形に置き換えた（隣り合う `2m, 2m+1` の
+  どちらかは除外類に入らないので自動的に非空）。
+- メモに追加（証明済み）: `AlmostAllEven`、`log_sub_le_sum_Ico_one_div`（調和級数の区間和 `≥ log(N+1) − 1 − log M`。
+  名前の検索「log harmonic」で `log_add_one_le_harmonic`・`harmonic_le_one_add_log`）、
+  `reciprocal_ge_log_of_almostAllEven`（**Proposition 1**: `1 ≤ A`、`256A ≤ B` で `∑ 1/a ≥ (1/8) log(B/A)`）、
+  `almostAllEven_of_coloring`（Theorem 2 の最後の段: 位置 `1..n` の 2 色塗りで異色の `x < y` が長さ
+  `2h + 2(y − x)` を与えるなら `[2h+2, 2h+2⌊n/3⌋]` の偶数のほぼすべて。メモの Lemma 3 を再利用）。
+  作業ファイルには包みを置いた。
+- 作業ファイルに追加（証明済み）: `minDegree_le_top_coe_minDegree`、`lt_gksPathOrder_self`（`εδ(G) < p(G, ε)`、
+  `ε ≤ 1`）、`GksRootedTree.three_halves_pow_height_le`（`(3/2)^h(T) ≤ |V|`、論文 (13)）、`corollary3_arith`、
+  **`gks_corollary3`**（`ε₂ ∈ (0,1)`、`c₄`、`a₂ = 1/32`: `δ ≥ c₄` かつ `9 log²|V| ≤ p(G, ε₂)` なら
+  `L(G) ≥ a₂ log δ`。自然対数。`h ≤ 3 log|V| ≤ √p`、`B/A ≥ √p/12`、`δ ≥ 12⁴/ε₂²` で `(1/4) log δ`）。
+- 主張だけ（`sorry`）: **`gks_theorem2`**（`ε₂ ∈ (0,1)`、`c₂`: `δ ≥ c₂` なら `(3/2)^h ≤ |V|` の `h` があって
+  `AlmostAllEven C(G) (2h+2) ((p(G, ε₂) − 1)/3)`。`h` は論文の `h'`。上端は `r + 1 ≥ p − 1` と `h' ≥ 1` から
+  `2h' + 2⌊n/3⌋` 以下に収まる）。Theorem 3 は Corollary 3 を `ε ≤ ε₂` の部分グラフに `gksPathOrder_mono` で当てる。
+  Theorem 2 の残り: 飽和した極大三四分木の存在（ファイルにない）、crown の 3 分類と Lemma 1、`F₁` の交互の道、
+  部分木 `U'` と `Y₁/Y₂`、閉路 `H(p, q)`。
+- 呼び出しは `check`（`only`）8、`verify` 1、言葉の検索 2（調和和: 使えず、`⊤` 部分グラフの次数: 使えず）、
+  名前の検索 3（`log harmonic`、`Subgraph degree top` で `neighborSet_top`、`exp_one_lt`）、メモ一覧 1、
+  メモ同期 3（失敗 1）、`grep`/`tail` 2（aquifer-miss）。
+  [GKS §4](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=13)
+
 ## friction
 
 1. 既定の uv キャッシュがサンドボックスで書き込み不可。承認を得て同じ CLI を
@@ -538,19 +565,36 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
     `obtain ⟨a, ha⟩ : ∃ a, a = … := ⟨_, rfl⟩` で不透明にした。（費用: check 1）
 47. メモ同期に約 5 分かかり、その間 `check` を待った（friction 5・17 と同類）。（費用: 0）
 
+48. メモの import 一覧が `search(source="memo:CycleLengths")` に出ず、`grep` で見た（調和級数の import の有無）。
+    （費用: grep 1）
+49. メモへの追記で末尾を `tail` で見た（friction 21・33・39・43 の再発）。（費用: grep 1）
+50. `Real.exp_one_lt_d9` はメモの import にないモジュールの定理で、作業ファイルの `check` は通ったが（常駐環境は
+    すべてを読む）、メモ同期の build で初めて失敗した。メモへ移す前にメモの import で足りるかを `check` が示せると
+    よい。（費用: メモ同期 1）
+51. `Subgraph.degree_top` は存在せず、`did_you_mean` は `Subgraph.degree`・`top_adj` などで `neighborSet_top` を
+    出さなかった。名前の検索で見つけた。（費用: check 1、search_name 1）
+52. `Equiv.setCongr` の誤用と、`Subgraph.neighborSet_top` の暗黙の頂点（部分型の `v` と `v.val`）の型不一致に
+    2 回かかった。`Fintype.card_congr'` と `(G := G) v.val` で直した。（費用: check 2）
+53. `(⊤ : G.Subgraph).coe.minDegree` の `DecidableRel` が補題の引数と `open Classical` で食い違った。
+    `note_hidden_args` が原因を示し、補題から `[DecidableRel G.Adj]` を外して直した。（費用: check 1）
+54. `check(only=[...])` が `DescentGraph` と関連の定義 3 件を `not_elaborated` と報告した（friction 42 の再発）。
+    `verify` で全体を確かめた。（費用: 0）
+55. 論文の「almost all even integers」の定義（`2t` の倍数を除く）は Theorem 2 の証明と合わず、ずらし付きに直した。
+    Aquifer は論文の本文を持たず、描画した画像だけが頼り（friction 41・44 と同じ）。（費用: 0）
+
 ## 数字
 
 check: ?
-verify: 28
+verify: 29
 search_query: ?
 search_name: ?
 search_source: ?
-grep_outside: 5
+grep_outside: 7
 papers: 1
-memo_added: 24
-memo_reused: 5
+memo_added: 28
+memo_reused: 6
 prior_art: none
 clears: 0
-friction: 47
-friction_cost: 48
+friction: 55
+friction_cost: 56
 fixed_now: 0
