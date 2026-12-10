@@ -1,8 +1,8 @@
 # Erdős 70 `erdos_rado` — 𝔠 → (ω + n, 4)³₂
 
-結果: in progress（節 1 Ramsey まで。`dogfood/Erdos70ErdosRado.lean` は `check` 通過、`sorry` 11 個）。
+結果: in progress（節 2 非可算集合まで。`dogfood/Erdos70ErdosRado.lean` は `check` 通過、`sorry` 7 個）。
 
-次: Work、節 2（`exists_split`・`exists_blocks`・`exists_strictMono`・`uncountable_arrow`）。
+次: Work、節 3（`blocks_arrow`、Theorem 23 (11) ω·p → (p, ω + m)²）。
 
 規則: 前回の 65 の次から served の版で番号順に、未証明の `research solved` を選ぶ。
 66 は `research open`。67（Erdős の不一致問題、Tao 2016）は 2 主張とも Plan で飛ばした:
@@ -65,6 +65,35 @@ plby/lean-proofs `src/latest/ErdosProblems/Erdos67/`（437 ファイル・約 6 
   `ramsey_triples_nat`）。作業ファイルの `ramsey_pairs`・`ramsey_triples` はそれを呼ぶ 1 行。
   有限版と `BadUpTo` 系は作業ファイルの `TripleHom` を使うので作業ファイルに残した。
 
+## Work 節 2（非可算集合）
+
+- 論文: PDF 22–23 ページ（(29) の証明）を描画して読んだ。論文の証明は
+  「(33) 各点の K₀ 側の相手が可算な非可算集合 B があるか、なければ K₀ の ω 列を貪欲に取る」。
+  ℝ では順序付きの対で書き直した: `{y ∈ B | x < y ∧ P x y}` が全 x ∈ B で可算な非可算
+  B ⊆ A があるか。
+  - ない場合: 「非可算 C ⊆ A に、上の P 相手が非可算な点 x(C)」を `choose!` で関数にし、
+    `C ↦ {y ∈ C | x C < y ∧ P (x C) y}` を反復（`Function.iterate_succ_apply'`、
+    `antitone_nat_of_succ_le`）。増加する P 列。
+  - ある場合: B を z で 2 つに分け、下側の ω 個のブロックから f、上側の ω 個のブロックから
+    g を、それまでの点の P 相手（可算）を避けて選ぶ。T = range f ∪ range (g ∘ Fin.val)。
+    論文の「有理数で添字づけたブロック B(t)」は ω + m 型だけなので ω 個のブロック 2 組で足りる。
+- `exists_split`: 背理法。有理数 q ごとに片側が可算な面を集めた可算和と、どの有理数でも
+  切れない点の集合（高々 1 点、`Set.Subsingleton`）で A を覆う。
+- `exists_blocks`: `exists_split` を集合の関数にして（`choose`）上側を反復。
+  `exists_strictMono`: ブロックから 1 点ずつ。
+- 補助 `exists_seq_avoid`（ブロックから可算集合 E と前の点の可算集合 U x を避けて選ぶ）は
+  Mathlib の `exists_seq_of_forall_finset_exists`（`search(name=...)` で名前を確認、1 回で当たり）。
+- 検索: `search(query="uncountable set of reals split into two uncountable parts by a point",
+  proved_only)` は無関係（Overlap のメモ、代数閉体の分類）。Mathlib にもメモにも該当なしと判断して
+  自分で証明。
+- `check` 2 回（`only` 5 補題）: 1 回目は 3 か所（存在しない名前
+  `Set.nonempty_of_not_subset_empty`、`⟨f, …⟩` の `f` の書き忘れ 2 か所）、2 回目で全部 L1。
+- メモ: 新しい分野 `dogfood/Memo/Uncountable.lean` に 4 件
+  （`exists_split_uncountable_real`・`exists_blocks_uncountable_real`・
+  `exists_strictMono_uncountable_real`・`exists_seq_avoid_blocks_real`）。作業ファイルの
+  補題はそれを呼ぶ 1 行。`uncountable_arrow` は作業ファイルの `OmegaPlus`・`PairHom` を使うので
+  作業ファイルに残した。
+
 ## friction
 
 1. 論文の取得で AMS（Incapsula）と Project Euclid がボット確認を返し、renyi の索引を
@@ -80,3 +109,10 @@ plby/lean-proofs `src/latest/ErdosProblems/Erdos67/`（437 ファイル・約 6 
    `open scoped Classical` に頼っていた）。メモ側に `open scoped Classical in`（費用: check 1）
 6. 有限 Ramsey は作業ファイルの定義 `TripleHom` で述べてあるため、そのままメモに移せない。
    移すなら量化子を展開した形に言い直す必要がある（費用: なし、見送り）
+7. 非可算集合を点で 2 つの非可算部分に分ける（Erdős–Rado の Lemma 1 の ℝ 版、凝縮点の
+   言い換え）を言葉で探しても Mathlib・メモとも何も出ず、無いと判断するまで 1 回で済んだが、
+   Mathlib に本当に無いのかは確かめようがない（費用: search 1）
+8. メモの新しい分野の見出しの書き方を見るのに `search(source="memo:Ramsey")` の `layout` は
+   追記位置しか返さないので、`head` で既存のメモ（Ramsey.lean）の冒頭を読んだ。続けて
+   移動用の Python スクリプトの中の `grep`（作業ファイルとメモの確認）がフックに止められ、
+   作り直した（費用: grep 1、Bash 1）

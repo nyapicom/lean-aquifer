@@ -21,10 +21,12 @@ size ℵ₁ (ℝ has no subset of type ω₁ or ω₁*). The proof:
    type ω + m with |V| < n₀ (Case 2: counting in H gives a point x₂ ∈ H with all triples with
    x₂ blue, and a blue triple of the ω + m set completes a blue 4-set).
 
-次: Work, section 2 (`exists_split`, `exists_blocks`, `exists_strictMono`, `uncountable_arrow`).
+次: Work, section 3 (`blocks_arrow`, Theorem 23 (11) ω·p → (p, ω + m)² on p increasing ω-blocks;
+section 2 lemmas are in `AquiferMemo.Uncountable`).
 -/
 import FormalConjectures.ErdosProblems.«70»
 import AquiferMemo.Ramsey
+import AquiferMemo.Uncountable
 
 /-! The Erdős–Rado partition relation 𝔠 → (ω + n, 4)³₂ on the reals. -/
 
@@ -192,19 +194,29 @@ lemma finite_ramsey_triples (a b : ℕ) :
 
 /-- Lemma 1 for ℝ: an uncountable set of reals is split by some `z` into two uncountable parts. -/
 lemma exists_split {A : Set ℝ} (hA : ¬ A.Countable) :
-    ∃ z : ℝ, ¬ (A ∩ Set.Iio z).Countable ∧ ¬ (A ∩ Set.Ioi z).Countable := by
-  sorry
+    ∃ z : ℝ, ¬ (A ∩ Set.Iio z).Countable ∧ ¬ (A ∩ Set.Ioi z).Countable :=
+  AquiferMemo.exists_split_uncountable_real hA
 
 /-- An uncountable set of reals contains `ω` increasing uncountable blocks. -/
 lemma exists_blocks {A : Set ℝ} (hA : ¬ A.Countable) :
     ∃ B : ℕ → Set ℝ, (∀ i, B i ⊆ A ∧ ¬ (B i).Countable) ∧
-      ∀ i j, i < j → ∀ x ∈ B i, ∀ y ∈ B j, x < y := by
-  sorry
+      ∀ i j, i < j → ∀ x ∈ B i, ∀ y ∈ B j, x < y :=
+  AquiferMemo.exists_blocks_uncountable_real hA
 
 /-- An uncountable set of reals contains a strictly increasing sequence. -/
 lemma exists_strictMono {A : Set ℝ} (hA : ¬ A.Countable) :
-    ∃ f : ℕ → ℝ, StrictMono f ∧ ∀ i, f i ∈ A := by
-  sorry
+    ∃ f : ℕ → ℝ, StrictMono f ∧ ∀ i, f i ∈ A :=
+  AquiferMemo.exists_strictMono_uncountable_real hA
+
+/-- Choosing one point from each of increasing uncountable blocks while avoiding a countable set
+`E` and, for each earlier point `x`, a countable set `U x`: there is an increasing sequence in the
+blocks outside `E` whose later terms avoid `U` of the earlier ones. -/
+lemma exists_seq_avoid (Bl : ℕ → Set ℝ) (hBl : ∀ i, ¬ (Bl i).Countable)
+    (hord : ∀ i j, i < j → ∀ x ∈ Bl i, ∀ y ∈ Bl j, x < y) (E : Set ℝ) (hE : E.Countable)
+    (U : ℝ → Set ℝ) (hU : ∀ i, ∀ x ∈ Bl i, (U x).Countable) :
+    ∃ f : ℕ → ℝ, StrictMono f ∧ (∀ n, ∃ i, f n ∈ Bl i) ∧ (∀ n, f n ∉ E) ∧
+      ∀ i j, i < j → f j ∉ U (f i) :=
+  AquiferMemo.exists_seq_avoid_blocks_real Bl hBl hord E hE U hU
 
 /-- The relation (29) (with γ = ω + m), equivalently (28) with β = ω, for uncountable sets of
 reals: for a pair relation `P`, an uncountable `A` contains an increasing sequence all of whose
@@ -212,7 +224,62 @@ pairs satisfy `P`, or a set of type `ω + m` none of whose pairs does. -/
 lemma uncountable_arrow (m : ℕ) {A : Set ℝ} (hA : ¬ A.Countable) (P : ℝ → ℝ → Prop) :
     (∃ f : ℕ → ℝ, StrictMono f ∧ (∀ i, f i ∈ A) ∧ ∀ i j, i < j → P (f i) (f j)) ∨
       (∃ T ⊆ A, OmegaPlus m T ∧ PairHom (fun x y => ¬ P x y) T) := by
-  sorry
+  by_cases h : ∃ B ⊆ A, ¬ B.Countable ∧ ∀ x ∈ B, {y ∈ B | x < y ∧ P x y}.Countable
+  · -- (33): blocks below and above a split point, then choose avoiding the `P`-partners
+    right
+    obtain ⟨B, hBA, hB, hcnt⟩ := h
+    obtain ⟨z, hz1, hz2⟩ := exists_split hB
+    obtain ⟨L, hL, hLord⟩ := exists_blocks hz1
+    obtain ⟨H, hH, hHord⟩ := exists_blocks hz2
+    let U : ℝ → Set ℝ := fun x => {y ∈ B | x < y ∧ P x y}
+    obtain ⟨f, hf, hfL, -, hfU⟩ := exists_seq_avoid L (fun i => (hL i).2) hLord ∅
+      Set.countable_empty U (fun i x hx => hcnt x ((hL i).1 hx).1)
+    have hE : (⋃ n, U (f n)).Countable := Set.countable_iUnion fun n => by
+      obtain ⟨i, hi⟩ := hfL n
+      exact hcnt _ ((hL i).1 hi).1
+    obtain ⟨g, hg, hgH, hgE, hgU⟩ := exists_seq_avoid H (fun i => (hH i).2) hHord _ hE U
+      (fun i x hx => hcnt x ((hH i).1 hx).1)
+    have hfB : ∀ n, f n ∈ B ∧ f n < z := fun n => by
+      obtain ⟨i, hi⟩ := hfL n
+      exact (hL i).1 hi
+    have hgB : ∀ n, g n ∈ B ∧ z < g n := fun n => by
+      obtain ⟨i, hi⟩ := hgH n
+      exact (hH i).1 hi
+    have hfg : ∀ i j, f i < g j := fun i j => (hfB i).2.trans (hgB j).2
+    refine ⟨Set.range f ∪ Set.range (fun j : Fin m => g j), ?_,
+      ⟨f, fun j => g j, hf, fun a b hab => hg hab, fun i j => hfg i j, rfl⟩, ?_⟩
+    · rintro x (⟨i, rfl⟩ | ⟨j, rfl⟩)
+      · exact hBA (hfB i).1
+      · exact hBA (hgB j).1
+    · rintro x (⟨i, rfl⟩ | ⟨i, rfl⟩) y (⟨j, rfl⟩ | ⟨j, rfl⟩) hxy hP
+      · exact hfU i j (hf.lt_iff_lt.mp hxy) ⟨(hfB j).1, hxy, hP⟩
+      · exact hgE j (Set.mem_iUnion.mpr ⟨i, (hgB j).1, hxy, hP⟩)
+      · exact absurd hxy (hfg j i).not_gt
+      · exact hgU i j (hg.lt_iff_lt.mp hxy) ⟨(hgB j).1, hxy, hP⟩
+  · -- otherwise a greedy increasing `P`-sequence
+    left
+    push_neg at h
+    choose! x hxB hxU using h
+    let nxt : Set ℝ → Set ℝ := fun C => {y ∈ C | x C < y ∧ P (x C) y}
+    let R : ℕ → Set ℝ := fun n => nxt^[n] A
+    have hRs : ∀ n, R (n + 1) = nxt (R n) := fun n => Function.iterate_succ_apply' nxt n A
+    have hR : ∀ n, R n ⊆ A ∧ ¬ (R n).Countable := by
+      intro n
+      induction n with
+      | zero => exact ⟨subset_rfl, hA⟩
+      | succ n ih =>
+        rw [hRs]
+        exact ⟨(Set.sep_subset _ _).trans ih.1, hxU _ ih.1 ih.2⟩
+    have hanti : Antitone R := antitone_nat_of_succ_le fun n => by
+      rw [hRs]; exact Set.sep_subset _ _
+    have hmem : ∀ n, x (R n) ∈ R n := fun n => hxB _ (hR n).1 (hR n).2
+    have key : ∀ i j, i < j → x (R i) < x (R j) ∧ P (x (R i)) (x (R j)) := by
+      intro i j hij
+      have := hanti hij (hmem j)
+      rw [hRs] at this
+      exact this.2
+    exact ⟨fun n => x (R n), strictMono_nat_of_lt_succ fun n => (key n (n + 1) n.lt_succ_self).1,
+      fun n => (hR n).1 (hmem n), fun i j hij => (key i j hij).2⟩
 
 /-! ## Section 3: Theorem 23 (11), ω·p → (p, ω + m)² -/
 
