@@ -3,6 +3,7 @@ import Mathlib.Combinatorics.SimpleGraph.DeleteEdges
 import Mathlib.Combinatorics.SimpleGraph.Subgraph
 import Mathlib.Tactic
 import Mathlib.Analysis.PSeries
+import Mathlib.Analysis.SpecificLimits.Normed
 import Mathlib.Data.Set.Card.Arithmetic
 import FormalConjecturesForMathlib.Combinatorics.SimpleGraph.Circumference
 
@@ -473,5 +474,25 @@ theorem exists_le_card_mul_ncard_inter_of_cover {α ι : Type*} {A : Set α} (hA
       rw [Finset.sum_const, nsmul_eq_mul, mul_inv_cancel₀ hc.ne'])
   exact ⟨i, hi, by exact_mod_cast hle⟩
 
+
+/-- A polynomial times a smaller exponential is eventually below a larger exponential:
+for naturals `a < b`, eventually `c * n ^ k * a ^ n < b ^ n`. Use it to choose a threshold
+past which a polynomial loss is absorbed by an exponential gain (e.g. `(8/9)^n n³ → 0`). -/
+lemma eventually_mul_pow_mul_pow_lt_pow (c k a b : ℕ) (hab : a < b) :
+    ∀ᶠ n in Filter.atTop, c * n ^ k * a ^ n < b ^ n := by
+  have hb : (0 : ℝ) < b := by exact_mod_cast (Nat.zero_le a).trans_lt hab
+  have hr : |(a : ℝ) / b| < 1 := by
+    rw [abs_of_nonneg (by positivity), div_lt_one hb]
+    exact_mod_cast hab
+  have ht := (tendsto_pow_const_mul_const_pow_of_abs_lt_one k hr).const_mul (c : ℝ)
+  rw [mul_zero] at ht
+  filter_upwards [ht.eventually (gt_mem_nhds one_pos)] with n hn
+  have hbn : (0 : ℝ) < (b : ℝ) ^ n := pow_pos hb n
+  have hreal : (c : ℝ) * n ^ k * a ^ n < b ^ n :=
+    calc (c : ℝ) * n ^ k * a ^ n = c * (n ^ k * ((a : ℝ) / b) ^ n) * b ^ n := by
+          rw [div_pow]; field_simp
+      _ < 1 * b ^ n := mul_lt_mul_of_pos_right hn hbn
+      _ = b ^ n := one_mul _
+  exact_mod_cast hreal
 
 end AquiferMemo

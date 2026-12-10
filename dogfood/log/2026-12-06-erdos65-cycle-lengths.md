@@ -241,6 +241,33 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
   言葉の検索 3、名前の検索 2、メモ一覧 1、メモ同期 4（うち 2 回は PC のスリープで中断）。
   [GKS §3, Claim 2](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=7)
 
+## Work — §3 Claim 3（2026-12-10）
+
+- 論文 p.448 の Claim 3 を前の節の画像で読んだ。高さ `n - 1` の cone を段
+  `h - n + 1` の頂点で数え、小さい cone（`|top S| < (4/3)^(n-1)`）の top は合わせて
+  `|L_{h-n+1}| (4/3)^(n-1) ≤ |top T| (8/9)^(n-1)` 以下、残りで平均を取る。
+  定数を数値で確かめた: `1056 n² (n+1) 8^(n-1) < 9^(n-1)` は `n ≥ 195` で成り立つ
+  （`1056 = 32 · 33`）。
+- 作業ファイルに追加（すべて証明済み）: `level_growth_shift`（`3^j |L_i| ≤ 2^j |L_{i+j}|`）、
+  `eq_of_mem_cone_of_depth_le`、`eq_of_mem_cone_of_depth_eq`（同じ深さの cone は交わらない）、
+  `sum_cone_top_inter_ncard`（段 `d` の cone の top が top を分割する。祖先を
+  `exists_cone_at_depth` の choose で取り `Finset.card_eq_sum_card_fiberwise`）、
+  `claim3_threshold`（`∃ n₀`）、`GksRootedTree.claim3`（`Z ⊆ top`、
+  `|top T| ≤ 32 n² (n+1) |Z|`、閾値の不等式を仮定に取り、深さ `h - (n-1)` の `s` で
+  (a) `4^(n-1) ≤ 3^(n-1) |top S|`、(b) `|top S| < 33 n² (n+1) |top S ∩ Z|`。
+  自然数だけで書いた）。二分木の仮定は不要だった。
+- メモに 1 件追加: `eventually_mul_pow_mul_pow_lt_pow`（`a < b` なら eventually
+  `c n^k a^n < b^n`）。言葉の検索で Mathlib の
+  `tendsto_pow_const_mul_const_pow_of_abs_lt_one` が 1 位で、同等のメモ・Mathlib の
+  自然数版は見つからなかった。メモの import に `Mathlib.Analysis.SpecificLimits.Normed` を追加。
+- 検索で使えたもの: `Finset.exists_lt_of_sum_lt`（式の検索で 3 位）、
+  `Finset.card_eq_sum_card_fiberwise`（名前の検索）。
+- 初稿の `check`（`only` 7 件）でエラー 3 件、修正後の `check` で通過、`claim3` の独立
+  `verify` は L1（メモ移動後の `claim3_threshold` の `verify` も L1）。残る `sorry` は
+  `gks_descent_step` の 1 件。呼び出しは `check` 2、`verify` 2、言葉の検索 4、名前の検索 1、
+  メモ同期 1（約 4 分）、`grep` 1（friction 21）。
+  [GKS §3, Claim 3](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=8)
+
 ## friction
 
 1. 既定の uv キャッシュがサンドボックスで書き込み不可。承認を得て同じ CLI を
@@ -300,19 +327,32 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
 19. メモ同期の失敗時に Python のトレースバックだけが表示され、Lean のエラーは
     `lake` の長い出力の中にあった。ログをファイルに取り直して探した。（費用: 同期 1）
 
+20. `check(only=[...])` が、省いた宣言（`sorry` 扱い）の行 35・40・57 に `suggestions` と
+    `related_by_meaning` を返した。変えていない宣言への候補で、応答の大半を占めた。
+    `only` のときは省いた証明への提案を出さないのがよい。（費用: 応答の読み飛ばし、呼び出し 0）
+21. メモに追記する前に、そのメモの import が足りるかを知る手段が Aquifer にない
+    （`search(source="memo:CycleLengths")` は entry だけ）。`grep` でメモの先頭を見た。
+    末尾を見る `tail` はフックが止め、`Read` は止めなかった（フックの対象が不揃い）。
+    （費用: grep 1、ブロック 1）
+22. `set N := n ^ 2 * (n + 1)` は結合の違う仮定 `1056 * n ^ 2 * (n + 1) * …` を書き換えず、
+    適用の型不一致になった。`differs` が差を示し、`simpa only [hN, mul_assoc]` で揃えた。
+    （費用: check 1）
+23. `dif_pos` が非推奨（`style`）。`↓reduceDIte` に替えた。（費用: 0）
+
+
 ## 数字
 
 check: ?
-verify: 17
+verify: 19
 search_query: ?
 search_name: ?
 search_source: ?
-grep_outside: 0
+grep_outside: 1
 papers: 1
-memo_added: 15
+memo_added: 16
 memo_reused: 1
 prior_art: none
 clears: 0
-friction: 19
-friction_cost: 23
+friction: 23
+friction_cost: 26
 fixed_now: 0

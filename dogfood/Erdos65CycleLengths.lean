@@ -12,9 +12,9 @@ Corollary 1 gives constant reciprocal mass above the smaller graph's order.
 Iterate on the order, adding the contributions on disjoint length bands.
 The accumulated mass or the terminal graph's bound yields Ω(log d).
 
-次: GKS §3 Claim 3 from `GksRootedTree.claim2` (proved; crown with natural degrees is
-`exists_crown_nat`): pick a large cone S of height n - 1 with |top S| ≥ (4/3)^(n-1) and
-|top S ∩ Z| > |top S| / (33 n² (n+1)), using `level_growth_exp` and |X| ≥ |top T| / 16.
+次: GKS §3 Claim 4 in the cone S from `GksRootedTree.claim3` (proved, with `claim3_threshold`):
+a root-to-top path of S with ≥ n/4 branching vertices (both subtrees meet Z). Glue first:
+claim2's Z with |top T| ≤ 16|X| gives claim3's `|top T| ≤ 32 n² (n+1) |Z|`.
 -/
 import FormalConjectures.ErdosProblems.«65»
 import AquiferMemo.CycleLengths
@@ -1778,31 +1778,11 @@ lemma GksRootedTree.claim2 {V : Type*} [Fintype V] {G : SimpleGraph V}
         Nat.mul_le_mul_left 2 (Nat.mul_le_mul_left _ hZ)
     _ = 2 * n ^ 2 * (n + 1) * (A ∩ B j).ncard := by ring
 
-/-- A polynomial times a smaller exponential is eventually below a larger exponential:
-for naturals `a < b`, eventually `c * n ^ k * a ^ n < b ^ n`. Use it to choose a threshold
-past which a polynomial loss is absorbed by an exponential gain. -/
-lemma eventually_mul_pow_mul_pow_lt_pow (c k a b : ℕ) (hab : a < b) :
-    ∀ᶠ n in atTop, c * n ^ k * a ^ n < b ^ n := by
-  have hb : (0 : ℝ) < b := by exact_mod_cast (Nat.zero_le a).trans_lt hab
-  have hr : |(a : ℝ) / b| < 1 := by
-    rw [abs_of_nonneg (by positivity), div_lt_one hb]
-    exact_mod_cast hab
-  have ht := (tendsto_pow_const_mul_const_pow_of_abs_lt_one k hr).const_mul (c : ℝ)
-  rw [mul_zero] at ht
-  filter_upwards [ht.eventually (gt_mem_nhds one_pos)] with n hn
-  have hbn : (0 : ℝ) < (b : ℝ) ^ n := pow_pos hb n
-  have hreal : (c : ℝ) * n ^ k * a ^ n < b ^ n :=
-    calc (c : ℝ) * n ^ k * a ^ n = c * (n ^ k * ((a : ℝ) / b) ^ n) * b ^ n := by
-          rw [div_pow]; field_simp
-      _ < 1 * b ^ n := mul_lt_mul_of_pos_right hn hbn
-      _ = b ^ n := one_mul _
-  exact_mod_cast hreal
-
 /-- GKS §3 Claim 3, the threshold `n₀`: for large `n`,
 `1056 n² (n + 1) (8/9)^(n-1) < 1`, i.e. `g(n) > 1 / (33 n² (n + 1))` in (7). -/
 lemma claim3_threshold :
     ∃ n₀, ∀ n ≥ n₀, 1056 * n ^ 2 * (n + 1) * 8 ^ (n - 1) < 9 ^ (n - 1) := by
-  obtain ⟨N, hN⟩ := eventually_atTop.mp (eventually_mul_pow_mul_pow_lt_pow (1056 * 16) 3 8 9
+  obtain ⟨N, hN⟩ := eventually_atTop.mp (AquiferMemo.eventually_mul_pow_mul_pow_lt_pow (1056 * 16) 3 8 9
     (by norm_num))
   refine ⟨N + 2, fun n hn => ?_⟩
   obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
