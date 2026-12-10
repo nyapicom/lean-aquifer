@@ -349,6 +349,26 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
   残る `sorry` は `gks_descent_step` の 1 件。
   [GKS §3, Claim 5](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=11)
 
+## Work — Theorem 1 のグラフ版、Corollary 1、降下の段の組み立て（2026-12-10）
+
+- 論文 p.445, 453–454, 458–461 を Swift の PDFKit で描画して読んだ。Theorem 3 は Corollary 3
+  （§4 の Theorem 2 から）と Corollary 4（Lemma 4）の繰り返しで、`gks_descent_step` の
+  第 2 の選択肢は Theorem 3 の `H`（`|V(H)| < log(p(G, ε₁)/4)/16`）と Corollary 1
+  （`[n/16, 4n]` の長さの逆数和 `≥ 1/64`、`n ≥ log(p/4)`）から出る。`H` の閉路は `|V(H)|` 以下なので、
+  `n/16` 以上の長さは `H` に現れない。仮定の食い違いはない（`ε` は `ε₃`、`mass` は定数、
+  `b` は `c₅` と 148 の大きい方）。ただし Theorem 3 には §4 の Theorem 2 全体と Lemma 4 が要る。
+- 作業ファイルに追加（証明済み）: `reciprocal_ge_of_many_lengths`（`≤ 4n + 2` の正の長さが
+  `n/8` 個以上なら `L ≤ n/16` 以上の分の逆数和 `≥ 1/96`）、`theorem1_graph`（`ε · 82944 ≤ 1`、
+  `δ ≥ 148`、`k = δ - 2`、根の 2 近傍から二分極大木、`m ≥ max 2 n₃ n₄`）、`corollary1_graph`、
+  `corollary1_subgraph`（`16 (|V(H)| + 1) ≤ n` なら `G` にあって `H` にない長さの逆数和 `≥ 1/96`）、
+  `subgraph_cycleLength_le_ncard`。`gks_descent_step` を `theorem3`（新しい `sorry`、余裕 `M` 付きで
+  `2 ^ (16 (|V(H)| + 1) + M) + 2 ≤ p(G, 1/82944)` の形）と `corollary1_subgraph` から証明した。
+  独立 `verify` で `corollary1_subgraph` は L1、`gks_descent_step` は `theorem3` の `sorry` だけ。
+- メモに 1 件: `subgraph_cycleLength_le_ncard`。メモの再利用: `cycleLengths_finite`（メモ一覧）。
+- 呼び出しは `check`（`only`）6、`verify` 3、名前の検索 2、モジュールの名前一覧 1、メモ一覧 1、
+  `get` 2、メモ同期 1、メモ末尾の `tail` 1（aquifer-miss）。言葉の検索は不要だった。
+  [GKS §5, Theorem 3](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=18)
+
 ## friction
 
 1. 既定の uv キャッシュがサンドボックスで書き込み不可。承認を得て同じ CLI を
@@ -453,19 +473,34 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
 34. `check(only=[...])` が変えていない `DescentGraph` と関連の定義 3 件を毎回
     `not_elaborated` と報告した（friction 10・25 の再発）。`verify` で全体を確かめた。（費用: 0）
 
+35. `Finset.filter_card_add_filter_neg_card_eq_card` は改名済みで、`did_you_mean` が
+    `renamed_from` 付きで `Finset.card_filter_add_card_filter_not` を示した。（費用: check 1）
+36. `set A := Ls.filter …` を数の分割の補題より前に置くと、後から得た仮定の中の
+    `Ls.filter …` が `A` に置き換わらず、`omega` が別の原子として扱った（friction 24 と同類）。
+    反例の原子の一覧で気づき、`set` を後ろに移した。（費用: check 1）
+37. メモの `cycleLengths_finite` は `V : Type` なので、`Type*` の補題で使うと
+    `cycleLengths.{0}` と `cycleLengths.{u_1}` の型不一致になった。`differs` が宇宙の差を
+    示した。主張を `Type` にした。（費用: check 1）
+38. `Set.Finite.diff` が非推奨（`style`）、置き換え先 `Set.Finite.sdiff` が示された。（費用: 0）
+39. メモへの追記で末尾を `tail` で見た（friction 21・33 の再発）。（費用: grep 1）
+40. `check(only=[...])` が `DescentGraph` と関連の定義 3 件を `not_elaborated` と報告した
+    （friction 10・25・34 の再発）。`verify` で全体を確かめた。（費用: 0）
+41. Aquifer は論文の本文を持たず、Theorem 3・Corollary 1・Corollary 4 の主張を描画した
+    ページから読んだ（friction 12・29 と同じ）。（費用: 描画 2）
+
 ## 数字
 
 check: ?
-verify: 23
+verify: 26
 search_query: ?
 search_name: ?
 search_source: ?
-grep_outside: 3
+grep_outside: 4
 papers: 1
-memo_added: 21
-memo_reused: 3
+memo_added: 22
+memo_reused: 4
 prior_art: none
 clears: 0
-friction: 34
-friction_cost: 40
+friction: 41
+friction_cost: 46
 fixed_now: 0

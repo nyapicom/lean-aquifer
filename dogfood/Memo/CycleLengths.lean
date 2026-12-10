@@ -592,4 +592,14 @@ lemma card_le_two_mul_card_image_of_step (s : Finset ℕ) {β : Type*} [Decidabl
     exact (Finset.card_le_card hsub).trans Finset.card_le_two
   · rw [Finset.not_nonempty_iff_eq_empty.mp ht]
     simp
+
+/-- A subgraph has no cycle longer than its number of vertices: every cycle length of `H.coe`
+is at most `H.verts.ncard`. Use it to show that long cycle lengths of `G` are not realized
+inside a small subgraph. -/
+theorem subgraph_cycleLength_le_ncard {V : Type*} [Finite V] {G : SimpleGraph V}
+    (H : G.Subgraph) {a : ℕ} (ha : a ∈ H.coe.cycleLengths) : a ≤ H.verts.ncard := by
+  obtain ⟨v, w, hw, rfl⟩ := ha
+  rw [← Nat.card_coe_set_eq]
+  exact hw.length_le_natCard
+
 end AquiferMemo

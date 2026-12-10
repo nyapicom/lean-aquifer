@@ -12,10 +12,9 @@ Corollary 1 gives constant reciprocal mass above the smaller graph's order.
 Iterate on the order, adding the contributions on disjoint length bands.
 The accumulated mass or the terminal graph's bound yields Ω(log d).
 
-次: GKS Theorem 1 proved as `GksRootedTree.theorem1` (some `n ≥ m` has `≥ n/8` distinct cycle
-lengths `≤ 4n + 2`). Next: wrap it for a graph (binary maximal tree via
-`exists_binary_maximal_of_neighbors`, `m` from `claim3_threshold`/`claim4_threshold`, reciprocal
-mass `≥ 1/48`), then §4–5 (Theorem 3, Corollary 1) towards `gks_descent_step`.
+次: `gks_descent_step` is proved from `theorem3` (the only `sorry`) and `corollary1_subgraph`.
+Next: Lemma 4 / Corollary 4 (§5, `|V(G')| ≤ 2 p(G)`, `δ(G') ≥ δ(G)/8`), then §4 Theorem 2
+(Lemma 3, Proposition 1, Corollary 3), then `theorem3` from them (paper p. 458–460).
 -/
 import FormalConjectures.ErdosProblems.«65»
 import AquiferMemo.CycleLengths
@@ -3045,10 +3044,8 @@ lemma theorem1_graph :
 
 /-- A subgraph has no cycle longer than its number of vertices. -/
 lemma subgraph_cycleLength_le_ncard {V : Type*} [Finite V] {G : SimpleGraph V}
-    (H : G.Subgraph) {a : ℕ} (ha : a ∈ H.coe.cycleLengths) : a ≤ H.verts.ncard := by
-  obtain ⟨v, w, hw, rfl⟩ := ha
-  rw [← Nat.card_coe_set_eq]
-  exact hw.length_le_natCard
+    (H : G.Subgraph) {a : ℕ} (ha : a ∈ H.coe.cycleLengths) : a ≤ H.verts.ncard :=
+  AquiferMemo.subgraph_cycleLength_le_ncard H ha
 
 /-- GKS Corollary 1 for a graph: under the hypotheses of `theorem1_graph`, some `n ≥ m` has
 reciprocal cycle-length mass at least `1 / 96` above any `L` with `16 L ≤ n`, here written as
@@ -3190,6 +3187,21 @@ lemma reciprocal_cycleLengths_of_descent
       finsum_mem_eq_finite_toFinset_sum _ (AquiferMemo.cycleLengths_finite G)]
       using bound x)
 
+
+/-- GKS Theorem 3, in the form the §5 descent uses (with Theorem 1's `ε₁ = 1 / 82944`): for any
+extra margin `M`, large minimum degree gives either the logarithmic reciprocal bound or a
+subgraph `H` keeping a fixed fraction of the minimum degree whose order is logarithmically small
+against the GKS path parameter, `2 ^ (16 (|V(H)| + 1) + M) + 2 ≤ p(G, ε₁)` (the paper's
+`|V(H)| < log(p(G, ε₁) / 4) / 16`). The proof needs §4 (Theorem 2 via Lemma 3 and Proposition 1,
+then Corollary 3) and Lemma 4 with Corollary 4. -/
+lemma theorem3 (M : ℕ) :
+    ∃ c₅ ≥ (1 : ℝ), ∃ a₃ > (0 : ℝ), ∃ ε₃ > (0 : ℝ), ε₃ < 1 ∧
+      ∀ (V : Type) [Fintype V] (G : SimpleGraph V), c₅ < (G.minDegree : ℝ) →
+        a₃ * Real.log (G.minDegree : ℝ) ≤ ∑ᶠ a ∈ G.cycleLengths, (1 : ℝ) / a ∨
+          ∃ H : G.Subgraph, ε₃ * (G.minDegree : ℝ) ≤ (H.coe.minDegree : ℝ) ∧
+            2 ^ (16 * (H.verts.ncard + 1) + M) + 2 ≤ gksPathOrder G (1 / 82944) := by
+  sorry
+
 /-- Theorem 3 and Corollary 1 of GKS give either the logarithmic bound
 directly or a smaller subgraph and a fixed reciprocal contribution above its order. -/
 lemma gks_descent_step :
@@ -3198,7 +3210,25 @@ lemma gks_descent_step :
         c * Real.log (G.minDegree : ℝ) ≤ ∑ᶠ a ∈ G.cycleLengths, (1 : ℝ) / a ∨
           ∃ H : G.Subgraph, ε * (G.minDegree : ℝ) ≤ (H.coe.minDegree : ℝ) ∧
             mass ≤ ∑ᶠ a ∈ G.cycleLengths \ H.coe.cycleLengths, (1 : ℝ) / a := by
-  sorry
+  obtain ⟨M, -, hcor⟩ := corollary1_subgraph
+  obtain ⟨c₅, hc₅, a₃, ha₃, ε₃, hε₃, hε₃', hthm⟩ := theorem3 M
+  refine ⟨a₃, ha₃, max c₅ 148, le_trans hc₅ (le_max_left _ _), ε₃, hε₃, hε₃', 1 / 96,
+    by norm_num, ?_⟩
+  intro V _ G hδ
+  rcases hthm V G (lt_of_le_of_lt (le_max_left _ _) hδ) with h | ⟨H, hH, hp⟩
+  · exact Or.inl h
+  right
+  have hδ' : 148 ≤ G.minDegree := by
+    have : (148 : ℝ) < G.minDegree := lt_of_le_of_lt (le_max_right _ _) hδ
+    exact_mod_cast this.le
+  have hne : Nonempty V := by
+    by_contra hV
+    rw [not_nonempty_iff] at hV
+    rw [G.minDegree_of_subsingleton] at hδ'
+    omega
+  obtain ⟨n, hn, hmass⟩ := hcor G (1 / 82944) (by norm_num) hδ'
+    (16 * (H.verts.ncard + 1) + M) (by omega) hp
+  exact ⟨H, hH, hmass H (by omega)⟩
 
 /-- GKS Theorem 4, in a form uniform in real lower bounds on the minimum degree. -/
 lemma reciprocal_cycleLengths_lower_bound :
