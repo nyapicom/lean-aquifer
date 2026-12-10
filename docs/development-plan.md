@@ -26,7 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [7 回目](retro/2026-12-06.md)）。
 
-1. Erdős 78 `variants.nonconstructive`（R(k) > Cᵏ）を Plan まで（[記録](../dogfood/log/2026-12-11-erdos78-nonconstructive.md)、作業ファイル `dogfood/Erdos78Nonconstructive.lean` の冒頭の「次:」）。次は Work の節 1 から subagent に任せる。公開の証明があり投稿しない。その後に[ふりかえり](retro/README.md) 8 回目
+1. Erdős 78 `variants.nonconstructive`（R(k) > Cᵏ）を Plan まで（[記録](../dogfood/log/2026-12-11-erdos78-nonconstructive.md)、作業ファイル `dogfood/Erdos78Nonconstructive.lean` の冒頭の「次:」）。次は Work の節 1 から subagent に任せる。公開の証明があり投稿しない。その後に[ふりかえり](retro/README.md) 8 回目。メモに移すときは `check(imports, only)` の `local_definitions`・`opens_in_effect` を使う（周 13 の改修）
 2. 審査待ち（ふりかえりで見る）: Erdős 65 `parts.i`（submission `158wqgodhbrp`、[記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)）、Erdős 70 `erdos_rado`（submission `81xifua4dgrf`、https://github.com/nyapicom/erdos70-erdos-rado commit bd78100、[記録](../dogfood/log/2026-12-10-erdos70-erdos-rado.md)）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
