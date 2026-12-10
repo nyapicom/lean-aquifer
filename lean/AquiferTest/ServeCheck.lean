@@ -108,3 +108,17 @@ open Lean Aquifer.Serve
     | .ok count => count > 1000
     | .error _ => false) do
     throwError "missing costly tactic: {tactics}"
+
+-- A type mismatch or an unknown name carries replacements found by library search for the
+-- failed term's expected type (Erdős 70 friction 3, 78 friction 3).
+#guard_msgs in
+#eval show CoreM Unit from do
+  for src in ["example (a b : Nat) (h : a ≤ b) : a < b + 1 := by\n  exact Nat.le_of_lt h\n",
+      "example (a b : Nat) (h : a ≤ b) : a < b + 1 := by\n  exact Nat.lt_add_one_of_le_of_no h\n"] do
+    let .ok r ← checkFile (← getEnv) src (fixes := true) | throwError "check failed"
+    let some m := r.messages.find? (fun m => (m.getObjValAs? String "severity").toOption == some "error")
+      | throwError "no error: {src}"
+    let fixes := (m.getObjValAs? (Array Json) "library_fixes").toOption.getD #[]
+    unless fixes.any (fun f => (f.getObjValAs? Nat "goals_left").toOption == some 0 &&
+        ((f.getObjValAs? String "by").toOption.getD "").endsWith " h") do
+      throwError "no complete library fix: {m}"

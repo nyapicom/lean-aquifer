@@ -180,8 +180,85 @@ private partial def profileNodes : MessageData → Array TraceData
 private def rawHeartbeats (data : TraceData) : Nat :=
   (data.stopTime - data.startTime).toUInt64.toNat
 
+open Meta in
+/-- Library search (the search behind `exact?`) for a term of type `T`. With `arg? := some e`,
+`e` is a hypothesis of the search and only solutions using it are kept: lemmas from the type of
+`e` to `T`. Returns the terms (with `e` in place of the hypothesis) and how many goals each
+leaves, complete ones first. -/
+def libraryTerms (T : Expr) (arg? : Option Expr) (budget : Nat := 20000) :
+    MetaM (Array (String × Nat)) := do
+  let T ← instantiateMVars T
+  let search (x? : Option Expr) : MetaM (Array (String × Nat)) := do
+    let g ← mkFreshExprMVar T
+    let s ← saveState
+    let r ← try LibrarySearch.librarySearch g.mvarId! (collectAll := true) catch _ => pure (some #[])
+    let sols ← match r with
+      | none => pure #[([], ← getMCtx)]
+      | some a => pure a
+    let mut out := #[]
+    for (rem, mctx) in sols do
+      let txt? ← withMCtx mctx do
+        let v := (← instantiateMVars g).headBeta
+        match x?, arg? with
+        | some x, some e =>
+          unless v.containsFVar x.fvarId! do return none
+          return some (toString (← ppExpr (v.replaceFVar x e)))
+        | _, _ => return some (toString (← ppExpr v))
+      if let some t := txt? then
+        unless out.any (·.1 == t) do out := out.push (t, rem.length)
+    s.restore
+    return out.qsort (fun a b => a.2 < b.2)
+  withTheReader Core.Context (fun c => { c with maxHeartbeats := budget * 1000 }) <|
+    withCurrHeartbeats do
+      match arg? with
+      | some e => withLocalDeclD `this (← instantiateMVars (← inferType e)) fun x => search (some x)
+      | none => search none
+
+/-- For a type mismatch or an unknown name at `p`: terms that library search finds for the
+failed term's expected type (`expected`), and for the expected type of the mismatched term from
+that term (`from_given`). The error's position holds the mismatched term (`Finset.range_subset.mpr h`
+with `h : N ≤ M`: the argument `h`; `⟨Embedding.comap f G⟩`: the embedding), and the smallest
+term around it that failed (holding a `sorry`) has the goal's expected type (Erdős 70 friction 3:
+`Finset.range_subset_range.mpr h`; 78 friction 3: `(Embedding.comap f G).toCopy`). -/
+def libraryFixes (trees : Array InfoTree) (src : String) (p : String.Pos.Raw) (mismatch : Bool) :
+    IO (Array Json) := do
+  let mut arg? : Option (ContextInfo × TermInfo × Nat) := none
+  let mut failed : Option (ContextInfo × TermInfo × Nat) := none
+  for t in trees do
+    let nodes := t.foldInfo (init := #[]) fun ctx info acc => match info with
+      | .ofTermInfo ti => match ti.stx.getPos? (canonicalOnly := true),
+          ti.stx.getTailPos? (canonicalOnly := true), ti.expectedType? with
+        | some a, some b, some _ => if a ≤ p && p < b then acc.push (ctx, ti, a, b.byteIdx - a.byteIdx) else acc
+        | _, _, _ => acc
+      | _ => acc
+    for (ctx, ti, a, w) in nodes do
+      if ti.expr.hasSyntheticSorry then
+        if failed.all (w < ·.2.2) then failed := some (ctx, ti, w)
+      else if mismatch && a == p && arg?.all (w > ·.2.2) then
+        arg? := some (ctx, ti, w)
+  let text (ti : TermInfo) : String := match ti.stx.getPos?, ti.stx.getTailPos? with
+    | some a, some b => (String.Pos.Raw.extract src a b).take 200 |>.toString
+    | _, _ => ""
+  let mut out : Array (String × String × String × Nat) := #[]
+  for (kind, node, x?) in [("expected", failed, false), ("from_given", arg?, true)] do
+    let some (ctx, ti, _) := node | continue
+    let terms ← try
+        ctx.runMetaM ti.lctx do
+          let some T := ti.expectedType? | return #[]
+          libraryTerms T (if x? then some ti.expr else none)
+      catch _ => pure #[]
+    let complete := terms.filter (·.2 == 0)
+    let shown := if complete.isEmpty then (terms.filter (·.2 == 1)).take 2 else complete.take 3
+    for (t, left) in shown do
+      out := out.push (kind, text ti, (t.take 300).toString, left)
+  -- a complete replacement makes the partial ones (`Copy.isContained ?m`) noise
+  let kept := if out.any (·.2.2.2 == 0) then out.filter (·.2.2.2 == 0) else out
+  return kept.map fun (kind, old, new, left) => Json.mkObj [("for", kind), ("replace", old), ("by", new),
+    ("goals_left", left)]
+
 def checkFile (env : Environment) (src : String) (opts : Options := {})
-    (forbidden : NameSet := {}) (profileTimeouts := false) : IO (Except String CheckResult) := do
+    (forbidden : NameSet := {}) (profileTimeouts := false) (fixes : Bool := false) :
+    IO (Except String CheckResult) := do
   let inputCtx := Parser.mkInputContext src "<check>"
   let (header, parserState, headerMsgs) ← Parser.parseHeader inputCtx
   if headerMsgs.hasErrors then
@@ -217,6 +294,7 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
   let binders := earlierBinders cmd.infoState.trees.toArray unknownPositions
   let mut messages := #[]
   let mut ok := true
+  let mut fixesLeft := if fixes then 3 else 0
   for (m, text) in diagnostics do
     if m.severity == .error then ok := false
     let pos := m.pos
@@ -257,6 +335,12 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
             return toString (← Meta.ppExpr (← instantiateMVars site.type))
           message := message.setObjVal! "goal" (toJson (goal.take 600).toString)
         catch _ => pure ()
+    let mismatch := text.contains "mismatch"
+    if m.severity == .error && fixesLeft > 0 && (mismatch || text.startsWith "Unknown identifier " ||
+        text.startsWith "Unknown constant ") then
+      fixesLeft := fixesLeft - 1
+      let found ← libraryFixes cmd.infoState.trees.toArray src (inputCtx.fileMap.ofPosition m.pos) mismatch
+      unless found.isEmpty do message := message.setObjVal! "library_fixes" (Json.arr found)
     messages := messages.push message
   let mut decls := #[]
   for (n, ci) in cmd.env.constants.map₂.toList do

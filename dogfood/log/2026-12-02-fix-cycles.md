@@ -2,6 +2,11 @@
 
 開発計画の改修候補に溜まっていた「直したもの」を、ADR 0025 で開発計画から外したときにここへ移した（文面はそのまま。新しいものが上）。リンクはこのファイルからの相対に直した。
 
+- 2026-12-11 改修の周 15 回目（ふりかえり 8 の [Try] 2 件。候補 2 件 → 0 件）:
+  - 型の不一致・存在しない名前から正しい補題に届かない（51・62 の `did_you_mean`、70 の 3、78 の 3、`[4|6]`）: `check` の型の不一致と未知の名前の誤り（先頭の 3 件）に `library_fixes` を付ける。誤りの位置の InfoTree から、失敗した項（`sorry` を含む最小の項）の期待型 `T` にライブラリ検索（`exact?` と同じ `LibrarySearch.librarySearch`、Mathlib 全体）をかけ（`for: "expected"`）、型の不一致では渡した項 `e : S` を仮定に置いて `T` を引き、`e` を使う解だけを残す（`S → T`、`for: "from_given"`）。完全な解（`goals_left: 0`）があれば部分的な解は落とす。1 回の探索は 20000 heartbeats まで。MCP で 70 の 3（`Finset.range_subset.mpr h`）に `Finset.range_subset_range.mpr h`、78 の 3（`⟨Embedding.comap f G⟩`）に `(SimpleGraph.Embedding.comap f G).toCopy`、存在しない名前 `Finset.range_subset_of_le h` に `Finset.range_subset_range.mpr h` を確認。70 の作業ファイルの 77 行に元の誤りを戻した 663 行の版で、温まったサーバーの `check` が 3.8 秒（`suggest=False` で 2.9 秒）。Lean の回帰テスト（`ServeCheck.lean`、Lean core の補題で完全な解が出る）
+  - 区間の担当が変わると `## 数字` が `?` になる（c5・65、`[2|0]`）: MCP サーバーがツールの呼び出しごとに時刻・プロセス・道具・検索の種類・対象のファイルを `dogfood/calls.ndjson`（試行の記録の隣、コミットしない。`AQUIFER_CALL_LOG=off` で止める）に 1 行書く（`calls.py`、ツールの管理の `call_tool` を包む。Codex の接続も同じサーバーなので数える）。`metrics.py` は `## 数字` の `check`・`verify`・`search_*` の `?` を、記録が名指す作業ファイルの呼び出しの区間（プロセスごとに最初から最後の `check`/`verify`、その直前 2 時間の別のファイルを挟まない呼び出しは Plan として含む）から数えて `*` 付きで埋める。MCP で検索 2・`check` 1・`verify` 1 を呼び、記録の行と `{'check': 1, 'search_query': 1, 'search_source': 1, …}` を確認。過去の c5・65 は記録がないので `?` のまま。`test_calls.py`
+  - Lean v4.36.0 の `lake test`・`lake build aquifer-serve`、Python の単体・統合テスト 101 件が通過
+
 - 2026-12-11 改修の周 14 回目（Erdős 78 の後、候補 9 件 → 5 件。回数 2 の 2 件を含む）:
   - `prior_art` の HTTP 429 の再発（70・78 の 1、`[2|2]`）: 3 秒・10 秒の再試行では、前の問題が 1 分 10 件の枠を使い切ったときに足りなかった。429 なら `gh api rate_limit`（枠を数えない）で残りとリセットの時刻を見て、枠が 0 でリセットが 65 秒以内ならそこまで待って再試行する（二次の制限には従来の再試行）。待てるので 1 回の上限を 6 件から 10 件にした（78 は 7 件で 1 件が残っていた）。MCP で、同じ接続の中で枠を使い切ってから `erdos_78*` を抜いたキャッシュで `search(source="erdos:78")` を呼び、約 60 秒待って 7 件すべてが検索され `errors` がないのを確認。`test_prior_art.py`
   - メモへの移動がフックに止まる（70・78 の 8、`[2|2]`）: 同じコマンドがメモのファイルに書く（`>`・`>>`・`tee`・`sed -i`、スクリプトの `open(…, 'w'/'a')`・`.write(`）とき、そのメモのファイルを読み返す段は調べ物としない（Mathlib などを同じコマンドで読む段は止める）。このセッションのフックで、Python の何も足さない追記に `sed -n 1,3p dogfood/Memo/Ramsey.lean` を続けたコマンドが通り、`sed -n` だけのコマンドは止まるのを確認。`test_lookup_guard.py`

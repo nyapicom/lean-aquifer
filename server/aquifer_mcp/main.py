@@ -22,7 +22,7 @@ from mcp.server.fastmcp.utilities import func_metadata
 from mcp.types import TextContent
 
 from .attempts import Attempts
-from . import hot
+from . import calls, hot
 from . import memo, partial, terms
 from .prior_art import attach as attach_prior_art, mark_work, prior_art
 from .renames import renames
@@ -1095,7 +1095,11 @@ async def check(file: str, suggest: bool = True, details: bool = False,
     `renamed_from`); an error applying a constant carries its variants (`c₀`, `c'`) there, and an error on the
     line of a deprecated name carries the deprecation (it names the replacement) in `deprecated`. A type
 mismatch carries the differing parts in `differs`; one that differs only in implicit or instance
-arguments (and a `rw` whose pattern occurs in the target as printed) carries `note_hidden_args`. A failed
+arguments (and a `rw` whose pattern occurs in the target as printed) carries `note_hidden_args`. A type
+    mismatch or an unknown name (the first three errors) carries `library_fixes`: terms that library
+    search (as `exact?`, over Mathlib) found for the failed term's expected type (`for: "expected"`)
+    or from the mismatched term to its expected type (`for: "from_given"`); write `by` in place of
+    `replace`. `goals_left: 0` means it elaborated there with nothing left. A failed
     `omega` carries `note_omega` when its atoms explain it (atoms printed alike, a `?m`, a `set`/`let` name). A name clash or ambiguity with a constant of a module your file does
     not import carries `outside_imports` (that constant and its module): the resident
     environment loads every corpus, `verify` would not see it; rename or qualify yours.
@@ -1386,6 +1390,10 @@ def setup(a: argparse.Namespace, keep=None) -> None:
     lexical.denied = set(a.deny_source)
     for sid in a.deny_source:
         args += ["--deny-source", sid]
+    # one line per tool call next to the attempts store (dogfood/calls.ndjson), for the counts of
+    # the dogfood logs (docs/retro/metrics.py)
+    if os.environ.get("AQUIFER_CALL_LOG", "on") != "off":
+        calls.install(mcp._tool_manager, os.path.join(os.path.dirname(os.path.abspath(a.attempts)), "calls.ndjson"))
     if keep is not None:
         lean, attempts = keep.lean, keep.attempts
         related_seen.update(getattr(keep, "related_seen", {}))

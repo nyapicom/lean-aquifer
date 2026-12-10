@@ -4,7 +4,10 @@ Usage: python3 docs/retro/metrics.py [--sessions N]
 
 Repo part: size of what every session reads, size of the current-rule documents,
 ADR count, open fix candidates, logs since the last retro.
-Problem part: the `## 数字` block of each dogfood log (ADR 0025) as one row per problem.
+Problem part: the `## 数字` block of each dogfood log (ADR 0025) as one row per problem; a `?` for
+`check`, `verify` or a search count is filled (marked `*`) from the server's call log
+`dogfood/calls.ndjson` (the calls around the log's work file), so that a stretch done by another
+agent is counted too.
 Claude part (when the local transcript directory exists): per session, assistant
 turns, context read per turn (cache reads / turns, a proxy for the context size),
 and output tokens; for the longest of them and the newest, tool-result characters per tool
@@ -14,9 +17,11 @@ and output tokens; for the longest of them and the newest, tool-result character
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import re
 import subprocess
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,6 +29,11 @@ ALWAYS_READ = ["CLAUDE.md", "AGENTS.md"]
 PLAN_LIMIT = 8000
 NUMBER_KEYS = ["check", "verify", "search_query", "search_name", "search_source", "grep_outside", "papers",
                "memo_added", "memo_reused", "prior_art", "clears", "friction", "friction_cost", "fixed_now"]
+CALLS = ROOT / "dogfood/calls.ndjson"
+WORK_FILE = re.compile(r"dogfood/([A-Z]\w*\.lean)")
+# calls before a problem's first `check` of its work file count for it (its Plan) when they are
+# this close to it and no other file was checked in between
+PLAN_WINDOW = datetime.timedelta(hours=2)
 CURRENT_RULES = ["docs/development-plan.md", "dogfood/README.md", "docs/retro/README.md", "docs/spec.md"]
 
 
@@ -80,14 +90,65 @@ def tool_counts() -> None:
         print(f"{k}: {n}")
 
 
+def load_calls() -> list[dict]:
+    if not CALLS.exists():
+        return []
+    out = []
+    for line in CALLS.open(encoding="utf-8"):
+        try:
+            r = json.loads(line)
+            r["at"] = datetime.datetime.fromisoformat(r["ts"])
+            out.append(r)
+        except (ValueError, KeyError):
+            continue
+    return out
+
+
+def counted_calls(text: str, calls: list[dict]) -> dict[str, int] | None:
+    """Counts of the calls for the log's work file (the `dogfood/*.lean` it names most): in each
+    server process, from the first to the last call on that file, and the calls just before
+    (`PLAN_WINDOW`) back to a call on another file. None when the log has no calls."""
+    names = Counter(WORK_FILE.findall(text))
+    if not names or not calls:
+        return None
+    work = "/dogfood/" + names.most_common(1)[0][0]
+    picked: list[dict] = []
+    for pid in {r.get("pid") for r in calls}:
+        rows = sorted((r for r in calls if r.get("pid") == pid), key=lambda r: r["at"])
+        touch = [i for i, r in enumerate(rows) if (r.get("file") or "").endswith(work)]
+        if not touch:
+            continue
+        start = touch[0]
+        while start > 0 and not rows[start - 1].get("file") and \
+                rows[touch[0]]["at"] - rows[start - 1]["at"] <= PLAN_WINDOW:
+            start -= 1
+        picked += rows[start:touch[-1] + 1]
+    if not picked:
+        return None
+    kinds = Counter((r["tool"], r.get("kind")) for r in picked)
+    tools = Counter(r["tool"] for r in picked)
+    return {"check": tools["check"], "verify": tools["verify"], "search_query": kinds[("search", "query")],
+            "search_name": kinds[("search", "name")] + kinds[("search", "module")],
+            "search_source": kinds[("search", "source")]}
+
+
 def problem_table() -> None:
     """One row per dogfood log that has a `## 数字` block (ADR 0025), oldest first."""
     rows = []
+    calls = load_calls()
+    filled = False
     for p in sorted((ROOT / "dogfood/log").glob("20*.md")):
-        m = re.search(r"^## 数字\n(.*?)(?=^## |\Z)", p.read_text(), re.M | re.S)
+        text = p.read_text()
+        m = re.search(r"^## 数字\n(.*?)(?=^## |\Z)", text, re.M | re.S)
         if not m:
             continue
         kv = dict(re.findall(r"^([a-z_]+):\s*(\S+)", m.group(1), re.M))
+        if any(v == "?" for v in kv.values()):
+            counts = counted_calls(text, calls) or {}
+            for k, n in counts.items():
+                if kv.get(k) == "?":
+                    kv[k] = f"{n}*"
+                    filled = True
         rows.append((p.stem[:26], kv))
     print(f"## problems with a 数字 block: {len(rows)}")
     if not rows:
@@ -98,6 +159,8 @@ def problem_table() -> None:
     print(f"{'log':26} " + " ".join(f"{short.get(k, k):>6}" for k in NUMBER_KEYS))
     for name, kv in rows:
         print(f"{name:26} " + " ".join(f"{kv.get(k, '-')[:6]:>6}" for k in NUMBER_KEYS))
+    if filled:
+        print("(* counted from dogfood/calls.ndjson, the server's call log)")
 
 
 def catches_at(retro: Path) -> int:
