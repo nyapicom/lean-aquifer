@@ -1,6 +1,7 @@
 import Mathlib.Combinatorics.SimpleGraph.DegreeSum
 import Mathlib.Combinatorics.SimpleGraph.DeleteEdges
 import Mathlib.Combinatorics.SimpleGraph.Subgraph
+import Mathlib.Combinatorics.SimpleGraph.Metric
 import Mathlib.Tactic
 import Mathlib.Analysis.PSeries
 import Mathlib.NumberTheory.Harmonic.Bounds
@@ -837,5 +838,81 @@ lemma almostAllEven_of_coloring (S : Set ℕ) (P : ℕ → Prop) (n h : ℕ)
   obtain ⟨x, hx1, hxn, hP⟩ := hlem d hd1 hd3 hnd
   have := hS x (x + d) hx1 (by omega) hxn hP
   simpa [show x + d - x = d by omega, mul_add] using this
+
+/-- A sequence of vertices `s a, s (a + 1), …, s (a + L)` with consecutive vertices adjacent and
+no repetition is a path of length `L` whose vertices are those of the sequence. Use it to turn an
+indexed path (positions of a longer path) into the subpath between two of its positions. -/
+lemma exists_isPath_of_seq {V : Type*} {G : SimpleGraph V} (s : ℕ → V) (a L : ℕ)
+    (hadj : ∀ i < L, G.Adj (s (a + i)) (s (a + i + 1)))
+    (hinj : ∀ i ≤ L, ∀ j ≤ L, s (a + i) = s (a + j) → i = j) :
+    ∃ W : G.Walk (s a) (s (a + L)), W.IsPath ∧ W.length = L ∧
+      ∀ x ∈ W.support, ∃ i ≤ L, s (a + i) = x := by
+  induction L with
+  | zero => exact ⟨Walk.nil, Walk.IsPath.nil, rfl, fun x hx => ⟨0, le_rfl, by simp at hx; simp [hx]⟩⟩
+  | succ L ih =>
+    obtain ⟨W, hW, hlen, hsupp⟩ := ih (fun i hi => hadj i (by omega))
+      (fun i hi j hj h => hinj i (by omega) j (by omega) h)
+    have hA : G.Adj (s (a + L)) (s (a + (L + 1))) := hadj L (by omega)
+    refine ⟨W.concat hA, hW.concat ?_ hA, by simp [hlen], ?_⟩
+    · intro hmem
+      obtain ⟨i, hi, he⟩ := hsupp _ hmem
+      have := hinj i (by omega) (L + 1) le_rfl he
+      omega
+    · intro x hx
+      rw [Walk.support_concat] at hx
+      simp only [List.mem_append, List.mem_singleton] at hx
+      rcases hx with hx | rfl
+      · obtain ⟨i, hi, he⟩ := hsupp x hx
+        exact ⟨i, by omega, he⟩
+      · exact ⟨L + 1, le_rfl, rfl⟩
+
+/-- A vertex at distance `n + 1` from `r` has a neighbor at distance `n` from `r` (the next
+vertex of a shortest walk back to `r`). Use it to give each vertex of a breadth-first layer a
+parent in the previous layer. -/
+lemma exists_adj_dist_eq_pred {V : Type*} {G : SimpleGraph V} {r x : V} {n : ℕ}
+    (hx : G.Reachable r x) (hd : G.dist r x = n + 1) :
+    ∃ w, G.Adj w x ∧ G.Reachable r w ∧ G.dist r w = n := by
+  obtain ⟨p, hp⟩ := hx.symm.exists_walk_length_eq_dist
+  rw [G.dist_comm, hd] at hp
+  cases p with
+  | nil => simp at hp
+  | @cons _ w _ h q =>
+    refine ⟨w, h.symm, hx.trans (SimpleGraph.Adj.reachable h), ?_⟩
+    have h1 : G.dist w r ≤ n := by
+      have := SimpleGraph.dist_le q
+      simp only [Walk.length_cons] at hp
+      omega
+    rw [G.dist_comm] at h1
+    rcases h.symm.diff_dist_adj (u := r) with h2 | h2 | h2 <;> omega
+
+/-- Trimming a sequence `t 0, …, t L` at the ends to an odd number of terms whose even positions
+satisfy `Q`: possible when `Q` alternates along consecutive terms, or holds everywhere. The kept
+block `t a, …, t (a + 2 n - 2)` has `L ≤ 2 n` (at most two terms are dropped). -/
+lemma exists_trim_even {α : Type*} (t : ℕ → α) (L : ℕ) (Q : α → Prop)
+    (h : (∀ i < L, (Q (t i) ↔ ¬ Q (t (i + 1)))) ∨ (∀ i ≤ L, Q (t i))) :
+    ∃ a n : ℕ, L ≤ 2 * n ∧ a + (2 * n - 2) ≤ L ∧ ∀ j < n, Q (t (a + 2 * j)) := by
+  rcases h with halt | hall
+  · have hpar : ∀ i ≤ L, (Q (t i) ↔ (Even i ↔ Q (t 0))) := by
+      intro i
+      induction i with
+      | zero => intro _; simp
+      | succ i ih =>
+        intro hi
+        have h1 := ih (by omega)
+        have h2 := halt i (by omega)
+        rw [Nat.even_add_one]
+        tauto
+    by_cases hq : Q (t 0)
+    · refine ⟨0, L / 2 + 1, by omega, by omega, fun j hj => ?_⟩
+      rw [hpar _ (by omega)]
+      simp [hq]
+    · rcases Nat.eq_zero_or_pos L with hL | hL
+      · exact ⟨0, 0, by omega, by omega, fun j hj => by omega⟩
+      · refine ⟨1, (L - 1) / 2 + 1, by omega, by omega, fun j hj => ?_⟩
+        rw [hpar _ (by omega)]
+        have : ¬ Even (1 + 2 * j) := by
+          rw [Nat.not_even_iff_odd]; exact ⟨j, by ring⟩
+        tauto
+  · exact ⟨0, L / 2 + 1, by omega, by omega, fun j hj => hall _ (by omega)⟩
 
 end AquiferMemo

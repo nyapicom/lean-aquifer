@@ -433,6 +433,38 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
   メモ同期 3（失敗 1）、`grep`/`tail` 2（aquifer-miss）。
   [GKS §4](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=13)
 
+## Work — §4 Theorem 2 の証明（2026-12-10）
+
+- 前の節の画像（p.454–457）を読み直し、saturated の定義と存在の主張のため p.443–444 を新たに描画した（PDFKit）。
+- **Step 0 の判定: 今の `gks_theorem2` の主張（ずらし付き `AlmostAllEven`、`h = h'`）は論文の証明から出る。主張は変えない。**
+  論文レベルの要約: 飽和した極大三四分木 `T` の crown `F`（`k = δ − 2`）。飽和から top の頂点の `F`-近傍は木の外・top・
+  `L_{h−1}` のどれか（距離が 1 しか変わらない）。`d = ⌊k/72⌋`、各 `x ∈ X` はどれかの `A_i`（その類への近傍が `⌊d/3⌋` 以上）に入り、
+  `|X| ≤ 3|A_i|` の `i` を取る。`A_i–B_i` の辺に Lemma 1（`c = 216`）で `δ(F₁) ≥ ⌊d/3⌋/864 ≥ ε₂ δ(G)`、`F₁` の最長路は `p(G, ε₂)`
+  頂点以上。辺は `A_i`–`B_i` 間なので、`ℓ = h`（`i = 1, 2`）または `ℓ = h − 1`（`i = 3`）として、深さ `ℓ` の木の頂点が交互
+  （`i = 2` は全部）に並び、深さ `< ℓ` の木の頂点を通らない。両端を 0〜2 個落として `s 0, …, s (2n − 2)`、`p ≤ 2n + 1`。
+  偶数位置の全体の最深の共通祖先 `u`（深さ `D < ℓ`）と、`s 0` を含む子 `c` で `Y₁ = Y ∩ cone c`、`Y₂` = 残り（`D` の極大性で非空）。
+  異なる側の `a, b` の最小共通祖先の深さは `D` なので、木の道 `U'(a, b)`（長さ `2(ℓ − D)`、深さ `ℓ` の点は端点だけ）と
+  `P` の部分路（深さ `≥ ℓ`）は端点でだけ交わり、長さ `2h' + 2(q − p)` の閉路（`h' = ℓ − D ≥ 1`）。位置の 2 色塗りに Lemma 3
+  （`almostAllEven_of_coloring`）で `AlmostAllEven C(G) (2h'+2) (2h' + 2⌊n/3⌋)`。`p − 1 ≤ 2n` と `h' ≥ 1` から
+  `(p − 1)/3 ≤ 2h' + 2⌊n/3⌋`、区間を縮めて主張の形。`(3/2)^{h'} ≤ (3/2)^{h(T)} ≤ |V|`。`n ≥ 2` は `p > ε₂δ ≥ 4`。
+  論文の `2t` の倍数を除く形ではなく `2h' + 2mℤ` の類を除く形になる点は前の節の修正どおり。
+- 作業ファイルに追加（すべて証明済み）: `GksRootedTree.cycle_length_of_path_above`（閉路 `H(p, q)`）、
+  `GksRootedTree.almostAllEven_of_alternating_path`（`U'` の根で `Y₁/Y₂` に分け Lemma 3）、`AlmostAllEven.mono_right`、
+  `GksRootedTree.dist_eq_depth_of_saturated`、`GksRootedTree.mem_verts_of_saturated`、
+  `GksRootedTree.exists_saturated_pair_extension`（次の距離の頂点を全部付けても三四分木のまま、飽和）、
+  `GksRootedTree.exists_saturated_maximal`（**飽和した極大三四分木の存在**。論文の「very easy to see」。一点の木から始め、
+  飽和した三四分木で高さ最大のものを取る。極大性は `exists_pairs_of_threeQuarter_extension` と上の拡張で）、
+  `GksRootedTree.exists_alternating_path_of_subgraph`（最長路を切り詰める）、`exists_dense_core_between`（crown の 1 類に
+  Lemma 1）、`GksRootedTree.exists_alternating_path`（crown の 3 類と場合分け）、**`gks_theorem2`**（`ε₂ = 1/373248`、
+  `c₂ = 1500000`）。`gks_corollary3` は `verify` で L1。
+- メモに 3 件: `exists_isPath_of_seq`（番号付きの頂点列から道）、`exists_adj_dist_eq_pred`（距離 `n+1` の頂点は距離 `n` の
+  隣接点を持つ）、`exists_trim_even`（交互の列を両端で切って偶数位置を揃える）。作業ファイルには包み。メモの再利用:
+  `length_add_mem_cycleLengths_of_paths`、`exists_marked_degree_core_with_edge_cover`（メモ一覧から `get`）。
+- 呼び出しは `check`（`only`）17、`verify` 2（`gks_corollary3`・`gks_theorem2` とも L1）、言葉の検索 2（頂点列から道: `Walk.ofSupport` が出たが使わず、距離 `n+1` の
+  隣接点: なし）、名前の検索 2（`Walk.IsPath.concat`、`Adj.diff_dist_adj`）、メモ一覧 1、`get` 3、メモ同期 1、
+  `grep`/`sed`/`tail` 2（aquifer-miss）、描画 1。残る `sorry` は `theorem3` の 1 件。
+  [GKS §4, proof of Theorem 2](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=15)
+
 ## friction
 
 1. 既定の uv キャッシュがサンドボックスで書き込み不可。承認を得て同じ CLI を
@@ -582,19 +614,41 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
 55. 論文の「almost all even integers」の定義（`2t` の倍数を除く）は Theorem 2 の証明と合わず、ずらし付きに直した。
     Aquifer は論文の本文を持たず、描画した画像だけが頼り（friction 41・44 と同じ）。（費用: 0）
 
+56. `check(only=[...])` が、`only` に入れていない補題のうち等式コンパイラ（`| 0, _, _ => …` の腕）で書いたものの行で
+    「rcases failed: `x✝ : ?m` is not an inductive datatype」を出した（`sorry` への置き換えが腕の形を壊すと思われる）。
+    `induction` で書き直した。（費用: check 2）
+57. `AlmostAllEven`（メモの定義の `abbrev`）は `obtain` で分解できず、`unfold AlmostAllEven AquiferMemo.AlmostAllEven` が要った。
+    誤りの文は「not an inductive datatype」だけで展開を示さない（friction 56 と同じ文で、原因の区別がつかない）。（費用: check 1）
+58. `set r := T.root.val` の後で補題から得た仮定は `T.root.val` のままで、`omega` が `G.dist r v` と `G.dist T.root.val v` を
+    別の原子にした。`⟨w, hw⟩.val` と `w` も別の原子になった。反例は原子の一覧だけで、どの仮定が使われなかったかを示さない。
+    型注釈付きの `have` で揃えた（friction 24・36 と同類）。（費用: check 3）
+59. `congrArg Subtype.val h` が期待型に引かれて別の部分型の `Subtype.val` を取り、型不一致。`differs` が差を示し、
+    `congrArg (fun z : L => z.val) h` で直した。（費用: check 1）
+60. `minDegree_le_degree` の `Fintype` インスタンスが `Subgraph.coeFiniteAt` と `Subtype.fintype` で食い違った。
+    `note_hidden_args` が `convert` を示し、そのとおりに直った。（費用: check 1）
+61. `Walk.eq_of_length_eq_zero` の歩道が暗黙引数で、`omega` の反例に `Walk.length ?m` が出た（原因は読み取れたが、
+    未解決のメタ変数を `omega` の失敗で知らせる形でなく、`check` が「暗黙引数の歩道が決まっていない」と示せるとよい）。（費用: check 1）
+62. `List.mem_concat` が存在せず、`did_you_mean` は `List.mem_concat_self` などで、`Walk.support_concat` が既に `++` の形を
+    返すことは分からなかった。（費用: check 2）
+63. 「距離 `n + 1` の頂点は距離 `n` の隣接点を持つ」を言葉で検索して見つからず（`Walk.penultimate` が出たが距離の主張なし）、
+    自分で証明した（メモへ）。（費用: search_query 1）
+64. メモの import と末尾を `grep`・`sed`・`tail` で見た（friction 21・33・39・43・49 の再発）。（費用: grep 2）
+65. 飽和した木の定義と存在の主張を読むため論文の p.443–444 を描画した（friction 41・44・55 と同じ）。（費用: 描画 1）
+66. `check(only=[...])` が `DescentGraph` と関連の定義 3 件を `not_elaborated` と報告した（friction 54 の再発）。（費用: 0）
+
 ## 数字
 
 check: ?
-verify: 29
+verify: 31
 search_query: ?
 search_name: ?
 search_source: ?
-grep_outside: 7
+grep_outside: 9
 papers: 1
-memo_added: 28
-memo_reused: 6
+memo_added: 31
+memo_reused: 8
 prior_art: none
 clears: 0
-friction: 55
-friction_cost: 56
+friction: 66
+friction_cost: 71
 fixed_now: 0

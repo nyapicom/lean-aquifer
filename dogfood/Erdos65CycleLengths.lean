@@ -12,10 +12,9 @@ Corollary 1 gives constant reciprocal mass above the smaller graph's order.
 Iterate on the order, adding the contributions on disjoint length bands.
 The accumulated mass or the terminal graph's bound yields Ω(log d).
 
-次: `sorry`s are `gks_theorem2` (statement fixed; Corollary 3 `gks_corollary3` is proved from it) and `theorem3`.
-Theorem 2 needs: a saturated maximal three-quarter tree (existence not yet in the file), crown classes A₁–A₃ with
-Lemma 1, the alternating path in F₁ through top(T'), subtree U' and split Y₁/Y₂, cycles 2h'+|p−q|, then
-`almostAllEven_of_coloring` and `three_halves_pow_height_le` (done). After that `theorem3` from Corollaries 3 and 4.
+次: the only `sorry` is `theorem3` (Theorem 2 and Corollary 3 are proved). Prove it as in the paper (log, Theorem 3
+section): Corollary 4 on the `p(G, ε)` subgraph three times, Corollary 3 via `gksPathOrder_mono` with `ε ≤ ε₂ = 1/373248`,
+`Subgraph.coeSubgraph` to return to `G.Subgraph`, and the margin `M` absorbed by a large `c₅`.
 -/
 import FormalConjectures.ErdosProblems.«65»
 import AquiferMemo.CycleLengths
@@ -3478,32 +3477,13 @@ lemma GksRootedTree.three_halves_pow_height_le {V : Type*} [Fintype V] {G : Simp
   rw [div_pow, div_le_iff₀ (by positivity)]
   nlinarith [pow_pos (show (0 : ℝ) < 2 by norm_num) T.height]
 
-/-- A sequence of vertices `s a, s (a + 1), …, s (a + L)` with consecutive vertices adjacent and
-no repetition is a path of length `L` whose vertices are those of the sequence. Use it to turn an
-indexed path (positions of a longer path) into the subpath between two of its positions. -/
+/-- Indexed path to a walk (memo `AquiferMemo.exists_isPath_of_seq`). -/
 lemma exists_isPath_of_seq {V : Type*} {G : SimpleGraph V} (s : ℕ → V) (a L : ℕ)
     (hadj : ∀ i < L, G.Adj (s (a + i)) (s (a + i + 1)))
     (hinj : ∀ i ≤ L, ∀ j ≤ L, s (a + i) = s (a + j) → i = j) :
     ∃ W : G.Walk (s a) (s (a + L)), W.IsPath ∧ W.length = L ∧
-      ∀ x ∈ W.support, ∃ i ≤ L, s (a + i) = x := by
-  induction L with
-  | zero => exact ⟨Walk.nil, Walk.IsPath.nil, rfl, fun x hx => ⟨0, le_rfl, by simp at hx; simp [hx]⟩⟩
-  | succ L ih =>
-    obtain ⟨W, hW, hlen, hsupp⟩ := ih (fun i hi => hadj i (by omega))
-      (fun i hi j hj h => hinj i (by omega) j (by omega) h)
-    have hA : G.Adj (s (a + L)) (s (a + (L + 1))) := hadj L (by omega)
-    refine ⟨W.concat hA, hW.concat ?_ hA, by simp [hlen], ?_⟩
-    · intro hmem
-      obtain ⟨i, hi, he⟩ := hsupp _ hmem
-      have := hinj i (by omega) (L + 1) le_rfl he
-      omega
-    · intro x hx
-      rw [Walk.support_concat] at hx
-      simp only [List.mem_append, List.mem_singleton] at hx
-      rcases hx with hx | rfl
-      · obtain ⟨i, hi, he⟩ := hsupp x hx
-        exact ⟨i, by omega, he⟩
-      · exact ⟨L + 1, le_rfl, rfl⟩
+      ∀ x ∈ W.support, ∃ i ≤ L, s (a + i) = x :=
+  AquiferMemo.exists_isPath_of_seq s a L hadj hinj
 
 /-- GKS §4, the cycle `H(p, q)` of Theorem 2: two distinct tree vertices `a`, `b` of depth `ℓ`
 joined by a path `W` of `G` that meets no tree vertex of depth below `ℓ` close, together with the
@@ -3629,24 +3609,11 @@ lemma AlmostAllEven.mono_right {S : Set ℕ} {A B B' : ℕ} (h : AlmostAllEven S
   obtain ⟨t, ht, s, hs⟩ := h
   exact ⟨t, ht, s, fun k h1 h2 h3 => hs k h1 (h2.trans hB) h3⟩
 
-/-- A vertex at distance `n + 1` from `r` has a neighbor at distance `n` from `r` (the next
-vertex of a shortest walk back to `r`). Use it to give each vertex of a breadth-first layer a
-parent in the previous layer. -/
+/-- Parent in the previous breadth-first layer (memo `AquiferMemo.exists_adj_dist_eq_pred`). -/
 lemma exists_adj_dist_eq_pred {V : Type*} {G : SimpleGraph V} {r x : V} {n : ℕ}
     (hx : G.Reachable r x) (hd : G.dist r x = n + 1) :
-    ∃ w, G.Adj w x ∧ G.Reachable r w ∧ G.dist r w = n := by
-  obtain ⟨p, hp⟩ := hx.symm.exists_walk_length_eq_dist
-  rw [G.dist_comm, hd] at hp
-  cases p with
-  | nil => simp at hp
-  | @cons _ w _ h q =>
-    refine ⟨w, h.symm, hx.trans (SimpleGraph.Adj.reachable h), ?_⟩
-    have h1 : G.dist w r ≤ n := by
-      have := SimpleGraph.dist_le q
-      simp only [Walk.length_cons] at hp
-      omega
-    rw [G.dist_comm] at h1
-    rcases h.symm.diff_dist_adj (u := r) with h2 | h2 | h2 <;> omega
+    ∃ w, G.Adj w x ∧ G.Reachable r w ∧ G.dist r w = n :=
+  AquiferMemo.exists_adj_dist_eq_pred hx hd
 
 /-- In a saturated tree, every tree vertex is reachable from the root at graph distance equal
 to its depth. -/
@@ -3855,35 +3822,11 @@ lemma GksRootedTree.exists_saturated_maximal {V : Type*} [Finite V] {G : SimpleG
   have hle : U'.height ≤ sSup heights := le_csSup hbdd ⟨U', hU'r.trans hroot, hU', hU's, rfl⟩
   omega
 
-/-- Trimming a sequence `t 0, …, t L` at the ends to an odd number of terms whose even positions
-satisfy `Q`: possible when `Q` alternates along consecutive terms, or holds everywhere. The kept
-block `t a, …, t (a + 2 n - 2)` has `L ≤ 2 n` (at most two terms are dropped). -/
+/-- Trimming an alternating sequence (memo `AquiferMemo.exists_trim_even`). -/
 lemma exists_trim_even {α : Type*} (t : ℕ → α) (L : ℕ) (Q : α → Prop)
     (h : (∀ i < L, (Q (t i) ↔ ¬ Q (t (i + 1)))) ∨ (∀ i ≤ L, Q (t i))) :
-    ∃ a n : ℕ, L ≤ 2 * n ∧ a + (2 * n - 2) ≤ L ∧ ∀ j < n, Q (t (a + 2 * j)) := by
-  rcases h with halt | hall
-  · have hpar : ∀ i ≤ L, (Q (t i) ↔ (Even i ↔ Q (t 0))) := by
-      intro i
-      induction i with
-      | zero => intro _; simp
-      | succ i ih =>
-        intro hi
-        have h1 := ih (by omega)
-        have h2 := halt i (by omega)
-        rw [Nat.even_add_one]
-        tauto
-    by_cases hq : Q (t 0)
-    · refine ⟨0, L / 2 + 1, by omega, by omega, fun j hj => ?_⟩
-      rw [hpar _ (by omega)]
-      simp [hq]
-    · rcases Nat.eq_zero_or_pos L with hL | hL
-      · exact ⟨0, 0, by omega, by omega, fun j hj => by omega⟩
-      · refine ⟨1, (L - 1) / 2 + 1, by omega, by omega, fun j hj => ?_⟩
-        rw [hpar _ (by omega)]
-        have : ¬ Even (1 + 2 * j) := by
-          rw [Nat.not_even_iff_odd]; exact ⟨j, by ring⟩
-        tauto
-  · exact ⟨0, L / 2 + 1, by omega, by omega, fun j hj => hall _ (by omega)⟩
+    ∃ a n : ℕ, L ≤ 2 * n ∧ a + (2 * n - 2) ≤ L ∧ ∀ j < n, Q (t (a + 2 * j)) :=
+  AquiferMemo.exists_trim_even t L Q h
 
 /-- GKS §4, the path of Theorem 2: let `H` be a nonempty subgraph with `ε δ(G) ≤ δ(H)` (so a
 longest path of `H` has at least `p(G, ε)` vertices) such that `Q` (tree vertices of depth `ℓ`)
