@@ -2,6 +2,17 @@
 
 開発計画の改修候補に溜まっていた「直したもの」を、ADR 0025 で開発計画から外したときにここへ移した（文面はそのまま。新しいものが上）。リンクはこのファイルからの相対に直した。
 
+- 2026-12-10 改修の周 11 回目（Erdős 65 の候補 9 件 → 5 件）:
+  - `search(source="memo:<Topic>")` に `file`（編集する `dogfood/Memo/…` の実パス）と `layout`（import の一覧、最上位の名前空間を閉じる最後の `end` の行 `append.before_line` と、そこで効いている `open`・`variable`、閉じていないスコープ `open_at_end`）。MCP で `memo:CycleLengths` の import 11 件と `before_line: 974`・`open SimpleGraph`・`open scoped Classical` を確認（65 の 21・33・39・43・48・49・64・69、`[8|10]`）。`test_memo.py`
+  - 失敗した `omega` に `note_omega`: 同じ表示の原子（隠れたインスタンスの違い）、`?m` を含む原子（決まらなかった暗黙引数）、ファイルの上の行で `set`/`let` した名前を含む原子、使われなかった仮定の読み方。MCP で `Decidable` だけ違う `Finset.filter` の濃度 2 つ（14 の形）に注が付くのを確認。`?m` と `set` の形は小さな例で `omega` が通ってしまい再現できず、記録の文面の合成メッセージで単体テストにした（13・14・24・32・36・58・61、`[7|10]`）。32（自然数の引き算の切り捨て）は原子から読めないので対象外
+  - 論文の本文（12・29・41・44・65、`[5|8]`）: 中核の外（ADR 0024）なので Aquifer には入れず、取得先（`users.renyi.hu`、`www` は 403）と `render_pdf.swift` での描画、描画したページを scratchpad に置いて Work の subagent に渡す手順をスキルの Plan に書いた。MCP の再現の対象ではない
+  - 言葉の検索（6・26・63・67、`[4|6]`）: 名前の注釈に `append`→concatenation、`adj`、`rpow`、語の対（`at top`、`little o`、`is path`、`is cycle`）を足した。MCP で 26 の問い合わせにメモの `isPath_append_of_inter` が 1 位、63 の問い合わせに `exists_adj_dist_eq_pred` が 1 位（どちらも検索回帰に追加、24/24 通過）。docstring のない Mathlib の定理（`Walk.isPath_append`・`Set.one_lt_ncard_iff`・`isLittleO_log_rpow_atTop`）は重み 0.5 の列にしかなく、まだ出ない（候補に残す）
+  - `did_you_mean`: `Walk.mem_support_append_iff.mp` のように明示引数を取る補題に `.mp` などを付けて未知の定数になったとき、補題を先頭に `note`（`(… _ _).mp` と書く）付きで出す。MCP で 28 の形を再現（`open SimpleGraph` の下の短い名前も接尾辞で引く）。51・62（存在しない補題の代わり）は残す
+  - `memo_sync.py` のビルドの失敗は Lean の `error:` の行だけを出し、未知の名前なら import の不足とその調べ方（`search(name=)`・`layout`）を示す。import の足りないメモを一時的に置いて再現した（19、17・50 の後半）。`check` の時点で気づく仕組みは残す
+  - `check` の宣言の一覧に private な宣言をユーザー名で含める（Lean 側。`isInternal` で落ちていた）。`check(only)` の `DescentGraph` と関連 3 件の `not_elaborated` の誤報が消え、private な補題の公理も監査されるようになった。MCP で `Erdos65CycleLengths.lean` を `only` で確認（10・25・34・40・42・54・66、`[7|1]`）。Lean の回帰テスト
+  - `check(only)`: 複数行の主張の省いた証明は `sorry` が名前の行より下にあり、そこへの候補と `related_by_meaning` が残っていた → `sorry` の行のゴールも落とす。等式コンパイラの腕の中の `have h := …` を証明の始まりと取り違えていた → 腕（行頭の `|`）が先に来たら置き換えない。MCP で 65 のファイルの `only` に候補が出ないことを確認（20・56）。単体テスト
+  - Lean v4.36.0 の `lake test`・`lake build aquifer-serve`、Python の単体・統合テスト 90 件、検索回帰 24/24 が通過
+
 - 2026-12-06 改修の周 10 回目（候補 6 件 → 5 件）: c5 の CLI で接続を繰り返し立ち上げたときの起動待ち（候補 `[3|10]`）。`dogfood/mcp_session.py` で検索から検証まで 1 接続を再利用する。実コーパスでは最初の `IsComb` 検索が 94.83 秒（Lean の準備 89.53 秒）、続く `Finset.exists_max_image` 検索が 0.06 秒。同じ接続の最後で `c5` の `verify` が 65.87 秒、L1 で通過。同一接続で 2 つのツールを呼んで Lean が 1 度だけ起動する回帰を追加した。Lean v4.36.0 のテストとサーバービルド、Python の単体・統合テスト 84 件が通過。初回の待ち時間は次の問題でも計測する。
 
 - 2026-12-06 改修の周 9 回目の続き（候補 5 件 → 4 件）: `check` の heartbeat タイムアウトに `heartbeat_profile` を付ける（p5 12・23）。タイムアウト時に計測付きで再実行し、該当するコマンドの総消費量と、子の消費も含めて重い戦術を最大 5 件返す。単位は生の heartbeat（1000 が `maxHeartbeats` の 1）。Lean の子トレースからは同じ戦術が複数回出たときの行を特定できないため、順位表には戦術の種類を載せる。エラーの戦術位置とゴールは従来どおり初回の実行から返す。Lean v4.36.0 で回帰テストとサーバービルドが通過。

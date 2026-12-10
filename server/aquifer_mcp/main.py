@@ -570,6 +570,10 @@ def finish(r):
 UNKNOWN_NAME = re.compile(r"Unknown (?:identifier|constant) `([^`]+)`|does not contain `([^`]+)`")
 
 
+# fields written after a lemma name (`h.mp`, `le_antisymm_iff.1`)
+FIELD = re.compile(r"mp|mpr|1|2|symm|trans|le|ge|elim|resolve_left|resolve_right|not|ne|lt|out|some|choose|choose_spec")
+
+
 # a constant applied to the wrong number or kind of arguments: the head of the application
 MISAPPLIED = re.compile(r"^Function expected at\n\s+@?([^\s()]+)|in the application\n\s+@?([^\s()]+)")
 # Mathlib renames the general version of a lemma and keeps the old name for a special case
@@ -610,6 +614,9 @@ async def suggest_names(r: dict) -> None:
     variants: dict[str, list[str]] = {}
     renamed: dict[str, list[str]] = {}
     moved: dict[str, list[dict]] = {}
+    # `Walk.mem_support_append_iff.mp` is read as one constant when the lemma takes explicit
+    # arguments (Erdős 65 friction 28): the lemma without the field is the answer
+    fields: dict[str, str] = {}
     for m in r.get("messages", []):
         if m.get("severity") != "error":
             continue
@@ -625,11 +632,15 @@ async def suggest_names(r: dict) -> None:
             wanted.setdefault(name, [])
             renamed.setdefault(name, camel_joins(name))
             moved.setdefault(name, renames.lookup(name))
+            head, _, field = name.rpartition(".")
+            if head and "." in head and FIELD.fullmatch(field):
+                fields[name] = head
         elif (match := MISAPPLIED.search(m.get("text", ""))) and "." in (head := match.group(1) or match.group(2)):
             variants[head] = [head + s for s in VARIANT_SUFFIXES]
     queries = (list(wanted)[:5] + [v for vs in list(variants.values())[:3] for v in vs]
                + [v for vs in list(renamed.values())[:2] for v in vs]
-               + [n for ts in list(moved.values())[:3] for t in ts for n in t["new"]][:12])
+               + [n for ts in list(moved.values())[:3] for t in ts for n in t["new"]][:12]
+               + list(dict.fromkeys(fields.values()))[:3])
     if not queries:
         return
     found = await lean.request({"op": "names", "queries": queries, "limit": 5})
@@ -639,10 +650,22 @@ async def suggest_names(r: dict) -> None:
         if res["query"] in wanted:
             wanted[res["query"]] = cands
         exact.update({c["name"]: c for c in cands if c["name"] == res["query"]})
+        if res["query"] in fields.values():  # under `open`, the query is a suffix of the name
+            hit = next((c for c in cands if c["name"] == res["query"]
+                        or c["name"].endswith("." + res["query"])), None)
+            if hit:
+                exact[res["query"]] = hit
     for name, vs in renamed.items():
         first = [exact[v] for v in vs if v in exact]
         if first:
             wanted[name] = first + [c for c in wanted.get(name, []) if c not in first]
+    for name, head in fields.items():
+        if head in exact:
+            field = name.rpartition(".")[2]
+            note = (f"`{head}` exists; `.{field}` on it is read as part of the name when it takes explicit "
+                    f"arguments: write `({head} _ _).{field}` with its explicit arguments")
+            wanted[name] = [dict(exact[head], note=note)] + [c for c in wanted.get(name, [])
+                                                            if c["name"] != exact[head]["name"]]
     for name, ts in moved.items():
         first = []
         for t in ts:
@@ -792,7 +815,55 @@ def explain_hidden_args(m: dict) -> None:
                 "right). Reassociate first (`mul_assoc`, `add_assoc`) or rewrite a subterm")
 
 
-def compact_messages(r: dict) -> None:
+OMEGA_ATOMS = re.compile(r"^omega could not prove the goal:.*?\nwhere\n(.*)", re.S)
+LOCAL_DEF = re.compile(r"^\s*(?:set|let|obtain ⟨)\s*([^\s:=⟨⟩,]+)")
+
+
+def explain_omega(m: dict, file: str | None = None) -> None:
+    """A failed `omega` whose atoms explain the failure (Erdős 65 friction 14, 24, 36, 58, 61; 7
+    times, cost 10): two atoms printed alike differ in hidden instances; an atom with `?m` holds an
+    implicit argument nothing determined; an atom headed by a name the file introduced with
+    `set`/`let` above the error is not unfolded into the body it abbreviates."""
+    mm = OMEGA_ATOMS.match(m.get("text", ""))
+    if not mm:
+        return
+    atoms = {}
+    for line in mm.group(1).split("\n"):
+        a = re.match(r"^\s*(\w+) := (.*)$", line)
+        if a:
+            atoms[a.group(1)] = a.group(2).strip()
+    notes = []
+    seen: dict[str, str] = {}
+    for var, t in atoms.items():
+        if t in seen:
+            notes.append(f"atoms {seen[t]} and {var} print alike (`{t[:120]}`) but are different terms: "
+                         + HIDDEN_ARGS)
+        seen.setdefault(t, var)
+    holes = [v for v, t in atoms.items() if re.search(r"\?\w", t)]
+    if holes:
+        notes.append(f"atom {', '.join(holes)} contains a metavariable (`?…`): an implicit argument of a "
+                     "lemma used above was never determined; give it explicitly (`(x := …)` or `@`)")
+    if file and isinstance(m.get("line"), int):
+        names = {}
+        for i, line in enumerate(file.split("\n")[:m["line"]]):
+            d = LOCAL_DEF.match(line)
+            if d and not line.lstrip().startswith("obtain"):
+                names[d.group(1)] = i + 1
+        hit = sorted({(n, names[n]) for t in atoms.values()
+                      for n in re.findall(r"(?<![\w.'])([^\W\d][\w']*)", t) if n in names})
+        if hit:
+            notes.append("atoms mention " + ", ".join(f"`{n}` (set/let at line {ln})" for n, ln in hit) +
+                         ": `omega` treats such a name and the term it abbreviates as different atoms when "
+                         "hypotheses obtained later still have the term; state the facts with a type "
+                         "ascription (`have h : … := …`), `simp only [← hX] at *`, or move the `set` after them")
+    if len(atoms) >= 2 or notes:
+        notes.append("each `x := t` under `where` is an atom `omega` cannot see into; a hypothesis whose atoms "
+                     "differ from these was not used")
+    if notes:
+        m["note_omega"] = notes
+
+
+def compact_messages(r: dict, file: str | None = None) -> None:
     """Count style warnings (linters, deprecated names) instead of listing them: they repeat on
     every check of a growing file and bury the errors (dogfood/log/2026-12-02-erdos30-bfr.md)."""
     msgs = r.get("messages")
@@ -818,6 +889,7 @@ def compact_messages(r: dict) -> None:
                     m["deprecated"] = first
                     break
         explain_hidden_args(m)
+        explain_omega(m, file)
     if len(keep) < len(msgs):
         r["messages"] = keep
         r["style_warnings"] = len(msgs) - len(keep)
@@ -954,7 +1026,8 @@ async def check(file: str, suggest: bool = True, details: bool = False,
     `renamed_from`); an error applying a constant carries its variants (`c₀`, `c'`) there, and an error on the
     line of a deprecated name carries the deprecation (it names the replacement) in `deprecated`. A type
 mismatch carries the differing parts in `differs`; one that differs only in implicit or instance
-arguments (and a `rw` whose pattern occurs in the target as printed) carries `note_hidden_args`. A name clash or ambiguity with a constant of a module your file does
+arguments (and a `rw` whose pattern occurs in the target as printed) carries `note_hidden_args`. A failed
+    `omega` carries `note_omega` when its atoms explain it (atoms printed alike, a `?m`, a `set`/`let` name). A name clash or ambiguity with a constant of a module your file does
     not import carries `outside_imports` (that constant and its module): the resident
     environment loads every corpus, `verify` would not see it; rename or qualify yours.
     Declarations that use a constant of such a module (e.g. an instance found by search) are
@@ -985,7 +1058,7 @@ arguments (and a `rw` whose pattern occurs in the target as printed) carries `no
         sent, skipped, unknown = partial.skip_proofs(file, only)
     r = await lean.request({"op": "check", "file": sent, "suggest": enabled, "goal_text": by_meaning})
     if isinstance(r, dict) and only:
-        partial.drop_skipped(r, skipped)
+        partial.drop_skipped(r, skipped, sent)
         r["skipped_proofs"] = len(skipped)
         if unknown:
             r["only_unknown"] = unknown  # no theorem or lemma of the file has these names
@@ -1001,7 +1074,7 @@ arguments (and a `rw` whose pattern occurs in the target as printed) carries `no
         r["note"] = ("the file redeclares constants of served modules " + ", ".join(clashes) +
                      ", so it was compiled with its own imports; no suggestions or declaration audit")
         if not details:
-            compact_messages(r)
+            compact_messages(r, file)
         return finish(r)
     if isinstance(r, dict):
         not_elaborated(r, file)
@@ -1022,7 +1095,7 @@ arguments (and a `rw` whose pattern occurs in the target as printed) carries `no
         await note_ambiguous(r, file)
     if isinstance(r, dict) and not details:
         compact_decls(r, partial_check=bool(only))
-        compact_messages(r)
+        compact_messages(r, file)
     if isinstance(r, dict) and only and r.get("ok"):
         # everything after a skipped proof depends on a `sorry`: not worth listing. `passed`
         # here means no errors in what was elaborated

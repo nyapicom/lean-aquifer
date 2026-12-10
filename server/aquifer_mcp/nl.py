@@ -89,12 +89,23 @@ NAME_GLOSS = {
     "tsum": "infinite sum series", "smul": "scalar multiplication", "nsmul": "multiple",
     "finset": "finite set", "nat": "natural number", "int": "integer", "rat": "rational",
     "dist": "distance", "norm": "norm length", "inj": "injective", "surj": "surjective",
+    # graph walks and asymptotics (Erdős 65 friction 26, 67: "concatenation of two paths is a
+    # path" found topological `Path`s, not `Walk.isPath_append`; "log is little o of a power"
+    # found nothing of `isLittleO_log_rpow_atTop`)
+    "append": "concatenation concatenate join", "concat": "concatenation append",
+    "adj": "adjacent neighbor edge", "rpow": "real power exponent",
 }
+# glosses of word pairs of a name (`atTop` is "at top")
+PAIR_GLOSS = {"at top": "infinity tends large", "little o": "negligible asymptotically smaller",
+              "big o": "asymptotically bounded", "is path": "path simple no repeated vertices",
+              "is cycle": "cycle closed"}
 
 
 def name_gloss(words: str) -> str:
     """English for the Mathlib abbreviations among the words of a name (`NAME_GLOSS`)."""
-    return " ".join(dict.fromkeys(NAME_GLOSS[w] for w in words.split() if w in NAME_GLOSS))
+    ws = words.split()
+    pairs = (PAIR_GLOSS.get(f"{a} {b}") for a, b in zip(ws, ws[1:]))
+    return " ".join(dict.fromkeys([NAME_GLOSS[w] for w in ws if w in NAME_GLOSS] + [p for p in pairs if p]))
 
 
 # Docstrings write `ε`, `δ`, `μ`; queries say "epsilon", "delta" (dogfood/log/

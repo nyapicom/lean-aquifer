@@ -613,6 +613,27 @@ class RenameTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(first["renamed_from"], "Finset.card_insert_of_not_mem")
 
 
+class FieldOnLemmaTests(unittest.IsolatedAsyncioTestCase):
+    async def test_field_after_a_lemma_with_explicit_arguments_names_the_lemma(self):
+        # Erdős 65 friction 28: `Walk.mem_support_append_iff.mp` is read as one unknown constant
+        async def request(req):
+            if req["op"] == "check":
+                return {"ok": True, "passed": False, "decls": [], "messages": [{"severity": "error", "line": 6,
+                        "text": "Unknown constant `SimpleGraph.Walk.mem_support_append_iff.mp`"}]}
+            return {"ok": True, "results": [{"query": q, "candidates": (
+                [{"name": "SimpleGraph.Walk.mem_support_append_iff", "type": "∀ (p) (p'), _ ↔ _"}]
+                if q.endswith("mem_support_append_iff") else [{"name": "Iff.mp", "type": "T"}])}
+                for q in req["queries"]]}
+        server = SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(side_effect=request))
+        with patch.object(main, "lean", server, create=True), \
+                patch.dict("os.environ", {"AQUIFER_CHECK_SUGGESTIONS": "off"}):
+            r = await main.check("source")
+        first, second = r["messages"][0]["did_you_mean"]
+        self.assertEqual(first["name"], "SimpleGraph.Walk.mem_support_append_iff")
+        self.assertIn("(SimpleGraph.Walk.mem_support_append_iff _ _).mp", first["note"])
+        self.assertEqual(second["name"], "Iff.mp")
+
+
 class SourceContextTests(unittest.TestCase):
     """dogfood/log/2026-12-03-erdos61-erha89.md friction 1, 12: the docstring and the definitions a
     statement uses were read from the served file with grep."""
@@ -691,7 +712,7 @@ class PartialCheckTests(unittest.IsolatedAsyncioTestCase):
            "theorem a (n : ℕ) : f n = n + 1 := by\n  rfl\n\n"
            "/-- doc -/\n@[simp] lemma b : (fun x : ℕ => x) = id := by\n  funext x\n  rfl\n\n"
            "theorem c : f 0 = 1 := by\n  simp [f]\n\n"
-           "theorem d : ∀ n : ℕ, n = n\n  | 0 => rfl\n  | n + 1 => rfl\n")
+           "theorem d : ∀ n : ℕ, n = n\n  | 0 => rfl\n  | n + 1 => by\n    have h := rfl\n    exact h\n")
 
     def test_other_theorems_take_sorry_and_lines_are_kept(self):
         from aquifer_mcp.partial import skip_proofs
@@ -703,6 +724,7 @@ class PartialCheckTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(lines[8], "@[simp] lemma b : (fun x : ℕ => x) = id := sorry")
         self.assertEqual(lines[12:14], ["theorem c : f 0 = 1 := by", "  simp [f]"])
         self.assertIn("  | 0 => rfl", lines)  # no `:=` at depth 0: kept whole
+        self.assertIn("    have h := rfl", lines)  # a `:=` inside an arm is not the proof
         self.assertEqual(skipped, {5: "a", 9: "b"})
         self.assertEqual(unknown, ["zz"])
 
@@ -729,6 +751,19 @@ class PartialCheckTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("sorry_dependents", r)
         self.assertNotIn("not_elaborated", r)
         self.assertIn("note_only", r)
+
+
+class PartialGoalLineTests(unittest.TestCase):
+    def test_goal_at_the_sorry_of_a_multiline_statement_is_dropped(self):
+        # Erdős 65 friction 20: suggestions for skipped proofs whose `sorry` is below the name
+        from aquifer_mcp.partial import drop_skipped, skip_proofs
+        src = "theorem a (n : ℕ)\n    (h : n = n) :\n    n = n := by\n  rfl\n\ntheorem b : 1 = 1 := by\n  sorry\n"
+        sent, skipped, _ = skip_proofs(src, ["b"])
+        r = {"open_goals": [{"line": 3, "at": "sorry"}, {"line": 7, "at": "sorry"}],
+             "suggestions": [{"line": 3}, {"line": 7}]}
+        drop_skipped(r, skipped, sent)
+        self.assertEqual(r["open_goals"], [{"line": 7, "at": "sorry"}])
+        self.assertEqual(r["suggestions"], [{"line": 7}])
 
 
 class LeanProcessTests(unittest.IsolatedAsyncioTestCase):
@@ -770,6 +805,24 @@ class MessageNoteTests(unittest.IsolatedAsyncioTestCase):
         m = r["messages"][0]
         self.assertIn("bound variables", m["note_hidden_args"])
         self.assertNotIn("differs", m)
+
+    async def test_omega_atoms_explain_the_failure(self):
+        # Erdős 65 friction 14 (alike atoms), 61 (`?m`), 24・36・58 (a `set` name and its body)
+        source = "theorem t : True := by\n  set r := T.root.val with hr\n  have := foo\n  omega\n"
+        text = ("omega could not prove the goal:\na possible counterexample may satisfy the constraints\n"
+                "  b ≥ 3\n  0 ≤ a ≤ 2\nwhere\n a := ↑{x ∈ s | x < 3}.card\n b := ↑{x ∈ s | x < 3}.card\n"
+                " c := ↑(G.dist r v)\n d := ↑(G.dist T.root.val v)\n e := ↑(Walk.length ?m.12)")
+        r = await self.run_check([{"severity": "error", "line": 4, "text": text}], source)
+        notes = r["messages"][0]["note_omega"]
+        self.assertIn("atoms a and b print alike", notes[0])
+        self.assertIn("atom e contains a metavariable", notes[1])
+        self.assertIn("`r` (set/let at line 2)", notes[2])
+        self.assertEqual(len(notes), 4)
+
+    async def test_omega_without_atoms_has_no_note(self):
+        r = await self.run_check([{"severity": "error", "line": 3, "text": "omega could not prove the goal:\n"
+                                   "a possible counterexample may satisfy the constraints\n  a ≥ 2\nwhere\n a := ↑n"}])
+        self.assertNotIn("note_omega", r["messages"][0])
 
     async def test_rewrite_pattern_that_is_only_text_is_not_noted_as_hidden(self):
         r = await self.run_check([

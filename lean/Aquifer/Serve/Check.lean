@@ -260,7 +260,10 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
     messages := messages.push message
   let mut decls := #[]
   for (n, ci) in cmd.env.constants.map₂.toList do
-    if n.isInternal then continue
+    -- a private declaration is listed by its user name: `check(only)` reported the file's private
+    -- structure as not elaborated, and its axioms went unaudited (Erdős 65 friction 10, 25, …)
+    let user := (privateToUserName? n).getD n
+    if user.isInternal then continue
     unless ci matches .thmInfo _ || ci matches .defnInfo _ ||
         ci matches .opaqueInfo _ || ci matches .axiomInfo _ || ci matches .inductInfo _ do continue
     let ctx : Core.Context := { fileName := "<check>", fileMap := default }
@@ -274,7 +277,7 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
     let extra : List (String × Json) := if forbidden.isEmpty then [] else
       [("uses_forbidden", Json.bool (usesForbidden cmd.env forbidden n))]
     let base : List (String × Json) := [
-      ("name", Json.str (toString n)),
+      ("name", Json.str (toString user)),
       ("kind", Json.str (if ci matches .thmInfo _ then "theorem" else if ci matches .axiomInfo _ then "axiom"
         else if ci matches .inductInfo _ then "inductive" else "def")),
       ("trust", Json.str trust),

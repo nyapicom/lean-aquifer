@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-10（Erdős 65 `parts.i` を Palomar に申請）
+最終更新: 2026-12-10（改修の周 11 回目。候補 9 件 → 5 件）
 
 ## 目標と今の進め方
 
@@ -26,19 +26,15 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [7 回目](retro/2026-12-06.md)）。
 
-1. 改修だけの周: 下の改修候補が 5 件を超える（9 件）ので、ルール 4 に従って費用の大きい順に直し、5 件以下にする。その後、次の問題（Erdős 65 の次の `research solved`）。Erdős 65 `parts.i` は証明済み（2026-12-10、`verify` L1、GKS 1984 の §2〜§5、メモ +33）で、Palomar に申請した（https://github.com/nyapicom/erdos65-cycle-lengths commit 2344fd9、submission `158wqgodhbrp`、審査はふりかえりで見る）。[作業記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)
+1. 次の問題（Erdős 65 の次の `research solved`。ルール 2 の番号順）。ふりかえり 8 回目は 65 と次の 2 問の後。Erdős 65 `parts.i` は証明済み（2026-12-10、`verify` L1）で、Palomar に申請した（https://github.com/nyapicom/erdos65-cycle-lengths commit 2344fd9、submission `158wqgodhbrp`、審査はふりかえりで見る）。[作業記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)。2026-12-10 の改修の周 11 回目で直したものは[改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)
 
-### 改修候補（Erdős 65 の friction 69 件から。`[回数|費用]`、費用の大きい順）
+### 改修候補（`[回数|費用]`、費用の大きい順）
 
-- メモの import と末尾（名前空間が閉じているか）を Aquifer で見られず、`head`・`tail`・`grep` で見た（friction 21・33・39・43・48・49・64・69）`[8|10]`。`search(source="memo:…")` に import と末尾の状態を出す
-- `omega` の失敗で原因が読めない: `set`・`let`・インスタンス違いの同じ式を別の原子として扱う、反例が変数を消す（13・14・24・32・36・58・61）`[7|10]`。`check` の `note_hidden_args` を `omega` の失敗にも付ける
-- 論文の本文を Aquifer が持たず、PDF の取得（403）・描画（pdftoppm なし、Swift PDFKit）で主張を読んだ（12・29・41・44・65）`[5|8]`。中核の外（B 先行調査の延長）。描画の手順をスキルに書くだけにするか、ふりかえりで決める
-- 言葉の検索で Walk・距離・漸近の補題が出ない（`Path` の位相の結果が先に出る）（6・26・63・67）`[4|6]`
-- `did_you_mean` が明示引数の取り違えや存在しない補題の代わり（`neighborSet_top`、`Walk.support_concat`）を示さない（28・51・62）`[3|5]`
-- 作業ファイルの `check` が通っても、メモの細かい import では足りず同期のビルドで初めて落ちる。落ちたときは Python のトレースバックだけ（8・17・19・50）`[4|4]`
-- `check(only)` がファイルの private 構造体 `DescentGraph` と関連 3 件を毎回 `not_elaborated` と誤報する（10・25・34・40・42・54・66）`[7|1]`
-- 同期済みのメモファイルへの `check` が 1855 秒無応答（16）`[1|1+30 分]`。メモ同期が約 5 分かかる（5・47）`[2|0]`
-- `check(only)` の小さいもの: 省いた宣言の `sorry` にも候補を返す（20）、等式コンパイラで書いた省いた補題で壊れる（56）`[2|2]`。`heartbeat_profile` の `tactics` が空（68）`[1|1]`
+- 言葉の検索で docstring のない Mathlib の定理（`Walk.isPath_append`・`IsPath.isCycle_append`・`Set.one_lt_ncard_iff`・`isLittleO_log_rpow_atTop`）が出ない。名前と型の語は重み 0.5 の列だけで、docstring のある位相の `Path` などに負ける（65 の 6・26・67。メモの補題は周 11 で 1 位になった）`[3|4]`
+- `did_you_mean` が存在しない補題の代わり（`Subgraph.degree_top` → `neighborSet_top`、`List.mem_concat` → `Walk.support_concat` が既に `++`）を示さない（51・62）`[2|3]`。近い綴りの名前がないので、名前の語での言葉の検索に回す案。先送り: 上の候補と同じ索引の改修でまとめて直す
+- メモの細かい import で足りないことが同期のビルドで初めて分かる（17・50）`[2|2]`。周 11 で失敗の表示は Lean の誤りと import の調べ方だけにした。`check` の時点で気づく仕組みは残す
+- 同期済みのメモファイルへの `check` が 1855 秒無応答（16）`[1|1+30 分]`。メモ同期が約 5 分（5・47）`[2|0]`。先送り: 費用 0 で、`lake build` の時間なので直す手がない
+- `heartbeat_profile` の `tactics` が空（68）`[1|1]`
 
 - Erdős 61 `variants.bnss23`（https://github.com/nyapicom/erdos61-bnss23 commit b252013）: `m0jojqqk2oaz`。2026-12-03 13:14 UTC に `review-ready`（`codex:gpt-6-sol`、blocking なし・警告なし・コメントなし、`review_sha256` 625d89f6…）。2026-12-04 にユーザーの指示で登録した（`review_sha256` を直前に確かめた）。登録は PALOMAR-2026-12-04-000004。#9195〜#9198 のマージ後、2026-12-10 に formal-conjectures に `formal_proof` の PR [#9957](https://github.com/google-deepmind/formal-conjectures/pull/9957) を出した（同じ手順。上流 main 1315eea で `rfl`・`Iff.rfl` の照合とビルドが通過、`cla/google` 通過、ワークフローは手動承認なしで走った）。Erdős 61 `p5`（PALOMAR-2026-12-06-000023）も同じ手順で [#10054](https://github.com/google-deepmind/formal-conjectures/pull/10054) を出した（2026-12-10）。次: 2 本のマージを待つ。[記録](../dogfood/log/2026-12-03-erdos61-bnss23.md)。以後の投稿は formalization.yaml を `check-jsonschema` で確かめ、`classification.arxiv` を必ず書く（スキーマでは任意だが Palomar は必須）
 

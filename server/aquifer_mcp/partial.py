@@ -46,6 +46,11 @@ def proof_start(text: str) -> int | None:
                 i += 2 if text[i] == "\\" else 1
             i += 1
             continue
+        if c == "\n" and depth == 0 and text[i + 1:].lstrip(" \t").startswith("|"):
+            # the arms of a definition by pattern matching come before any `:=` of the
+            # declaration itself; a `have h := …` inside an arm is not a proof start (Erdős 65
+            # friction 56: "rcases failed: `x✝ : ?m` is not an inductive datatype")
+            return None
         if c in OPEN:
             depth += 1
         elif c in CLOSE:
@@ -90,12 +95,22 @@ def skip_proofs(source: str, only: list[str]) -> tuple[str, dict[int, str], list
     return "\n".join(out), skipped, sorted(wanted - found)
 
 
-def drop_skipped(r: dict, skipped: dict[int, str]) -> None:
+def drop_skipped(r: dict, skipped: dict[int, str], sent: str | None = None) -> None:
     """Remove what the replaced proofs add to a `check` result: their "declaration uses `sorry`"
-    warnings, their declarations (all use `sorryAx` now) and their open goals."""
+    warnings, their declarations (all use `sorryAx` now) and their open goals. A goal is reported
+    at the `sorry`, which is on a later line than the name when the statement spans lines: those
+    goals got suggestions and `related_by_meaning` (Erdős 65 friction 20)."""
     if not skipped:
         return
     lines = set(skipped)
+    goal_lines = set(lines)
+    if sent is not None:
+        text = sent.split("\n")
+        for start in skipped:
+            for k in range(start - 1, len(text)):
+                if text[k].rstrip().endswith("sorry"):
+                    goal_lines.add(k + 1)
+                    break
     names = set(skipped.values())
 
     def mine(n: str) -> bool:
@@ -109,4 +124,4 @@ def drop_skipped(r: dict, skipped: dict[int, str]) -> None:
         r["decls"] = [d for d in r["decls"] if not mine(d.get("name", ""))]
     for key in ("open_goals", "suggestions"):
         if isinstance(r.get(key), list):
-            r[key] = [g for g in r[key] if not (isinstance(g, dict) and g.get("line") in lines)]
+            r[key] = [g for g in r[key] if not (isinstance(g, dict) and g.get("line") in goal_lines)]

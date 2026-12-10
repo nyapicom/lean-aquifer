@@ -3,7 +3,12 @@ looked up with `grep '^lemma'` instead of Aquifer, since no tool listed what a m
 
 `search(source="memo")` lists the topics (one per memo file); `search(source="memo:Sidon")` lists
 the declarations of `AquiferMemo.Sidon` in file order: name, kind and the first sentence of the
-docstring (the type, cut at 200 chars, when there is none). Statuses and axioms come from the resident environment (`decl_brief`)."""
+docstring (the type, cut at 200 chars, when there is none). Statuses and axioms come from the resident environment (`decl_brief`).
+
+The topic listing also gives the file's `layout` (Erdős 65 friction, 8 times: before appending to a memo
+its imports and its end were read with `head`/`tail`): the imports, and where to append — the line of
+the closing `end` of the outermost namespace and what is in scope there (namespaces, sections, `open`,
+`variable`)."""
 import os
 import re
 
@@ -12,6 +17,43 @@ DECL = re.compile(r"^(?:@\[[^\]]*\]\s*)?(?P<mods>(?:private\s+|protected\s+|nonc
                   r"(?P<kind>theorem|lemma|def|abbrev|instance|structure|inductive|class)\s+(?P<name>[^\s:({\[]+)")
 NS = re.compile(r"^(namespace|end)\s+(\S+)")
 SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z`$(*])")
+
+
+SCOPE = re.compile(r"^(?:noncomputable\s+)?(namespace|section)\b\s*(\S*)")
+END = re.compile(r"^end\b\s*(\S*)\s*$")
+
+
+def layout(text: str) -> dict:
+    """The imports and the append point of a memo file: the last line that closes a namespace opened
+    at top level, with the scopes, `open` and `variable` lines in effect just before it."""
+    lines = text.split("\n")
+    imports = [l.split(None, 1)[1].strip() for l in lines if l.startswith("import ")]
+    stack: list[dict] = []  # {"kind", "name", "line", "open": [...], "variable": [...]}
+    top_open: list[str] = []
+    append = None
+    for i, line in enumerate(lines):
+        m = SCOPE.match(line)
+        if m:
+            stack.append({"kind": m.group(1), "name": m.group(2), "line": i + 1, "open": [], "variable": []})
+            continue
+        m = END.match(line)
+        if m and stack:
+            if len(stack) == 1 and stack[0]["kind"] == "namespace":
+                append = {"before_line": i + 1, "closing": line.strip(),
+                          "scopes": [f'{s["kind"]} {s["name"]}'.strip() for s in stack],
+                          "open": top_open + stack[0]["open"], "variable": stack[0]["variable"]}
+            stack.pop()
+            continue
+        if line.startswith("open ") and not line.rstrip().endswith(" in"):
+            (stack[-1]["open"] if stack else top_open).append(line.strip())
+        elif line.startswith("variable ") and stack:
+            stack[-1]["variable"].append(line.strip())
+    out = {"imports": imports, "lines": len(lines) - (1 if lines and lines[-1] == "" else 0)}
+    if stack:  # an unclosed scope at the end of the file
+        out["open_at_end"] = [f'{s["kind"]} {s["name"]} (line {s["line"]})'.strip() for s in stack]
+    if append:
+        out["append"] = append
+    return out
 
 
 def read(path: str) -> str:
@@ -114,7 +156,8 @@ async def listing(lean, root: str, source: str, limit: int, proved_only: bool, o
             continue
         rows.append(d)
     end = offset + limit
-    r = {"ok": True, "module": f"AquiferMemo.{topic}", "total": len(rows), "entries": rows[offset:end]}
+    r = {"ok": True, "module": f"AquiferMemo.{topic}", "file": os.path.realpath(path), "layout": layout(read(path)),
+         "total": len(rows), "entries": rows[offset:end]}
     if end < len(rows):
         r["next_offset"] = end
     if sets:

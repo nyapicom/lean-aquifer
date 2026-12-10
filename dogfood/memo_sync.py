@@ -33,6 +33,32 @@ def run(cmd: list[str]) -> None:
     subprocess.run(cmd, cwd=SERVED, check=True)
 
 
+def build(target: str = "AquiferMemo") -> None:
+    """`lake build AquiferMemo`; on failure only the Lean errors, not a traceback after pages of
+    build output (Erdős 65 friction 19). An unknown name in a memo file that the work file's
+    `check` accepted is usually a missing import: the resident environment loads everything
+    (friction 17, 50)."""
+    cmd = ["lake", "build", target]
+    print("+", " ".join(cmd), file=sys.stderr)
+    p = subprocess.run(cmd, cwd=SERVED, capture_output=True, text=True)
+    if p.returncode == 0:
+        return
+    out, errors, keep = (p.stdout + p.stderr).splitlines(), [], False
+    for line in out:
+        if line.startswith("error:"):
+            keep = True
+        elif re.match(r"^(warning:|info:|[✔⚠✖]|\S+ \[\d+/\d+\])", line):
+            keep = False
+        if keep:
+            errors.append(line)
+    print("\n".join(errors or out[-40:]), file=sys.stderr)
+    if any("Unknown identifier" in l or "Unknown constant" in l or "unknown" in l.lower() for l in errors):
+        print("memo_sync: an unknown name in a memo file usually means a missing import: the work file's "
+              "`check` sees every served module. `search(name=…)` gives the name's module; add it to the "
+              "memo's imports (`search(source=\"memo:<Topic>\")` shows them under `layout`).", file=sys.stderr)
+    sys.exit(f"memo_sync: lake build {target} failed ({len([l for l in errors if l.startswith('error:')])} errors)")
+
+
 DECL = re.compile(r"^(?:@\[[^\]]*\]\s*)?(?:private\s+|protected\s+|noncomputable\s+)*"
                   r"(?:theorem|lemma|def|abbrev|instance|structure|inductive)\s+([^\s:({\[]+)")
 
@@ -116,7 +142,7 @@ def main() -> None:
     mods = sorted(f[:-5] for f in os.listdir(os.path.join(HERE, "Memo")) if f.endswith(".lean"))
     with open(os.path.join(SERVED, "AquiferMemo.lean"), "w") as f:
         f.write("".join(f"import AquiferMemo.{m}\n" for m in mods))
-    run(["lake", "build", "AquiferMemo"])
+    build()
     names, local = os.path.join(OUT, "memo-names.ndjson"), os.path.join(OUT, "memo-local.ndjson")
     run(["lake", "env", "lean", "--run", os.path.join(HERE, "memo_names.lean"), names, local])
     keys = os.path.join(OUT, "memo-keys.ndjson")

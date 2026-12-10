@@ -40,7 +40,7 @@ In the order they paid off over 19 problems (ADR 0024, 0025):
 | A result I can describe in words or as a formula (memo, corpora and Mathlib) | `search(query=..., proved_only=True)` |
 | A Mathlib name I half remember | `search(name="IsEquivalent tendsto_div")` (words separated by spaces) |
 | The API of one Mathlib file or namespace | `search(module="StieltjesFunction", name="measure")` (names only; instead of `grep` on the sources) |
-| What a memo topic holds | `search(source="memo:Sidon")` (topics: `source="memo"`) |
+| What a memo topic holds; where to append to it | `search(source="memo:Sidon")` (topics: `source="memo"`); its `layout` gives the imports and the append point (`before_line` of the closing `end`, with the `open`/`variable` in scope there) |
 | Everything stored about a named problem | `search(source="erdos:50")` |
 | Final standalone compile and axiom audit | `verify(file, declaration)` |
 | Earlier failed approaches for a statement | `attempt_list(stmt_id)`; record with `attempt_record` |
@@ -72,6 +72,11 @@ Work in one file per target (the *work file*) plus one memo file per topic (see 
   Each formal-conjectures row has its `category` ("research solved", "research open", …), and
   `status: "unproven"` means the body is `sorry`: choosing a problem needs no reading of sources. A public proof decides whether to post it, and its README may give
   the route (read the proof idea, not the Lean code).
+- Reading the paper: Aquifer holds no paper text. Erdős' papers are at `users.renyi.hu`
+  (`www.renyi.hu` answers 403; `Erdos.html` indexes them by number). `Read` cannot open a PDF
+  here (no `pdftoppm`): render pages with `swift dogfood/render_pdf.swift <pdf> <dir> <first> <last>`
+  and read the PNGs. Render the pages with the statements and the proof once, in the scratchpad,
+  and give their paths to the Work subagents.
 - `attempt_list` for the target, `search(source=...)` if it has a source ID, and 2–3
   `search(query=...)` on the main idea of the intended proof.
 - Write an informal proof sketch as a comment at the top of the work file (5–15 lines).

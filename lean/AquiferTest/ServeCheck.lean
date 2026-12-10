@@ -61,6 +61,17 @@ open Lean Aquifer.Serve
   unless tactic.getObjValAs? Nat "line" matches .ok 8 do
     throwError "wrong tactic location: {tactic}"
 
+-- Private declarations are listed by their user names (Erdős 65: `check(only)` reported a private
+-- structure as not elaborated).
+#guard_msgs in
+#eval show CoreM Unit from do
+  let src := "namespace PrivNs\nprivate structure PrivS where\n  n : Nat\n" ++
+    "private def PrivS.get (s : PrivS) : Nat := s.n\nend PrivNs\n"
+  let .ok r ← checkFile (← getEnv) src | throwError "check failed"
+  for name in ["PrivNs.PrivS", "PrivNs.PrivS.get"] do
+    unless r.decls.any (fun d => (d.getObjValAs? String "name").toOption == some name) do
+      throwError "missing private declaration {name}: {r.decls}"
+
 #guard_msgs in
 #eval show CoreM Unit from do
   let src := "example (S : Nat) : Bool :=\n  id S\n"
