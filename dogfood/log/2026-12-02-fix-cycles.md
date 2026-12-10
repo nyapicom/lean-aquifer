@@ -2,6 +2,15 @@
 
 開発計画の改修候補に溜まっていた「直したもの」を、ADR 0025 で開発計画から外したときにここへ移した（文面はそのまま。新しいものが上）。リンクはこのファイルからの相対に直した。
 
+- 2026-12-10 改修の周 13 回目（Erdős 70 の後、候補 10 件 → 5 件。回数 2 の「作業ファイルの定義に依る補題」を含む）:
+  - 作業ファイルの定義に依る補題（70 の 6・9、`[2|0]`）: `check(imports=[…], only=[…])` に `local_definitions`（`only` の宣言が名前で使うファイル自身の定義。定義どうしも辿る）と `note_local_definitions`。スキルのメモの節に手順（一般の概念なら定義ごとメモへ移し作業ファイルはメモのものを使う、問題固有なら展開して言い直す）。MCP で `Erdos70ErdosRado.lean` を `only=["finite_ramsey_triples"]` で `check` し、`TripleHom`・`BadUpTo` が出るのを確認。`test_memo.py`
+  - `open scoped Classical` に頼る補題（70 の 5、`[1|1]`）: 同じ `check` に `opens_in_effect`（その宣言で効いている `open` の行）と、`Classical` があれば `note_opens`（`open scoped Classical in` を付ける）。`memo_sync.py` の `Decidable` の合成の失敗にも同じ案内。MCP の同じ呼び出しで `open scoped Classical` が出るのを確認。`test_memo.py`
+  - `get("Set.Triplewise")` が同じファイルの別の `Triplewise` の本文を返す（70 の 14、`[1|1]`）: `proof_body` が `namespace`/`section`/`end` を辿り、完全な名前が一致する宣言を選ぶ（`_root_.` も）。MCP で `protected def Triplewise (s : Set α) …` が返るのを確認。`test_tools.py`
+  - `layout` に見出しがない（70 の 8、`[1|2]`）: `layout.header`（最初の項目より前の行）と、`search(source="memo")` に `new_topic`（新しい分野のファイルのパスと骨組み）。MCP で `memo:Ramsey` の見出しと骨組みを確認。`test_memo.py`
+  - `prior_art` が HTTP 429 をそのまま返す（70 の 2、`[1|1]`）: コード検索を 1 つずつ（同時の検索は二次の制限に当たる）にし、429・rate limit なら 3 秒・10 秒待って再試行、なお駄目なら「ask again in a minute」と古いキャッシュを返す。MCP で、最初の呼び出しだけ 429 を返す偽の `gh` を `PATH` に置き空のキャッシュで `search(source="erdos:70")` を呼ぶと、再試行で通り `errors` がないのを確認。`test_prior_art.py`
+  - `Finset.range_subset`（意味の変わった名前、70 の 3）は改名の表（v4.12 以降）にないので残した
+  - Python の単体・統合テスト 96 件が通過（Lean 側の変更なし）
+
 - 2026-12-10 改修の周 12 回目（回数 2 以上の候補 3 件を次の問題の前に。候補 5 件 → 4 件）:
   - 言葉の検索で docstring のない Mathlib の定理（65 の 26・67、`[3|4]` のうち 2 つ）: その定理に名前の語（`NAME_GLOSS` 付き）だけの順位を別に作り、重み 0.75 で融合する（`nl.py` の `nm`。語の順位に入れるとメモが押し出される）。重み 1.0 では既存の 2 件（7・9 位）が 10 位外に落ちた。融合の前に読む深さを `limit` によらず 80 にした（50 では 20 件中 9 位の `Walk.isPath_append` が上位 10 件に出なかった）。索引の写しで重みを比べ、MCP で同じセッションの中で「the concatenation of two paths in a simple graph is a path」に `Walk.isPath_append` が 9 位（`limit=10`）、「log is little o of a power at infinity」に `isLittleO_log_rpow_atTop` が 2 位。「… is a cycle」は 7 位。3 件を検索回帰に追加し 27/27 通過。6 の `Set.one_lt_ncard_iff`（"two distinct elements"）は名前に語がなく（`one lt ncard`）、名前の順位でも 36 位で残す
   - `did_you_mean` の存在しない補題の代わり（51・62）: 名前の語の順位で `Subgraph.degree_top` → `neighborSet_top`、`List.mem_concat` → `Walk.support_concat` を試したが届かない（共通の語がない）。先送り

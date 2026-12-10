@@ -134,6 +134,22 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(r["stored"])
         self.assertEqual(missing["error"], "not found")
 
+    def test_proof_body_prefers_the_declaration_with_the_full_name(self):
+        # erdos70 friction 14: `get("Set.Triplewise")` returned the body of a `Triplewise`
+        # outside `namespace Set` that came first in the same file
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root)
+        os.makedirs(os.path.join(root, "FC"))
+        with open(os.path.join(root, "FC", "T.lean"), "w") as f:
+            f.write("def Triplewise (p : Nat → Prop) : Prop :=\n  True\n\n"
+                    "namespace Set\n\nsection\nvariable {α : Type}\nend\n\n"
+                    "def Triplewise (s : Set α) (p : α → Prop) : Prop :=\n  ∀ x ∈ s, p x\n\n"
+                    "end Set\n\ndef _root_.Foo.bar : Nat := 1\n")
+        with patch.dict(main.source_roots, {"fc": root}, clear=True):
+            self.assertIn("∀ x ∈ s", main.proof_body("fc", "FC.T", "Set.Triplewise"))
+            self.assertIn("True", main.proof_body("fc", "FC.T", "Triplewise"))
+            self.assertIn("Foo.bar", main.proof_body("fc", "FC.T", "Foo.bar"))
+
     async def test_name_search_shows_an_exactly_named_deprecated_constant_first(self):
         dep = {"use": "SimpleGraph.cliqueFree_iff_isEmpty_copy_top_fin", "since": "2026-07-04"}
 

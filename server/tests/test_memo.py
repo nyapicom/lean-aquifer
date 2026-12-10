@@ -19,11 +19,44 @@ class LayoutTests(unittest.TestCase):
                                          "scopes": ["namespace AquiferMemo"],
                                          "open": ["open Filter", "open scoped Classical"], "variable": []})
         self.assertNotIn("open_at_end", out)
+        # Erdős 70 friction 8: the header of a file, to start a new topic like it
+        self.assertEqual(out["header"], "\n".join(text.split("\n")[:11]))
 
     def test_unclosed_scope_is_reported(self):
         out = memo.layout("import Mathlib\nnamespace AquiferMemo\nsection T\ntheorem a : True := trivial\n")
         self.assertEqual(out["open_at_end"], ["namespace AquiferMemo (line 2)", "section T (line 3)"])
         self.assertNotIn("append", out)
+
+    def test_opens_in_effect_at_a_declaration(self):
+        # Erdős 70 friction 5: a lemma relied on the work file's `open scoped Classical`
+        text = "\n".join(["import Mathlib", "open scoped Classical", "namespace W", "open Finset",
+                          "section", "open Filter", "end", "open Nat in", "theorem a : True := trivial",
+                          "lemma W.b : True := trivial", "end W"])
+        self.assertEqual(memo.opens_at(text, ["a", "W.b", "c"]),
+                         {"a": ["open scoped Classical", "open Finset"],
+                          "W.b": ["open scoped Classical", "open Finset"]})
+
+    def test_local_definitions_used_by_moved_lemmas(self):
+        # Erdős 70 friction 6, 9: `ramsey` is stated with `TripleHom`, which uses `Col`
+        text = "\n".join(["import Mathlib", "namespace W", "def Col := ℕ → Bool",
+                          "def TripleHom (c : Col) (s : Set ℕ) : Prop :=", "  True",
+                          "def OmegaPlus : Type := ℕ", "theorem ramsey (c : Col) : ∃ s, W.TripleHom c s := by",
+                          "  sorry", "theorem other : OmegaPlus = ℕ := rfl", "end W"])
+        self.assertEqual([d["name"] for d in memo.local_definitions(text, ["ramsey"])], ["W.Col", "W.TripleHom"])
+        self.assertEqual(memo.local_definitions(text, ["W.other"])[0]["name"], "W.OmegaPlus")
+
+
+class TopicTests(unittest.IsolatedAsyncioTestCase):
+    async def test_topic_list_gives_a_new_file_skeleton(self):
+        import os, tempfile
+        root = tempfile.mkdtemp()
+        os.makedirs(os.path.join(root, "AquiferMemo"))
+        r = await memo.listing(None, root, "memo", 10, False)
+        sk = r["new_topic"]["skeleton"]
+        self.assertTrue(r["new_topic"]["file"].endswith("AquiferMemo/<Topic>.lean"))
+        self.assertIn("namespace AquiferMemo", sk)
+        self.assertIn("end AquiferMemo", sk)
+        self.assertEqual(memo.layout(sk)["append"]["closing"], "end AquiferMemo")
 
 
 if __name__ == "__main__":

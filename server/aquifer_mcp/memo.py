@@ -8,7 +8,9 @@ docstring (the type, cut at 200 chars, when there is none). Statuses and axioms 
 The topic listing also gives the file's `layout` (Erdős 65 friction, 8 times: before appending to a memo
 its imports and its end were read with `head`/`tail`): the imports, and where to append — the line of
 the closing `end` of the outermost namespace and what is in scope there (namespaces, sections, `open`,
-`variable`)."""
+`variable`), and the `header` (the lines before the first entry). The topic list gives `new_topic`,
+the skeleton of a new memo file (Erdős 70 friction 8: a new topic's header was read with `head`
+from another memo file, since `layout` gave only the append point)."""
 import os
 import re
 
@@ -49,10 +51,57 @@ def layout(text: str) -> dict:
         elif line.startswith("variable ") and stack:
             stack[-1]["variable"].append(line.strip())
     out = {"imports": imports, "lines": len(lines) - (1 if lines and lines[-1] == "" else 0)}
+    first = next((i for i, l in enumerate(lines) if l.startswith("/--") or DECL.match(l)), None)
+    if first:
+        out["header"] = "\n".join(lines[:first]).rstrip()
     if stack:  # an unclosed scope at the end of the file
         out["open_at_end"] = [f'{s["kind"]} {s["name"]} (line {s["line"]})'.strip() for s in stack]
     if append:
         out["append"] = append
+    return out
+
+
+NEW_TOPIC = """/-
+Memo entries on <topic> (Aquifer dogfooding, <yyyy-mm>).
+-/
+import Mathlib
+
+/-! <one line on what the file holds; `search(source="memo")` shows the header's first sentence> -/
+
+namespace AquiferMemo
+
+/-- <what the entry says, in words: it is what `search(query=…)` matches> -/
+theorem <name> … := by
+  …
+
+end AquiferMemo
+"""
+
+
+def opens_at(text: str, names: list[str]) -> dict[str, list[str]]:
+    """The `open` lines in effect at each named declaration (theorem/lemma/def …) of `text`.
+    A lemma moved from a work file under `open scoped Classical` to a memo without it failed to
+    find a `Decidable` instance, and `check(imports=…)` did not tell (Erdős 70 friction 5)."""
+    want = set(names)
+    out: dict[str, list[str]] = {}
+    stack: list[list[str]] = [[]]
+    for line in text.split("\n"):
+        if SCOPE.match(line):
+            stack.append([])
+            continue
+        if END.match(line):
+            if len(stack) > 1:
+                stack.pop()
+            continue
+        if line.startswith("open ") and not line.rstrip().endswith(" in"):
+            stack[-1].append(line.strip())
+            continue
+        m = DECL.match(line)
+        if m:
+            n = m.group("name")
+            hit = n if n in want else next((w for w in want if n.endswith("." + w) or w.endswith("." + n)), None)
+            if hit and hit not in out:
+                out[hit] = [o for scope in stack for o in scope]
     return out
 
 
@@ -123,12 +172,48 @@ def declarations(text: str) -> list[dict]:
     return out
 
 
+DEF_KINDS = {"def", "abbrev", "structure", "inductive", "class", "instance"}
+
+
+def local_definitions(text: str, names: list[str]) -> list[dict]:
+    """The file's own definitions that the named declarations use, directly or through each
+    other (by name occurrence in their text), in file order. A lemma stated with a work file's
+    definition (`TripleHom`, `OmegaPlus`) did not move to a memo, and the definitions it needed
+    were found by reading (Erdős 70 friction 6, 9)."""
+    decls = declarations(text)
+    lines = text.split("\n")
+    blocks = {}
+    for k, d in enumerate(decls):
+        end = decls[k + 1]["line"] - 1 if k + 1 < len(decls) else len(lines)
+        blocks[d["name"]] = "\n".join(lines[d["line"] - 1:end])
+    defs = {d["name"]: d for d in decls if d["kind"] in DEF_KINDS}
+
+    def uses(block: str) -> set[str]:
+        return {n for n in defs if re.search(r"(?<![\w.'])(?:[\w.']*\.)?" + re.escape(n.rsplit(".", 1)[-1])
+                                             + r"(?![\w'])", block)}
+
+    want = set(names)
+    todo = [d["name"] for d in decls if d["name"] in want or d["name"].rsplit(".", 1)[-1] in want]
+    seen: set[str] = set()
+    while todo:
+        n = todo.pop()
+        for u in uses(blocks[n]) - seen - {n}:
+            seen.add(u)
+            todo.append(u)
+    return [{"name": d["name"], "kind": d["kind"], "line": d["line"]} for d in decls
+            if d["name"] in seen and d["name"] not in want]
+
+
 async def listing(lean, root: str, source: str, limit: int, proved_only: bool, offset: int = 0) -> dict:
     """`memo` → the topics; `memo:<Topic>` → that file's declarations (see the module docstring)."""
     if source == "memo":
         ts = topics(root)
         return {"ok": True, "topics": ts,
-                "hint": 'search(source="memo:<topic>") lists a topic\'s entries; import its module'}
+                "hint": 'search(source="memo:<topic>") lists a topic\'s entries; import its module',
+                "new_topic": {"file": os.path.join(os.path.realpath(os.path.join(root, "AquiferMemo")), "<Topic>.lean"),
+                              "skeleton": NEW_TOPIC,
+                              "note": "`import Mathlib` works; narrower imports build faster (check(imports=[…]) lists missing ones); "
+                                      "definitions the entries need go in the same file; run dogfood/memo_sync.py after"}}
     topic = source.split(":", 1)[1]
     path = os.path.join(root, "AquiferMemo", topic + ".lean")
     if "/" in topic or not os.path.exists(path):

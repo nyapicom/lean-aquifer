@@ -56,6 +56,10 @@ def build(target: str = "AquiferMemo") -> None:
         print("memo_sync: an unknown name in a memo file usually means a missing import: the work file's "
               "`check` sees every served module. `search(name=…)` gives the name's module; add it to the "
               "memo's imports (`search(source=\"memo:<Topic>\")` shows them under `layout`).", file=sys.stderr)
+    if any("failed to synthesize" in l and "Decidable" in l for l in errors):
+        print("memo_sync: a `Decidable` instance not found in a memo file usually means the lemma relied on the "
+              "work file's `open scoped Classical`: put `open scoped Classical in` before it (Erdős 70 friction 5; "
+              "`check(imports=…, only=[…])` lists such opens in `opens_in_effect`).", file=sys.stderr)
     sys.exit(f"memo_sync: lake build {target} failed ({len([l for l in errors if l.startswith('error:')])} errors)")
 
 

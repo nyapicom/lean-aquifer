@@ -26,6 +26,10 @@ LOG = re.compile(r"(dogfood/log/[\w.-]+\.md)")
 STATEMENT_REPOS = {"google-deepmind/formal-conjectures"}
 CACHE_DAYS = 7
 MAX_LIVE = 6  # GitHub allows 10 code searches a minute
+# a rate-limited search (HTTP 429, also GitHub's secondary limit on concurrent searches) passed
+# after asking again (dogfood/log/2026-12-10-erdos70-erdos-rado.md friction 2): wait and retry
+RATE_LIMITED = re.compile(r"\b429\b|rate limit", re.I)
+RETRY_WAITS = (3.0, 10.0)
 
 
 class PriorArt:
@@ -149,12 +153,24 @@ class PriorArt:
                 todo.append(q)
         errors = []
         if todo:
-            results = await asyncio.gather(*(self._gh(q) for q in todo[:MAX_LIVE]))
-            for q, r in zip(todo, results):
-                if isinstance(r, str):
-                    errors.append(r)
-                else:
+            limited = 0
+            for q in todo[:MAX_LIVE]:  # one at a time: concurrent searches hit the secondary limit
+                r = await self._gh(q)
+                for wait in RETRY_WAITS:
+                    if not (isinstance(r, str) and RATE_LIMITED.search(r)):
+                        break
+                    await asyncio.sleep(wait)
+                    r = await self._gh(q)
+                if not isinstance(r, str):
                     cache[q] = {"at": now, "hits": r}
+                elif RATE_LIMITED.search(r):
+                    limited += 1
+                else:
+                    errors.append(r)
+            if limited:
+                errors.append(f"GitHub rate limit (HTTP 429) for {limited} names after "
+                              f"{len(RETRY_WAITS)} retries; ask again in a minute"
+                              + (" (older cached results are shown)" if any(cache.get(q) for q in todo) else ""))
             if len(todo) > MAX_LIVE:
                 errors.append(f"{len(todo) - MAX_LIVE} names not searched (rate limit); ask again in a minute")
             self._save(cache)

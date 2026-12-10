@@ -149,6 +149,13 @@ Keep memo files by topic in `dogfood/Memo/` (e.g. `Memo/Triangle.lean`, namespac
 separate from the work file. Before moving lemmas from a draft under `import Mathlib`, `check` the
 draft with `imports` set to the memo file's (`layout.imports`) and `only` set to those lemmas: add
 the modules in `missing_imports` to the memo file (otherwise the sync's build fails on them).
+The same check lists `opens_in_effect` (the draft's `open` lines: put `open scoped Classical in`
+before a moved lemma that ran under it) and `local_definitions` (the draft's own definitions the
+lemmas use). Move a definition that is a general notion (a homogeneous set for a colouring, not
+the problem's construction) into the memo with them, with a docstring, and make the work file
+use the memo's definition (delete its copy, `open AquiferMemo`); restate a lemma whose
+definition is problem-specific with that definition unfolded. A new topic file starts from
+`new_topic.skeleton` of `search(source="memo")`.
 After adding or changing an entry, run `python3 dogfood/memo_sync.py`
 (builds the memo in the served project, about a minute): a work file can then
 `import AquiferMemo.Triangle` (in `check` and `verify`), and the entry is found by `search` as

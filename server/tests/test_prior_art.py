@@ -88,6 +88,33 @@ class PriorArtTests(unittest.IsolatedAsyncioTestCase):
             await pa.attach({"ok": True, "statements": [{"name": "Erdos50.erdos_50"}]}, "erdos:50")
         self.assertEqual(calls, ["erdos_50"])  # the second call used the cache
 
+    async def test_code_search_retries_rate_limit(self):
+        # erdos70 friction 2: HTTP 429 came back as the answer; asking again passed
+        answers = ["gh search code failed: HTTP 429: API rate limit exceeded", {"a/b": ["P.lean"]}]
+        waits = []
+
+        async def fake_gh(q):
+            return answers.pop(0)
+
+        async def fake_sleep(t):
+            waits.append(t)
+
+        with patch.object(self.p, "_gh", fake_gh), patch("asyncio.sleep", fake_sleep):
+            hits, errors, _ = await self.p.code_search(["Erdos70.erdos_70"])
+        self.assertEqual(hits, {"Erdos70.erdos_70": {"a/b": ["P.lean"]}})
+        self.assertEqual(errors, [])
+        self.assertEqual(waits, [pa.RETRY_WAITS[0]])
+
+        async def always_429(q):
+            return "gh search code failed: HTTP 429"
+
+        with patch.object(self.p, "_gh", always_429), patch("asyncio.sleep", fake_sleep):
+            hits, errors, _ = await self.p.code_search(["Erdos71.erdos_71"])
+        self.assertEqual(hits, {})
+        self.assertEqual(len(errors), 1)
+        self.assertIn("ask again in a minute", errors[0])
+        self.assertNotIn("failed", errors[0])
+
     def test_query_drops_the_namespace_only(self):
         self.assertEqual(pa.PriorArt.query_for("Erdos43.erdos_43.parts.ii"), "erdos_43.parts.ii")
         self.assertEqual(pa.PriorArt.query_for("erdos_43.parts.ii"), "erdos_43.parts.ii")

@@ -80,6 +80,10 @@ def module_path(root: str, module: str) -> str:
 DECL_KEYWORDS = "theorem|lemma|problem|def|abbrev|structure|inductive|class|instance"
 
 
+SCOPE_OPEN = re.compile(r"^(namespace|section|noncomputable section)\b\s*([\w.']*)")
+SCOPE_END = re.compile(r"^end\b\s*([\w.']*)")
+
+
 def proof_body(corpus: str | None, module: str, name: str) -> str | None:
     """The source text of a declaration (from its keyword to the next top-level declaration).
     Without a known corpus root, the served project's packages are looked in (Mathlib, ...)."""
@@ -94,14 +98,40 @@ def proof_body(corpus: str | None, module: str, name: str) -> str | None:
     lines = open(path, encoding="utf-8").read().split("\n")
     last = name.split(".")[-1]
     pat = re.compile(rf"^(?:@\[[^\]]*\]\s*)?(?:noncomputable )?(?:private |protected )?(?:noncomputable )?"
-                     rf"(?:{DECL_KEYWORDS})\s+(?:[\w.]*\.)?{re.escape(last)}(?![\w'])")
+                     rf"(?:{DECL_KEYWORDS})\s+((?:[\w.]*\.)?{re.escape(last)})(?![\w'])")
+    # The first declaration with the same last component was taken: `get("Set.Triplewise")`
+    # returned the body of a `Triplewise` outside `namespace Set` in the same file
+    # (dogfood/log/2026-12-10-erdos70-erdos-rado.md friction 14). Track the namespaces and
+    # prefer the declaration whose full name is `name`.
+    scopes: list[tuple[str, str]] = []  # (kind, name) of open namespace/section blocks
+    first = None
     for i, line in enumerate(lines):
-        if pat.match(line):
-            j = i + 1
-            while j < len(lines) and not DECL_START.match(lines[j]):
-                j += 1
-            return "\n".join(lines[i:j]).rstrip()
-    return None
+        if (m := SCOPE_OPEN.match(line)):
+            scopes.append((m.group(1), m.group(2) or ""))
+            continue
+        if SCOPE_END.match(line):
+            if scopes:  # `end` closes exactly one block (`namespace A.B` is one)
+                scopes.pop()
+            continue
+        if not (m := pat.match(line)):
+            continue
+        declared = m.group(1)
+        if declared.startswith("_root_."):
+            full = declared[len("_root_."):]
+        else:
+            ns = ".".join(n for k, n in scopes if k == "namespace" and n)
+            full = f"{ns}.{declared}" if ns else declared
+        if first is None:
+            first = i
+        if full == name:
+            first = i
+            break
+    if first is None:
+        return None
+    j = first + 1
+    while j < len(lines) and not DECL_START.match(lines[j]):
+        j += 1
+    return "\n".join(lines[first:j]).rstrip()
 
 
 def lean_source(file: str) -> tuple[str | None, dict | None]:
@@ -1018,6 +1048,31 @@ def missing_imports(r: dict, only: list[str] | None) -> None:
     r["missing_imports"] = [{"module": m, "uses": sorted(set(ns))} for m, ns in sorted(by_module.items())]
 
 
+def opens_in_effect(r: dict, file: str, only: list[str] | None) -> None:
+    """With `check(imports=…)` and `only`: the `open` lines the moved declarations rely on. A lemma
+    under the work file's `open scoped Classical` failed in a memo without it (`Decidable` not
+    synthesized) though `check(imports=…)` passed (dogfood/log/2026-12-10-erdos70-erdos-rado.md
+    friction 5)."""
+    if not only:
+        return
+    if (defs := memo.local_definitions(file, only)):
+        # Erdős 70 friction 6, 9: lemmas stated with the work file's definitions
+        r["local_definitions"] = defs
+        r["note_local_definitions"] = (
+            "these declarations use definitions of this file: move a definition that is a general notion "
+            "to the memo with them (docstring saying what it means; prefer Mathlib's notion if there is one) "
+            "and have the work file use the memo's; restate a problem-specific one unfolded")
+    at = memo.opens_at(file, only)
+    lines = sorted({o for os_ in at.values() for o in os_})
+    if not lines:
+        return
+    r["opens_in_effect"] = {n: os_ for n, os_ in at.items() if os_}
+    if any("Classical" in o for o in lines):
+        r["note_opens"] = ("these declarations are elaborated under `open … Classical`: a `decide`, `if` or "
+                           "`Finset.filter` in them may use its instances. In a file without it (a memo), put "
+                           "`open scoped Classical in` before each moved declaration")
+
+
 @mcp.tool(structured_output=False)
 async def check(file: str, suggest: bool = True, details: bool = False,
                 only: list[str] | None = None, imports: list[str] | None = None) -> dict:
@@ -1063,7 +1118,10 @@ arguments (and a `rw` whose pattern occurs in the target as printed) carries `no
     `imports`: the modules the declarations will be compiled with instead of the file's own
     imports, e.g. a memo file's (`search(source="memo:<Topic>")` gives them in `layout`). Before
     moving lemmas from a draft under `import Mathlib`, pass these (and `only` with the lemmas):
-    `missing_imports` lists, by module, the constants those modules do not reach."""
+    `missing_imports` lists, by module, the constants those modules do not reach, and
+    `opens_in_effect` the file's `open` lines those declarations are elaborated under (a memo
+    file needs them too, e.g. `open scoped Classical in`), and `local_definitions` the file's own
+    definitions they use (to move with them)."""
     enabled = suggest and os.environ.get("AQUIFER_CHECK_SUGGESTIONS", "on") != "off"
     by_meaning = enabled and os.environ.get("AQUIFER_NL_SEARCH") != "off" and \
         os.environ.get("AQUIFER_CHECK_NL_SUGGESTIONS", "on") != "off"
@@ -1080,6 +1138,7 @@ arguments (and a `rw` whose pattern occurs in the target as printed) carries `no
     r = await lean.request(req)
     if isinstance(r, dict) and imports is not None:
         missing_imports(r, only)
+        opens_in_effect(r, file, only)
     if isinstance(r, dict) and only:
         partial.drop_skipped(r, skipped, sent)
         r["skipped_proofs"] = len(skipped)
