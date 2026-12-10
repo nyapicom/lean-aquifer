@@ -4188,6 +4188,173 @@ lemma gks_corollary3 :
   exact hlog.trans (reciprocal_ge_log_of_almostAllEven (AquiferMemo.cycleLengths_finite G)
     (by omega) hlong hall)
 
+/-- The image of a finite graph under an injective homomorphism is a subgraph of the target
+with as many vertices and at least the same minimum degree. Use it to turn a graph found inside a
+subgraph of a subgraph (a graph on a subtype of a subtype) back into a `G.Subgraph`. -/
+lemma exists_subgraph_of_injective_hom {V W : Type*} [Fintype V] [Fintype W]
+    {G : SimpleGraph V} {G' : SimpleGraph W} (f : G' →g G) (hf : Function.Injective f) :
+    ∃ H : G.Subgraph, H.verts.ncard = Fintype.card W ∧ G'.minDegree ≤ H.coe.minDegree := by
+  refine ⟨Subgraph.map f ⊤, ?_, ?_⟩
+  · rw [Subgraph.map_verts, Subgraph.verts_top, Set.ncard_image_of_injective _ hf,
+      Set.ncard_univ, Nat.card_eq_fintype_card]
+  by_cases hW : Nonempty W
+  · obtain ⟨w₀⟩ := hW
+    have : Nonempty (Subgraph.map f ⊤).verts :=
+      ⟨⟨f w₀, by rw [Subgraph.map_verts]; exact ⟨w₀, trivial, rfl⟩⟩⟩
+    apply le_minDegree_of_forall_le_degree
+    rintro ⟨v, hv⟩
+    rw [Subgraph.map_verts] at hv
+    obtain ⟨x, -, rfl⟩ := hv
+    rw [Subgraph.coe_degree]
+    refine (G'.minDegree_le_degree x).trans ?_
+    rw [← G'.ncard_neighborSet]
+    have himg : f '' G'.neighborSet x ⊆ (Subgraph.map f ⊤).neighborSet (f x) := by
+      rintro _ ⟨y, hy, rfl⟩
+      rw [Subgraph.mem_neighborSet, Subgraph.map_adj]
+      exact ⟨x, y, by simpa using hy, rfl, rfl⟩
+    calc (G'.neighborSet x).ncard = (f '' G'.neighborSet x).ncard :=
+          (Set.ncard_image_of_injective _ hf).symm
+      _ ≤ ((Subgraph.map f ⊤).neighborSet (f x)).ncard :=
+          Set.ncard_le_ncard himg (Set.toFinite _)
+      _ = _ := by
+          unfold Subgraph.degree
+          rw [← Nat.card_eq_fintype_card, Nat.card_coe_set_eq]
+  · rw [not_nonempty_iff] at hW
+    rw [G'.minDegree_of_subsingleton]
+    exact Nat.zero_le _
+
+/-- An injective homomorphism of finite graphs can only lower the reciprocal sum of the cycle
+lengths: `∑_{ℓ ∈ C(G')} 1/ℓ ≤ ∑_{ℓ ∈ C(G)} 1/ℓ` for `G' →g G` injective. -/
+lemma reciprocal_cycleLengths_le_of_injective_hom {V W : Type} [Fintype V] [Fintype W]
+    {G : SimpleGraph V} {G' : SimpleGraph W} (f : G' →g G) (hf : Function.Injective f) :
+    (∑ᶠ a ∈ G'.cycleLengths, (1 : ℝ) / a) ≤ ∑ᶠ a ∈ G.cycleLengths, (1 : ℝ) / a := by
+  have h := AquiferMemo.cycleLengths_subset_of_injective_hom f hf
+  rw [finsum_mem_eq_finite_toFinset_sum _ (AquiferMemo.cycleLengths_finite G'),
+    finsum_mem_eq_finite_toFinset_sum _ (AquiferMemo.cycleLengths_finite G)]
+  exact Finset.sum_le_sum_of_subset_of_nonneg
+    (fun a ha => by
+      have ha' : a ∈ G'.cycleLengths := by simpa using ha
+      simpa using h ha')
+    (fun _ _ _ => by positivity)
+
+/-- For `ε ≤ 1` the whole graph is eligible in `gksPathOrder`: `ε δ(G) ≤ δ(⊤.coe)`. -/
+lemma top_eligible_of_le_one {V : Type*} [Fintype V] (G : SimpleGraph V) {ε : ℝ} (hε : ε ≤ 1) :
+    ε * (G.minDegree : ℝ) ≤ ((⊤ : G.Subgraph).coe.minDegree : ℝ) := by
+  calc ε * (G.minDegree : ℝ) ≤ 1 * G.minDegree :=
+        mul_le_mul_of_nonneg_right hε (Nat.cast_nonneg _)
+    _ = G.minDegree := one_mul _
+    _ ≤ _ := by exact_mod_cast minDegree_le_top_coe_minDegree G
+
+/-- One step of GKS Theorem 3 (§5): the subgraph attaining `p(G, ε)`, cut down by Corollary 4,
+is a nonempty graph `G'` with an injective homomorphism into `G`, minimum degree at least
+`ε δ(G) / 8`, and at most `2 p(G, ε)` vertices. -/
+lemma exists_small_dense_graph {V : Type} [Fintype V] [Nonempty V] (G : SimpleGraph V)
+    {ε : ℝ} (hε : 0 < ε) (hε1 : ε ≤ 1) (hδ : 1 ≤ G.minDegree) :
+    ∃ (W : Type) (_ : Fintype W) (_ : Nonempty W) (G' : SimpleGraph W) (f : G' →g G),
+      Function.Injective f ∧ ε * (G.minDegree : ℝ) / 8 ≤ (G'.minDegree : ℝ) ∧
+        Fintype.card W ≤ 2 * gksPathOrder G ε := by
+  obtain ⟨K, hK, hKdeg, hKp⟩ := gksPathOrder_attained ⊤ ⟨Classical.arbitrary V, trivial⟩
+    (top_eligible_of_le_one G hε1)
+  have : Nonempty K.verts := hK.to_subtype
+  have hK1 : 1 ≤ K.coe.minDegree := by
+    have h1 : (1 : ℝ) ≤ G.minDegree := by exact_mod_cast hδ
+    have : (0 : ℝ) < K.coe.minDegree := lt_of_lt_of_le (by positivity) hKdeg
+    have : 0 < K.coe.minDegree := by exact_mod_cast this
+    omega
+  obtain ⟨H, hH, hHdeg, hHcard⟩ := gks_corollary4 K.coe hK1
+  have : Nonempty H.verts := hH.to_subtype
+  refine ⟨H.verts, inferInstance, inferInstance, H.coe, K.hom.comp H.hom, ?_, ?_, ?_⟩
+  · exact K.hom_injective.comp H.hom_injective
+  · calc ε * (G.minDegree : ℝ) / 8 ≤ (K.coe.minDegree : ℝ) / 8 := by linarith
+      _ ≤ _ := hHdeg
+  · rw [← hKp, ← Nat.card_eq_fintype_card, Nat.card_coe_set_eq]
+    exact hHcard
+
+/-- The case split of GKS Theorem 3 (§5) on one graph: either Corollary 3 applies
+(`9 log² |V| ≤ p(G, ε₂)`) and gives `a₂ log δ(G)`, or the Corollary 4 step gives a graph `G'`
+inside `G` with `δ(G') ≥ ε₂ δ(G) / 8` and fewer than `18 log² |V|` vertices. -/
+lemma theorem3_step {ε₂ c₄ a₂ : ℝ} (hε₂ : 0 < ε₂) (hε₂1 : ε₂ ≤ 1)
+    (hcor : ∀ (V : Type) [Fintype V] (G : SimpleGraph V), c₄ ≤ (G.minDegree : ℝ) →
+        9 * Real.log (Fintype.card V) ^ 2 ≤ (gksPathOrder G ε₂ : ℝ) →
+          a₂ * Real.log (G.minDegree : ℝ) ≤ ∑ᶠ a ∈ G.cycleLengths, (1 : ℝ) / a)
+    {V : Type} [Fintype V] [Nonempty V] (G : SimpleGraph V) (hc₄ : c₄ ≤ (G.minDegree : ℝ))
+    (hδ : 1 ≤ G.minDegree) :
+    a₂ * Real.log (G.minDegree : ℝ) ≤ ∑ᶠ a ∈ G.cycleLengths, (1 : ℝ) / a ∨
+      ∃ (W : Type) (_ : Fintype W) (_ : Nonempty W) (G' : SimpleGraph W) (f : G' →g G),
+        Function.Injective f ∧ ε₂ * (G.minDegree : ℝ) / 8 ≤ (G'.minDegree : ℝ) ∧
+          (Fintype.card W : ℝ) < 18 * Real.log (Fintype.card V) ^ 2 := by
+  by_cases hp : 9 * Real.log (Fintype.card V) ^ 2 ≤ (gksPathOrder G ε₂ : ℝ)
+  · exact Or.inl (hcor V G hc₄ hp)
+  · right
+    obtain ⟨W, i1, i2, G', f, hf, hdeg, hcard⟩ := exists_small_dense_graph G hε₂ hε₂1 hδ
+    refine ⟨W, i1, i2, G', f, hf, hdeg, ?_⟩
+    have : (Fintype.card W : ℝ) ≤ 2 * gksPathOrder G ε₂ := by exact_mod_cast hcard
+    linarith [not_le.mp hp]
+
+/-- The margin of GKS Theorem 3: `2 ^ (16 (N + 1) + M) + 2 ≤ x` once `N ≤ 18 log² (18 log² (2 x))`
+and `x` is large (an `exp(O((log log x)²))` bound is eventually below `x`). From `log y ≤ 4 y^{1/4}`
+(`log w ≤ w` at `w = y^{1/4}`). -/
+lemma theorem3_margin (M : ℕ) :
+    ∃ c₀ : ℝ, ∀ x : ℝ, c₀ ≤ x → ∀ N : ℕ,
+      (N : ℝ) ≤ 18 * Real.log (18 * Real.log (2 * x) ^ 2) ^ 2 →
+        (2 : ℝ) ^ (16 * (N + 1) + M) + 2 ≤ x := by
+  refine ⟨Real.exp (((180021 + M : ℕ) : ℝ) ^ 2), ?_⟩
+  intro x hx N hN
+  set K : ℝ := ((180021 + M : ℕ) : ℝ) with hK
+  have hK1 : (180021 : ℝ) + M ≤ K := by rw [hK]; push_cast; exact le_rfl
+  have hM0 : (0 : ℝ) ≤ M := Nat.cast_nonneg _
+  have hx0 : 0 < x := lt_of_lt_of_le (Real.exp_pos _) hx
+  set y := Real.log (2 * x) with hy
+  have hey : Real.exp y = 2 * x := Real.exp_log (by positivity)
+  have hyK : K ^ 2 ≤ y := by
+    have : Real.exp (K ^ 2) ≤ Real.exp y := by rw [hey]; linarith [Real.exp_pos (K ^ 2)]
+    exact Real.exp_le_exp.mp this
+  have hy0 : 0 ≤ y := le_trans (by positivity) hyK
+  set s := Real.sqrt y with hs
+  have hs0 : 0 ≤ s := Real.sqrt_nonneg _
+  have hss : s * s = y := Real.mul_self_sqrt hy0
+  have hsK : K ≤ s := (Real.le_sqrt (by linarith) hy0).mpr hyK
+  set w := Real.sqrt s with hw
+  have hww : w * w = s := Real.mul_self_sqrt hs0
+  have hw1 : 1 ≤ w := (Real.le_sqrt (by norm_num) hs0).mpr (by linarith)
+  have hlogy : Real.log y ≤ 4 * w := by
+    have hw0 : 0 < w := by linarith
+    have : y = w ^ 4 := by rw [← hss, ← hww]; ring
+    rw [this, Real.log_pow]
+    have := Real.log_le_sub_one_of_pos hw0
+    push_cast
+    linarith
+  have hy1 : 1 ≤ y := by nlinarith
+  have h18 : Real.log 18 ≤ 17 := by
+    have := Real.log_le_sub_one_of_pos (show (0 : ℝ) < 18 by norm_num)
+    linarith
+  have hz : Real.log (18 * y ^ 2) ≤ 25 * w := by
+    rw [Real.log_mul (by norm_num) (by positivity), Real.log_pow]
+    push_cast
+    linarith
+  have hz0 : 0 ≤ Real.log (18 * y ^ 2) := Real.log_nonneg (by nlinarith)
+  have hz2 : Real.log (18 * y ^ 2) ^ 2 ≤ 625 * s := by
+    rw [← hww]
+    nlinarith
+  have hNs : (N : ℝ) ≤ 11250 * s := by linarith
+  set E : ℕ := 16 * (N + 1) + M with hE
+  have hEy : (E : ℝ) + 5 ≤ y := by
+    rw [hE, ← hss]
+    push_cast
+    nlinarith [mul_nonneg (sub_nonneg.mpr (hK1.trans hsK)) hs0,
+      mul_nonneg (sub_nonneg.mpr (show (1 : ℝ) ≤ s by linarith)) hM0]
+  have h2E : (2 : ℝ) ^ E ≤ Real.exp E := by
+    rw [← Real.exp_one_pow]
+    exact pow_le_pow_left₀ (by norm_num) (by linarith [Real.add_one_le_exp (1 : ℝ)]) E
+  have hexp : 6 * Real.exp E ≤ 2 * x := by
+    rw [← hey]
+    have : Real.exp y = Real.exp E * Real.exp (y - E) := by rw [← Real.exp_add]; ring_nf
+    have h6 : 6 ≤ Real.exp (y - E) := by linarith [Real.add_one_le_exp (y - E)]
+    rw [this]
+    nlinarith [Real.exp_pos (E : ℝ)]
+  have h1E : 1 ≤ Real.exp E := Real.one_le_exp (Nat.cast_nonneg _)
+  linarith
+
 /-- GKS Theorem 3, in the form the §5 descent uses (with Theorem 1's `ε₁ = 1 / 82944`): for any
 extra margin `M`, large minimum degree gives either the logarithmic reciprocal bound or a
 subgraph `H` keeping a fixed fraction of the minimum degree whose order is logarithmically small
@@ -4200,7 +4367,114 @@ lemma theorem3 (M : ℕ) :
         a₃ * Real.log (G.minDegree : ℝ) ≤ ∑ᶠ a ∈ G.cycleLengths, (1 : ℝ) / a ∨
           ∃ H : G.Subgraph, ε₃ * (G.minDegree : ℝ) ≤ (H.coe.minDegree : ℝ) ∧
             2 ^ (16 * (H.verts.ncard + 1) + M) + 2 ≤ gksPathOrder G (1 / 82944) := by
-  sorry
+  obtain ⟨ε₂, hε₂, hε₂1, c₄, a₂, ha₂, hcor⟩ := gks_corollary3
+  obtain ⟨c₀, hc₀⟩ := theorem3_margin M
+  set ε : ℝ := min ε₂ (1 / 82944) with hεdef
+  have hε : 0 < ε := lt_min hε₂ (by norm_num)
+  have hεε₂ : ε ≤ ε₂ := min_le_left _ _
+  have hε1 : ε ≤ 1 / 82944 := min_le_right _ _
+  set η : ℝ := ε / 8 with hηdef
+  have hη : 0 < η := by positivity
+  have hη1 : η ≤ 1 := by linarith
+  set ε₃ : ℝ := η ^ 3 with hε₃def
+  have hε₃ : 0 < ε₃ := by positivity
+  have hε₃η : ε₃ ≤ η := pow_le_of_le_one hη.le hη1 (by norm_num)
+  have hε₃ηη : ε₃ ≤ η * η := by
+    rw [hε₃def, pow_succ]
+    exact mul_le_of_le_one_right (by positivity) hη1 |>.trans (by rw [sq])
+  have hε₃1 : ε₃ < 1 := pow_lt_one₀ hη.le (by linarith) (by norm_num)
+  have hA : 0 ≤ |c₄| / ε₃ := by positivity
+  have hB : 0 ≤ 1 / ε₃ ^ 2 := by positivity
+  have hC : 0 ≤ |c₀| / ε := by positivity
+  refine ⟨1 + |c₄| / ε₃ + 1 / ε₃ ^ 2 + |c₀| / ε, by linarith, a₂ / 2, by positivity, ε₃, hε₃,
+    hε₃1, ?_⟩
+  intro V _ G hδ
+  set δ : ℝ := (G.minDegree : ℝ) with hδdef
+  have hδ0 : 0 ≤ δ := Nat.cast_nonneg _
+  have hδc₄ : |c₄| ≤ δ * ε₃ := (div_le_iff₀ hε₃).mp (by linarith)
+  have hδε₃ : 1 ≤ δ * ε₃ ^ 2 := (div_le_iff₀ (by positivity)).mp (by linarith)
+  have hδc₀ : |c₀| ≤ δ * ε := (div_le_iff₀ hε).mp (by linarith)
+  have hδ1 : 1 ≤ G.minDegree := by
+    have : (1 : ℝ) ≤ δ := by linarith
+    exact Nat.one_le_cast.mp this
+  have hne : Nonempty V := by
+    by_contra hV
+    rw [not_nonempty_iff] at hV
+    rw [G.minDegree_of_subsingleton] at hδ1
+    omega
+  -- every graph of the descent keeps `ε₃ δ` of the degree, enough for Corollary 3
+  have hkey : ∀ x : ℝ, ε₃ * δ ≤ x →
+      c₄ ≤ x ∧ 1 ≤ x ∧ (1 / 2) * Real.log δ ≤ Real.log x := by
+    intro x hx
+    have hε₃δ : 1 ≤ ε₃ * δ := by nlinarith
+    refine ⟨by linarith [le_abs_self c₄], by linarith, ?_⟩
+    have hδpos : 0 < δ := by nlinarith
+    have h1 := Real.log_le_log (by positivity) hx
+    rw [Real.log_mul hε₃.ne' hδpos.ne'] at h1
+    have h2 := Real.log_nonneg hδε₃
+    rw [Real.log_mul hδpos.ne' (by positivity), Real.log_pow] at h2
+    push_cast at h2
+    linarith
+  have hlower : ∀ (W : Type) [Fintype W] (G' : SimpleGraph W) (f : G' →g G),
+      Function.Injective f → (1 / 2) * Real.log δ ≤ Real.log (G'.minDegree : ℝ) →
+        a₂ * Real.log (G'.minDegree : ℝ) ≤ ∑ᶠ a ∈ G'.cycleLengths, (1 : ℝ) / a →
+          a₂ / 2 * Real.log δ ≤ ∑ᶠ a ∈ G.cycleLengths, (1 : ℝ) / a := by
+    intro W _ G' f hf hl h
+    calc a₂ / 2 * Real.log δ = a₂ * ((1 / 2) * Real.log δ) := by ring
+      _ ≤ a₂ * Real.log (G'.minDegree : ℝ) := mul_le_mul_of_nonneg_left hl ha₂.le
+      _ ≤ _ := h.trans (reciprocal_cycleLengths_le_of_injective_hom f hf)
+  -- first Corollary 4 step, on the subgraph attaining `p(G, ε)`
+  obtain ⟨W₂, i₂, j₂, G₂, f₂, hf₂, hδ₂, hW₂⟩ :=
+    exists_small_dense_graph G hε (by linarith) hδ1
+  have d₂ : η * δ ≤ (G₂.minDegree : ℝ) := by rw [hηdef]; linarith
+  obtain ⟨hc₂, h1₂, hl₂⟩ := hkey _ (le_trans (mul_le_mul_of_nonneg_right hε₃η hδ0) d₂)
+  rcases theorem3_step hε₂ hε₂1.le hcor G₂ hc₂ (by exact_mod_cast h1₂) with h | 
+    ⟨W₄, i₄, j₄, G₄, f₄, hf₄, hδ₄, hW₄⟩
+  · exact Or.inl (hlower W₂ G₂ f₂ hf₂ hl₂ h)
+  have d₄ : η * η * δ ≤ (G₄.minDegree : ℝ) := by
+    have : η * (G₂.minDegree : ℝ) ≤ ε₂ * (G₂.minDegree : ℝ) / 8 := by
+      have := mul_le_mul_of_nonneg_right hεε₂ (Nat.cast_nonneg (α := ℝ) G₂.minDegree)
+      rw [hηdef]; linarith
+    calc η * η * δ = η * (η * δ) := by ring
+      _ ≤ η * (G₂.minDegree : ℝ) := mul_le_mul_of_nonneg_left d₂ hη.le
+      _ ≤ _ := this.trans hδ₄
+  obtain ⟨hc₄', h1₄, hl₄⟩ := hkey _ (le_trans (mul_le_mul_of_nonneg_right hε₃ηη hδ0) d₄)
+  rcases theorem3_step hε₂ hε₂1.le hcor G₄ hc₄' (by exact_mod_cast h1₄) with h |
+    ⟨W₆, i₆, j₆, G₆, f₆, hf₆, hδ₆, hW₆⟩
+  · exact Or.inl (hlower W₄ G₄ (f₂.comp f₄) (hf₂.comp hf₄) hl₄ h)
+  have d₆ : η * η * η * δ ≤ (G₆.minDegree : ℝ) := by
+    have : η * (G₄.minDegree : ℝ) ≤ ε₂ * (G₄.minDegree : ℝ) / 8 := by
+      have := mul_le_mul_of_nonneg_right hεε₂ (Nat.cast_nonneg (α := ℝ) G₄.minDegree)
+      rw [hηdef]; linarith
+    calc η * η * η * δ = η * (η * η * δ) := by ring
+      _ ≤ η * (G₄.minDegree : ℝ) := mul_le_mul_of_nonneg_left d₄ hη.le
+      _ ≤ _ := this.trans hδ₆
+  right
+  obtain ⟨H, hHcard, hHdeg⟩ :=
+    exists_subgraph_of_injective_hom (f₂.comp (f₄.comp f₆)) (hf₂.comp (hf₄.comp hf₆))
+  refine ⟨H, ?_, ?_⟩
+  · calc ε₃ * δ = η * η * η * δ := by rw [hε₃def]; ring
+      _ ≤ (G₆.minDegree : ℝ) := d₆
+      _ ≤ _ := by exact_mod_cast hHdeg
+  -- the order of `H` is `O(log² log² p)` with `p = p(G, ε)`
+  rw [hHcard]
+  set p : ℕ := gksPathOrder G ε with hpdef
+  have hp : ε * δ < p := lt_gksPathOrder_self G (by linarith)
+  have hpc₀ : c₀ ≤ (p : ℝ) := by linarith [le_abs_self c₀]
+  have hW₂p : (Fintype.card W₂ : ℝ) ≤ 2 * p := by exact_mod_cast hW₂
+  have hW₂1 : (1 : ℝ) ≤ Fintype.card W₂ := by exact_mod_cast Fintype.card_pos
+  have hW₄1 : (1 : ℝ) ≤ Fintype.card W₄ := by exact_mod_cast Fintype.card_pos
+  have hlog₂ : Real.log (Fintype.card W₂) ^ 2 ≤ Real.log (2 * p) ^ 2 :=
+    pow_le_pow_left₀ (Real.log_nonneg hW₂1) (Real.log_le_log (by linarith) hW₂p) 2
+  have hW₄p : (Fintype.card W₄ : ℝ) ≤ 18 * Real.log (2 * p) ^ 2 := by linarith
+  have hlog₄ : Real.log (Fintype.card W₄) ^ 2 ≤ Real.log (18 * Real.log (2 * p) ^ 2) ^ 2 :=
+    pow_le_pow_left₀ (Real.log_nonneg hW₄1) (Real.log_le_log (by linarith) hW₄p) 2
+  have hmargin := hc₀ p hpc₀ (Fintype.card W₆) (by linarith)
+  have hmono : p ≤ gksPathOrder G (1 / 82944) :=
+    gksPathOrder_mono hε1 ⊤ ⟨Classical.arbitrary V, trivial⟩
+      (top_eligible_of_le_one G (by norm_num))
+  have : 2 ^ (16 * (Fintype.card W₆ + 1) + M) + 2 ≤ p := by exact_mod_cast hmargin
+  exact this.trans hmono
 
 /-- Theorem 3 and Corollary 1 of GKS give either the logarithmic bound
 directly or a smaller subgraph and a fixed reciprocal contribution above its order. -/
