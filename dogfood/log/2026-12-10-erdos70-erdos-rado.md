@@ -232,3 +232,11 @@ fixed_now: 0
 - formalization.yaml は v0.4 のスキーマとテンプレートの検査を通過（`classification.arxiv` は `math.LO`・`math.CO`）。事前検査は 1 回目で `status: pass`、警告・エラーなし（5 分 9 秒）。CI も通過（3 分）
 - 申請: submission `81xifua4dgrf`（トークンは `/Users/admin/g/erdos30-preflight/secret/access_token.81xifua4dgrf`、表示は伏せた）。タグと gist は検証の後に消した。審査はふりかえりのときに見る
 - 準備から申請まで約 30 分。friction なし（65 の手順をそのまま使えた）
+
+## 再申請（2026-12-11、ルール 6・ADR 0029）
+
+- `81xifua4dgrf` の審査（`codex:gpt-6.2-sol`、blocking）: (a) 著者の欄の人間の寄与が書かれていない、(b) README の概略が背理法の仮定「型 ω + m の赤の集合がない」（両方の場合で青の三つ組を与える）と、場合 2 の数え上げの前の無限 Ramsey による間引きを落としていた
+- 概略・docstring は Lean から書き直す subagent に任せ、別の新しい subagent に突き合わせさせた。突き合わせで `Proof.lean` のモジュールの docstring 1 件（青の 4 点集合がないことは背理法の仮定ではなく `real_arrow` の仮定）と、65 から写した `lake-manifest.json` のパッケージ名 `Erdos65GKS` が出て、直した。書き直しの subagent は `p` の式、`real_arrow` の `m ≥ 4`（実際は仮定なし）、場合 1 の詳細も直した
+- 寄与は 65 と同じ書き方（README の「Contributions and provenance」と `automation.notes`）。70 は全 commit に Claude の trailer があり、Codex の区間はない
+- commit 0a1be3e。ローカルのビルド・CI・事前検査（`status: pass`、警告・エラーなし）を通過。submission `9rqazy5nz7zt`（トークンは `/Users/admin/g/erdos30-preflight/secret/access_token.9rqazy5nz7zt`、表示は伏せた）
+- 1 回目・2 回目の申請は 429（9 分以内の申請の回数制限、続いて「同じ申請者の検証は同時に 1 件」）。65 が `verifying` の間は断られ、`awaiting-review` になれば通る（12-10 も 65 の審査待ちの間に 70 を出せた）。2 件続けて出すときは、1 件目が `awaiting-review` になってから出す

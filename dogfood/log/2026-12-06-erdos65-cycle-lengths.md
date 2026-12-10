@@ -701,3 +701,15 @@ fixed_now: 0
 friction（投稿の区間）:
 
 70. formalization.yaml の `classification.arxiv` を v0.4 のスキーマは任意とし、Palomar の事前検査だけが必須とした。スキーマの検査を通っても事前検査で落ちた（費用: 事前検査のやり直し 1）。投稿の手順に「`classification.arxiv` を必ず書く」を足す
+
+## 再申請（2026-12-11、ルール 6・ADR 0029）
+
+- `158wqgodhbrp` の審査（`codex:gpt-6.2-sol`、blocking）: (a) 著者の欄の人間の寄与が書かれていない、(b) README の手順 2（Theorem 1 は区間の全偶数ではなく `n/8` 個の相異なる長さ ≤ `4n+2` を数える）と最後の降下（頂点数ではなく相異なる閉路長の数の強い帰納法）が Lean と違う
+- 概略・formalization.yaml の出典の注・`GKS.lean` のモジュールの docstring は、Lean から書き直す subagent に任せ、別の新しい subagent に突き合わせさせた。突き合わせで 5 件（手順 1 の最大化の存在の理由、手順 2 の閾値 `M` の量化の順、手順 4 の `ε`、ファイルの一覧、docstring の Theorem 1 の仮定）が出て、直した
+- 寄与（2026-12-11 のユーザーの決定）: README の「Contributions and provenance」と `automation.notes` に、nyapicom が Aquifer と作業の進め方を設計・指示し申請を判断したこと、証明の計画・Lean・確認はエージェントであることを書いた
+- 来歴の誤りを見つけて直した: 12-06〜07 の区間（最初の計画、最小次数への帰着、§2 の根付き木・三四分木・crown、§3 の join・cone・二分極大三四分木）は Codex CLI の GPT-6.2-sol（`~/.codex/sessions` の記録と、Claude の trailer のない commit で確かめた）。申請時の formalization.yaml は Claude だけを挙げていた。`automation.methods` に 2 つ目の方法として足した
+- commit 624a6fc。ローカルのビルド・CI・事前検査（`status: pass`、警告・エラーなし）を通過。submission `cj0ahxjc9gtr`（トークンは `/Users/admin/g/erdos30-preflight/secret/access_token.cj0ahxjc9gtr`、表示は伏せた）
+
+friction（再申請の区間）:
+
+71. 区間を Codex と分担した問題で、投稿の formalization.yaml の `automation.methods` を書いた親が自分のモデルだけを挙げた。記録の担当の区間からモデルを拾う手順がなかった（費用: 調べ直し 4）。投稿の手順に「`automation.methods` は記録・commit の trailer から担当したモデルをすべて挙げる」を足す
