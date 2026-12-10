@@ -2124,73 +2124,6 @@ lemma GksRootedTree.claim4 {V : Type*} [Fintype V] {G : SimpleGraph V}
   have h4 : M ^ 4 * 81 ^ j * 2 ^ (4 * t) ≤ M ^ 4 * 81 ^ j * 2 ^ j := Nat.mul_le_mul_left _ h3
   omega
 
-/-- A path ends at the far end only: its first vertex is not in the tail of its support. -/
-lemma start_not_mem_support_tail {V : Type*} {G : SimpleGraph V} {u v : V}
-    {p : G.Walk u v} (hp : p.IsPath) : u ∉ p.support.tail := by
-  have hnd := hp.support_nodup
-  rw [← Walk.cons_tail_support] at hnd
-  exact (List.nodup_cons.mp hnd).1
-
-/-- Two paths `u → v` and `v → w` that share only the vertex `v` concatenate to a path.
-Use it to glue path pieces (tree paths, joins) into a longer path. -/
-lemma isPath_append_of_inter {V : Type*} {G : SimpleGraph V} {u v w : V}
-    {p : G.Walk u v} {q : G.Walk v w} (hp : p.IsPath) (hq : q.IsPath)
-    (h : ∀ x ∈ p.support, x ∈ q.support → x = v) : (p.append q).IsPath := by
-  rw [Walk.isPath_append]
-  refine ⟨hp, hq.tail, ?_⟩
-  intro x hxp hxq
-  have hxv := h x hxp (List.mem_of_mem_tail hxq)
-  subst hxv
-  exact start_not_mem_support_tail hq hxq
-
-/-- Two paths `u → v` and `v → u` meeting only at their ends close a cycle, so the sum of
-their lengths is a cycle length once it is at least `3`. -/
-lemma length_add_mem_cycleLengths_of_paths {V : Type*} {G : SimpleGraph V} {u v : V}
-    {p : G.Walk u v} {q : G.Walk v u} (hp : p.IsPath) (hq : q.IsPath)
-    (h : ∀ x ∈ p.support, x ∈ q.support → x = u ∨ x = v)
-    (hlen : 3 ≤ p.length + q.length) : p.length + q.length ∈ G.cycleLengths := by
-  refine ⟨u, p.append q, hp.isCycle_append hq ?_ (by omega), Walk.length_append _ _⟩
-  intro x hxp hxq
-  rcases h x (List.mem_of_mem_tail hxp) (List.mem_of_mem_tail hxq) with rfl | rfl
-  · exact start_not_mem_support_tail hp hxp
-  · exact start_not_mem_support_tail hq hxq
-
-/-- A closed chain of four paths `P : u → v`, `J₂ : v → b`, `Q : b → a`, `J₁ : a → u` is a
-cycle when `P` and `Q` are disjoint paths inside a set `S`, the connecting paths `J₁`, `J₂`
-meet `S` only at their ends and meet each other only inside `S`. Use it for the cycles of
-Gyárfás–Komlós–Szemerédi: two disjoint tree paths closed by two joins (edges or two-edge
-paths through vertices outside the tree). -/
-lemma length_mem_cycleLengths_of_four_paths {V : Type*} {G : SimpleGraph V} {S : Set V}
-    {u v b a : V} {P : G.Walk u v} {J₂ : G.Walk v b} {Q : G.Walk b a} {J₁ : G.Walk a u}
-    (hP : P.IsPath) (hJ₂ : J₂.IsPath) (hQ : Q.IsPath) (hJ₁ : J₁.IsPath)
-    (hPS : ∀ x ∈ P.support, x ∈ S) (hQS : ∀ x ∈ Q.support, x ∈ S)
-    (hPQ : ∀ x ∈ P.support, x ∉ Q.support)
-    (hJ₁S : ∀ x ∈ J₁.support, x ∈ S → x = a ∨ x = u)
-    (hJ₂S : ∀ x ∈ J₂.support, x ∈ S → x = v ∨ x = b)
-    (hJJ : ∀ x ∈ J₁.support, x ∈ J₂.support → x ∈ S)
-    (hlen : 3 ≤ P.length + J₂.length + Q.length + J₁.length) :
-    P.length + J₂.length + Q.length + J₁.length ∈ G.cycleLengths := by
-  have h1 : (P.append J₂).IsPath := by
-    refine isPath_append_of_inter hP hJ₂ fun x hxP hxJ => ?_
-    rcases hJ₂S x hxJ (hPS x hxP) with h | rfl
-    · exact h
-    · exact absurd Q.start_mem_support (hPQ x hxP)
-  have h2 : ((P.append J₂).append Q).IsPath := by
-    refine isPath_append_of_inter h1 hQ fun x hx hxQ => ?_
-    rcases (Walk.mem_support_append_iff _ _).mp hx with hxP | hxJ
-    · exact absurd hxQ (hPQ x hxP)
-    · rcases hJ₂S x hxJ (hQS x hxQ) with rfl | h
-      · exact absurd hxQ (hPQ x P.end_mem_support)
-      · exact h
-  have h3 := length_add_mem_cycleLengths_of_paths h2 hJ₁ (fun x hx hxJ => by
-    rcases (Walk.mem_support_append_iff _ _).mp hx with hx | hxQ
-    · rcases (Walk.mem_support_append_iff _ _).mp hx with hxP | hxJ₂
-      · exact (hJ₁S x hxJ (hPS x hxP)).symm
-      · exact (hJ₁S x hxJ (hJJ x hxJ hxJ₂)).symm
-    · exact (hJ₁S x hxJ (hQS x hxQ)).symm)
-    (by rw [Walk.length_append, Walk.length_append]; omega)
-  rwa [Walk.length_append, Walk.length_append] at h3
-
 namespace GksRootedTree
 
 variable {V : Type*} {G : SimpleGraph V} (T : GksRootedTree G)
@@ -2248,7 +2181,7 @@ lemma exists_path_through_children {u c₁ c₂ v w : T.graph.verts}
   obtain ⟨q₁, hq₁, hl₁, hs₁⟩ := T.exists_down_path hvu
   obtain ⟨q₂, hq₂, hl₂, hs₂⟩ := T.exists_down_path hwu
   refine ⟨q₁.reverse.append q₂, ?_, ?_, ?_⟩
-  · refine isPath_append_of_inter hq₁.reverse hq₂ fun y hy1 hy2 => ?_
+  · refine AquiferMemo.isPath_append_of_inter hq₁.reverse hq₂ fun y hy1 hy2 => ?_
     rw [Walk.support_reverse, List.mem_reverse] at hy1
     by_contra hyu
     obtain ⟨hyu', hvy⟩ := hs₁ y hy1
@@ -2386,8 +2319,8 @@ lemma cycle_of_tree_paths_and_joins {x c₁ c₂ z z' a b : T.graph.verts}
     have hz'b : z' = b := Subtype.ext heq
     exact hb (hz'b ▸ T.mem_cone_trans (T.child_mem_cone hc₂) hz')
   rw [← hPl]
-  refine length_mem_cycleLengths_of_four_paths (S := T.graph.verts) hP hJ₂ hQ hJ₁ ?_ ?_ ?_
-    hJ₁T hJ₂T hJJ (by omega)
+  refine AquiferMemo.length_mem_cycleLengths_of_four_paths (S := T.graph.verts)
+    hP hJ₂ hQ hJ₁ ?_ ?_ ?_ hJ₁T hJ₂T hJJ (by omega)
   · intro y hy
     obtain ⟨y', rfl, _⟩ := hPs y hy
     exact y'.property
@@ -2401,6 +2334,41 @@ lemma cycle_of_tree_paths_and_joins {x c₁ c₂ z z' a b : T.graph.verts}
     rcases hab with h | h
     · exact ha (T.mem_cone_trans hy'x h)
     · exact hb (T.mem_cone_trans hy'x h)
+
+/-- The tree path `U'(a, b)` of GKS between two vertices of the same depth, as a path
+`b → a` of `G`: it has length `2 (depth a - depth u)` for a common ancestor `u` of `a` and `b`
+(their lowest one), and each of its vertices is an ancestor of `a` or of `b`. -/
+lemma exists_graph_path_same_depth {a b : T.graph.verts} (hd : T.depth a = T.depth b) :
+    ∃ Q : G.Walk b.val a.val, Q.IsPath ∧
+      (∃ u, a ∈ T.cone u ∧ b ∈ T.cone u ∧ Q.length = 2 * (T.depth a - T.depth u)) ∧
+      ∀ y ∈ Q.support, ∃ y' : T.graph.verts, y'.val = y ∧ (a ∈ T.cone y' ∨ b ∈ T.cone y') := by
+  by_cases hab : a = b
+  · subst hab
+    refine ⟨Walk.nil, Walk.IsPath.nil, ⟨a, T.mem_cone_self a, T.mem_cone_self a, by simp⟩, ?_⟩
+    intro y hy
+    simp only [Walk.support_nil, List.mem_singleton] at hy
+    exact ⟨a, hy.symm, Or.inl (T.mem_cone_self a)⟩
+  · obtain ⟨u, c₁, c₂, hc₁, hc₂, hne, hac, hbc⟩ := T.exists_lca_children hab hd
+    obtain ⟨Q, hQ, hl, hs⟩ :=
+      T.exists_graph_path_through_children hc₂ hc₁ (Ne.symm hne) hbc hac
+    have hcu := T.child_mem_cone hc₁
+    have hcu' := T.child_mem_cone hc₂
+    refine ⟨Q, hQ, ⟨u, T.mem_cone_trans hcu hac, T.mem_cone_trans hcu' hbc, by omega⟩, ?_⟩
+    intro y hy
+    obtain ⟨y', hy', _, h⟩ := hs y hy
+    exact ⟨y', hy', h.symm⟩
+
+/-- GKS §3: an `n`-neighbor `a` of a vertex `z` in a cone rooted less than `n` levels below the
+top lies outside that cone. So the path `U'(a, b)` between `n`-neighbors avoids the cone `S` of
+Claim 3, which contains the tree `U`. -/
+lemma not_mem_cone_of_coneDistance [Finite V] {y z a : T.graph.verts} {n : ℕ}
+    (hz : z ∈ T.cone y) (hza : T.coneDistance z a = n) (hy : T.height < T.depth y + n) :
+    a ∉ T.cone y := by
+  intro ha
+  have h1 := T.coneDistance_le_coneHeight hz ha
+  have h2 := T.coneHeight_le y
+  have h3 := T.depth_le_height y
+  omega
 
 end GksRootedTree
 

@@ -495,4 +495,77 @@ lemma eventually_mul_pow_mul_pow_lt_pow (c k a b : ℕ) (hab : a < b) :
       _ = b ^ n := one_mul _
   exact_mod_cast hreal
 
+section WalkCycles
+
+open SimpleGraph
+
+/-- A path ends at the far end only: its first vertex is not in the tail of its support. -/
+lemma start_not_mem_support_tail {V : Type*} {G : SimpleGraph V} {u v : V}
+    {p : G.Walk u v} (hp : p.IsPath) : u ∉ p.support.tail := by
+  have hnd := hp.support_nodup
+  rw [← Walk.cons_tail_support] at hnd
+  exact (List.nodup_cons.mp hnd).1
+
+/-- Two paths `u → v` and `v → w` that share only the vertex `v` concatenate to a path.
+Use it to glue path pieces (tree paths, joins) into a longer path. -/
+lemma isPath_append_of_inter {V : Type*} {G : SimpleGraph V} {u v w : V}
+    {p : G.Walk u v} {q : G.Walk v w} (hp : p.IsPath) (hq : q.IsPath)
+    (h : ∀ x ∈ p.support, x ∈ q.support → x = v) : (p.append q).IsPath := by
+  rw [Walk.isPath_append]
+  refine ⟨hp, hq.tail, ?_⟩
+  intro x hxp hxq
+  have hxv := h x hxp (List.mem_of_mem_tail hxq)
+  subst hxv
+  exact start_not_mem_support_tail hq hxq
+
+/-- Two paths `u → v` and `v → u` meeting only at their ends close a cycle, so the sum of
+their lengths is a cycle length once it is at least `3`. -/
+lemma length_add_mem_cycleLengths_of_paths {V : Type*} {G : SimpleGraph V} {u v : V}
+    {p : G.Walk u v} {q : G.Walk v u} (hp : p.IsPath) (hq : q.IsPath)
+    (h : ∀ x ∈ p.support, x ∈ q.support → x = u ∨ x = v)
+    (hlen : 3 ≤ p.length + q.length) : p.length + q.length ∈ G.cycleLengths := by
+  refine ⟨u, p.append q, hp.isCycle_append hq ?_ (by omega), Walk.length_append _ _⟩
+  intro x hxp hxq
+  rcases h x (List.mem_of_mem_tail hxp) (List.mem_of_mem_tail hxq) with rfl | rfl
+  · exact start_not_mem_support_tail hp hxp
+  · exact start_not_mem_support_tail hq hxq
+
+/-- A closed chain of four paths `P : u → v`, `J₂ : v → b`, `Q : b → a`, `J₁ : a → u` is a
+cycle when `P` and `Q` are disjoint paths inside a set `S`, the connecting paths `J₁`, `J₂`
+meet `S` only at their ends and meet each other only inside `S`. Use it for the cycles of
+Gyárfás–Komlós–Szemerédi: two disjoint tree paths closed by two joins (edges or two-edge
+paths through vertices outside the tree). -/
+lemma length_mem_cycleLengths_of_four_paths {V : Type*} {G : SimpleGraph V} {S : Set V}
+    {u v b a : V} {P : G.Walk u v} {J₂ : G.Walk v b} {Q : G.Walk b a} {J₁ : G.Walk a u}
+    (hP : P.IsPath) (hJ₂ : J₂.IsPath) (hQ : Q.IsPath) (hJ₁ : J₁.IsPath)
+    (hPS : ∀ x ∈ P.support, x ∈ S) (hQS : ∀ x ∈ Q.support, x ∈ S)
+    (hPQ : ∀ x ∈ P.support, x ∉ Q.support)
+    (hJ₁S : ∀ x ∈ J₁.support, x ∈ S → x = a ∨ x = u)
+    (hJ₂S : ∀ x ∈ J₂.support, x ∈ S → x = v ∨ x = b)
+    (hJJ : ∀ x ∈ J₁.support, x ∈ J₂.support → x ∈ S)
+    (hlen : 3 ≤ P.length + J₂.length + Q.length + J₁.length) :
+    P.length + J₂.length + Q.length + J₁.length ∈ G.cycleLengths := by
+  have h1 : (P.append J₂).IsPath := by
+    refine isPath_append_of_inter hP hJ₂ fun x hxP hxJ => ?_
+    rcases hJ₂S x hxJ (hPS x hxP) with h | rfl
+    · exact h
+    · exact absurd Q.start_mem_support (hPQ x hxP)
+  have h2 : ((P.append J₂).append Q).IsPath := by
+    refine isPath_append_of_inter h1 hQ fun x hx hxQ => ?_
+    rcases (Walk.mem_support_append_iff _ _).mp hx with hxP | hxJ
+    · exact absurd hxQ (hPQ x hxP)
+    · rcases hJ₂S x hxJ (hQS x hxQ) with rfl | h
+      · exact absurd hxQ (hPQ x P.end_mem_support)
+      · exact h
+  have h3 := length_add_mem_cycleLengths_of_paths h2 hJ₁ (fun x hx hxJ => by
+    rcases (Walk.mem_support_append_iff _ _).mp hx with hx | hxQ
+    · rcases (Walk.mem_support_append_iff _ _).mp hx with hxP | hxJ₂
+      · exact (hJ₁S x hxJ (hPS x hxP)).symm
+      · exact (hJ₁S x hxJ (hJJ x hxJ hxJ₂)).symm
+    · exact (hJ₁S x hxJ (hQS x hxQ)).symm)
+    (by rw [Walk.length_append, Walk.length_append]; omega)
+  rwa [Walk.length_append, Walk.length_append] at h3
+
+end WalkCycles
+
 end AquiferMemo
