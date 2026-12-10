@@ -21,8 +21,8 @@ size ℵ₁ (ℝ has no subset of type ω₁ or ω₁*). The proof:
    type ω + m with |V| < n₀ (Case 2: counting in H gives a point x₂ ∈ H with all triples with
    x₂ blue, and a blue triple of the ω + m set completes a blue 4-set).
 
-次: Work, section 4 (`exists_A_H`, `case_one`, `case_two`, `real_arrow`: Theorem 31 (30) for ℝ;
-sections 1–3 are proved, section 2 lemmas are in `AquiferMemo.Uncountable`).
+次: Work, section 5 (`omegaPlus_embedding`, `erdos_rado`: translate `real_arrow` to the
+formal-conjectures statement; sections 1–4 are proved).
 -/
 import FormalConjectures.ErdosProblems.«70»
 import AquiferMemo.Ramsey
@@ -359,6 +359,23 @@ lemma blocks_arrow (p m : ℕ) (f : Fin p → ℕ → ℝ) (hmono : ∀ v, Stric
 def NoBlueFour (red : ℝ → ℝ → ℝ → Prop) : Prop :=
   ¬ ∃ s : Finset ℝ, s.card = 4 ∧ TripleHom (fun x y z => ¬ red x y z) (s : Set ℝ)
 
+/-- Four increasing reals all of whose four triples are blue contradict `NoBlueFour`. -/
+lemma blue_four {red : ℝ → ℝ → ℝ → Prop} (hblue : NoBlueFour red) {a b c d : ℝ}
+    (hab : a < b) (hbc : b < c) (hcd : c < d) (h1 : ¬ red a b c) (h2 : ¬ red a b d)
+    (h3 : ¬ red a c d) (h4 : ¬ red b c d) : False := by
+  apply hblue
+  refine ⟨{a, b, c, d}, ?_, ?_⟩
+  · have hac := hab.trans hbc
+    have had := hac.trans hcd
+    have hbd := hbc.trans hcd
+    simp [Finset.card_insert_of_notMem, hab.ne, hac.ne, had.ne, hbc.ne, hbd.ne, hcd.ne]
+  · intro x hx y hy z hz hxy hyz
+    simp only [Finset.coe_insert, Finset.coe_singleton, Set.mem_insert_iff,
+      Set.mem_singleton_iff] at hx hy hz
+    rcases hx with rfl | rfl | rfl | rfl <;> rcases hy with rfl | rfl | rfl | rfl <;>
+      rcases hz with rfl | rfl | rfl | rfl <;>
+      first | assumption | (exfalso; linarith)
+
 /-- Step 2 (p. 455): without a red set of type `ω + m` and a blue 4-set, there are an uncountable
 `A` and a `p`-set `H` above it with every triple `x₀ ∈ A`, `x₁ < x₂ ∈ H` red. -/
 lemma exists_A_H (m p : ℕ) (red : ℝ → ℝ → ℝ → Prop) (hblue : NoBlueFour red)
@@ -366,7 +383,44 @@ lemma exists_A_H (m p : ℕ) (red : ℝ → ℝ → ℝ → Prop) (hblue : NoBlu
     ∃ A : Set ℝ, ¬ A.Countable ∧ ∃ H : Finset ℝ, H.card = p ∧
       (∀ a ∈ A, ∀ h ∈ H, a < h) ∧
       ∀ x₀ ∈ A, ∀ x₁ ∈ H, ∀ x₂ ∈ H, x₁ < x₂ → red x₀ x₁ x₂ := by
-  sorry
+  obtain ⟨z₀, hlo, hhi⟩ := exists_split (A := Set.univ) Set.not_countable_univ
+  obtain ⟨B, hB, hBord⟩ := exists_blocks hhi
+  choose s hs hsB using fun i => exists_strictMono (hB i).2
+  let f : Fin p → ℕ → ℝ := fun v => s v
+  have hfz : ∀ v n, z₀ < f v n := fun v n => ((hB v).1 (hsB v n)).2
+  have hord : ∀ v w, v < w → ∀ i j, f v i < f w j := fun v w hvw i j =>
+    hBord v w hvw _ (hsB v i) _ (hsB w j)
+  let C := ⋃ v, Set.range (f v)
+  have hC : C.Countable := Set.countable_iUnion fun v => Set.countable_range _
+  have hCz : ∀ x ∈ C, z₀ < x := by
+    intro x hx
+    obtain ⟨v, n, rfl⟩ := Set.mem_iUnion.mp hx
+    exact hfz v n
+  let X : Finset ℝ → Set ℝ := fun D =>
+    {x₀ | x₀ < z₀ ∧ ∀ x₁ ∈ D, ∀ x₂ ∈ D, x₁ < x₂ → red x₀ x₁ x₂}
+  by_cases hX : ∃ D : Finset ℝ, ↑D ⊆ C ∧ D.card = p ∧ ¬ (X D).Countable
+  · obtain ⟨D, hDC, hDp, hXD⟩ := hX
+    exact ⟨X D, hXD, D, hDp, fun a ha h hh => ha.1.trans (hCz h (hDC hh)), fun x₀ hx₀ => hx₀.2⟩
+  push_neg at hX
+  let 𝒟 : Set (Finset ℝ) := {D | ↑D ⊆ C ∧ D.card = p}
+  have h𝒟 : 𝒟.Countable := by
+    refine ((Set.countable_ofPred_finite_subset hC).preimage Finset.coe_injective).mono ?_
+    intro D hD
+    exact ⟨D.finite_toSet, hD.1⟩
+  have hE : (⋃ D ∈ 𝒟, X D).Countable := h𝒟.biUnion fun D hD => hX D hD.1 hD.2
+  obtain ⟨z₁, hz₁, hz₁E⟩ := Set.not_subset.mp fun h => hlo (hE.mono h)
+  have hz₁z : z₁ < z₀ := hz₁.2
+  rcases blocks_arrow p m f (fun v => hs v) hord (fun x y => red z₁ x y) with
+    ⟨D, hDp, hDC, hD⟩ | ⟨T, hTC, hT, hTb⟩
+  · exact absurd (Set.mem_iUnion₂.mpr ⟨D, ⟨hDC, hDp⟩,
+      (⟨hz₁z, fun x₁ h₁ x₂ h₂ h => hD x₁ h₁ x₂ h₂ h⟩ : z₁ ∈ X D)⟩) hz₁E
+  · exfalso
+    have hnot : ¬ TripleHom red T := fun h => hred ⟨T, hT, h⟩
+    unfold TripleHom at hnot
+    push_neg at hnot
+    obtain ⟨a, ha, b, hb, c, hc, hab, hbc, habc⟩ := hnot
+    exact blue_four hblue (hz₁z.trans (hCz a (hTC ha))) hab hbc (hTb _ ha _ hb hab)
+      (hTb _ ha _ hc (hab.trans hbc)) (hTb _ hb _ hc hbc) habc
 
 /-- Case 1 (p. 455): an increasing sequence in `A` whose pairs each have at least `N` red
 completions in `H`, where `N → (m red, 4 blue)³`, yields a red set of type `ω + m`. -/
@@ -378,7 +432,49 @@ lemma case_one (m N : ℕ) (red : ℝ → ℝ → ℝ → Prop) (hblue : NoBlueF
     (hAH : ∀ i, ∀ x₁ ∈ H, ∀ x₂ ∈ H, x₁ < x₂ → red (f i) x₁ x₂)
     (hV : ∀ i j, i < j → N ≤ (H.filter (fun x₂ => red (f i) (f j) x₂)).card) :
     ∃ T, OmegaPlus m T ∧ TripleHom red T := by
-  sorry
+  have ht : ∀ i j, i < j → ∃ t ⊆ H.filter (fun x₂ => red (f i) (f j) x₂),
+      t.card = m ∧ TripleHom red (t : Set ℝ) := by
+    intro i j hij
+    rcases hN _ (hV i j hij) with h | ⟨t, -, ht4, htb⟩
+    · exact h
+    · exact absurd ⟨t, ht4, htb⟩ hblue
+  choose! t htV htm htr using ht
+  let c : ℕ → ℕ → {s // s ∈ H.powerset} := fun i j =>
+    ⟨t i j ∩ H, Finset.mem_powerset.mpr Finset.inter_subset_right⟩
+  obtain ⟨φ, hφ, t₀, ht₀⟩ := ramsey_pairs c
+  have htH : ∀ i j, i < j → t i j ⊆ H := fun i j hij =>
+    (htV i j hij).trans (Finset.filter_subset _ _)
+  have ht₀eq : ∀ i j, i < j → t (φ i) (φ j) = t₀.1 := fun i j hij => by
+    rw [← ht₀ i j hij]
+    exact (Finset.inter_eq_left.mpr (htH _ _ (hφ hij))).symm
+  have h01 : (0 : ℕ) < 1 := one_pos
+  have hsm : t₀.1.card = m := by rw [← ht₀eq 0 1 h01]; exact htm _ _ (hφ h01)
+  have hsr : TripleHom red (t₀.1 : Set ℝ) := by rw [← ht₀eq 0 1 h01]; exact htr _ _ (hφ h01)
+  have hsH : t₀.1 ⊆ H := by rw [← ht₀eq 0 1 h01]; exact htH _ _ (hφ h01)
+  have hsV : ∀ i j, i < j → ∀ x ∈ t₀.1, red (f (φ i)) (f (φ j)) x := fun i j hij x hx => by
+    rw [← ht₀eq i j hij] at hx
+    exact (Finset.mem_filter.mp (htV _ _ (hφ hij) hx)).2
+  obtain ⟨ψ, hψ, hr | hb⟩ := ramsey_triples (fun i j k => red (f (φ i)) (f (φ j)) (f (φ k)))
+  · let F : ℕ → ℝ := fun n => f (φ (ψ n))
+    have hF : StrictMono F := hf.comp (hφ.comp hψ)
+    let g := t₀.1.orderEmbOfFin hsm
+    have hgs : ∀ k, g k ∈ t₀.1 := fun k => t₀.1.orderEmbOfFin_mem hsm k
+    have hFg : ∀ i k, F i < g k := fun i k => hfH _ _ (hsH (hgs k))
+    refine ⟨Set.range F ∪ Set.range g, ⟨F, g, hF, g.strictMono, hFg, rfl⟩, ?_⟩
+    rintro x (⟨i, rfl⟩ | ⟨i, rfl⟩) y (⟨j, rfl⟩ | ⟨j, rfl⟩) z (⟨k, rfl⟩ | ⟨k, rfl⟩) hxy hyz
+    · exact hr _ _ _ (hF.lt_iff_lt.mp hxy) (hF.lt_iff_lt.mp hyz)
+    · exact hsV _ _ (hψ (hF.lt_iff_lt.mp hxy)) _ (hgs k)
+    · exact absurd hyz (hFg k j).not_gt
+    · exact hAH _ _ (hsH (hgs j)) _ (hsH (hgs k)) hyz
+    · exact absurd hxy (hFg j i).not_gt
+    · exact absurd hxy (hFg j i).not_gt
+    · exact absurd hyz (hFg k j).not_gt
+    · exact hsr _ (hgs i) _ (hgs j) _ (hgs k) hxy hyz
+  · have hF : StrictMono (fun n => f (φ (ψ n))) := hf.comp (hφ.comp hψ)
+    exact (blue_four hblue (hF (by norm_num : (0 : ℕ) < 1)) (hF (by norm_num : (1 : ℕ) < 2))
+      (hF (by norm_num : (2 : ℕ) < 3)) (hb 0 1 2 (by norm_num) (by norm_num))
+      (hb 0 1 3 (by norm_num) (by norm_num)) (hb 0 2 3 (by norm_num) (by norm_num))
+      (hb 1 2 3 (by norm_num) (by norm_num))).elim
 
 /-- Case 2 (pp. 456–457): a set of type `ω + m` below `H` whose pairs each have fewer than `N`
 red completions in `H`, with `|H| > (N − 1)(1 + m + m(m − 1)/2)`, yields a blue 4-set unless it
@@ -389,13 +485,115 @@ lemma case_two (m N : ℕ) (red : ℝ → ℝ → ℝ → Prop) (hblue : NoBlueF
     (T : Set ℝ) (hT : OmegaPlus m T) (hTH : ∀ x ∈ T, ∀ h ∈ H, x < h)
     (hV : ∀ x₀ ∈ T, ∀ x₁ ∈ T, x₀ < x₁ → (H.filter (fun x₂ => red x₀ x₁ x₂)).card < N) :
     False := by
-  sorry
+  obtain ⟨f, g, hf, hg, hfg, rfl⟩ := hT
+  let V : ℝ → ℝ → Finset ℝ := fun x₀ x₁ => H.filter (fun x₂ => red x₀ x₁ x₂)
+  have hVH : ∀ x₀ x₁, V x₀ x₁ ∈ H.powerset := fun x₀ x₁ =>
+    Finset.mem_powerset.mpr (Finset.filter_subset _ _)
+  -- Ramsey: `V` constant on pairs of the sequence, and on (sequence point, `g k`) for each `k`
+  let c : ℕ → ℕ → {s // s ∈ H.powerset} × (Fin m → {s // s ∈ H.powerset}) := fun i j =>
+    (⟨V (f i) (f j), hVH _ _⟩, fun k => ⟨V (f i) (g k), hVH _ _⟩)
+  obtain ⟨φ, hφ, col, hcol⟩ := ramsey_pairs c
+  have hfT : ∀ i, f i ∈ Set.range f ∪ Set.range g := fun i => Or.inl ⟨i, rfl⟩
+  have hgT : ∀ k, g k ∈ Set.range f ∪ Set.range g := fun k => Or.inr ⟨k, rfl⟩
+  have hV0 : ∀ i j, i < j → V (f (φ i)) (f (φ j)) = col.1.1 := fun i j hij => by
+    rw [← hcol i j hij]
+  have hVk : ∀ i k, V (f (φ i)) (g k) = (col.2 k).1 := fun i k => by
+    rw [← hcol i (i + 1) (Nat.lt_succ_self i)]
+  -- the red completions of pairs of `g`
+  let U : Finset (Fin m) → Finset ℝ := fun s =>
+    H.filter (fun x₂ => ∀ a ∈ s, ∀ b ∈ s, a < b → red (g a) (g b) x₂)
+  let W : Finset ℝ := col.1.1 ∪ (Finset.univ.biUnion fun k => (col.2 k).1) ∪
+    (Finset.univ.powersetCard 2).biUnion U
+  have h01 : (0 : ℕ) < 1 := one_pos
+  have hcard1 : col.1.1.card ≤ N - 1 := by
+    have := hV _ (hfT (φ 0)) _ (hfT (φ 1)) (hf (hφ h01))
+    rw [← hV0 0 1 h01]
+    exact Nat.le_sub_one_of_lt this
+  have hcard2 : (Finset.univ.biUnion fun k => (col.2 k).1).card ≤ m * (N - 1) := by
+    have := Finset.card_biUnion_le_card_mul (Finset.univ : Finset (Fin m))
+      (fun k => (col.2 k).1) (N - 1) (fun k _ => by
+        have := hV _ (hfT (φ 0)) _ (hgT k) (hfg _ _)
+        rw [← hVk 0 k]
+        exact Nat.le_sub_one_of_lt this)
+    simpa using this
+  have hcard3 : ((Finset.univ.powersetCard 2).biUnion U).card ≤ m * (m - 1) / 2 * (N - 1) := by
+    have := Finset.card_biUnion_le_card_mul ((Finset.univ : Finset (Fin m)).powersetCard 2) U
+      (N - 1) (fun s hs => by
+        obtain ⟨x, y, hxy, rfl⟩ := Finset.card_eq_two.mp (Finset.mem_powersetCard.mp hs).2
+        rcases hxy.lt_or_gt with h | h
+        · have hsub : U {x, y} ⊆ V (g x) (g y) := fun z hz => by
+            simp only [U, Finset.mem_filter] at hz
+            exact Finset.mem_filter.mpr ⟨hz.1, hz.2 x (by simp) y (by simp) h⟩
+          exact (Finset.card_le_card hsub).trans
+            (Nat.le_sub_one_of_lt (hV _ (hgT x) _ (hgT y) (hg h)))
+        · have hsub : U {x, y} ⊆ V (g y) (g x) := fun z hz => by
+            simp only [U, Finset.mem_filter] at hz
+            exact Finset.mem_filter.mpr ⟨hz.1, hz.2 y (by simp) x (by simp) h⟩
+          exact (Finset.card_le_card hsub).trans
+            (Nat.le_sub_one_of_lt (hV _ (hgT y) _ (hgT x) (hg h))))
+    rwa [Finset.card_powersetCard, Finset.card_univ, Fintype.card_fin,
+      Nat.choose_two_right] at this
+  have hW : W.card < H.card := by
+    have e1 : W.card ≤ (col.1.1 ∪ Finset.univ.biUnion fun k => (col.2 k).1).card +
+        ((Finset.univ.powersetCard 2).biUnion U).card := Finset.card_union_le _ _
+    have e2 := Finset.card_union_le col.1.1 (Finset.univ.biUnion fun k => (col.2 k).1)
+    have e3 : (N - 1) + m * (N - 1) + m * (m - 1) / 2 * (N - 1) =
+        (N - 1) * (1 + m + m * (m - 1) / 2) := by ring
+    omega
+  obtain ⟨x₂, hx₂H, hx₂W⟩ : ∃ x₂ ∈ H, x₂ ∉ W := by
+    by_contra h
+    push_neg at h
+    exact absurd (Finset.card_le_card h) (not_le.mpr hW)
+  -- `x₂` is blue with every pair of the thinned set
+  have hx₂ : ∀ a ∈ Set.range (f ∘ φ) ∪ Set.range g, ∀ b ∈ Set.range (f ∘ φ) ∪ Set.range g,
+      a < b → ¬ red a b x₂ := by
+    rintro a (⟨i, rfl⟩ | ⟨k, rfl⟩) b (⟨j, rfl⟩ | ⟨l, rfl⟩) hab hr <;> apply hx₂W
+    · have hij : i < j := (hf.comp hφ).lt_iff_lt.mp hab
+      refine Finset.mem_union_left _ (Finset.mem_union_left _ ?_)
+      rw [← hV0 i j hij]
+      exact Finset.mem_filter.mpr ⟨hx₂H, hr⟩
+    · refine Finset.mem_union_left _ (Finset.mem_union_right _
+        (Finset.mem_biUnion.mpr ⟨l, Finset.mem_univ _, ?_⟩))
+      rw [← hVk i l]
+      exact Finset.mem_filter.mpr ⟨hx₂H, hr⟩
+    · exact absurd hab (hfg _ _).not_gt
+    · have hkl : k < l := hg.lt_iff_lt.mp hab
+      refine Finset.mem_union_right _ (Finset.mem_biUnion.mpr ⟨{k, l}, ?_, ?_⟩)
+      · rw [Finset.mem_powersetCard]
+        exact ⟨Finset.subset_univ _, Finset.card_pair hkl.ne⟩
+      · refine Finset.mem_filter.mpr ⟨hx₂H, ?_⟩
+        intro a ha b hb hab'
+        simp only [Finset.mem_insert, Finset.mem_singleton] at ha hb
+        rcases ha with rfl | rfl <;> rcases hb with rfl | rfl
+        · exact absurd hab' (lt_irrefl _)
+        · exact hr
+        · exact absurd hab' hkl.not_gt
+        · exact absurd hab' (lt_irrefl _)
+  have hsub : ∀ x ∈ Set.range (f ∘ φ) ∪ Set.range g, x ∈ Set.range f ∪ Set.range g := by
+    rintro x (⟨i, rfl⟩ | ⟨k, rfl⟩)
+    exacts [hfT _, hgT _]
+  have hnot : ¬ TripleHom red (Set.range (f ∘ φ) ∪ Set.range g) := fun h =>
+    hred ⟨_, ⟨f ∘ φ, g, hf.comp hφ, hg, fun i j => hfg _ _, rfl⟩, h⟩
+  unfold TripleHom at hnot
+  push_neg at hnot
+  obtain ⟨a, ha, b, hb, c', hc, hab, hbc, habc⟩ := hnot
+  exact blue_four hblue hab hbc (hTH c' (hsub _ hc) x₂ hx₂H) habc (hx₂ a ha b hb hab)
+    (hx₂ a ha c' hc (hab.trans hbc)) (hx₂ b hb c' hc hbc)
 
 /-- Theorem 31 (30) for ℝ: for `m ≥ 4`, a red/blue colouring of the triples of reals without a
 blue 4-set has a red set of type `ω + m`. -/
 lemma real_arrow (m : ℕ) (red : ℝ → ℝ → ℝ → Prop) (hblue : NoBlueFour red) :
     ∃ T, OmegaPlus m T ∧ TripleHom red T := by
-  sorry
+  by_contra hred
+  obtain ⟨N, hN⟩ := finite_ramsey_triples m 4
+  obtain ⟨A, hA, H, hHc, hAH1, hAH⟩ :=
+    exists_A_H m ((N - 1) * (1 + m + m * (m - 1) / 2) + 1) red hblue hred
+  rcases uncountable_arrow m hA (fun x₀ x₁ => N ≤ (H.filter (fun x₂ => red x₀ x₁ x₂)).card) with
+    ⟨f, hf, hfA, hfP⟩ | ⟨T, hTA, hT, hTP⟩
+  · exact hred (case_one m N red hblue (fun s hs => hN s hs red) H f hf
+      (fun i h hh => hAH1 _ (hfA i) h hh) (fun i => hAH _ (hfA i)) hfP)
+  · exact case_two m N red hblue hred H (by rw [hHc]; exact Nat.lt_succ_self _) T hT
+      (fun x hx h hh => hAH1 x (hTA hx) h hh) (fun x₀ h₀ x₁ h₁ hlt => not_le.mp (hTP x₀ h₀ x₁ h₁ hlt))
 
 /-! ## Section 5: the formal-conjectures statement -/
 

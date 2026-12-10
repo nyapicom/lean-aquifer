@@ -2,7 +2,7 @@
 
 結果: in progress（節 2 非可算集合まで。`dogfood/Erdos70ErdosRado.lean` は `check` 通過、`sorry` 7 個）。
 
-次: Work、節 4（`exists_A_H`・`case_one`・`case_two`・`real_arrow`、Theorem 31 (30) の本体）。
+次: Work、節 5（`omegaPlus_embedding`・`erdos_rado`、formal-conjectures の主張への翻訳）。
 
 規則: 前回の 65 の次から served の版で番号順に、未証明の `research solved` を選ぶ。
 66 は `research open`。67（Erdős の不一致問題、Tao 2016）は 2 主張とも Plan で飛ばした:
@@ -109,6 +109,30 @@ plby/lean-proofs `src/latest/ErdosProblems/Erdos67/`（437 ファイル・約 6 
 - メモ: 見送り。`OmegaPlus`・`PairHom` が作業ファイルの定義で、一般の線形順序版にするには
   言い直しが要る（friction 6 と同じ事情）。
 
+## Work 節 4（本体）
+
+- `exists_A_H`・`case_one`・`case_two`・`real_arrow` を証明（sorry 6 → 2）。親の紙の上の
+  証明の通り。補助は 1 件だけ: `blue_four`（a < b < c < d で 4 つの三つ組がすべて青なら
+  `NoBlueFour` に反する。64 通りの場合分けを `rcases … <;> first | assumption | linarith`）。
+  3 つの補題の矛盾がすべてこれで閉じる。
+- `exists_A_H`: p 個のブロックは `exists_blocks` の最初の p 個を `Fin p` で添字づけ。
+  `{D : Finset ℝ | ↑D ⊆ C ∧ D.card = p}` の可算性は `Set.countable_ofPred_finite_subset`
+  （旧名 `countable_setOf_finite_subset`、`search(name=...)` 1 回で改名先が出た）を
+  `Finset.coe_injective` で引き戻し。
+- `case_one`: `choose!` で対ごとの赤い m 集合 t i j を取り、`t i j ∩ H` を
+  `{s // s ∈ H.powerset}` の色として `ramsey_pairs`。続けて `ramsey_triples`。
+  g は `Finset.orderEmbOfFin`。
+- `case_two`: 色を `{s // s ∈ H.powerset} × (Fin m → {s // s ∈ H.powerset})`（対 i < j について
+  V(f i, f j) と V(f i, g k)）にして `ramsey_pairs` 1 回で ω 部分を間引いた（単点の鳩の巣は不要、
+  j = i + 1 を使う）。g の対の分は `powersetCard 2` 上の `biUnion` で数え、
+  `Finset.card_biUnion_le_card_mul` と `Nat.choose_two_right`。
+- `check` 3 回（`only` 2 回、全体 1 回）。1 回目の誤りは 2 件（`Set.mem_biUnion` の
+  無名構成子が期待型を決められない → `Set.mem_iUnion₂.mpr` と型注釈、`omega` が `let` の
+  `W` と展開形を別の原子として扱う → `have e1 : W.card ≤ …` と型を書く。後者は `note_omega` が
+  原因をそのまま示した）。
+- メモ: 見送り。`blue_four` は作業ファイルの `NoBlueFour` に依り、間引きは `ramsey_pairs` を
+  有限型の色で使えば済むので新しい一般補題は要らなかった。
+
 ## friction
 
 1. 論文の取得で AMS（Incapsula）と Project Euclid がボット確認を返し、renyi の索引を
@@ -134,3 +158,9 @@ plby/lean-proofs `src/latest/ErdosProblems/Erdos67/`（437 ファイル・約 6 
 9. 節 3 では摩擦なし。証明の設計（Ramsey 1 回で全体を一様化）が分かれば Lean は 1 回で通った。
    記録として: 作業ファイル固有の定義（`OmegaPlus`）に依る補題はメモに移せない状態が続いている
    （費用: なし）
+10. 改名された `Set.countable_setOf_finite_subset` は `search(name=...)` が `renamed_from` 付きで
+    改名先 `Set.countable_ofPred_finite_subset` を返した。問題なし、記録として（費用: search 1）
+11. `omega` が `let W := …` と展開形の和を別の原子として扱い失敗。`note_omega` が `W` の
+    `let` を名指しして直し方（型注釈付きの `have`）を示し、1 回で直った（費用: check 1）
+12. `Set.mem_biUnion (x := D) ⟨…⟩ ⟨…⟩` で集合の内包の型が決まらず無名構成子が使えない。
+    `Set.mem_iUnion₂.mpr` と `(… : z₁ ∈ X D)` で解決（費用: check 1 と同じ回）
