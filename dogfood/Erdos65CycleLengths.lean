@@ -3556,6 +3556,50 @@ lemma lt_gksPathOrder_self {V : Type*} [Fintype V] [Nonempty V] (G : SimpleGraph
     _ = G.minDegree := one_mul _
     _ ≤ _ := by exact_mod_cast minDegree_le_top_coe_minDegree G
 
+/-- The height of a three-quarter tree is logarithmic in the order of the ambient graph:
+`(3/2) ^ h(T) ≤ |V|` (GKS §4, (13), from the level growth of §2). -/
+lemma GksRootedTree.three_halves_pow_height_le {V : Type*} [Fintype V] {G : SimpleGraph V}
+    (T : GksRootedTree G) (hT : T.IsThreeQuarterTree) :
+    (3 / 2 : ℝ) ^ T.height ≤ Fintype.card V := by
+  have h1 := T.level_growth_exp hT le_rfl
+  have h2 : (T.level T.height).ncard ≤ Fintype.card V := by
+    calc (T.level T.height).ncard ≤ Nat.card T.graph.verts := Set.ncard_le_card _
+      _ = T.graph.verts.ncard := Nat.card_coe_set_eq _
+      _ ≤ Nat.card V := Set.ncard_le_card _
+      _ = Fintype.card V := Nat.card_eq_fintype_card
+  have h1' : (3 : ℝ) ^ T.height ≤ 2 ^ T.height * (T.level T.height).ncard := by exact_mod_cast h1
+  have h2' : ((T.level T.height).ncard : ℝ) ≤ Fintype.card V := by exact_mod_cast h2
+  rw [div_pow, div_le_iff₀ (by positivity)]
+  nlinarith [pow_pos (show (0 : ℝ) < 2 by norm_num) T.height]
+
+/-- The counting step at the end of GKS Theorem 2: colour the positions `1, …, n` (the odd
+vertices `x_{2i-1}` of the path, by the branch `Y₁` or `Y₂` of `U'` they lie in), both colours
+used, and suppose any two positions `x < y` of different colours give the length
+`2 h + 2 (y - x)` (the cycle `H(2x - 1, 2y - 1)`). Then the lengths contain almost all even
+numbers of `[2 h + 2, 2 h + 2 (n / 3)]`: by Lemma 3 only one residue class of `2 h + 2 m ℤ`
+can be missing. -/
+lemma almostAllEven_of_coloring (S : Set ℕ) (P : ℕ → Prop) (n h : ℕ)
+    (hU : ∃ x, 1 ≤ x ∧ x ≤ n ∧ P x) (hV : ∃ x, 1 ≤ x ∧ x ≤ n ∧ ¬ P x)
+    (hS : ∀ x y, 1 ≤ x → x < y → y ≤ n → (P x ↔ ¬ P y) → 2 * h + 2 * (y - x) ∈ S) :
+    AlmostAllEven S (2 * h + 2) (2 * h + 2 * (n / 3)) := by
+  obtain ⟨m, hm, hlem⟩ := gks_lemma3 P hU hV
+  refine ⟨m, hm, (m - 1) * h, fun k hk1 hk2 hdvd => ?_⟩
+  obtain ⟨d, rfl⟩ : ∃ d, k = h + d := ⟨k - h, by omega⟩
+  have hd1 : 1 ≤ d := by omega
+  have hd3 : 3 * d ≤ n := by omega
+  have hnd : ¬ m ∣ d := by
+    intro hmd
+    apply hdvd
+    have : h + d + (m - 1) * h = d + m * h := by
+      obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
+      simp only [Nat.add_sub_cancel]
+      ring
+    rw [this]
+    exact dvd_add hmd (dvd_mul_right m h)
+  obtain ⟨x, hx1, hxn, hP⟩ := hlem d hd1 hd3 hnd
+  have := hS x (x + d) hx1 (by omega) hxn hP
+  simpa [show x + d - x = d by omega, mul_add] using this
+
 /-- GKS Theorem 2 (§4), in the form Corollary 3 uses: for a suitable `ε₂ ∈ (0, 1)` and `c₂`,
 every nonempty finite graph with `δ(G) ≥ c₂` has an `h` with `(3/2)^h ≤ |V|` (the height `h'`
 of the subtree `U'` of a saturated maximal three-quarter tree, `h' ≤ h(T)`) such that the cycle
