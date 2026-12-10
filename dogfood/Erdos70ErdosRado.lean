@@ -21,8 +21,8 @@ size ℵ₁ (ℝ has no subset of type ω₁ or ω₁*). The proof:
    type ω + m with |V| < n₀ (Case 2: counting in H gives a point x₂ ∈ H with all triples with
    x₂ blue, and a blue triple of the ω + m set completes a blue 4-set).
 
-次: Work, section 3 (`blocks_arrow`, Theorem 23 (11) ω·p → (p, ω + m)² on p increasing ω-blocks;
-section 2 lemmas are in `AquiferMemo.Uncountable`).
+次: Work, section 4 (`exists_A_H`, `case_one`, `case_two`, `real_arrow`: Theorem 31 (30) for ℝ;
+sections 1–3 are proved, section 2 lemmas are in `AquiferMemo.Uncountable`).
 -/
 import FormalConjectures.ErdosProblems.«70»
 import AquiferMemo.Ramsey
@@ -289,7 +289,69 @@ lemma blocks_arrow (p m : ℕ) (f : Fin p → ℕ → ℝ) (hmono : ∀ v, Stric
     (hord : ∀ v w, v < w → ∀ i j, f v i < f w j) (P : ℝ → ℝ → Prop) :
     (∃ s : Finset ℝ, s.card = p ∧ (↑s ⊆ ⋃ v, Set.range (f v)) ∧ PairHom P (s : Set ℝ)) ∨
       (∃ T ⊆ ⋃ v, Set.range (f v), OmegaPlus m T ∧ PairHom (fun x y => ¬ P x y) T) := by
-  sorry
+  -- Ramsey on the columns: for `i < j` record `P` inside each block and `P (f v j) (f w i)`
+  let c : ℕ → ℕ → (Fin p → Bool) × (Fin p → Fin p → Bool) := fun i j =>
+    (fun v => decide (P (f v i) (f v j)), fun v w => decide (P (f v j) (f w i)))
+  obtain ⟨φ, hφ, k, hk⟩ := ramsey_pairs c
+  have hS : ∀ v i j, i < j → (k.1 v = true ↔ P (f v (φ i)) (f v (φ j))) := fun v i j hij => by
+    rw [← hk i j hij]; simp [c]
+  have hR : ∀ v w i j, i < j → (k.2 v w = true ↔ P (f v (φ j)) (f w (φ i))) :=
+    fun v w i j hij => by rw [← hk i j hij]; simp [c]
+  have hmemU : ∀ v n, f v n ∈ ⋃ v, Set.range (f v) := fun v n => Set.mem_iUnion.mpr ⟨v, n, rfl⟩
+  by_cases h1 : ∃ v, k.1 v = true
+  · -- a block is a clique: its first `p` points
+    obtain ⟨v, hv⟩ := h1
+    left
+    have hinj : Function.Injective (fun i => f v (φ i)) := ((hmono v).comp hφ).injective
+    refine ⟨(Finset.range p).image (fun i => f v (φ i)), ?_, ?_, ?_⟩
+    · rw [Finset.card_image_of_injective _ hinj, Finset.card_range]
+    · intro x hx
+      obtain ⟨i, -, rfl⟩ := Finset.mem_image.mp hx
+      exact hmemU v _
+    · intro x hx y hy hxy
+      obtain ⟨i, -, rfl⟩ := Finset.mem_image.mp (Finset.mem_coe.mp hx)
+      obtain ⟨j, -, rfl⟩ := Finset.mem_image.mp (Finset.mem_coe.mp hy)
+      exact (hS v i j (((hmono v).comp hφ).lt_iff_lt.mp hxy)).mp hv
+  push_neg at h1
+  have hS' : ∀ v i j, i < j → ¬ P (f v (φ i)) (f v (φ j)) := fun v i j hij hP =>
+    absurd ((hS v i j hij).mpr hP) (by simp [h1 v])
+  by_cases h2 : ∃ v w, v < w ∧ k.2 v w = false
+  · -- the tail of block `v` and the first `m` points of block `w`
+    obtain ⟨v, w, hvw, hk2⟩ := h2
+    right
+    have hR' : ∀ i j, i < j → ¬ P (f v (φ j)) (f w (φ i)) := fun i j hij hP =>
+      absurd ((hR v w i j hij).mpr hP) (by simp [hk2])
+    let F : ℕ → ℝ := fun n => f v (φ (n + m))
+    let G : Fin m → ℝ := fun j => f w (φ j)
+    have hF : StrictMono F := fun a b hab => (hmono v) (hφ (by omega))
+    have hG : StrictMono G := fun a b hab => (hmono w) (hφ hab)
+    have hFG : ∀ i j, F i < G j := fun i j => hord v w hvw _ _
+    refine ⟨Set.range F ∪ Set.range G, ?_, ⟨F, G, hF, hG, hFG, rfl⟩, ?_⟩
+    · rintro x (⟨i, rfl⟩ | ⟨j, rfl⟩)
+      · exact hmemU v _
+      · exact hmemU w _
+    · rintro x (⟨a, rfl⟩ | ⟨a, rfl⟩) y (⟨b, rfl⟩ | ⟨b, rfl⟩) hxy
+      · exact hS' v _ _ (by have := hF.lt_iff_lt.mp hxy; omega)
+      · exact hR' b (a + m) (by have := b.2; omega)
+      · exact absurd hxy (hFG b a).not_gt
+      · exact hS' w _ _ (hG.lt_iff_lt.mp hxy)
+  · -- all cross pairs with the larger index below are in `P`: the anti-diagonal is a clique
+    push_neg at h2
+    left
+    let g : Fin p → ℝ := fun v => f v (φ v.rev)
+    have hg : StrictMono g := fun v w hvw => hord v w hvw _ _
+    refine ⟨Finset.univ.image g, ?_, ?_, ?_⟩
+    · rw [Finset.card_image_of_injective _ hg.injective, Finset.card_univ, Fintype.card_fin]
+    · intro x hx
+      obtain ⟨v, -, rfl⟩ := Finset.mem_image.mp hx
+      exact hmemU v _
+    · intro x hx y hy hxy
+      obtain ⟨v, -, rfl⟩ := Finset.mem_image.mp (Finset.mem_coe.mp hx)
+      obtain ⟨w, -, rfl⟩ := Finset.mem_image.mp (Finset.mem_coe.mp hy)
+      have hvw : v < w := hg.lt_iff_lt.mp hxy
+      have hrev : (w.rev : ℕ) < v.rev := Fin.rev_lt_rev.mpr hvw
+      have := h2 v w hvw
+      exact (hR v w _ _ hrev).mp (by simpa using this)
 
 /-! ## Section 4: Theorem 31 (30) for ℝ -/
 

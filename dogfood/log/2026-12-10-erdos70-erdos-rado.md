@@ -2,7 +2,7 @@
 
 結果: in progress（節 2 非可算集合まで。`dogfood/Erdos70ErdosRado.lean` は `check` 通過、`sorry` 7 個）。
 
-次: Work、節 3（`blocks_arrow`、Theorem 23 (11) ω·p → (p, ω + m)²）。
+次: Work、節 4（`exists_A_H`・`case_one`・`case_two`・`real_arrow`、Theorem 31 (30) の本体）。
 
 規則: 前回の 65 の次から served の版で番号順に、未証明の `research solved` を選ぶ。
 66 は `research open`。67（Erdős の不一致問題、Tao 2016）は 2 主張とも Plan で飛ばした:
@@ -94,6 +94,21 @@ plby/lean-proofs `src/latest/ErdosProblems/Erdos67/`（437 ファイル・約 6 
   補題はそれを呼ぶ 1 行。`uncountable_arrow` は作業ファイルの `OmegaPlus`・`PairHom` を使うので
   作業ファイルに残した。
 
+## Work 節 3（Theorem 23）
+
+- `blocks_arrow` を証明（sorry 7 → 6）。論文（pp. 13–14）は読まずに紙の上で組んだ証明:
+  列 n ごとの点 (f 0 n, …, f (p−1) n) の対 i < j を「各ブロック内の P (f v i) (f v j)」と
+  「添字が逆向きの交差 P (f v j) (f w i)（v < w）」の有限色で塗り、`ramsey_pairs` で一様にする。
+  (a) あるブロック内が P なら、そのブロックの最初の p 点がクリーク。
+  (b) どのブロック内も ¬P で、ある v < w で交差が ¬P なら、ブロック v の添字 ≥ m の部分（ω）と
+  ブロック w の最初の m 点が ¬P の ω + m 集合。
+  (c) 交差がすべて P なら反対角線 f v (φ v.rev) が p 点のクリーク。
+  p についての帰納法も、ブロックをまたぐ細分（対角線論法）も要らなかった。p = 0・m = 0 は
+  同じ証明で通る（(c) が空集合、(b) の G が空）。
+- `check`（`only`）1 回で通り、全体の `check` 1 回で残りは節 4 以降の 6 件だけ。
+- メモ: 見送り。`OmegaPlus`・`PairHom` が作業ファイルの定義で、一般の線形順序版にするには
+  言い直しが要る（friction 6 と同じ事情）。
+
 ## friction
 
 1. 論文の取得で AMS（Incapsula）と Project Euclid がボット確認を返し、renyi の索引を
@@ -116,3 +131,6 @@ plby/lean-proofs `src/latest/ErdosProblems/Erdos67/`（437 ファイル・約 6 
    追記位置しか返さないので、`head` で既存のメモ（Ramsey.lean）の冒頭を読んだ。続けて
    移動用の Python スクリプトの中の `grep`（作業ファイルとメモの確認）がフックに止められ、
    作り直した（費用: grep 1、Bash 1）
+9. 節 3 では摩擦なし。証明の設計（Ramsey 1 回で全体を一様化）が分かれば Lean は 1 回で通った。
+   記録として: 作業ファイル固有の定義（`OmegaPlus`）に依る補題はメモに移せない状態が続いている
+   （費用: なし）
