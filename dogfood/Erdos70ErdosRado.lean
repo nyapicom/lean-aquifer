@@ -21,9 +21,10 @@ size ℵ₁ (ℝ has no subset of type ω₁ or ω₁*). The proof:
    type ω + m with |V| < n₀ (Case 2: counting in H gives a point x₂ ∈ H with all triples with
    x₂ blue, and a blue triple of the ω + m set completes a blue 4-set).
 
-次: Work, section 1 (Ramsey lemmas `ramsey_pairs`, `ramsey_triples`, `finite_ramsey_triples`).
+次: Work, section 2 (`exists_split`, `exists_blocks`, `exists_strictMono`, `uncountable_arrow`).
 -/
 import FormalConjectures.ErdosProblems.«70»
+import AquiferMemo.Ramsey
 
 /-! The Erdős–Rado partition relation 𝔠 → (ω + n, 4)³₂ on the reals. -/
 
@@ -52,16 +53,112 @@ def OmegaPlus (m : ℕ) (T : Set ℝ) : Prop :=
 /-- Infinite Ramsey for pairs with finitely many colours: a colouring of the pairs `i < j` of `ℕ`
 has an infinite (strictly increasing) subsequence on which it is constant. -/
 lemma ramsey_pairs {κ : Type*} [Finite κ] (c : ℕ → ℕ → κ) :
-    ∃ φ : ℕ → ℕ, StrictMono φ ∧ ∃ k, ∀ i j, i < j → c (φ i) (φ j) = k := by
-  sorry
+    ∃ φ : ℕ → ℕ, StrictMono φ ∧ ∃ k, ∀ i j, i < j → c (φ i) (φ j) = k :=
+  AquiferMemo.ramsey_pairs_nat c
 
 /-- Infinite Ramsey for triples with two colours: a colouring of the triples `i < j < k` of `ℕ`
 has an infinite subsequence on which it is constant. -/
 lemma ramsey_triples (c : ℕ → ℕ → ℕ → Prop) :
     ∃ φ : ℕ → ℕ, StrictMono φ ∧
       ((∀ i j k, i < j → j < k → c (φ i) (φ j) (φ k)) ∨
-        (∀ i j k, i < j → j < k → ¬ c (φ i) (φ j) (φ k))) := by
-  sorry
+        (∀ i j k, i < j → j < k → ¬ c (φ i) (φ j) (φ k))) :=
+  AquiferMemo.ramsey_triples_nat c
+
+/-- `d` has no `a`-subset of `range N` all of whose triples are `true` and no `b`-subset all of
+whose triples are not `true` (a bad colouring for finite Ramsey on `range N`). -/
+def BadUpTo (a b N : ℕ) (d : ℕ → ℕ → ℕ → Bool) : Prop :=
+  (¬ ∃ t ⊆ Finset.range N, t.card = a ∧ TripleHom (fun x y z => d x y z = true) (t : Set ℕ)) ∧
+    ¬ ∃ t ⊆ Finset.range N, t.card = b ∧ TripleHom (fun x y z => ¬ d x y z = true) (t : Set ℕ)
+
+/-- A bad colouring on `range M` is bad on `range N` for `N ≤ M`. -/
+lemma badUpTo_mono {a b N M : ℕ} (h : N ≤ M) {d : ℕ → ℕ → ℕ → Bool} (hd : BadUpTo a b M d) :
+    BadUpTo a b N d :=
+  have hr : Finset.range N ⊆ Finset.range M := Finset.range_subset_range.mpr h
+  ⟨fun ⟨t, ht, h1, h2⟩ => hd.1 ⟨t, ht.trans hr, h1, h2⟩,
+    fun ⟨t, ht, h1, h2⟩ => hd.2 ⟨t, ht.trans hr, h1, h2⟩⟩
+
+/-- Badness on `range N` depends only on the values on triples below `N`. -/
+lemma badUpTo_congr {a b N : ℕ} {d d' : ℕ → ℕ → ℕ → Bool}
+    (h : ∀ x < N, ∀ y < N, ∀ z < N, d x y z = d' x y z) (hd : BadUpTo a b N d) :
+    BadUpTo a b N d' := by
+  have key : ∀ t ⊆ Finset.range N, ∀ P : Bool → Prop,
+      TripleHom (fun x y z => P (d' x y z)) (t : Set ℕ) →
+        TripleHom (fun x y z => P (d x y z)) (t : Set ℕ) := by
+    intro t ht P hP x hx y hy z hz hxy hyz
+    rw [h x (Finset.mem_range.mp (ht hx)) y (Finset.mem_range.mp (ht hy))
+      z (Finset.mem_range.mp (ht hz))]
+    exact hP x hx y hy z hz hxy hyz
+  exact ⟨fun ⟨t, ht, h1, h2⟩ => hd.1 ⟨t, ht, h1, key t ht (· = true) h2⟩,
+    fun ⟨t, ht, h1, h2⟩ => hd.2 ⟨t, ht, h1, key t ht (¬ · = true) h2⟩⟩
+
+/-- The bad colourings on `range N` form a closed set of `ℕ → ℕ → ℕ → Bool` (they depend on
+finitely many coordinates); used for the compactness argument. -/
+lemma isClosed_badUpTo (a b N : ℕ) : IsClosed {d : ℕ → ℕ → ℕ → Bool | BadUpTo a b N d} := by
+  let r : (ℕ → ℕ → ℕ → Bool) → (Fin N → Fin N → Fin N → Bool) := fun d i j k => d i j k
+  have hr : Continuous r := by fun_prop
+  have : {d : ℕ → ℕ → ℕ → Bool | BadUpTo a b N d} = r ⁻¹' (r '' {d | BadUpTo a b N d}) := by
+    refine (Set.subset_preimage_image _ _).antisymm ?_
+    rintro d' ⟨d, hd, hdd⟩
+    refine badUpTo_congr (fun x hx y hy z hz => ?_) hd
+    exact congrFun (congrFun (congrFun hdd ⟨x, hx⟩) ⟨y, hy⟩) ⟨z, hz⟩
+  rw [this]
+  exact (isClosed_discrete _).preimage hr
+
+/-- Transfer a bad colouring of an `(N+1)`-subset of a linear order to `range N`. -/
+lemma exists_badUpTo {a b N : ℕ} {α : Type} [LinearOrder α] (s : Finset α)
+    (hs : N + 1 ≤ s.card) (c : α → α → α → Prop)
+    (h1 : ¬ ∃ t ⊆ s, t.card = a ∧ TripleHom c (t : Set α))
+    (h2 : ¬ ∃ t ⊆ s, t.card = b ∧ TripleHom (fun x y z => ¬ c x y z) (t : Set α)) :
+    ∃ d, BadUpTo a b N d := by
+  let f : ℕ → α := fun i => s.orderEmbOfFin rfl ⟨min i (s.card - 1), by omega⟩
+  have hf : StrictMonoOn f (Set.Iio s.card) := by
+    intro i hi j hj hij
+    apply (s.orderEmbOfFin rfl).strictMono
+    simp only [Set.mem_Iio] at hi hj
+    rw [Fin.mk_lt_mk]
+    omega
+  have hfs : ∀ i, f i ∈ s := fun i => s.orderEmbOfFin_mem rfl _
+  have transfer : ∀ (P : α → α → α → Prop) (Q : ℕ → ℕ → ℕ → Prop),
+      (∀ i j k, Q i j k → P (f i) (f j) (f k)) → ∀ t ⊆ Finset.range N,
+        TripleHom Q (t : Set ℕ) → t.image f ⊆ s ∧ (t.image f).card = t.card ∧
+          TripleHom P ((t.image f : Finset α) : Set α) := by
+    intro P Q hPQ t ht hQ
+    have htn : (t : Set ℕ) ⊆ Set.Iio s.card := fun i hi => by
+      have := Finset.mem_range.mp (ht hi)
+      simp only [Set.mem_Iio]; omega
+    refine ⟨Finset.image_subset_iff.mpr fun i _ => hfs i,
+      Finset.card_image_of_injOn (hf.injOn.mono htn), ?_⟩
+    intro x hx y hy z hz hxy hyz
+    simp only [Finset.coe_image, Set.mem_image, Finset.mem_coe] at hx hy hz
+    obtain ⟨i, hi, rfl⟩ := hx
+    obtain ⟨j, hj, rfl⟩ := hy
+    obtain ⟨k, hk, rfl⟩ := hz
+    exact hPQ i j k (hQ i hi j hj k hk ((hf.lt_iff_lt (htn hi) (htn hj)).mp hxy)
+      ((hf.lt_iff_lt (htn hj) (htn hk)).mp hyz))
+  refine ⟨fun i j k => decide (c (f i) (f j) (f k)), ?_, ?_⟩
+  · rintro ⟨t, ht, hcard, hhom⟩
+    obtain ⟨hsub, hc, hP⟩ := transfer c _ (fun i j k h => by simpa using h) t ht hhom
+    exact h1 ⟨_, hsub, hc.trans hcard, hP⟩
+  · rintro ⟨t, ht, hcard, hhom⟩
+    obtain ⟨hsub, hc, hP⟩ := transfer (fun x y z => ¬ c x y z) _
+      (fun i j k h => by simpa using h) t ht hhom
+    exact h2 ⟨_, hsub, hc.trans hcard, hP⟩
+
+/-- The first `n` terms of an increasing sequence on which `P` holds for all triples form an
+`n`-set inside `range (φ n)` homogeneous for `P`. -/
+lemma tripleHom_image_range {P : ℕ → ℕ → ℕ → Prop} {φ : ℕ → ℕ} (hφ : StrictMono φ)
+    (h : ∀ i j k, i < j → j < k → P (φ i) (φ j) (φ k)) (n : ℕ) :
+    (Finset.range n).image φ ⊆ Finset.range (φ n) ∧ ((Finset.range n).image φ).card = n ∧
+      TripleHom P (((Finset.range n).image φ : Finset ℕ) : Set ℕ) := by
+  refine ⟨Finset.image_subset_iff.mpr fun i hi =>
+      Finset.mem_range.mpr (hφ (Finset.mem_range.mp hi)), ?_, ?_⟩
+  · rw [Finset.card_image_of_injective _ hφ.injective, Finset.card_range]
+  · intro x hx y hy z hz hxy hyz
+    simp only [Finset.coe_image, Set.mem_image, Finset.mem_coe] at hx hy hz
+    obtain ⟨i, -, rfl⟩ := hx
+    obtain ⟨j, -, rfl⟩ := hy
+    obtain ⟨k, -, rfl⟩ := hz
+    exact h i j k (hφ.lt_iff_lt.mp hxy) (hφ.lt_iff_lt.mp hyz)
 
 /-- Finite Ramsey for triples with two colours: for all `a b` there is `N` such that every
 two-colouring of the triples of an `N`-element subset of a linear order has an `a`-subset of
@@ -71,7 +168,25 @@ lemma finite_ramsey_triples (a b : ℕ) :
       ∀ c : α → α → α → Prop,
         (∃ t ⊆ s, t.card = a ∧ TripleHom c (t : Set α)) ∨
           (∃ t ⊆ s, t.card = b ∧ TripleHom (fun x y z => ¬ c x y z) (t : Set α)) := by
-  sorry
+  by_contra hcon
+  have hbad : ∀ N, ∃ d, BadUpTo a b N d := by
+    intro N
+    by_contra hN
+    apply hcon
+    refine ⟨N + 1, fun {α} _ s hs c => ?_⟩
+    by_contra h
+    rw [not_or] at h
+    exact hN (exists_badUpTo s hs c h.1 h.2)
+  obtain ⟨d, hd⟩ : (⋂ N, {d : ℕ → ℕ → ℕ → Bool | BadUpTo a b N d}).Nonempty :=
+    IsCompact.nonempty_iInter_of_sequence_nonempty_isCompact_isClosed _
+      (fun N d hd => badUpTo_mono (Nat.le_succ N) hd) hbad (isClosed_badUpTo a b 0).isCompact
+      (isClosed_badUpTo a b)
+  rw [Set.mem_iInter] at hd
+  obtain ⟨φ, hφ, h | h⟩ := ramsey_triples (fun i j k => d i j k = true)
+  · obtain ⟨h1, h2, h3⟩ := tripleHom_image_range (P := fun i j k => d i j k = true) hφ h a
+    exact (hd (φ a)).1 ⟨_, h1, h2, h3⟩
+  · obtain ⟨h1, h2, h3⟩ := tripleHom_image_range (P := fun i j k => ¬ d i j k = true) hφ h b
+    exact (hd (φ b)).2 ⟨_, h1, h2, h3⟩
 
 /-! ## Section 2: uncountable sets of reals (Erdős–Rado Lemma 1 and (29)) -/
 
