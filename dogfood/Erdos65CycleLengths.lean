@@ -3974,7 +3974,128 @@ lemma GksRootedTree.exists_alternating_path {V : Type*} [Fintype V] {G : SimpleG
       (∀ i ≤ 2 * n - 2, ∀ j ≤ 2 * n - 2, s i = s j → i = j) ∧
       (∀ j < n, ∃ y : T.graph.verts, y.val = s (2 * j) ∧ T.depth y = ℓ) ∧
       (∀ i ≤ 2 * n - 2, ∀ y : T.graph.verts, y.val = s i → ℓ ≤ T.depth y) := by
-  sorry
+  classical
+  have hh : 0 < T.height := hT.1.1
+  obtain ⟨F, hFne, -, hFdeg, -, hFX⟩ :=
+    T.exists_crown_nat hT (G.minDegree - 2) (by omega) (by omega)
+  set k := (G.minDegree - 2) / 72 / 3 with hkdef
+  have hk : 0 < k := by omega
+  set X := F.verts ∩ T.top with hX
+  let B₁ : Set V := {v | v ∉ T.graph.verts}
+  let B₃ : Set V := Subtype.val '' T.level (T.height - 1)
+  have hdepth : ∀ {i : ℕ} {y : T.graph.verts}, y.val ∈ Subtype.val '' T.level i →
+      T.depth y = i := by
+    rintro i y ⟨z, hz, he⟩
+    rw [← Subtype.ext he]
+    exact hz
+  have htopv : ∀ v ∈ T.top, v ∈ T.graph.verts := by
+    rintro v ⟨z, -, rfl⟩
+    exact z.property
+  have hQtop : ∀ v ∈ T.top, ∃ y : T.graph.verts, y.val = v ∧ T.depth y = T.height := by
+    rintro v ⟨y, hy, rfl⟩
+    exact ⟨y, rfl, hy⟩
+  have htopd : ∀ v ∈ T.top, ∀ y : T.graph.verts, y.val = v → T.depth y = T.height := by
+    rintro v hv y rfl
+    exact hdepth hv
+  -- GKS: by saturation, a top vertex has neighbors only outside the tree, on the top, or on the
+  -- level below
+  have hnbr : ∀ x ∈ T.top, ∀ w, G.Adj x w → w ∈ B₁ ∨ w ∈ T.top ∨ w ∈ B₃ := by
+    intro x hx w hxw
+    by_cases hw : w ∈ T.graph.verts
+    · right
+      obtain ⟨y, hy, rfl⟩ := hx
+      have hy' : T.depth y = T.height := hy
+      have h1 := (T.dist_eq_depth_of_saturated hS y).2
+      have h2 : G.dist T.root.val w = T.depth ⟨w, hw⟩ :=
+        (T.dist_eq_depth_of_saturated hS ⟨w, hw⟩).2
+      have h3 := T.depth_le_height ⟨w, hw⟩
+      rcases hxw.diff_dist_adj (u := T.root.val) with h | h | h
+      · exact Or.inl ⟨⟨w, hw⟩, show T.depth _ = _ by omega, rfl⟩
+      · omega
+      · exact Or.inr ⟨⟨w, hw⟩, show T.depth _ = _ by omega, rfl⟩
+    · exact Or.inl hw
+  -- the classes `A_i`
+  let A : Set V → Set V := fun B => {x ∈ X | k ≤ (F.neighborSet x ∩ B).ncard}
+  have hcover : X ⊆ A B₁ ∪ A T.top ∪ A B₃ := by
+    intro x hx
+    have hd := hFdeg x hx.1
+    have hsub : F.neighborSet x ⊆ (F.neighborSet x ∩ B₁) ∪ (F.neighborSet x ∩ T.top) ∪
+        (F.neighborSet x ∩ B₃) := by
+      intro w hw
+      rcases hnbr x hx.2 w (F.adj_sub hw) with h | h | h
+      · exact Or.inl (Or.inl ⟨hw, h⟩)
+      · exact Or.inl (Or.inr ⟨hw, h⟩)
+      · exact Or.inr ⟨hw, h⟩
+    have hc := (Set.ncard_le_ncard hsub (Set.toFinite _)).trans
+      ((Set.ncard_union_le _ _).trans (Nat.add_le_add_right (Set.ncard_union_le _ _) _))
+    by_contra hn
+    simp only [Set.mem_union, not_or] at hn
+    have h1 : ¬ k ≤ (F.neighborSet x ∩ B₁).ncard := fun h => hn.1.1 ⟨hx, h⟩
+    have h2 : ¬ k ≤ (F.neighborSet x ∩ T.top).ncard := fun h => hn.1.2 ⟨hx, h⟩
+    have h3 : ¬ k ≤ (F.neighborSet x ∩ B₃).ncard := fun h => hn.2 ⟨hx, h⟩
+    omega
+  have hXcard : X.ncard ≤ (A B₁).ncard + (A T.top).ncard + (A B₃).ncard :=
+    (Set.ncard_le_ncard hcover (Set.toFinite _)).trans
+      ((Set.ncard_union_le _ _).trans (Nat.add_le_add_right (Set.ncard_union_le _ _) _))
+  have hXpos : 0 < X.ncard := by
+    have := (Set.ncard_pos (Set.toFinite _)).mpr hFne
+    omega
+  have hAtop : ∀ B, A B ⊆ T.top := fun B x hx => hx.1.2
+  -- Lemma 1 on the chosen class
+  have hcase : ∀ B, X.ncard ≤ 3 * (A B).ncard → ∃ H : G.Subgraph, H.verts.Nonempty ∧
+      ε * (G.minDegree : ℝ) ≤ (H.coe.minDegree : ℝ) ∧
+      (∀ v w, H.Adj v w → (v ∈ A B ∧ w ∈ B) ∨ (w ∈ A B ∧ v ∈ B)) ∧
+      ∀ v ∈ H.verts, v ∈ A B ∨ v ∈ B := by
+    intro B hB
+    have hAne : (A B).Nonempty := Set.nonempty_of_ncard_ne_zero (by omega)
+    obtain ⟨H, hHne, hHdeg, hHe, hHv⟩ := exists_dense_core_between F (A B) B
+      (fun x hx => hx.1.1) hAne k hk (by omega) (fun x hx => hx.2)
+    exact ⟨H, hHne, hε.trans hHdeg, hHe, hHv⟩
+  rcases (by omega : X.ncard ≤ 3 * (A B₁).ncard ∨ X.ncard ≤ 3 * (A T.top).ncard ∨
+      X.ncard ≤ 3 * (A B₃).ncard) with h1 | h2 | h3
+  · -- `i = 1`: edges to vertices outside the tree; `T' = T`
+    obtain ⟨H, hHne, hdeg, hHe, hHv⟩ := hcase B₁ h1
+    have hnA : ∀ u, u ∈ B₁ → u ∉ A B₁ := fun u hu hA => hu (htopv u (hAtop _ hA))
+    refine ⟨T.height, le_rfl, T.exists_alternating_path_of_subgraph (· ∈ A B₁)
+      (fun v hv => hQtop v (hAtop _ hv)) H hHne hdeg ?_ (Or.inl ?_)⟩
+    · intro v hv y hy
+      rcases hHv v hv with h | h
+      · exact (htopd v (hAtop _ h) y hy).ge
+      · exact absurd (hy ▸ y.property) h
+    · intro v w hvw
+      rcases hHe v w hvw with ⟨hv, hw⟩ | ⟨hw, hv⟩
+      · exact ⟨fun _ => hnA w hw, fun _ => hv⟩
+      · exact ⟨fun h => absurd h (hnA v hv), fun h => absurd hw h⟩
+  · -- `i = 2`: edges inside the top; `T' = T`
+    obtain ⟨H, hHne, hdeg, -, hHv⟩ := hcase T.top h2
+    have hHtop : ∀ v ∈ H.verts, v ∈ T.top := fun v hv =>
+      (hHv v hv).elim (fun h => hAtop _ h) id
+    refine ⟨T.height, le_rfl, T.exists_alternating_path_of_subgraph (· ∈ T.top)
+      hQtop H hHne hdeg ?_ (Or.inr hHtop)⟩
+    intro v hv y hy
+    exact (htopd v (hHtop v hv) y hy).ge
+  · -- `i = 3`: edges to the level below the top; `T' = T - top(T)`
+    obtain ⟨H, hHne, hdeg, hHe, hHv⟩ := hcase B₃ h3
+    have hnA : ∀ u, u ∈ A B₃ → u ∉ B₃ := by
+      intro u hA hu
+      obtain ⟨y, hy, rfl⟩ := hu
+      have e1 := htopd _ (hAtop _ hA) y rfl
+      have e2 : T.depth y = T.height - 1 := hy
+      omega
+    refine ⟨T.height - 1, by omega, T.exists_alternating_path_of_subgraph (· ∈ B₃)
+      (fun v hv => ?_) H hHne hdeg ?_ (Or.inl ?_)⟩
+    · obtain ⟨y, hy, rfl⟩ := hv
+      exact ⟨y, rfl, hy⟩
+    · intro v hv y hy
+      rcases hHv v hv with h | h
+      · have := htopd v (hAtop _ h) y hy
+        omega
+      · subst hy
+        exact (hdepth h).ge
+    · intro v w hvw
+      rcases hHe v w hvw with ⟨hv, hw⟩ | ⟨hw, hv⟩
+      · exact ⟨fun h => absurd h (hnA v hv), fun h => absurd hw h⟩
+      · exact ⟨fun _ => hnA w hw, fun _ => hv⟩
 
 /-- GKS Theorem 2 (§4), in the form Corollary 3 uses: for a suitable `ε₂ ∈ (0, 1)` and `c₂`,
 every nonempty finite graph with `δ(G) ≥ c₂` has an `h` with `(3/2)^h ≤ |V|` (the height `h'`
