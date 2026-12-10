@@ -293,6 +293,16 @@ def Server.check (s : Server) (req : Json) : IO Json := do
       | none => src
     let reach ← reachableModules s.env reachSrc
     let outside := usedOutsideImports s.env reach r.env
+    -- an instance of a module the file does not import: the ones its imports offer instead
+    let insts := outside.filterMap fun o => match o.getObjValAs? String "name" with
+      | .ok n => if isInstanceCore s.env n.toName then some n.toName else none
+      | .error _ => none
+    let like := instancesLike s.env reach.contains insts
+    let outside := outside.map fun o => match o.getObjValAs? String "name" with
+      | .ok n => match like.find? (·.1 == n.toName) with
+        | some (_, alts) => o.setObjVal! "instead" (Json.arr (alts.map (toJson ·.toString)))
+        | none => o
+      | .error _ => o
     let messages := r.messages.map fun m =>
       let text := (m.getObjValAs? String "text").toOption.getD ""
       let out := if r.ok then #[] else outsideImports s.env reach text

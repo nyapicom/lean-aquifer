@@ -99,7 +99,11 @@ class PriorArtTests(unittest.IsolatedAsyncioTestCase):
         async def fake_sleep(t):
             waits.append(t)
 
-        with patch.object(self.p, "_gh", fake_gh), patch("asyncio.sleep", fake_sleep):
+        async def no_rate():
+            return None
+
+        with patch.object(self.p, "_gh", fake_gh), patch("asyncio.sleep", fake_sleep), \
+                patch.object(self.p, "_rate", no_rate):
             hits, errors, _ = await self.p.code_search(["Erdos70.erdos_70"])
         self.assertEqual(hits, {"Erdos70.erdos_70": {"a/b": ["P.lean"]}})
         self.assertEqual(errors, [])
@@ -108,12 +112,36 @@ class PriorArtTests(unittest.IsolatedAsyncioTestCase):
         async def always_429(q):
             return "gh search code failed: HTTP 429"
 
-        with patch.object(self.p, "_gh", always_429), patch("asyncio.sleep", fake_sleep):
+        with patch.object(self.p, "_gh", always_429), patch("asyncio.sleep", fake_sleep), \
+                patch.object(self.p, "_rate", no_rate):
             hits, errors, _ = await self.p.code_search(["Erdos71.erdos_71"])
         self.assertEqual(hits, {})
         self.assertEqual(len(errors), 1)
         self.assertIn("ask again in a minute", errors[0])
         self.assertNotIn("failed", errors[0])
+
+    async def test_code_search_waits_for_quota_reset(self):
+        # erdos78 friction 1: the quota of 10 a minute was spent by the previous problem, and the
+        # 3 s / 10 s retries were too short; wait for the reset GitHub reports
+        answers = ["gh search code failed: HTTP 429: API rate limit exceeded", {"a/b": ["P.lean"]}]
+        waits = []
+
+        async def fake_gh(q):
+            return answers.pop(0)
+
+        async def fake_sleep(t):
+            waits.append(t)
+
+        async def spent():
+            return 0, pa.time.time() + 40
+
+        with patch.object(self.p, "_gh", fake_gh), patch("asyncio.sleep", fake_sleep), \
+                patch.object(self.p, "_rate", spent):
+            hits, errors, _ = await self.p.code_search(["Erdos78.erdos_78"])
+        self.assertEqual(hits, {"Erdos78.erdos_78": {"a/b": ["P.lean"]}})
+        self.assertEqual(errors, [])
+        self.assertEqual(len(waits), 1)
+        self.assertTrue(39 <= waits[0] <= 42)
 
     def test_query_drops_the_namespace_only(self):
         self.assertEqual(pa.PriorArt.query_for("Erdos43.erdos_43.parts.ii"), "erdos_43.parts.ii")

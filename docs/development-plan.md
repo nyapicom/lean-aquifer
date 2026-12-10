@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-11（Erdős 78 `nonconstructive` の Finish）
+最終更新: 2026-12-11（改修の周 14 回目）
 
 ## 目標と今の進め方
 
@@ -26,16 +26,12 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [7 回目](retro/2026-12-06.md)）。
 
-1. 改修の周（候補が 9 件で 5 件を超え、回数 2 の候補が 2 件ある）。そのあと[ふりかえり](retro/README.md) 8 回目（65・70・78 の 3 問。Erdős 78 は [記録](../dogfood/log/2026-12-11-erdos78-nonconstructive.md)、verify L1、公開の証明があり投稿しない）。次の題材は 78 の次から
+1. [ふりかえり](retro/README.md) 8 回目（65・70・78 の 3 問。Erdős 78 は [記録](../dogfood/log/2026-12-11-erdos78-nonconstructive.md)、verify L1、公開の証明があり投稿しない）。次の題材は 78 の次から
 2. 審査待ち（ふりかえりで見る）: Erdős 65 `parts.i`（submission `158wqgodhbrp`、[記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)）、Erdős 70 `erdos_rado`（submission `81xifua4dgrf`、https://github.com/nyapicom/erdos70-erdos-rado commit bd78100、[記録](../dogfood/log/2026-12-10-erdos70-erdos-rado.md)）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
-- resident 環境で compfiles のインスタンスが選ばれて Mathlib の `rw` が失敗し、正しいインスタンスを `search(name=/module=)` で引けない（インスタンスが一覧に出ない）（78 の 4）`[1|6]`
-- `prior_art` の GitHub コード検索が HTTP 429 で名前を引けない。周 13 の再試行（3 秒・10 秒）の後も 78 の Plan で 2 回続けて再発（70・78）`[2|2]`
-- メモへの移動（メモのファイルを書き換えるスクリプト）が `lookup_guard.py` に止まる。書き込みは調べ物ではない（70・78）`[2|2]`
 - `IsContained` に埋め込みを渡す型の不一致で、`differs` が `Embedding.isContained` を示さない（78 の 3）`[1|2]`
-- `verify` が未知の引数（`theorem=`）を黙って捨て、既定の `task` を探す（78 の 9）`[1|1]`
 - `did_you_mean` が存在しない補題の代わり（`Subgraph.degree_top` → `neighborSet_top`、`List.mem_concat` → `Walk.support_concat` が既に `++`）を示さない（51・62）`[2|3]`。先送り: 周 12 で名前の語の順位を試したが共通の語がなく届かない。意味で引く手段（型の形・定義の展開）が要る
 - 言葉の検索で `Set.one_lt_ncard_iff` が "two distinct elements" から出ない（6）`[1|1]`。名前に語がなく（`one lt ncard`）、周 12 の名前の順位でも 36 位
 - 同期済みのメモファイルへの `check` が 1855 秒無応答（16）`[1|1+30 分]`。メモ同期が約 5 分（5・47）`[2|0]`。先送り: 費用 0 で、`lake build` の時間なので直す手がない

@@ -1171,7 +1171,9 @@ arguments (and a `rw` whose pattern occurs in the target as printed) carries `no
             # 21). `passed` is kept: with its own imports the same proof may find another instance
             r["note_outside"] = ("declarations use constants of modules the file does not import "
                                  "(`uses_outside_imports`), so `verify` may fail there; run `verify` "
-                                 "or give the instance yourself")
+                                 "or give the instance yourself (for an instance, `instead` lists the "
+                                 "ones the file's imports offer: pass one with `@` in the statement, or "
+                                 "`convert` a lemma stated with it)")
     if isinstance(r, dict) and r.get("ok") and not r.get("passed"):
         unrelated_outside(r)
         await note_ambiguous(r, file)
@@ -1269,6 +1271,29 @@ async def attempt_record(stmt_id: str, strategy: str, model: str,
 async def attempt_list(stmt_id: str, limit: int = 20) -> dict:
     """Past attempts at a statement (newest first). Attempts are not verified."""
     return finish({"ok": True, "attempts": attempts.list(stmt_id, limit)})
+
+
+def _strict(tool) -> None:
+    """Reject arguments the tool does not take. FastMCP drops them silently: `verify(theorem=…)`
+    checked the default `task` and answered `declaration not found: task`
+    (dogfood/log/2026-12-11-erdos78-nonconstructive.md friction 9)."""
+    from pydantic import create_model, model_validator
+    base = tool.fn_metadata.arg_model
+    known = set(base.model_fields) | {f.alias for f in base.model_fields.values() if f.alias}
+    takes = ", ".join(n for n in tool.parameters.get("properties", {}))
+
+    def known_only(cls, data):
+        if isinstance(data, dict) and (extra := sorted(set(data) - known)):
+            raise ValueError(f"unknown argument(s) {', '.join(extra)}; `{tool.name}` takes: {takes}")
+        return data
+
+    tool.fn_metadata.arg_model = create_model(
+        base.__name__, __base__=base,
+        __validators__={"known_only": model_validator(mode="before")(classmethod(known_only))})
+
+
+for _tool in mcp._tool_manager._tools.values():
+    _strict(_tool)
 
 
 def strip_nl() -> None:

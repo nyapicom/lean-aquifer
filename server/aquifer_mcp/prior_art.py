@@ -25,11 +25,15 @@ LOG = re.compile(r"(dogfood/log/[\w.-]+\.md)")
 # the statements themselves, not proofs of them
 STATEMENT_REPOS = {"google-deepmind/formal-conjectures"}
 CACHE_DAYS = 7
-MAX_LIVE = 6  # GitHub allows 10 code searches a minute
+MAX_LIVE = 10  # GitHub allows 10 code searches a minute (a spent quota is waited for)
 # a rate-limited search (HTTP 429, also GitHub's secondary limit on concurrent searches) passed
 # after asking again (dogfood/log/2026-12-10-erdos70-erdos-rado.md friction 2): wait and retry
 RATE_LIMITED = re.compile(r"\b429\b|rate limit", re.I)
 RETRY_WAITS = (3.0, 10.0)
+# the retries above still failed when the quota of 10 a minute was used up by the previous
+# problem (dogfood/log/2026-12-11-erdos78-nonconstructive.md friction 1): when GitHub says the
+# quota is spent, wait for its reset (`gh api rate_limit`, which does not count) up to this long
+MAX_RESET_WAIT = 65.0
 
 
 class PriorArt:
@@ -139,6 +143,29 @@ class PriorArt:
                 paths.append(h["path"])
         return hits
 
+    async def _rate(self) -> tuple[int, float] | None:
+        """(remaining code searches, reset time) from `gh api rate_limit`, or None."""
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                "gh", "api", "rate_limit", "--jq", ".resources.code_search",
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+            out, _ = await asyncio.wait_for(proc.communicate(), 10)
+            d = json.loads(out)
+            return int(d["remaining"]), float(d["reset"])
+        except (OSError, asyncio.TimeoutError, ValueError, KeyError, TypeError):
+            return None
+
+    async def _wait_reset(self) -> bool:
+        """Sleep until the code search quota resets if it is spent and resets soon."""
+        rate = await self._rate()
+        if rate is None or rate[0] > 0:
+            return False
+        wait = rate[1] - time.time() + 1
+        if wait > MAX_RESET_WAIT:
+            return False
+        await asyncio.sleep(max(wait, 0))
+        return True
+
     async def code_search(self, names: list[str]) -> tuple[dict[str, dict], list[str], str | None]:
         """Name -> {repository: up to 5 paths} (cached for CACHE_DAYS), errors, and the oldest search date used."""
         if not self.live:
@@ -156,7 +183,9 @@ class PriorArt:
             limited = 0
             for q in todo[:MAX_LIVE]:  # one at a time: concurrent searches hit the secondary limit
                 r = await self._gh(q)
-                for wait in RETRY_WAITS:
+                if isinstance(r, str) and RATE_LIMITED.search(r) and await self._wait_reset():
+                    r = await self._gh(q)  # primary quota spent: waited for its reset
+                for wait in RETRY_WAITS:  # secondary limit
                     if not (isinstance(r, str) and RATE_LIMITED.search(r)):
                         break
                     await asyncio.sleep(wait)

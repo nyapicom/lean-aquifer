@@ -2,6 +2,13 @@
 
 開発計画の改修候補に溜まっていた「直したもの」を、ADR 0025 で開発計画から外したときにここへ移した（文面はそのまま。新しいものが上）。リンクはこのファイルからの相対に直した。
 
+- 2026-12-11 改修の周 14 回目（Erdős 78 の後、候補 9 件 → 5 件。回数 2 の 2 件を含む）:
+  - `prior_art` の HTTP 429 の再発（70・78 の 1、`[2|2]`）: 3 秒・10 秒の再試行では、前の問題が 1 分 10 件の枠を使い切ったときに足りなかった。429 なら `gh api rate_limit`（枠を数えない）で残りとリセットの時刻を見て、枠が 0 でリセットが 65 秒以内ならそこまで待って再試行する（二次の制限には従来の再試行）。待てるので 1 回の上限を 6 件から 10 件にした（78 は 7 件で 1 件が残っていた）。MCP で、同じ接続の中で枠を使い切ってから `erdos_78*` を抜いたキャッシュで `search(source="erdos:78")` を呼び、約 60 秒待って 7 件すべてが検索され `errors` がないのを確認。`test_prior_art.py`
+  - メモへの移動がフックに止まる（70・78 の 8、`[2|2]`）: 同じコマンドがメモのファイルに書く（`>`・`>>`・`tee`・`sed -i`、スクリプトの `open(…, 'w'/'a')`・`.write(`）とき、そのメモのファイルを読み返す段は調べ物としない（Mathlib などを同じコマンドで読む段は止める）。このセッションのフックで、Python の何も足さない追記に `sed -n 1,3p dogfood/Memo/Ramsey.lean` を続けたコマンドが通り、`sed -n` だけのコマンドは止まるのを確認。`test_lookup_guard.py`
+  - `verify` が未知の引数を黙って捨てる（78 の 9、`[1|1]`）: 全ツールの引数の検証に、知らない引数を `unknown argument(s) theorem; \`verify\` takes: file, declaration` で拒む検証を足した（FastMCP は捨てていた。入力スキーマは変えないので再接続は要らない）。MCP で `verify(file=…, theorem=…)` がこの誤りを返すのを確認。`test_tools.py`
+  - resident 環境で別のインスタンスが選ばれ、正しいインスタンスを引けない（78 の 4、`[1|6]`）: `check` の `uses_outside_imports` の行がインスタンスなら、`instead`（ファイルの import の範囲にある、結論の定数が同じインスタンス、5 件まで）を付ける（Lean 側 `instancesLike`）。`note_outside` に `@` で渡すか `convert` で使う手順。MCP で `import Mathlib` の `(⊤ : SimpleGraph (Fin n)).edgeFinset.card` への `rw` の失敗を再現し、`Imo2020P4.instFintypeEdgeSetOfFinite` の行に `instead: ["SimpleGraph.fintypeEdgeSet"]` が出ること、`convert` の版と `@SimpleGraph.edgeFinset _ ⊤ (SimpleGraph.fintypeEdgeSet ⊤)` の版がどちらも `check` を通り `verify` が L1 なのを確認。Lean の回帰テスト（`ServeNames.lean`）
+  - Lean v4.36.0 の `lake test`・`lake build aquifer-serve`、Python の単体・統合テスト 99 件が通過
+
 - 2026-12-10 改修の周 13 回目（Erdős 70 の後、候補 10 件 → 5 件。回数 2 の「作業ファイルの定義に依る補題」を含む）:
   - 作業ファイルの定義に依る補題（70 の 6・9、`[2|0]`）: `check(imports=[…], only=[…])` に `local_definitions`（`only` の宣言が名前で使うファイル自身の定義。定義どうしも辿る）と `note_local_definitions`。スキルのメモの節に手順（一般の概念なら定義ごとメモへ移し作業ファイルはメモのものを使う、問題固有なら展開して言い直す）。MCP で `Erdos70ErdosRado.lean` を `only=["finite_ramsey_triples"]` で `check` し、`TripleHom`・`BadUpTo` が出るのを確認。`test_memo.py`
   - `open scoped Classical` に頼る補題（70 の 5、`[1|1]`）: 同じ `check` に `opens_in_effect`（その宣言で効いている `open` の行）と、`Classical` があれば `note_opens`（`open scoped Classical in` を付ける）。`memo_sync.py` の `Decidable` の合成の失敗にも同じ案内。MCP の同じ呼び出しで `open scoped Classical` が出るのを確認。`test_memo.py`

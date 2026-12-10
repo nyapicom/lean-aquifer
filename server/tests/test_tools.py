@@ -12,6 +12,13 @@ from aquifer_mcp import main
 
 
 class ToolTests(unittest.IsolatedAsyncioTestCase):
+    async def test_unknown_arguments_are_rejected(self):
+        # erdos78 friction 9: `verify(theorem=…)` silently checked the default `task`
+        with self.assertRaises(Exception) as cm:
+            await main.mcp._tool_manager.call_tool("verify", {"file": "X.lean", "theorem": "foo"})
+        self.assertIn("unknown argument(s) theorem; `verify` takes: file, declaration", str(cm.exception))
+        self.assertIn("verifyArguments", str(cm.exception))
+
     async def test_check_suggestions_default_and_opt_out(self):
         server = SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(return_value={"ok": True}))
         with patch.object(main, "lean", server, create=True):

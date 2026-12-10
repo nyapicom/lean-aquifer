@@ -23,3 +23,14 @@ open Lean Aquifer.Serve
 #guard
   let table := #[`Asymptotics.isEquivalent_iff_tendsto_one, `Nat.mul].map fun n => (n, nameTokens n)
   nameCandidates table `IsEquivalent_tendsto_div 3 == #[`Asymptotics.isEquivalent_iff_tendsto_one]
+
+-- An instance of a module the file does not import: the instances with the same conclusion that
+-- the imports offer (Erdős 78 friction 4).
+#guard_msgs in
+#eval show CoreM Unit from do
+  let env ← getEnv
+  let r := instancesLike env (fun _ => true) #[`Alternative.toApplicative, `instAddNat]
+  unless r.size == 2 && r[0]!.2.contains `Monad.toApplicative && r[1]!.2.isEmpty do
+    throwError "wrong instances with the same conclusion: {r}"
+  unless (instancesLike env (fun _ => false) #[`Alternative.toApplicative])[0]!.2.isEmpty do
+    throwError "instances outside the reachable modules were listed"

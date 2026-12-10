@@ -16,6 +16,18 @@ class LookupGuardTests(unittest.TestCase):
                     "grep foo dogfood/Memo/A.lean 2>/dev/null"]:
             self.assertTrue(guard.is_lookup(cmd), cmd)
 
+    def test_reading_back_a_memo_write_passes(self):
+        # erdos70 / erdos78 friction 8: a move into the memo followed by a check of the result
+        for cmd in ["python3 - <<'EOF'\nopen('dogfood/Memo/Ramsey.lean','a').write(x)\nEOF\n"
+                    "sed -n 1,20p dogfood/Memo/Ramsey.lean",
+                    "python3 move.py >> dogfood/Memo/Ramsey.lean && tail -5 dogfood/Memo/Ramsey.lean",
+                    "sed -i '' 's/a/b/' dogfood/Memo/A.lean && grep -n b dogfood/Memo/A.lean"]:
+            self.assertFalse(guard.is_lookup(cmd), cmd)
+        # still a lookup: no write, or reading Mathlib in the same command
+        for cmd in ["python3 move.py && sed -n 1,20p dogfood/Memo/Ramsey.lean",
+                    "echo x >> dogfood/Memo/A.lean && grep foo .lake/packages/mathlib/Mathlib/X.lean"]:
+            self.assertTrue(guard.is_lookup(cmd), cmd)
+
     def test_git_logs_and_copies_pass(self):
         # dogfood/log/2026-12-03-erdos61-bnss23.md friction 14, 16
         for cmd in ['git add dogfood/Memo/InducedDensity.lean && git commit -m "find the head"',

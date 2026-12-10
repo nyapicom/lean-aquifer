@@ -72,4 +72,36 @@ where
   let sorted := scored.qsort fun (a, la, _) (b, lb, _) => a > b || (a == b && la < lb)
   return (sorted.extract 0 limit).map (·.2.2)
 
+/-- The constants of a type's conclusion (after its `∀` binders), sorted. Two instances with the
+same key provide the same class for the same kind of term (`SimpleGraph.fintypeEdgeSet` and
+Compfiles' `Imo2020P4.instFintypeEdgeSetOfFinite` both conclude `Fintype ↑G.edgeSet`). -/
+def conclusionKey (t : Expr) : Array Name :=
+  (body t).getUsedConstants.qsort Name.quickLt
+where
+  body : Expr → Expr
+    | .forallE _ _ b _ => body b
+    | .mdata _ b => body b
+    | e => e
+
+/-- For each of `insts`, up to 5 other instances of the modules that `reach` accepts with the same
+conclusion: the ones the file's own imports offer when the resident environment picked an
+instance of a module the file does not import. The Mathlib instance was not found by
+`search(name=…)` or `search(module=…)`, which list no instances
+(dogfood/log/2026-12-11-erdos78-nonconstructive.md friction 4). -/
+def instancesLike (env : Environment) (reach : Name → Bool) (insts : Array Name) :
+    Array (Name × Array Name) := Id.run do
+  let keys := insts.filterMap fun c => (env.find? c).map fun ci => (c, conclusionKey ci.type)
+  if keys.isEmpty then return #[]
+  let mut found : Array (Array Name) := keys.map fun _ => #[]
+  for i in [0:env.header.moduleNames.size] do
+    unless reach env.header.moduleNames[i]! do continue
+    for c in env.header.moduleData[i]!.constNames do
+      unless isInstanceCore env c do continue
+      let some ci := env.find? c | continue
+      let k := conclusionKey ci.type
+      for j in [0:keys.size] do
+        if keys[j]!.2 == k && keys[j]!.1 != c && found[j]!.size < 5 then
+          found := found.modify j (·.push c)
+  return (keys.zip found).map fun ((c, _), f) => (c, f)
+
 end Aquifer.Serve
