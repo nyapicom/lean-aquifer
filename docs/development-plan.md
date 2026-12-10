@@ -14,7 +14,7 @@
 |---|---|---|
 | 段階 1（解析） | 主張の完全一致の重複は小さい（コーパス内 0.3%）。同じ問題の別々の形式化は正規化ではほぼ一致せず、出典では束ねられる | [ADR 0007](decisions/0007-stage1-findings-and-direction.md)〜[0009](decisions/0009-l2-minimal.md)、`bench/stage1/` |
 | 段階 2（読み取り専用 MCP） | 基盤の補題は見つかれば効く（T4 で約 22% 短縮）。ただし AI が自分から検索を呼ぶかが律速 | [ADR 0010](decisions/0010-stage2-read-only-mcp.md)〜[0014](decisions/0014-natural-language-search.md)、`bench/` |
-| ドッグフーディング（24 問） | すべて verify L1（競技の幾何 3 問、formal-conjectures の Erdős 21 主張: 16・30 の 7 主張・36・41・43・44・50 `schoenberg`・`singular`・53 `upper`・59 EFR・61 `erha89`・`bnss23`・`p5`・`c5`・168）。問題をまたいだメモの使用は 13 / 21（同じ分野が続いたとき）。道具の使われ方は ADR 0024 の表 | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
+| ドッグフーディング（25 問） | すべて verify L1（競技の幾何 3 問、formal-conjectures の Erdős 22 主張: 16・30 の 7 主張・36・41・43・44・50 `schoenberg`・`singular`・53 `upper`・59 EFR・61 `erha89`・`bnss23`・`p5`・`c5`・65 `parts.i`・168）。問題をまたいだメモの使用は 13 / 21（同じ分野が続いたとき）。道具の使われ方は ADR 0024 の表 | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
 
 ## 現在地
 
@@ -26,7 +26,20 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [7 回目](retro/2026-12-06.md)）。
 
-1. Erdős 65 `parts.i` は最小次数への帰着、最長路の指標、GKS §2 の三四分木と crown、§5 の逆数和の反復、§3 の Claims 1〜5 と Theorem 1（`GksRootedTree.theorem1`: ある `n ≥ m` で長さ `≤ 4n+2` の相異なる閉路長が `n/8` 個以上。2026-12-10、subagent 5 節）まで証明済み。残る `sorry` は `gks_descent_step` だけ。次は [作業ファイル](../dogfood/Erdos65CycleLengths.lean) の「次:」に従い、Theorem 1 をグラフの形に包んで逆数和 `≥ 1/48` を出し、§4〜5（Theorem 3・Corollary 1）から `gks_descent_step` につなぐ。Finish で振り分ける friction: 同期済みメモへの `check` が 30 分応答しない、メモの import 不足を `check` が知らせない、`not_elaborated` の誤報の再発、メモの先頭・末尾を見る手段がない（`grep_outside` 3）。[作業記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)
+1. Erdős 65 `parts.i`: **証明済み**（2026-12-10、`verify` L1、公理は propext・Classical.choice・Quot.sound。GKS 1984 の §2〜§5 を全部形式化、作業ファイル約 4500 行、メモ +33）。先行の Lean の証明なし（`search(source="erdos:65")`、`gh search code`、上流 main と開いた PR）なので、次はルール 6 の Palomar への申請（1 区切り）。その後、下の改修候補が 5 件を超えるので改修だけの周を入れる。[作業記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)
+
+### 改修候補（Erdős 65 の friction 69 件から。`[回数|費用]`、費用の大きい順）
+
+- メモの import と末尾（名前空間が閉じているか）を Aquifer で見られず、`head`・`tail`・`grep` で見た（friction 21・33・39・43・48・49・64・69）`[8|10]`。`search(source="memo:…")` に import と末尾の状態を出す
+- `omega` の失敗で原因が読めない: `set`・`let`・インスタンス違いの同じ式を別の原子として扱う、反例が変数を消す（13・14・24・32・36・58・61）`[7|10]`。`check` の `note_hidden_args` を `omega` の失敗にも付ける
+- 論文の本文を Aquifer が持たず、PDF の取得（403）・描画（pdftoppm なし、Swift PDFKit）で主張を読んだ（12・29・41・44・65）`[5|8]`。中核の外（B 先行調査の延長）。描画の手順をスキルに書くだけにするか、ふりかえりで決める
+- 言葉の検索で Walk・距離・漸近の補題が出ない（`Path` の位相の結果が先に出る）（6・26・63・67）`[4|6]`
+- `did_you_mean` が明示引数の取り違えや存在しない補題の代わり（`neighborSet_top`、`Walk.support_concat`）を示さない（28・51・62）`[3|5]`
+- 作業ファイルの `check` が通っても、メモの細かい import では足りず同期のビルドで初めて落ちる。落ちたときは Python のトレースバックだけ（8・17・19・50）`[4|4]`
+- `check(only)` がファイルの private 構造体 `DescentGraph` と関連 3 件を毎回 `not_elaborated` と誤報する（10・25・34・40・42・54・66）`[7|1]`
+- 同期済みのメモファイルへの `check` が 1855 秒無応答（16）`[1|1+30 分]`。メモ同期が約 5 分かかる（5・47）`[2|0]`
+- `check(only)` の小さいもの: 省いた宣言の `sorry` にも候補を返す（20）、等式コンパイラで書いた省いた補題で壊れる（56）`[2|2]`。`heartbeat_profile` の `tactics` が空（68）`[1|1]`
+
 - Erdős 61 `variants.bnss23`（https://github.com/nyapicom/erdos61-bnss23 commit b252013）: `m0jojqqk2oaz`。2026-12-03 13:14 UTC に `review-ready`（`codex:gpt-6-sol`、blocking なし・警告なし・コメントなし、`review_sha256` 625d89f6…）。2026-12-04 にユーザーの指示で登録した（`review_sha256` を直前に確かめた）。登録は PALOMAR-2026-12-04-000004。#9195〜#9198 のマージ後、2026-12-10 に formal-conjectures に `formal_proof` の PR [#9957](https://github.com/google-deepmind/formal-conjectures/pull/9957) を出した（同じ手順。上流 main 1315eea で `rfl`・`Iff.rfl` の照合とビルドが通過、`cla/google` 通過、ワークフローは手動承認なしで走った）。Erdős 61 `p5`（PALOMAR-2026-12-06-000023）も同じ手順で [#10054](https://github.com/google-deepmind/formal-conjectures/pull/10054) を出した（2026-12-10）。次: 2 本のマージを待つ。[記録](../dogfood/log/2026-12-03-erdos61-bnss23.md)。以後の投稿は formalization.yaml を `check-jsonschema` で確かめる
 
 ## 保留中（測定）

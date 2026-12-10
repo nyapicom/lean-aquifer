@@ -665,6 +665,12 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
     ブロックを末尾に足した。`search(source="memo:…")` がファイルの末尾の状態（開いた名前空間・`open`）を
     示せば迷わない（friction 21・33・39・43・49・64 と同類）。（費用: 0）
 
+## Finish（2026-12-10、親）
+- 親の `verify`（`Erdos65CycleLengths.erdos_65_parts_i`）: passed、L1、公理は propext・Classical.choice・Quot.sound、`work_proof.sorry_free: true`。所要 2 分超（MCP がバックグラウンドに回した）。主張は上流 main の `erdos_65.parts.i` と同じ文面
+- 先行の Lean の証明: `search(source="erdos:65")` に `work_proof` 以外なし。`gh search code "erdos_65"`・`"erdos_65.parts"` は 65x の別問題だけ。上流 main に `formal_proof` 属性なし、開いた PR なし。投稿に値する（ルール 6）。申請は次の区間
+- この日の Work は subagent 9 節（Claim 1〜5、Theorem 1、Corollary 1・`gks_descent_step`、Lemma 3・4、Proposition 1・Corollary 3、Theorem 2、Theorem 3）。2 節目は PC のスリープ（電池 8%）で 3 回中断し、再開で続けた。主張の形を subagent が決めた `theorem3`・`gks_theorem2` は、次の節の最初に論文と照らして確かめさせた（どちらも変更なし）
+- friction 69 件は開発計画の改修候補 9 件に振り分けた
+
 ## 数字
 
 check: ?
