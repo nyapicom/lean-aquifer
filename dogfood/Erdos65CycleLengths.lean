@@ -1498,6 +1498,29 @@ lemma path_marked_ncard_le [Finite V] (hB : T.IsBinary) {F : G.Subgraph} {A : Se
     _ ≤ 2 ^ T.coneHeight a := T.cone_top_ncard_le hB a
     _ ≤ 2 ^ (m - 1) := pow_le_pow_right₀ (by decide) (by omega)
 
+/-- A vertex of a cone lies at least as deep as the cone's root. -/
+lemma depth_le_of_mem_cone {u w : T.graph.verts} (hw : w ∈ T.cone u) :
+    T.depth u ≤ T.depth w := by
+  obtain ⟨p, hp, hu⟩ := hw
+  have h := ((T.mem_support_iff_depth_getVert hp).mp hu).1
+  rwa [T.path_length_eq_depth hp] at h
+
+/-- Cone distance never exceeds the height of the tree. -/
+lemma coneDistance_le_height [Finite V] (v t : T.graph.verts) :
+    T.coneDistance v t ≤ T.height :=
+  (T.coneDistance_le_coneHeight (by rw [T.cone_root]; trivial) (by rw [T.cone_root]; trivial)).trans
+    ((T.coneHeight_le _).trans (Nat.sub_le _ _))
+
+/-- GKS §3 Claim 2: the `n`-neighbors of a top vertex lie on the `n + 1` levels
+`h - n, …, h`. -/
+lemma depth_bounds_of_coneDistance [Finite V] {v t : T.graph.verts}
+    (hv : T.depth v = T.height) :
+    T.height ≤ T.depth t + T.coneDistance v t ∧ T.depth t ≤ T.height := by
+  obtain ⟨u, hvu, htu, hu⟩ := T.exists_coneHeight_eq_coneDistance v t
+  have h1 := T.depth_sub_le_coneHeight hvu
+  have h2 := T.depth_le_of_mem_cone htu
+  exact ⟨by omega, T.depth_le_height t⟩
+
 end GksRootedTree
 
 /-- GKS Lemma 2: prune the crown precursor while retaining enough marked top
@@ -1603,6 +1626,90 @@ lemma GksRootedTree.claim1 {V : Type*} [Fintype V] {G : SimpleGraph V}
     congr 1
     omega
   omega
+
+/-- GKS Lemma 2 with a natural-number degree bound: every vertex of the crown has
+`F`-degree at least `k / 72` (natural division), the form `claim1` takes. -/
+lemma GksRootedTree.exists_crown_nat {V : Type*} [Fintype V] {G : SimpleGraph V}
+    (T : GksRootedTree G) (hT : T.IsMaximalThreeQuarterTree) (k : ℕ) (hk : 0 < k)
+    (hG : k + 2 ≤ G.minDegree) :
+    ∃ F : G.Subgraph, F.verts.Nonempty ∧
+      (∀ v w, F.Adj v w → ¬ T.graph.Adj v w ∧ (v ∈ T.top ∨ w ∈ T.top)) ∧
+      (∀ v ∈ F.verts, k / 72 ≤ (F.neighborSet v).ncard) ∧
+      T.top.ncard ≤ 16 * (F.verts ∩ T.top).ncard ∧
+      F.verts.ncard ≤ 72 * (F.verts ∩ T.top).ncard := by
+  obtain ⟨F, hne, hedge, hmin, htop, hverts⟩ := T.exists_crown hT k hk hG
+  refine ⟨F, hne, hedge, fun v hv => ?_, htop, hverts⟩
+  have hdeg : F.coe.minDegree ≤ (F.neighborSet v).ncard := by
+    refine (F.coe.minDegree_le_degree ⟨v, hv⟩).trans_eq ?_
+    rw [F.coe_degree, SimpleGraph.Subgraph.degree, ← Nat.card_eq_fintype_card, Nat.card_coe_set_eq]
+  have hk72 : (k : ℝ) ≤ 72 * ((F.neighborSet v).ncard : ℝ) := by
+    have : (F.coe.minDegree : ℝ) ≤ (F.neighborSet v).ncard := by exact_mod_cast hdeg
+    linarith
+  exact Nat.div_le_of_le_mul (by exact_mod_cast hk72)
+
+/-- GKS §3 Claim 2. Under the hypotheses of `claim1` (with `m ≥ 2` and a nonempty `F`),
+there are `n ≥ m`, a level `ℓ ∈ [h - n, h]` and a set `Z` of marked top vertices with
+`|X| ≤ 2 n² (n + 1) |Z|`, every vertex of which has an `n`-neighbor at level `ℓ`.
+First `|X'| ≤ n² |X_n|` for some `n` since `∑_{i ≥ 2} 1 / i² ≤ 1`, then the `n`-neighbors
+lie on `n + 1` levels. -/
+lemma GksRootedTree.claim2 {V : Type*} [Fintype V] {G : SimpleGraph V}
+    (T : GksRootedTree G) (hB : T.IsBinary) (F : G.Subgraph) (hF : F.verts.Nonempty)
+    (hFX : F.verts.ncard ≤ 72 * (F.verts ∩ T.top).ncard)
+    (k : ℕ) (hk : 0 < k) (hdeg : ∀ v ∈ F.verts ∩ T.top, k ≤ (F.neighborSet v).ncard)
+    (ε : ℝ) (hε : ε * (G.minDegree : ℝ) ≤ (k : ℝ) / 576)
+    (m : ℕ) (hm : 2 ≤ m) (hmp : 2 ^ m + 2 ≤ gksPathOrder G ε) :
+    ∃ n ≥ m, n ≤ T.height ∧ ∃ ℓ : ℕ, ℓ ≤ T.height ∧ T.height ≤ ℓ + n ∧
+      ∃ Z ⊆ F.verts ∩ T.top, (F.verts ∩ T.top).ncard ≤ 2 * n ^ 2 * (n + 1) * Z.ncard ∧
+        ∀ x ∈ Z, ∃ v t : T.graph.verts, v.val = x ∧ T.IsJoin F v t ∧
+          T.coneDistance v t = n ∧ T.depth t = ℓ := by
+  have h1 := T.claim1 hB F hFX k hk hdeg ε hε m (by omega) hmp
+  set X := F.verts ∩ T.top with hX
+  set X' := X ∩ ⋃ i ≥ m, T.topWithNeighbor F i with hX'
+  have hXne : X.Nonempty := Set.nonempty_of_ncard_ne_zero (by
+    have := (Set.ncard_pos (Set.toFinite _)).mpr hF
+    omega)
+  have hX'ne : X'.Nonempty := Set.nonempty_of_ncard_ne_zero (by
+    have := (Set.ncard_pos (Set.toFinite _)).mpr hXne
+    omega)
+  -- a top vertex with a join is the value of a vertex at the top depth
+  have htopdepth : ∀ v : T.graph.verts, v.val ∈ T.top → T.depth v = T.height := by
+    rintro v ⟨w, hw, hwv⟩
+    rw [← Subtype.ext hwv]
+    exact hw
+  obtain ⟨n, hn, hXn⟩ := AquiferMemo.exists_le_sq_mul_ncard_inter_of_cover (Set.toFinite X')
+    hX'ne (Finset.Icc m T.height) (T.topWithNeighbor F) (by
+      intro x hx
+      obtain ⟨i, hi, hxi⟩ := Set.mem_iUnion₂.mp hx.2
+      obtain ⟨_, _, v, t, _, _, hd⟩ := id hxi
+      exact Set.mem_iUnion₂.mpr ⟨i, Finset.mem_Icc.mpr ⟨hi, hd ▸ T.coneDistance_le_height v t⟩,
+        hxi⟩)
+    (fun i hi => hm.trans (Finset.mem_Icc.mp hi).1)
+  rw [Finset.mem_Icc] at hn
+  set A := X' ∩ T.topWithNeighbor F n with hA
+  have hAne : A.Nonempty := Set.nonempty_of_ncard_ne_zero (by
+    have := (Set.ncard_pos (Set.toFinite _)).mpr hX'ne
+    intro h0
+    rw [h0] at hXn
+    omega)
+  let B : ℕ → Set V := fun j => {x | ∃ v t : T.graph.verts, v.val = x ∧ T.IsJoin F v t ∧
+    T.coneDistance v t = n ∧ T.depth t = T.height - j}
+  obtain ⟨j, hj, hZ⟩ := AquiferMemo.exists_le_card_mul_ncard_inter_of_cover (Set.toFinite A)
+    hAne (Finset.range (n + 1)) B (by
+      intro x hx
+      obtain ⟨_, hxtop, v, t, hv, hj, hd⟩ := hx.2
+      have hb := T.depth_bounds_of_coneDistance (t := t) (htopdepth v (hv ▸ hxtop))
+      refine Set.mem_iUnion₂.mpr ⟨T.height - T.depth t, Finset.mem_range.mpr (by omega),
+        v, t, hv, hj, hd, by omega⟩)
+  rw [Finset.card_range] at hZ
+  rw [Finset.mem_range] at hj
+  refine ⟨n, hn.1, hn.2, T.height - j, Nat.sub_le _ _, by omega, A ∩ B j,
+    fun x hx => hx.1.1.1, ?_, fun x hx => hx.2⟩
+  have hAX : (X' ∩ T.topWithNeighbor F n).ncard = A.ncard := rfl
+  calc X.ncard ≤ 2 * X'.ncard := h1
+    _ ≤ 2 * (n ^ 2 * A.ncard) := Nat.mul_le_mul_left 2 hXn
+    _ ≤ 2 * (n ^ 2 * ((n + 1) * (A ∩ B j).ncard)) :=
+        Nat.mul_le_mul_left 2 (Nat.mul_le_mul_left _ hZ)
+    _ = 2 * n ^ 2 * (n + 1) * (A ∩ B j).ncard := by ring
 
 private structure DescentGraph where
   Vertex : Type
