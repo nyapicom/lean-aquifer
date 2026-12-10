@@ -602,4 +602,99 @@ theorem subgraph_cycleLength_le_ncard {V : Type*} [Finite V] {G : SimpleGraph V}
   rw [← Nat.card_coe_set_eq]
   exact hw.length_le_natCard
 
+/-- A property that holds at some point of `[1, n]` and fails at another changes between two
+consecutive points of `[1, n]`. -/
+theorem exists_consecutive_change (P : ℕ → Prop) {n a b : ℕ} (ha : 1 ≤ a) (han : a ≤ n)
+    (hb : 1 ≤ b) (hbn : b ≤ n) (hPa : P a) (hPb : ¬ P b) :
+    ∃ x, 1 ≤ x ∧ x + 1 ≤ n ∧ (P x ↔ ¬ P (x + 1)) := by
+  by_contra hcon
+  have hstep : ∀ x, 1 ≤ x → x + 1 ≤ n → (P x ↔ P (x + 1)) := fun x hx hxn => by
+    by_contra h
+    exact hcon ⟨x, hx, hxn, by tauto⟩
+  have hall : ∀ j, 1 + j ≤ n → (P 1 ↔ P (1 + j)) := by
+    intro j
+    induction j with
+    | zero => simp
+    | succ j ih =>
+      intro hj
+      rw [ih (by omega), hstep (1 + j) (by omega) (by omega), add_assoc]
+  have h1 := hall (a - 1) (by omega)
+  have h2 := hall (b - 1) (by omega)
+  rw [show 1 + (a - 1) = a by omega] at h1
+  rw [show 1 + (b - 1) = b by omega] at h2
+  exact hPb (h2.mp (h1.mpr hPa))
+
+/-- GKS Lemma 3 (§4 of Gyárfás–Komlós–Szemerédi 1984): for a two-colouring `P` of `[1, n]` using both colours, there is an
+`m ≥ 2` such that every `k ≤ n / 3` not divisible by `m` is the difference of two points of
+`[1, n]` with different colours. Use it to show that a set of differences between two classes
+contains all numbers in a range except multiples of one modulus (the colouring is periodic with
+the least missing difference as period). -/
+theorem exists_modulus_two_coloring_differences (P : ℕ → Prop) {n : ℕ} (hU : ∃ x, 1 ≤ x ∧ x ≤ n ∧ P x)
+    (hV : ∃ x, 1 ≤ x ∧ x ≤ n ∧ ¬ P x) :
+    ∃ m ≥ 2, ∀ k, 1 ≤ k → 3 * k ≤ n → ¬ m ∣ k →
+      ∃ x, 1 ≤ x ∧ x + k ≤ n ∧ (P x ↔ ¬ P (x + k)) := by
+  classical
+  let D : ℕ → Prop := fun d => ∃ x, 1 ≤ x ∧ x + d ≤ n ∧ (P x ↔ ¬ P (x + d))
+  have hex : ∃ d, 1 ≤ d ∧ ¬ D d := ⟨n, by
+    obtain ⟨x, hx, hxn, -⟩ := hU
+    omega, fun ⟨x, hx, hxn, _⟩ => by omega⟩
+  let m := Nat.find hex
+  have hm : 1 ≤ m ∧ ¬ D m := Nat.find_spec hex
+  have hmin : ∀ d, 1 ≤ d → d < m → D d := fun d hd hdm => by
+    by_contra h
+    exact Nat.find_min hex hdm ⟨hd, h⟩
+  have hD1 : D 1 := by
+    obtain ⟨a, ha, han, hPa⟩ := hU
+    obtain ⟨b, hb, hbn, hPb⟩ := hV
+    exact exists_consecutive_change P ha han hb hbn hPa hPb
+  have hm2 : 2 ≤ m := by
+    by_contra h
+    exact hm.2 (by rwa [show m = 1 by omega])
+  have hper : ∀ x, 1 ≤ x → x + m ≤ n → (P x ↔ P (x + m)) := by
+    intro x hx hxn
+    by_contra h
+    exact hm.2 ⟨x, hx, hxn, by tauto⟩
+  have hperj : ∀ j x, 1 ≤ x → x + j * m ≤ n → (P x ↔ P (x + j * m)) := by
+    intro j
+    induction j with
+    | zero => simp
+    | succ j ih =>
+      intro x hx hxn
+      rw [ih x hx (by nlinarith), hper (x + j * m) (by omega) (by rw [add_mul] at hxn; omega)]
+      rw [add_mul, one_mul, add_assoc]
+  refine ⟨m, hm2, fun k hk hkn hmk => ?_⟩
+  have hs : 1 ≤ k % m := by
+    rcases Nat.eq_zero_or_pos (k % m) with h | h
+    · exact absurd (Nat.dvd_of_mod_eq_zero h) hmk
+    · exact h
+  have hsm : k % m < m := Nat.mod_lt _ (by omega)
+  have hk_eq : k % m + m * (k / m) = k := Nat.mod_add_div k m
+  rcases Nat.eq_zero_or_pos (k / m) with hr | hr
+  · rw [hr, mul_zero, add_zero] at hk_eq
+    exact hk_eq ▸ hmin _ hs hsm
+  obtain ⟨x0, hx0, hx0n, hP0⟩ := hmin _ hs hsm
+  have hx0_eq : (x0 - 1) % m + 1 + (x0 - 1) / m * m = x0 := by
+    have := Nat.mod_add_div (x0 - 1) m
+    rw [mul_comm] at this
+    omega
+  obtain ⟨a, ha⟩ : ∃ a, a = (x0 - 1) % m + 1 := ⟨_, rfl⟩
+  rw [← ha] at hx0_eq
+  have ham : a ≤ m := by
+    have := Nat.mod_lt (x0 - 1) (show 0 < m by omega)
+    omega
+  have hmk' : m ≤ k := by nlinarith
+  refine ⟨a, by omega, by omega, ?_⟩
+  have h1 : P a ↔ P x0 := by
+    rw [← hx0_eq]
+    exact hperj _ _ (by omega) (by omega)
+  have h2 : P (a + k % m) ↔ P (x0 + k % m) := by
+    rw [← hx0_eq, show a + (x0 - 1) / m * m + k % m = a + k % m + (x0 - 1) / m * m by ring]
+    exact hperj _ _ (by omega) (by omega)
+  have hk' : k % m + k / m * m = k := by rw [Nat.mul_comm]; exact hk_eq
+  have h3 : P (a + k % m) ↔ P (a + k) := by
+    have := hperj (k / m) (a + k % m) (by omega) (by omega)
+    rwa [show a + k % m + k / m * m = a + k by omega] at this
+  rw [h1, ← h3, h2]
+  exact hP0
+
 end AquiferMemo

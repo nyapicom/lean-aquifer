@@ -3187,6 +3187,15 @@ lemma reciprocal_cycleLengths_of_descent
       finsum_mem_eq_finite_toFinset_sum _ (AquiferMemo.cycleLengths_finite G)]
       using bound x)
 
+/-- GKS Lemma 3 (§4): for a two-colouring `P` of `[1, n]` using both colours, there is an
+`m ≥ 2` such that every `k ≤ n / 3` not divisible by `m` is the difference of two points of
+`[1, n]` with different colours. -/
+lemma gks_lemma3 (P : ℕ → Prop) {n : ℕ} (hU : ∃ x, 1 ≤ x ∧ x ≤ n ∧ P x)
+    (hV : ∃ x, 1 ≤ x ∧ x ≤ n ∧ ¬ P x) :
+    ∃ m ≥ 2, ∀ k, 1 ≤ k → 3 * k ≤ n → ¬ m ∣ k →
+      ∃ x, 1 ≤ x ∧ x + k ≤ n ∧ (P x ↔ ¬ P (x + k)) :=
+  AquiferMemo.exists_modulus_two_coloring_differences P hU hV
+
 /-- Invariant of the GKS Lemma 4 construction (a depth-first search stopped early): every
 vertex of `Y` (the finished vertices) has all its neighbors in `S ∪ Y`, and `S` (the current
 stack) lies on a path avoiding `Y`, or is empty. -/
@@ -3360,6 +3369,52 @@ lemma gks_corollary4 {V : Type*} [Fintype V] [Nonempty V] (G : SimpleGraph V)
   calc H.verts.ncard ≤ F.verts.ncard := Set.ncard_le_ncard hHF.1 (Set.toFinite _)
     _ = W.card := by rw [hFv, Set.ncard_coe_finset]
     _ ≤ _ := hWc
+
+/-- The start of a longest path has all its neighbors on the path, so a nonempty finite graph
+has a path with more vertices than its minimum degree: `δ(G) + 1 ≤ p(G)`. -/
+lemma minDegree_lt_longestPathOrder {V : Type*} [Fintype V] [Nonempty V]
+    (G : SimpleGraph V) [DecidableRel G.Adj] : G.minDegree < longestPathOrder G := by
+  obtain ⟨u, v, P, hP, hmax⟩ := Walk.exists_isPath_forall_isPath_length_le_length G
+  have hsub : G.neighborFinset u ⊆ P.support.toFinset.erase u := by
+    intro w hw
+    rw [mem_neighborFinset] at hw
+    rw [Finset.mem_erase, List.mem_toFinset]
+    refine ⟨hw.ne.symm, ?_⟩
+    by_contra hwP
+    have := hmax w v (Walk.cons hw.symm P) (hP.cons hwP)
+    rw [Walk.length_cons] at this
+    omega
+  have hcard := Finset.card_le_card hsub
+  rw [Finset.card_erase_of_mem (List.mem_toFinset.mpr P.start_mem_support),
+    card_neighborFinset_eq_degree] at hcard
+  have h1 := List.toFinset_card_le P.support
+  rw [Walk.length_support] at h1
+  have h2 := path_order_le_longestPathOrder hP
+  have h3 := G.minDegree_le_degree u
+  omega
+
+/-- The GKS path parameter is at least the relative degree bound: `ε δ(G) < p(G, ε)`, once
+some nonempty subgraph is eligible. -/
+lemma lt_gksPathOrder {V : Type*} [Fintype V] {G : SimpleGraph V}
+    [DecidableRel G.Adj] {ε : ℝ} (H : G.Subgraph) (hH : H.verts.Nonempty)
+    (hdeg : ε * (G.minDegree : ℝ) ≤ (H.coe.minDegree : ℝ)) :
+    ε * (G.minDegree : ℝ) < gksPathOrder G ε := by
+  obtain ⟨K, hK, hKdeg, hKp⟩ := gksPathOrder_attained H hH hdeg
+  have : Nonempty K.verts := hK.to_subtype
+  have h := minDegree_lt_longestPathOrder K.coe
+  rw [hKp] at h
+  exact hKdeg.trans_lt (by exact_mod_cast h)
+
+/-- The GKS path parameter is monotone in the relative degree: a smaller `ε` allows more
+subgraphs, so `p(G, ε) ≤ p(G, ε')` for `ε ≤ ε'` once some subgraph is eligible for `ε'`. -/
+lemma gksPathOrder_mono {V : Type*} [Fintype V] {G : SimpleGraph V}
+    [DecidableRel G.Adj] {ε ε' : ℝ} (hεε' : ε ≤ ε') (H : G.Subgraph) (hH : H.verts.Nonempty)
+    (hdeg : ε' * (G.minDegree : ℝ) ≤ (H.coe.minDegree : ℝ)) :
+    gksPathOrder G ε ≤ gksPathOrder G ε' := by
+  obtain ⟨K, hK, hKdeg, hKp⟩ := gksPathOrder_attained H hH hdeg
+  rw [← hKp]
+  exact gksPathOrder_le K hK
+    ((mul_le_mul_of_nonneg_right hεε' (Nat.cast_nonneg _)).trans hKdeg)
 
 /-- GKS Theorem 3, in the form the §5 descent uses (with Theorem 1's `ε₁ = 1 / 82944`): for any
 extra margin `M`, large minimum degree gives either the logarithmic reciprocal bound or a
