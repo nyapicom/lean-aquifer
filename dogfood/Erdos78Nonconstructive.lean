@@ -15,8 +15,8 @@ Proof plan (C = 5/4, n = 2 ^ (k / 2)):
    (`n.choose k ≤ n ^ k / k!`, `n ^ k ≤ 2 ^ (k * k / 2)`, `2 * 2 ^ (k / 2) < k!`).
 5. `nonconstructive`: `(5/4) ^ k < 2 ^ (k / 2) < diagonalRamsey k` for large `k`.
 
-Next: section 4 (`count_lt`): `n.choose k ≤ n ^ k / k!`, `n ^ k ≤ 2 ^ (k * (k / 2))`, and
-`2 * 2 ^ (k / 2) < k!` for `k ≥ 3`; natural-number arithmetic.
+Next: section 5 (`nonconstructive`): combine `count_lt`, `exists_good_graph` and
+`lt_diagonalRamsey` for `k ≥ 3`, then `(5/4) ^ k < 2 ^ (k / 2)` eventually (real analysis).
 -/
 import FormalConjectures.ErdosProblems.«78»
 
@@ -208,11 +208,61 @@ theorem exists_good_graph {n k : ℕ}
 
 /-! ### Section 4: arithmetic -/
 
+/-- `2 ^ (k / 2 + 1) < k!` for `k ≥ 3` (from `2! * 3 ^ (k - 2) ≤ k!`). -/
+theorem two_pow_half_succ_lt_factorial {k : ℕ} (hk : 3 ≤ k) :
+    2 ^ (k / 2 + 1) < k.factorial := by
+  have h1 := Nat.factorial_mul_pow_le_factorial (m := 2) (n := k - 2)
+  rw [show 2 + (k - 2) = k by omega] at h1
+  have h2 : 2 ^ (k - 2) < 3 ^ (k - 2) := Nat.pow_lt_pow_left (by norm_num) (by omega)
+  have h3 : 2 ^ (k / 2 + 1) ≤ 2 ^ (k - 1) := Nat.pow_le_pow_right (by norm_num) (by omega)
+  have h4 : 2 ^ (k - 1) = 2 * 2 ^ (k - 2) := by
+    rw [← pow_succ']; congr 1; omega
+  simp only [Nat.factorial_two, show (2 + 1 : ℕ) = 3 from rfl] at h1
+  omega
+
+/-- `(k / 2) * k ≤ k.choose 2 + k / 2`: with `m = k / 2`, `C(2m, 2) = 2m² - m` and
+`C(2m + 1, 2) = m (2m + 1)`. -/
+theorem half_mul_le_choose_two_add (k : ℕ) : k / 2 * k ≤ k.choose 2 + k / 2 := by
+  rw [Nat.choose_two_right]
+  rcases Nat.even_or_odd' k with ⟨m, rfl | rfl⟩
+  · rcases Nat.eq_zero_or_pos m with rfl | hm
+    · simp
+    rw [show 2 * m * (2 * m - 1) = 2 * (m * (2 * m - 1)) by ring, Nat.mul_div_cancel_left (m * (2 * m - 1)) two_pos,
+      show 2 * m / 2 = m by omega]
+    obtain ⟨j, rfl⟩ : ∃ j, m = j + 1 := ⟨m - 1, by omega⟩
+    rw [show 2 * (j + 1) - 1 = 2 * j + 1 by omega]
+    nlinarith
+  · rw [show (2 * m + 1) * (2 * m + 1 - 1) = 2 * ((2 * m + 1) * m) by
+        rw [Nat.add_sub_cancel]; ring, Nat.mul_div_cancel_left ((2 * m + 1) * m) two_pos,
+      show (2 * m + 1) / 2 = m by omega]
+    nlinarith
+
 /-- The counting inequality holds for `n = 2 ^ (k / 2)` once `k ≥ 3`. -/
 theorem count_lt {k : ℕ} (hk : 3 ≤ k) :
     2 * (2 ^ (k / 2)).choose k * 2 ^ ((2 ^ (k / 2)).choose 2 - k.choose 2)
       < 2 ^ (2 ^ (k / 2)).choose 2 := by
-  sorry
+  rcases lt_or_ge (2 ^ (k / 2)) k with h | h
+  · rw [Nat.choose_eq_zero_of_lt h]
+    simp
+  have hc := Nat.choose_le_choose 2 h
+  have hsplit : 2 ^ (2 ^ (k / 2)).choose 2
+      = 2 ^ k.choose 2 * 2 ^ ((2 ^ (k / 2)).choose 2 - k.choose 2) := by
+    rw [← pow_add]; congr 1; omega
+  rw [hsplit]
+  apply Nat.mul_lt_mul_of_pos_right _ (by positivity)
+  have h1 : k.factorial * (2 ^ (k / 2)).choose k ≤ 2 ^ (k / 2 * k) := by
+    rw [← Nat.descFactorial_eq_factorial_mul_choose, pow_mul]
+    exact Nat.descFactorial_le_pow _ _
+  have h3 : 2 ^ (k / 2 * k) ≤ 2 ^ (k.choose 2 + k / 2) :=
+    Nat.pow_le_pow_right (by norm_num) (half_mul_le_choose_two_add k)
+  have h4 := two_pow_half_succ_lt_factorial hk
+  have : k.factorial * (2 * (2 ^ (k / 2)).choose k) < k.factorial * 2 ^ k.choose 2 :=
+    calc k.factorial * (2 * (2 ^ (k / 2)).choose k)
+        = 2 * (k.factorial * (2 ^ (k / 2)).choose k) := by ring
+      _ ≤ 2 * 2 ^ (k.choose 2 + k / 2) := by omega
+      _ = 2 ^ (k / 2 + 1) * 2 ^ k.choose 2 := by ring
+      _ < k.factorial * 2 ^ k.choose 2 := Nat.mul_lt_mul_of_pos_right h4 (by positivity)
+  exact Nat.lt_of_mul_lt_mul_left this
 
 /-! ### Section 5: the statement -/
 

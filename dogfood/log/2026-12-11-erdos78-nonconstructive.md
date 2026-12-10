@@ -75,6 +75,18 @@ served の版で `formal_proof`（`external_proof`）あり。74 `sqrt`・75・7
   インスタンスは残ったので、`edgeFinset` をやめて `E = univ.offDiag.image Sym2.mk` にして解消。
   `simpa` が `s(x,y) ∈ S ∧ x ≠ y` を返すのは `.1` で直した。
 
+## Work 節 4
+
+- `search(name="Nat.choose_mul_factorial_le")`: 同名はなく、`Nat.descFactorial_eq_factorial_mul_choose`
+  （`n.descFactorial k = k! * n.choose k`）と `Nat.factorial_mul_pow_le_factorial`
+  （`m! * (m + 1) ^ n ≤ (m + n)!`）が出た。`search(name="pow_le_factorial")` も同じ候補。
+  `search(name="descFactorial_le_pow")` → `Nat.descFactorial_le_pow`（`n.descFactorial k ≤ n ^ k`）。
+- 補助補題 2 つ（新規）: `two_pow_half_succ_lt_factorial`（`2 ^ (k / 2 + 1) < k!`、`2! * 3 ^ (k - 2) ≤ k!`
+  と `2 ^ (k - 2) < 3 ^ (k - 2)` から）、`half_mul_le_choose_two_add`（`k / 2 * k ≤ C(k, 2) + k / 2`、
+  `Nat.choose_two_right` と偶奇の場合分け、`nlinarith`）。`count_lt` は `n < k` なら `choose_eq_zero_of_lt`、
+  そうでなければ `2 ^ C(n,2)` を分けて `k!` を掛けた不等式から `Nat.lt_of_mul_lt_mul_left`。
+- `check` 3 回（`only` 2 回、全体 1 回）。1 回目の失敗 2 件は friction 6。全体の check で残る `sorry` は節 5 だけ。
+
 ## Friction
 
 1. `search(source="erdos:78")` の `prior_art` が GitHub の HTTP 429 で 2 件の名前を検索できず、
@@ -91,3 +103,7 @@ served の版で `formal_proof`（`external_proof`）あり。74 `sqrt`・75・7
    （費用: check 3, search_name 3）
 5. 「固定した部分集合を含む部分集合の個数」の答えが compfiles の補助補題で、作業ファイルの import から使えず
    上界の補題を自分で書いた（Mathlib には大きさ固定の版しかない）（費用: search_query 1）
+6. `Nat.factorial_mul_pow_le_factorial (m := 2)` が `(2 + 1) ^ (k - 2)` を残し、`omega` が `3 ^ (k - 2)` と
+   別の原子として扱って失敗（`note_omega` の原子一覧で両方が並んだのですぐ気づけた）。同じ check で
+   `rw [Nat.mul_div_cancel_left _ two_pos]` が狙いと違う `2 * m / 2` を先に書き換え、次の `rw` が失敗。
+   引数を明示して直した。どちらも Lean 側の摩擦（費用: check 1）
