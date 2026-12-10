@@ -58,6 +58,23 @@ served の版で `formal_proof`（`external_proof`）あり。74 `sqrt`・75・7
   （`Nonempty (Copy _ _)`）に合わず型不一致。`search(module="SimpleGraph.Embedding", name="isContained")`
   で `Embedding.isContained` を見つけて直った。
 
+## Work 節 3
+
+- `search(query="number of subsets of a finite set containing a fixed subset is 2 ^ (card s - card t)", proved_only)`:
+  1 位に compfiles の `Usa2012P6.card_powerset_filter_subset`（等式）、Mathlib の
+  `Finset.filter_powersetCard_subset`（大きさ固定の版）。compfiles は作業ファイルの import にないので、
+  上界だけの補題 `card_powerset_filter_superset_le`（新規、`(s \ t).powerset.image (· ∪ t)` に含まれる）を書いた。
+- `search(name="card image offDiag Sym2")` → `Sym2.card_image_offDiag`（`#(s.offDiag.image (uncurry Sym2.mk)) = #s.choose 2`）。
+- 証明: グラフを辺集合 `S ⊆ E`（`E = univ.offDiag.image Sym2.mk`）の `fromEdgeSet` とみて、`s` が
+  `G` の clique なら `T s ⊆ S`、`Gᶜ` の clique なら `T s ⊆ E \ S`（`T s = s.offDiag.image Sym2.mk`）。
+  後者は `E \ ·` の像で前者の個数で抑える。`E.powerset ⊆ P.biUnion (A ∪ B)` から
+  `card_biUnion_le`・`sum_const` で矛盾。`k < 2` の場合分けは不要だった。
+- `check` 6 回（`only` 5 回、全体 1 回）。1 回目: `⊤.edgeFinset` の `Fintype` インスタンスに resident 環境の
+  compfiles `Imo2020P4.instFintypeEdgeSetOfFinite` が入り、`card_edgeFinset_top_eq_card_choose_two` で
+  `rw` が失敗（`note_hidden_args` と `uses_outside_imports` が原因を示した）。`convert` で通ったが外部
+  インスタンスは残ったので、`edgeFinset` をやめて `E = univ.offDiag.image Sym2.mk` にして解消。
+  `simpa` が `s(x,y) ∈ S ∧ x ≠ y` を返すのは `.1` で直した。
+
 ## Friction
 
 1. `search(source="erdos:78")` の `prior_art` が GitHub の HTTP 429 で 2 件の名前を検索できず、
@@ -67,3 +84,10 @@ served の版で `formal_proof`（`external_proof`）あり。74 `sqrt`・75・7
 3. `IsContained` に埋め込みを `⟨e⟩` で渡すと `Copy` との型不一致になるが、`check` の `differs` は型を
    並べるだけで `Embedding.isContained`（埋め込みから包含へ）を示さなかった。モジュール検索で探した
    （費用: check 1, search_name 1）
+4. resident 環境では compfiles のインスタンス `Imo2020P4.instFintypeEdgeSetOfFinite` が
+   `(⊤ : SimpleGraph (Fin n)).edgeFinset` に選ばれ、Mathlib の補題で `rw` できない（`verify` では起きない
+   はずの失敗）。`uses_outside_imports` で気づいたが、Mathlib 側の正しいインスタンス名を `search(name=…)`・
+   `search(module=…)` で引けず（インスタンスは一覧に出ない）、`edgeFinset` を避けて回避した
+   （費用: check 3, search_name 3）
+5. 「固定した部分集合を含む部分集合の個数」の答えが compfiles の補助補題で、作業ファイルの import から使えず
+   上界の補題を自分で書いた（Mathlib には大きさ固定の版しかない）（費用: search_query 1）

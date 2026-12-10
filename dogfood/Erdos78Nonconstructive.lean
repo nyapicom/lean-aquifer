@@ -15,8 +15,8 @@ Proof plan (C = 5/4, n = 2 ^ (k / 2)):
    (`n.choose k ≤ n ^ k / k!`, `n ^ k ≤ 2 ^ (k * k / 2)`, `2 * 2 ^ (k / 2) < k!`).
 5. `nonconstructive`: `(5/4) ^ k < 2 ^ (k / 2) < diagonalRamsey k` for large `k`.
 
-Next: section 3 (`exists_good_graph`): count graphs on `Fin n` with a given `k`-set as a clique or
-independent set (union bound over `Finset.powersetCard k`).
+Next: section 4 (`count_lt`): `n.choose k ≤ n ^ k / k!`, `n ^ k ≤ 2 ^ (k * (k / 2))`, and
+`2 * 2 ^ (k / 2) < k!` for `k ≥ 3`; natural-number arithmetic.
 -/
 import FormalConjectures.ErdosProblems.«78»
 
@@ -109,12 +109,102 @@ theorem lt_diagonalRamsey {n k : ℕ} (G : SimpleGraph (Fin n)) (hG : G.CliqueFr
 
 /-! ### Section 3: counting -/
 
+/-- Subsets of `s` containing a fixed subset `t ⊆ s` number at most `2 ^ (#s - #t)` (each is
+`t ∪ u` for some `u ⊆ s \ t`). Use it to bound how many edge sets (graphs) contain a fixed
+set of edges, as in a union bound over cliques. -/
+theorem card_powerset_filter_superset_le {α : Type*} [DecidableEq α] {s t : Finset α}
+    (hts : t ⊆ s) : ({A ∈ s.powerset | t ⊆ A} : Finset (Finset α)).card ≤ 2 ^ (s.card - t.card) := by
+  calc _ ≤ ((s \ t).powerset.image (· ∪ t)).card := by
+        apply Finset.card_le_card
+        intro A hA
+        rw [Finset.mem_filter, Finset.mem_powerset] at hA
+        rw [Finset.mem_image]
+        exact ⟨A \ t, Finset.mem_powerset.2 (Finset.sdiff_subset_sdiff hA.1 le_rfl),
+          Finset.sdiff_union_of_subset hA.2⟩
+    _ ≤ (s \ t).powerset.card := Finset.card_image_le
+    _ = _ := by rw [Finset.card_powerset, Finset.card_sdiff_of_subset hts]
+
 /-- The counting argument: if `2 * C(n, k) * 2 ^ (C(n, 2) - C(k, 2)) < 2 ^ C(n, 2)`, some graph
 on `Fin n` has no `k`-clique and no independent `k`-set. -/
 theorem exists_good_graph {n k : ℕ}
     (h : 2 * n.choose k * 2 ^ (n.choose 2 - k.choose 2) < 2 ^ n.choose 2) :
     ∃ G : SimpleGraph (Fin n), G.CliqueFree k ∧ Gᶜ.CliqueFree k := by
-  sorry
+  by_contra hcon
+  push Not at hcon
+  let T : Finset (Fin n) → Finset (Sym2 (Fin n)) :=
+    fun s => s.offDiag.image (Function.uncurry Sym2.mk)
+  set E := T Finset.univ with hE
+  have hEcard : E.card = n.choose 2 := by
+    rw [hE, Sym2.card_image_offDiag, Finset.card_univ, Fintype.card_fin]
+  have hTE : ∀ s, T s ⊆ E := fun s =>
+    Finset.image_subset_image (Finset.offDiag_mono (Finset.subset_univ s))
+  let P := Finset.powersetCard k (Finset.univ : Finset (Fin n))
+  let A : Finset (Fin n) → Finset (Finset (Sym2 (Fin n))) := fun s => {S ∈ E.powerset | T s ⊆ S}
+  let B : Finset (Fin n) → Finset (Finset (Sym2 (Fin n))) :=
+    fun s => {S ∈ E.powerset | T s ⊆ E \ S}
+  have hA : ∀ s ∈ P, (A s).card ≤ 2 ^ (n.choose 2 - k.choose 2) := by
+    intro s hs
+    have := card_powerset_filter_superset_le (hTE s)
+    rwa [hEcard, Sym2.card_image_offDiag, (Finset.mem_powersetCard.1 hs).2] at this
+  have hB : ∀ s ∈ P, (B s).card ≤ 2 ^ (n.choose 2 - k.choose 2) := by
+    intro s hs
+    refine le_trans ?_ (hA s hs)
+    calc (B s).card ≤ ((A s).image (E \ ·)).card := by
+          apply Finset.card_le_card
+          intro S hS
+          simp only [B, Finset.mem_filter, Finset.mem_powerset] at hS
+          refine Finset.mem_image.2 ⟨E \ S, ?_, Finset.sdiff_sdiff_eq_self hS.1⟩
+          simp only [A, Finset.mem_filter, Finset.mem_powerset]
+          exact ⟨Finset.sdiff_subset, hS.2⟩
+      _ ≤ (A s).card := Finset.card_image_le
+  have hcover : E.powerset ⊆ P.biUnion (fun s => A s ∪ B s) := by
+    intro S hS
+    let G := SimpleGraph.fromEdgeSet (S : Set (Sym2 (Fin n)))
+    have key : ∃ s, G.IsNClique k s ∨ Gᶜ.IsNClique k s := by
+      by_cases h1 : G.CliqueFree k
+      · obtain ⟨s, hs⟩ : ∃ s, Gᶜ.IsNClique k s := by
+          have h2 := hcon G h1
+          rw [CliqueFree] at h2
+          push Not at h2
+          exact h2
+        exact ⟨s, Or.inr hs⟩
+      · rw [CliqueFree] at h1
+        push Not at h1
+        obtain ⟨s, hs⟩ := h1
+        exact ⟨s, Or.inl hs⟩
+    obtain ⟨s, hs⟩ := key
+    have hsP : s ∈ P := Finset.mem_powersetCard.2
+      ⟨Finset.subset_univ _, by rcases hs with h | h <;> exact h.card_eq⟩
+    refine Finset.mem_biUnion.2 ⟨s, hsP, Finset.mem_union.2 ?_⟩
+    rcases hs with h | h
+    · left
+      simp only [A, Finset.mem_filter]
+      refine ⟨hS, fun e he => ?_⟩
+      simp only [T, Finset.mem_image, Finset.mem_offDiag] at he
+      obtain ⟨⟨x, y⟩, ⟨hx, hy, hxy⟩, rfl⟩ := he
+      have := h.isClique hx hy hxy
+      simpa [G] using this.1
+    · right
+      simp only [B, Finset.mem_filter]
+      refine ⟨hS, fun e he => ?_⟩
+      have heE := hTE s he
+      simp only [T, Finset.mem_image, Finset.mem_offDiag] at he
+      obtain ⟨⟨x, y⟩, ⟨hx, hy, hxy⟩, rfl⟩ := he
+      have := h.isClique hx hy hxy
+      rw [Finset.mem_sdiff]
+      refine ⟨heE, ?_⟩
+      simpa [G, hxy] using this
+  have h1 := Finset.card_le_card hcover
+  rw [Finset.card_powerset, hEcard] at h1
+  have h2 := Finset.card_biUnion_le (s := P) (t := fun s => A s ∪ B s)
+  have h3 : ∑ s ∈ P, (A s ∪ B s).card ≤ ∑ _s ∈ P, 2 * 2 ^ (n.choose 2 - k.choose 2) :=
+    Finset.sum_le_sum fun s hs =>
+      (Finset.card_union_le _ _).trans (by have := hA s hs; have := hB s hs; omega)
+  rw [Finset.sum_const, Finset.card_powersetCard, Finset.card_univ, Fintype.card_fin,
+    smul_eq_mul] at h3
+  have h4 : n.choose k * (2 * 2 ^ (n.choose 2 - k.choose 2))
+      = 2 * n.choose k * 2 ^ (n.choose 2 - k.choose 2) := by ring
+  omega
 
 /-! ### Section 4: arithmetic -/
 
