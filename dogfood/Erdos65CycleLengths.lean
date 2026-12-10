@@ -12,9 +12,9 @@ Corollary 1 gives constant reciprocal mass above the smaller graph's order.
 Iterate on the order, adding the contributions on disjoint length bands.
 The accumulated mass or the terminal graph's bound yields Ω(log d).
 
-次: GKS §3 Claim 4 in the cone S from `GksRootedTree.claim3` (proved, with `claim3_threshold`):
-a root-to-top path of S with ≥ n/4 branching vertices (both subtrees meet Z). Glue first:
-claim2's Z with |top T| ≤ 16|X| gives claim3's `|top T| ≤ 32 n² (n+1) |Z|`.
+次: Claims 1–4 proved (`claims_one_to_three`, `claim4` with `claim4_threshold`). Next GKS p.449:
+the tree U (path P plus a path P_i from each branching x_i to some z_i ∈ Z in R(x_i)), U', the
+level R of n-neighbors, then "Procedure Cycles" C0–C… defining the cycles H(i), i ∈ I.
 -/
 import FormalConjectures.ErdosProblems.«65»
 import AquiferMemo.CycleLengths

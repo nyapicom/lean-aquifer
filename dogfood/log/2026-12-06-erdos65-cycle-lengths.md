@@ -268,6 +268,30 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
   メモ同期 1（約 4 分）、`grep` 1（friction 21）。
   [GKS §3, Claim 3](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=8)
 
+## Work — §3 Claims 1–3 の連結と Claim 4（2026-12-10）
+
+- 論文 p.448–449 の Claim 4 を前の節の画像で読んだ。branching vertex は `L(x) ∩ Z_n` と
+  `R(x) ∩ Z_n` がともに空でない頂点。道は `s` から `Z_n` を多く含む子へ進む貪欲な道で、
+  `|C(y_i) ∩ Z_n| ≤ 2 |C(y_{i+1}) ∩ Z_n|` から `2^t ≥ |top S ∩ Z_n|`。
+- 作業ファイルに追加（すべて証明済み）: `GksRootedTree.claims_one_to_three`（Lemma 2 の
+  `exists_crown_nat`、`claim2`、`|top T| ≤ 16|X| ≤ 32 n²(n+1)|Z|`、`claim3` をつなぐ。
+  `k ≥ 72` と閾値 `∀ n ≥ m, 1056 n²(n+1) 8^(n-1) < 9^(n-1)` を仮定）、
+  `IsBranching`（二つの異なる子の cone がともに `Z` と交わる）、`exists_child_of_mem_cone`、
+  `exists_greedy_path`（二分木で、`Z ⊆ top` と交わる cone の根から top まで子をたどる道で
+  `|cone x ∩ Z| ≤ 2^(道上の branching の数)`。子の cone への被覆と
+  `Finset.set_ncard_biUnion_le`、`Finset.exists_max_image`、数え上げは `Finset.card_filter` と
+  `Finset.sum_range_succ'`）、`claim4_threshold`（`(33 n²(n+1))⁴ 162^(n-1) < 256^(n-1)` が
+  十分大きい `n` で成り立つ。メモの `eventually_mul_pow_mul_pow_lt_pow` を再利用）、
+  `GksRootedTree.claim4`（`s = x 0` から子をたどって `x (n-1)` が top、
+  `n ≤ 4 · #{r < n | x r が branching}`。`4t < n` なら 4 乗して `256^(n-1) ≤ M⁴ 162^(n-1)` で矛盾）。
+- 論文の `t > n/4` は `log 3` を使う実数の評価だが、4 乗して自然数だけで済ませた。
+  `claim3` の (a)(b) をそのまま仮定に取るので、`claims_one_to_three` の結論から直接使える。
+- 名前の検索 2 回（メモの閾値補題の型、`Finset.set_ncard_biUnion_le` の型）で足りた。
+  言葉の検索は不要だった。メモへの追加はなし（追加した補題は `GksRootedTree` の定義に依存する）。
+- `check`（`only` 5 件）でエラー 3 件、修正後の `check` で通過、`claim4` の独立 `verify` は L1。
+  残る `sorry` は `gks_descent_step` の 1 件。呼び出しは `check` 2、`verify` 1、名前の検索 2。
+  [GKS §3, Claim 4](https://www.renyi.hu/~gyarfas/Cikkek/20_GyarfasKomlosSzemeredi_OnTheDistributionOfCycleLengthsInGraphs.pdf#page=9)
+
 ## friction
 
 1. 既定の uv キャッシュがサンドボックスで書き込み不可。承認を得て同じ CLI を
@@ -338,21 +362,27 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
     適用の型不一致になった。`differs` が差を示し、`simpa only [hN, mul_assoc]` で揃えた。
     （費用: check 1）
 23. `dif_pos` が非推奨（`style`）。`↓reduceDIte` に替えた。（費用: 0）
+24. `let f := fun c => (T.cone c ∩ Zs).ncard` を置くと、`omega` は `f x` と
+    `(T.cone x ∩ Zs).ncard` を別の原子にし、反例に仮定を出さなかった。`check` は
+    `omega` の失敗に `let` の展開の差を示さない。型注釈付きの `have` で揃えた。（費用: check 1）
+25. `check(only=[...])` が、変えていない private 構造体 `DescentGraph` と関連の定義 3 件を
+    再び `not_elaborated` と報告した（friction 10 の再発）。独立 `verify` で全体の
+    コンパイルを確かめた。（費用: 0）
 
 
 ## 数字
 
 check: ?
-verify: 19
+verify: 20
 search_query: ?
 search_name: ?
 search_source: ?
 grep_outside: 1
 papers: 1
 memo_added: 16
-memo_reused: 1
+memo_reused: 2
 prior_art: none
 clears: 0
-friction: 23
-friction_cost: 26
+friction: 25
+friction_cost: 27
 fixed_now: 0
