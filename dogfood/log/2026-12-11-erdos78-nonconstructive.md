@@ -87,6 +87,15 @@ served の版で `formal_proof`（`external_proof`）あり。74 `sqrt`・75・7
   そうでなければ `2 ^ C(n,2)` を分けて `k!` を掛けた不等式から `Nat.lt_of_mul_lt_mul_left`。
 - `check` 3 回（`only` 2 回、全体 1 回）。1 回目の失敗 2 件は friction 6。全体の check で残る `sorry` は節 5 だけ。
 
+## Work 節 5
+
+- 検索なし（使う補題は節 1〜4 の自作と `pow_le_pow_right₀`・`pow_le_pow_left₀`・`div_lt_iff₀` で、名前は既知）。
+- 補助補題 1 つ（新規）: `five_fourths_pow_lt`（`k ≥ 3` で `(5/4) ^ k < 2 ^ (k / 2)`。`m = k / 2 = j + 1` として
+  `(5/4) ^ k ≤ (5/4) ^ (2m + 1)`、分母を払って `125 * 25 ^ j < 128 * 32 ^ j` を `nlinarith`）。
+  `nonconstructive` は `C = 5/4`、`eventually_atTop` の閾値 3、`exists_good_graph (count_lt hk)` と
+  `lt_diagonalRamsey` を `exact_mod_cast`・`push_cast` で実数へ。
+- `check` 3 回（`only` 2 回、全体 1 回）。1 回目の失敗は friction 7。全体の check で `sorry` なし（L1 10 件）。
+
 ## Friction
 
 1. `search(source="erdos:78")` の `prior_art` が GitHub の HTTP 429 で 2 件の名前を検索できず、
@@ -107,3 +116,5 @@ served の版で `formal_proof`（`external_proof`）あり。74 `sqrt`・75・7
    別の原子として扱って失敗（`note_omega` の原子一覧で両方が並んだのですぐ気づけた）。同じ check で
    `rw [Nat.mul_div_cancel_left _ two_pos]` が狙いと違う `2 * m / 2` を先に書き換え、次の `rw` が失敗。
    引数を明示して直した。どちらも Lean 側の摩擦（費用: check 1）
+7. `rw [pow_add, pow_mul, …]` が狙いの `4 ^ (3 + 2 * j)` でなく先に現れる `2 ^ (j + 1)` を書き換え、
+   続く `pow_mul` が失敗。`pow_add (4 : ℝ)` と底を明示して直した。Lean 側の摩擦（費用: check 1）

@@ -15,8 +15,7 @@ Proof plan (C = 5/4, n = 2 ^ (k / 2)):
    (`n.choose k ≤ n ^ k / k!`, `n ^ k ≤ 2 ^ (k * k / 2)`, `2 * 2 ^ (k / 2) < k!`).
 5. `nonconstructive`: `(5/4) ^ k < 2 ^ (k / 2) < diagonalRamsey k` for large `k`.
 
-Next: section 5 (`nonconstructive`): combine `count_lt`, `exists_good_graph` and
-`lt_diagonalRamsey` for `k ≥ 3`, then `(5/4) ^ k < 2 ^ (k / 2)` eventually (real analysis).
+Next: Finish (verify, memo, log).
 -/
 import FormalConjectures.ErdosProblems.«78»
 
@@ -266,8 +265,35 @@ theorem count_lt {k : ℕ} (hk : 3 ≤ k) :
 
 /-! ### Section 5: the statement -/
 
+/-- `(5/4) ^ k < 2 ^ (k / 2)` for `k ≥ 3`: with `m = k / 2 ≥ 1`, `(5/4) ^ k ≤ (5/4) ^ (2m + 1)`
+and `5 ^ (2m + 1) = 5 * 25 ^ m < 4 * 32 ^ m = 2 ^ m * 4 ^ (2m + 1)`. -/
+theorem five_fourths_pow_lt {k : ℕ} (hk : 3 ≤ k) : (5 / 4 : ℝ) ^ k < 2 ^ (k / 2) := by
+  set m := k / 2 with hmdef
+  have hm : 1 ≤ m := by omega
+  have h1 : (5 / 4 : ℝ) ^ k ≤ (5 / 4) ^ (2 * m + 1) :=
+    pow_le_pow_right₀ (by norm_num) (by omega)
+  obtain ⟨j, hj⟩ : ∃ j, m = j + 1 := ⟨m - 1, by omega⟩
+  have h25 : (25 : ℝ) ^ j ≤ 32 ^ j := pow_le_pow_left₀ (by norm_num) (by norm_num) j
+  have h2 : (5 / 4 : ℝ) ^ (2 * m + 1) < 2 ^ m := by
+    rw [div_pow, div_lt_iff₀ (by positivity), hj]
+    have e1 : (5 : ℝ) ^ (2 * (j + 1) + 1) = 125 * 25 ^ j := by
+      rw [show 2 * (j + 1) + 1 = 3 + 2 * j by ring, pow_add, pow_mul]; norm_num
+    have e2 : (2 : ℝ) ^ (j + 1) * 4 ^ (2 * (j + 1) + 1) = 128 * 32 ^ j := by
+      rw [show 2 * (j + 1) + 1 = 3 + 2 * j by ring, pow_add (4 : ℝ), pow_mul (4 : ℝ), pow_succ,
+        show (4 : ℝ) ^ 2 = 16 by norm_num, show (32 : ℝ) = 2 * 16 by norm_num, mul_pow]
+      ring
+    rw [e1, e2]
+    nlinarith [pow_pos (show (0 : ℝ) < 25 by norm_num) j]
+  linarith
+
+/-- Erdős's lower bound: `R(k) > (5/4) ^ k` for all `k ≥ 3`. -/
 theorem nonconstructive :
     ∃ C > (1 : ℝ), ∀ᶠ k in atTop, C ^ k < (SimpleGraph.diagonalRamsey k : ℝ) := by
-  sorry
+  refine ⟨5 / 4, by norm_num, eventually_atTop.2 ⟨3, fun k hk => ?_⟩⟩
+  obtain ⟨G, hG, hGc⟩ := exists_good_graph (count_lt hk)
+  have h := lt_diagonalRamsey G hG hGc
+  have h' : ((2 ^ (k / 2) : ℕ) : ℝ) < (diagonalRamsey k : ℝ) := by exact_mod_cast h
+  push_cast at h'
+  exact (five_fourths_pow_lt hk).trans h'
 
 end Erdos78Nonconstructive
