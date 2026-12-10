@@ -3855,6 +3855,71 @@ lemma GksRootedTree.exists_saturated_maximal {V : Type*} [Finite V] {G : SimpleG
   have hle : U'.height ≤ sSup heights := le_csSup hbdd ⟨U', hU'r.trans hroot, hU', hU's, rfl⟩
   omega
 
+/-- Trimming a sequence `t 0, …, t L` at the ends to an odd number of terms whose even positions
+satisfy `Q`: possible when `Q` alternates along consecutive terms, or holds everywhere. The kept
+block `t a, …, t (a + 2 n - 2)` has `L ≤ 2 n` (at most two terms are dropped). -/
+lemma exists_trim_even {α : Type*} (t : ℕ → α) (L : ℕ) (Q : α → Prop)
+    (h : (∀ i < L, (Q (t i) ↔ ¬ Q (t (i + 1)))) ∨ (∀ i ≤ L, Q (t i))) :
+    ∃ a n : ℕ, L ≤ 2 * n ∧ a + (2 * n - 2) ≤ L ∧ ∀ j < n, Q (t (a + 2 * j)) := by
+  rcases h with halt | hall
+  · have hpar : ∀ i ≤ L, (Q (t i) ↔ (Even i ↔ Q (t 0))) := by
+      intro i
+      induction i with
+      | zero => intro _; simp
+      | succ i ih =>
+        intro hi
+        have h1 := ih (by omega)
+        have h2 := halt i (by omega)
+        rw [Nat.even_add_one]
+        tauto
+    by_cases hq : Q (t 0)
+    · refine ⟨0, L / 2 + 1, by omega, by omega, fun j hj => ?_⟩
+      rw [hpar _ (by omega)]
+      simp [hq]
+    · rcases Nat.eq_zero_or_pos L with hL | hL
+      · exact ⟨0, 0, by omega, by omega, fun j hj => by omega⟩
+      · refine ⟨1, (L - 1) / 2 + 1, by omega, by omega, fun j hj => ?_⟩
+        rw [hpar _ (by omega)]
+        have : ¬ Even (1 + 2 * j) := by
+          rw [Nat.not_even_iff_odd]; exact ⟨j, by ring⟩
+        tauto
+  · exact ⟨0, L / 2 + 1, by omega, by omega, fun j hj => hall _ (by omega)⟩
+
+/-- GKS §4, the path of Theorem 2: let `H` be a nonempty subgraph with `ε δ(G) ≤ δ(H)` (so a
+longest path of `H` has at least `p(G, ε)` vertices) such that `Q` (tree vertices of depth `ℓ`)
+alternates along the edges of `H`, or holds on all of `H`, and `H` meets no tree vertex below `ℓ`.
+Trimming a longest path of `H` gives a path `s 0, …, s (2 n - 2)` with `p(G, ε) ≤ 2 n + 1`
+whose even positions satisfy `Q`. -/
+lemma GksRootedTree.exists_alternating_path_of_subgraph {V : Type*} [Fintype V]
+    {G : SimpleGraph V} (T : GksRootedTree G) {ℓ : ℕ} (Q : V → Prop)
+    (hQ : ∀ v, Q v → ∃ y : T.graph.verts, y.val = v ∧ T.depth y = ℓ)
+    (H : G.Subgraph) (hHne : H.verts.Nonempty) {ε : ℝ}
+    (hdeg : ε * (G.minDegree : ℝ) ≤ (H.coe.minDegree : ℝ))
+    (hlowH : ∀ v ∈ H.verts, ∀ y : T.graph.verts, y.val = v → ℓ ≤ T.depth y)
+    (halt : (∀ v w, H.Adj v w → (Q v ↔ ¬ Q w)) ∨ (∀ v ∈ H.verts, Q v)) :
+    ∃ n : ℕ, gksPathOrder G ε ≤ 2 * n + 1 ∧ ∃ s : ℕ → V,
+      (∀ i < 2 * n - 2, G.Adj (s i) (s (i + 1))) ∧
+      (∀ i ≤ 2 * n - 2, ∀ j ≤ 2 * n - 2, s i = s j → i = j) ∧
+      (∀ j < n, ∃ y : T.graph.verts, y.val = s (2 * j) ∧ T.depth y = ℓ) ∧
+      (∀ i ≤ 2 * n - 2, ∀ y : T.graph.verts, y.val = s i → ℓ ≤ T.depth y) := by
+  have : Nonempty H.verts := hHne.to_subtype
+  obtain ⟨u, w, P, hP, hlen⟩ := longestPathOrder_attained H.coe
+  have hp := gksPathOrder_le H hHne hdeg
+  let t : ℕ → V := fun i => (P.getVert i).val
+  have htadj : ∀ i < P.length, H.Adj (t i) (t (i + 1)) := fun i hi => P.adj_getVert_succ hi
+  have htinj : ∀ i ≤ P.length, ∀ j ≤ P.length, t i = t j → i = j := fun i hi j hj h =>
+    hP.getVert_injOn hi hj (Subtype.ext h)
+  have htH : ∀ i, t i ∈ H.verts := fun i => (P.getVert i).property
+  obtain ⟨a, n, hLn, han, hQn⟩ := exists_trim_even t P.length Q (by
+    rcases halt with h | h
+    · exact Or.inl fun i hi => h _ _ (htadj i hi)
+    · exact Or.inr fun i _ => h _ (htH i))
+  refine ⟨n, by omega, fun i => t (a + i), fun i hi => ?_, fun i hi j hj h => ?_,
+    fun j hj => hQ _ (hQn j hj), fun i hi y hy => hlowH _ (htH _) y hy⟩
+  · exact H.adj_sub (htadj (a + i) (by omega))
+  · have := htinj (a + i) (by omega) (a + j) (by omega) h
+    omega
+
 /-- GKS §4, proof of Theorem 2 up to the cycles: for a saturated maximal three-quarter tree `T`
 of a graph with `δ(G) ≥ 218` and `ε δ(G) ≤ k / 864` (`k = ⌊(δ(G) - 2) / 216⌋`), the crown `F`,
 the class `A_i` (neighbors outside the tree, on the top, or on the level below) with Lemma 1,
