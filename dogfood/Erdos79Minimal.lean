@@ -27,7 +27,7 @@ because we choose the host graph dense enough):
    subgraph `G` of `G0` (finite poset). `G` is not a forest (4), so it has a cycle, of length
    `≥ N`, so `≥ N` vertices; proper subgraphs are RSL by minimality. Transport to `Fin n`.
 
-Next: Work section 3 (dense graphs are not RSL), then 6.
+Next: Work section 6 (assembly).
 -/
 import FormalConjectures.ErdosProblems.«79»
 import AquiferMemo.Ramsey
@@ -408,7 +408,7 @@ theorem card_topCycles_le (M k : ℕ) : #(topCycles M k) ≤ M ^ k := by
   rfl
 
 theorem exists_dense_girth (g : ℕ) :
-    ∃ (m : ℕ) (G : SimpleGraph (Fin m)), 3 * m ≤ G.edgeSet.ncard ∧
+    ∃ (m : ℕ) (G : SimpleGraph (Fin m)), 0 < m ∧ 3 * m ≤ G.edgeSet.ncard ∧
       ∀ (v : Fin m) (c : G.Walk v v), c.IsCycle → g ≤ c.length := by
   classical
   set M := 8 + g * 8 ^ g with hM
@@ -478,7 +478,7 @@ theorem exists_dense_girth (g : ℕ) :
     intro he
     have := hSU (Finset.mem_sdiff.1 he).1
     simpa [hU] using this
-  refine ⟨M, G, ?_, ?_⟩
+  refine ⟨M, G, by omega, ?_, ?_⟩
   · rw [hG, Set.ncard_coe_finset]
     have h1 := Finset.card_le_card_sdiff_add_card (s := S) (t := R)
     have h2 : #R ≤ #{i ∈ I | τ i ⊆ S} := Finset.card_image_le
@@ -516,11 +516,260 @@ theorem lt_graphRamsey_top {α : Type*} [Fintype α] {G : SimpleGraph α} {M n :
     (C : SimpleGraph (Fin M)) (hG : ¬ G.IsContained C)
     (hK : ¬ (⊤ : SimpleGraph (Fin n)).IsContained Cᶜ) :
     M < graphRamsey G (⊤ : SimpleGraph (Fin n)) := by
-  sorry
+  have key : ∀ m, (∀ C : SimpleGraph (Fin m), G.IsContained C ∨
+      (⊤ : SimpleGraph (Fin n)).IsContained Cᶜ) → M < m := by
+    intro m hm
+    by_contra hle
+    push Not at hle
+    let f : Fin m ↪ Fin M := Fin.castLEEmb hle
+    rcases hm (C.comap f) with h | h
+    · exact hG (h.trans ⟨(Embedding.comap f C).toCopy⟩)
+    · refine hK (h.trans ?_)
+      have : (C.comap f)ᶜ = Cᶜ.comap f := by
+        ext a b
+        simp [compl_adj, f.injective.ne_iff]
+      rw [this]
+      exact ⟨(Embedding.comap f Cᶜ).toCopy⟩
+  exact key _ (Nat.sInf_mem (graphRamsey_set_nonempty G (⊤ : SimpleGraph (Fin n))))
 
-theorem not_isRamseySizeLinear_of_dense {α : Type*} [Fintype α] (G : SimpleGraph α)
+/-- Expected number of the sets `τ i` (`i ∈ I`) disjoint from a random subset `S` of `U` (each
+element with probability `p`): `E #{i ∈ I | Disjoint (τ i) S} = ∑ i ∈ I, (1 - p) ^ #(τ i)`.
+First moment for counting configurations that avoid the random set (independent sets). -/
+theorem sum_wt_mul_card_filter_disjoint {α ι : Type*} [DecidableEq α] {U : Finset α} (p : ℝ)
+    (I : Finset ι) (τ : ι → Finset α) (hτ : ∀ i ∈ I, τ i ⊆ U) :
+    ∑ S ∈ U.powerset, wt U p S * (#{i ∈ I | Disjoint (τ i) S} : ℝ) =
+      ∑ i ∈ I, (1 - p) ^ (τ i).card := by
+  classical
+  simp only [Finset.card_filter, Nat.cast_sum, Nat.cast_ite, Nat.cast_one, Nat.cast_zero,
+    Finset.mul_sum, mul_ite, mul_one, mul_zero]
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun i hi => ?_
+  rw [← Finset.sum_filter, sum_wt_disjoint (hτ i hi)]
+
+/-- `(1 - 1/q) ^ q ≤ 1/2` for every integer `q ≥ 1` (it is at most `exp (-1)`). -/
+theorem one_sub_inv_pow_le_half {q : ℕ} (hq : 1 ≤ q) : (1 - 1 / (q : ℝ)) ^ q ≤ 1 / 2 := by
+  have h1 := Real.one_sub_div_pow_le_exp_neg (n := q) (t := 1) (by exact_mod_cast hq)
+  have h2 : Real.exp (-1) < 1 / 2 := by
+    rw [Real.exp_neg, inv_eq_one_div, div_lt_div_iff₀ (Real.exp_pos 1) (by norm_num)]
+    have := Real.exp_one_gt_d9
+    linarith
+  linarith
+
+/-- First moment for copies of a graph in the random graph `G(M, p)`: for a set `E` of
+non-diagonal pairs on `α` (the edges of a graph `G`), the expected number of embeddings
+`φ : α ↪ Fin M` sending every pair of `E` into the random edge set is at most
+`M ^ #α * p ^ #E`. -/
+theorem sum_wt_mul_card_copies_le {α : Type*} [Fintype α] [DecidableEq α] (E : Finset (Sym2 α))
+    (hE : ∀ e ∈ E, ¬ e.IsDiag) {M : ℕ} (U : Finset (Sym2 (Fin M)))
+    (hU : ∀ e : Sym2 (Fin M), ¬ e.IsDiag → e ∈ U) {p : ℝ} (hp0 : 0 ≤ p) :
+    ∑ S ∈ U.powerset, wt U p S *
+        (#{φ : α ↪ Fin M | E.map φ.sym2Map ⊆ S} : ℝ) ≤
+      (M : ℝ) ^ Fintype.card α * p ^ #E := by
+  have h := sum_wt_mul_card_filter_subset (U := U) p (Finset.univ : Finset (α ↪ Fin M))
+    (fun φ => E.map φ.sym2Map) ?_
+  · have h2 : ∑ S ∈ U.powerset, wt U p S * (#{φ : α ↪ Fin M | E.map φ.sym2Map ⊆ S} : ℝ) =
+        ∑ φ : α ↪ Fin M, p ^ #(E.map φ.sym2Map) := by
+      -- the decidability instances here and in the general lemma differ (`rw` times out)
+      convert h using 5
+    rw [h2]
+    simp only [Finset.card_map, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
+    gcongr
+    rw [Fintype.card_embedding_eq, Fintype.card_fin]
+    exact_mod_cast Nat.descFactorial_le_pow M _
+  · intro φ _ e he
+    simp only [Finset.mem_map, Function.Embedding.sym2Map_apply] at he
+    obtain ⟨e', he', rfl⟩ := he
+    exact hU _ (by rw [Sym2.isDiag_map φ.injective]; exact hE e' he')
+
+/-- First moment for independent sets in the random graph `G(M, p)`: the expected number of
+`n`-sets of `Fin M` containing no random edge is `C(M, n) * (1 - p) ^ C(n, 2)`. -/
+theorem sum_wt_mul_card_indep_eq {M : ℕ} (U : Finset (Sym2 (Fin M)))
+    (hU : ∀ e : Sym2 (Fin M), ¬ e.IsDiag → e ∈ U) (n : ℕ) (p : ℝ) :
+    ∑ S ∈ U.powerset, wt U p S *
+        (#{A ∈ Finset.powersetCard n (Finset.univ : Finset (Fin M)) |
+          Disjoint (A.offDiag.image (Function.uncurry Sym2.mk)) S} : ℝ) =
+      (M.choose n : ℝ) * (1 - p) ^ n.choose 2 := by
+  have h := sum_wt_mul_card_filter_disjoint (U := U) p
+    (Finset.powersetCard n (Finset.univ : Finset (Fin M)))
+    (fun A => A.offDiag.image (Function.uncurry Sym2.mk)) ?_
+  · have h2 : ∑ S ∈ U.powerset, wt U p S *
+        (#{A ∈ Finset.powersetCard n (Finset.univ : Finset (Fin M)) |
+          Disjoint (A.offDiag.image (Function.uncurry Sym2.mk)) S} : ℝ) =
+        ∑ A ∈ Finset.powersetCard n (Finset.univ : Finset (Fin M)),
+          (1 - p) ^ #(A.offDiag.image (Function.uncurry Sym2.mk)) := by
+      convert h using 5
+    rw [h2, Finset.sum_congr rfl (g := fun _ => (1 - p) ^ n.choose 2), Finset.sum_const,
+      Finset.card_powersetCard, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
+    intro A hA
+    rw [Sym2.card_image_offDiag, (Finset.mem_powersetCard.1 hA).2]
+  · intro A _ e he
+    simp only [Finset.mem_image, Finset.mem_offDiag] at he
+    obtain ⟨⟨a, b⟩, ⟨-, -, hab⟩, rfl⟩ := he
+    exact hU _ (by simpa using hab)
+
+/-- The random graph `G(M, 1/q)` with `q = 2 ^ (s + 1)`, `M = 4 · 8 ^ s` (so `M q⁻³ = 1/2`) has,
+with positive probability, no copy of a graph `G` with `e(G) ≥ 3 v(G) ≥ 3` and no independent
+set of `n = 2 q (3 s + 3) + 1` vertices: `R(G, K_n) > M`. -/
+theorem lt_graphRamsey_top_of_dense {α : Type*} [Fintype α] (G : SimpleGraph α)
+    (hv : 0 < Fintype.card α) (h : 3 * Fintype.card α ≤ G.edgeSet.ncard) (s : ℕ) :
+    4 * 8 ^ s < graphRamsey G (⊤ : SimpleGraph (Fin (4 * 2 ^ s * (3 * s + 3) + 1))) := by
+  classical
+  set M := 4 * 8 ^ s with hM
+  set n := 4 * 2 ^ s * (3 * s + 3) + 1 with hn
+  set q : ℕ := 2 * 2 ^ s with hq
+  have hq1 : 1 ≤ q := by rw [hq]; have := Nat.one_le_two_pow (n := s); omega
+  have hqpos : (0 : ℝ) < q := by exact_mod_cast hq1
+  set p : ℝ := 1 / q with hp
+  have hp0 : 0 ≤ p := by positivity
+  have hp1 : p ≤ 1 := by rw [hp, div_le_one hqpos]; exact_mod_cast hq1
+  have h8 : (8 : ℝ) ^ s = ((2 : ℝ) ^ s) ^ 3 := by
+    rw [← pow_mul, mul_comm, pow_mul]; norm_num
+  set U : Finset (Sym2 (Fin M)) := Finset.univ.filter fun e => ¬ e.IsDiag with hU
+  have hUmem : ∀ e : Sym2 (Fin M), ¬ e.IsDiag → e ∈ U := fun e he => by simp [hU, he]
+  set E : Finset (Sym2 α) := Finset.univ.filter (· ∈ G.edgeSet) with hE
+  have hEcard : #E = G.edgeSet.ncard := by
+    rw [← Set.ncard_coe_finset]; congr 1; ext e; simp [hE]
+  have hEdiag : ∀ e ∈ E, ¬ e.IsDiag := fun e he =>
+    G.not_isDiag_of_mem_edgeSet (by simpa [hE] using he)
+  -- expected number of copies of `G`
+  have hX : ∑ S ∈ U.powerset, wt U p S * (#{φ : α ↪ Fin M | E.map φ.sym2Map ⊆ S} : ℝ) ≤
+      1 / 2 := by
+    refine (sum_wt_mul_card_copies_le E hEdiag U hUmem hp0).trans ?_
+    set v := Fintype.card α
+    calc (M : ℝ) ^ v * p ^ #E ≤ (M : ℝ) ^ v * p ^ (3 * v) :=
+          mul_le_mul_of_nonneg_left (pow_le_pow_of_le_one hp0 hp1 (hEcard ▸ h)) (by positivity)
+      _ = ((M : ℝ) * p ^ 3) ^ v := by rw [pow_mul, mul_pow]
+      _ = (1 / 2) ^ v := by
+          congr 1
+          rw [hM, hp, hq]; push_cast; rw [h8]; field_simp; ring
+      _ ≤ 1 / 2 := pow_le_of_le_one (by norm_num) (by norm_num) hv.ne'
+  -- expected number of independent `n`-sets
+  have hY : ∑ S ∈ U.powerset, wt U p S *
+      (#{A ∈ Finset.powersetCard n (Finset.univ : Finset (Fin M)) |
+        Disjoint (A.offDiag.image (Function.uncurry Sym2.mk)) S} : ℝ) ≤ 1 / 4 := by
+    rw [sum_wt_mul_card_indep_eq U hUmem n p]
+    set k := 3 * s + 3
+    have hchoose : n.choose 2 = q * (n * k) := by
+      rw [Nat.choose_two_right, show n - 1 = 2 * (q * k) by rw [hn, hq]; ring_nf; omega,
+        show n * (2 * (q * k)) = 2 * (q * (n * k)) by ring, Nat.mul_div_cancel_left _ two_pos]
+    have h2n : 2 ≤ n := by
+      rw [hn]; have : 0 < 4 * 2 ^ s * k := by positivity
+      omega
+    have hhalf : (1 / 2 : ℝ) ^ k = 1 / (8 * 8 ^ s) := by
+      rw [one_div_pow]; congr 1
+      rw [show k = 3 * (s + 1) by ring, pow_mul]; norm_num; ring
+    calc (M.choose n : ℝ) * (1 - p) ^ n.choose 2 ≤ (M : ℝ) ^ n * ((1 - p) ^ q) ^ (n * k) := by
+          rw [hchoose, pow_mul]
+          gcongr
+          exact_mod_cast Nat.choose_le_pow M n
+      _ ≤ (M : ℝ) ^ n * ((1 / 2) ^ k) ^ n := by
+          rw [show ((1 / 2 : ℝ) ^ k) ^ n = (1 / 2) ^ (n * k) by rw [← pow_mul, mul_comm]]
+          gcongr
+          exact one_sub_inv_pow_le_half hq1
+      _ = (1 / 2) ^ n := by
+          rw [← mul_pow, hhalf, hM]; congr 1; push_cast; field_simp; ring
+      _ ≤ (1 / 2) ^ 2 := pow_le_pow_of_le_one (by norm_num) (by norm_num) h2n
+      _ = 1 / 4 := by norm_num
+  -- an outcome with no copy and no independent `n`-set
+  obtain ⟨S, hSU, hS⟩ := exists_le_sum_wt U hp0 hp1 fun S =>
+    (#{φ : α ↪ Fin M | E.map φ.sym2Map ⊆ S} : ℝ) +
+      #{A ∈ Finset.powersetCard n (Finset.univ : Finset (Fin M)) |
+        Disjoint (A.offDiag.image (Function.uncurry Sym2.mk)) S}
+  simp only [mul_add, Finset.sum_add_distrib] at hS
+  have hlt : ((#{φ : α ↪ Fin M | E.map φ.sym2Map ⊆ S} +
+      #{A ∈ Finset.powersetCard n (Finset.univ : Finset (Fin M)) |
+        Disjoint (A.offDiag.image (Function.uncurry Sym2.mk)) S} : ℕ) : ℝ) < 1 := by
+    push_cast; linarith
+  have hlt' := Nat.cast_lt_one.1 hlt
+  have hX0 : #{φ : α ↪ Fin M | E.map φ.sym2Map ⊆ S} = 0 := by omega
+  have hY0 : #{A ∈ Finset.powersetCard n (Finset.univ : Finset (Fin M)) |
+      Disjoint (A.offDiag.image (Function.uncurry Sym2.mk)) S} = 0 := by omega
+  rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff] at hX0 hY0
+  apply lt_graphRamsey_top (SimpleGraph.fromEdgeSet (S : Set (Sym2 (Fin M))))
+  · rintro ⟨f⟩
+    refine hX0 (x := f.toEmbedding) (Finset.mem_univ _) fun e he => ?_
+    simp only [Finset.mem_map, Function.Embedding.sym2Map_apply] at he
+    obtain ⟨e', he', rfl⟩ := he
+    induction e' using Sym2.ind with
+    | h a b =>
+      have hab : G.Adj a b := by simpa [hE] using he'
+      have := f.toHom.map_adj hab
+      rw [fromEdgeSet_adj] at this
+      exact this.1
+  · rintro ⟨f⟩
+    refine hY0 (x := Finset.univ.map f.toEmbedding) ?_ ?_
+    · simp [Finset.mem_powersetCard]
+    · rw [Finset.disjoint_left]
+      intro e he heS
+      simp only [Finset.mem_image, Finset.mem_offDiag, Finset.mem_map, Finset.mem_univ,
+        true_and] at he
+      obtain ⟨⟨a, b⟩, ⟨⟨x, rfl⟩, ⟨y, rfl⟩, hxy⟩, rfl⟩ := he
+      have hne : x ≠ y := fun h => hxy (h ▸ rfl)
+      have := f.toHom.map_adj ((top_adj x y).2 hne)
+      rw [compl_adj, fromEdgeSet_adj] at this
+      exact this.2 ⟨heS, this.1⟩
+
+/-- The arithmetic of Section 3: `C(n, 2)` with `n = 4 · 2 ^ s (3 s + 3) + 1` is
+`O(s² 4 ^ s)`, so for every constant `c` some `s` has `c · C(n, 2) < 4 · 8 ^ s`. -/
+theorem exists_mul_choose_two_lt (c : ℝ) :
+    ∃ s : ℕ, c * ((4 * 2 ^ s * (3 * s + 3) + 1).choose 2 : ℕ) < 4 * (8 : ℝ) ^ s := by
+  rcases le_or_gt c 0 with hc | hc
+  · exact ⟨0, by
+      have : c * ((4 * 2 ^ 0 * (3 * 0 + 3) + 1).choose 2 : ℕ) ≤ 0 :=
+        mul_nonpos_of_nonpos_of_nonneg hc (Nat.cast_nonneg _)
+      linarith⟩
+  have hlim := tendsto_pow_const_div_const_pow_of_one_lt 2 (r := 2) (by norm_num)
+  obtain ⟨s, hs, hs1⟩ := ((hlim.eventually (gt_mem_nhds (a := 1 / (180 * c))
+    (by positivity))).and (Filter.eventually_ge_atTop 1)).exists
+  refine ⟨s, ?_⟩
+  set t := 2 ^ s with ht
+  have ht1 : 1 ≤ t := Nat.one_le_two_pow
+  set k := 3 * s + 3 with hk
+  have hk6 : k ≤ 6 * s := by omega
+  have hN : (4 * t * k + 1).choose 2 ≤ 720 * s ^ 2 * t ^ 2 := by
+    have hk1 : 1 ≤ t * k := Nat.one_le_iff_ne_zero.2 (by positivity)
+    calc (4 * t * k + 1).choose 2 ≤ (4 * t * k + 1) * (4 * t * k) := by
+          rw [Nat.choose_two_right, Nat.add_sub_cancel]; exact Nat.div_le_self _ _
+      _ ≤ (5 * (t * k)) * (4 * (t * k)) := by
+          rw [show 4 * t * k = 4 * (t * k) by ring]; gcongr; omega
+      _ = 20 * t ^ 2 * k ^ 2 := by ring
+      _ ≤ 20 * t ^ 2 * (6 * s) ^ 2 := by gcongr
+      _ = 720 * s ^ 2 * t ^ 2 := by ring
+  have hs' : (180 * c) * (s : ℝ) ^ 2 < 2 ^ s := by
+    have h2 : (0 : ℝ) < 2 ^ s := by positivity
+    rw [div_lt_iff₀ h2, one_div, inv_mul_eq_div, lt_div_iff₀ (by positivity)] at hs
+    linarith
+  have h8 : (8 : ℝ) ^ s = (2 : ℝ) ^ s * ((2 : ℝ) ^ s) ^ 2 := by
+    rw [← pow_succ', ← pow_mul, mul_comm, pow_mul]; norm_num
+  calc c * ((4 * t * k + 1).choose 2 : ℕ) ≤ c * ((720 * s ^ 2 * t ^ 2 : ℕ) : ℝ) := by
+        gcongr
+    _ = 4 * ((180 * c) * (s : ℝ) ^ 2) * ((2 : ℝ) ^ s) ^ 2 := by rw [ht]; push_cast; ring
+    _ < 4 * (2 : ℝ) ^ s * ((2 : ℝ) ^ s) ^ 2 := by gcongr
+    _ = 4 * (8 : ℝ) ^ s := by rw [h8]; ring
+
+theorem not_isRamseySizeLinear_of_dense {α : Type*} [Fintype α] [Nonempty α] (G : SimpleGraph α)
     (h : 3 * Fintype.card α ≤ G.edgeSet.ncard) : ¬ G.IsRamseySizeLinear := by
-  sorry
+  rintro ⟨c, -, hR⟩
+  obtain ⟨s, hs⟩ := exists_mul_choose_two_lt c
+  set n := 4 * 2 ^ s * (3 * s + 3) + 1 with hn
+  have h1 := lt_graphRamsey_top_of_dense G Fintype.card_pos h s
+  have h2n : 2 ≤ n := by
+    rw [hn]; have : 0 < 4 * 2 ^ s * (3 * s + 3) := by positivity
+    omega
+  have hdeg : ∀ v, 0 < (⊤ : SimpleGraph (Fin n)).degree v := by
+    intro v
+    have : Nontrivial (Fin n) := Fin.nontrivial_iff_two_le.2 h2n
+    obtain ⟨w, hw⟩ := exists_ne v
+    exact (⊤ : SimpleGraph (Fin n)).degree_pos_iff_exists_adj v |>.2 ⟨w, hw.symm⟩
+  have h2 := hR n ⊤ hdeg
+  have hE : (⊤ : SimpleGraph (Fin n)).edgeSet.ncard = n.choose 2 := by
+    have := card_edgeFinset_top_eq_card_choose_two (V := Fin n)
+    rw [Fintype.card_fin] at this
+    rw [← SimpleGraph.coe_edgeFinset, Set.ncard_coe_finset]
+    convert this using 3
+  rw [hE] at h2
+  have h1' : (4 * 8 ^ s : ℝ) < graphRamsey G (⊤ : SimpleGraph (Fin n)) := by exact_mod_cast h1
+  linarith
 
 /-! ### Section 6: the theorem -/
 

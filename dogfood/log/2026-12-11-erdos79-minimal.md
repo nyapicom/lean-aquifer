@@ -191,3 +191,56 @@ search_name: 5
 search_source: 0
 grep_outside: 0
 memo_reused: 0
+
+## Work 3 (dense graphs are not RSL)
+
+結果: `lt_graphRamsey_top` と `not_isRamseySizeLinear_of_dense` を証明（`verify` で両方 L1、公理は標準の 3 つ）。
+`exists_dense_girth` も変更後の主張で `verify` L1。
+
+- 主張の修正（親が決めたもの）: `not_isRamseySizeLinear_of_dense` は `α` が空だと偽
+  （空グラフはどこにでも含まれ `graphRamsey = 0` なので RSL）。これは親が見つけた。`[Nonempty α]` を足した。
+  Section 6 が Section 2 のホストに使えるよう `exists_dense_girth` の結論を `0 < m ∧ 3 * m ≤ … ∧ …` にした
+  （証明は `by omega` を 1 つ足しただけ、`m = 8 + g·8^g`）。
+- 計画からの変更: 削除を省いた。`M = 4·8^s`、`q = 2·2^s`（`M q⁻³ = 1/2`）とすると
+  `E[コピー数] ≤ (M p³)^v = 2^{-v} ≤ 1/2`、`n = 4·2^s(3s+3)+1` で `C(n,2) = q·n(3s+3)` なので
+  `E[独立 n 集合] ≤ (M·2^{-(3s+3)})^n = 2^{-n} ≤ 1/4`。和が `< 1` なので `exists_le_sum_wt` の結果で
+  両方 0、そのまま `lt_graphRamsey_top` で `R(G, K_n) > 4·8^s`。`c·C(n,2) ≤ 720 c s² 4^s < 4·8^s` は
+  `tendsto_pow_const_div_const_pow_of_one_lt`（`s²/2^s → 0`）から `s` を取った。
+- 追加した補題（docstring 付き）: `sum_wt_mul_card_filter_disjoint`（Section 2 の補題の「交わらない」版）、
+  `one_sub_inv_pow_le_half`（`(1-1/q)^q ≤ 1/2`、`Real.one_sub_div_pow_le_exp_neg` と `Real.exp_one_gt_d9`）、
+  `sum_wt_mul_card_copies_le`（埋め込み `α ↪ Fin M` の一次モーメント、辺集合は一般の `Finset (Sym2 α)` で受ける）、
+  `sum_wt_mul_card_indep_eq`（`offDiag` の像で独立 `n` 集合を数える。`Sym2.card_image_offDiag`）、
+  `lt_graphRamsey_top_of_dense`（確率論の本体）、`exists_mul_choose_two_lt`（算術）。
+- `lt_graphRamsey_top` は `Fin.castLEEmb` と `Embedding.comap` で `C` を `Fin m` に制限。
+- 効いた検索: `search(query="number of non-diagonal elements of s.sym2 is (#s).choose 2")` の 1 位が
+  `Sym2.card_image_offDiag`（Work 2 の friction 1 と違い、今回は言葉で届いた）。`search(name=…)` で
+  `card_edgeFinset_top_eq_card_choose_two`・`Function.Embedding.sym2Map`・`Sym2.isDiag_map`・
+  `one_sub_div_pow_le_exp_neg`・`tendsto_pow_const_div_const_pow_of_one_lt`、
+  `search(module="SimpleGraph.Copy")` で `toHom`・`toEmbedding`。
+
+friction:
+
+1. `comap_compl` を推測して `check` が unknown identifier。`did_you_mean` の候補に
+   メモ `AquiferMemo.comap_compl_embedding`（`InducedFree`、この作業ファイルは import していない）が出たが、
+   import が要ることは示されず、結局 `ext; simp` で書いた（費用: check 1）。
+2. Section 2 の `sum_wt_mul_card_filter_subset` を具体的な `U`（`univ.filter ¬IsDiag`）と
+   `Finset.univ : Finset (α ↪ Fin M)` に `rw`/`refine` すると `isDefEq`/`whnf` の heartbeat タイムアウト
+   （`U` を一般の変数にしても同じ）。原因は決定可能性インスタンスの食い違いらしいが、`check` は
+   `heartbeat_profile`（`refine` で消費）しか出さず、どのインスタンスが違うかは分からなかった。
+   `convert h using 5` で通った。タイムアウトにも `note_hidden_args` 相当の示唆があると早い（費用: check 3）。
+3. 常駐環境が `G.edgeFinset` に Compfiles の `Fintype edgeSet` インスタンス（`Imo2020P4`）を選び、
+   `uses_outside_imports` が出た。補題を一般の `Finset (Sym2 α)` で受けて回避、最終定理では
+   `convert … using 3` で `card_edgeFinset_top_eq_card_choose_two` に合わせた。`verify` は通った
+   （費用: check 2）。
+4. `gcongr` が `p ^ #E ≤ p ^ (3v)`（底 `≤ 1`）で向きの逆な副目標 `1 ≤ p`、`#E ≤ 3v` を出した。
+   Lean 側の挙動で Aquifer の問題ではないが、`pow_le_pow_of_le_one` を名前検索なしで思い出す必要があった（費用: check 1）。
+
+## Work 3 の数字（参考。全体の `## 数字` は Finish で）
+
+check: 14
+verify: 3
+search_query: 1
+search_name: 7（うち `module` 1）
+search_source: 0
+grep_outside: 0
+memo_reused: 0
