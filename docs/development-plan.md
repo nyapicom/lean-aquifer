@@ -26,7 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [8 回目](retro/2026-12-11.md)）。
 
-1. 次: 次の問題（81 の次から番号順）。ふりかえり 9 はその問題の後。改修の周 18 は済み（候補 6 件 → 2 件、[記録](../dogfood/log/2026-12-02-fix-cycles.md)。`search(source=…)` が上流 main の `formal_proof` を `upstream_formal_proof` で示す）。aquifer の再接続（`/mcp`）が要る
+1. 次: Erdős 82 `variants.F_upper_bound`（AKS07 Thm 1.4、数セッションの見込み）の Work 1（§1 重み）。Plan 済み、骨組み `dogfood/Erdos82Upper.lean`（10 節・`sorry` 31）、[記録](../dogfood/log/2026-12-11-erdos82-upper.md)。ふりかえり 9 はこの問題の後
 2. Erdős 81 `variants.split` は verify L1。上流 PR #9013 が既に Palomar の証明をリンクしていたので投稿しない。[記録](../dogfood/log/2026-12-11-erdos81-split.md)
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
