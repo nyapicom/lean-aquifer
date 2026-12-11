@@ -20,8 +20,9 @@ Proof plan (`S` the clique side, `k = #S`, `m = #Sᶜ`, `d v` the degree of `v �
    (cases `m ≤ h`, `h < m ≤ k`, `k < m ≤ 2k`, `m > 2k`; convex combinations cancel `T`).
 6. Assembly: `n + 2 ≤ 3 n` for `n ≥ 1`, `P = ∅` for `n = 0`.
 
-Next: sections 1–6 in order, one subagent each (rule 5a). The frame (2) is the largest (~350
-lines); state the loose-pair triangles via `Sym2` and use `hdisj` + `hφ` for uniqueness.
+Next: section 2 (frame), then 3–6 in order, one subagent each (rule 5a); section 1 is done.
+The frame is the largest (~350 lines); state the loose-pair triangles via `Sym2` and use
+`hdisj` + `hφ` for uniqueness.
 -/
 import FormalConjectures.ErdosProblems.«81»
 
@@ -44,7 +45,12 @@ def ex (G : SimpleGraph V) [DecidableRel G.Adj] (S : Finset V) (v : V) : ℕ :=
 /-- A split graph has a clique side as a `Finset`: the rest is independent. -/
 theorem exists_split_finset (G : SimpleGraph V) (hG : G.IsSplitGraph) :
     ∃ S : Finset V, G.IsClique (S : Set V) ∧ ∀ u ∉ S, ∀ v ∉ S, ¬ G.Adj u v := by
-  sorry
+  classical
+  obtain ⟨S, hS, hI⟩ := hG
+  refine ⟨S.toFinset, by simpa using hS, fun u hu v hv huv => ?_⟩
+  have hu' : u ∈ Sᶜ := by simpa using hu
+  have hv' : v ∈ Sᶜ := by simpa using hv
+  exact hI hu' hv' huv.ne huv
 
 /-! ### Section 2: the frame construction -/
 
