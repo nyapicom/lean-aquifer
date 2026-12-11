@@ -1,0 +1,147 @@
+/-
+Statement from formal-conjectures, FormalConjectures/ErdosProblems/80.lean (Apache-2.0):
+`Erdos80.erdos_80.parts.i`, the answer to Erdős–Rothschild's question is no: there is `c > 0`
+such that dense graphs with every edge in a triangle need not contain a book of size `n ^ ε`
+(Fox–Loh, arXiv:1106.0290, Theorem 1.1 with Alon's blow-up from Remark 2).
+
+Proof plan (one `c = 1/12`; for each `ε`, a fixed alphabet `r` with `(2r) ^ ε ≥ 12` and all
+`d ≥ 64 r ^ 4`; no probability, no asymptotics):
+1. Glue: `#trianglesContaining s(u,v) ≤ #(common neighbours of u, v)`, so `bookNumber G ≤ B`
+   when every edge has at most `B` common neighbours; transport to `Fin n` along
+   `Fintype.equivFin`; `f c n ≤ bookNumber G` for an admissible `G`.
+2. Construction on `V r d = (A × Fin 2^d) ⊕ (B × Fin 2^d) ⊕ C`, `A = B = Fin d → Fin r`,
+   `C = Fin d → Fin (2r)`: `good a b` iff `|4 r² ‖a - b‖² - 4 d S| ≤ r² d` (`S` the sum of
+   `(u - v)²` over `Fin r × Fin r`); `G` is the union of the triangles `{(a,s), (b,t), a + b}`
+   over good pairs. Every edge is in a triangle by construction. `card V = 3 (2r) ^ d`.
+3. Edges: `∑ p : Fin d → Ω, (∑ i, f (p i)) ^ 2 = d |Ω| ^ (d - 1) ∑ f ²` for `∑ f = 0`
+   (Chebyshev with `f u v = r² (u - v)² - S`): at least `3/4` of the pairs are good when
+   `d ≥ 64 r ^ 4`, so `4 #E ≥ 3 (2r) ^ (2d)`, i.e. `#E ≥ n² / 12`.
+4. Books: parallelogram law. AB edge: `w = c - a - b` has `‖w‖² ≤ d`. AC edge (BC alike):
+   `w = b + a - c` has `‖w‖² ≤ d`, times `2 ^ d` copies. Lattice count
+   `#{w ∈ [-M, M]^d | ‖w‖² ≤ R} ≤ 2 ^ R 3 ^ d`. So `bookNumber ≤ 12 ^ d`.
+5. Assembly: `12 ^ d ≤ ((2r) ^ d) ^ ε ≤ n ^ ε`, infinitely many `d`, so `¬ ∀ᶠ`.
+
+Next: Section 1 (glue: card_trianglesContaining_le via cliqueFinset 3 = {u,v,w}; transport by
+Fintype.equivFin), then 2, 3, 4, 5 in order (each a Work subagent).
+-/
+import FormalConjectures.ErdosProblems.«80»
+
+open SimpleGraph Finset Filter
+
+namespace Erdos80Books
+
+/-! ### Section 1: book number by common neighbours; transport to `Fin n` -/
+
+/-- A triangle containing the edge `uv` is `{u, v, w}` with `w` a common neighbour, so there
+are at most as many triangles through `uv` as common neighbours of `u` and `v`. -/
+theorem card_trianglesContaining_le {α : Type*} [Fintype α] [DecidableEq α]
+    (G : SimpleGraph α) [DecidableRel G.Adj] {u v : α} (h : G.Adj u v) :
+    #(G.trianglesContaining s(u, v)) ≤ #{w | G.Adj u w ∧ G.Adj v w} := by
+  sorry
+
+/-- The book number is at most `B` when every edge has at most `B` common neighbours. -/
+theorem bookNumber_le_of_common {α : Type*} [Fintype α] [DecidableEq α]
+    (G : SimpleGraph α) [DecidableRel G.Adj] (B : ℕ)
+    (h : ∀ u v, G.Adj u v → #{w | G.Adj u w ∧ G.Adj v w} ≤ B) :
+    Erdos80.bookNumber G ≤ B := by
+  sorry
+
+/-- Every edge is in a triangle when the ends of every edge have a common neighbour. -/
+theorem everyEdgeInTriangle_of_common {α : Type*} [Fintype α] [DecidableEq α]
+    (G : SimpleGraph α) [DecidableRel G.Adj]
+    (h : ∀ u v, G.Adj u v → ∃ w, G.Adj u w ∧ G.Adj v w) :
+    Erdos80.EveryEdgeInTriangle G := by
+  sorry
+
+/-- An admissible graph on `Fin n` bounds `f c n` by its book number. -/
+theorem f_le_of_admissible {c : ℝ} {n : ℕ} (G : SimpleGraph (Fin n)) [DecidableRel G.Adj]
+    (hG : Erdos80.Admissible c G) (B : ℕ) (hB : Erdos80.bookNumber G ≤ B) :
+    Erdos80.f c n ≤ B := by
+  sorry
+
+/-- A graph on any finite type with at least `c · (card V)²` edges, every edge in a triangle and
+every edge with at most `B` common neighbours gives `f c (card V) ≤ B`. -/
+theorem f_le_of_graph {V : Type*} [Fintype V] [DecidableEq V] (G : SimpleGraph V)
+    [DecidableRel G.Adj] {c : ℝ} (hE : c * (Fintype.card V : ℝ) ^ 2 ≤ #G.edgeFinset)
+    (hT : ∀ u v, G.Adj u v → ∃ w, G.Adj u w ∧ G.Adj v w) (B : ℕ)
+    (hB : ∀ u v, G.Adj u v → #{w | G.Adj u w ∧ G.Adj v w} ≤ B) :
+    Erdos80.f c (Fintype.card V) ≤ B := by
+  sorry
+
+/-! ### Section 2: the construction -/
+
+/-- Squared Euclidean norm of an integer vector. -/
+def nsq {d : ℕ} (x : Fin d → ℤ) : ℤ := ∑ i, x i ^ 2
+
+/-- `S r = ∑ u v : Fin r, (u - v)²`, so `S / r²` is the mean of `(u - v)²`. -/
+def S (r : ℕ) : ℤ := ∑ u : Fin r, ∑ v : Fin r, ((u : ℤ) - v) ^ 2
+
+/-- A pair is good when `‖a - b‖²` is within `d / 4` of its mean `d S / r²`. -/
+def good {r d : ℕ} (a b : Fin d → Fin r) : Prop :=
+  |4 * (r : ℤ) ^ 2 * nsq (fun i => (a i : ℤ) - b i) - 4 * d * S r| ≤ (r : ℤ) ^ 2 * d
+
+/-- `c = a + b` coordinatewise. -/
+def IsSum {r d : ℕ} (a b : Fin d → Fin r) (c : Fin d → Fin (2 * r)) : Prop :=
+  ∀ i, (c i : ℕ) = a i + b i
+
+/-- Vertices: two blown-up copies of `Fin d → Fin r` (`2 ^ d` copies of each vector) and the
+sums `Fin d → Fin (2 r)`. -/
+abbrev V (r d : ℕ) : Type :=
+  ((Fin d → Fin r) × Fin (2 ^ d)) ⊕ ((Fin d → Fin r) × Fin (2 ^ d)) ⊕ (Fin d → Fin (2 * r))
+
+/-- The directed relation whose symmetrization is the graph. -/
+def R (r d : ℕ) : V r d → V r d → Prop
+  | .inl (a, _), .inr (.inl (b, _)) => good a b
+  | .inl (a, _), .inr (.inr c) => ∃ b, good a b ∧ IsSum a b c
+  | .inr (.inl (b, _)), .inr (.inr c) => ∃ a, good a b ∧ IsSum a b c
+  | _, _ => False
+
+/-- The Fox–Loh graph with Alon's blow-up. -/
+def G (r d : ℕ) : SimpleGraph (V r d) := SimpleGraph.fromRel (R r d)
+
+theorem card_V (r d : ℕ) : Fintype.card (V r d) = 3 * (2 * r) ^ d := by
+  sorry
+
+/-- Every edge of `G r d` has a common neighbour. -/
+theorem exists_common (r d : ℕ) (u v : V r d) (h : (G r d).Adj u v) :
+    ∃ w, (G r d).Adj u w ∧ (G r d).Adj v w := by
+  sorry
+
+/-! ### Section 3: many edges (second moment) -/
+
+/-- Second moment of a sum of `d` independent uniform copies of a centred function. -/
+theorem sum_sq_sum_eq {Ω : Type*} [Fintype Ω] (d : ℕ) (f : Ω → ℤ) (hf : ∑ x, f x = 0) :
+    ∑ p : Fin d → Ω, (∑ i, f (p i)) ^ 2 = d * Fintype.card Ω ^ (d - 1) * ∑ x, f x ^ 2 := by
+  sorry
+
+open scoped Classical in
+/-- At least three quarters of the pairs are good when `d ≥ 64 r ^ 4`. -/
+theorem card_good_ge {r d : ℕ} (hr : 2 ≤ r) (hd : 64 * r ^ 4 ≤ d) :
+    3 * r ^ (2 * d) ≤ 4 * #{p : (Fin d → Fin r) × (Fin d → Fin r) | good p.1 p.2} := by
+  sorry
+
+open scoped Classical in
+theorem card_edgeFinset_ge {r d : ℕ} (hr : 2 ≤ r) (hd : 64 * r ^ 4 ≤ d) :
+    3 * (2 * r) ^ (2 * d) ≤ 4 * #(G r d).edgeFinset := by
+  sorry
+
+/-! ### Section 4: small books (parallelogram law, lattice count) -/
+
+/-- Lattice points in a box with `‖w‖² ≤ R`: at most `2 ^ R 3 ^ d`. -/
+theorem card_lattice_le (d M R : ℕ) :
+    #{w ∈ Fintype.piFinset (fun _ : Fin d => Icc (-(M : ℤ)) M) | nsq w ≤ R} ≤ 2 ^ R * 3 ^ d := by
+  sorry
+
+open scoped Classical in
+/-- Every edge of `G r d` has at most `12 ^ d` common neighbours. -/
+theorem card_common_le {r d : ℕ} (hr : 2 ≤ r) (u v : V r d) (h : (G r d).Adj u v) :
+    #{w | (G r d).Adj u w ∧ (G r d).Adj v w} ≤ 12 ^ d := by
+  sorry
+
+/-! ### Section 5: assembly -/
+
+theorem erdos_80_parts_i : ¬ ∀ c : ℝ, 0 < c → c < 1 / 2 → ∃ ε > (0 : ℝ),
+    ∀ᶠ n : ℕ in atTop, (n : ℝ) ^ ε < Erdos80.f c n := by
+  sorry
+
+end Erdos80Books
