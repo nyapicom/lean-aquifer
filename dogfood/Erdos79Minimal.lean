@@ -27,7 +27,7 @@ because we choose the host graph dense enough):
    subgraph `G` of `G0` (finite poset). `G` is not a forest (4), so it has a cycle, of length
    `≥ N`, so `≥ N` vertices; proper subgraphs are RSL by minimality. Transport to `Fin n`.
 
-Next: Work section 6 (assembly).
+Next: Finish (verify, memo, log numbers, triage).
 -/
 import FormalConjectures.ErdosProblems.«79»
 import AquiferMemo.Ramsey
@@ -773,9 +773,76 @@ theorem not_isRamseySizeLinear_of_dense {α : Type*} [Fintype α] [Nonempty α] 
 
 /-! ### Section 6: the theorem -/
 
+/-- A subgraph is contained in (has a copy in) its image under an injective homomorphism. Use it
+to move a subgraph of one graph to a subgraph of another along an embedding. -/
+theorem coe_isContained_map_coe {V W : Type*} {G : SimpleGraph V} {G' : SimpleGraph W}
+    (f : G →g G') (hf : Function.Injective f) (H : G.Subgraph) :
+    H.coe.IsContained (H.map f).coe := by
+  refine ⟨⟨⟨fun v => ⟨f v, Set.mem_image_of_mem f v.2⟩, fun {a b} h => ?_⟩, ?_⟩⟩
+  · exact ⟨a, b, h, rfl, rfl⟩
+  · intro a b h
+    exact Subtype.ext (hf (congrArg Subtype.val h))
+
+/-- Under an injective homomorphism, the image of a proper subgraph is a proper subgraph of the
+image of the whole graph (`Subgraph.map` is strictly monotone for injective maps). -/
+theorem map_lt_map_top {V W : Type*} {G : SimpleGraph V} {G' : SimpleGraph W}
+    (f : G →g G') (hf : Function.Injective f) {H : G.Subgraph} (hH : H < ⊤) :
+    H.map f < (⊤ : G.Subgraph).map f := by
+  refine lt_of_le_of_ne (Subgraph.map_mono hH.le) fun heq => hH.ne ?_
+  refine le_antisymm le_top ⟨fun v _ => ?_, fun a b hab => ?_⟩
+  · have : f v ∈ ((⊤ : G.Subgraph).map f).verts := ⟨v, trivial, rfl⟩
+    rw [← heq] at this
+    obtain ⟨u, hu, huv⟩ := this
+    exact hf huv ▸ hu
+  · have : ((⊤ : G.Subgraph).map f).Adj (f a) (f b) := ⟨a, b, hab, rfl, rfl⟩
+    rw [← heq] at this
+    obtain ⟨x, y, hxy, hx, hy⟩ := this
+    rw [← hf hx, ← hf hy]
+    exact hxy
+
+open scoped Classical in
+/-- A finite graph that is not Ramsey size linear has a subgraph that is minimally so: not RSL,
+while all its proper subgraphs are RSL. -/
+theorem exists_minimal_not_isRamseySizeLinear {V : Type*} [Fintype V] (G0 : SimpleGraph V)
+    (h : ¬ G0.IsRamseySizeLinear) :
+    ∃ K : G0.Subgraph, ¬ K.coe.IsRamseySizeLinear ∧ ∀ K' < K, K'.coe.IsRamseySizeLinear := by
+  obtain ⟨K, hK, hmin⟩ := (wellFounded_lt (α := G0.Subgraph)).has_min
+    {K | ¬ K.coe.IsRamseySizeLinear}
+    ⟨⊤, fun hT => h (IsRamseySizeLinear.of_isContained Subgraph.topIso.symm.isContained hT)⟩
+  exact ⟨K, hK, fun K' hK' => by_contra fun hn => hmin K' hn hK'⟩
+
+/-- A subgraph that is not RSL contains a cycle (forests are RSL), so if all cycles of the host
+graph have length at least `g`, the subgraph has at least `g` vertices. -/
+theorem le_card_of_not_isRamseySizeLinear {V : Type*} {G0 : SimpleGraph V} {g : ℕ}
+    (hg : ∀ (v : V) (c : G0.Walk v v), c.IsCycle → g ≤ c.length) (K : G0.Subgraph)
+    [Fintype K.verts] (hK : ¬ K.coe.IsRamseySizeLinear) : g ≤ Fintype.card K.verts := by
+  have hA : ¬ K.coe.IsAcyclic := fun hA => hK (isRamseySizeLinear_of_isAcyclic _ hA)
+  simp only [IsAcyclic, not_forall, not_not] at hA
+  obtain ⟨v, c, hc⟩ := hA
+  calc g ≤ (c.map K.hom).length := hg _ _ (hc.map Subgraph.hom_injective)
+    _ = c.length := Walk.length_map _ _
+    _ ≤ Nat.card K.verts := hc.length_le_natCard
+    _ = Fintype.card K.verts := Nat.card_eq_fintype_card
+
 open scoped Classical in
 theorem erdos_79 : ∀ (N : ℕ), ∃ (n : ℕ) (_ : N ≤ n) (G : SimpleGraph (Fin n)),
     ¬ G.IsRamseySizeLinear ∧ ∀ H : G.Subgraph, H < ⊤ → H.coe.IsRamseySizeLinear := by
-  sorry
+  intro N
+  obtain ⟨m, G0, hm, hE, hg⟩ := exists_dense_girth (max N 3)
+  have : Nonempty (Fin m) := ⟨⟨0, hm⟩⟩
+  have h0 := not_isRamseySizeLinear_of_dense G0 (by rwa [Fintype.card_fin])
+  obtain ⟨K, hK, hmin⟩ := exists_minimal_not_isRamseySizeLinear G0 h0
+  have hN : N ≤ Fintype.card K.verts :=
+    le_trans (le_max_left _ _) (le_card_of_not_isRamseySizeLinear hg K hK)
+  let φ : K.coe ≃g K.coe.overFin rfl := K.coe.overFinIso rfl
+  refine ⟨_, hN, K.coe.overFin rfl,
+    fun hG => hK (IsRamseySizeLinear.of_isContained φ.isContained hG), fun H hH => ?_⟩
+  let ψ : K.coe.overFin rfl →g G0 := K.hom.comp φ.symm.toHom
+  have hψ : Function.Injective ψ := Subgraph.hom_injective.comp φ.symm.injective
+  have hlt : H.map ψ < K := by
+    have htop : (⊤ : (K.coe.overFin rfl).Subgraph).map ψ = K := by
+      rw [Subgraph.map_comp, Subgraph.map_iso_top, Subgraph.map_hom_top]
+    exact lt_of_lt_of_eq (map_lt_map_top ψ hψ hH) htop
+  exact IsRamseySizeLinear.of_isContained (coe_isContained_map_coe ψ hψ H) (hmin _ hlt)
 
 end Erdos79Minimal

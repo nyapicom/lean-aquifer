@@ -244,3 +244,41 @@ search_name: 7（うち `module` 1）
 search_source: 0
 grep_outside: 0
 memo_reused: 0
+
+## Work 6 (assembly)
+
+結果: `erdos_79` を証明。`verify(target="Erdos79Minimal.erdos_79")` は L1（`propext`・`Classical.choice`・
+`Quot.sound`）、`work_proof.sorry_free: true`。
+
+- 流れ: `exists_dense_girth (max N 3)` の `G0`（`Fin m`、`m > 0`）は Section 3 で RSL でない。
+  `G0.Subgraph` は有限（`Subgraph.instFinite`）なので `wellFounded_lt.has_min` で RSL でない極小の `K` を取る
+  （`⊤` は `Subgraph.topIso.symm.isContained` と Section 5 で RSL でない）。`K.coe` は Section 4 から森でなく、
+  閉路を `K.hom` で `G0` へ写す（`Walk.IsCycle.map`）と長さ `≥ max N 3`、`IsCycle.length_le_natCard` で
+  `N ≤ #K.verts`。`Fin n` への移送は `SimpleGraph.overFin`/`overFinIso`。真部分グラフ `H` は
+  `ψ = K.hom ∘ φ⁻¹`（単射）で `H.map ψ < ⊤.map ψ = K`（`map_comp`・`map_iso_top`・`map_hom_top`）。
+- 追加した補題（docstring 付き）: `coe_isContained_map_coe`（単射準同型の像は部分グラフのコピーを含む）、
+  `map_lt_map_top`（単射準同型で `Subgraph.map` は真部分グラフを保つ）、
+  `exists_minimal_not_isRamseySizeLinear`、`le_card_of_not_isRamseySizeLinear`。
+- 効いた検索: `search(name="IsCycle map")` で `Walk.IsCycle.map`、`search(name="IsCycle length le card")` で
+  `IsCycle.length_le_natCard`、`search(name="overFin")`、`search(name="Subgraph map_hom_top")` で
+  `map_hom_top`・`map_iso_top`、`search(name="Iso isContained")`、`search(module="SimpleGraph.Subgraph", name="map")`。
+  `search(query="finitely many subgraphs of a finite graph, Finite instance for G.Subgraph")` で
+  `Subgraph.instFinite` に届いた。メモ `CycleLengths` は一覧を見たが、Mathlib の `length_le_natCard` で足りて使わなかった。
+
+friction:
+
+1. `rw [Subgraph.map_comp, …] at this` が `<` の両辺の `map ψ` を区別できず左辺を書き換えて失敗。
+   等式 `⊤.map ψ = K` を別に立てて解決。Lean 側の挙動（費用: check 1）。
+2. その等式を `htop ▸ …` で使うと、`K` が `overFin` の型の中にも現れるため動機が型ごと書き換わり
+   型不一致。`note_hidden_args` が「インスタンスの違い」として案内したが、実際は `▸` の動機の問題で、
+   案内は的外れだった。`lt_of_lt_of_eq` で解決（費用: check 1）。
+
+## Work 6 の数字（参考。全体の `## 数字` は Finish で）
+
+check: 3
+verify: 1
+search_query: 1
+search_name: 6（うち `module` 1）
+search_source: 1
+grep_outside: 0
+memo_reused: 0
