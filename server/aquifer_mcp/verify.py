@@ -54,11 +54,18 @@ async def verify_file(project: str, serve_bin: str, source: str, declaration: st
         env["LEAN_PATH"] = directory + (os.pathsep + env["LEAN_PATH"] if env.get("LEAN_PATH") else "")
         try:
             rc, out, err = await _run(
-                ["lake", "env", "lean", "--root", directory, "-o", str(path.with_suffix(".olean")), str(path)],
-                project, env, timeout)
+                ["lake", "env", "lean", "--json", "--root", directory, "-o", str(path.with_suffix(".olean")),
+                 str(path)], project, env, timeout)
             if rc:
-                return {"ok": True, "passed": False, "compiled": False, "phase": phase,
-                        "diagnostics": (out + err)[-12000:]}
+                # as messages, so that `verify` explains them like `check` (`differs`, `note_…`):
+                # a raw diagnostic sent the proof back to `check` (Erdős 80, Finish)
+                messages = [m for m in json_messages(out) if m["severity"] == "error"]
+                r = {"ok": True, "passed": False, "compiled": False, "phase": phase}
+                if messages:
+                    r["messages"] = messages
+                else:
+                    r["diagnostics"] = (out + err)[-12000:]
+                return r
             phase = "audit"
             remaining = timeout - (asyncio.get_running_loop().time() - started)
             if remaining <= 0:
@@ -88,6 +95,21 @@ async def verify_file(project: str, serve_bin: str, source: str, declaration: st
 
 
 
+def json_messages(out: str) -> list[dict]:
+    """Lean's `--json` output as `{line, column, severity, text}`."""
+    messages = []
+    for line in out.splitlines():
+        try:
+            m = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(m, dict) and "severity" in m:
+            pos = m.get("pos") or {}
+            messages.append({"line": pos.get("line"), "column": pos.get("column"),
+                             "severity": m["severity"], "text": m.get("data", "")})
+    return messages
+
+
 async def compile_messages(project: str, source: str, timeout: float = 300) -> dict:
     """Compile a file with its own imports in a fresh process (no audit) and return Lean's
     messages as `{line, column, severity, text}` (`lean --json`)."""
@@ -99,16 +121,7 @@ async def compile_messages(project: str, source: str, timeout: float = 300) -> d
                                       dict(os.environ), timeout)
         except asyncio.TimeoutError:
             return {"ok": False, "passed": False, "error": f"compilation timed out after {timeout:g} seconds"}
-        messages = []
-        for line in out.splitlines():
-            try:
-                m = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if isinstance(m, dict) and "severity" in m:
-                pos = m.get("pos") or {}
-                messages.append({"line": pos.get("line"), "column": pos.get("column"),
-                                 "severity": m["severity"], "text": m.get("data", "")})
+        messages = json_messages(out)
         errors = any(m["severity"] == "error" for m in messages)
         r = {"ok": True, "passed": rc == 0 and not errors, "messages": messages}
         if rc and not errors:

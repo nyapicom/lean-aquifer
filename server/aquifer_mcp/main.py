@@ -1005,6 +1005,13 @@ def explain_small(m: dict, file: str | None = None) -> None:
                                    "a body of the unfolded type fail. Use `by intro a ha; …` (`intro` unfolds "
                                    "the membership), or `fun a ha => show P a from …`")
     if "maxHeartbeats" in text and HEARTBEATS_DEFEQ.search(text + " " + json.dumps(m.get("heartbeat_profile", ""))):
+        untyped = untyped_projected_binders(m, file)
+        if untyped:
+            m["note_timeout_untyped"] = (
+                "binders without a type whose projections are taken (" + ", ".join(untyped) + "): Lean has to "
+                "find their type by unification while elaborating `.1`/`.field`, which can run out of time. "
+                "Write the type (`∑ p : α × β, …`, `fun p : α × β => …`)")
+            return
         m["note_timeout_defeq"] = ("the time went into unifying terms (`isDefEq`/`whnf`): when the lemma's "
                                    "statement matches the goal as printed, the cause is often instances that "
                                    "differ (a `Decidable…`/`Fintype` from `classical` against the lemma's), "
@@ -1022,6 +1029,66 @@ def explain_small(m: dict, file: str | None = None) -> None:
                     m["hypotheses"] = picked
         else:
             m.pop("hypotheses")  # the target: `goal` shows it
+
+
+BINDER_NO_TYPE = re.compile(r"(?:[∑∏⨆⨅∀∃]|\bfun|λ)\s+([^\W\d][\w']*)\s*(?:,|=>)")
+
+
+def untyped_projected_binders(m: dict, file: str | None) -> list[str]:
+    """Binders without a type (`∑ p, … p.1 …`) in the failed tactic's lines: elaborating the
+    projection unifies to find the type and a heartbeat timeout follows, which `note_timeout_defeq`
+    blamed on instances (dogfood/log/2026-12-11-erdos80-books.md, Work 3)."""
+    if not file or not isinstance(m.get("line"), int):
+        return []
+    lines = file.split("\n")
+    first = (m.get("tactic") or {}).get("line", m["line"])
+    first = max(1, min(first, m["line"]), m["line"] - 40)
+    found = []
+    for ln in range(first, min(m["line"], len(lines)) + 1):
+        src = lines[ln - 1]
+        for b in BINDER_NO_TYPE.finditer(src):
+            name = b.group(1)
+            if re.search(r"(?<![\w.])" + re.escape(name) + r"\.[\w]", src[b.end():]):
+                found.append(f"`{name}` at line {ln}")
+    return found
+
+
+def note_earlier_error(msgs: list[dict], file: str | None) -> None:
+    """A heartbeat timeout after an error in the same declaration is usually a consequence of it
+    (a term whose type could not be determined); point to that error first (Erdős 80, Work 3)."""
+    if not file:
+        return
+    lines = file.split("\n")
+    head = re.compile(r"^(?:@\[[^\]]*\]\s*)?(?:(?:private|protected|noncomputable)\s+)*(?:"
+                      + DECL_KEYWORDS + r"|example)\b")
+
+    def start(line: int) -> int:
+        for i in range(min(line, len(lines)), 0, -1):
+            if head.match(lines[i - 1]):
+                return i
+        return 1
+
+    errors = [m for m in msgs if m.get("severity") == "error" and isinstance(m.get("line"), int)]
+    for m in errors:
+        if "maxHeartbeats" not in m.get("text", ""):
+            continue
+        s = start(m["line"])
+        before = [e for e in errors if "maxHeartbeats" not in e.get("text", "") and s <= e["line"] and
+                  (e["line"], e.get("column", 0)) < (m["line"], m.get("column", 0))]
+        if before:
+            e = min(before, key=lambda e: (e["line"], e.get("column", 0)))
+            m["note_earlier_error"] = (f"the same declaration has an earlier error (line {e['line']}: "
+                                       f"{e.get('text', '').split(chr(10))[0][:120]}); a timeout after it is "
+                                       "often its consequence: fix that one first")
+            m.pop("note_timeout_defeq", None)
+            m.pop("note_timeout_untyped", None)
+            continue
+        # the enclosing `by` times out too: point to the timeout whose cause was found
+        cause = [e for e in errors if e is not m and "note_timeout_untyped" in e and start(e["line"]) == s]
+        if cause and "note_timeout_untyped" not in m:
+            m["note_earlier_error"] = (f"the same declaration times out at line {cause[0]['line']}, whose cause "
+                                       "is given there (`note_timeout_untyped`): fix that one first")
+            m.pop("note_timeout_defeq", None)
 
 
 OMEGA_ATOMS = re.compile(r"^omega could not prove the goal:.*?\nwhere\n(.*)", re.S)
@@ -1103,6 +1170,7 @@ def compact_messages(r: dict, file: str | None = None) -> None:
             m.pop("note_hidden_args", None)
         explain_omega(m, file)
         explain_small(m, file)
+    note_earlier_error(keep, file)
     if len(keep) < len(msgs):
         r["messages"] = keep
         r["style_warnings"] = len(msgs) - len(keep)
@@ -1282,7 +1350,9 @@ async def check(file: str, suggest: bool = True, details: bool = False,
 mismatch carries the differing parts in `differs`; one that differs only in implicit or instance
 arguments (and a `rw` whose pattern occurs in the target as printed) carries `note_hidden_args`, one
     from `h ▸ e` `note_subst`. One-idiom fixes come as `note_decidable`, `note_subset_binder`,
-    `note_timeout_defeq`; "`simp` made no progress" carries the `goal` and the `hypotheses` it rewrites. A type
+    `note_timeout_defeq` (`note_timeout_untyped` when a binder
+    without a type is projected, `note_earlier_error` when an earlier error of the declaration
+    likely caused the timeout); "`simp` made no progress" carries the `goal` and the `hypotheses` it rewrites. A type
     mismatch or an unknown name (the first three errors) carries `library_fixes`: terms that library
     search (as `exact?`, over Mathlib) found for the failed term's expected type (`for: "expected"`)
     or from the mismatched term to its expected type (`for: "from_given"`); write `by` in place of
@@ -1439,7 +1509,8 @@ async def verify(file: str, declaration: str = "task") -> dict:
 
     `file` is the file's text or the absolute path of a `.lean` file.
     Use `check` while developing; use this before delivering a standalone file. `declaration`
-    is the fully qualified theorem name (default `task`). Reports compilation errors, axioms,
+    is the fully qualified theorem name (default `task`). Reports compilation errors (as
+`messages`, with the notes `check` adds: `differs`, `note_hidden_args`, …), axioms,
     trust and `passed`. Unauthenticated native axioms are not accepted.
     This runs ordinary Lean in a fresh process, not an independent kernel or an OS sandbox.
     """
@@ -1449,7 +1520,9 @@ async def verify(file: str, declaration: str = "task") -> dict:
     # Do not keep a large resident corpus in memory while compiling a final artifact.
     async with lean.lock:
         await lean.stop()
-        return finish(await verify_file(lean.project, lean.serve_bin, file, declaration))
+        r = await verify_file(lean.project, lean.serve_bin, file, declaration)
+    compact_messages(r, file)
+    return finish(r)
 
 
 @mcp.tool(structured_output=False)

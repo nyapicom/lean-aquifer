@@ -36,6 +36,19 @@ MESSAGE = (
 )
 
 
+MEMO_EDIT = (
+    " Reading a memo file to move lemmas into it or edit it: use the Read tool on that file (allowed), "
+    "or search(source=\"memo:<Topic>\") for its `file` and `layout` (imports, where to append)."
+)
+
+
+def memo_only(cmd: str) -> bool:
+    """The command reads memo files and nothing else that is guarded (dogfood/log/2026-12-11-erdos80-books.md,
+    Finish: two blocked reads before the Read tool)."""
+    cmd = strip_heredocs(cmd)
+    return bool(MEMO.search(cmd)) and not GUARDED.search(MEMO.sub("", cmd))
+
+
 def strip_heredocs(cmd: str) -> str:
     """Drop the bodies of here-documents: text appended to a log is not a lookup."""
     out, end = [], None
@@ -103,7 +116,7 @@ def main() -> None:
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",
-            "permissionDecisionReason": MESSAGE,
+            "permissionDecisionReason": MESSAGE + (MEMO_EDIT if tool == "Bash" and memo_only(cmd) else ""),
         }}))
 
 

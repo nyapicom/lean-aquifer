@@ -24,6 +24,8 @@ class VerifyFileTests(unittest.IsolatedAsyncioTestCase):
         missing = await self.verify(body)
         self.assertFalse(missing["passed"], missing)
         self.assertFalse(missing["compiled"])
+        # Lean's errors as messages with lines (explained like `check`'s by `main.verify`)
+        self.assertEqual(missing["messages"][0]["line"], 1, missing)
         complete = await self.verify("import AquiferTest.VerifyFixture\n" + body)
         self.assertTrue(complete["passed"], complete)
 

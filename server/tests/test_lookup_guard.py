@@ -36,3 +36,9 @@ class LookupGuardTests(unittest.TestCase):
                     'sed "s/AquiferMemo/Erdos/" dogfood/Memo/A.lean > ../repo/A.lean',
                     "git log --oneline -1 -- dogfood/Memo/ | head -1"]:
             self.assertFalse(guard.is_lookup(cmd), cmd)
+
+    def test_memo_only_reads_point_to_the_read_tool(self):
+        # dogfood/log/2026-12-11-erdos80-books.md, Finish
+        self.assertTrue(guard.memo_only("sed -n 900,980p dogfood/Memo/Counting.lean"))
+        self.assertFalse(guard.memo_only("grep foo dogfood/Memo/A.lean .lake/packages/mathlib/Mathlib/X.lean"))
+        self.assertFalse(guard.memo_only("grep foo .lake/packages/mathlib/Mathlib/X.lean"))

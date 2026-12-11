@@ -480,6 +480,18 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await main.verify("source", "Example.task"), {"passed": True})
         self.assertFalse(server.lock.locked())
 
+    async def test_verify_explains_compile_errors_like_check(self):
+        server = SimpleNamespace(lock=asyncio.Lock(), stop=AsyncMock(), project="project", serve_bin="binary")
+        failed = {"ok": True, "passed": False, "compiled": False, "phase": "compile", "messages": [
+            {"severity": "error", "line": 2, "column": 2, "text":
+             "Type mismatch\n  h\nhas type\n  (@Finset.filter ℕ p (fun x => Classical.propDecidable (p x)) s).card ≤ 3\n"
+             "but is expected to have type\n  (@Finset.filter ℕ p inst✝ s).card ≤ 3"}]}
+        with patch.object(main, "lean", server, create=True), \
+                patch.object(main, "verify_file", AsyncMock(return_value=failed)):
+            r = await main.verify("theorem task : True := by\n  exact h\n")
+        self.assertIn("convert", r["messages"][0]["note_hidden_args"])
+        self.assertIn("differs", r["messages"][0])
+
     async def test_check_compiles_a_served_module_with_its_own_imports(self):
         def clash(name):
             return {"severity": "error", "line": 1, "column": 0,
@@ -947,6 +959,25 @@ class MessageNoteTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("convert", timeout["note_timeout_defeq"])
         self.assertEqual(at_h["hypotheses"], [{"name": "hS", "type": "S ∈ {x ∈ s | x < 3}"}])
         self.assertNotIn("hypotheses", target)
+
+    async def test_timeout_notes_point_to_the_cause(self):
+        timeout = ("(deterministic) timeout at `isDefEq`, maximum number of heartbeats (200000) has been "
+                   "reached\nUse `set_option maxHeartbeats <num>` …")
+        source = ("theorem t (s : Finset (ℕ × ℕ)) : True := by\n  calc a = ∑ p ∈ s, p.1 := rfl\n"
+                  "    _ ≤ ∑ p, (p.1 + p.2) := le_rfl\n  trivial\n"
+                  "theorem u : True := by\n  have := fun p => p.1\n  exact foo\n")
+        r = await self.run_check([
+            {"severity": "error", "line": 3, "column": 10, "tactic": {"line": 2, "column": 2}, "text": timeout},
+            {"severity": "error", "line": 1, "column": 40, "text": timeout},
+            {"severity": "error", "line": 6, "column": 2, "text": "Invalid projection: the type of `p` is not known"},
+            {"severity": "error", "line": 7, "column": 2, "text": timeout}], source)
+        calc, whole, proj, after = r["messages"]
+        self.assertIn("`p` at line 3", calc["note_timeout_untyped"])
+        self.assertNotIn("note_timeout_defeq", calc)
+        self.assertIn("line 3", whole["note_earlier_error"])
+        self.assertNotIn("note_timeout_defeq", whole)
+        self.assertIn("line 6: Invalid projection", after["note_earlier_error"])
+        self.assertNotIn("note_timeout_defeq", after)
 
     async def test_library_fixes_using_the_unproved_declaration_are_dropped(self):
         async def answer(req):
