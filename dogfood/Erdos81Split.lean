@@ -23,8 +23,9 @@ Proof plan (`S` the clique side, `k = #S`, `m = #Sᶜ`, `d v` the degree of `v �
 Next: Finish (verify, memo, log, Palomar check)
 -/
 import FormalConjectures.ErdosProblems.«81»
+import AquiferMemo.Counting
 
-open SimpleGraph Finset
+open SimpleGraph Finset AquiferMemo
 
 namespace Erdos81Split
 
@@ -77,15 +78,9 @@ theorem card_unpaired_add {α : Type*} [DecidableEq α] (s N : Finset α) (hN : 
     #{a ∈ N | σ a = a ∨ σ a ∉ N} + (2 * #N - #s) ≤ #N + #{a ∈ s | σ a = a} := by
   have h1 : #{a ∈ N | σ a = a} ≤ #{a ∈ s | σ a = a} :=
     card_le_card (filter_subset_filter _ hN)
-  have h2 : #{a ∈ N | σ a ∉ N} ≤ #(s \ N) := by
-    have hinj : Set.InjOn σ ({a ∈ N | σ a ∉ N} : Finset α) := fun a _ b _ h => by
-      rw [← hσ a, h, hσ b]
-    rw [← card_image_of_injOn hinj]
-    apply card_le_card
-    intro x hx
-    simp only [mem_image, mem_filter] at hx
-    obtain ⟨a, ⟨haN, hσa⟩, rfl⟩ := hx
-    exact mem_sdiff.2 ⟨hσs a (hN haN), hσa⟩
+  have h2 : #{a ∈ N | σ a ∉ N} ≤ #(s \ N) :=
+    card_filter_map_not_mem_le s N σ (fun a _ b _ h => by rw [← hσ a, h, hσ b])
+      fun a ha => hσs a (hN ha)
   have h3 : #{a ∈ N | σ a = a ∨ σ a ∉ N} ≤ #{a ∈ N | σ a = a} + #{a ∈ N | σ a ∉ N} := by
     rw [filter_or]; exact card_union_le _ _
   have h4 : #(s \ N) = #s - #N := card_sdiff_of_subset hN
@@ -711,46 +706,7 @@ theorem instC (G : SimpleGraph V) [DecidableRel G.Adj] (S : Finset V)
 
 /-! ### Section 4: averaging -/
 
-/-- A minimum-weight point `x` of a nonempty `J`: the rest of `J` weighs at least `(#J - 1) w x`. -/
-theorem exists_erase_avg {α : Type*} [DecidableEq α] (J : Finset α) (w : α → ℕ)
-    (hJ : J.Nonempty) : ∃ x ∈ J, (#J - 1) * w x ≤ ∑ y ∈ J.erase x, w y := by
-  obtain ⟨x, hx, hmin⟩ := J.exists_min_image w hJ
-  refine ⟨x, hx, ?_⟩
-  have := Finset.card_nsmul_le_sum (J.erase x) w (w x)
-    (fun y hy => hmin y (Finset.mem_of_mem_erase hy))
-  rwa [card_erase_of_mem hx, smul_eq_mul] at this
-
-/-- A `j`-subset carrying at least its share `j / #s` of the total weight. -/
-theorem exists_subset_avg {α : Type*} [DecidableEq α] (s : Finset α) (w : α → ℕ) (j : ℕ)
-    (hj : j ≤ #s) : ∃ J ⊆ s, #J = j ∧ j * ∑ x ∈ s, w x ≤ #s * ∑ x ∈ J, w x := by
-  -- downward from `J = s`, dropping a minimum-weight point each time
-  suffices h : ∀ i ≤ #s, ∃ J ⊆ s, #J = #s - i ∧ (#s - i) * ∑ x ∈ s, w x ≤ #s * ∑ x ∈ J, w x by
-    obtain ⟨J, hJs, hJ, h⟩ := h (#s - j) (Nat.sub_le _ _)
-    rw [Nat.sub_sub_self hj] at hJ h
-    exact ⟨J, hJs, hJ, h⟩
-  intro i
-  induction i with
-  | zero => exact fun _ => ⟨s, subset_refl _, by simp, by simp⟩
-  | succ i ih =>
-    intro hi
-    obtain ⟨J, hJs, hJ, hle⟩ := ih (by omega)
-    obtain ⟨x, hx, hxw⟩ := exists_erase_avg J w (card_pos.mp (by omega))
-    refine ⟨J.erase x, (erase_subset _ _).trans hJs, by rw [card_erase_of_mem hx]; omega, ?_⟩
-    have hsum := add_sum_erase J w hx
-    set j := #s - (i + 1)
-    have hj1 : #s - i = j + 1 := by omega
-    rw [hJ, hj1, Nat.add_sub_cancel] at hxw
-    rw [hj1] at hle
-    -- `(j + 1) ∑_{J - x} ≥ j ∑_J`, so `(j + 1) j W ≤ j #s ∑_J ≤ (j + 1) #s ∑_{J - x}`
-    have key : j * ∑ y ∈ J, w y ≤ (j + 1) * ∑ y ∈ J.erase x, w y := by
-      rw [← hsum]; nlinarith
-    have : (j + 1) * (j * ∑ x ∈ s, w x) ≤ (j + 1) * (#s * ∑ y ∈ J.erase x, w y) := by
-      calc (j + 1) * (j * ∑ x ∈ s, w x) = j * ((j + 1) * ∑ x ∈ s, w x) := by ring
-        _ ≤ j * (#s * ∑ y ∈ J, w y) := Nat.mul_le_mul_left _ hle
-        _ = #s * (j * ∑ y ∈ J, w y) := by ring
-        _ ≤ #s * ((j + 1) * ∑ y ∈ J.erase x, w y) := Nat.mul_le_mul_left _ key
-        _ = (j + 1) * (#s * ∑ y ∈ J.erase x, w y) := by ring
-    exact Nat.le_of_mul_le_mul_left this (Nat.succ_pos j)
+-- `exists_subset_avg` (with `exists_erase_avg`) is in the memo: `AquiferMemo.Counting`.
 
 /-! ### Section 5: arithmetic -/
 

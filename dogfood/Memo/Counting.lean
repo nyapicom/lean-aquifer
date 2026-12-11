@@ -1,7 +1,9 @@
 /-
 Memo entries on counting and averages (Aquifer dogfooding, 2026-12).
 From the proof of Erdős 168 `variants.limit_exists` (dogfood/Erdos168Limit.lean), and the second
-moment and lattice-point entries from Erdős 80 `parts.i` (dogfood/Erdos80Books.lean). Apache-2.0.
+moment and lattice-point entries from Erdős 80 `parts.i` (dogfood/Erdos80Books.lean), and the
+averaging and mapped-out entries from Erdős 81 for split graphs (dogfood/Erdos81Split.lean).
+Apache-2.0.
 -/
 import Mathlib
 
@@ -333,5 +335,64 @@ theorem card_lattice_le (d M R : ℕ) :
           gcongr with i
       _ = 2 ^ R * 3 ^ d := by simp
   exact_mod_cast this
+
+/-- **Points mapped out of a subset.** If `f` is injective on `N` and maps `N` into `s`, then at
+most `#(s \ N)` points of `N` are sent outside `N`. Use it to count, for an involution or a
+matching of `s`, the points of `N ⊆ s` whose partner lies outside `N` (so at least
+`2 #N - #s` points of `N` are paired inside `N`). -/
+theorem card_filter_map_not_mem_le {α : Type*} [DecidableEq α] (s N : Finset α) (f : α → α)
+    (hf : Set.InjOn f N) (hfs : ∀ a ∈ N, f a ∈ s) : #{a ∈ N | f a ∉ N} ≤ #(s \ N) := by
+  rw [← card_image_of_injOn (hf.mono (fun a ha => (mem_filter.1 ha).1))]
+  apply card_le_card
+  intro x hx
+  simp only [mem_image, mem_filter] at hx
+  obtain ⟨a, ⟨haN, hfa⟩, rfl⟩ := hx
+  exact mem_sdiff.2 ⟨hfs a haN, hfa⟩
+
+/-- **A minimum-weight point.** In a nonempty finite set `J` with weights `w : α → ℕ`, some
+`x ∈ J` has the rest of `J` weighing at least `(#J - 1) · w x` (take `x` of minimum weight). Use
+it to drop one point from a set while keeping at least the average weight. -/
+theorem exists_erase_avg {α : Type*} [DecidableEq α] (J : Finset α) (w : α → ℕ)
+    (hJ : J.Nonempty) : ∃ x ∈ J, (#J - 1) * w x ≤ ∑ y ∈ J.erase x, w y := by
+  obtain ⟨x, hx, hmin⟩ := J.exists_min_image w hJ
+  refine ⟨x, hx, ?_⟩
+  have := Finset.card_nsmul_le_sum (J.erase x) w (w x)
+    (fun y hy => hmin y (Finset.mem_of_mem_erase hy))
+  rwa [card_erase_of_mem hx, smul_eq_mul] at this
+
+/-- **A subset of given size with at least its share of the weight (averaging).** For weights
+`w : α → ℕ` on a finite set `s` and `j ≤ #s`, some `J ⊆ s` with `#J = j` has
+`∑_J w ≥ (j / #s) ∑_s w`, i.e. `j · ∑_s w ≤ #s · ∑_J w`. Use it to pick `j` heavy vertices,
+elements or classes (e.g. the `j` vertices of largest degree carry at least `j/n` of the total). -/
+theorem exists_subset_avg {α : Type*} [DecidableEq α] (s : Finset α) (w : α → ℕ) (j : ℕ)
+    (hj : j ≤ #s) : ∃ J ⊆ s, #J = j ∧ j * ∑ x ∈ s, w x ≤ #s * ∑ x ∈ J, w x := by
+  -- downward from `J = s`, dropping a minimum-weight point each time
+  suffices h : ∀ i ≤ #s, ∃ J ⊆ s, #J = #s - i ∧ (#s - i) * ∑ x ∈ s, w x ≤ #s * ∑ x ∈ J, w x by
+    obtain ⟨J, hJs, hJ, h⟩ := h (#s - j) (Nat.sub_le _ _)
+    rw [Nat.sub_sub_self hj] at hJ h
+    exact ⟨J, hJs, hJ, h⟩
+  intro i
+  induction i with
+  | zero => exact fun _ => ⟨s, subset_refl _, by simp, by simp⟩
+  | succ i ih =>
+    intro hi
+    obtain ⟨J, hJs, hJ, hle⟩ := ih (by omega)
+    obtain ⟨x, hx, hxw⟩ := exists_erase_avg J w (card_pos.mp (by omega))
+    refine ⟨J.erase x, (erase_subset _ _).trans hJs, by rw [card_erase_of_mem hx]; omega, ?_⟩
+    have hsum := add_sum_erase J w hx
+    set j := #s - (i + 1)
+    have hj1 : #s - i = j + 1 := by omega
+    rw [hJ, hj1, Nat.add_sub_cancel] at hxw
+    rw [hj1] at hle
+    -- `(j + 1) ∑_{J - x} ≥ j ∑_J`, so `(j + 1) j W ≤ j #s ∑_J ≤ (j + 1) #s ∑_{J - x}`
+    have key : j * ∑ y ∈ J, w y ≤ (j + 1) * ∑ y ∈ J.erase x, w y := by
+      rw [← hsum]; nlinarith
+    have : (j + 1) * (j * ∑ x ∈ s, w x) ≤ (j + 1) * (#s * ∑ y ∈ J.erase x, w y) := by
+      calc (j + 1) * (j * ∑ x ∈ s, w x) = j * ((j + 1) * ∑ x ∈ s, w x) := by ring
+        _ ≤ j * (#s * ∑ y ∈ J, w y) := Nat.mul_le_mul_left _ hle
+        _ = #s * (j * ∑ y ∈ J, w y) := by ring
+        _ ≤ #s * ((j + 1) * ∑ y ∈ J.erase x, w y) := Nat.mul_le_mul_left _ key
+        _ = (j + 1) * (#s * ∑ y ∈ J.erase x, w y) := by ring
+    exact Nat.le_of_mul_le_mul_left this (Nat.succ_pos j)
 
 end AquiferMemo
