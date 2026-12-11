@@ -27,7 +27,7 @@ because we choose the host graph dense enough):
    subgraph `G` of `G0` (finite poset). `G` is not a forest (4), so it has a cycle, of length
    `≥ N`, so `≥ N` vertices; proper subgraphs are RSL by minimality. Transport to `Fin n`.
 
-Next: Work section 2 (dense graphs of large girth), then 3, 6.
+Next: Work section 3 (dense graphs are not RSL), then 6.
 -/
 import FormalConjectures.ErdosProblems.«79»
 import AquiferMemo.Ramsey
@@ -358,10 +358,155 @@ theorem isRamseySizeLinear_of_isAcyclic {α : Type*} [Fintype α] (F : SimpleGra
 
 /-! ### Section 2: dense graphs of large girth -/
 
+/-- Expected number of the sets `τ i` (`i ∈ I`) contained in a random subset `S` of `U` (each
+element with probability `p`): `E #{i ∈ I | τ i ⊆ S} = ∑ i ∈ I, p ^ #(τ i)`. First moment for
+counting forbidden configurations. -/
+theorem sum_wt_mul_card_filter_subset {α ι : Type*} [DecidableEq α] {U : Finset α} (p : ℝ)
+    (I : Finset ι) (τ : ι → Finset α) (hτ : ∀ i ∈ I, τ i ⊆ U) :
+    ∑ S ∈ U.powerset, wt U p S * (#{i ∈ I | τ i ⊆ S} : ℝ) = ∑ i ∈ I, p ^ (τ i).card := by
+  classical
+  simp only [Finset.card_filter, Nat.cast_sum, Nat.cast_ite, Nat.cast_one, Nat.cast_zero,
+    Finset.mul_sum, mul_ite, mul_one, mul_zero]
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun i hi => ?_
+  rw [← Finset.sum_filter, sum_wt_superset (hτ i hi)]
+
+/-- A cycle has as many distinct edges as its length. -/
+theorem card_edges_toFinset_of_isCycle {V : Type*} [DecidableEq V] {G : SimpleGraph V} {u : V}
+    {c : G.Walk u u} (hc : c.IsCycle) : c.edges.toFinset.card = c.length := by
+  rw [List.toFinset_card_of_nodup hc.edges_nodup, Walk.length_edges]
+
+open scoped Classical in
+/-- The cycles of length `k` in the complete graph on `Fin M`, with their base vertex. -/
+noncomputable def topCycles (M k : ℕ) : Finset (Σ u : Fin M, (⊤ : SimpleGraph (Fin M)).Walk u u) :=
+  Finset.univ.sigma fun u => ((⊤ : SimpleGraph (Fin M)).finsetWalkLength k u u).filter (·.IsCycle)
+
+/-- There are at most `M ^ k` cycles of length `k` (with a base vertex) on `M` vertices: a
+cycle is determined by its first `k` vertices. -/
+theorem card_topCycles_le (M k : ℕ) : #(topCycles M k) ≤ M ^ k := by
+  classical
+  have := Finset.card_le_card_of_injOn (s := topCycles M k) (t := Finset.univ)
+    (fun x => fun i : Fin k => x.2.getVert i) (fun _ _ => Finset.mem_univ _) ?_
+  · simpa using this
+  rintro ⟨u, c⟩ hc ⟨w, d⟩ hd h
+  simp only [topCycles, Finset.mem_coe, Finset.mem_sigma, Finset.mem_univ, Finset.mem_filter,
+    mem_finsetWalkLength_iff, true_and] at hc hd
+  have hk := hc.2.three_le_length
+  have h' := fun i : Fin k => congrFun h i
+  simp only at h'
+  have huw : u = w := by
+    have := h' ⟨0, by omega⟩
+    simpa using this
+  subst huw
+  have : c = d := Walk.ext_getVert_le_length (by rw [hc.1, hd.1]) fun i hi => by
+    rcases Nat.lt_or_ge i k with hik | hik
+    · exact h' ⟨i, hik⟩
+    · have h1 : i = c.length := by omega
+      have h2 : i = d.length := by omega
+      rw [h1, Walk.getVert_length, show c.length = d.length by omega, Walk.getVert_length]
+  subst this
+  rfl
+
 theorem exists_dense_girth (g : ℕ) :
     ∃ (m : ℕ) (G : SimpleGraph (Fin m)), 3 * m ≤ G.edgeSet.ncard ∧
       ∀ (v : Fin m) (c : G.Walk v v), c.IsCycle → g ≤ c.length := by
-  sorry
+  classical
+  set M := 8 + g * 8 ^ g with hM
+  have hM8 : 8 ≤ M := by omega
+  have hMpos : (0 : ℝ) < M := by exact_mod_cast (by omega : 0 < M)
+  set p : ℝ := 8 / M with hp
+  have hp0 : 0 ≤ p := by positivity
+  have hp1 : p ≤ 1 := by rw [hp, div_le_one hMpos]; exact_mod_cast hM8
+  set U : Finset (Sym2 (Fin M)) := Finset.univ.filter fun e => ¬ e.IsDiag with hU
+  set I := (Finset.range g).sigma (topCycles M) with hI
+  set τ : (Σ _ : ℕ, Σ u : Fin M, (⊤ : SimpleGraph (Fin M)).Walk u u) → Finset (Sym2 (Fin M)) :=
+    fun i => i.2.2.edges.toFinset with hτ
+  have hτU : ∀ i ∈ I, τ i ⊆ U := fun i _ e he => by
+    simp only [hτ, List.mem_toFinset] at he
+    simpa [hU] using SimpleGraph.not_isDiag_of_mem_edgeSet _ (Walk.edges_subset_edgeSet _ he)
+  -- the expected number of edges
+  have hE1 : ∑ S ∈ U.powerset, wt U p S * (S.card : ℝ) = U.card * p := by
+    have h := sum_wt_mul_card_filter_subset (U := U) p U (fun e => {e}) (fun e he => by simpa)
+    simp only [Finset.card_singleton, pow_one, Finset.sum_const, nsmul_eq_mul] at h
+    rw [← h]
+    refine Finset.sum_congr rfl fun S hS => ?_
+    rw [Finset.mem_powerset] at hS
+    congr 3
+    simp only [Finset.singleton_subset_iff, Finset.filter_mem_eq_inter,
+      Finset.inter_eq_right.2 hS]
+  -- the expected number of short cycles
+  have hE2 : ∑ S ∈ U.powerset, wt U p S * (#{i ∈ I | τ i ⊆ S} : ℝ) ≤ g * 8 ^ g := by
+    rw [sum_wt_mul_card_filter_subset p I τ hτU, hI, Finset.sum_sigma]
+    calc ∑ k ∈ Finset.range g, ∑ x ∈ topCycles M k, p ^ (τ ⟨k, x⟩).card
+        = ∑ k ∈ Finset.range g, (#(topCycles M k) : ℝ) * p ^ k := by
+          refine Finset.sum_congr rfl fun k _ => ?_
+          rw [Finset.sum_congr rfl (g := fun _ => p ^ k), Finset.sum_const, nsmul_eq_mul]
+          intro x hx
+          simp only [topCycles, Finset.mem_sigma, Finset.mem_univ, Finset.mem_filter,
+            mem_finsetWalkLength_iff, true_and] at hx
+          simp only [hτ, card_edges_toFinset_of_isCycle hx.2, hx.1]
+      _ ≤ ∑ k ∈ Finset.range g, (8 : ℝ) ^ g := by
+          refine Finset.sum_le_sum fun k hk => ?_
+          have hk' : k ≤ g := (Finset.mem_range.1 hk).le
+          calc (#(topCycles M k) : ℝ) * p ^ k ≤ (M : ℝ) ^ k * p ^ k := by
+                gcongr; exact_mod_cast card_topCycles_le M k
+            _ = 8 ^ k := by rw [← mul_pow, hp, mul_div_cancel₀ _ hMpos.ne']
+            _ ≤ 8 ^ g := pow_le_pow_right₀ (by norm_num) hk'
+      _ = g * 8 ^ g := by simp
+  have hUcard : (U.card : ℝ) = M * (M - 1) / 2 := by
+    rw [hU, ← Fintype.card_subtype, Sym2.card_subtype_not_diag, Fintype.card_fin,
+      Nat.cast_choose_two]
+  obtain ⟨S, hSU, hS⟩ := exists_sum_wt_le U hp0 hp1
+    (fun S => (S.card : ℝ) - #{i ∈ I | τ i ⊆ S})
+  simp only [mul_sub, Finset.sum_sub_distrib, hE1] at hS
+  rw [Finset.mem_powerset] at hSU
+  have hmean : (U.card : ℝ) * p = 4 * (M - 1) := by
+    rw [hUcard, hp]; field_simp; ring
+  have hbig : 3 * M + #{i ∈ I | τ i ⊆ S} ≤ S.card := by
+    have : (3 * M : ℝ) + #{i ∈ I | τ i ⊆ S} ≤ S.card := by
+      have hMr : (M : ℝ) = 8 + g * 8 ^ g := by rw [hM]; push_cast; ring
+      linarith
+    exact_mod_cast this
+  -- delete one edge of each short cycle in `S`
+  set R := ({i ∈ I | τ i ⊆ S}).image fun i => s(i.2.1, i.2.2.getVert 1) with hR
+  set G := SimpleGraph.fromEdgeSet ((S \ R : Finset (Sym2 (Fin M))) : Set (Sym2 (Fin M)))
+    with hGdef
+  have hG : G.edgeSet = ((S \ R : Finset (Sym2 (Fin M))) : Set (Sym2 (Fin M))) := by
+    rw [hGdef, edgeSet_fromEdgeSet]
+    ext e
+    simp only [Set.mem_sdiff, Finset.mem_coe, and_iff_left_iff_imp]
+    intro he
+    have := hSU (Finset.mem_sdiff.1 he).1
+    simpa [hU] using this
+  refine ⟨M, G, ?_, ?_⟩
+  · rw [hG, Set.ncard_coe_finset]
+    have h1 := Finset.card_le_card_sdiff_add_card (s := S) (t := R)
+    have h2 : #R ≤ #{i ∈ I | τ i ⊆ S} := Finset.card_image_le
+    omega
+  · intro v c hc
+    by_contra hlt
+    push Not at hlt
+    set c' := c.mapLe (le_top : G ≤ ⊤) with hc'def
+    have hc' : c'.IsCycle := hc.mapLe _
+    have hmemI : (⟨c.length, ⟨v, c'⟩⟩ :
+        Σ _ : ℕ, Σ u : Fin M, (⊤ : SimpleGraph (Fin M)).Walk u u) ∈ I := by
+      simp only [hI, Finset.mem_sigma, Finset.mem_range, topCycles, Finset.mem_univ,
+        Finset.mem_filter, mem_finsetWalkLength_iff, true_and]
+      exact ⟨hlt, by rw [hc'def, Walk.length_mapLe], hc'⟩
+    have hsub : τ ⟨c.length, ⟨v, c'⟩⟩ ⊆ S := fun e he => by
+      simp only [hτ, List.mem_toFinset, hc'def, Walk.edges_mapLe_eq_edges] at he
+      have := c.edges_subset_edgeSet he
+      rw [hG] at this
+      exact (Finset.mem_sdiff.1 this).1
+    have hRmem : s(v, c.getVert 1) ∈ R := by
+      rw [hR]
+      refine Finset.mem_image.2 ⟨_, Finset.mem_filter.2 ⟨hmemI, hsub⟩, ?_⟩
+      simp [hc'def, Walk.mapLe, Walk.getVert_map]
+    have hadj := c.adj_getVert_succ (i := 0) (by have := hc.three_le_length; omega)
+    rw [Walk.getVert_zero, zero_add] at hadj
+    have : s(v, c.getVert 1) ∈ G.edgeSet := hadj
+    rw [hG] at this
+    exact (Finset.mem_sdiff.1 this).2 hRmem
 
 /-! ### Section 3: dense graphs are not Ramsey size linear -/
 

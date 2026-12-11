@@ -150,3 +150,44 @@ search_name: 3
 search_source: 0
 grep_outside: 0
 memo_reused: 0
+
+## Work 2 (dense graphs of large girth)
+
+結果: `exists_dense_girth` を証明（`verify` で L1、公理は標準の 3 つ）。メモは使わず（`CycleLengths` は不要だった）。
+
+- 方針: 計画どおりの一次モーメント＋削除。ただし「短い閉路」を単射列 `Fin k → Fin M` ではなく
+  完全グラフ `⊤` の閉路（基点付き、`finsetWalkLength` で長さ `k` のもの）で数えた。これで
+  巡回する辺集合 `E(f)` の剰余計算が要らず、`G` の閉路は `Walk.mapLe le_top` でそのまま `⊤` の閉路になる。
+- 追加した補題（docstring 付き）: `sum_wt_mul_card_filter_subset`（`E #{i ∈ I | τ i ⊆ S} = ∑ p ^ #(τ i)`、
+  辺数の期待値は `τ e = {e}` で同じ補題から）、`card_edges_toFinset_of_isCycle`（閉路の辺は長さと同数）、
+  `topCycles`（定義）と `card_topCycles_le`（長さ `k` の閉路は `≤ M ^ k` 個、`getVert` の最初の `k` 個への単射）。
+  本体は `M = 8 + g·8^g`、`p = 8/M`、`exists_sum_wt_le` で `#S - #bad ≥ 4(M-1) - g·8^g ≥ 3M` の `S` を取り、
+  各悪い閉路の辺 `s(u, getVert 1)` を消す。
+- `search(name=…)` が効いた: `Walk.ext_getVert_le_length`（閉路の数え上げの単射性）、
+  `getVert_map`、`IsCycle.getVert_injOn`（結局不要）、`Sym2.card_subtype_not_diag`（`#U = C(M, 2)`）。
+  `search(module="SimpleGraph.Walk", name="mapLe")` で `IsCycle.mapLe`・`length_mapLe`・
+  `edges_mapLe_eq_edges` が一度に揃った。
+- 本体（約 100 行）は `check` 3 回で通った（`only` 指定、1 回数秒）。
+
+friction:
+
+1. `search(query="number of off-diagonal elements of Sym2 equals n choose 2")` に
+   `Sym2.card_subtype_not_diag` が出ず（上位はメモの `choose 2` の補題と `offDiag` の定義）、
+   `search(name="card not IsDiag")` で見つかった。`IsDiag` という Lean の語を知らないと
+   言葉の検索では届かない（費用: search 1）。
+2. 推測した名前 `Finset.sum_const_nat_mul_eq` が存在せず、`did_you_mean` は無関係な
+   `Nat.…stirling…` などで、`library_fixes` も無かった。欲しかったのは
+   「各項が定数の和 = 個数 × 定数」（`Finset.sum_const` + `nsmul_eq_mul`）で、
+   `sum_congr` で書き直した（費用: check 1）。
+3. `topCycles` の `filter (·.IsCycle)` に `DecidablePred` が無く失敗（`open scoped Classical in` で解決）。
+   自分の誤りだが、エラーに「`open scoped Classical in` を前に付ける」の提案があると早い（費用: check 1）。
+
+## Work 2 の数字（参考。全体の `## 数字` は Finish で）
+
+check: 5
+verify: 1
+search_query: 1
+search_name: 5
+search_source: 0
+grep_outside: 0
+memo_reused: 0
