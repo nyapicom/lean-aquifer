@@ -21,8 +21,9 @@ Proof plan (one `c = 1/12`; for each `ε`, a fixed alphabet `r` with `(2r) ^ ε 
    `#{w ∈ [-M, M]^d | ‖w‖² ≤ R} ≤ 2 ^ R 3 ^ d`. So `bookNumber ≤ 12 ^ d`.
 5. Assembly: `12 ^ d ≤ ((2r) ^ d) ^ ε ≤ n ^ ε`, infinitely many `d`, so `¬ ∀ᶠ`.
 
-Next: Section 1 (glue: card_trianglesContaining_le via cliqueFinset 3 = {u,v,w}; transport by
-Fintype.equivFin), then 2, 3, 4, 5 in order (each a Work subagent).
+Next: Section 2 (construction: card_V by Fintype.card_sum/card_prod/card_fun; exists_common by
+cases on R, the third vertex a + b or the copy of a / b), then 3, 4, 5 in order (each a Work
+subagent). Section 1 is done.
 -/
 import FormalConjectures.ErdosProblems.«80»
 
@@ -37,27 +38,68 @@ are at most as many triangles through `uv` as common neighbours of `u` and `v`. 
 theorem card_trianglesContaining_le {α : Type*} [Fintype α] [DecidableEq α]
     (G : SimpleGraph α) [DecidableRel G.Adj] {u v : α} (h : G.Adj u v) :
     #(G.trianglesContaining s(u, v)) ≤ #{w | G.Adj u w ∧ G.Adj v w} := by
-  sorry
+  refine Finset.card_le_card_of_surjOn (fun w => ({u, v, w} : Finset α)) ?_
+  intro t ht
+  simp only [SimpleGraph.trianglesContaining, Finset.mem_filter,
+    SimpleGraph.mem_cliqueFinset_iff, Finset.mem_coe] at ht
+  obtain ⟨ht3, hsub⟩ := ht
+  rw [SimpleGraph.is3Clique_iff] at ht3
+  obtain ⟨a, b, c, hab, hac, hbc, rfl⟩ := ht3
+  have hu : u ∈ ({a, b, c} : Finset α) := hsub (by simp)
+  have hv : v ∈ ({a, b, c} : Finset α) := hsub (by simp)
+  have hne := h.ne
+  simp only [Finset.mem_insert, Finset.mem_singleton] at hu hv
+  simp only [Set.mem_image, Finset.mem_coe, Finset.mem_filter, Finset.mem_univ, true_and]
+  rcases hu with hu | hu | hu <;> rcases hv with hv | hv | hv <;> first
+    | exact absurd (hu.trans hv.symm) hne
+    | exact ⟨a, ⟨by subst_vars; first | assumption | exact G.adj_symm (by assumption),
+        by subst_vars; first | assumption | exact G.adj_symm (by assumption)⟩,
+        by subst_vars; ext; simp only [Finset.mem_insert, Finset.mem_singleton] <;> tauto⟩
+    | exact ⟨b, ⟨by subst_vars; first | assumption | exact G.adj_symm (by assumption),
+        by subst_vars; first | assumption | exact G.adj_symm (by assumption)⟩,
+        by subst_vars; ext; simp only [Finset.mem_insert, Finset.mem_singleton] <;> tauto⟩
+    | exact ⟨c, ⟨by subst_vars; first | assumption | exact G.adj_symm (by assumption),
+        by subst_vars; first | assumption | exact G.adj_symm (by assumption)⟩,
+        by subst_vars; ext; simp only [Finset.mem_insert, Finset.mem_singleton] <;> tauto⟩
 
 /-- The book number is at most `B` when every edge has at most `B` common neighbours. -/
 theorem bookNumber_le_of_common {α : Type*} [Fintype α] [DecidableEq α]
     (G : SimpleGraph α) [DecidableRel G.Adj] (B : ℕ)
     (h : ∀ u v, G.Adj u v → #{w | G.Adj u w ∧ G.Adj v w} ≤ B) :
     Erdos80.bookNumber G ≤ B := by
-  sorry
+  unfold Erdos80.bookNumber
+  refine Finset.sup_le fun e he => ?_
+  induction e using Sym2.ind with
+  | _ x y =>
+    rw [SimpleGraph.mem_edgeFinset, SimpleGraph.mem_edgeSet] at he
+    exact (card_trianglesContaining_le G he).trans (h x y he)
 
 /-- Every edge is in a triangle when the ends of every edge have a common neighbour. -/
 theorem everyEdgeInTriangle_of_common {α : Type*} [Fintype α] [DecidableEq α]
     (G : SimpleGraph α) [DecidableRel G.Adj]
     (h : ∀ u v, G.Adj u v → ∃ w, G.Adj u w ∧ G.Adj v w) :
     Erdos80.EveryEdgeInTriangle G := by
-  sorry
+  intro e he
+  induction e using Sym2.ind with
+  | _ x y =>
+    rw [SimpleGraph.mem_edgeFinset, SimpleGraph.mem_edgeSet] at he
+    obtain ⟨w, hxw, hyw⟩ := h x y he
+    refine ⟨{x, y, w}, ?_⟩
+    simp only [SimpleGraph.trianglesContaining, Finset.mem_filter,
+      SimpleGraph.mem_cliqueFinset_iff, SimpleGraph.is3Clique_triple_iff]
+    refine ⟨⟨he, hxw, hyw⟩, ?_⟩
+    intro z hz
+    simp at hz ⊢
+    tauto
 
 /-- An admissible graph on `Fin n` bounds `f c n` by its book number. -/
 theorem f_le_of_admissible {c : ℝ} {n : ℕ} (G : SimpleGraph (Fin n)) [DecidableRel G.Adj]
     (hG : Erdos80.Admissible c G) (B : ℕ) (hB : Erdos80.bookNumber G ≤ B) :
     Erdos80.f c n ≤ B := by
-  sorry
+  unfold Erdos80.f
+  refine le_trans (Nat.sInf_le ⟨G, ?_, rfl⟩) ?_
+  · convert hG
+  · convert hB
 
 /-- A graph on any finite type with at least `c · (card V)²` edges, every edge in a triangle and
 every edge with at most `B` common neighbours gives `f c (card V) ≤ B`. -/
@@ -66,7 +108,21 @@ theorem f_le_of_graph {V : Type*} [Fintype V] [DecidableEq V] (G : SimpleGraph V
     (hT : ∀ u v, G.Adj u v → ∃ w, G.Adj u w ∧ G.Adj v w) (B : ℕ)
     (hB : ∀ u v, G.Adj u v → #{w | G.Adj u w ∧ G.Adj v w} ≤ B) :
     Erdos80.f c (Fintype.card V) ≤ B := by
-  sorry
+  classical
+  set e := (Fintype.equivFin V).symm
+  set G' : SimpleGraph (Fin (Fintype.card V)) := G.comap e
+  have hadj : ∀ x y, G'.Adj x y ↔ G.Adj (e x) (e y) := fun _ _ => Iff.rfl
+  refine f_le_of_admissible G' ⟨?_, ?_⟩ B ?_
+  · rw [(SimpleGraph.Iso.comap e G).card_edgeFinset_eq]
+    simpa using hE
+  · refine everyEdgeInTriangle_of_common G' fun x y hxy => ?_
+    obtain ⟨w, h1, h2⟩ := hT _ _ ((hadj x y).1 hxy)
+    exact ⟨e.symm w, by simpa [hadj] using h1, by simpa [hadj] using h2⟩
+  · refine bookNumber_le_of_common G' B fun x y hxy => ?_
+    refine le_trans ?_ (hB _ _ ((hadj x y).1 hxy))
+    refine Finset.card_le_card_of_injOn e ?_ e.injective.injOn
+    intro w hw
+    simpa [hadj] using hw
 
 /-! ### Section 2: the construction -/
 
