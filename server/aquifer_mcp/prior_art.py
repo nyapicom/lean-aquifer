@@ -11,6 +11,9 @@ Aquifer):
   `prior-art.ndjson`: one row per repository and problem).
 - GitHub code search for the statement's name (`gh search code`), cached. It was run by hand
   before each problem (`gh search code "erdos_<N>"`, dogfood/README.md rule 6).
+- the `formal_proof` attributes of the statement's file on formal-conjectures' main branch,
+  cached for a day. The served version is older: Erdős 81 `variants.split` was linked upstream to
+  a Palomar entry a week after it (dogfood/log/2026-12-11-erdos81-split.md, Finish friction 1).
 """
 import asyncio
 import json
@@ -34,6 +37,29 @@ RETRY_WAITS = (3.0, 10.0)
 # problem (dogfood/log/2026-12-11-erdos78-nonconstructive.md friction 1): when GitHub says the
 # quota is spent, wait for its reset (`gh api rate_limit`, which does not count) up to this long
 MAX_RESET_WAIT = 65.0
+UPSTREAM_REPO = "google-deepmind/formal-conjectures"
+UPSTREAM_DAYS = 1
+# `@[category research solved, formal_proof using lean4 at "url"] theorem erdos_81.variants.split`
+ATTR_DECL = re.compile(r"@\[((?:[^\[\]]|\[[^\]]*\])*)\]\s*(?:(?:private|protected|noncomputable)\s+)*"
+                       r"(?:theorem|lemma|def|abbrev)\s+([^\s:({\[]+)", re.S)
+FORMAL_PROOF = re.compile(r"formal_proof\s+using\s+(\S+)\s+at\s+\"([^\"]+)\"")
+
+
+def upstream_path(module: str) -> str | None:
+    """`FormalConjectures.ErdosProblems.«81»` -> `FormalConjectures/ErdosProblems/81.lean`."""
+    if not module.startswith("FormalConjectures."):
+        return None
+    return module.replace("«", "").replace("»", "").replace(".", "/") + ".lean"
+
+
+def formal_proofs(text: str) -> dict[str, list[dict]]:
+    """Declaration name -> its `formal_proof` links, from a formal-conjectures file."""
+    out: dict[str, list[dict]] = {}
+    for m in ATTR_DECL.finditer(text):
+        links = [{"using": u, "url": url} for u, url in FORMAL_PROOF.findall(m.group(1))]
+        if links:
+            out.setdefault(m.group(2), []).extend(links)
+    return out
 
 
 class PriorArt:
@@ -94,6 +120,44 @@ class PriorArt:
             self._index = (mtime, rows)
         return [{k: v for k, v in r.items() if k not in ("problem", "path")} for r in self._index[1]
                 if r.get("problem") == source]
+
+    # -- upstream formal_proof attributes ----------------------------------------------------
+    async def _fetch_upstream(self, path: str) -> str | None:
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                "gh", "api", "-H", "Accept: application/vnd.github.raw",
+                f"repos/{UPSTREAM_REPO}/contents/{path}",
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+            out, _ = await asyncio.wait_for(proc.communicate(), 20)
+        except (OSError, asyncio.TimeoutError):
+            return None
+        return out.decode(errors="replace") if proc.returncode == 0 else None
+
+    async def upstream(self, modules: list[str]) -> tuple[dict[str, list[dict]], str | None, list[str]]:
+        """Declaration name -> `formal_proof` links on upstream main, the fetch date, errors."""
+        if not self.live:
+            return {}, None, []
+        cache = self._cache()
+        now = time.time()
+        out: dict[str, list[dict]] = {}
+        oldest, errors, dirty = None, [], False
+        for path in sorted({p for m in modules if (p := upstream_path(m))}):
+            key = "upstream:" + path
+            c = cache.get(key)
+            if not c or now - c["at"] > UPSTREAM_DAYS * 86400:
+                text = await self._fetch_upstream(path)
+                if text is None:
+                    errors.append(f"could not read {path} on {UPSTREAM_REPO} main")
+                else:
+                    c = cache[key] = {"at": now, "proofs": formal_proofs(text)}
+                    dirty = True
+            if c:
+                out.update(c["proofs"])
+                oldest = c["at"] if oldest is None else min(oldest, c["at"])
+        if dirty:
+            self._save(cache)
+        date = time.strftime("%Y-%m-%d", time.localtime(oldest)) if oldest else None
+        return out, date, errors
 
     # -- code search ---------------------------------------------------------------------------
     def _cache(self) -> dict:
@@ -238,13 +302,24 @@ async def attach(r: dict, source: str) -> dict:
         return r
     names = [s["name"] for s in r["statements"] if isinstance(s.get("name"), str)]
     hits, errors, date = await prior_art.code_search(names)
+    modules = [s["module"] for s in r["statements"] if isinstance(s.get("module"), str)]
+    links, up_date, up_errors = await prior_art.upstream(modules)
+    errors = errors + up_errors
     for s in r["statements"]:
         if hits.get(s.get("name")):
             s["public_proofs"] = hits[s["name"]]
+        name = s.get("name")
+        if isinstance(name, str) and (u := next((v for k, v in links.items()
+                                                 if name == k or name.endswith("." + k)), None)):
+            # attached upstream after the served version (or already in it)
+            s["upstream_formal_proof"] = u
     info: dict = {}
     repos = prior_art.repos(source)
     if repos:
         info["repos"] = repos
+    if up_date:
+        info["upstream"] = (f"formal_proof attributes on {UPSTREAM_REPO} main, {up_date}; "
+                            "a link there means a proof exists (do not post it again)")
     if date:
         info["code_search"] = f"gh search code <name without namespace> --language lean, {date}"
     if errors:

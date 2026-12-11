@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-11（Erdős 81 `variants.split` の Finish）
+最終更新: 2026-12-11（改修の周 18）
 
 ## 目標と今の進め方
 
@@ -26,16 +26,12 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [8 回目](retro/2026-12-11.md)）。
 
-1. 次: 改修の周 18（候補が 5 件を超え、費用 10 以上の `prior_art` の見落としがあるため）。費用の大きい順に直す。その後に次の問題（81 の次から番号順）、ふりかえり 9 はその問題の後
-2. Erdős 81 `variants.split` は verify L1（6 節を subagent で、詰まりなし）。上流 PR #9013 が既に Palomar の証明をリンクしていたので投稿しない。[記録](../dogfood/log/2026-12-11-erdos81-split.md)
+1. 次: 次の問題（81 の次から番号順）。ふりかえり 9 はその問題の後。改修の周 18 は済み（候補 6 件 → 2 件、[記録](../dogfood/log/2026-12-02-fix-cycles.md)。`search(source=…)` が上流 main の `formal_proof` を `upstream_formal_proof` で示す）。aquifer の再接続（`/mcp`）が要る
+2. Erdős 81 `variants.split` は verify L1。上流 PR #9013 が既に Palomar の証明をリンクしていたので投稿しない。[記録](../dogfood/log/2026-12-11-erdos81-split.md)
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
-- `prior_art` が served の版より後の上流の `formal_proof` 属性と Palomar の登録簿を見ない `[1|28]`: 81 は PR #9013（2026-12-02）が PALOMAR-2026-10-29-000006 をリンク済みだったのに `public_proofs`・`repos` が空。上流 main の該当ファイルの属性（と、可能なら Palomar の登録簿）を出所に足す（81 の Finish の friction 1）
-- 非推奨の置き換え先がまた非推奨（`dif_pos` → `dite_cond_eq_true`）でも連鎖の終点を示さない `[1|2]`（81 の節 3）
-- Lean のエラーが原因を指さない形に注記がない `[1|3]`: `simp only [mem_filter, cov]` が filter の述語の中を先に展開して `rcases` が「Quot.lift … is not an inductive datatype」、`obtain … := f ?_` の `?_` が消える（81 の節 2・3）
-- `check(only=…)` が主張に `let x : T := …` を含む別の定理を `:=` で切って構文エラー `[1|1]`（81 の節 1）
-- `style` の「未使用の仮定」の警告に、tactic（`linarith`）が使う仮定でも出ると添えない `[1|1]`（81 の節 5）
+- `rcases` の「Quot.lift … is not an inductive datatype」（`simp only [mem_filter, cov] at ha` が filter の述語の中を先に展開）`[1|1]`: 周 18 で `note_quot` を入れたが元の場面を MCP で再現できず、単体テストだけ（81 の節 2）
 - 推測した名前に無関係な `did_you_mean` だけが出る `[1|1]`: `Finset.sum_const_nat_mul_eq`（欲しいのは `Finset.sum_const` と `nsmul_eq_mul`、79 の節 2）。51・62 の先送りと同じ種類（周 12・17 で名前の語の順位では届かず先送り）
 
 ### 投稿の進行

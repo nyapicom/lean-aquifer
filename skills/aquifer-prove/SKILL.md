@@ -67,6 +67,7 @@ Work in one file per target (the *work file*) plus one memo file per topic (see 
 ### 1. Plan
 - Prior art first: does a Lean proof of this statement (or a stronger one) already exist?
   `search(source="erdos:N")` returns `external_proof` (formal-conjectures' `formal_proof`),
+  `upstream_formal_proof` (the same attribute on upstream main, newer than the served version),
   `work_proof` (a work file here), `public_proofs` (GitHub code search for the name) and
   `prior_art.repos` (repositories laid out by problem number); open the READMEs of the hits.
   Each formal-conjectures row has its `category` ("research solved", "research open", …), and

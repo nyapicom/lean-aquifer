@@ -143,6 +143,40 @@ class PriorArtTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(waits), 1)
         self.assertTrue(39 <= waits[0] <= 42)
 
+    async def test_upstream_formal_proof_after_the_served_version(self):
+        # erdos81 Finish friction 1: upstream main linked a Palomar entry the served version lacked
+        text = """/-- Chen, Erdős, and Ordman. -/
+@[category research solved, AMS 5, formal_proof using lean4 at
+  "https://palomar-registry.org/entry.html?id=PALOMAR-2026-10-29-000006"]
+theorem erdos_81.variants.split :
+    ∃ C : ℝ, True := by
+  sorry
+
+@[category research open, AMS 5]
+theorem erdos_81 : True := by
+  sorry
+"""
+        fetched = []
+
+        async def fetch(path):
+            fetched.append(path)
+            return text
+
+        async def no_search(names):
+            return {}, [], None
+
+        with patch.object(pa, "prior_art", self.p), patch.object(self.p, "_fetch_upstream", fetch), \
+                patch.object(self.p, "code_search", no_search):
+            stmts = [{"name": "Erdos81.erdos_81", "module": "FormalConjectures.ErdosProblems.«81»"},
+                     {"name": "Erdos81.erdos_81.variants.split", "module": "FormalConjectures.ErdosProblems.«81»"}]
+            r = await pa.attach({"ok": True, "statements": stmts}, "erdos:81")
+            await pa.attach({"ok": True, "statements": stmts}, "erdos:81")
+        self.assertNotIn("upstream_formal_proof", r["statements"][0])
+        self.assertEqual(r["statements"][1]["upstream_formal_proof"],
+                         [{"using": "lean4", "url": "https://palomar-registry.org/entry.html?id=PALOMAR-2026-10-29-000006"}])
+        self.assertIn("upstream", r["prior_art"])
+        self.assertEqual(fetched, ["FormalConjectures/ErdosProblems/81.lean"])  # cached
+
     def test_query_drops_the_namespace_only(self):
         self.assertEqual(pa.PriorArt.query_for("Erdos43.erdos_43.parts.ii"), "erdos_43.parts.ii")
         self.assertEqual(pa.PriorArt.query_for("erdos_43.parts.ii"), "erdos_43.parts.ii")

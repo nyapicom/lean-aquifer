@@ -2,6 +2,15 @@
 
 開発計画の改修候補に溜まっていた「直したもの」を、ADR 0025 で開発計画から外したときにここへ移した（文面はそのまま。新しいものが上）。リンクはこのファイルからの相対に直した。
 
+- 2026-12-11 改修の周 18 回目（Erdős 81 の後、候補 6 件 → 2 件。費用 10 以上の 1 件を含む。元の場面は [81 の記録](2026-12-11-erdos81-split.md)）:
+  - `prior_art` が served の版より後の上流の `formal_proof` を見ない（81 の Finish の 1、`[1|28]`）: `search(source=…)` の各行の `module`（`FormalConjectures.ErdosProblems.«81»`）から上流 main のファイルを `gh api`（raw）で読み、`@[… formal_proof using lean4 at "url"] theorem <名前>` を行に `upstream_formal_proof` として付け、`prior_art.upstream` に読んだ日付と「リンクがあれば証明は既にある（投稿しない）」を書く（キャッシュ 1 日、コード検索と同じファイル）。Palomar の登録簿は上流の属性が Palomar を指すので別には読まない。MCP で `search(source="erdos:81")` の `variants.split` に PALOMAR-2026-10-29-000006、`erdos:61` の `erha89`・`bnss23`・`p5` にそれぞれの Palomar の URL（`c5`・本体はなし）を確認。`test_prior_art.py`
+  - `check(only=…)` が主張の `let x : T := …` で切る（81 の節 1、`[1|1]`）: `proof_start` が深さ 0 の `let`/`have` の数だけ `:=` を読み飛ばす。MCP で 81 の作業ファイル（主張に `let b : ℝ := …` を含む定理がある）の `check(only=["arith_case1"])` が passed（48 件を `sorry` に）。`test_tools.py`
+  - `obtain … := f ?_` の `?_` が消えて「No goals to be solved」（81 の節 2、`[1|3]` の半分）: その誤りの 30 行上までに `obtain`/`rcases … := … ?_` があれば `note_obtain_hole`（先に `have` で示して渡す、または `refine`）。MCP で再現ファイルの「No goals to be solved」に `line 13` を指す注記を確認。`test_tools.py`
+  - `style` の「`h0` is not explicitly referenced」に「`linarith` などの tactic がまだ使うかもしれない」を添える（81 の節 5、`[1|1]`）。MCP で `linarith` だけが使う仮定の警告に付くのを確認。`test_tools.py`
+  - 非推奨の連鎖（81 の節 3、`[1|2]`）は再現しなかった: 今の Lean の警告は `dif_pos` → `dite_eq_left`、`dif_neg` → `dite_eq_right` で、どちらも非推奨でない。`dite_cond_eq_true`（非推奨）は警告が示したものではなく、subagent が自分で選んだ名前（その警告は `dite_eq_left_of_eq_true` を正しく示す）。直すものはないので候補から消す
+  - `Quot.lift … is not an inductive datatype` の `rcases` の誤りに `note_quot`（membership を先に `rw [Finset.mem_filter]`、定義は後で展開）を入れたが、元の場面（`simp only [mem_filter, cov] at ha`）を小さいファイルで再現できず（簡単な形では `mem_filter` が先に当たって通る）、記録の文面の単体テストだけ。候補に残す
+  - Python の単体・統合テスト 113 件が通過（Lean 側の変更なし）。`search`・`check` の説明が変わったので、次のセッションでは aquifer の再接続（`/mcp`）が要る
+
 - 2026-12-11 改修の周 17 回目（Erdős 80 の後、候補 4 件 → 1 件。元の場面は [80 の記録](2026-12-11-erdos80-books.md)）:
   - 時間切れの案内（79 の 5、80 の節 3、`[2|3]`）: 80 の節 3 の `card_good_ge` の `key` を calc に戻し、`_ ≤ ∑ p, (4 * ∑ i, g (p.1 i, p.2 i)) ^ 2` のように型のない束縛変数を射影する形にすると時間切れを再現した（`∑ p : (Fin d → Fin r) × (Fin d → Fin r), …` と型を書くと通る）。時間切れの戦術の行からエラーの行までに型のない束縛変数（`∑ p,`・`fun p =>` など。`∑ p ∈ s,` は除く）を射影していれば `note_timeout_untyped`（型を書く）を出し、インスタンスを示唆する `note_timeout_defeq` を出さない。同じ宣言に先行するエラー（時間切れ以外）があれば `note_earlier_error`（そちらを先に直す）、宣言全体の `by` の時間切れは原因の分かった時間切れの行を指す。MCP で再現ファイルの `check(only=["card_good_ge"])` に `note_timeout_untyped`（`p` at line 249）と、行 196 の時間切れに `note_earlier_error`（line 250 を指す）が出て `note_timeout_defeq` が消えるのを確認。先行する射影のエラーの形は記録の文面から単体テスト（`test_tools.py`）
   - `verify` のコンパイルエラーに注記が付かない（80 の Finish、`[1|1]`）: `verify` のコンパイルを `lean --json` にして、エラーを `messages`（行・列・本文）で返し、`check` と同じ注記（`differs`・`note_hidden_args`・`note_…`）を付ける（読めなければ従来の `diagnostics`）。MCP の `verify` で、`Classical.propDecidable` と `[DecidablePred p]` の `Finset.filter` の違いの `exact h` に `differs` と `note_hidden_args` が出るのを確認。`test_tools.py`・`test_verify.py`

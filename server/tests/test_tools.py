@@ -766,6 +766,17 @@ class PartialCheckTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(skipped, {5: "a", 9: "b"})
         self.assertEqual(unknown, ["zz"])
 
+    def test_let_in_a_statement_is_not_the_proof(self):
+        # Erdős 81 Work 1: `let b : ℝ := …` in another theorem's statement was cut at its `:=`
+        from aquifer_mcp.partial import proof_start, skip_proofs
+        src = ("theorem arith (m : ℕ) :\n    let b : ℝ := m / 2\n    b ≤ m := by\n  intro b\n  sorry\n\n"
+               "theorem z : True := by\n  trivial\n")
+        new, skipped, _ = skip_proofs(src, ["z"])
+        self.assertEqual(new.split("\n")[2], "    b ≤ m := sorry")
+        self.assertEqual(skipped, {1: "arith"})
+        self.assertEqual(proof_start("theorem t : True := by\n  let x := 1\n  trivial"), len("theorem t : True :="))
+        self.assertEqual(proof_start("theorem t (outlet : ℕ) : True := trivial"), len("theorem t (outlet : ℕ) : True :="))
+
     async def test_check_only_drops_what_the_skipped_proofs_add(self):
         sent = {}
 
@@ -959,6 +970,21 @@ class MessageNoteTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("convert", timeout["note_timeout_defeq"])
         self.assertEqual(at_h["hypotheses"], [{"name": "hS", "type": "S ∈ {x ∈ s | x < 3}"}])
         self.assertNotIn("hypotheses", target)
+
+    async def test_notes_for_quotient_and_obtain_hole(self):
+        # Erdős 81 Work 2 friction 2 and Work 3 friction 1 (texts from the record and from Lean)
+        source = ("theorem t : True := by\n  obtain ⟨c, hc⟩ := k ?_\n  · trivial\n  · exact hab\n"
+                  "theorem u (h : 0 < x) (h0 : 0 ≤ x) : 0 < x + 1 := by\n  linarith\n")
+        r = await self.run_check([
+            {"severity": "error", "line": 4, "text": "No goals to be solved"},
+            {"severity": "error", "line": 5, "text": "rcases tactic failed: x✝ : Quot.lift (fun l => a ∈ l) ⋯ "
+             "(filter p s).val is not an inductive datatype"},
+            {"severity": "warning", "line": 5, "text": "Variable name `h0` is not explicitly referenced.\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`"}],
+            source)
+        hole, quot = r["messages"]
+        self.assertIn("line 2", hole["note_obtain_hole"])
+        self.assertIn("mem_filter", quot["note_quot"])
+        self.assertIn("linarith", r["style"][0])
 
     async def test_timeout_notes_point_to_the_cause(self):
         timeout = ("(deterministic) timeout at `isDefEq`, maximum number of heartbeats (200000) has been "

@@ -198,7 +198,9 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
       `definitions` gives that file's definitions they use (doc and source). Prior art comes with it: `work_proof` (a work file
       here that restates and proves the statement), `public_proofs` (GitHub code search for the
       statement's name: repository and path) and `prior_art.repos` (public repositories with a
-      proof for this problem number). These are links, not checked by Aquifer.
+      proof for this problem number), and `upstream_formal_proof` (a `formal_proof` link the
+      statement has on formal-conjectures' main branch, which may be newer than the served
+      version: a proof already exists). These are links, not checked by Aquifer.
       With the memo served, `source="memo"` lists the memo topics and `source="memo:Sidon"` the
       entries of `AquiferMemo.Sidon` (name, kind, first sentence of the docstring, status, axioms).
       Pass the response's `next_offset` as `offset` to continue a memo topic listing.
@@ -1017,6 +1019,21 @@ def explain_small(m: dict, file: str | None = None) -> None:
                                    "differ (a `Decidable…`/`Fintype` from `classical` against the lemma's), "
                                    "which Lean unfolds to compare. Try `convert h using n`, or state the lemma "
                                    "with the instance as an argument")
+    if "is not an inductive datatype" in text and "Quot.lift" in text:
+        # `simp only [mem_filter, cov] at h` unfolded `cov` inside the filter's predicate first and
+        # `rcases h` then saw the quotient under `Finset` (dogfood/log/2026-12-11-erdos81-split.md, Work 3)
+        m["note_quot"] = ("the hypothesis was unfolded down to the quotient that implements `Finset`/`Multiset` "
+                          "(`Quot.lift`), typically by `simp`/`unfold` of a definition inside a membership "
+                          "`x ∈ s.filter p` before the membership itself was rewritten. Rewrite the membership "
+                          "first (`rw [Finset.mem_filter] at h`), then unfold the definition")
+    if text.strip().lower().startswith("no goals"):
+        hole = obtain_hole_above(m, file)
+        if hole:
+            # `obtain ⟨…⟩ := frame … ?_ …` and filling `?_` in a later bullet: no such goal
+            # (dogfood/log/2026-12-11-erdos81-split.md, Work 2 friction 2)
+            m["note_obtain_hole"] = (f"line {hole}: a `?_` in the term of `obtain`/`rcases`/`rintro` does not "
+                                     "become a goal to fill later. Prove the argument first "
+                                     "(`have hx : … := by …`) and pass it, or use `refine`/`apply` instead")
     if "made no progress" in text and m.get("hypotheses") and file and isinstance(m.get("line"), int):
         lines = file.split("\n")
         src = lines[m["line"] - 1] if 0 < m["line"] <= len(lines) else ""
@@ -1029,6 +1046,20 @@ def explain_small(m: dict, file: str | None = None) -> None:
                     m["hypotheses"] = picked
         else:
             m.pop("hypotheses")  # the target: `goal` shows it
+
+
+OBTAIN_HOLE = re.compile(r"^\s*(?:obtain|rcases)\b.*:=.*\?_")
+
+
+def obtain_hole_above(m: dict, file: str | None) -> int | None:
+    """The line (1-based) of an `obtain … := f ?_` within the 30 lines up to the error, or None."""
+    if not file or not isinstance(m.get("line"), int):
+        return None
+    lines = file.split("\n")
+    for k in range(min(m["line"], len(lines)), max(0, m["line"] - 30), -1):
+        if OBTAIN_HOLE.search(lines[k - 1]):
+            return k
+    return None
 
 
 BINDER_NO_TYPE = re.compile(r"(?:[∑∏⨆⨅∀∃]|\bfun|λ)\s+([^\W\d][\w']*)\s*(?:,|=>)")
@@ -1185,7 +1216,12 @@ def compact_messages(r: dict, file: str | None = None) -> None:
             if first in seen:
                 continue
             seen.add(first)
-            style.append(f"line {m.get('line')}: {first[:140]}")
+            line = f"line {m.get('line')}: {first[:140]}"
+            if "is not explicitly referenced" in first or first.startswith("unused variable"):
+                # removing an assumption only `linarith` used broke the proof
+                # (dogfood/log/2026-12-11-erdos81-split.md, Work 5 friction 2)
+                line += " (a tactic such as `linarith`/`omega`/`simp_all`/`assumption` may still use it)"
+            style.append(line)
         r["style"] = style[:8] + ([f"... {len(style) - 8} more (details=True)"] if len(style) > 8 else [])
     # a skeleton of 13 `sorry` lemmas listed them twice, by name (`sorry_decls`) and as 13
     # identical warnings (dogfood/log/2026-12-02-erdos50-schoenberg.md friction 3): keep the lines

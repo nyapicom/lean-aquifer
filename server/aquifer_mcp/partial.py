@@ -17,13 +17,15 @@ NEXT = re.compile(r"^(?:@\[|/--|/-!|private |protected |noncomputable |nonrec |t
                   r"instance |structure |inductive |class |namespace |end\b|section\b|open |variable |"
                   r"universe |set_option |attribute |example |#)")
 OPEN = "([{⟨⦃"
+LET = re.compile(r"(?:let|have)\s")
+IDENT = re.compile(r"[\w.'?!]")
 CLOSE = ")]}⟩⦄"
 
 
 def proof_start(text: str) -> int | None:
     """The index just after the first `:=` at bracket depth 0 outside comments and strings, or
     None (a declaration by pattern matching, `| 0 => ...`, has none and is kept whole)."""
-    depth, i, n = 0, 0, len(text)
+    depth, i, n, lets = 0, 0, len(text), 0
     while i < n:
         c = text[i]
         if text.startswith("--", i):
@@ -51,12 +53,21 @@ def proof_start(text: str) -> int | None:
             # declaration itself; a `have h := …` inside an arm is not a proof start (Erdős 65
             # friction 56: "rcases failed: `x✝ : ?m` is not an inductive datatype")
             return None
+        if depth == 0 and LET.match(text, i) and (i == 0 or not IDENT.match(text[i - 1])):
+            # `let b : ℝ := …` in the statement: its `:=` is not the proof's (Erdős 81 Work 1)
+            lets += 1
+            i += 3
+            continue
         if c in OPEN:
             depth += 1
         elif c in CLOSE:
             depth = max(0, depth - 1)
         elif depth == 0 and text.startswith(":=", i):
-            return i + 2
+            if not lets:
+                return i + 2
+            lets -= 1
+            i += 2
+            continue
         i += 1
     return None
 
