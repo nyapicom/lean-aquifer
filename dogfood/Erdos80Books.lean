@@ -21,9 +21,10 @@ Proof plan (one `c = 1/12`; for each `ε`, a fixed alphabet `r` with `(2r) ^ ε 
    `#{w ∈ [-M, M]^d | ‖w‖² ≤ R} ≤ 2 ^ R 3 ^ d`. So `bookNumber ≤ 12 ^ d`.
 5. Assembly: `12 ^ d ≤ ((2r) ^ d) ^ ε ≤ n ^ ε`, infinitely many `d`, so `¬ ∀ᶠ`.
 
-Next: Section 2 (construction: card_V by Fintype.card_sum/card_prod/card_fun; exists_common by
-cases on R, the third vertex a + b or the copy of a / b), then 3, 4, 5 in order (each a Work
-subagent). Section 1 is done.
+Next: Section 3 (sum_sq_sum_eq by induction on d via Fin.consEquiv / piFinSucc, cross terms
+vanish by hf; card_good_ge by Chebyshev on f u v = r² (u - v)² - S; card_edgeFinset_ge counts
+the AB edges, 2^d × 2^d copies per good pair), then 4, 5 (each a Work subagent). Sections 1, 2
+are done.
 -/
 import FormalConjectures.ErdosProblems.«80»
 
@@ -156,12 +157,38 @@ def R (r d : ℕ) : V r d → V r d → Prop
 def G (r d : ℕ) : SimpleGraph (V r d) := SimpleGraph.fromRel (R r d)
 
 theorem card_V (r d : ℕ) : Fintype.card (V r d) = 3 * (2 * r) ^ d := by
-  sorry
+  simp only [V, Fintype.card_sum, Fintype.card_prod, Fintype.card_fun, Fintype.card_fin, mul_pow]
+  ring
+
+/-- A directed edge `R u v` of the construction has a common neighbour: the sum `a + b` for an
+AB pair, the vector `b` (resp. `a`) in copy `0` for an AC (resp. BC) pair. -/
+theorem exists_common_of_R (r d : ℕ) (u v : V r d) (h : R r d u v) :
+    ∃ w, (G r d).Adj u w ∧ (G r d).Adj v w := by
+  have h0 : 0 < 2 ^ d := by positivity
+  rcases u with ⟨a, s⟩ | ⟨b, t⟩ | c <;> rcases v with ⟨a', s'⟩ | ⟨b', t'⟩ | c' <;>
+    simp only [R] at h
+  · refine ⟨.inr (.inr fun i => ⟨a i + b' i, by have := (a i).isLt; have := (b' i).isLt; omega⟩),
+      ?_, ?_⟩ <;> rw [G, SimpleGraph.fromRel_adj] <;> refine ⟨by simp, Or.inl ?_⟩
+    · exact ⟨b', h, fun i => rfl⟩
+    · exact ⟨a, h, fun i => rfl⟩
+  · obtain ⟨b, hg, hs⟩ := h
+    refine ⟨.inr (.inl (b, ⟨0, h0⟩)), ?_, ?_⟩ <;> rw [G, SimpleGraph.fromRel_adj]
+    · exact ⟨by simp, Or.inl hg⟩
+    · exact ⟨by simp, Or.inr ⟨a, hg, hs⟩⟩
+  · obtain ⟨a, hg, hs⟩ := h
+    refine ⟨.inl (a, ⟨0, h0⟩), ?_, ?_⟩ <;> rw [G, SimpleGraph.fromRel_adj]
+    · exact ⟨by simp, Or.inr hg⟩
+    · exact ⟨by simp, Or.inr ⟨b, hg, hs⟩⟩
 
 /-- Every edge of `G r d` has a common neighbour. -/
 theorem exists_common (r d : ℕ) (u v : V r d) (h : (G r d).Adj u v) :
     ∃ w, (G r d).Adj u w ∧ (G r d).Adj v w := by
-  sorry
+  have h' := h
+  rw [G, SimpleGraph.fromRel_adj] at h'
+  rcases h'.2 with h' | h'
+  · exact exists_common_of_R r d u v h'
+  · obtain ⟨w, h1, h2⟩ := exists_common_of_R r d v u h'
+    exact ⟨w, h2, h1⟩
 
 /-! ### Section 3: many edges (second moment) -/
 
