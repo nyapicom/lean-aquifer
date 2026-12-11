@@ -246,4 +246,145 @@ lemma bE_sum_pow_four_le {p : ι → ℝ} (hp : ∀ i, 0 ≤ p i ∧ p i ≤ 1) 
 
 end Bernoulli
 
+/-! ### 2. Random subsets of a finset (from Erdős 79, dogfood/Erdos79Minimal.lean)
+
+`wt U p S` is the probability of the outcome `S` when each element of `U` is taken
+independently with probability `p`: total 1, `P(T ⊆ S) = p ^ #T`, `P(T ∩ S = ∅) = (1 - p) ^ #T`,
+first moments of counts, and "some outcome is at most (at least) the mean". -/
+
+section RandomSubset
+
+/-- The probability of the outcome `S` when each element of `U` is taken with probability
+`p`. -/
+noncomputable def wt {α : Type*} (U : Finset α) (p : ℝ) (S : Finset α) : ℝ :=
+  p ^ S.card * (1 - p) ^ (U.card - S.card)
+
+theorem wt_nonneg {α : Type*} (U S : Finset α) {p : ℝ} (hp0 : 0 ≤ p) (hp1 : p ≤ 1) :
+    0 ≤ wt U p S := by
+  unfold wt
+  have : 0 ≤ 1 - p := by linarith
+  positivity
+
+theorem sum_wt {α : Type*} [DecidableEq α] (U : Finset α) (p : ℝ) :
+    ∑ S ∈ U.powerset, wt U p S = 1 := by
+  simp only [wt]
+  rw [Finset.sum_pow_mul_eq_add_pow]
+  simp
+
+theorem sum_wt_superset {α : Type*} [DecidableEq α] {U T : Finset α} (hT : T ⊆ U) (p : ℝ) :
+    ∑ S ∈ U.powerset with T ⊆ S, wt U p S = p ^ T.card := by
+  rw [← mul_one (p ^ T.card), ← sum_wt (U \ T) p, Finset.mul_sum]
+  apply Finset.sum_nbij' (fun S => S \ T) (fun R => R ∪ T)
+  · intro S hS
+    simp only [Finset.mem_filter, Finset.mem_powerset] at hS ⊢
+    exact Finset.sdiff_subset_sdiff hS.1 le_rfl
+  · intro R hR
+    simp only [Finset.mem_filter, Finset.mem_powerset] at hR ⊢
+    exact ⟨Finset.union_subset (hR.trans Finset.sdiff_subset) hT, Finset.subset_union_right⟩
+  · intro S hS
+    simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_powerset] at hS
+    exact Finset.sdiff_union_of_subset hS.2
+  · intro R hR
+    simp only [Finset.mem_coe, Finset.mem_powerset] at hR
+    exact Finset.union_sdiff_cancel_right (Finset.disjoint_of_subset_left hR sdiff_disjoint)
+  · intro S hS
+    simp only [Finset.mem_filter, Finset.mem_powerset] at hS
+    obtain ⟨hSU, hTS⟩ := hS
+    have h1 : (S \ T).card = S.card - T.card := Finset.card_sdiff_of_subset hTS
+    have h2 : (U \ T).card = U.card - T.card := Finset.card_sdiff_of_subset hT
+    have h3 := Finset.card_le_card hTS
+    have h4 := Finset.card_le_card hSU
+    simp only [wt, h1, h2]
+    obtain ⟨k, hk⟩ := Nat.exists_eq_add_of_le h3
+    obtain ⟨m, hm⟩ := Nat.exists_eq_add_of_le h4
+    rw [hm, hk]
+    simp only [Nat.add_sub_cancel_left]
+    rw [show T.card + k + m - T.card = k + m by omega, Nat.add_sub_cancel_left, pow_add]
+    ring
+
+/-- For `S ⊆ U`, the weight of `S` with parameter `p` is the weight of its complement `U \ S`
+with parameter `1 - p` (swap the roles of taken and not taken). -/
+theorem wt_compl {α : Type*} [DecidableEq α] {U S : Finset α} (hS : S ⊆ U) (p : ℝ) :
+    wt U p S = wt U (1 - p) (U \ S) := by
+  have h1 : (U \ S).card = U.card - S.card := Finset.card_sdiff_of_subset hS
+  have h2 := Finset.card_le_card hS
+  simp only [wt, h1, sub_sub_cancel]
+  rw [Nat.sub_sub_self h2, mul_comm]
+
+theorem sum_wt_disjoint {α : Type*} [DecidableEq α] {U T : Finset α} (hT : T ⊆ U) (p : ℝ) :
+    ∑ S ∈ U.powerset with Disjoint T S, wt U p S = (1 - p) ^ T.card := by
+  rw [← sum_wt_superset hT (1 - p)]
+  apply Finset.sum_nbij' (fun S => U \ S) (fun S => U \ S)
+  · intro S hS
+    simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_powerset] at hS ⊢
+    exact ⟨Finset.sdiff_subset, Finset.subset_sdiff.2 ⟨hT, hS.2⟩⟩
+  · intro S hS
+    simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_powerset] at hS ⊢
+    exact ⟨Finset.sdiff_subset, Finset.disjoint_sdiff.mono_left hS.2⟩
+  · intro S hS
+    simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_powerset] at hS
+    exact Finset.sdiff_sdiff_eq_self hS.1
+  · intro S hS
+    simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_powerset] at hS
+    exact Finset.sdiff_sdiff_eq_self hS.1
+  · intro S hS
+    simp only [Finset.mem_filter, Finset.mem_powerset] at hS
+    exact wt_compl hS.1 p
+
+theorem exists_le_sum_wt {α : Type*} [DecidableEq α] (U : Finset α) {p : ℝ} (hp0 : 0 ≤ p)
+    (hp1 : p ≤ 1) (f : Finset α → ℝ) :
+    ∃ S ∈ U.powerset, f S ≤ ∑ T ∈ U.powerset, wt U p T * f T := by
+  obtain ⟨S, hS, hmin⟩ := U.powerset.exists_min_image f ⟨∅, Finset.empty_mem_powerset U⟩
+  refine ⟨S, hS, ?_⟩
+  calc f S = ∑ T ∈ U.powerset, wt U p T * f S := by rw [← Finset.sum_mul, sum_wt, one_mul]
+    _ ≤ _ := Finset.sum_le_sum fun T hT =>
+      mul_le_mul_of_nonneg_left (hmin T hT) (wt_nonneg U T hp0 hp1)
+
+theorem exists_sum_wt_le {α : Type*} [DecidableEq α] (U : Finset α) {p : ℝ} (hp0 : 0 ≤ p)
+    (hp1 : p ≤ 1) (f : Finset α → ℝ) :
+    ∃ S ∈ U.powerset, ∑ T ∈ U.powerset, wt U p T * f T ≤ f S := by
+  obtain ⟨S, hS, hmax⟩ := U.powerset.exists_max_image f ⟨∅, Finset.empty_mem_powerset U⟩
+  refine ⟨S, hS, ?_⟩
+  calc _ ≤ ∑ T ∈ U.powerset, wt U p T * f S := Finset.sum_le_sum fun T hT =>
+        mul_le_mul_of_nonneg_left (hmax T hT) (wt_nonneg U T hp0 hp1)
+    _ = f S := by rw [← Finset.sum_mul, sum_wt, one_mul]
+
+/-- Expected number of the sets `τ i` (`i ∈ I`) contained in a random subset `S` of `U` (each
+element with probability `p`): `E #{i ∈ I | τ i ⊆ S} = ∑ i ∈ I, p ^ #(τ i)`. First moment for
+counting forbidden configurations. -/
+theorem sum_wt_mul_card_filter_subset {α ι : Type*} [DecidableEq α] {U : Finset α} (p : ℝ)
+    (I : Finset ι) (τ : ι → Finset α) (hτ : ∀ i ∈ I, τ i ⊆ U) :
+    ∑ S ∈ U.powerset, wt U p S * (#{i ∈ I | τ i ⊆ S} : ℝ) = ∑ i ∈ I, p ^ (τ i).card := by
+  classical
+  simp only [Finset.card_filter, Nat.cast_sum, Nat.cast_ite, Nat.cast_one, Nat.cast_zero,
+    Finset.mul_sum, mul_ite, mul_one, mul_zero]
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun i hi => ?_
+  rw [← Finset.sum_filter, sum_wt_superset (hτ i hi)]
+
+/-- Expected number of the sets `τ i` (`i ∈ I`) disjoint from a random subset `S` of `U` (each
+element with probability `p`): `E #{i ∈ I | Disjoint (τ i) S} = ∑ i ∈ I, (1 - p) ^ #(τ i)`.
+First moment for counting configurations that avoid the random set (independent sets). -/
+theorem sum_wt_mul_card_filter_disjoint {α ι : Type*} [DecidableEq α] {U : Finset α} (p : ℝ)
+    (I : Finset ι) (τ : ι → Finset α) (hτ : ∀ i ∈ I, τ i ⊆ U) :
+    ∑ S ∈ U.powerset, wt U p S * (#{i ∈ I | Disjoint (τ i) S} : ℝ) =
+      ∑ i ∈ I, (1 - p) ^ (τ i).card := by
+  classical
+  simp only [Finset.card_filter, Nat.cast_sum, Nat.cast_ite, Nat.cast_one, Nat.cast_zero,
+    Finset.mul_sum, mul_ite, mul_one, mul_zero]
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun i hi => ?_
+  rw [← Finset.sum_filter, sum_wt_disjoint (hτ i hi)]
+
+/-- `(1 - 1/q) ^ q ≤ 1/2` for every integer `q ≥ 1` (it is at most `exp (-1)`). -/
+theorem one_sub_inv_pow_le_half {q : ℕ} (hq : 1 ≤ q) : (1 - 1 / (q : ℝ)) ^ q ≤ 1 / 2 := by
+  have h1 := Real.one_sub_div_pow_le_exp_neg (n := q) (t := 1) (by exact_mod_cast hq)
+  have h2 : Real.exp (-1) < 1 / 2 := by
+    rw [Real.exp_neg, inv_eq_one_div, div_lt_div_iff₀ (Real.exp_pos 1) (by norm_num)]
+    have := Real.exp_one_gt_d9
+    linarith
+  linarith
+
+end RandomSubset
+
 end AquiferMemo

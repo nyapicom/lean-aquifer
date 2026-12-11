@@ -1,6 +1,6 @@
 # Erdős 79 `erdos_79` — 任意に大きい極小な非 Ramsey size linear グラフ
 
-結果: in progress（Plan 済み、2026-12-11）。作業ファイル `dogfood/Erdos79Minimal.lean`。
+結果: verify L1（2026-12-11。公理は propext・Classical.choice・Quot.sound。上流の `Erdos79.erdos_79` の型を作業ファイルの定理で閉じて同じ主張だと確かめた）。作業ファイル `dogfood/Erdos79Minimal.lean`。
 
 規則: 前回の 78 の次から served の版で番号順に、未証明の `research solved` を選ぶ。
 79 の `Erdos79.erdos_79` が該当（`formal_proof` なし、served の版で主張は 1 つ）。
@@ -282,3 +282,57 @@ search_name: 6（うち `module` 1）
 search_source: 1
 grep_outside: 0
 memo_reused: 0
+
+## Finish
+
+- 親の `check` は節ごとに 1 回（6 回）と、メモへ移す前の `check(imports=["Mathlib"], only)` 1 回。`verify` 3 回
+  （移す前・移した後・上流の `Erdos79.erdos_79` の型を閉じる scratch のファイル。すべて L1）。
+- 節ごとの subagent のトークン: 6.8 万・6.9 万・10.1 万・9.6 万・13.0 万・8.3 万（節 1・5・4・2・3・6 の順）。
+  詰まって返った節はない。節 3 の主張が `α` が空のとき偽（空のグラフはどこにでも含まれ `graphRamsey = 0`）だと
+  親が節 3 を任せる前に気づき、`[Nonempty α]` と節 2 の結論の `0 < m` を足させた。
+- ふりかえり 8 の判定: 型の不一致・存在しない名前の場面で `library_fixes` が使われた（節 1 の `sdiff_disjoint`、
+  節 5 の `⦃a⦄` の束縛子の形）。親の最大は Finish の時点で 15 万以下。表の `?` は `metrics.py` が埋める。
+- メモ: 17 件。`Bernoulli` に節 1 の重み付きの和（`wt`・`sum_wt`・`sum_wt_superset`・`sum_wt_disjoint`・
+  `wt_compl`・`exists_le_sum_wt`・`exists_sum_wt_le`・一次モーメントの `sum_wt_mul_card_filter_subset`・
+  `_disjoint`・`one_sub_inv_pow_le_half`。11 件）、`Ramsey` に森の 6 件（握手の `sum_degrees_eq_two_mul_ncard`・
+  `card_le_two_mul_ncard_edgeSet`、葉の `exists_le_one_nbr_of_isAcyclic`、貪欲な埋め込み
+  `exists_injOn_hom_of_isAcyclic`・`isContained_of_isAcyclic_of_degree`、貪欲な独立集合
+  `exists_isClique_compl_of_degenerate`）。常駐の `check` で Compfiles のインスタンスを使っていた
+  `sum_degrees_eq_two_mul_ncard` も Mathlib だけで通った。メモ同期 4 分 22 秒（492 → 508 件）。
+- 先行: plby/lean-proofs の `src/latest/ErdosProblems/Erdos79.lean` は `sorry` なしの完全な証明（Codex・GPT-5.6 Sol、
+  Wigderson の論文に従う 4 つのモジュール）。投稿には値しない（ルール 6）。
+- 既存のメモ `Bernoulli`（Erdős 36 の「測度論なしの確率的方法」）を Plan で見つけられず、節 1 で同じ種類の
+  補題を書き直した（下の friction 1）。
+
+## Friction（節の記録のまとめ）
+
+1. Plan の言葉の検索（部分集合の重み付きの和）がメモ `Bernoulli` を出さず、節 1 の約 100 行を書き直した
+   （費用: search_query 1。書き直しは数えない）
+2. 常駐の `check` が Compfiles の `Fintype edgeSet` インスタンスを選び、`check` と `verify` で結果が食い違った
+   （節 4・3。78 の 4 の再発）（費用: check 4, verify 1）
+3. `get("Erdos79.graphRamsey")` が not found だけで候補を出さない（本当は `SimpleGraph.*`）（費用: get 2, search_name 2）
+4. 名前の誤りの案内: 自分のファイルの名前・改名（`loopless` → `Std.Irrefl`）・推測した名前に無関係な候補だけ・
+   メモの補題に import が要ることを示さない（節 4・2・3）（費用: check 3）
+5. 型の不一致・タイムアウトの案内: `⦃a⦄` の束縛子を `differs` が説明しない、インスタンスの違いによる
+   heartbeat の時間切れに示唆がない、`▸` の動機の問題を `note_hidden_args` がインスタンスの違いと誤って案内
+   （節 5・3・6）（費用: check 5）
+6. 言葉の検索が `Sym2.card_subtype_not_diag` に届かず名前の検索で見つけた（節 2）（費用: search_query 1）
+7. `DecidablePred` が足りないときに `open scoped Classical in` の提案がない（節 2）（費用: check 1）
+8. `simp` made no progress の場所の仮説を `check` が示さない（節 1）（費用: check 1）
+9. Lean の側: `gcongr` の向き（節 3）、`rw` が `<` の両辺を区別しない（節 6）（費用: check 2）
+
+## 数字
+check: ?
+verify: ?
+search_query: ?
+search_name: ?
+search_source: ?
+grep_outside: 0
+papers: 1
+memo_added: 17
+memo_reused: 1
+prior_art: before
+clears: 1
+friction: 9
+friction_cost: 23
+fixed_now: 0
