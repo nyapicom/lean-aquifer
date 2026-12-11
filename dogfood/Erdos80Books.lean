@@ -21,11 +21,10 @@ Proof plan (one `c = 1/12`; for each `ε`, a fixed alphabet `r` with `(2r) ^ ε 
    `#{w ∈ [-M, M]^d | ‖w‖² ≤ R} ≤ 2 ^ R 3 ^ d`. So `bookNumber ≤ 12 ^ d`.
 5. Assembly: `12 ^ d ≤ ((2r) ^ d) ^ ε ≤ n ^ ε`, infinitely many `d`, so `¬ ∀ᶠ`.
 
-Next: Section 5 (erdos_80_parts_i): `c = 1/12`; for `ε` pick `r ≥ 2` with `(2r) ^ ε ≥ 12`,
-`d ≥ 64 r ^ 4`, `n = 3 (2r) ^ d`; `f_le_of_graph` (Section 1) with `card_V`,
-`card_edgeFinset_ge`, `exists_common`, `card_common_le`. Sections 1-4 are done.
+Done: verify L1 (2026-12-11). Next: Palomar submission (rule 6, prior_art none).
 -/
 import FormalConjectures.ErdosProblems.«80»
+import AquiferMemo.Counting
 
 open SimpleGraph Finset Filter
 
@@ -191,37 +190,6 @@ theorem exists_common (r d : ℕ) (u v : V r d) (h : (G r d).Adj u v) :
 
 /-! ### Section 3: many edges (second moment) -/
 
-/-- A sum over `ι → Ω` of (a function of the `i`-th coordinate) times (a function of the other
-coordinates) is the product of the two sums. Use it to integrate out one coordinate of a
-product measure on a finite power, e.g. for second moments of sums of independent copies. -/
-theorem sum_pi_eval_mul {ι Ω : Type*} [Fintype ι] [DecidableEq ι] [Fintype Ω] (i : ι)
-    (g : Ω → ℤ) (h : ({j // j ≠ i} → Ω) → ℤ) :
-    ∑ p : ι → Ω, g (p i) * h (fun j => p j) = (∑ x, g x) * ∑ q, h q := by
-  rw [Finset.sum_mul_sum, ← Fintype.sum_prod_type']
-  exact Fintype.sum_equiv (Equiv.funSplitAt i Ω) _ _ (fun p => rfl)
-
-/-- Second moment of a sum of `d` independent uniform copies of a centred function. -/
-theorem sum_sq_sum_eq {Ω : Type*} [Fintype Ω] (d : ℕ) (f : Ω → ℤ) (hf : ∑ x, f x = 0) :
-    ∑ p : Fin d → Ω, (∑ i, f (p i)) ^ 2 = d * Fintype.card Ω ^ (d - 1) * ∑ x, f x ^ 2 := by
-  have hdiag : ∀ i : Fin d, ∑ p : Fin d → Ω, f (p i) * f (p i) =
-      Fintype.card Ω ^ (d - 1) * ∑ x, f x ^ 2 := by
-    intro i
-    have := sum_pi_eval_mul i (fun x => f x * f x) (fun _ => (1 : ℤ))
-    simp only [mul_one] at this
-    rw [this, Finset.sum_const, Finset.card_univ, Fintype.card_fun]
-    simp [sq, mul_comm]
-  have hoff : ∀ i j : Fin d, j ≠ i → ∑ p : Fin d → Ω, f (p i) * f (p j) = 0 := by
-    intro i j hji
-    rw [sum_pi_eval_mul i f (fun q => f (q ⟨j, hji⟩)), hf, zero_mul]
-  calc ∑ p : Fin d → Ω, (∑ i, f (p i)) ^ 2 = ∑ p : Fin d → Ω, ∑ i, ∑ j, f (p i) * f (p j) := by
-        simp only [sq, Finset.sum_mul_sum]
-    _ = ∑ i, ∑ j, ∑ p : Fin d → Ω, f (p i) * f (p j) := by
-        rw [Finset.sum_comm]; exact Finset.sum_congr rfl fun i _ => Finset.sum_comm
-    _ = ∑ i : Fin d, ∑ p : Fin d → Ω, f (p i) * f (p i) := by
-        refine Finset.sum_congr rfl fun i _ => ?_
-        rw [Finset.sum_eq_single i (fun j _ hji => hoff i j hji) (by simp)]
-    _ = _ := by simp [hdiag]; ring
-
 open scoped Classical in
 /-- At least three quarters of the pairs are good when `d ≥ 64 r ^ 4`. -/
 theorem card_good_ge {r d : ℕ} (hr : 2 ≤ r) (hd : 64 * r ^ 4 ≤ d) :
@@ -259,7 +227,7 @@ theorem card_good_ge {r d : ℕ} (hr : 2 ≤ r) (hd : 64 * r ^ 4 ≤ d) :
   have hsum : ∑ p : (Fin d → Fin r) × (Fin d → Fin r), (∑ i, g (p.1 i, p.2 i)) ^ 2
       = d * ((r : ℤ) * r) ^ (d - 1) * ∑ x, g x ^ 2 := by
     rw [← (Equiv.arrowProdEquivProdArrow (Fin d) (fun _ => Fin r) (fun _ => Fin r)).sum_comp]
-    have := sum_sq_sum_eq d g hg0
+    have := AquiferMemo.sum_sq_sum_eq d g hg0
     simpa using this
   set T := (univ : Finset ((Fin d → Fin r) × (Fin d → Fin r))).filter (fun p => good p.1 p.2)
   set Bd := (univ : Finset ((Fin d → Fin r) × (Fin d → Fin r))).filter
@@ -343,57 +311,10 @@ theorem card_edgeFinset_ge {r d : ℕ} (hr : 2 ≤ r) (hd : 64 * r ^ 4 ≤ d) :
 
 /-! ### Section 4: small books (parallelogram law, lattice count) -/
 
-/-- `∑_{|k| ≤ M} 2 ^ (-|k|) = 3 - 2 · 2 ^ (-M)`: the two-sided geometric sum over a symmetric
-integer interval. -/
-theorem sum_Icc_half_pow_natAbs (M : ℕ) :
-    ∑ k ∈ Icc (-(M : ℤ)) M, (1 / 2 : ℝ) ^ k.natAbs = 3 - 2 * (1 / 2) ^ M := by
-  induction M with
-  | zero => norm_num
-  | succ M ih =>
-    have e : Icc (-((M + 1 : ℕ) : ℤ)) ((M + 1 : ℕ) : ℤ) =
-        insert (-((M : ℤ) + 1)) (insert ((M : ℤ) + 1) (Icc (-(M : ℤ)) M)) := by
-      ext k; simp only [mem_Icc, mem_insert]; push_cast; omega
-    have h1 : (-((M : ℤ) + 1)).natAbs = M + 1 := by omega
-    have h2 : ((M : ℤ) + 1).natAbs = M + 1 := by omega
-    rw [e, sum_insert (by simp only [mem_insert, mem_Icc]; omega),
-      sum_insert (by simp only [mem_Icc]; omega), ih, h1, h2, pow_succ]
-    ring
-
-/-- Lattice points in a box with `‖w‖² ≤ R`: at most `2 ^ R 3 ^ d`. -/
+/-- Lattice points in a box with `‖w‖² ≤ R`: at most `2 ^ R 3 ^ d` (memo `card_lattice_le`). -/
 theorem card_lattice_le (d M R : ℕ) :
     #{w ∈ Fintype.piFinset (fun _ : Fin d => Icc (-(M : ℤ)) M) | nsq w ≤ R} ≤ 2 ^ R * 3 ^ d := by
-  classical
-  set box := Fintype.piFinset (fun _ : Fin d => Icc (-(M : ℤ)) M)
-  let g : ℤ → ℝ := fun k => (1 / 2 : ℝ) ^ (k.natAbs ^ 2)
-  have hnsq : ∀ w : Fin d → ℤ, nsq w = ((∑ i, (w i).natAbs ^ 2 : ℕ) : ℤ) := by
-    intro w; simp [nsq]
-  have h1 : ∀ w ∈ box.filter (fun w => nsq w ≤ R), (1 : ℝ) ≤ 2 ^ R * ∏ i, g (w i) := by
-    intro w hw
-    have hle : ∑ i, (w i).natAbs ^ 2 ≤ R := by
-      have := (mem_filter.1 hw).2; rw [hnsq] at this; exact_mod_cast this
-    simp only [g, Finset.prod_pow_eq_pow_sum]
-    calc (1 : ℝ) = 2 ^ R * (1 / 2) ^ R := by rw [← mul_pow]; norm_num
-      _ ≤ 2 ^ R * (1 / 2) ^ (∑ i, (w i).natAbs ^ 2) :=
-        mul_le_mul_of_nonneg_left (pow_le_pow_of_le_one (by norm_num) (by norm_num) hle)
-          (by positivity)
-  have h2 : ∑ k ∈ Icc (-(M : ℤ)) M, g k ≤ 3 := by
-    calc ∑ k ∈ Icc (-(M : ℤ)) M, g k ≤ ∑ k ∈ Icc (-(M : ℤ)) M, (1 / 2 : ℝ) ^ k.natAbs := by
-          refine sum_le_sum fun k _ => pow_le_pow_of_le_one (by norm_num) (by norm_num) ?_
-          exact Nat.le_self_pow two_ne_zero _
-      _ ≤ 3 := by rw [sum_Icc_half_pow_natAbs]; have : (0 : ℝ) ≤ (1 / 2) ^ M := by positivity
-                  linarith
-  have : (#(box.filter (fun w => nsq w ≤ R)) : ℝ) ≤ 2 ^ R * 3 ^ d := by
-    calc (#(box.filter (fun w => nsq w ≤ R)) : ℝ) = ∑ w ∈ box.filter (fun w => nsq w ≤ R), 1 := by
-          simp
-      _ ≤ ∑ w ∈ box.filter (fun w => nsq w ≤ R), 2 ^ R * ∏ i, g (w i) := sum_le_sum h1
-      _ ≤ ∑ w ∈ box, 2 ^ R * ∏ i, g (w i) :=
-          sum_le_sum_of_subset_of_nonneg (filter_subset _ _) fun _ _ _ => by positivity
-      _ = 2 ^ R * ∏ _i : Fin d, ∑ k ∈ Icc (-(M : ℤ)) M, g k := by
-          rw [← mul_sum, Finset.prod_univ_sum]
-      _ ≤ 2 ^ R * ∏ _i : Fin d, (3 : ℝ) := by
-          gcongr with i
-      _ = 2 ^ R * 3 ^ d := by simp
-  exact_mod_cast this
+  convert AquiferMemo.card_lattice_le d M R; rfl
 
 /-- Parallelogram law for the squared norm of integer vectors. -/
 theorem nsq_add_add_nsq_sub {d : ℕ} (p y : Fin d → ℤ) :
@@ -550,8 +471,55 @@ theorem card_common_le {r d : ℕ} (hr : 2 ≤ r) (u v : V r d) (h : (G r d).Adj
 
 /-! ### Section 5: assembly -/
 
+open scoped Classical in
+/-- For `r ≥ 2` and `d ≥ 64 r ^ 4`, `f (1/12) (3 (2r) ^ d) ≤ 12 ^ d`. -/
+theorem f_le_twelve_pow {r d : ℕ} (hr : 2 ≤ r) (hd : 64 * r ^ 4 ≤ d) :
+    Erdos80.f (1 / 12) (3 * (2 * r) ^ d) ≤ 12 ^ d := by
+  rw [← card_V r d]
+  refine f_le_of_graph (G r d) ?_ (exists_common r d) _ (fun u v h => card_common_le hr u v h)
+  have hE := card_edgeFinset_ge hr hd
+  rw [card_V]
+  have hE' : (3 * (2 * r : ℝ) ^ (2 * d)) ≤ 4 * (#(G r d).edgeFinset : ℝ) := by exact_mod_cast hE
+  push_cast
+  rw [pow_mul'] at hE'
+  nlinarith [hE']
+
 theorem erdos_80_parts_i : ¬ ∀ c : ℝ, 0 < c → c < 1 / 2 → ∃ ε > (0 : ℝ),
     ∀ᶠ n : ℕ in atTop, (n : ℝ) ^ ε < Erdos80.f c n := by
-  sorry
+  intro h
+  obtain ⟨ε, hε, hev⟩ := h (1 / 12) (by norm_num) (by norm_num)
+  obtain ⟨N, hN⟩ := eventually_atTop.1 hev
+  -- an alphabet with `(2r) ^ ε ≥ 12`
+  set r : ℕ := max 2 ⌈(12 : ℝ) ^ (1 / ε)⌉₊ with hr_def
+  have hr : 2 ≤ r := le_max_left _ _
+  have hr12 : (12 : ℝ) ≤ (2 * r : ℝ) ^ ε := by
+    have h1 : (12 : ℝ) ^ (1 / ε) ≤ r := by
+      calc (12 : ℝ) ^ (1 / ε) ≤ ⌈(12 : ℝ) ^ (1 / ε)⌉₊ := Nat.le_ceil _
+        _ ≤ r := by exact_mod_cast le_max_right _ _
+    have h2 : (12 : ℝ) ^ (1 / ε) ≤ 2 * r := by
+      have : (0 : ℝ) ≤ r := by positivity
+      linarith
+    calc (12 : ℝ) = ((12 : ℝ) ^ (1 / ε)) ^ ε := by
+          rw [← Real.rpow_mul (by norm_num), one_div_mul_cancel hε.ne', Real.rpow_one]
+      _ ≤ (2 * r : ℝ) ^ ε := Real.rpow_le_rpow (by positivity) h2 hε.le
+  set d := max N (64 * r ^ 4) with hd_def
+  have hd : 64 * r ^ 4 ≤ d := le_max_right _ _
+  have hdN : N ≤ 3 * (2 * r) ^ d := by
+    have : d < 2 ^ d := Nat.lt_two_pow_self
+    have : 2 ^ d ≤ (2 * r) ^ d := Nat.pow_le_pow_left (by omega) d
+    have : N ≤ d := le_max_left _ _
+    omega
+  have hlt := hN _ hdN
+  have hf := f_le_twelve_pow hr hd
+  have hlow : (12 : ℝ) ^ d ≤ ((3 * (2 * r) ^ d : ℕ) : ℝ) ^ ε := by
+    push_cast
+    calc (12 : ℝ) ^ d ≤ ((2 * r : ℝ) ^ ε) ^ d := pow_le_pow_left₀ (by norm_num) hr12 d
+      _ = ((2 * r : ℝ) ^ d) ^ ε := by
+          rw [← Real.rpow_natCast, ← Real.rpow_natCast, ← Real.rpow_mul (by positivity),
+            ← Real.rpow_mul (by positivity), mul_comm ε (d : ℝ)]
+      _ ≤ (3 * (2 * r : ℝ) ^ d) ^ ε :=
+          Real.rpow_le_rpow (by positivity) (by nlinarith [pow_pos (by positivity : (0 : ℝ) < 2 * r) d]) hε.le
+  have : (Erdos80.f (1 / 12) (3 * (2 * r) ^ d) : ℝ) ≤ (12 : ℝ) ^ d := by exact_mod_cast hf
+  linarith
 
 end Erdos80Books
