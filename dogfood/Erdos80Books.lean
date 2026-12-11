@@ -21,10 +21,9 @@ Proof plan (one `c = 1/12`; for each `ε`, a fixed alphabet `r` with `(2r) ^ ε 
    `#{w ∈ [-M, M]^d | ‖w‖² ≤ R} ≤ 2 ^ R 3 ^ d`. So `bookNumber ≤ 12 ^ d`.
 5. Assembly: `12 ^ d ≤ ((2r) ^ d) ^ ε ≤ n ^ ε`, infinitely many `d`, so `¬ ∀ᶠ`.
 
-Next: Section 4 (card_lattice_le: generating function, `∏ i ∑_{|w_i| ≤ M} 2^(-w_i²) ≤ 3^d`
-with `2 ^ (R - nsq w) ≥ 1` on the set; card_common_le: parallelogram law per edge type, the
-common neighbour determined by `w` with `nsq w ≤ d` (times `2 ^ d` copies), then
-card_lattice_le), then 5 (each a Work subagent). Sections 1, 2, 3 are done.
+Next: Section 5 (erdos_80_parts_i): `c = 1/12`; for `ε` pick `r ≥ 2` with `(2r) ^ ε ≥ 12`,
+`d ≥ 64 r ^ 4`, `n = 3 (2r) ^ d`; `f_le_of_graph` (Section 1) with `card_V`,
+`card_edgeFinset_ge`, `exists_common`, `card_common_le`. Sections 1-4 are done.
 -/
 import FormalConjectures.ErdosProblems.«80»
 
@@ -344,16 +343,210 @@ theorem card_edgeFinset_ge {r d : ℕ} (hr : 2 ≤ r) (hd : 64 * r ^ 4 ≤ d) :
 
 /-! ### Section 4: small books (parallelogram law, lattice count) -/
 
+/-- `∑_{|k| ≤ M} 2 ^ (-|k|) = 3 - 2 · 2 ^ (-M)`: the two-sided geometric sum over a symmetric
+integer interval. -/
+theorem sum_Icc_half_pow_natAbs (M : ℕ) :
+    ∑ k ∈ Icc (-(M : ℤ)) M, (1 / 2 : ℝ) ^ k.natAbs = 3 - 2 * (1 / 2) ^ M := by
+  induction M with
+  | zero => norm_num
+  | succ M ih =>
+    have e : Icc (-((M + 1 : ℕ) : ℤ)) ((M + 1 : ℕ) : ℤ) =
+        insert (-((M : ℤ) + 1)) (insert ((M : ℤ) + 1) (Icc (-(M : ℤ)) M)) := by
+      ext k; simp only [mem_Icc, mem_insert]; push_cast; omega
+    have h1 : (-((M : ℤ) + 1)).natAbs = M + 1 := by omega
+    have h2 : ((M : ℤ) + 1).natAbs = M + 1 := by omega
+    rw [e, sum_insert (by simp only [mem_insert, mem_Icc]; omega),
+      sum_insert (by simp only [mem_Icc]; omega), ih, h1, h2, pow_succ]
+    ring
+
 /-- Lattice points in a box with `‖w‖² ≤ R`: at most `2 ^ R 3 ^ d`. -/
 theorem card_lattice_le (d M R : ℕ) :
     #{w ∈ Fintype.piFinset (fun _ : Fin d => Icc (-(M : ℤ)) M) | nsq w ≤ R} ≤ 2 ^ R * 3 ^ d := by
-  sorry
+  classical
+  set box := Fintype.piFinset (fun _ : Fin d => Icc (-(M : ℤ)) M)
+  let g : ℤ → ℝ := fun k => (1 / 2 : ℝ) ^ (k.natAbs ^ 2)
+  have hnsq : ∀ w : Fin d → ℤ, nsq w = ((∑ i, (w i).natAbs ^ 2 : ℕ) : ℤ) := by
+    intro w; simp [nsq]
+  have h1 : ∀ w ∈ box.filter (fun w => nsq w ≤ R), (1 : ℝ) ≤ 2 ^ R * ∏ i, g (w i) := by
+    intro w hw
+    have hle : ∑ i, (w i).natAbs ^ 2 ≤ R := by
+      have := (mem_filter.1 hw).2; rw [hnsq] at this; exact_mod_cast this
+    simp only [g, Finset.prod_pow_eq_pow_sum]
+    calc (1 : ℝ) = 2 ^ R * (1 / 2) ^ R := by rw [← mul_pow]; norm_num
+      _ ≤ 2 ^ R * (1 / 2) ^ (∑ i, (w i).natAbs ^ 2) :=
+        mul_le_mul_of_nonneg_left (pow_le_pow_of_le_one (by norm_num) (by norm_num) hle)
+          (by positivity)
+  have h2 : ∑ k ∈ Icc (-(M : ℤ)) M, g k ≤ 3 := by
+    calc ∑ k ∈ Icc (-(M : ℤ)) M, g k ≤ ∑ k ∈ Icc (-(M : ℤ)) M, (1 / 2 : ℝ) ^ k.natAbs := by
+          refine sum_le_sum fun k _ => pow_le_pow_of_le_one (by norm_num) (by norm_num) ?_
+          exact Nat.le_self_pow two_ne_zero _
+      _ ≤ 3 := by rw [sum_Icc_half_pow_natAbs]; have : (0 : ℝ) ≤ (1 / 2) ^ M := by positivity
+                  linarith
+  have : (#(box.filter (fun w => nsq w ≤ R)) : ℝ) ≤ 2 ^ R * 3 ^ d := by
+    calc (#(box.filter (fun w => nsq w ≤ R)) : ℝ) = ∑ w ∈ box.filter (fun w => nsq w ≤ R), 1 := by
+          simp
+      _ ≤ ∑ w ∈ box.filter (fun w => nsq w ≤ R), 2 ^ R * ∏ i, g (w i) := sum_le_sum h1
+      _ ≤ ∑ w ∈ box, 2 ^ R * ∏ i, g (w i) :=
+          sum_le_sum_of_subset_of_nonneg (filter_subset _ _) fun _ _ _ => by positivity
+      _ = 2 ^ R * ∏ _i : Fin d, ∑ k ∈ Icc (-(M : ℤ)) M, g k := by
+          rw [← mul_sum, Finset.prod_univ_sum]
+      _ ≤ 2 ^ R * ∏ _i : Fin d, (3 : ℝ) := by
+          gcongr with i
+      _ = 2 ^ R * 3 ^ d := by simp
+  exact_mod_cast this
+
+/-- Parallelogram law for the squared norm of integer vectors. -/
+theorem nsq_add_add_nsq_sub {d : ℕ} (p y : Fin d → ℤ) :
+    nsq (fun i => p i + y i) + nsq (fun i => p i - y i) = 2 * nsq p + 2 * nsq y := by
+  simp only [nsq, ← sum_add_distrib, mul_sum]
+  exact sum_congr rfl fun i _ => by ring
+
+/-- If `‖p + y‖²`, `‖p - y‖²` and `‖p‖²` are all within `d / 4` of the same value (scaled by
+`4 r²`), then `‖y‖² ≤ d` (parallelogram law). -/
+theorem nsq_le_of_three {d r : ℕ} (hr : 0 < r) (K : ℤ) (p y u v : Fin d → ℤ)
+    (hu : ∀ i, u i = p i + y i) (hv : ∀ i, v i = p i - y i)
+    (h1 : |4 * (r : ℤ) ^ 2 * nsq u - K| ≤ (r : ℤ) ^ 2 * d)
+    (h2 : |4 * (r : ℤ) ^ 2 * nsq v - K| ≤ (r : ℤ) ^ 2 * d)
+    (h3 : |4 * (r : ℤ) ^ 2 * nsq p - K| ≤ (r : ℤ) ^ 2 * d) : nsq y ≤ d := by
+  have eu : u = fun i => p i + y i := funext hu
+  have ev : v = fun i => p i - y i := funext hv
+  subst eu ev
+  have para := congrArg (4 * (r : ℤ) ^ 2 * ·) (nsq_add_add_nsq_sub p y)
+  rw [abs_le] at h1 h2 h3
+  have hr2 : (0 : ℤ) < (r : ℤ) ^ 2 := by positivity
+  have key : (r : ℤ) ^ 2 * (2 * nsq y) ≤ (r : ℤ) ^ 2 * d := by nlinarith
+  have := le_of_mul_le_mul_left key hr2
+  have hd : (0 : ℤ) ≤ d := by positivity
+  have : 0 ≤ nsq y := sum_nonneg fun _ _ => sq_nonneg _
+  linarith
+
+/-- A finite set mapped injectively into `{w ∈ [-M, M]^d | ‖w‖² ≤ d} × Fin (2 ^ d)` has at most
+`12 ^ d` elements. -/
+theorem card_le_of_injOn_lattice {α : Type*} {d : ℕ} (s : Finset α) (M : ℕ)
+    (f : α → (Fin d → ℤ) × Fin (2 ^ d))
+    (hbox : ∀ w ∈ s, ∀ i, -(M : ℤ) ≤ (f w).1 i ∧ (f w).1 i ≤ M)
+    (hn : ∀ w ∈ s, nsq (f w).1 ≤ d) (hinj : Set.InjOn f s) : #s ≤ 12 ^ d := by
+  classical
+  have := card_le_card_of_injOn f (t := {w ∈ Fintype.piFinset (fun _ : Fin d => Icc (-(M : ℤ)) M) |
+      nsq w ≤ d} ×ˢ (univ : Finset (Fin (2 ^ d)))) (fun w hw => by
+        simp only [coe_product, Set.mem_prod, mem_coe, mem_filter, Fintype.mem_piFinset,
+          mem_Icc, mem_univ, and_true]
+        exact ⟨hbox w hw, hn w hw⟩) hinj
+  rw [card_product, card_univ, Fintype.card_fin] at this
+  refine this.trans ?_
+  calc _ ≤ 2 ^ d * 3 ^ d * 2 ^ d := Nat.mul_le_mul_right _ (card_lattice_le d M d)
+    _ = 12 ^ d := by rw [show 12 = 2 * 3 * 2 by rfl, mul_pow, mul_pow]
+
+/-- The map used to count common neighbours: an `A` vertex `(a', s')` goes to `(a' - a, s')`, a
+`B` vertex `(b', t')` to `(b' - b, t')`, a `C` vertex `c` to `(c - a - b, 0)`. -/
+def emb {r d : ℕ} (a b : Fin d → Fin r) : V r d → (Fin d → ℤ) × Fin (2 ^ d)
+  | .inl (a', s') => (fun i => (a' i : ℤ) - a i, s')
+  | .inr (.inl (b', t')) => (fun i => (b' i : ℤ) - b i, t')
+  | .inr (.inr c) => (fun i => (c i : ℤ) - a i - b i, ⟨0, by positivity⟩)
+
+theorem adj_iff {r d : ℕ} (x y : V r d) : (G r d).Adj x y ↔ x ≠ y ∧ (R r d x y ∨ R r d y x) := by
+  rw [G, SimpleGraph.fromRel_adj]
+
+open scoped Classical in
+/-- An AB edge has at most `12 ^ d` common neighbours. -/
+theorem card_common_AB {r d : ℕ} (hr : 0 < r) (a b : Fin d → Fin r) (s t : Fin (2 ^ d))
+    (hab : good a b) :
+    #{w | (G r d).Adj (.inl (a, s)) w ∧ (G r d).Adj (.inr (.inl (b, t))) w} ≤ 12 ^ d := by
+  refine card_le_of_injOn_lattice _ (2 * r) (emb a b) ?_ ?_ ?_
+  · intro w hw i
+    simp only [mem_filter, mem_univ, true_and, adj_iff] at hw
+    rcases w with ⟨a', s'⟩ | ⟨b', t'⟩ | c <;> simp [R] at hw
+    have := (a i).isLt; have := (b i).isLt; have := (c i).isLt
+    simp only [emb]; push_cast; omega
+  · intro w hw
+    simp only [mem_filter, mem_univ, true_and, adj_iff] at hw
+    rcases w with ⟨a', s'⟩ | ⟨b', t'⟩ | c <;> simp [R] at hw
+    obtain ⟨⟨b', hg1, hs1⟩, ⟨a', hg2, hs2⟩⟩ := hw
+    simp only [emb]
+    exact nsq_le_of_three hr _ (fun i => (a i : ℤ) - b i) _ _ _
+      (fun i => by have := hs1 i; have := hs2 i; omega)
+      (fun i => by have := hs1 i; have := hs2 i; omega) hg2 hg1 hab
+  · intro w hw w' hw' he
+    simp only [coe_filter, Set.mem_ofPred_eq, mem_univ, true_and, adj_iff] at hw hw'
+    rcases w with ⟨a', s'⟩ | ⟨b', t'⟩ | c <;> simp [R] at hw
+    rcases w' with ⟨a', s'⟩ | ⟨b', t'⟩ | c' <;> simp [R] at hw'
+    simp only [emb, Prod.mk.injEq, funext_iff] at he
+    congr 2; funext i; have := he.1 i; ext; omega
+
+
+open scoped Classical in
+/-- An AC edge `(a, s)`, `c = a + b` has at most `12 ^ d` common neighbours. -/
+theorem card_common_AC {r d : ℕ} (hr : 0 < r) (a b : Fin d → Fin r) (s : Fin (2 ^ d))
+    (c : Fin d → Fin (2 * r)) (hab : good a b) (hs : IsSum a b c) :
+    #{w | (G r d).Adj (.inl (a, s)) w ∧ (G r d).Adj (.inr (.inr c)) w} ≤ 12 ^ d := by
+  refine card_le_of_injOn_lattice _ (2 * r) (emb a b) ?_ ?_ ?_
+  · intro w hw i
+    simp only [mem_filter, mem_univ, true_and, adj_iff] at hw
+    rcases w with ⟨a', s'⟩ | ⟨b', t'⟩ | c' <;> simp [R] at hw
+    have := (b' i).isLt; have := (b i).isLt
+    simp only [emb]; omega
+  · intro w hw
+    simp only [mem_filter, mem_univ, true_and, adj_iff] at hw
+    rcases w with ⟨a', s'⟩ | ⟨b', t'⟩ | c' <;> simp [R] at hw
+    obtain ⟨hg1, ⟨a', hg2, hs2⟩⟩ := hw
+    simp only [emb]
+    exact nsq_le_of_three hr _ (fun i => (a i : ℤ) - b' i) _ _ _
+      (fun i => by have := hs i; have := hs2 i; omega)
+      (fun i => by have := hs i; have := hs2 i; omega) hab hg2 hg1
+  · intro w hw w' hw' he
+    simp only [coe_filter, Set.mem_ofPred_eq, mem_univ, true_and, adj_iff] at hw hw'
+    rcases w with ⟨a', s'⟩ | ⟨b', t'⟩ | c' <;> simp [R] at hw
+    rcases w' with ⟨a'', s''⟩ | ⟨b'', t''⟩ | c'' <;> simp [R] at hw'
+    simp only [emb, Prod.mk.injEq, funext_iff] at he
+    obtain ⟨he1, rfl⟩ := he
+    congr 3; funext i; have := he1 i; ext; omega
+
+open scoped Classical in
+/-- A BC edge `(b, t)`, `c = a + b` has at most `12 ^ d` common neighbours. -/
+theorem card_common_BC {r d : ℕ} (hr : 0 < r) (a b : Fin d → Fin r) (t : Fin (2 ^ d))
+    (c : Fin d → Fin (2 * r)) (hab : good a b) (hs : IsSum a b c) :
+    #{w | (G r d).Adj (.inr (.inl (b, t))) w ∧ (G r d).Adj (.inr (.inr c)) w} ≤ 12 ^ d := by
+  refine card_le_of_injOn_lattice _ (2 * r) (emb a b) ?_ ?_ ?_
+  · intro w hw i
+    simp only [mem_filter, mem_univ, true_and, adj_iff] at hw
+    rcases w with ⟨a', s'⟩ | ⟨b', t'⟩ | c' <;> simp [R] at hw
+    have := (a' i).isLt; have := (a i).isLt
+    simp only [emb]; omega
+  · intro w hw
+    simp only [mem_filter, mem_univ, true_and, adj_iff] at hw
+    rcases w with ⟨a', s'⟩ | ⟨b', t'⟩ | c' <;> simp [R] at hw
+    obtain ⟨hg1, ⟨b'', hg2, hs2⟩⟩ := hw
+    simp only [emb]
+    exact nsq_le_of_three hr _ (fun i => (a' i : ℤ) - b i) _ _ _
+      (fun i => by have := hs i; have := hs2 i; omega)
+      (fun i => by have := hs i; have := hs2 i; omega) hg2 hab hg1
+  · intro w hw w' hw' he
+    simp only [coe_filter, Set.mem_ofPred_eq, mem_univ, true_and, adj_iff] at hw hw'
+    rcases w with ⟨a', s'⟩ | ⟨b', t'⟩ | c' <;> simp [R] at hw
+    rcases w' with ⟨a'', s''⟩ | ⟨b'', t''⟩ | c'' <;> simp [R] at hw'
+    simp only [emb, Prod.mk.injEq, funext_iff] at he
+    obtain ⟨he1, rfl⟩ := he
+    congr 2; funext i; have := he1 i; ext; omega
+
+open scoped Classical in
+/-- A directed edge `R u v` has at most `12 ^ d` common neighbours. -/
+theorem card_common_le_of_R {r d : ℕ} (hr : 0 < r) (u v : V r d) (h : R r d u v) :
+    #{w | (G r d).Adj u w ∧ (G r d).Adj v w} ≤ 12 ^ d := by
+  rcases u with ⟨a, s⟩ | ⟨b, t⟩ | c <;> rcases v with ⟨a', s'⟩ | ⟨b', t'⟩ | c' <;>
+    simp only [R] at h
+  · exact card_common_AB hr a b' s t' h
+  · obtain ⟨b, hg, hs⟩ := h
+    exact card_common_AC hr a b s c' hg hs
+  · obtain ⟨a, hg, hs⟩ := h
+    exact card_common_BC hr a b t c' hg hs
 
 open scoped Classical in
 /-- Every edge of `G r d` has at most `12 ^ d` common neighbours. -/
 theorem card_common_le {r d : ℕ} (hr : 2 ≤ r) (u v : V r d) (h : (G r d).Adj u v) :
     #{w | (G r d).Adj u w ∧ (G r d).Adj v w} ≤ 12 ^ d := by
-  sorry
+  rcases ((adj_iff u v).1 h).2 with h' | h'
+  · exact card_common_le_of_R (by omega) u v h'
+  · simpa only [and_comm] using card_common_le_of_R (by omega) v u h'
 
 /-! ### Section 5: assembly -/
 
