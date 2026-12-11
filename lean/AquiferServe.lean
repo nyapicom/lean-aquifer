@@ -272,7 +272,10 @@ def Server.check (s : Server) (req : Json) : IO Json := do
   let forbidden := ((req.getObjValAs? (Array String) "forbidden").toOption.getD #[]).foldl
     (fun acc n => acc.insert n.toName) ({} : NameSet)
   let suggest := (req.getObjValAs? Bool "suggest").toOption.getD false
-  match ← checkFile s.env src opts forbidden (profileTimeouts := true) (fixes := suggest) with
+  -- elaborate with only the instances and `simp` lemmas of the file's own imports (as `verify`)
+  let fileReach ← try some <$> reachableModules s.env src catch _ => pure none
+  match ← checkFile s.env src opts forbidden (profileTimeouts := true) (fixes := suggest)
+      (restrict := fileReach) with
   | .error e => return err e
   | .ok r =>
     let decls := r.decls
@@ -651,14 +654,25 @@ def Server.declBrief (s : Server) (req : Json) : IO Json := do
 def Server.names (s : Server) (table : Array (Name × Array String)) (req : Json) : IO Json := do
   let .ok qs := req.getObjValAs? (Array String) "queries" | return err "missing queries"
   let limit := min 20 ((req.getObjValAs? Nat "limit").toOption.getD 5)
+  -- "file": mark the candidates of modules its imports do not reach (a memo lemma offered by
+  -- `did_you_mean` needed an import the answer did not mention,
+  -- dogfood/log/2026-12-11-erdos79-minimal.md friction 4)
+  let reach? ← match (req.getObjValAs? String "file").toOption with
+    | some src => try some <$> reachableModules s.env src catch _ => pure none
+    | none => pure none
   let mut out := #[]
   for q in qs do
     let mut cs := #[]
     for c in nameCandidates table ((q.trimAscii.toString).replace " " "_").toName limit do
       let t ← s.ppType c
-      let module := (s.env.getModuleIdxFor? c).map fun i => toString s.env.header.moduleNames[i.toNat]!
-      cs := cs.push <| Json.mkObj [("name", toString c), ("module", toJson module),
-        ("type", if t.length > 300 then (t.take 300).toString ++ " …" else t)]
+      let mod? := (s.env.getModuleIdxFor? c).map fun i => s.env.header.moduleNames[i.toNat]!
+      let module := mod?.map toString
+      let outside := match reach?, mod? with
+        | some reach, some m => !reach.contains m
+        | _, _ => false
+      cs := cs.push <| Json.mkObj ([("name", Json.str (toString c)), ("module", toJson module),
+        ("type", Json.str (if t.length > 300 then (t.take 300).toString ++ " …" else t))] ++
+        (if outside then [("outside_imports", Json.bool true)] else []))
     out := out.push <| Json.mkObj [("query", q), ("candidates", Json.arr cs)]
   return Json.mkObj [("ok", true), ("results", Json.arr out)]
 

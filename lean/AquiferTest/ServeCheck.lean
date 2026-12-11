@@ -122,3 +122,20 @@ open Lean Aquifer.Serve
     unless fixes.any (fun f => (f.getObjValAs? Nat "goals_left").toOption == some 0 &&
         ((f.getObjValAs? String "by").toOption.getD "").endsWith " h") do
       throwError "no complete library fix: {m}"
+
+-- Instances of modules outside the file's imports are not chosen (the resident environment holds
+-- every corpus; dogfood/log/2026-12-11-erdos79-minimal.md friction 2).
+#guard_msgs in
+#eval show CoreM Unit from do
+  let env ← getEnv
+  let src := "example : Lean.ToJson Nat := inferInstance\n"
+  let .ok whole ← checkFile env src | throwError "check could not elaborate the file"
+  unless whole.ok do throwError "the instance should be found in the whole environment"
+  let initOnly : NameSet := env.header.moduleNames.foldl (init := {}) fun s m =>
+    if m.getRoot == `Init then s.insert m else s
+  let .ok restricted ← checkFile env src (restrict := some initOnly)
+    | throwError "check could not elaborate the restricted file"
+  if restricted.ok then throwError "an instance outside the imports was used"
+  -- the environment itself is unchanged for the next request
+  let .ok again ← checkFile env src | throwError "check could not elaborate the file again"
+  unless again.ok do throwError "the restriction leaked into the next check"

@@ -104,11 +104,15 @@ NAME_GLOSS = {
     # found nothing of `isLittleO_log_rpow_atTop`)
     "append": "concatenation concatenate join", "concat": "concatenation append",
     "adj": "adjacent neighbor edge", "rpow": "real power exponent",
+    # `Sym2.card_subtype_not_diag` was not found by "number of off-diagonal elements of Sym2"
+    # (dogfood/log/2026-12-11-erdos79-minimal.md friction 6)
+    "diag": "diagonal", "sym2": "unordered pairs edges", "powerset": "subsets",
 }
 # glosses of word pairs of a name (`atTop` is "at top")
 PAIR_GLOSS = {"at top": "infinity tends large", "little o": "negligible asymptotically smaller",
               "big o": "asymptotically bounded", "is path": "path simple no repeated vertices",
-              "is cycle": "cycle closed"}
+              "is cycle": "cycle closed", "not diag": "off diagonal distinct pairs",
+              "off diag": "off diagonal distinct pairs"}
 
 
 def name_gloss(words: str) -> str:

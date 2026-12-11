@@ -25,3 +25,5 @@
 {"query": "the concatenation of two paths in a simple graph is a path", "expect": ["SimpleGraph.Walk.isPath_append", "SimpleGraph.Walk.isPath_append'"], "within": 10, "origin": "dogfood/log/2026-12-06-erdos65-cycle-lengths.md friction 26"}
 {"query": "the concatenation of two paths is a cycle", "expect": ["SimpleGraph.Walk.IsPath.isCycle_append"], "within": 10, "origin": "dogfood/log/2026-12-06-erdos65-cycle-lengths.md friction 26"}
 {"query": "log is little o of a power at infinity", "expect": ["isLittleO_log_rpow_atTop"], "within": 5, "origin": "dogfood/log/2026-12-06-erdos65-cycle-lengths.md friction 67"}
+{"query": "number of off-diagonal elements of Sym2 equals n choose 2", "expect": ["Sym2.card_subtype_not_diag"], "within": 5, "origin": "dogfood/log/2026-12-11-erdos79-minimal.md friction 6"}
+{"query": "weighted sum over subsets of a finset with weight p^|S| (1-p)^(|U|-|S|)", "expect": ["AquiferMemo.sum_wt"], "within": 5, "origin": "dogfood/log/2026-12-11-erdos79-minimal.md friction 1 (the Plan query was not logged; this is its subject)"}

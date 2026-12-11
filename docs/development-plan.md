@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-11（Erdős 79 の Finish）
+最終更新: 2026-12-11（改修の周 16）
 
 ## 目標と今の進め方
 
@@ -26,16 +26,13 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [8 回目](retro/2026-12-11.md)）。
 
-1. 改修の周 16: 下の候補はすべて回数 2 以上なので、次の問題の前に直す（ルール 4）。元の場面は [Erdős 79 の記録](../dogfood/log/2026-12-11-erdos79-minimal.md)の friction と節ごとの記録
-2. 次の問題: 79 の次から番号順（ルール 2）。ふりかえり 9 は 79 から数えて 3 問目の後
+1. 次の問題: 79 の次から番号順（ルール 2）。ふりかえり 9 は 79 から数えて 3 問目の後
+2. 改修の周 16 で直したもの（インスタンスの絞り込み・名前の案内・型の不一致の案内・言葉の検索・小さい案内）は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
-- 名前の誤りの案内が足りない `[4|7]`: `get` の not found に候補がない（`Erdos79.graphRamsey` → `SimpleGraph.*`）、`did_you_mean` が作業ファイル自身の名前・改名（`loopless` → `Std.Irrefl`）を出さない、メモの補題に import が要ることを示さない、推測した名前に無関係な候補だけ（79 の 3・4）
-- 常駐の `check` が import していないコーパスのインスタンス（Compfiles の `Fintype edgeSet`）を選び、`check` と `verify` の結果が食い違う `[3|5]`（78 の 4、79 の節 4・3）。`uses_outside_imports` は気づかせるが回避は手で
-- 型の不一致・タイムアウトの案内 `[3|5]`: `⦃a⦄` の束縛子を `differs` が説明しない、インスタンスの違いによる heartbeat の時間切れに示唆がない、`▸` の動機の問題を `note_hidden_args` がインスタンスの違いと誤る（79 の 5）
-- 言葉の検索がメモ・Mathlib の補題を取りこぼす `[2|2]`: 部分集合の重み付きの和でメモ `Bernoulli` が出ず約 100 行を書き直した、`Sym2.card_subtype_not_diag`（79 の 1・6）
-- 小さい案内 `[2|2]`: `DecidablePred` が足りないときに `open scoped Classical in` を提案しない、`simp` made no progress の場所の仮説を示さない（79 の 7・8）
+- 時間切れの原因がインスタンスの違いだと示さない `[1|3]`: `note_timeout_defeq` を足したが、元の場面（79 の節 3）を再現できず未確認。周 16 のインスタンスの絞り込みで起きなくなった可能性もある
+- 推測した名前に無関係な `did_you_mean` だけが出る `[1|1]`: `Finset.sum_const_nat_mul_eq`（欲しいのは `Finset.sum_const` と `nsmul_eq_mul`、79 の節 2）。51・62 の先送りと同じ種類
 
 ### 投稿の進行
 

@@ -19,7 +19,8 @@ section Bernoulli
 variable {ι : Type*} [Fintype ι] [DecidableEq ι]
 
 /-- Probability of the outcome `z` when the coordinates are independent with
-`P(z i = true) = p i`. -/
+`P(z i = true) = p i` (the random subset `{i | z i}` keeps each `i` with probability `p i`;
+for subsets of a finset with one `p`, weighted sums over the powerset, see `wt`). -/
 noncomputable def bw (p : ι → ℝ) (z : ι → Bool) : ℝ := ∏ i, if z i then p i else 1 - p i
 
 /-- Expectation of `f` under independent Bernoulli coordinates. -/
@@ -259,18 +260,23 @@ section RandomSubset
 noncomputable def wt {α : Type*} (U : Finset α) (p : ℝ) (S : Finset α) : ℝ :=
   p ^ S.card * (1 - p) ^ (U.card - S.card)
 
+/-- The weights `wt U p S = p ^ #S * (1 - p) ^ (#U - #S)` are nonnegative for `0 ≤ p ≤ 1`. -/
 theorem wt_nonneg {α : Type*} (U S : Finset α) {p : ℝ} (hp0 : 0 ≤ p) (hp1 : p ≤ 1) :
     0 ≤ wt U p S := by
   unfold wt
   have : 0 ≤ 1 - p := by linarith
   positivity
 
+/-- The weighted sum over all subsets of `U` (the powerset) of `p ^ #S * (1 - p) ^ (#U - #S)`
+is `1`: the probabilities of a random subset sum to one (binomial theorem). -/
 theorem sum_wt {α : Type*} [DecidableEq α] (U : Finset α) (p : ℝ) :
     ∑ S ∈ U.powerset, wt U p S = 1 := by
   simp only [wt]
   rw [Finset.sum_pow_mul_eq_add_pow]
   simp
 
+/-- Probability that a random subset of `U` (each element with probability `p`) contains a
+fixed `T ⊆ U`: the weighted sum over the subsets `S ⊇ T` is `p ^ #T`. -/
 theorem sum_wt_superset {α : Type*} [DecidableEq α] {U T : Finset α} (hT : T ⊆ U) (p : ℝ) :
     ∑ S ∈ U.powerset with T ⊆ S, wt U p S = p ^ T.card := by
   rw [← mul_one (p ^ T.card), ← sum_wt (U \ T) p, Finset.mul_sum]
@@ -311,6 +317,8 @@ theorem wt_compl {α : Type*} [DecidableEq α] {U S : Finset α} (hS : S ⊆ U) 
   simp only [wt, h1, sub_sub_cancel]
   rw [Nat.sub_sub_self h2, mul_comm]
 
+/-- Probability that a random subset of `U` (each element with probability `p`) misses a fixed
+`T ⊆ U`: the weighted sum over the subsets `S` disjoint from `T` is `(1 - p) ^ #T`. -/
 theorem sum_wt_disjoint {α : Type*} [DecidableEq α] {U T : Finset α} (hT : T ⊆ U) (p : ℝ) :
     ∑ S ∈ U.powerset with Disjoint T S, wt U p S = (1 - p) ^ T.card := by
   rw [← sum_wt_superset hT (1 - p)]
@@ -331,6 +339,8 @@ theorem sum_wt_disjoint {α : Type*} [DecidableEq α] {U T : Finset α} (hT : T 
     simp only [Finset.mem_filter, Finset.mem_powerset] at hS
     exact wt_compl hS.1 p
 
+/-- **First moment method over random subsets**: some subset `S ⊆ U` has `f S` at most the
+weighted average (expectation) `∑ T ⊆ U, wt U p T * f T`. -/
 theorem exists_le_sum_wt {α : Type*} [DecidableEq α] (U : Finset α) {p : ℝ} (hp0 : 0 ≤ p)
     (hp1 : p ≤ 1) (f : Finset α → ℝ) :
     ∃ S ∈ U.powerset, f S ≤ ∑ T ∈ U.powerset, wt U p T * f T := by
@@ -340,6 +350,8 @@ theorem exists_le_sum_wt {α : Type*} [DecidableEq α] (U : Finset α) {p : ℝ}
     _ ≤ _ := Finset.sum_le_sum fun T hT =>
       mul_le_mul_of_nonneg_left (hmin T hT) (wt_nonneg U T hp0 hp1)
 
+/-- **First moment method over random subsets**: some subset `S ⊆ U` has `f S` at least the
+weighted average (expectation) `∑ T ⊆ U, wt U p T * f T`. -/
 theorem exists_sum_wt_le {α : Type*} [DecidableEq α] (U : Finset α) {p : ℝ} (hp0 : 0 ≤ p)
     (hp1 : p ≤ 1) (f : Finset α → ℝ) :
     ∃ S ∈ U.powerset, ∑ T ∈ U.powerset, wt U p T * f T ≤ f S := by

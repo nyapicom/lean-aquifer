@@ -375,7 +375,28 @@ async def get(id_or_name: str, fields: list[str] | None = None) -> dict:
                 r["source"] = body
             elif body:
                 r["source_chars"] = len(body)
+        else:
+            # not found: the constants whose names end the same way. `Erdos79.graphRamsey` (the
+            # problem file opens `SimpleGraph`) is `SimpleGraph.graphRamsey`, found only by two
+            # more `search(name=)` calls (dogfood/log/2026-12-11-erdos79-minimal.md friction 3)
+            close = await close_names(id_or_name)
+            if close:
+                r["did_you_mean"] = close
     return finish(r)
+
+
+async def close_names(name: str, limit: int = 5) -> list[dict]:
+    """Constants with names close to `name`, those ending in its last component first."""
+    last = name.rpartition(".")[2]
+    queries = [name] + ([last] if last != name else [])
+    found = await lean.request({"op": "names", "queries": queries, "limit": limit})
+    out: list[dict] = []
+    for res in found.get("results", []) if isinstance(found, dict) else []:
+        for c in res["candidates"]:
+            if all(c["name"] != o["name"] for o in out):
+                out.append({k: c[k] for k in ("name", "type", "module") if c.get(k)})
+    out.sort(key=lambda c: not (c["name"] == last or c["name"].endswith("." + last)))
+    return out[:limit]
 
 
 @mcp.tool(structured_output=False)
@@ -632,14 +653,17 @@ def camel_joins(name: str) -> list[str]:
     return [n for _, n in out][:3]
 
 
-async def suggest_names(r: dict) -> None:
+async def suggest_names(r: dict, file: str | None = None, own: list[str] | None = None) -> None:
     """Attach `did_you_mean` (constants with close names, and their types) to each error about an
     unknown identifier: guessed Mathlib names were the most frequent friction (ADR 0018 addendum 4).
     An error applying a constant (`Function expected`, `Application type mismatch`) carries its
     variants `c₀` and `c'` when they exist: the name was right but Mathlib moved the version with
     these arguments (dogfood/log/2026-12-02-erdos50-schoenberg.md friction 2).
     A name Mathlib renamed and then deleted (`renames`) gets the current name first, with
-    `renamed_from` (dogfood/log/2026-12-03-erdos61-erha89.md friction 5, 8, 10)."""
+    `renamed_from` (dogfood/log/2026-12-03-erdos61-erha89.md friction 5, 8, 10).
+    The file's own declarations `own` ending in the same component come first (`hF.foo` looked
+    for `SimpleGraph.IsAcyclic.foo`, the file had `Erdos79Minimal.IsAcyclic.foo`), and a candidate
+    of a module the file does not import carries `import` (Erdős 79 friction 4)."""
     wanted: dict[str, list[dict]] = {}
     variants: dict[str, list[str]] = {}
     renamed: dict[str, list[str]] = {}
@@ -673,10 +697,15 @@ async def suggest_names(r: dict) -> None:
                + list(dict.fromkeys(fields.values()))[:3])
     if not queries:
         return
-    found = await lean.request({"op": "names", "queries": queries, "limit": 5})
+    req = {"op": "names", "queries": queries, "limit": 5}
+    if file is not None:
+        req["file"] = file
+    found = await lean.request(req)
     exact: dict[str, dict] = {}
     for res in found.get("results", []) if isinstance(found, dict) else []:
-        cands = [{k: c[k] for k in ("name", "type")} for c in res["candidates"]]
+        cands = [dict({k: c[k] for k in ("name", "type")},
+                      **({"import": c["module"]} if c.get("outside_imports") and c.get("module") else {}))
+                 for c in res["candidates"]]
         if res["query"] in wanted:
             wanted[res["query"]] = cands
         exact.update({c["name"]: c for c in cands if c["name"] == res["query"]})
@@ -705,6 +734,11 @@ async def suggest_names(r: dict) -> None:
         if first:
             names = {c["name"] for c in first}
             wanted[name] = first + [c for c in wanted.get(name, []) if c["name"] not in names]
+    for name in wanted:
+        mine = own_like(name, own or [])
+        if mine:
+            names = {c["name"] for c in mine}
+            wanted[name] = mine + [c for c in wanted[name] if c["name"] not in names]
     for m in r.get("messages", []):
         if m.get("severity") != "error" or "note_local_scope" in m:
             continue
@@ -712,10 +746,88 @@ async def suggest_names(r: dict) -> None:
         if match:
             if wanted.get((match.group(1) or match.group(2)).strip("«»")):
                 m["did_you_mean"] = wanted[(match.group(1) or match.group(2)).strip("«»")]
+                if any("import" in c for c in m["did_you_mean"]):
+                    m["note_import"] = ("a candidate with `import` is in a module the file does not "
+                                        "import: add that import to use it")
         elif (match := MISAPPLIED.search(m.get("text", ""))):
             found_variants = [exact[v] for v in variants.get(match.group(1) or match.group(2), []) if v in exact]
             if found_variants:
                 m["did_you_mean"] = found_variants
+
+
+NOT_FUNCTION = re.compile(r"^Function expected at\n\s+(.+?)\nbut this term has type\n\s+@?([^\s()]+)", re.S)
+
+
+async def explain_not_function(r: dict) -> None:
+    """A term applied as a function whose type is a structure or class (`G.loopless v`, where
+    `loopless : Std.Irrefl G.Adj` after a Mathlib change): the API of that type, whose fields are
+    what to apply (`Std.Irrefl.irrefl`; dogfood/log/2026-12-11-erdos79-minimal.md friction 4)."""
+    for m in r.get("messages", []):
+        if m.get("severity") != "error" or m.get("did_you_mean"):
+            continue
+        mm = NOT_FUNCTION.match(m.get("text", ""))
+        if not mm or "." not in mm.group(2) and not mm.group(2)[:1].isupper():
+            continue
+        head = mm.group(2)
+        listed = await lean.request({"op": "module_decls", "module": head})
+        members = [] if not isinstance(listed, dict) or listed.get("kind") != "namespace" else \
+            [head + "." + n for ns in listed["modules"].values() for n in ns]
+        members = [n for n in members if not re.search(r"\.(?:mk|rec|casesOn|recOn|noConfusion\w*|ext_iff|"
+                                                       r"mk\.inj\w*|ctorIdx|\w*_def)$", n)][:8]
+        if not members:
+            continue
+        brief = await lean.request({"op": "decl_brief", "names": members})
+        types = {c["name"]: c.get("type", "") for c in brief.get("decls", [])} if isinstance(brief, dict) else {}
+        m["api"] = [{"name": n, "type": types.get(n, "")[:200]} for n in members]
+        m["note_not_function"] = (f"`{mm.group(1).strip()}` is a proof or value of the structure `{head}`, not a "
+                                  "function: apply one of its fields or lemmas in `api` "
+                                  f"(e.g. `{members[0]} …`, or `h.{members[0].rpartition('.')[2]} …`)")
+
+
+def drop_self_fixes(r: dict) -> None:
+    """`library_fixes` found by searching the environment after the file may use the file's own
+    declarations that are not proved (the declaration being proved itself, with its error turned
+    into `sorry`): drop those."""
+    bad = {d["name"] for d in r.get("decls", []) if isinstance(d, dict) and d.get("trust") not in ("L1", "L2")}
+    if not bad:
+        return
+    for m in r.get("messages", []):
+        fixes = m.get("library_fixes")
+        if not fixes:
+            continue
+        kept = [f for f in fixes if not any(re.search(r"(?<![\w.])(?:_root_\.)?" + re.escape(n) + r"(?![\w'])",
+                                                      f.get("by", "")) for n in bad)]
+        if kept:
+            m["library_fixes"] = kept
+        else:
+            m.pop("library_fixes")
+
+
+def own_like(name: str, own: list[str]) -> list[dict]:
+    """The file's own declarations whose name ends like `name` (at least its last component),
+    longest common ending first. For a name looked up by dot notation the note says how to
+    declare it."""
+    parts = name.split(".")
+    scored = []
+    for d in own:
+        if d == name:
+            continue
+        ps = d.split(".")
+        k = 0
+        while k < min(len(ps), len(parts)) and ps[-1 - k] == parts[-1 - k]:
+            k += 1
+        if k:
+            scored.append((-k, d))
+    out = []
+    for _, d in sorted(scored)[:2]:
+        c = {"name": d, "in_this_file": True}
+        if len(parts) > 1:
+            c["note"] = (f"declared in this file as `{d}`, but `{name}` was looked up: call it by its full "
+                         f"name (`{d} h …`), or, for dot notation `h.{parts[-1]}`, declare it in the namespace "
+                         f"of the head constant of `h`'s type (`theorem _root_.<Head>.{parts[-1]}`; Lean "
+                         f"also tries the heads it unfolds to, and names the last one tried)")
+        out.append(c)
+    return out
 
 
 def compact_decls(r: dict, partial_check: bool = False) -> None:
@@ -845,6 +957,73 @@ def explain_hidden_args(m: dict) -> None:
                 "right). Reassociate first (`mul_assoc`, `add_assoc`) or rewrite a subterm")
 
 
+MISMATCH_TERM = re.compile(r"(?:mismatch|mismatch:)[^\n]*\n\s*(.*?)\nhas type", re.S)
+HEARTBEATS_DEFEQ = re.compile(r"timeout at `(?:isDefEq|whnf)`|isDefEq|whnf")
+
+
+def explain_subst(m: dict, file: str | None = None) -> None:
+    """`h ▸ e` rewrites with a motive Lean computes from the whole expected type, so an equation
+    whose side also occurs inside other types (`K` in the type of `overFin …`) changes those too,
+    and the mismatch then prints like one of hidden instances: `note_hidden_args` sent the proof
+    after instances (dogfood/log/2026-12-11-erdos79-minimal.md friction 5, Work 6)."""
+    text = m.get("text", "")
+    if m.get("severity") != "error" or not re.search(r"mismatch|motive", text):
+        return
+    # Lean reports the mismatch on the term after `▸`, so the `▸` is on the error's line
+    line = ""
+    if file and isinstance(m.get("line"), int):
+        lines = file.split("\n")
+        line = lines[m["line"] - 1] if 0 < m["line"] <= len(lines) else ""
+    if "▸" not in text and "▸" not in line:
+        return
+    m["note_subst"] = ("`h ▸ e` rewrites every occurrence of a side of `h` that the motive finds, also inside "
+                       "the types of other terms, so the result can differ from the expected type in places "
+                       "you did not mean (this is not an instance problem). Chain the equation instead "
+                       "(`lt_of_lt_of_eq e h`, `e.trans h`, `h ▸ e` → `by rw [h] at e; exact e`, or "
+                       "`Eq.mpr (congrArg … h) e`)")
+
+
+def explain_small(m: dict, file: str | None = None) -> None:
+    """Short notes for errors whose fix is one idiom (dogfood/log/2026-12-11-erdos79-minimal.md):
+    a missing `Decidable…` instance (friction 7), a lambda given for `s ⊆ t` (friction 5, Work 5),
+    a heartbeat timeout while unifying (friction 5, Work 3), `simp` that made no progress, with the
+    hypotheses it was asked to rewrite (friction 8)."""
+    if m.get("severity") != "error":
+        return
+    text = m.get("text", "")
+    if text.startswith("failed to synthesize") and re.search(r"\bDecidable(?:Pred|Rel|Eq)?\b", text):
+        m["note_decidable"] = ("no `Decidable` instance for this proposition: in a tactic proof start with "
+                               "`classical`; in a statement or definition put `open scoped Classical in` "
+                               "before the declaration (or take the instance as an argument "
+                               "`[DecidablePred p]`, so that lemmas stated with either unify)")
+    mm = MISMATCH.search(text)
+    term = MISMATCH_TERM.search(text)
+    if mm and term and term.group(1).lstrip().startswith("fun ") and \
+            re.search(r"⊆|⊂", mm.group(2).split("\n\n")[0]):
+        m["note_subset_binder"] = ("`s ⊆ t` unfolds to `∀ ⦃a⦄, a ∈ s → a ∈ t`: a `fun` is checked against it "
+                                   "without unfolding `a ∈ {x | P x}`, so extra binders (`fun a ha C => …`) or "
+                                   "a body of the unfolded type fail. Use `by intro a ha; …` (`intro` unfolds "
+                                   "the membership), or `fun a ha => show P a from …`")
+    if "maxHeartbeats" in text and HEARTBEATS_DEFEQ.search(text + " " + json.dumps(m.get("heartbeat_profile", ""))):
+        m["note_timeout_defeq"] = ("the time went into unifying terms (`isDefEq`/`whnf`): when the lemma's "
+                                   "statement matches the goal as printed, the cause is often instances that "
+                                   "differ (a `Decidable…`/`Fintype` from `classical` against the lemma's), "
+                                   "which Lean unfolds to compare. Try `convert h using n`, or state the lemma "
+                                   "with the instance as an argument")
+    if "made no progress" in text and m.get("hypotheses") and file and isinstance(m.get("line"), int):
+        lines = file.split("\n")
+        src = lines[m["line"] - 1] if 0 < m["line"] <= len(lines) else ""
+        at = re.search(r"\bat\s+([^\n⊢]+)", src)
+        if at:
+            names = set(re.findall(r"[^\s,]+", at.group(1)))
+            if "*" not in names:
+                picked = [h for h in m["hypotheses"] if h.get("name") in names]
+                if picked:
+                    m["hypotheses"] = picked
+        else:
+            m.pop("hypotheses")  # the target: `goal` shows it
+
+
 OMEGA_ATOMS = re.compile(r"^omega could not prove the goal:.*?\nwhere\n(.*)", re.S)
 LOCAL_DEF = re.compile(r"^\s*(?:set|let|obtain ⟨)\s*([^\s:=⟨⟩,]+)")
 
@@ -919,7 +1098,11 @@ def compact_messages(r: dict, file: str | None = None) -> None:
                     m["deprecated"] = first
                     break
         explain_hidden_args(m)
+        explain_subst(m, file)
+        if "note_subst" in m:
+            m.pop("note_hidden_args", None)
         explain_omega(m, file)
+        explain_small(m, file)
     if len(keep) < len(msgs):
         r["messages"] = keep
         r["style_warnings"] = len(msgs) - len(keep)
@@ -1092,10 +1275,14 @@ async def check(file: str, suggest: bool = True, details: bool = False,
     invocations ranked by inclusive consumption. Only the original error has a tactic location.
     An error about an unknown identifier carries `did_you_mean`: existing constants with close
     names and their types (a name Mathlib renamed and then deleted: the current name first, with
-    `renamed_from`); an error applying a constant carries its variants (`c₀`, `c'`) there, and an error on the
+    `renamed_from`; a declaration of your file ending alike first, with `in_this_file`; one in a module
+    the file does not import with `import`); an error applying a constant carries its variants (`c₀`, `c'`) there,
+    a structure applied as a function its `api`, and an error on the
     line of a deprecated name carries the deprecation (it names the replacement) in `deprecated`. A type
 mismatch carries the differing parts in `differs`; one that differs only in implicit or instance
-arguments (and a `rw` whose pattern occurs in the target as printed) carries `note_hidden_args`. A type
+arguments (and a `rw` whose pattern occurs in the target as printed) carries `note_hidden_args`, one
+    from `h ▸ e` `note_subst`. One-idiom fixes come as `note_decidable`, `note_subset_binder`,
+    `note_timeout_defeq`; "`simp` made no progress" carries the `goal` and the `hypotheses` it rewrites. A type
     mismatch or an unknown name (the first three errors) carries `library_fixes`: terms that library
     search (as `exact?`, over Mathlib) found for the failed term's expected type (`for: "expected"`)
     or from the mismatched term to its expected type (`for: "from_given"`); write `by` in place of
@@ -1103,8 +1290,8 @@ arguments (and a `rw` whose pattern occurs in the target as printed) carries `no
     `omega` carries `note_omega` when its atoms explain it (atoms printed alike, a `?m`, a `set`/`let` name). A name clash or ambiguity with a constant of a module your file does
     not import carries `outside_imports` (that constant and its module): the resident
     environment loads every corpus, `verify` would not see it; rename or qualify yours.
-    Declarations that use a constant of such a module (e.g. an instance found by search) are
-    listed in `uses_outside_imports`: `verify` may fail on them.
+    Declarations that use a constant of such a module are listed in `uses_outside_imports`:
+    `verify` may fail on them. Instances and `simp` lemmas of those modules are not used.
     A file that redeclares many served constants (a memo file already synced) is compiled
     with its own imports instead (`environment: "own_imports"`, no suggestions).
     Failed checks can include stored results for open goals. `proof_checked` means the proof
@@ -1181,6 +1368,10 @@ arguments (and a `rw` whose pattern occurs in the target as printed) carries `no
     if isinstance(r, dict) and r.get("ok") and not r.get("passed"):
         unrelated_outside(r)
         await note_ambiguous(r, file)
+    own = [d["name"] for d in r.get("decls", []) if isinstance(d, dict) and "name" in d] \
+        if isinstance(r, dict) else []
+    if isinstance(r, dict):
+        drop_self_fixes(r)
     if isinstance(r, dict) and not details:
         compact_decls(r, partial_check=bool(only))
         compact_messages(r, file)
@@ -1192,7 +1383,8 @@ arguments (and a `rw` whose pattern occurs in the target as printed) carries `no
         r["note_only"] = ("proofs of the theorems not in `only` were taken as `sorry`: run a full "
                           "`check` or `verify` before relying on the file")
     if isinstance(r, dict) and r.get("ok"):
-        await suggest_names(r)
+        await suggest_names(r, file, own)
+        await explain_not_function(r)
     goals = r.pop("open_goals", None) if isinstance(r, dict) else None
     if by_meaning and goals and not r.get("passed"):
         # Natural-language suggestions (ADR 0014): stored results related in meaning to an open

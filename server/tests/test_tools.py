@@ -128,6 +128,8 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         async def request(req):
             if req["op"] == "get":
                 return {"ok": False, "error": "not found"}
+            if req["op"] == "names":  # not found: close names (Erdős 79 friction 3)
+                return {"results": []}
             self.assertEqual(req["op"], "decl_brief")  # the whole type, not the name search's cut one
             return {"ok": True, "decls": [
                 {"name": n, "type": "Finset ℤ → Finset ℤ", "module": "FC.ErdosProblems.«53»", "kind": "definition"}
@@ -181,7 +183,7 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
                     {"severity": "error", "line": 3, "text": "Unknown identifier `Nat.Coprime.mul`"},
                     {"severity": "error", "line": 4, "text": "Invalid field `mul`: The environment does not contain `Nat.Coprime.mul`, so …"},
                     {"severity": "error", "line": 5, "text": "type mismatch"}]}
-            self.assertEqual(req, {"op": "names", "queries": ["Nat.Coprime.mul"], "limit": 5})
+            self.assertEqual(req, {"op": "names", "queries": ["Nat.Coprime.mul"], "limit": 5, "file": "source"})
             return {"ok": True, "results": [{"query": "Nat.Coprime.mul", "candidates": [
                 {"name": "Nat.Coprime.mul_right", "type": "…", "module": "Mathlib.X"}]}]}
         server = SimpleNamespace(request=AsyncMock(side_effect=request))
@@ -198,7 +200,8 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
                     {"severity": "error", "line": 3, "text": "Function expected at\n  Finset.prod_le_one ?m.34\nbut this term has type\n  …"},
                     {"severity": "error", "line": 3, "text": "Application type mismatch: The argument\n  h0\nhas type\n  …\nin the application\n  Finset.prod_le_one h0"},
                     {"severity": "error", "line": 5, "text": "Function expected at\n  h\nbut …"}]}
-            self.assertEqual(req, {"op": "names", "queries": ["Finset.prod_le_one₀", "Finset.prod_le_one'"], "limit": 5})
+            self.assertEqual(req, {"op": "names", "queries": ["Finset.prod_le_one₀", "Finset.prod_le_one'"], "limit": 5,
+                                   "file": "source"})
             return {"ok": True, "results": [
                 {"query": "Finset.prod_le_one₀", "candidates": [
                     {"name": "Finset.prod_le_one₀", "type": "(∀ i ∈ s, 0 ≤ f i) → …", "module": "M"},
@@ -912,3 +915,93 @@ class MessageNoteTests(unittest.IsolatedAsyncioTestCase):
             "Ambiguous term\n  mem_pi.mp h\nPossible interpretations:\n  Filter.mem_pi : …\n\n  Finset.mem_pi : …",
             "outside_imports": [{"name": "h", "module": "Compfiles.Usa1975P1"}]}])
         self.assertNotIn("outside_imports", r["messages"][0])
+
+    # dogfood/log/2026-12-11-erdos79-minimal.md (fix cycle 16)
+    async def test_subst_mismatch_is_not_explained_as_instances(self):
+        source = "theorem t : True := by\n  have := 1\n  exact htop ▸ map_lt hH\n"
+        r = await self.run_check([{"severity": "error", "line": 3, "text":
+            "Type mismatch\n  map_lt hH\nhas type\n  @Subgraph.map (Fin (Fintype.card ↑K.verts)) G0 ψ H < M\n"
+            "but is expected to have type\n  @Subgraph.map (Fin (Fintype.card ↑(map ψ ⊤).verts)) G0 ψ H < M"}], source)
+        m = r["messages"][0]
+        self.assertIn("lt_of_lt_of_eq", m["note_subst"])
+        self.assertNotIn("note_hidden_args", m)
+        self.assertIn("differs", m)
+
+    async def test_small_notes_for_one_idiom_errors(self):
+        source = "theorem t : True := by\n  simp only [coe_filter] at hS\n  simp\n"
+        r = await self.run_check([
+            {"severity": "error", "line": 1, "text": "failed to synthesize instance of type class\n"
+             "  DecidablePred fun v => G.Adj v v\n\nHint: …"},
+            {"severity": "error", "line": 1, "text": "Application type mismatch: The argument\n  fun m hm C => h C\n"
+             "has type\n  ∀ m ∈ {n | P n}, ∀ (C : Foo m), Q C\nbut is expected to have type\n  {n | P n} ⊆ ?m.43\n"
+             "in the application\n  csInf_le_csInf' hne fun m hm C => h C"},
+            {"severity": "error", "line": 1, "text": "(deterministic) timeout at `isDefEq`, maximum number of "
+             "heartbeats (200000) has been reached\nUse `set_option maxHeartbeats <num>` …"},
+            {"severity": "error", "line": 2, "text": "`simp` made no progress", "goal": "S < 3",
+             "hypotheses": [{"name": "x", "type": "ℕ"}, {"name": "hS", "type": "S ∈ {x ∈ s | x < 3}"}]},
+            {"severity": "error", "line": 3, "text": "`simp` made no progress", "goal": "S < 3",
+             "hypotheses": [{"name": "x", "type": "ℕ"}]}], source)
+        dec, sub, timeout, at_h, target = r["messages"]
+        self.assertIn("open scoped Classical in", dec["note_decidable"])
+        self.assertIn("intro", sub["note_subset_binder"])
+        self.assertIn("convert", timeout["note_timeout_defeq"])
+        self.assertEqual(at_h["hypotheses"], [{"name": "hS", "type": "S ∈ {x ∈ s | x < 3}"}])
+        self.assertNotIn("hypotheses", target)
+
+    async def test_library_fixes_using_the_unproved_declaration_are_dropped(self):
+        async def answer(req):
+            return {"ok": True, "passed": False, "messages": [
+                {"severity": "error", "line": 3, "text": "Unknown identifier `comap_compl`", "library_fixes": [
+                    {"for": "expected", "replace": "comap_compl", "by": "_root_.Scratch.cc G f", "goals_left": 0},
+                    {"for": "expected", "replace": "comap_compl", "by": "SimpleGraph.comap_compl f", "goals_left": 0}]}],
+                "decls": [{"name": "Scratch.cc", "trust": "rejected", "axioms": ["sorryAx"]}]}
+        with patch.object(main, "lean", SimpleNamespace(request=AsyncMock(side_effect=answer)), create=True):
+            r = await main.check("source", suggest=False)
+        self.assertEqual([f["by"] for f in r["messages"][0]["library_fixes"]], ["SimpleGraph.comap_compl f"])
+
+    async def test_unknown_names_offer_own_declarations_and_imports(self):
+        messages = [
+            {"severity": "error", "text": "Invalid field `foo`: The environment does not contain `Function.foo`, so …"},
+            {"severity": "error", "text": "Unknown identifier `comap_compl`"}]
+        server = SimpleNamespace(request=AsyncMock(return_value={"results": [
+            {"query": "Function.foo", "candidates": [{"name": "Function.mt", "type": "…", "module": "Init"}]},
+            {"query": "comap_compl", "candidates": [
+                {"name": "AquiferMemo.comap_compl_embedding", "type": "…", "module": "AquiferMemo.InducedFree",
+                 "outside_imports": True}]}]}))
+        with patch.object(main, "lean", server, create=True):
+            await main.suggest_names({"messages": messages}, "import Mathlib\n", ["Scratch.IsAcyclic.foo", "Scratch.cc"])
+        self.assertEqual(server.request.await_args.args[0]["file"], "import Mathlib\n")
+        own = messages[0]["did_you_mean"][0]
+        self.assertEqual(own["name"], "Scratch.IsAcyclic.foo")
+        self.assertTrue(own["in_this_file"])
+        self.assertIn("full name", own["note"])
+        self.assertEqual(messages[1]["did_you_mean"][0]["import"], "AquiferMemo.InducedFree")
+        self.assertIn("import", messages[1]["note_import"])
+
+    async def test_a_structure_applied_as_a_function_gets_its_api(self):
+        async def answer(req):
+            if req["op"] == "module_decls":
+                return {"ok": True, "kind": "namespace", "modules": {"Init.Core": ["irrefl", "mk", "rec"]}}
+            if req["op"] == "decl_brief":
+                return {"ok": True, "decls": [{"name": "Std.Irrefl.irrefl", "type": "∀ (a : α), ¬r a a"}]}
+            return {"results": []}
+        r = {"messages": [{"severity": "error", "text": "Function expected at\n  G.loopless\nbut this term has type\n"
+                           "  Std.Irrefl G.Adj\n\nNote: Expected a function …"}]}
+        with patch.object(main, "lean", SimpleNamespace(request=AsyncMock(side_effect=answer)), create=True):
+            await main.explain_not_function(r)
+        m = r["messages"][0]
+        self.assertEqual(m["api"], [{"name": "Std.Irrefl.irrefl", "type": "∀ (a : α), ¬r a a"}])
+        self.assertIn("Std.Irrefl", m["note_not_function"])
+
+    async def test_get_not_found_offers_names_ending_alike(self):
+        async def answer(req):
+            if req["op"] == "names":
+                return {"results": [{"query": q, "candidates": [
+                    {"name": "Erdos79.IsRamseySizeLinear", "type": "…", "module": "M"},
+                    {"name": "SimpleGraph.graphRamsey", "type": "…", "module": "FC"}]} for q in req["queries"]]}
+            if req["op"] == "decl_brief":
+                return {"ok": True, "decls": []}
+            return {"ok": False, "error": "not found"}
+        with patch.object(main, "lean", SimpleNamespace(request=AsyncMock(side_effect=answer)), create=True):
+            r = await main.get("Erdos79.graphRamsey")
+        self.assertEqual(r["did_you_mean"][0]["name"], "SimpleGraph.graphRamsey")

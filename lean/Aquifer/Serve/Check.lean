@@ -4,7 +4,8 @@ server, and report the messages and the axioms of each new declaration.
 
 The file's imports must be modules of the loaded environment; they are not loaded again, and the
 file sees the whole loaded environment (so a file that forgets an import may pass here). This keeps
-the answer within seconds.
+the answer within seconds. Instances and `simp` lemmas of modules the file does not import are
+erased first (`restrictToImports`), since they change what elaboration chooses.
 -/
 import Lean
 
@@ -256,9 +257,32 @@ def libraryFixes (trees : Array InfoTree) (src : String) (p : String.Pos.Raw) (m
   return kept.map fun (kind, old, new, left) => Json.mkObj [("for", kind), ("replace", old), ("by", new),
     ("goals_left", left)]
 
+/-- Erase the instances and default `simp` lemmas of the modules outside `reach` from the
+resident environment. Constants stay (an unknown-import name is reported by `outsideImports`), but
+instance search and `simp` see only what `verify` would: the resident `check` chose Compfiles'
+`Imo2020P4.instFintypeEdgeSetOfFinite`, and proofs behaved differently in `check` and `verify`
+(dogfood/log/2026-12-11-erdos79-minimal.md friction 2, 78 friction 4). -/
+def restrictToImports (env : Environment) (reach : NameSet) : Environment := Id.run do
+  let outside (n : Name) : Bool := match env.getModuleIdxFor? n with
+    | some i => !reach.contains env.header.moduleNames[i.toNat]!
+    | none => false
+  let insts := Meta.instanceExtension.getState env
+  let insts := insts.instanceNames.foldl (init := insts) fun d n _ =>
+    if outside n then d.eraseCore n else d
+  let env := Meta.instanceExtension.modifyState env fun _ => insts
+  let simps := Meta.simpExtension.getState env
+  let simps := simps.lemmaNames.fold (init := simps) fun d o => match o with
+    | .decl n .. => if outside n then d.eraseCore o else d
+    | _ => d
+  Meta.simpExtension.modifyState env fun _ => simps
+
 def checkFile (env : Environment) (src : String) (opts : Options := {})
-    (forbidden : NameSet := {}) (profileTimeouts := false) (fixes : Bool := false) :
+    (forbidden : NameSet := {}) (profileTimeouts := false) (fixes : Bool := false)
+    (restrict : Option NameSet := none) :
     IO (Except String CheckResult) := do
+  let env := match restrict with
+    | some reach => restrictToImports env reach
+    | none => env
   let inputCtx := Parser.mkInputContext src "<check>"
   let (header, parserState, headerMsgs) ← Parser.parseHeader inputCtx
   if headerMsgs.hasErrors then
@@ -325,7 +349,11 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
             ("tactics", toJson ((ranked.take 5).map fun step => Json.mkObj [
               ("kind", toJson step.tag), ("inclusive_raw_heartbeats", toJson (rawHeartbeats step))]))])
           break
-    if m.severity == .error && (text.contains "maximum recursion depth" || text.contains "maxHeartbeats") then
+    -- "`simp` made no progress": the hypotheses at the tactic, since the form of `h` in
+    -- `simp … at h` was guessed (dogfood/log/2026-12-11-erdos79-minimal.md friction 8)
+    let noProgress := (text.splitOn "made no progress").length > 1
+    if m.severity == .error && (text.contains "maximum recursion depth" || text.contains "maxHeartbeats" ||
+        noProgress) then
       let raw := inputCtx.fileMap.ofPosition pos
       if let some site := sites.find? (·.errorPos == some raw) then
         message := message.setObjVal! "tactic" (Json.mkObj [("line", toJson site.line),
@@ -335,6 +363,18 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
             return toString (← Meta.ppExpr (← instantiateMVars site.type))
           message := message.setObjVal! "goal" (toJson (goal.take 600).toString)
         catch _ => pure ()
+        if noProgress then
+          try
+            let hyps ← site.ctx.runMetaM site.lctx do
+              let mut out := #[]
+              for d in site.lctx do
+                if d.isImplementationDetail then continue
+                let t := toString (← Meta.ppExpr (← instantiateMVars d.type))
+                out := out.push <| Json.mkObj [("name", toJson d.userName.toString),
+                  ("type", toJson (if t.length > 300 then (t.take 300).toString ++ " …" else t))]
+              return out
+            message := message.setObjVal! "hypotheses" (Json.arr (hyps.extract (hyps.size - min hyps.size 30) hyps.size))
+          catch _ => pure ()
     let mismatch := text.contains "mismatch"
     if m.severity == .error && fixesLeft > 0 && (mismatch || text.startsWith "Unknown identifier " ||
         text.startsWith "Unknown constant ") then
