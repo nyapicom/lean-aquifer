@@ -27,7 +27,7 @@ because we choose the host graph dense enough):
    subgraph `G` of `G0` (finite poset). `G` is not a forest (4), so it has a cycle, of length
    `≥ N`, so `≥ N` vertices; proper subgraphs are RSL by minimality. Transport to `Fin n`.
 
-Next: Plan done (2026-12-11). Work section 1 (weighted sums), then 5, 4, 2, 3, 6.
+Next: Work section 5 (bookkeeping), then 4, 2, 3, 6.
 -/
 import FormalConjectures.ErdosProblems.«79»
 import AquiferMemo.Ramsey
@@ -45,29 +45,93 @@ noncomputable def wt {α : Type*} (U : Finset α) (p : ℝ) (S : Finset α) : �
 
 theorem wt_nonneg {α : Type*} (U S : Finset α) {p : ℝ} (hp0 : 0 ≤ p) (hp1 : p ≤ 1) :
     0 ≤ wt U p S := by
-  sorry
+  unfold wt
+  have : 0 ≤ 1 - p := by linarith
+  positivity
 
 theorem sum_wt {α : Type*} [DecidableEq α] (U : Finset α) (p : ℝ) :
     ∑ S ∈ U.powerset, wt U p S = 1 := by
-  sorry
+  simp only [wt]
+  rw [Finset.sum_pow_mul_eq_add_pow]
+  simp
 
 theorem sum_wt_superset {α : Type*} [DecidableEq α] {U T : Finset α} (hT : T ⊆ U) (p : ℝ) :
     ∑ S ∈ U.powerset with T ⊆ S, wt U p S = p ^ T.card := by
-  sorry
+  rw [← mul_one (p ^ T.card), ← sum_wt (U \ T) p, Finset.mul_sum]
+  apply Finset.sum_nbij' (fun S => S \ T) (fun R => R ∪ T)
+  · intro S hS
+    simp only [Finset.mem_filter, Finset.mem_powerset] at hS ⊢
+    exact Finset.sdiff_subset_sdiff hS.1 le_rfl
+  · intro R hR
+    simp only [Finset.mem_filter, Finset.mem_powerset] at hR ⊢
+    exact ⟨Finset.union_subset (hR.trans Finset.sdiff_subset) hT, Finset.subset_union_right⟩
+  · intro S hS
+    simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_powerset] at hS
+    exact Finset.sdiff_union_of_subset hS.2
+  · intro R hR
+    simp only [Finset.mem_coe, Finset.mem_powerset] at hR
+    exact Finset.union_sdiff_cancel_right (Finset.disjoint_of_subset_left hR sdiff_disjoint)
+  · intro S hS
+    simp only [Finset.mem_filter, Finset.mem_powerset] at hS
+    obtain ⟨hSU, hTS⟩ := hS
+    have h1 : (S \ T).card = S.card - T.card := Finset.card_sdiff_of_subset hTS
+    have h2 : (U \ T).card = U.card - T.card := Finset.card_sdiff_of_subset hT
+    have h3 := Finset.card_le_card hTS
+    have h4 := Finset.card_le_card hSU
+    simp only [wt, h1, h2]
+    obtain ⟨k, hk⟩ := Nat.exists_eq_add_of_le h3
+    obtain ⟨m, hm⟩ := Nat.exists_eq_add_of_le h4
+    rw [hm, hk]
+    simp only [Nat.add_sub_cancel_left]
+    rw [show T.card + k + m - T.card = k + m by omega, Nat.add_sub_cancel_left, pow_add]
+    ring
+
+/-- For `S ⊆ U`, the weight of `S` with parameter `p` is the weight of its complement `U \ S`
+with parameter `1 - p` (swap the roles of taken and not taken). -/
+theorem wt_compl {α : Type*} [DecidableEq α] {U S : Finset α} (hS : S ⊆ U) (p : ℝ) :
+    wt U p S = wt U (1 - p) (U \ S) := by
+  have h1 : (U \ S).card = U.card - S.card := Finset.card_sdiff_of_subset hS
+  have h2 := Finset.card_le_card hS
+  simp only [wt, h1, sub_sub_cancel]
+  rw [Nat.sub_sub_self h2, mul_comm]
 
 theorem sum_wt_disjoint {α : Type*} [DecidableEq α] {U T : Finset α} (hT : T ⊆ U) (p : ℝ) :
     ∑ S ∈ U.powerset with Disjoint T S, wt U p S = (1 - p) ^ T.card := by
-  sorry
+  rw [← sum_wt_superset hT (1 - p)]
+  apply Finset.sum_nbij' (fun S => U \ S) (fun S => U \ S)
+  · intro S hS
+    simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_powerset] at hS ⊢
+    exact ⟨Finset.sdiff_subset, Finset.subset_sdiff.2 ⟨hT, hS.2⟩⟩
+  · intro S hS
+    simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_powerset] at hS ⊢
+    exact ⟨Finset.sdiff_subset, Finset.disjoint_sdiff.mono_left hS.2⟩
+  · intro S hS
+    simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_powerset] at hS
+    exact Finset.sdiff_sdiff_eq_self hS.1
+  · intro S hS
+    simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_powerset] at hS
+    exact Finset.sdiff_sdiff_eq_self hS.1
+  · intro S hS
+    simp only [Finset.mem_filter, Finset.mem_powerset] at hS
+    exact wt_compl hS.1 p
 
 theorem exists_le_sum_wt {α : Type*} [DecidableEq α] (U : Finset α) {p : ℝ} (hp0 : 0 ≤ p)
     (hp1 : p ≤ 1) (f : Finset α → ℝ) :
     ∃ S ∈ U.powerset, f S ≤ ∑ T ∈ U.powerset, wt U p T * f T := by
-  sorry
+  obtain ⟨S, hS, hmin⟩ := U.powerset.exists_min_image f ⟨∅, Finset.empty_mem_powerset U⟩
+  refine ⟨S, hS, ?_⟩
+  calc f S = ∑ T ∈ U.powerset, wt U p T * f S := by rw [← Finset.sum_mul, sum_wt, one_mul]
+    _ ≤ _ := Finset.sum_le_sum fun T hT =>
+      mul_le_mul_of_nonneg_left (hmin T hT) (wt_nonneg U T hp0 hp1)
 
 theorem exists_sum_wt_le {α : Type*} [DecidableEq α] (U : Finset α) {p : ℝ} (hp0 : 0 ≤ p)
     (hp1 : p ≤ 1) (f : Finset α → ℝ) :
     ∃ S ∈ U.powerset, ∑ T ∈ U.powerset, wt U p T * f T ≤ f S := by
-  sorry
+  obtain ⟨S, hS, hmax⟩ := U.powerset.exists_max_image f ⟨∅, Finset.empty_mem_powerset U⟩
+  refine ⟨S, hS, ?_⟩
+  calc _ ≤ ∑ T ∈ U.powerset, wt U p T * f S := Finset.sum_le_sum fun T hT =>
+        mul_le_mul_of_nonneg_left (hmax T hT) (wt_nonneg U T hp0 hp1)
+    _ = f S := by rw [← Finset.sum_mul, sum_wt, one_mul]
 
 /-! ### Section 5: bookkeeping on `graphRamsey` and `IsRamseySizeLinear` -/
 

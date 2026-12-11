@@ -36,3 +36,34 @@
      そうでなければ貪欲な独立集合、`c = 2t`）
   5. `graphRamsey` の集合が空でない、RSL は含まれるグラフに遺伝する
   6. `erdos_79`: 極小の部分グラフを取り `Fin n` に移す
+
+## Work 1 (weighted sums)
+
+- 埋めた: `wt_nonneg`・`sum_wt`・`sum_wt_superset`・`sum_wt_disjoint`・`exists_le_sum_wt`・
+  `exists_sum_wt_le`（全て L1）。補題を 1 つ追加: `wt_compl`（`S ⊆ U` なら
+  `wt U p S = wt U (1 - p) (U \ S)`）。
+- `search(name="sum_pow_mul_eq_add_pow")`: `Finset.sum_pow_mul_eq_add_pow`（powerset 上の二項定理）が
+  そのまま出て、`sum_wt` は `simp only [wt]; rw [...]; simp` の 3 行。
+- `sum_wt_superset`: `Finset.sum_nbij'`（`S ↦ S \ T`、`R ↦ R ∪ T`）で `p ^ #T * sum_wt (U \ T)` に移し、
+  重みの等式は `#S = #T + k`・`#U = #S + m` と置いて `pow_add`・`ring`。`sum_wt_disjoint` は
+  `U \ ·` の全単射と `wt_compl` で superset の場合（`1 - p`）に帰着。
+- `exists_*`: `Finset.exists_min_image`・`exists_max_image` で最小・最大の `f S` を取り、重みの和が 1
+  なので平均はその間（背理法は不要）。
+- `check` の `library_fixes` が `Finset.disjoint_sdiff_self_left`（存在しない名前）を
+  `sdiff_disjoint` に直す候補を出し、そのまま通った。
+
+friction:
+
+1. `sum_nbij'` の各ゴールで `simp only [Finset.coe_filter, …] at hS` が 8 か所「`simp` made no
+   progress」。`check` はその位置の仮定の形（`hS : S ∈ ↑(filter …)` か `S ∈ filter …` か）を出さない
+   ので、推測で書き直した。no progress のときはその位置のゴールと対象の仮定を添えてほしい
+   （費用: check 1）。
+
+## Work 1 の数字（参考。全体の `## 数字` は Finish で）
+
+check: 4
+search_query: 0
+search_name: 1
+search_source: 0
+grep_outside: 0
+memo_reused: 0
