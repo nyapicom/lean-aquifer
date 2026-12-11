@@ -67,3 +67,39 @@ search_name: 1
 search_source: 0
 grep_outside: 0
 memo_reused: 0
+
+## Work 5 (bookkeeping)
+
+- 埋めた: `graphRamsey_set_nonempty`・`IsRamseySizeLinear.of_isContained`（どちらも L1、補題の追加なし）。
+- 定義: `get("Erdos79.graphRamsey")`・`get("Erdos79.IsRamseySizeLinear")` は not found。
+  `search(name="graphRamsey")`・`search(name="IsRamseySizeLinear")` で `SimpleGraph.*`
+  （`FormalConjecturesForMathlib.Combinatorics.SimpleGraph.Ramsey`）と分かり、`get` で定義の本文
+  （`IsRamseySizeLinear` は `∃ c > (0 : ℝ), ∀ n (H : SimpleGraph (Fin n)) [DecidableRel H.Adj], … → (graphRamsey G H : ℝ) ≤ c * #E(H)`）を見た。
+- 空でない: `search(source="memo:Ramsey")` でメモ `AquiferMemo.exists_ramsey`（`4 ^ k ≤ card V` なら
+  `¬G.CliqueFree k ∨ ¬Gᶜ.CliqueFree k`）を見つけて再利用。`k = card α + card β`、`n = 4 ^ k`。
+  `search(name="CliqueFree isContained top")` で `not_cliqueFree_iff_top_isContained` と
+  `isContained_top_iff`（`G ⊑ ⊤ ↔ Nonempty (V ↪ W)`）が一度に出た。埋め込みは
+  `Fintype.equivFin` と `Fin.castLEEmb`、あとは `IsContained.trans`。初回の `check` で通った。
+- 遺伝: `search(query="sInf s ≤ sInf t for t ⊆ s nonempty sets of natural numbers")` で
+  `csInf_le_csInf'`（`ConditionallyCompleteLinearOrderBot`、`t.Nonempty → t ⊆ s → sInf s ≤ sInf t`）。
+  同じ `c` を使い、`exact_mod_cast` で実数に上げた。
+
+friction:
+
+1. `get` が formal-conjectures の問題ファイルが `open` している名前空間の短い名前
+   （`Erdos79.graphRamsey`、実体は `SimpleGraph.graphRamsey`）で not found を返すだけだった。
+   not found のときに `search(name=)` 相当の候補（末尾の名前が一致する定数）を添えてほしい
+   （費用: get 2, search_name 2）。
+2. `Set` の包含 `s ⊆ t` に `fun m hm C => …` を渡すと、束縛子が `⦃a⦄` なので型の不一致になった。
+   `library_fixes` は `Set.ofPred_subset_ofPred_of_imp` などの通る形を出した（有用）が、
+   `differs` は「関数 vs `⊆`」としか言わず、原因（`⊆` を `intro` で開くか `fun _ hm` にする）は
+   出なかった。`intro _ hm C` に書き換えて通した（費用: check 1）。
+
+## Work 5 の数字（参考。全体の `## 数字` は Finish で）
+
+check: 4
+search_query: 1
+search_name: 3
+search_source: 1
+grep_outside: 0
+memo_reused: 1

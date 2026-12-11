@@ -27,7 +27,7 @@ because we choose the host graph dense enough):
    subgraph `G` of `G0` (finite poset). `G` is not a forest (4), so it has a cycle, of length
    `≥ N`, so `≥ N` vertices; proper subgraphs are RSL by minimality. Transport to `Fin n`.
 
-Next: Work section 5 (bookkeeping), then 4, 2, 3, 6.
+Next: Work section 4 (forests are RSL), then 2, 3, 6.
 -/
 import FormalConjectures.ErdosProblems.«79»
 import AquiferMemo.Ramsey
@@ -139,13 +139,26 @@ theorem exists_sum_wt_le {α : Type*} [DecidableEq α] (U : Finset α) {p : ℝ}
 theorem graphRamsey_set_nonempty {α β : Type*} [Fintype α] [Fintype β] (G : SimpleGraph α)
     (H : SimpleGraph β) :
     {n : ℕ | ∀ C : SimpleGraph (Fin n), G.IsContained C ∨ H.IsContained Cᶜ}.Nonempty := by
-  sorry
+  set k := Fintype.card α + Fintype.card β
+  refine ⟨4 ^ k, fun C => ?_⟩
+  have hα : G.IsContained (⊤ : SimpleGraph (Fin k)) :=
+    isContained_top_iff.2 ⟨(Fintype.equivFin α).toEmbedding.trans
+      (Fin.castLEEmb (by omega))⟩
+  have hβ : H.IsContained (⊤ : SimpleGraph (Fin k)) :=
+    isContained_top_iff.2 ⟨(Fintype.equivFin β).toEmbedding.trans
+      (Fin.castLEEmb (by omega))⟩
+  rcases AquiferMemo.exists_ramsey k (by simp) C with h | h
+  · exact Or.inl (hα.trans ((not_cliqueFree_iff_top_isContained k).1 h))
+  · exact Or.inr (hβ.trans ((not_cliqueFree_iff_top_isContained k).1 h))
 
 /-- A graph contained in an RSL graph is RSL. -/
 theorem IsRamseySizeLinear.of_isContained {α β : Type*} [Fintype α] [Fintype β]
     {G : SimpleGraph α} {G' : SimpleGraph β} (h : G'.IsContained G)
     (hG : G.IsRamseySizeLinear) : G'.IsRamseySizeLinear := by
-  sorry
+  obtain ⟨c, hc, hG⟩ := hG
+  refine ⟨c, hc, fun n H _ hH => le_trans ?_ (hG n H hH)⟩
+  exact_mod_cast csInf_le_csInf' (graphRamsey_set_nonempty G H) <| by
+    intro _ hm C; exact (hm C).imp_left h.trans
 
 /-! ### Section 4: forests are Ramsey size linear -/
 
