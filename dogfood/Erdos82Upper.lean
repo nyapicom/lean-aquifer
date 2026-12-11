@@ -20,7 +20,7 @@ fair (`fst = true`, weight 1/2, `snd` a fair bit) or not (`snd = true` with weig
 9. Arithmetic: `K n = ⌈100 √n log^{3/4} n⌉`, `L = ⌊k / log n⌋`, `T = ⌊e^{-5} k^{3/2}⌋`.
 10. A good graph exists; `F n ≤ K n`; `IsBigO`.
 
-Next: Work 5 (§6 case 2 combinatorics). Paper summary with the full redesign and constants: scratchpad of
+Next: Work 6 (§7 case 1 counting). Paper summary with the full redesign and constants: scratchpad of
 session f25df770, `erdos82/paper-summary.md` (path shortened: the full one would open a nested comment).
 -/
 import FormalConjectures.ErdosProblems.«82»
@@ -927,25 +927,346 @@ noncomputable def lowHalf {n : ℕ} (U : Finset (Fin n)) : Finset (Fin n) :=
 noncomputable def highHalf {n : ℕ} (U : Finset (Fin n)) : Finset (Fin n) :=
   U.filter (fun v => nthv U (#U - #U / 2) ≤ v)
 
+/-- `nthv U i` is the `i`-th value of the order embedding, for `i < #U`. -/
+theorem nthv_eq {n : ℕ} (U : Finset (Fin n)) {i : ℕ} (hi : i < #U) :
+    nthv U i = ((U.orderEmbOfFin rfl ⟨i, hi⟩ : Fin n) : ℕ) := by
+  simp [nthv, hi]
+
+/-- `nthv U` is strictly increasing on `[0, #U)`. -/
+theorem nthv_lt_nthv {n : ℕ} (U : Finset (Fin n)) {i j : ℕ} (hij : i < j) (hj : j < #U) :
+    nthv U i < nthv U j := by
+  rw [nthv_eq U (hij.trans hj), nthv_eq U hj]
+  exact Fin.lt_def.mp ((U.orderEmbOfFin rfl).lt_iff_lt.mpr (Fin.mk_lt_mk.mpr hij))
+
+/-- `nthv U` is monotone on `[0, #U)`. -/
+theorem nthv_le_nthv {n : ℕ} (U : Finset (Fin n)) {i j : ℕ} (hij : i ≤ j) (hj : j < #U) :
+    nthv U i ≤ nthv U j := by
+  rcases hij.lt_or_eq with h | rfl
+  · exact (nthv_lt_nthv U h hj).le
+  · exact le_rfl
+
+/-- Every element of `U` is `nthv U j` for some `j < #U`. -/
+theorem exists_nthv {n : ℕ} {U : Finset (Fin n)} {v : Fin n} (hv : v ∈ U) :
+    ∃ j < #U, nthv U j = (v : ℕ) := by
+  have hr : v ∈ Set.range (U.orderEmbOfFin rfl) := by
+    rw [range_orderEmbOfFin]; exact hv
+  obtain ⟨j, rfl⟩ := hr
+  exact ⟨j, j.isLt, nthv_eq U j.isLt⟩
+
+/-- `#{v ∈ U | v < u_i} = i` for `i < #U`. -/
+theorem card_filter_lt_nthv {n : ℕ} (U : Finset (Fin n)) {i : ℕ} (hi : i < #U) :
+    #(U.filter (fun v : Fin n => (v : ℕ) < nthv U i)) = i := by
+  have h : U.filter (fun v : Fin n => (v : ℕ) < nthv U i) =
+      (Iio (⟨i, hi⟩ : Fin #U)).map (U.orderEmbOfFin rfl).toEmbedding := by
+    ext v
+    simp only [mem_filter, Finset.mem_map, mem_Iio, RelEmbedding.coe_toEmbedding]
+    constructor
+    · rintro ⟨hv, hlt⟩
+      have hr : v ∈ Set.range (U.orderEmbOfFin rfl) := by
+        rw [range_orderEmbOfFin]; exact hv
+      obtain ⟨j, rfl⟩ := hr
+      refine ⟨j, ?_, rfl⟩
+      rw [nthv_eq U hi] at hlt
+      exact (U.orderEmbOfFin rfl).lt_iff_lt.mp (Fin.lt_def.mpr hlt)
+    · rintro ⟨j, hj, rfl⟩
+      refine ⟨orderEmbOfFin_mem U rfl j, ?_⟩
+      rw [nthv_eq U hi]
+      exact Fin.lt_def.mp ((U.orderEmbOfFin rfl).lt_iff_lt.mpr hj)
+  rw [h, card_map, Fin.card_Iio]
+
+/-- `#{v ∈ U | u_i ≤ v} = #U - i` for `i < #U`. -/
+theorem card_filter_nthv_le {n : ℕ} (U : Finset (Fin n)) {i : ℕ} (hi : i < #U) :
+    #(U.filter (fun v : Fin n => nthv U i ≤ (v : ℕ))) = #U - i := by
+  have h := card_filter_add_card_filter_not (s := U) (fun v : Fin n => (v : ℕ) < nthv U i)
+  have h' : U.filter (fun v : Fin n => ¬ (v : ℕ) < nthv U i) =
+      U.filter (fun v : Fin n => nthv U i ≤ (v : ℕ)) := by
+    ext v; simp
+  rw [card_filter_lt_nthv U hi, h'] at h
+  omega
+
+/-- The low half has `#U / 2` elements. -/
+theorem card_lowHalf {n : ℕ} (U : Finset (Fin n)) (hk : 1 ≤ #U) : #(lowHalf U) = #U / 2 :=
+  card_filter_lt_nthv U (by omega)
+
+/-- The high half has `#U / 2` elements. -/
+theorem card_highHalf {n : ℕ} (U : Finset (Fin n)) (hk : 2 ≤ #U) : #(highHalf U) = #U / 2 := by
+  unfold highHalf
+  rw [card_filter_nthv_le U (by omega)]
+  omega
+
+/-- The two halves are disjoint. -/
+theorem disjoint_halves {n : ℕ} (U : Finset (Fin n)) : Disjoint (lowHalf U) (highHalf U) := by
+  rw [disjoint_left]
+  intro v hA hB
+  simp only [lowHalf, highHalf, mem_filter] at hA hB
+  obtain ⟨j, hj, hjv⟩ := exists_nthv hA.1
+  by_cases hk : 2 ≤ #U
+  · have := nthv_le_nthv U (show #U / 2 ≤ #U - #U / 2 by omega) (by omega)
+    omega
+  · have h0 : #U / 2 = 0 := by omega
+    have := nthv_le_nthv U (Nat.zero_le j) hj
+    rw [h0] at hA
+    omega
+
+/-- Splitting a double sum over `W × W` into the pairs `p.1 < p.2` (both orders) and the
+diagonal. -/
+theorem sum_sum_eq_pairsIn {n : ℕ} {M : Type*} [AddCommMonoid M] (W : Finset (Fin n))
+    (g : Fin n → Fin n → M) :
+    ∑ v ∈ W, ∑ w ∈ W, g v w = ∑ p ∈ pairsIn W, (g p.1 p.2 + g p.2 p.1) + ∑ v ∈ W, g v v := by
+  have hp : ∀ f : Fin n × Fin n → M, ∑ p ∈ pairsIn W, f p =
+      ∑ v ∈ W, ∑ w ∈ W, if v < w then f (v, w) else 0 := by
+    intro f
+    rw [pairsIn, sum_filter, sum_product]
+  have hsplit : ∀ v w, g v w = (if v < w then g v w else 0) + (if w < v then g v w else 0) +
+      (if v = w then g v w else 0) := by
+    intro v w
+    rcases lt_trichotomy v w with h | h | h
+    · simp [h, h.ne, not_lt.mpr h.le]
+    · simp [h]
+    · simp [h, h.ne', not_lt.mpr h.le]
+  have hswap : ∑ v ∈ W, ∑ w ∈ W, (if w < v then g v w else 0) =
+      ∑ v ∈ W, ∑ w ∈ W, (if v < w then g w v else 0) := sum_comm
+  have hdiag : ∑ v ∈ W, ∑ w ∈ W, (if v = w then g v w else 0) = ∑ v ∈ W, g v v :=
+    sum_congr rfl fun v hv => by rw [sum_ite_eq]; simp [hv]
+  have hpair : ∑ p ∈ pairsIn W, (g p.1 p.2 + g p.2 p.1) =
+      ∑ v ∈ W, ∑ w ∈ W, (if v < w then g v w else 0) +
+        ∑ v ∈ W, ∑ w ∈ W, (if v < w then g w v else 0) := by
+    rw [hp (fun p => g p.1 p.2 + g p.2 p.1), ← sum_add_distrib]
+    refine sum_congr rfl fun v _ => ?_
+    rw [← sum_add_distrib]
+    refine sum_congr rfl fun w _ => ?_
+    split_ifs <;> simp
+  have hall : ∑ v ∈ W, ∑ w ∈ W, g v w = ∑ v ∈ W, ∑ w ∈ W, (if v < w then g v w else 0) +
+      ∑ v ∈ W, ∑ w ∈ W, (if w < v then g v w else 0) +
+      ∑ v ∈ W, ∑ w ∈ W, (if v = w then g v w else 0) := by
+    rw [← sum_add_distrib, ← sum_add_distrib]
+    refine sum_congr rfl fun v _ => ?_
+    rw [← sum_add_distrib, ← sum_add_distrib]
+    exact sum_congr rfl fun w _ => hsplit v w
+  rw [hall, hpair, hswap, hdiag]
+
+/-- `2 #(pairsIn W) + #W = #W²`, i.e. `#(pairsIn W) = C(#W, 2)`. -/
+theorem two_mul_card_pairsIn {n : ℕ} (W : Finset (Fin n)) :
+    2 * #(pairsIn W) + #W = #W * #W := by
+  have h := sum_sum_eq_pairsIn W (fun _ _ => (1 : ℕ))
+  simp only [sum_const, smul_eq_mul, mul_one] at h
+  linarith
+
+/-- The adjacency indicator of `graphOf ω`. -/
+noncomputable def adjN {n : ℕ} (ω : Fin n × Fin n → Bool × Bool) (v w : Fin n) : ℕ :=
+  if (graphOf ω).Adj v w then 1 else 0
+
+theorem graphOf_adj {n : ℕ} (ω : Fin n × Fin n → Bool × Bool) (u v : Fin n) :
+    (graphOf ω).Adj u v ↔ u ≠ v ∧ (ω (sym u v)).2 = true := Iff.rfl
+
+theorem adjN_comm {n : ℕ} (ω : Fin n × Fin n → Bool × Bool) (v w : Fin n) :
+    adjN ω v w = adjN ω w v := by
+  simp [adjN, (graphOf ω).adj_comm]
+
+theorem adjN_le_one {n : ℕ} (ω : Fin n × Fin n → Bool × Bool) (v w : Fin n) : adjN ω v w ≤ 1 := by
+  unfold adjN; split_ifs <;> simp
+
+/-- The degree as a sum of adjacency indicators. -/
+theorem degU_eq_sum {n : ℕ} (ω : Fin n × Fin n → Bool × Bool) (U : Finset (Fin n)) (v : Fin n) :
+    degU ω U v = ∑ w ∈ U, adjN ω v w := by
+  rw [degU, card_filter]; rfl
+
+/-- `∑_{v,w ∈ W} [v ~ w] = 2 e(W)`. -/
+theorem sum_sum_adjN {n : ℕ} (ω : Fin n × Fin n → Bool × Bool) (W : Finset (Fin n)) :
+    ∑ v ∈ W, ∑ w ∈ W, adjN ω v w = 2 * cnt ω (pairsIn W) := by
+  rw [sum_sum_eq_pairsIn, cnt, card_filter, mul_sum]
+  have hd : ∑ v ∈ W, adjN ω v v = 0 :=
+    sum_eq_zero fun v _ => by simp [adjN]
+  rw [hd, add_zero]
+  refine sum_congr rfl fun p hp => ?_
+  have hlt : p.1 < p.2 := (mem_filter.mp hp).2
+  have h1 : sym p.1 p.2 = p := by simp [sym, min_eq_left hlt.le, max_eq_right hlt.le]
+  have h2 : sym p.2 p.1 = p := by simp [sym, min_eq_right hlt.le, max_eq_left hlt.le]
+  simp only [adjN, graphOf_adj, h1, h2, ne_eq, hlt.ne, hlt.ne', not_false_eq_true, true_and]
+  split_ifs <;> simp
+
 theorem diff_le_of_regular {n : ℕ} (ω : Fin n × Fin n → Bool × Bool) (U : Finset (Fin n))
     (hU : RegularIn ω U) :
     (cnt ω (pairsIn (highHalf U)) : ℝ) - cnt ω (pairsIn (lowHalf U)) ≤ (#U / 2 : ℕ) / 2 := by
-  sorry
+  obtain ⟨d, hd⟩ := hU
+  by_cases hk : 2 ≤ #U
+  · have hA := card_lowHalf U (by omega)
+    have hB := card_highHalf U hk
+    have hAU : lowHalf U ⊆ U := filter_subset _ _
+    have hBU : highHalf U ⊆ U := filter_subset _ _
+    have hAB : lowHalf U ∪ highHalf U ⊆ U := union_subset hAU hBU
+    have hR : #(U \ (lowHalf U ∪ highHalf U)) ≤ 1 := by
+      rw [card_sdiff_of_subset hAB, card_union_of_disjoint (disjoint_halves U)]
+      omega
+    have hexp : ∀ X : Finset (Fin n), ∑ v ∈ X, degU ω U v =
+        ∑ v ∈ X, ∑ w ∈ lowHalf U, adjN ω v w + ∑ v ∈ X, ∑ w ∈ highHalf U, adjN ω v w +
+          ∑ v ∈ X, ∑ w ∈ U \ (lowHalf U ∪ highHalf U), adjN ω v w := by
+      intro X
+      rw [← sum_add_distrib, ← sum_add_distrib]
+      refine sum_congr rfl fun v _ => ?_
+      rw [degU_eq_sum, ← sum_sdiff hAB, sum_union (disjoint_halves U)]
+      ring
+    have hdeg : ∀ X ⊆ U, ∑ v ∈ X, degU ω U v = #X * d := by
+      intro X hX
+      rw [sum_congr rfl fun v hv => hd v (hX hv), sum_const, smul_eq_mul]
+    have hsymm : ∑ v ∈ lowHalf U, ∑ w ∈ highHalf U, adjN ω v w =
+        ∑ v ∈ highHalf U, ∑ w ∈ lowHalf U, adjN ω v w := by
+      rw [sum_comm]
+      exact sum_congr rfl fun _ _ => sum_congr rfl fun _ _ => adjN_comm ω _ _
+    have hrest : ∑ v ∈ lowHalf U, ∑ w ∈ U \ (lowHalf U ∪ highHalf U), adjN ω v w ≤
+        #(lowHalf U) := by
+      calc _ ≤ ∑ v ∈ lowHalf U, ∑ w ∈ U \ (lowHalf U ∪ highHalf U), 1 :=
+            sum_le_sum fun _ _ => sum_le_sum fun _ _ => adjN_le_one ω _ _
+        _ = #(lowHalf U) * #(U \ (lowHalf U ∪ highHalf U)) := by simp
+        _ ≤ #(lowHalf U) * 1 := Nat.mul_le_mul_left _ hR
+        _ = _ := mul_one _
+    have eA := hexp (lowHalf U)
+    have eB := hexp (highHalf U)
+    rw [hdeg _ hAU, sum_sum_adjN] at eA
+    rw [hdeg _ hBU, sum_sum_adjN, ← hsymm] at eB
+    rw [hA] at eA hrest
+    rw [hB] at eB
+    have key : 2 * cnt ω (pairsIn (highHalf U)) ≤ 2 * cnt ω (pairsIn (lowHalf U)) + #U / 2 := by
+      omega
+    have key' : (2 * cnt ω (pairsIn (highHalf U)) : ℝ) ≤
+        2 * cnt ω (pairsIn (lowHalf U)) + ((#U / 2 : ℕ) : ℝ) := by exact_mod_cast key
+    linarith
+  · have hB1 : #(highHalf U) ≤ 1 := (card_le_card (filter_subset _ _)).trans (by omega)
+    have hpc := two_mul_card_pairsIn (highHalf U)
+    have hB0 : #(pairsIn (highHalf U)) = 0 := by
+      interval_cases h : #(highHalf U) <;> omega
+    have hc : cnt ω (pairsIn (highHalf U)) = 0 :=
+      Nat.eq_zero_of_le_zero ((card_filter_le _ _).trans hB0.le)
+    rw [hc, show #U / 2 = 0 by omega]
+    simp
 
 theorem mean_diff_ge {n : ℕ} (U : Finset (Fin n)) (L : ℕ) (hL : 1 ≤ L) (hLk : 4 * L ≤ #U) :
     ((#U / 2 : ℕ) - 1 : ℝ) * L * spread U L / (4 * n) ≤
       ∑ p ∈ pairsIn (highHalf U), (1 / 4 + alpha n p) -
         ∑ p ∈ pairsIn (lowHalf U), (1 / 4 + alpha n p) := by
-  sorry
+  have hn : 0 < n := by
+    obtain ⟨v, _⟩ : U.Nonempty := card_pos.mp (by omega)
+    exact v.pos
+  have hA := card_lowHalf U (by omega)
+  have hB := card_highHalf U (by omega)
+  have hps : ∀ W : Finset (Fin n), ∑ p ∈ pairsIn W, (((p.1 : ℕ) : ℝ) + ((p.2 : ℕ) : ℝ)) =
+      ((#W : ℝ) - 1) * ∑ v ∈ W, ((v : ℕ) : ℝ) := by
+    intro W
+    have h := sum_sum_eq_pairsIn W (fun v _ => ((v : ℕ) : ℝ))
+    simp only [sum_const, nsmul_eq_mul] at h
+    rw [← mul_sum] at h
+    rw [sub_mul, one_mul]
+    linarith
+  have hal : ∀ W : Finset (Fin n), ∑ p ∈ pairsIn W, (1 / 4 + alpha n p) =
+      (#(pairsIn W) : ℝ) / 4 + ((#W : ℝ) - 1) * (∑ v ∈ W, ((v : ℕ) : ℝ)) / (4 * n) := by
+    intro W
+    rw [sum_add_distrib, sum_const, nsmul_eq_mul, ← hps W, sum_div]
+    simp only [alpha]
+    ring
+  have hpAB : #(pairsIn (lowHalf U)) = #(pairsIn (highHalf U)) := by
+    have h1 := two_mul_card_pairsIn (lowHalf U)
+    have h2 := two_mul_card_pairsIn (highHalf U)
+    rw [hA] at h1
+    rw [hB] at h2
+    omega
+  -- the key bound `L · spread ≤ ΣB - ΣA`
+  have hA'c : #(U.filter (fun v : Fin n => (v : ℕ) < nthv U L)) = L :=
+    card_filter_lt_nthv U (by omega)
+  have hB'c : #(U.filter (fun v : Fin n => nthv U (#U - L) ≤ (v : ℕ))) = L := by
+    rw [card_filter_nthv_le U (by omega)]; omega
+  have hA'A : U.filter (fun v : Fin n => (v : ℕ) < nthv U L) ⊆ lowHalf U := by
+    intro v hv
+    have hv' := mem_filter.mp hv
+    have := nthv_le_nthv U (show L ≤ #U / 2 by omega) (by omega)
+    unfold lowHalf
+    exact mem_filter.mpr ⟨hv'.1, by omega⟩
+  have hB'B : U.filter (fun v : Fin n => nthv U (#U - L) ≤ (v : ℕ)) ⊆ highHalf U := by
+    intro v hv
+    have hv' := mem_filter.mp hv
+    have := nthv_le_nthv U (show #U - #U / 2 ≤ #U - L by omega) (by omega)
+    unfold highHalf
+    exact mem_filter.mpr ⟨hv'.1, by omega⟩
+  have hc1 : nthv U (#U / 2) ≤ nthv U (#U - #U / 2) := nthv_le_nthv U (by omega) (by omega)
+  have hsA' : ∑ v ∈ U.filter (fun v : Fin n => (v : ℕ) < nthv U L), ((v : ℕ) : ℝ) ≤
+      #(U.filter (fun v : Fin n => (v : ℕ) < nthv U L)) • ((nthv U (L - 1) : ℕ) : ℝ) := by
+    refine sum_le_card_nsmul _ _ _ fun v hv => ?_
+    have hv' := mem_filter.mp hv
+    obtain ⟨j, hj, hjv⟩ := exists_nthv hv'.1
+    have hjL : j < L := by
+      by_contra hc
+      have := nthv_le_nthv U (not_lt.mp hc) hj
+      omega
+    have := nthv_le_nthv U (show j ≤ L - 1 by omega) (by omega)
+    exact_mod_cast (show (v : ℕ) ≤ nthv U (L - 1) by omega)
+  have hsA : ∑ v ∈ lowHalf U \ U.filter (fun v : Fin n => (v : ℕ) < nthv U L), ((v : ℕ) : ℝ) ≤
+      #(lowHalf U \ U.filter (fun v : Fin n => (v : ℕ) < nthv U L)) •
+        ((nthv U (#U / 2) : ℕ) : ℝ) := by
+    refine sum_le_card_nsmul _ _ _ fun v hv => ?_
+    have hv' := mem_filter.mp (mem_sdiff.mp hv).1
+    exact_mod_cast hv'.2.le
+  have hsB' : #(U.filter (fun v : Fin n => nthv U (#U - L) ≤ (v : ℕ))) •
+      ((nthv U (#U - L) : ℕ) : ℝ) ≤
+        ∑ v ∈ U.filter (fun v : Fin n => nthv U (#U - L) ≤ (v : ℕ)), ((v : ℕ) : ℝ) := by
+    refine card_nsmul_le_sum _ _ _ fun v hv => ?_
+    exact_mod_cast (mem_filter.mp hv).2
+  have hsB : #(highHalf U \ U.filter (fun v : Fin n => nthv U (#U - L) ≤ (v : ℕ))) •
+      ((nthv U (#U / 2) : ℕ) : ℝ) ≤
+        ∑ v ∈ highHalf U \ U.filter (fun v : Fin n => nthv U (#U - L) ≤ (v : ℕ)),
+          ((v : ℕ) : ℝ) := by
+    refine card_nsmul_le_sum _ _ _ fun v hv => ?_
+    have hv' := mem_filter.mp (mem_sdiff.mp hv).1
+    exact_mod_cast hc1.trans hv'.2
+  have hcd : #(highHalf U \ U.filter (fun v : Fin n => nthv U (#U - L) ≤ (v : ℕ))) =
+      #(lowHalf U \ U.filter (fun v : Fin n => (v : ℕ) < nthv U L)) := by
+    rw [card_sdiff_of_subset hA'A, card_sdiff_of_subset hB'B, hA, hB, hA'c, hB'c]
+  have hspread : (spread U L : ℝ) = (nthv U (#U - L) : ℝ) - (nthv U (L - 1) : ℝ) := by
+    rw [spread, Nat.cast_sub (nthv_le_nthv U (by omega) (by omega))]
+  have hsumA := sum_sdiff hA'A (f := fun v : Fin n => ((v : ℕ) : ℝ))
+  have hsumB := sum_sdiff hB'B (f := fun v : Fin n => ((v : ℕ) : ℝ))
+  rw [nsmul_eq_mul] at hsA' hsA hsB' hsB
+  rw [hcd] at hsB
+  rw [hA'c] at hsA'
+  rw [hB'c] at hsB'
+  have key : (L : ℝ) * spread U L ≤
+      ∑ v ∈ highHalf U, ((v : ℕ) : ℝ) - ∑ v ∈ lowHalf U, ((v : ℕ) : ℝ) := by
+    rw [hspread]; linarith
+  rw [hal, hal, hpAB, hA, hB]
+  have hh1 : (1 : ℝ) ≤ ((#U / 2 : ℕ) : ℝ) := by exact_mod_cast (show 1 ≤ #U / 2 by omega)
+  have hfin : (((#U / 2 : ℕ) : ℝ) - 1) * L * spread U L / (4 * n) ≤
+      ((((#U / 2 : ℕ) : ℝ) - 1) * ∑ v ∈ highHalf U, ((v : ℕ) : ℝ) -
+        (((#U / 2 : ℕ) : ℝ) - 1) * ∑ v ∈ lowHalf U, ((v : ℕ) : ℝ)) / (4 * n) := by
+    apply div_le_div_of_nonneg_right _ (by positivity)
+    nlinarith
+  have e : ((((#U / 2 : ℕ) : ℝ) - 1) * ∑ v ∈ highHalf U, ((v : ℕ) : ℝ) -
+        (((#U / 2 : ℕ) : ℝ) - 1) * ∑ v ∈ lowHalf U, ((v : ℕ) : ℝ)) / (4 * n) =
+      (((#U / 2 : ℕ) : ℝ) - 1) * (∑ v ∈ highHalf U, ((v : ℕ) : ℝ)) / (4 * n) -
+        (((#U / 2 : ℕ) : ℝ) - 1) * (∑ v ∈ lowHalf U, ((v : ℕ) : ℝ)) / (4 * n) := by ring
+  linarith
 
 theorem disjoint_pairsIn_halves {n : ℕ} (U : Finset (Fin n)) :
     Disjoint (pairsIn (lowHalf U)) (pairsIn (highHalf U)) := by
-  sorry
+  rw [disjoint_left]
+  intro p hA hB
+  have h1 := (mem_product.mp (mem_filter.mp hA).1).1
+  have h2 := (mem_product.mp (mem_filter.mp hB).1).1
+  exact disjoint_left.mp (disjoint_halves U) h1 h2
 
 theorem card_pairsIn_halves {n : ℕ} (U : Finset (Fin n)) (hU : 4 ≤ #U) :
     0 < #(pairsIn (lowHalf U)) + #(pairsIn (highHalf U)) ∧
       4 * ((#(pairsIn (lowHalf U)) + #(pairsIn (highHalf U)) : ℕ) : ℝ) ≤ (#U : ℝ) ^ 2 := by
-  sorry
+  have h1 := two_mul_card_pairsIn (lowHalf U)
+  have h2 := two_mul_card_pairsIn (highHalf U)
+  rw [card_lowHalf U (by omega)] at h1
+  rw [card_highHalf U (by omega)] at h2
+  obtain ⟨h, hh⟩ : ∃ h, #U / 2 = h := ⟨_, rfl⟩
+  rw [hh] at h1 h2
+  have hk2 : 2 * h ≤ #U := by omega
+  have h2le : 2 ≤ h := by omega
+  constructor
+  · nlinarith
+  · have : 4 * (#(pairsIn (lowHalf U)) + #(pairsIn (highHalf U))) ≤ #U ^ 2 := by
+      nlinarith [Nat.mul_le_mul hk2 hk2]
+    exact_mod_cast this
 
 /-! ## 7. Case 1 counting -/
 
