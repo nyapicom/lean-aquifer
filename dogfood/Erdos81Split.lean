@@ -20,8 +20,7 @@ Proof plan (`S` the clique side, `k = #S`, `m = #Sᶜ`, `d v` the degree of `v �
    (cases `m ≤ h`, `h < m ≤ k`, `k < m ≤ 2k`, `m > 2k`; convex combinations cancel `T`).
 6. Assembly: `n + 2 ≤ 3 n` for `n ≥ 1`, `P = ∅` for `n = 0`.
 
-Next: section 6 (assembly: `erdos_81_split` from sections 1–5, `n + 2 ≤ 3 n` for `n ≥ 1`,
-`P = ∅` for `n = 0`), one subagent (rule 5a); sections 1–5 are done.
+Next: Finish (verify, memo, log, Palomar check)
 -/
 import FormalConjectures.ErdosProblems.«81»
 
@@ -851,10 +850,90 @@ theorem arith (k m : ℕ) (D T : ℝ) (hD : 2 * D ≤ m * k + T) (hT0 : 0 ≤ T)
 
 /-! ### Section 6: assembly -/
 
+/-- The degree into `S` is at most `#S`. -/
+theorem deg_le (G : SimpleGraph V) [DecidableRel G.Adj] (S : Finset V) (v : V) :
+    deg G S v ≤ #S := card_filter_le _ _
+
+/-- The excess is at most `#S`. -/
+theorem ex_le (G : SimpleGraph V) [DecidableRel G.Adj] (S : Finset V) (v : V) :
+    ex G S v ≤ #S := by
+  have := deg_le G S v
+  unfold ex; omega
+
+/-- Twice the degree is at most `#S` plus the excess. -/
+theorem two_deg_le (G : SimpleGraph V) [DecidableRel G.Adj] (S : Finset V) (v : V) :
+    2 * deg G S v ≤ #S + ex G S v := by
+  unfold ex; omega
+
+/-- A split graph with clique side `S` on `N` vertices has a clique edge partition with at most
+`3 N² / 16 + N + 2` parts (the best of instances A, B, C, with `J` chosen by averaging). -/
+theorem split_bound (G : SimpleGraph V) [DecidableRel G.Adj] (S : Finset V)
+    (hS : G.IsClique (S : Set V)) (hI : ∀ u ∉ S, ∀ v ∉ S, ¬ G.Adj u v) :
+    ∃ P : Finset (Finset V), G.IsCliqueEdgePartition P ∧
+      (#P : ℝ) ≤ 3 * (Fintype.card V : ℝ) ^ 2 / 16 + Fintype.card V + 2 := by
+  have hkm : #S + #Sᶜ = Fintype.card V := card_add_card_compl S
+  set k := #S
+  set m := #Sᶜ
+  set D : ℝ := ∑ v ∈ Sᶜ, (deg G S v : ℝ) with hDdef
+  set T : ℝ := ∑ v ∈ Sᶜ, (ex G S v : ℝ) with hTdef
+  have hD : 2 * D ≤ m * k + T := by
+    have : ∑ v ∈ Sᶜ, (2 * (deg G S v : ℝ)) ≤ ∑ v ∈ Sᶜ, ((k : ℝ) + ex G S v) :=
+      sum_le_sum fun v _ => by exact_mod_cast two_deg_le G S v
+    rw [← mul_sum, sum_add_distrib, sum_const, nsmul_eq_mul] at this
+    linarith
+  have hT0 : 0 ≤ T := sum_nonneg fun v _ => Nat.cast_nonneg _
+  have hT : T ≤ m * k := by
+    have : T ≤ ∑ v ∈ Sᶜ, (k : ℝ) := sum_le_sum fun v _ => by exact_mod_cast ex_le G S v
+    rwa [sum_const, nsmul_eq_mul] at this
+  have hcard : ((Fintype.card V : ℕ) : ℝ) = k + m := by rw [← hkm]; push_cast; ring
+  rw [hcard]
+  have hJavg : ∀ j, j ≤ m → ∃ J ⊆ Sᶜ, #J = j ∧
+      (j : ℝ) / m * T ≤ ∑ v ∈ J, (ex G S v : ℝ) := by
+    intro j hj
+    obtain ⟨J, hJs, hJc, hJw⟩ := exists_subset_avg Sᶜ (ex G S) j hj
+    refine ⟨J, hJs, hJc, ?_⟩
+    have hw : (j : ℝ) * T ≤ m * ∑ v ∈ J, (ex G S v : ℝ) := by
+      rw [hTdef]; exact_mod_cast hJw
+    rcases Nat.eq_zero_or_pos m with h0 | hm
+    · rw [h0, Nat.cast_zero, div_zero, zero_mul]
+      exact sum_nonneg fun _ _ => Nat.cast_nonneg _
+    · have hmR : (0 : ℝ) < m := by exact_mod_cast hm
+      rw [div_mul_eq_mul_div, div_le_iff₀ hmR]; linarith
+  have h := arith k m D T hD hT0 hT
+  dsimp only at h
+  rcases h with hA | hB | hC
+  · obtain ⟨P, hP, hb⟩ := instA G S hS hI
+    refine ⟨P, hP, ?_⟩
+    have : (#P : ℝ) ≤ 1 + D := by rw [hDdef]; exact_mod_cast hb
+    linarith
+  · obtain ⟨J, hJs, hJc, hJw⟩ := hJavg (min (k / 2) m) (min_le_right _ _)
+    obtain ⟨P, hP, hb⟩ := instB G S hS hI J (fun v hv => mem_compl.1 (hJs hv))
+      (by rw [hJc]; exact min_le_left _ _)
+    refine ⟨P, hP, ?_⟩
+    have hb' : 4 * ((#P : ℝ) + ∑ v ∈ J, (ex G S v : ℝ)) ≤ 8 + (k : ℝ) ^ 2 + 4 * k + 4 * D := by
+      rw [hDdef]; exact_mod_cast hb
+    linarith
+  · obtain ⟨J, hJs, hJc, hJw⟩ := hJavg (min k m) (min_le_right _ _)
+    obtain ⟨P, hP, hb⟩ := instC G S hS hI J (fun v hv => mem_compl.1 (hJs hv))
+      (by rw [hJc]; exact min_le_left _ _)
+    refine ⟨P, hP, ?_⟩
+    have hb' : 2 * ((#P : ℝ) + ∑ v ∈ J, (ex G S v : ℝ)) ≤ (k : ℝ) ^ 2 + 2 * k + 2 * D := by
+      rw [hDdef]; exact_mod_cast hb
+    linarith
+
 theorem erdos_81_split : ∃ C : ℝ, ∀ n : ℕ, ∀ G : SimpleGraph (Fin n), G.IsSplitGraph →
     ∃ P : Finset (Finset (Fin n)), G.IsCliqueEdgePartition P ∧
       (P.card : ℝ) ≤ 3 * (n : ℝ) ^ 2 / 16 + C * n := by
-  sorry
+  refine ⟨3, fun n G hG => ?_⟩
+  classical
+  rcases Nat.eq_zero_or_pos n with rfl | hn
+  · exact ⟨∅, isCliqueEdgePartition_of (by simp) (fun u => u.elim0) (by simp), by simp⟩
+  obtain ⟨S, hS, hI⟩ := exists_split_finset G hG
+  obtain ⟨P, hP, hb⟩ := split_bound G S hS hI
+  refine ⟨P, hP, ?_⟩
+  rw [Fintype.card_fin] at hb
+  have : (1 : ℝ) ≤ n := by exact_mod_cast hn
+  linarith
 
 example : type_of% @erdos_81_split = type_of% @Erdos81.erdos_81.variants.split := rfl
 
