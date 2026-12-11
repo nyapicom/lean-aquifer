@@ -27,7 +27,7 @@ because we choose the host graph dense enough):
    subgraph `G` of `G0` (finite poset). `G` is not a forest (4), so it has a cycle, of length
    `≥ N`, so `≥ N` vertices; proper subgraphs are RSL by minimality. Transport to `Fin n`.
 
-Next: Work section 4 (forests are RSL), then 2, 3, 6.
+Next: Work section 2 (dense graphs of large girth), then 3, 6.
 -/
 import FormalConjectures.ErdosProblems.«79»
 import AquiferMemo.Ramsey
@@ -162,9 +162,199 @@ theorem IsRamseySizeLinear.of_isContained {α β : Type*} [Fintype α] [Fintype 
 
 /-! ### Section 4: forests are Ramsey size linear -/
 
+/-- Handshake lemma with the edge count as `Set.ncard` (no `Fintype` instance on the edge
+set to match). -/
+theorem sum_degrees_eq_two_mul_ncard {V : Type*} [Fintype V] (G : SimpleGraph V)
+    [DecidableRel G.Adj] : ∑ v, G.degree v = 2 * G.edgeSet.ncard := by
+  rw [G.sum_degrees_eq_twice_card_edges, Set.ncard_eq_toFinset_card']
+  -- the resident environment may pick another `Fintype` instance on the edge set
+  congr <;> exact Subsingleton.elim _ _
+
+/-- Handshake bound: a graph on `n` vertices without isolated vertices has `n ≤ 2 e`. -/
+theorem card_le_two_mul_ncard_edgeSet {V : Type*} [Fintype V] (H : SimpleGraph V)
+    [DecidableRel H.Adj] (hH : ∀ v, 0 < H.degree v) :
+    Fintype.card V ≤ 2 * H.edgeSet.ncard := by
+  classical
+  calc Fintype.card V = ∑ _v : V, 1 := by simp
+    _ ≤ ∑ v, H.degree v := Finset.sum_le_sum fun v _ => hH v
+    _ = 2 * H.edgeSet.ncard := sum_degrees_eq_two_mul_ncard H
+
+/-- A forest has a leaf in every nonempty vertex set: some `x ∈ A` has at most one neighbour
+in `A`. To order the vertices of a forest so that each has at most one earlier neighbour. -/
+theorem exists_le_one_nbr_of_isAcyclic {α : Type*} {F : SimpleGraph α} (hF : F.IsAcyclic)
+    (A : Finset α) (hA : A.Nonempty) :
+    ∃ x ∈ A, ∀ y ∈ A, ∀ z ∈ A, F.Adj x y → F.Adj x z → y = z := by
+  classical
+  by_contra hne
+  push Not at hne
+  have : Nonempty (A : Set α) := hA.to_subtype
+  have h1 := (hF.induce (A : Set α)).ncard_edgeSet_add_one_le_card
+  have h2 := sum_degrees_eq_two_mul_ncard (F.induce (A : Set α))
+  have h3 : ∀ v, 2 ≤ (F.induce (A : Set α)).degree v := by
+    rintro ⟨x, hx⟩
+    obtain ⟨y, hy, z, hz, hxy, hxz, hyz⟩ := hne x hx
+    rw [← card_neighborFinset_eq_degree]
+    exact Finset.one_lt_card.2 ⟨⟨y, hy⟩, by simpa using hxy, ⟨z, hz⟩,
+      by simpa using hxz, fun h => hyz (congrArg Subtype.val h)⟩
+  have h4 : 2 * Fintype.card (A : Set α) ≤ ∑ v, (F.induce (A : Set α)).degree v := by
+    calc 2 * Fintype.card (A : Set α) = ∑ _v : (A : Set α), 2 := by simp [mul_comm]
+      _ ≤ _ := Finset.sum_le_sum fun v _ => h3 v
+  rw [Nat.card_eq_fintype_card] at h1
+  omega
+
+/-- Greedy embedding of a forest: if every vertex of a nonempty set `S` has at least
+`card α - 1` neighbours in `S`, then any finite part `A` of the forest `F` maps injectively
+into `S` preserving adjacency. -/
+theorem exists_injOn_hom_of_isAcyclic {α β : Type*} [Fintype α] [DecidableEq β]
+    {F : SimpleGraph α} (hF : F.IsAcyclic) {C : SimpleGraph β} [DecidableRel C.Adj]
+    {S : Finset β} (hS : S.Nonempty)
+    (hdeg : ∀ v ∈ S, Fintype.card α - 1 ≤ #{w ∈ S | C.Adj v w}) (A : Finset α) :
+    ∃ f : α → β, Set.InjOn f A ∧ (∀ a ∈ A, f a ∈ S) ∧
+      ∀ a ∈ A, ∀ b ∈ A, F.Adj a b → C.Adj (f a) (f b) := by
+  classical
+  induction hk : A.card generalizing A with
+  | zero =>
+    rw [Finset.card_eq_zero] at hk
+    subst hk
+    exact ⟨fun _ => hS.choose, by simp, by simp, by simp⟩
+  | succ k ih =>
+    have hAne : A.Nonempty := Finset.card_pos.1 (by omega)
+    obtain ⟨x, hx, hleaf⟩ := exists_le_one_nbr_of_isAcyclic hF A hAne
+    set A' := A.erase x
+    have hA' : A'.card = k := by rw [Finset.card_erase_of_mem hx]; omega
+    obtain ⟨f, hinj, hmem, hadj⟩ := ih A' hA'
+    have hAt : A.card ≤ Fintype.card α := Finset.card_le_univ A
+    have himg : (A'.image f).card ≤ k := hA' ▸ Finset.card_image_le
+    -- choose the image `y` of `x`
+    obtain ⟨y, hyS, hyimg, hyadj⟩ : ∃ y ∈ S, y ∉ A'.image f ∧
+        ∀ u ∈ A', F.Adj x u → C.Adj (f u) y := by
+      by_cases hu : ∃ u ∈ A', F.Adj x u
+      · obtain ⟨u, hu, hxu⟩ := hu
+        have huS := hmem u hu
+        obtain ⟨y, hy, hyn⟩ := Finset.exists_mem_notMem_of_card_lt_card
+          (s := (A'.image f).erase (f u)) (t := {w ∈ S | C.Adj (f u) w}) (by
+            have := hdeg _ huS
+            rw [Finset.card_erase_of_mem (Finset.mem_image_of_mem f hu)]
+            have : 1 ≤ k := hA' ▸ Finset.card_pos.2 ⟨u, hu⟩
+            omega)
+        simp only [Finset.mem_filter] at hy
+        refine ⟨y, hy.1, fun hy' => hyn (Finset.mem_erase.2 ⟨fun h => ?_, hy'⟩), ?_⟩
+        · subst h; exact C.irrefl hy.2
+        · intro u' hu' hxu'
+          have : u' = u := hleaf u' (Finset.mem_of_mem_erase hu') u
+            (Finset.mem_of_mem_erase hu) hxu' hxu
+          subst this; exact hy.2
+      · push Not at hu
+        obtain ⟨v, hv⟩ := hS
+        have h1 : #{w ∈ S | C.Adj v w} ≤ (S.erase v).card :=
+          Finset.card_le_card fun w hw => by
+            simp only [Finset.mem_filter] at hw
+            exact Finset.mem_erase.2 ⟨fun h => C.irrefl (h ▸ hw.2), hw.1⟩
+        rw [Finset.card_erase_of_mem hv] at h1
+        have h2 := hdeg v hv
+        have h3 : 1 ≤ S.card := Finset.card_pos.2 ⟨v, hv⟩
+        obtain ⟨y, hy, hyn⟩ := Finset.exists_mem_notMem_of_card_lt_card
+          (s := A'.image f) (t := S) (by omega)
+        exact ⟨y, hy, hyn, fun u hu' hxu => absurd hxu (hu u hu')⟩
+    have hyimg' : ∀ a ∈ A', f a ≠ y := fun a ha h => hyimg (h ▸ Finset.mem_image_of_mem f ha)
+    have hcases : ∀ a ∈ A, a = x ∨ (a ≠ x ∧ a ∈ A') := fun a ha => by
+      by_cases h : a = x
+      · exact Or.inl h
+      · exact Or.inr ⟨h, Finset.mem_erase.2 ⟨h, ha⟩⟩
+    refine ⟨fun a => if a = x then y else f a, ?_, ?_, ?_⟩
+    · intro a ha b hb hab
+      simp only at hab
+      rcases hcases a ha with rfl | ⟨hax, ha'⟩ <;> rcases hcases b hb with rfl | ⟨hbx, hb'⟩
+      · rfl
+      · simp only [↓reduceIte, hbx] at hab; exact absurd hab.symm (hyimg' b hb')
+      · simp only [↓reduceIte, hax] at hab; exact absurd hab (hyimg' a ha')
+      · simp only [hax, hbx, ↓reduceIte] at hab; exact hinj ha' hb' hab
+    · intro a ha
+      rcases hcases a ha with rfl | ⟨hax, ha'⟩
+      · simpa using hyS
+      · simpa [hax] using hmem a ha'
+    · intro a ha b hb hab
+      rcases hcases a ha with rfl | ⟨hax, ha'⟩ <;> rcases hcases b hb with rfl | ⟨hbx, hb'⟩
+      · exact absurd hab F.irrefl
+      · simpa [hbx] using (hyadj b hb' hab).symm
+      · simpa [hax] using hyadj a ha' hab.symm
+      · simpa [hax, hbx] using hadj a ha' b hb' hab
+
+/-- A forest `F` is contained in every graph that has a nonempty vertex set `S` in which every
+vertex has at least `card α - 1` neighbours. -/
+theorem isContained_of_isAcyclic_of_degree {α β : Type*} [Fintype α] [DecidableEq β]
+    {F : SimpleGraph α} (hF : F.IsAcyclic) {C : SimpleGraph β} [DecidableRel C.Adj]
+    {S : Finset β} (hS : S.Nonempty)
+    (hdeg : ∀ v ∈ S, Fintype.card α - 1 ≤ #{w ∈ S | C.Adj v w}) : F.IsContained C := by
+  obtain ⟨f, hinj, -, hadj⟩ := exists_injOn_hom_of_isAcyclic hF hS hdeg Finset.univ
+  exact ⟨⟨⟨f, fun h => hadj _ (Finset.mem_univ _) _ (Finset.mem_univ _) h⟩,
+    fun a b hab => hinj (by simp) (by simp) hab⟩⟩
+
+/-- Greedy independent set: if every nonempty vertex set has a vertex with at most `t - 1`
+neighbours in it (`t ≥ 1`), then every set of at least `t k` vertices contains an independent
+set of `k` vertices (a clique of the complement). -/
+theorem exists_isClique_compl_of_degenerate {β : Type*} [DecidableEq β] {C : SimpleGraph β}
+    [DecidableRel C.Adj] {t : ℕ} (ht : 1 ≤ t)
+    (hlow : ∀ S : Finset β, S.Nonempty → ∃ v ∈ S, #{w ∈ S | C.Adj v w} + 1 ≤ t) (k : ℕ) :
+    ∀ S : Finset β, t * k ≤ S.card → ∃ I ⊆ S, Cᶜ.IsClique (I : Set β) ∧ k ≤ I.card := by
+  induction k with
+  | zero => exact fun S _ => ⟨∅, Finset.empty_subset _, by simp, le_rfl⟩
+  | succ k ih =>
+    intro S hS
+    have hSne : S.Nonempty := Finset.card_pos.1 (by nlinarith)
+    obtain ⟨v, hv, hvdeg⟩ := hlow S hSne
+    set S' := (S.erase v).filter (fun w => ¬ C.Adj v w)
+    have hcard : S.card ≤ S'.card + #{w ∈ S | C.Adj v w} + 1 := by
+      calc S.card ≤ (insert v (S' ∪ {w ∈ S | C.Adj v w})).card :=
+            Finset.card_le_card fun w hw => by
+              by_cases h1 : w = v
+              · simp [h1]
+              · by_cases h2 : C.Adj v w
+                · simp [hw, h2]
+                · simp [S', hw, h1, h2]
+        _ ≤ (S' ∪ {w ∈ S | C.Adj v w}).card + 1 := Finset.card_insert_le _ _
+        _ ≤ _ := by have := Finset.card_union_le S' {w ∈ S | C.Adj v w}; omega
+    obtain ⟨I, hIS, hI, hkI⟩ := ih S' (by rw [Nat.mul_succ] at hS; omega)
+    have hvI : v ∉ I := fun h => by simpa [S'] using hIS h
+    refine ⟨insert v I, Finset.insert_subset hv (hIS.trans
+      ((Finset.filter_subset _ _).trans (Finset.erase_subset _ _))), ?_, ?_⟩
+    · rw [Finset.coe_insert, isClique_insert]
+      refine ⟨hI, fun b hb hvb => ?_⟩
+      have := hIS hb
+      simp only [S', Finset.mem_filter] at this
+      exact (compl_adj C v b).2 ⟨hvb, this.2⟩
+    · rw [Finset.card_insert_of_notMem hvI]; omega
+
 theorem isRamseySizeLinear_of_isAcyclic {α : Type*} [Fintype α] (F : SimpleGraph α)
     (hF : F.IsAcyclic) : F.IsRamseySizeLinear := by
-  sorry
+  classical
+  set t := Fintype.card α
+  refine ⟨2 * t + 1, by positivity, fun n H _ hH => ?_⟩
+  have hn := card_le_two_mul_ncard_edgeSet H hH
+  rw [Fintype.card_fin] at hn
+  have hR : graphRamsey F H ≤ t * n := by
+    apply Nat.sInf_le
+    intro C
+    by_cases hC : F.IsContained C
+    · exact Or.inl hC
+    right
+    rcases Nat.eq_zero_or_pos t with ht | ht
+    · have : IsEmpty α := Fintype.card_eq_zero_iff.1 ht
+      exact absurd ⟨⟨⟨isEmptyElim, fun {a} => isEmptyElim a⟩, fun a => isEmptyElim a⟩⟩ hC
+    have hlow : ∀ S : Finset (Fin (t * n)), S.Nonempty →
+        ∃ v ∈ S, #{w ∈ S | C.Adj v w} + 1 ≤ t := by
+      intro S hS
+      by_contra h
+      push Not at h
+      exact hC (isContained_of_isAcyclic_of_degree hF hS fun v hv => by have := h v hv; omega)
+    obtain ⟨I, -, hI, hk⟩ := exists_isClique_compl_of_degenerate ht hlow n Finset.univ (by simp)
+    obtain ⟨J, hJI, hJ⟩ := Finset.exists_subset_card_eq hk
+    have hK : (⊤ : SimpleGraph (Fin n)).IsContained Cᶜ :=
+      (not_cliqueFree_iff_top_isContained n).1 fun h => h J ⟨hI.subset hJI, hJ⟩
+    exact (isContained_top_iff.2 ⟨Function.Embedding.refl _⟩).trans hK
+  have : graphRamsey F H ≤ (2 * t + 1) * H.edgeSet.ncard := by nlinarith
+  exact_mod_cast this
+
 
 /-! ### Section 2: dense graphs of large girth -/
 

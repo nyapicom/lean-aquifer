@@ -103,3 +103,50 @@ search_name: 3
 search_source: 1
 grep_outside: 0
 memo_reused: 1
+
+## Work 4 (forests are RSL)
+
+- 埋めた: `isRamseySizeLinear_of_isAcyclic`（`verify` で L1、定数 `c = 2t + 1`）。補題を 6 個追加
+  （すべて L1）: `sum_degrees_eq_two_mul_ncard`（握手補題を `edgeSet.ncard` で）、
+  `card_le_two_mul_ncard_edgeSet`（孤立点なしなら `n ≤ 2e`）、`exists_le_one_nbr_of_isAcyclic`
+  （森の空でない頂点集合には中の隣接点が高々 1 個の頂点がある）、`exists_injOn_hom_of_isAcyclic`
+  （葉を 1 枚ずつ外す貪欲な埋め込み、`#A` の帰納法）、`isContained_of_isAcyclic_of_degree`
+  （`S` の各点が `S` 内に `t - 1` 個の隣接点を持てば `F ⊑ C`）、`exists_isClique_compl_of_degenerate`
+  （貪欲な独立集合、`t k ≤ #S` なら `Cᶜ` の `k` クリーク）。
+- 葉の存在: `get` で `graphRamsey`・`IsRamseySizeLinear` の定義を確認したあと、
+  `search(query="acyclic graph number of edges less than number of vertices")` の 1 位が
+  `IsAcyclic.ncard_edgeSet_add_one_le_card`（`#E + 1 ≤ Nat.card V`）。`search(name="IsAcyclic induce")`
+  で `IsAcyclic.induce`。誘導部分グラフに握手補題を当てて背理法。最長路の議論は不要だった。
+- その他の道具は `search(name=…)` で 1 回ずつ: `Finset.exists_mem_notMem_of_card_lt_card`、
+  `sum_degrees_eq_twice_card_edges`。独立集合から `H ⊑ Cᶜ` は Work 5 と同じ
+  `not_cliqueFree_iff_top_isContained`・`isContained_top_iff`。
+- 最初の下書き（約 170 行）は `check` 4 回で通った。
+
+friction:
+
+1. 常駐環境（全コーパスを読み込む）の `classical` で、辺集合の `Fintype` インスタンスに
+   compfiles の `Imo2020P4.instFintypeEdgeSetOfFinite` が選ばれ、`sum_degrees_eq_twice_card_edges`
+   の `#edgeFinset` と一致せず `rw` と `omega` が失敗した。`note_hidden_args` と `note_omega`
+   （「同じに印字されるが別の項」）、`uses_outside_imports`（`instead: SimpleGraph.fintypeEdgeSet`）
+   が原因を正しく示したのは有用。`edgeSet.ncard` 版の握手補題を作り `congr` + `Subsingleton.elim`
+   で回避したが、常駐環境では `congr` の後にインスタンスの等式が残り、`verify`（自前の import）
+   では `congr` で閉じて `exact` が「No goals」になった。環境で証明の挙動が変わるので、
+   常駐の `check` は他コーパスのインスタンスを候補から外す（または `verify` と同じインスタンス集合
+   で探す）べき（費用: check 2, verify 1）。
+2. 名前空間 `Erdos79Minimal` の中で `IsAcyclic.foo` と名付けた補題に `hF.foo` のドット記法が
+   効かない（`Erdos79Minimal.IsAcyclic.foo` になるため）。自分の誤りだが、`did_you_mean` が
+   無関係な Mathlib の名前だけを出し、同じファイルの `Erdos79Minimal.IsAcyclic.foo` を候補に
+   出さなかった（費用: check 1）。
+3. `SimpleGraph.loopless` が `Std.Irrefl G.Adj` に変わっていて関数として使えなかった。
+   エラー文から `G.irrefl` は思い出せたが、`did_you_mean` は付かなかった（費用: check 0、同じ回で修正）。
+
+## Work 4 の数字（参考。全体の `## 数字` は Finish で）
+
+check: 5
+verify: 2
+get: 2
+search_query: 2
+search_name: 3
+search_source: 0
+grep_outside: 0
+memo_reused: 0
