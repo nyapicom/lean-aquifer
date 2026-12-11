@@ -26,7 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [8 回目](retro/2026-12-11.md)）。
 
-1. 次の問題: 79 の次から番号順（ルール 2）。ふりかえり 9 は 79 から数えて 3 問目の後
+1. 進行中: Erdős 80 `parts.i`（Plan 済み。作業ファイル `dogfood/Erdos80Books.lean` の冒頭の「Next:」から節 1 を Work の subagent に任せる。[記録](../dogfood/log/2026-12-11-erdos80-books.md)）。ふりかえり 9 は 79 から数えて 3 問目の後
 2. 改修の周 16 で直したもの（インスタンスの絞り込み・名前の案内・型の不一致の案内・言葉の検索・小さい案内）は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
