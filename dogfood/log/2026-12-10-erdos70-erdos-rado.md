@@ -240,3 +240,5 @@ fixed_now: 0
 - 寄与は 65 と同じ書き方（README の「Contributions and provenance」と `automation.notes`）。70 は全 commit に Claude の trailer があり、Codex の区間はない
 - commit 0a1be3e。ローカルのビルド・CI・事前検査（`status: pass`、警告・エラーなし）を通過。submission `9rqazy5nz7zt`（トークンは `/Users/admin/g/erdos30-preflight/secret/access_token.9rqazy5nz7zt`、表示は伏せた）
 - 1 回目・2 回目の申請は 429（9 分以内の申請の回数制限、続いて「同じ申請者の検証は同時に 1 件」）。65 が `verifying` の間は断られ、`awaiting-review` になれば通る（12-10 も 65 の審査待ちの間に 70 を出せた）。2 件続けて出すときは、1 件目が `awaiting-review` になってから出す
+
+- 2026-12-11 登録（ユーザーの指示「登録して」）: 審査（`codex:gpt-6.2-sol`、blocking なし・警告なし・コメントなし）をユーザーに見せ、直前に `GET /api/review` の `review_sha256` が見せたものと同じことを確かめて `POST /register`（`{"ok":true}`）。登録直後は `status` が `review-ready` のままで `registered_url` は空。zsh で `set -- $pair` が分かれず 1 回目は digest の比較が失敗して何も送らなかった（関数の引数に直した）

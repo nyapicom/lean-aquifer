@@ -713,3 +713,5 @@ friction（投稿の区間）:
 friction（再申請の区間）:
 
 71. 区間を Codex と分担した問題で、投稿の formalization.yaml の `automation.methods` を書いた親が自分のモデルだけを挙げた。記録の担当の区間からモデルを拾う手順がなかった（費用: 調べ直し 4）。投稿の手順に「`automation.methods` は記録・commit の trailer から担当したモデルをすべて挙げる」を足す
+
+- 2026-12-11 登録（ユーザーの指示「登録して」）: 審査（`codex:gpt-6.2-sol`、blocking なし・警告なし・コメントなし）をユーザーに見せ、直前に `GET /api/review` の `review_sha256` が見せたものと同じことを確かめて `POST /register`（`{"ok":true}`）。登録直後は `status` が `review-ready` のままで `registered_url` は空。zsh で `set -- $pair` が分かれず 1 回目は digest の比較が失敗して何も送らなかった（関数の引数に直した）
