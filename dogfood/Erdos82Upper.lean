@@ -20,7 +20,7 @@ fair (`fst = true`, weight 1/2, `snd` a fair bit) or not (`snd = true` with weig
 9. Arithmetic: `K n = ⌈100 √n log^{3/4} n⌉`, `L = ⌊k / log n⌋`, `T = ⌊e^{-5} k^{3/2}⌋`.
 10. A good graph exists; `F n ≤ K n`; `IsBigO`.
 
-Next: Work 6 (§7 case 1 counting). Paper summary with the full redesign and constants: scratchpad of
+Next: Work 7 (§9 arithmetic). Paper summary with the full redesign and constants: scratchpad of
 session f25df770, `erdos82/paper-summary.md` (path shortened: the full one would open a nested comment).
 -/
 import FormalConjectures.ErdosProblems.«82»
@@ -1270,12 +1270,127 @@ theorem card_pairsIn_halves {n : ℕ} (U : Finset (Fin n)) (hU : 4 ≤ #U) :
 
 /-! ## 7. Case 1 counting -/
 
+/-- `nthv U i` is a value of `U`, for `i < #U`. -/
+theorem nthv_mem_image {n : ℕ} (U : Finset (Fin n)) {i : ℕ} (hi : i < #U) :
+    nthv U i ∈ U.image (fun v : Fin n => (v : ℕ)) := by
+  rw [nthv_eq U hi]
+  exact mem_image_of_mem _ (orderEmbOfFin_mem U rfl _)
+
+/-- `nthv U i < n`, for `i < #U`. -/
+theorem nthv_lt {n : ℕ} (U : Finset (Fin n)) {i : ℕ} (hi : i < #U) : nthv U i < n := by
+  rw [nthv_eq U hi]; exact Fin.isLt _
+
+/-- `nthv U` is injective on `[0, #U)`. -/
+theorem nthv_inj {n : ℕ} (U : Finset (Fin n)) {i j : ℕ} (hi : i < #U) (hj : j < #U)
+    (h : nthv U i = nthv U j) : i = j := by
+  rcases lt_trichotomy i j with hij | hij | hij
+  · exact absurd h (nthv_lt_nthv U hij hj).ne
+  · exact hij
+  · exact absurd h (nthv_lt_nthv U hij hi).ne'
+
+/-- Code of a `k`-set with small spread: its first `L` values, its last `L` values, and the
+offsets of the middle values from `u_{L-1}`. -/
+noncomputable def spreadCode {n : ℕ} (k L : ℕ) (U : Finset (Fin n)) :
+    (Fin L → ℕ) × (Fin L → ℕ) × Finset ℕ :=
+  (fun i => nthv U i, fun i => nthv U (k - L + i),
+    (Ico L (k - L)).image (fun i => nthv U i - nthv U (L - 1) - 1))
+
+/-- Decoding `spreadCode` gives back the values of `U`. -/
+theorem decode_spreadCode {n : ℕ} (k L : ℕ) (hL : 1 ≤ L) (hLk : 2 * L ≤ k) (U : Finset (Fin n))
+    (hU : #U = k) :
+    univ.image (spreadCode k L U).1 ∪ univ.image (spreadCode k L U).2.1 ∪
+      (spreadCode k L U).2.2.image (fun m => m + (spreadCode k L U).1 ⟨L - 1, by omega⟩ + 1) =
+      U.image (fun v : Fin n => (v : ℕ)) := by
+  subst hU
+  ext x
+  rw [mem_image (s := U)]
+  simp only [spreadCode, mem_union, mem_image, mem_univ, true_and, mem_Ico]
+  constructor
+  · rintro ((⟨i, rfl⟩ | ⟨i, rfl⟩) | ⟨m, ⟨i, ⟨hi1, hi2⟩, rfl⟩, rfl⟩)
+    · exact mem_image.mp (nthv_mem_image U (i := i) (by omega))
+    · exact mem_image.mp (nthv_mem_image U (i := #U - L + i) (by omega))
+    · have := nthv_lt_nthv U (show L - 1 < i by omega) (by omega)
+      rw [show nthv U i - nthv U (L - 1) - 1 + nthv U (L - 1) + 1 = nthv U i by omega]
+      exact mem_image.mp (nthv_mem_image U (i := i) (by omega))
+  · intro hx
+    obtain ⟨v, hv, rfl⟩ := hx
+    obtain ⟨j, hj, hjv⟩ := exists_nthv hv
+    rw [← hjv]
+    by_cases h1 : j < L
+    · exact Or.inl (Or.inl ⟨⟨j, h1⟩, rfl⟩)
+    by_cases h2 : #U - L ≤ j
+    · exact Or.inl (Or.inr ⟨⟨j - (#U - L), by omega⟩, by simp only; congr 1; omega⟩)
+    · right
+      have := nthv_lt_nthv U (show L - 1 < j by omega) hj
+      exact ⟨_, ⟨j, ⟨by omega, by omega⟩, rfl⟩, by omega⟩
+
 theorem card_small_spread_le (n k L T : ℕ) (hL : 1 ≤ L) (hLk : 4 * L ≤ k) :
     #{U ∈ powersetCard k (univ : Finset (Fin n)) | spread U L ≤ T} ≤
       n ^ (2 * L) * T.choose (k - 2 * L) := by
-  sorry
+  set P : Finset (Fin L → ℕ) := Fintype.piFinset fun _ => range n
+  have hP : #P = n ^ L := by simp [P]
+  calc #{U ∈ powersetCard k (univ : Finset (Fin n)) | spread U L ≤ T}
+      ≤ #(P ×ˢ P ×ˢ powersetCard (k - 2 * L) (range T)) := by
+        refine card_le_card_of_injOn (spreadCode k L) ?_ ?_
+        · intro U hU
+          simp only [coe_filter, mem_powersetCard, subset_univ, true_and, Set.mem_ofPred_eq] at hU
+          obtain ⟨hk, hs⟩ := hU
+          simp only [coe_product, Set.mem_prod, mem_coe, P, Fintype.mem_piFinset, mem_range,
+            spreadCode, mem_powersetCard]
+          refine ⟨fun i => nthv_lt U (by omega), fun i => nthv_lt U (by omega), ?_, ?_⟩
+          · intro m hm
+            obtain ⟨i, hi, rfl⟩ := mem_image.mp hm
+            rw [mem_Ico] at hi
+            have h1 := nthv_lt_nthv U (show L - 1 < i by omega) (by omega)
+            have h2 := nthv_lt_nthv U (show i < k - L by omega) (by omega)
+            unfold spread at hs
+            rw [hk] at hs
+            rw [mem_range]; omega
+          · rw [card_image_of_injOn, Nat.card_Ico]
+            · omega
+            · intro i hi j hj hij
+              simp only [coe_Ico, Set.mem_Ico] at hi hj
+              have h1 := nthv_lt_nthv U (show L - 1 < i by omega) (by omega)
+              have h2 := nthv_lt_nthv U (show L - 1 < j by omega) (by omega)
+              exact nthv_inj U (by omega) (by omega) (by simp only at hij; omega)
+        · intro U hU V hV hUV
+          simp only [coe_filter, mem_powersetCard, subset_univ, true_and, Set.mem_ofPred_eq] at hU hV
+          have e := decode_spreadCode k L hL (by omega) U hU.1
+          rw [hUV, decode_spreadCode k L hL (by omega) V hV.1] at e
+          exact (image_injective Fin.val_injective e).symm
+    _ = n ^ (2 * L) * T.choose (k - 2 * L) := by
+        rw [card_product, card_product, hP, card_powersetCard, card_range]; ring
 
 /-! ## 8. Union bound -/
+
+/-- Case 2 for one set: if `spread U L ≥ T + 1`, the event `cnt high - cnt low ≤ h/2` is rare. -/
+theorem prob_case2_le {n : ℕ} (U : Finset (Fin n)) (L T : ℕ) (hL : 1 ≤ L) (hLk : 4 * L ≤ #U)
+    (hs : T + 1 ≤ spread U L)
+    (hM : ((#U / 2 : ℕ) : ℝ) / 2 ≤ ((#U / 2 : ℕ) - 1 : ℝ) * L * (T + 1) / (4 * n)) :
+    prob (mu n) (fun ω => (cnt ω (pairsIn (highHalf U)) : ℝ) - cnt ω (pairsIn (lowHalf U)) ≤
+        ((#U / 2 : ℕ) : ℝ) / 2) ≤
+      exp (-(((#U / 2 : ℕ) - 1 : ℝ) * L * (T + 1) / (4 * n) - ((#U / 2 : ℕ) : ℝ) / 2) ^ 2
+        / (#U : ℝ) ^ 2) := by
+  have hn : (0 : ℝ) < n := by
+    obtain ⟨v, _⟩ : U.Nonempty := card_pos.mp (by omega)
+    exact_mod_cast v.pos
+  have hh : (1 : ℝ) ≤ ((#U / 2 : ℕ) : ℝ) := by
+    exact_mod_cast (show 1 ≤ #U / 2 by omega)
+  obtain ⟨hN, h4N⟩ := card_pairsIn_halves U (by omega)
+  have hmean := mean_diff_ge U L hL hLk
+  set M := ((#U / 2 : ℕ) - 1 : ℝ) * L * (T + 1) / (4 * n) with hMdef
+  have hMm : M ≤ ((#U / 2 : ℕ) - 1 : ℝ) * L * spread U L / (4 * n) := by
+    rw [hMdef]
+    gcongr
+    exact_mod_cast hs
+  refine (prob_diff_le _ _ (disjoint_pairsIn_halves U) (fun p hp => (mem_filter.mp hp).2)
+    (fun p hp => (mem_filter.mp hp).2) _ M (by positivity) hM (hMm.trans hmean) hN).trans ?_
+  rw [exp_le_exp, neg_div, neg_div, neg_le_neg_iff]
+  push_cast at h4N
+  have hN' : (0 : ℝ) < 4 * ((#(pairsIn (lowHalf U)) : ℝ) + #(pairsIn (highHalf U))) := by
+    have : (0 : ℝ) < #(pairsIn (lowHalf U)) + #(pairsIn (highHalf U)) := by exact_mod_cast hN
+    linarith
+  exact div_le_div_of_nonneg_left (sq_nonneg _) hN' h4N
 
 theorem prob_exists_regular_le (n k L T : ℕ) (hL : 1 ≤ L) (hLk : 4 * L ≤ k)
     (hM : ((k / 2 : ℕ) : ℝ) / 2 ≤ ((k / 2 : ℕ) - 1 : ℝ) * L * (T + 1) / (4 * n)) :
@@ -1283,7 +1398,43 @@ theorem prob_exists_regular_le (n k L T : ℕ) (hL : 1 ≤ L) (hLk : 4 * L ≤ k
       n ^ (2 * L) * T.choose (k - 2 * L) * ((k + 1) * √((2 * exp 1 / k) ^ k)) +
         n ^ k * exp (-(((k / 2 : ℕ) - 1 : ℝ) * L * (T + 1) / (4 * n) - ((k / 2 : ℕ) : ℝ) / 2) ^ 2
           / k ^ 2) := by
-  sorry
+  have hμ := isProb_mu n
+  set S := powersetCard k (univ : Finset (Fin n))
+  set a : ℝ := (k + 1) * √((2 * exp 1 / k) ^ k)
+  set b : ℝ := exp (-(((k / 2 : ℕ) - 1 : ℝ) * L * (T + 1) / (4 * n) - ((k / 2 : ℕ) : ℝ) / 2) ^ 2
+    / k ^ 2)
+  let P : Finset (Fin n) → (Fin n × Fin n → Bool × Bool) → Prop := fun U =>
+    if spread U L ≤ T then fun ω => RegularIn ω U else fun ω =>
+      (cnt ω (pairsIn (highHalf U)) : ℝ) - cnt ω (pairsIn (lowHalf U)) ≤ ((#U / 2 : ℕ) : ℝ) / 2
+  have hP : ∀ U ∈ S, prob (mu n) (P U) ≤ if spread U L ≤ T then a else b := by
+    intro U hU
+    have hk : #U = k := (mem_powersetCard.mp hU).2
+    by_cases hs : spread U L ≤ T
+    · simp only [P, hs, ite_true, a]
+      rw [← hk]
+      exact prob_regular_le U (by omega)
+    · simp only [P, hs, ite_false, b]
+      rw [← hk] at hM ⊢
+      exact prob_case2_le U L T hL (by omega) (by omega) hM
+  have ha : 0 ≤ a := by positivity
+  have hb : 0 ≤ b := by positivity
+  calc prob (mu n) (fun ω => ∃ U : Finset (Fin n), #U = k ∧ RegularIn ω U)
+      ≤ prob (mu n) (fun ω => ∃ U ∈ S, P U ω) := by
+        refine prob_mono hμ fun ω ⟨U, hk, hreg⟩ => ⟨U, mem_powersetCard.mpr ⟨subset_univ _, hk⟩, ?_⟩
+        by_cases hs : spread U L ≤ T
+        · simp only [P, hs, ite_true]; exact hreg
+        · simp only [P, hs, ite_false]; exact diff_le_of_regular ω U hreg
+    _ ≤ ∑ U ∈ S, prob (mu n) (P U) := prob_exists_le hμ S P
+    _ ≤ ∑ U ∈ S, (if spread U L ≤ T then a else b) := sum_le_sum hP
+    _ = #{U ∈ S | spread U L ≤ T} * a + #{U ∈ S | ¬ spread U L ≤ T} * b := by
+        rw [sum_ite, sum_const, sum_const, nsmul_eq_mul, nsmul_eq_mul]
+    _ ≤ n ^ (2 * L) * T.choose (k - 2 * L) * a + n ^ k * b := by
+        gcongr
+        · exact_mod_cast card_small_spread_le n k L T hL hLk
+        · have h1 : #{U ∈ S | ¬ spread U L ≤ T} ≤ n ^ k :=
+            (card_filter_le _ _).trans (by
+              rw [card_powersetCard, card_univ, Fintype.card_fin]; exact Nat.choose_le_pow n k)
+          exact_mod_cast h1
 
 /-! ## 9. Arithmetic -/
 
