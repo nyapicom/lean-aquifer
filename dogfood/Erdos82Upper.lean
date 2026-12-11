@@ -20,7 +20,7 @@ fair (`fst = true`, weight 1/2, `snd` a fair bit) or not (`snd = true` with weig
 9. Arithmetic: `K n = ⌈100 √n log^{3/4} n⌉`, `L = ⌊k / log n⌋`, `T = ⌊e^{-5} k^{3/2}⌋`.
 10. A good graph exists; `F n ≤ K n`; `IsBigO`.
 
-Next: Work 3 (§4 degrees). Paper summary with the full redesign and constants: scratchpad of
+Next: Work 4 (§5 Hoeffding-lite). Paper summary with the full redesign and constants: scratchpad of
 session f25df770, `erdos82/paper-summary.md` (path shortened: the full one would open a nested comment).
 -/
 import FormalConjectures.ErdosProblems.«82»
@@ -570,18 +570,198 @@ theorem star_anticoncentration {ι : Type*} [Fintype ι] (a : ι → ℝ) (h0 : 
 
 /-! ## 4. Degrees -/
 
+/-- `mu n` as a family of coins with biases in `[0, 1/2]`. -/
+theorem mu_eq_coin (n : ℕ) :
+    mu n = fun p => coin (if p.1 < p.2 then alpha n p else 0) := by
+  funext p
+  unfold mu
+  split_ifs <;> rfl
+
+theorem bias_nonneg (n : ℕ) (p : Fin n × Fin n) :
+    0 ≤ (if p.1 < p.2 then alpha n p else 0) := by
+  split_ifs
+  · unfold alpha; positivity
+  · exact le_rfl
+
+theorem bias_le_half (n : ℕ) (p : Fin n × Fin n) :
+    (if p.1 < p.2 then alpha n p else 0) ≤ 1 / 2 := by
+  split_ifs
+  · unfold alpha
+    have h1 : ((p.1 : ℕ) : ℝ) < n := by exact_mod_cast p.1.isLt
+    have h2 : ((p.2 : ℕ) : ℝ) < n := by exact_mod_cast p.2.isLt
+    have hn : (0 : ℝ) < n := by linarith [(p.1 : ℕ).cast_nonneg (α := ℝ)]
+    rw [div_le_iff₀ (by positivity)]
+    linarith
+  · norm_num
+
+/-- `card_filter_insert_of_not_mem'` with the decidability instance taken by unification (the
+filters in this section carry classical instances that instance synthesis does not reproduce). -/
+theorem card_filter_insert_any {α : Type*} {_ : DecidableEq α} {s : Finset α} {a : α} (ha : a ∉ s)
+    {p : α → Prop} {_ : DecidablePred p} :
+    #{x ∈ insert a s | p x} = #{x ∈ s | p x} + if p a then 1 else 0 := by
+  rw [filter_insert]
+  split_ifs with h
+  · rw [card_insert_of_notMem (fun hm => ha (mem_filter.mp hm).1)]
+  · rw [add_zero]
+
+/-- The configuration with the pairs inside `s` from `ω'` and the others from `ω`. -/
+noncomputable def mixIn {n : ℕ} (s : Finset (Fin n)) (ω ω' : Fin n × Fin n → Bool × Bool) :
+    Fin n × Fin n → Bool × Bool :=
+  fun i => if i ∈ pairsIn s then ω' i else ω i
+
+/-- `wsum_split` on the pairs inside `s`, written with `mixIn`. -/
+theorem wsum_split_pairs {n : ℕ} (s : Finset (Fin n)) (f : (Fin n × Fin n → Bool × Bool) → ℝ) :
+    wsum (mu n) f = wsum (mu n) (fun ω => wsum (mu n) (fun ω' => f (mixIn s ω ω'))) := by
+  rw [wsum_split (isProb_mu n) (pairsIn s)]
+  unfold mixIn
+  congr!
+
+/-- Inside `s`, the mixed configuration (pairs of `s` from `ω'`, the rest from `ω`) has the
+edges of `ω'`. -/
+theorem adj_mix_in {n : ℕ} {s : Finset (Fin n)} {ω ω' : Fin n × Fin n → Bool × Bool}
+    {u v : Fin n} (hu : u ∈ s) (hv : v ∈ s) :
+    (graphOf (mixIn s ω ω')).Adj u v ↔ (graphOf ω').Adj u v := by
+  by_cases huv : u = v
+  · simp [graphOf, mixIn, huv]
+  · have hm : sym u v ∈ pairsIn s := by
+      rcases le_total u v with h | h
+      · simp [pairsIn, sym, h, hu, hv, lt_of_le_of_ne h huv]
+      · simp [pairsIn, sym, h, hu, hv, lt_of_le_of_ne h (Ne.symm huv)]
+    simp [graphOf, mixIn, hm]
+
+/-- A pair touching a vertex outside `s` keeps the edge of `ω`. -/
+theorem adj_mix_out {n : ℕ} {s : Finset (Fin n)} {ω ω' : Fin n × Fin n → Bool × Bool}
+    {u v : Fin n} (hu : u ∉ s) :
+    (graphOf (mixIn s ω ω')).Adj u v ↔ (graphOf ω).Adj u v := by
+  have hm : sym u v ∉ pairsIn s := by
+    rcases le_total u v with h | h
+    · simp [pairsIn, sym, h, hu]
+    · simp [pairsIn, sym, h, hu]
+  simp [graphOf, mixIn, hm]
+
+/-- Degree of the added vertex `a ∉ s` in the mixed configuration: only the star of `ω`. -/
+theorem degU_mix_new {n : ℕ} {s : Finset (Fin n)} {a : Fin n} (has : a ∉ s)
+    (ω ω' : Fin n × Fin n → Bool × Bool) :
+    degU (mixIn s ω ω') (insert a s) a =
+      #{w ∈ s | (graphOf ω).Adj a w} := by
+  unfold degU
+  rw [card_filter_insert_any has]
+  simp only [SimpleGraph.irrefl, ite_false, add_zero]
+  congr 1
+  exact filter_congr fun w _ => adj_mix_out has
+
+/-- Degree of an old vertex `v ∈ s` in the mixed configuration. -/
+theorem degU_mix_old {n : ℕ} {s : Finset (Fin n)} {a v : Fin n} (has : a ∉ s) (hv : v ∈ s)
+    (ω ω' : Fin n × Fin n → Bool × Bool) :
+    degU (mixIn s ω ω') (insert a s) v =
+      degU ω' s v + if (graphOf ω).Adj v a then 1 else 0 := by
+  unfold degU
+  rw [card_filter_insert_any has]
+  congr 1
+  · congr 1
+    exact filter_congr fun w hw => adj_mix_in hv hw
+  · rw [SimpleGraph.adj_comm, adj_mix_out has, SimpleGraph.adj_comm]
+
+/-- Star anti-concentration for the degree of a vertex below all of `s`. -/
+theorem prob_star_le {n : ℕ} (a : Fin n) (s : Finset (Fin n)) (ha : ∀ x ∈ s, a < x) (t : ℕ) :
+    prob (mu n) (fun ω => #{w ∈ s | (graphOf ω).Adj a w} = t) ≤ √(2 / (#s + 1)) := by
+  have inj : Function.Injective (fun w : Fin n => (a, w)) := fun x y h => (Prod.mk.inj h).2
+  have hF : #(s.image (fun w => (a, w))) = #s := card_image_of_injective _ inj
+  have e : ∀ ω : Fin n × Fin n → Bool × Bool, #{w ∈ s | (graphOf ω).Adj a w} =
+      #{p ∈ s.image (fun w => (a, w)) | (ω p).2 = true} := by
+    intro ω
+    rw [filter_image, card_image_of_injective _ inj]
+    congr 1
+    refine filter_congr fun w hw => ?_
+    simp [graphOf, sym, (ha w hw).ne, min_eq_left (ha w hw).le, max_eq_right (ha w hw).le]
+  simp only [e]
+  rw [mu_eq_coin, ← hF]
+  exact star_anticoncentration _ (bias_nonneg n) (bias_le_half n) _ t
+
 theorem prob_degrees_le {n : ℕ} (U : Finset (Fin n)) (τ : Fin n → ℕ) :
     prob (mu n) (fun ω => ∀ v ∈ U, degU ω U v = τ v) ≤
       ∏ m ∈ Ico 1 #U, √(2 / (m + 1)) := by
-  sorry
+  have hμ := isProb_mu n
+  induction U using Finset.induction_on_min generalizing τ with
+  | empty => simpa using prob_le_one hμ _
+  | insert a s ha ih =>
+    have has : a ∉ s := fun h => lt_irrefl a (ha a h)
+    rw [card_insert_of_notMem has]
+    rcases Nat.eq_zero_or_pos #s with hs | hs
+    · simpa [hs] using prob_le_one hμ _
+    rw [prod_Ico_succ_top hs]
+    set C := ∏ m ∈ Ico 1 #s, √(2 / ((m : ℝ) + 1)) with hC
+    have hC0 : 0 ≤ C := prod_nonneg fun _ _ => Real.sqrt_nonneg _
+    have key : prob (mu n) (fun ω => ∀ v ∈ insert a s, degU ω (insert a s) v = τ v) ≤
+        prob (mu n) (fun ω => #{w ∈ s | (graphOf ω).Adj a w} = τ a) * C := by
+      unfold prob
+      rw [wsum_split_pairs s, ← wsum_mul_const]
+      refine wsum_mono hμ fun ω => ?_
+      by_cases hω : #{w ∈ s | (graphOf ω).Adj a w} = τ a
+      · simp only [hω, ite_true, one_mul]
+        refine le_trans (wsum_mono hμ fun ω' => ?_)
+          (ih (fun v => τ v - if (graphOf ω).Adj v a then 1 else 0))
+        split_ifs with h1 h2
+        · exact le_rfl
+        · exfalso
+          refine h2 fun v hv => ?_
+          have := h1 v (mem_insert_of_mem hv)
+          rw [degU_mix_old has hv] at this
+          omega
+        · norm_num
+        · exact le_rfl
+      · simp only [hω, ite_false, zero_mul]
+        calc _ ≤ wsum (mu n) (fun _ => (0 : ℝ)) := wsum_mono hμ fun ω' => by
+                split_ifs with h1
+                · exact absurd (by simpa [degU_mix_new has] using h1 a (mem_insert_self a s)) hω
+                · exact le_rfl
+          _ = 0 := wsum_const hμ 0
+    calc _ ≤ _ := key
+      _ ≤ √(2 / (#s + 1)) * C := mul_le_mul_of_nonneg_right (prob_star_le a s ha _) hC0
+      _ = _ := mul_comm _ _
 
 theorem prod_sqrt_le (k : ℕ) (hk : 1 ≤ k) :
     ∏ m ∈ Ico 1 k, √(2 / ((m : ℝ) + 1)) ≤ √((2 * exp 1 / k) ^ k) := by
-  sorry
+  have hprod : ∏ m ∈ Ico 1 k, (2 / ((m : ℝ) + 1)) = 2 ^ k / (2 * k.factorial) := by
+    induction k, hk using Nat.le_induction with
+    | base => norm_num
+    | succ k hk ih =>
+      rw [prod_Ico_succ_top hk, ih, Nat.factorial_succ]
+      push_cast
+      field_simp
+      ring
+  rw [← Real.sqrt_prod _ (fun m _ => by positivity), hprod]
+  refine Real.sqrt_le_sqrt ?_
+  have hk0 : (0 : ℝ) < k := by exact_mod_cast hk
+  have h1 := Real.pow_div_factorial_le_exp (k : ℝ) hk0.le k
+  have h2 : exp (k : ℝ) = exp 1 ^ k := by rw [← Real.exp_nat_mul, mul_one]
+  have hf : (0 : ℝ) < k.factorial := by exact_mod_cast k.factorial_pos
+  rw [div_le_iff₀ hf, h2] at h1
+  rw [div_pow, mul_pow, div_le_div_iff₀ (by positivity) (by positivity)]
+  have h2k : (0 : ℝ) < 2 ^ k := by positivity
+  have hpos : 0 < exp 1 ^ k * (k.factorial : ℝ) := by positivity
+  calc (2 : ℝ) ^ k * k ^ k ≤ 2 ^ k * (exp 1 ^ k * k.factorial) :=
+        mul_le_mul_of_nonneg_left h1 h2k.le
+    _ ≤ 2 ^ k * (exp 1 ^ k * k.factorial) * 2 := by nlinarith
+    _ = _ := by ring
 
 theorem prob_regular_le {n : ℕ} (U : Finset (Fin n)) (hU : 1 ≤ #U) :
     prob (mu n) (fun ω => RegularIn ω U) ≤ (#U + 1) * √((2 * exp 1 / #U) ^ #U) := by
-  sorry
+  have hμ := isProb_mu n
+  obtain ⟨v0, hv0⟩ := card_pos.mp hU
+  calc prob (mu n) (fun ω => RegularIn ω U)
+      ≤ prob (mu n) (fun ω => ∃ d ∈ range (#U + 1), ∀ v ∈ U, degU ω U v = (fun _ => d) v) := by
+        refine prob_mono hμ fun ω ⟨d, hd⟩ => ⟨d, ?_, hd⟩
+        rw [mem_range, Nat.lt_succ_iff, ← hd v0 hv0]
+        exact card_filter_le _ _
+    _ ≤ ∑ d ∈ range (#U + 1), prob (mu n) (fun ω => ∀ v ∈ U, degU ω U v = (fun _ => d) v) :=
+        prob_exists_le hμ _ (fun d ω => ∀ v ∈ U, degU ω U v = (fun _ => d) v)
+    _ ≤ ∑ d ∈ range (#U + 1), ∏ m ∈ Ico 1 #U, √(2 / ((m : ℝ) + 1)) :=
+        sum_le_sum fun d _ => prob_degrees_le U _
+    _ = (#U + 1) * ∏ m ∈ Ico 1 #U, √(2 / ((m : ℝ) + 1)) := by simp
+    _ ≤ (#U + 1) * √((2 * exp 1 / #U) ^ #U) := by
+        gcongr
+        exact prod_sqrt_le _ hU
 
 /-! ## 5. Hoeffding-lite -/
 
