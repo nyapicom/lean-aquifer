@@ -20,7 +20,7 @@ fair (`fst = true`, weight 1/2, `snd` a fair bit) or not (`snd = true` with weig
 9. Arithmetic: `K n = ⌈100 √n log^{3/4} n⌉`, `L = ⌊k / log n⌋`, `T = ⌊e^{-5} k^{3/2}⌋`.
 10. A good graph exists; `F n ≤ K n`; `IsBigO`.
 
-Next: Work 4 (§5 Hoeffding-lite). Paper summary with the full redesign and constants: scratchpad of
+Next: Work 5 (§6 case 2 combinatorics). Paper summary with the full redesign and constants: scratchpad of
 session f25df770, `erdos82/paper-summary.md` (path shortened: the full one would open a nested comment).
 -/
 import FormalConjectures.ErdosProblems.«82»
@@ -765,6 +765,58 @@ theorem prob_regular_le {n : ℕ} (U : Finset (Fin n)) (hU : 1 ≤ #U) :
 
 /-! ## 5. Hoeffding-lite -/
 
+/-- Expectation of a product over `S` of functions of single coordinates. -/
+theorem wsum_prod_finset {ι : Type*} [Fintype ι] {Ω : Type*} [Fintype Ω] {μ : ι → Ω → ℝ}
+    (hμ : IsProb μ) (S : Finset ι) (g : ι → Ω → ℝ) :
+    wsum μ (fun ω => ∏ i ∈ S, g i (ω i)) = ∏ i ∈ S, ∑ x, μ i x * g i x := by
+  have h := wsum_prod μ (fun i => if i ∈ S then g i else fun _ => 1)
+  have e1 : (fun ω : ι → Ω => ∏ i, (if i ∈ S then g i else fun _ => 1) (ω i)) =
+      fun ω => ∏ i ∈ S, g i (ω i) := by
+    funext ω
+    rw [← prod_subset (subset_univ S) (fun i _ hi => by simp [hi])]
+    exact prod_congr rfl fun i hi => by simp [hi]
+  rw [e1] at h
+  rw [h, ← prod_subset (subset_univ S) (fun i _ hi => by simp [hi, hμ.sum_one])]
+  exact prod_congr rfl fun i hi => by simp [hi]
+
+/-- One centred `{0,1}` coin with mean `q`: `E e^{t(Y - q)} ≤ e^{t²}` for `|t| ≤ 1`. -/
+theorem coin_mgf_le (q t : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) (ht : |t| ≤ 1) :
+    q * exp (t * (1 - q)) + (1 - q) * exp (t * (0 - q)) ≤ exp (t ^ 2) := by
+  have key : ∀ y : ℝ, 0 ≤ y → y ≤ 1 → exp (t * y) ≤ 1 + t * y + t ^ 2 * y ^ 2 ∧
+      exp (t * -y) ≤ 1 - t * y + t ^ 2 * y ^ 2 := by
+    intro y hy0 hy1
+    have hb : ∀ x : ℝ, |x| ≤ |t| * y → exp x ≤ 1 + x + x ^ 2 := by
+      intro x hx
+      have hx1 : |x| ≤ 1 := hx.trans (by nlinarith [abs_nonneg t])
+      have := Real.abs_exp_sub_one_sub_id_le hx1
+      linarith [le_abs_self (exp x - 1 - x)]
+    refine ⟨?_, ?_⟩
+    · have := hb (t * y) (by rw [abs_mul, abs_of_nonneg hy0])
+      nlinarith
+    · have := hb (t * -y) (by rw [abs_mul, abs_neg, abs_of_nonneg hy0])
+      nlinarith
+  obtain ⟨h1, -⟩ := key (1 - q) (by linarith) (by linarith)
+  obtain ⟨-, h2⟩ := key q hq0 hq1
+  rw [zero_sub]
+  have ht2 : t ^ 2 ≤ 1 := by nlinarith [sq_abs t, abs_nonneg t]
+  have hsum : q * exp (t * (1 - q)) + (1 - q) * exp (t * -q) ≤ 1 + t ^ 2 := by
+    have := mul_le_mul_of_nonneg_left h1 hq0
+    have := mul_le_mul_of_nonneg_left h2 (by linarith : (0 : ℝ) ≤ 1 - q)
+    nlinarith [sq_nonneg t, mul_nonneg hq0 (by linarith : (0 : ℝ) ≤ 1 - q)]
+  linarith [Real.add_one_le_exp (t ^ 2)]
+
+/-- The bit of a biased pair under `mu n`, centred: `E e^{t(Y - q)} ≤ e^{t²}`. -/
+theorem mu_mgf_le {n : ℕ} (p : Fin n × Fin n) (hp : p.1 < p.2) (t : ℝ) (ht : |t| ≤ 1) :
+    ∑ x, mu n p x * exp (t * ((if x.2 = true then (1 : ℝ) else 0) - (1 / 4 + alpha n p))) ≤
+      exp (t ^ 2) := by
+  have h0 := bias_nonneg n p
+  have h1 := bias_le_half n p
+  simp only [hp, ite_true] at h0 h1
+  have := coin_mgf_le (1 / 4 + alpha n p) t (by linarith) (by linarith) ht
+  simp only [mu, hp, ite_true, Fintype.sum_prod_type, Fintype.sum_bool, coin]
+  simp only [Bool.false_eq_true, ite_false]
+  linarith
+
 /-- Lower tail of `cnt B - cnt A` for disjoint sets of biased pairs. -/
 theorem prob_diff_le {n : ℕ} (A B : Finset (Fin n × Fin n)) (hAB : Disjoint A B)
     (hA : ∀ p ∈ A, p.1 < p.2) (hB : ∀ p ∈ B, p.1 < p.2) (c M : ℝ) (hc : 0 ≤ c) (hcM : c ≤ M)
@@ -772,7 +824,90 @@ theorem prob_diff_le {n : ℕ} (A B : Finset (Fin n × Fin n)) (hAB : Disjoint A
     (hN : 0 < #A + #B) :
     prob (mu n) (fun ω => (cnt ω B : ℝ) - cnt ω A ≤ c) ≤
       exp (-(M - c) ^ 2 / (4 * (#A + #B))) := by
-  sorry
+  have hμ := isProb_mu n
+  set N : ℝ := (#A : ℝ) + #B with hNdef
+  have hN0 : (0 : ℝ) < N := by rw [hNdef]; exact_mod_cast hN
+  set q : Fin n × Fin n → ℝ := fun p => 1 / 4 + alpha n p with hq
+  set Y : Bool × Bool → ℝ := fun y => if y.2 = true then 1 else 0 with hY
+  set m0 := ∑ p ∈ B, q p - ∑ p ∈ A, q p with hm0
+  have hqA : ∀ p ∈ A, 0 ≤ q p := fun p hp => by
+    have := bias_nonneg n p; simp only [hA p hp, ite_true] at this; simp only [hq]; linarith
+  have hqB : ∀ p ∈ B, q p ≤ 1 := fun p hp => by
+    have := bias_le_half n p; simp only [hB p hp, ite_true] at this; simp only [hq]; linarith
+  have hMN : M ≤ N := by
+    have h1 : ∑ p ∈ B, q p ≤ #B := by
+      simpa using sum_le_sum hqB
+    have h2 : 0 ≤ ∑ p ∈ A, q p := sum_nonneg hqA
+    have : (0 : ℝ) ≤ #A := by positivity
+    linarith
+  set lam := (M - c) / (2 * N) with hlam
+  have hlam0 : 0 ≤ lam := div_nonneg (by linarith) (by positivity)
+  have hlam1 : lam ≤ 1 := by
+    rw [hlam, div_le_one (by positivity)]; linarith
+  set σ : Fin n × Fin n → ℝ := fun p => if p ∈ B then -lam else lam with hσ
+  have hcnt : ∀ (ω : Fin n × Fin n → Bool × Bool) (S : Finset (Fin n × Fin n)),
+      (cnt ω S : ℝ) = ∑ p ∈ S, Y (ω p) := by
+    intro ω S
+    simp only [cnt, card_filter, hY]
+    push_cast
+    rfl
+  -- pointwise Chernoff bound
+  have hpt : ∀ ω : Fin n × Fin n → Bool × Bool,
+      (if (cnt ω B : ℝ) - cnt ω A ≤ c then (1 : ℝ) else 0) ≤
+        exp (lam * (c - m0)) * ∏ p ∈ A ∪ B, exp (σ p * (Y (ω p) - q p)) := by
+    intro ω
+    rw [← Real.exp_sum, ← Real.exp_add, sum_union hAB]
+    have eA : ∑ p ∈ A, σ p * (Y (ω p) - q p) = lam * ∑ p ∈ A, (Y (ω p) - q p) := by
+      rw [mul_sum]
+      exact sum_congr rfl fun p hp => by simp [hσ, disjoint_left.mp hAB hp]
+    have eB : ∑ p ∈ B, σ p * (Y (ω p) - q p) = -lam * ∑ p ∈ B, (Y (ω p) - q p) := by
+      rw [mul_sum]
+      exact sum_congr rfl fun p hp => by simp [hσ, hp]
+    rw [eA, eB, sum_sub_distrib, sum_sub_distrib]
+    split_ifs with h
+    · rw [hcnt, hcnt] at h
+      refine Real.one_le_exp ?_
+      rw [hm0]
+      nlinarith
+    · exact (exp_pos _).le
+  have hexp : wsum (mu n) (fun ω => ∏ p ∈ A ∪ B, exp (σ p * (Y (ω p) - q p))) ≤
+      exp (N * lam ^ 2) := by
+    rw [wsum_prod_finset hμ (A ∪ B) (fun p y => exp (σ p * (Y y - q p)))]
+    calc ∏ p ∈ A ∪ B, ∑ x, mu n p x * exp (σ p * (Y x - q p))
+        ≤ ∏ p ∈ A ∪ B, exp (lam ^ 2) := by
+          refine prod_le_prod₀ (fun p _ => sum_nonneg fun x _ =>
+            mul_nonneg (hμ.nonneg p x) (exp_pos _).le) fun p hp => ?_
+          have hp' : p.1 < p.2 := by
+            rcases mem_union.mp hp with h | h
+            · exact hA p h
+            · exact hB p h
+          have hs : |σ p| ≤ 1 := by
+            simp only [hσ]; split_ifs <;> simp [abs_of_nonneg hlam0, hlam1]
+          have hs2 : σ p ^ 2 = lam ^ 2 := by simp only [hσ]; split_ifs <;> ring
+          have := mu_mgf_le p hp' (σ p) hs
+          rw [hs2] at this
+          exact this
+      _ = exp (N * lam ^ 2) := by
+          rw [prod_const, ← Real.exp_nat_mul, card_union_of_disjoint hAB, hNdef]
+          push_cast
+          ring_nf
+  calc prob (mu n) (fun ω => (cnt ω B : ℝ) - cnt ω A ≤ c)
+      ≤ wsum (mu n) (fun ω => exp (lam * (c - m0)) *
+          ∏ p ∈ A ∪ B, exp (σ p * (Y (ω p) - q p))) := wsum_mono hμ hpt
+    _ = exp (lam * (c - m0)) *
+          wsum (mu n) (fun ω => ∏ p ∈ A ∪ B, exp (σ p * (Y (ω p) - q p))) := wsum_const_mul _ _ _
+    _ ≤ exp (lam * (c - M)) * exp (N * lam ^ 2) := by
+          have h0 : 0 ≤ wsum (mu n) (fun ω => ∏ p ∈ A ∪ B, exp (σ p * (Y (ω p) - q p))) := by
+            calc (0 : ℝ) = wsum (mu n) (fun _ => 0) := (wsum_const hμ 0).symm
+              _ ≤ _ := wsum_mono hμ fun ω => (prod_pos fun p _ => exp_pos _).le
+          refine mul_le_mul (exp_le_exp.mpr ?_) hexp h0 (exp_pos _).le
+          nlinarith
+    _ = exp (-(M - c) ^ 2 / (4 * (#A + #B))) := by
+          rw [← Real.exp_add]
+          congr 1
+          rw [← hNdef, hlam]
+          field_simp
+          ring
 
 /-! ## 6. Case 2 combinatorics -/
 
