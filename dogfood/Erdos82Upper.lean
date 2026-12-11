@@ -20,7 +20,7 @@ fair (`fst = true`, weight 1/2, `snd` a fair bit) or not (`snd = true` with weig
 9. Arithmetic: `K n = ⌈100 √n log^{3/4} n⌉`, `L = ⌊k / log n⌋`, `T = ⌊e^{-5} k^{3/2}⌋`.
 10. A good graph exists; `F n ≤ K n`; `IsBigO`.
 
-Next: Work 2 (§2 binomials). Paper summary with the full redesign and constants: scratchpad of
+Next: Work 3 (§4 degrees). Paper summary with the full redesign and constants: scratchpad of
 session f25df770, `erdos82/paper-summary.md` (path shortened: the full one would open a nested comment).
 -/
 import FormalConjectures.ErdosProblems.«82»
@@ -226,20 +226,347 @@ noncomputable def cnt {n : ℕ} (ω : Fin n × Fin n → Bool × Bool) (A : Fins
 
 /-! ## 2. Binomials -/
 
+/-- `c_n² (2n+1) ≤ 16^n` for the central binomial coefficient `c_n = C(2n, n)`. -/
+theorem centralBinom_sq_mul_le (n : ℕ) : n.centralBinom ^ 2 * (2 * n + 1) ≤ 16 ^ n := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    have h := Nat.succ_mul_centralBinom_succ n
+    have hq : (2 * n + 1) * (2 * n + 3) ≤ 4 * (n + 1) ^ 2 := by ring_nf; omega
+    have key : (n + 1) ^ 2 * ((n + 1).centralBinom ^ 2 * (2 * (n + 1) + 1)) ≤
+        (n + 1) ^ 2 * 16 ^ (n + 1) := by
+      have e : (n + 1) ^ 2 * ((n + 1).centralBinom ^ 2 * (2 * (n + 1) + 1)) =
+          (2 * (2 * n + 1) * n.centralBinom) ^ 2 * (2 * n + 3) := by
+        rw [← h]; ring
+      rw [e]
+      calc (2 * (2 * n + 1) * n.centralBinom) ^ 2 * (2 * n + 3)
+          = 4 * n.centralBinom ^ 2 * (2 * n + 1) * ((2 * n + 1) * (2 * n + 3)) := by ring
+        _ ≤ 4 * n.centralBinom ^ 2 * (2 * n + 1) * (4 * (n + 1) ^ 2) := Nat.mul_le_mul_left _ hq
+        _ = 16 * (n + 1) ^ 2 * (n.centralBinom ^ 2 * (2 * n + 1)) := by ring
+        _ ≤ 16 * (n + 1) ^ 2 * 16 ^ n := Nat.mul_le_mul_left _ ih
+        _ = (n + 1) ^ 2 * 16 ^ (n + 1) := by ring
+    exact Nat.le_of_mul_le_mul_left key (by positivity)
+
 theorem choose_half_sq_mul_le (N : ℕ) : (N.choose (N / 2)) ^ 2 * (N + 1) ≤ 4 ^ N := by
-  sorry
+  obtain ⟨n, rfl | rfl⟩ := Nat.even_or_odd' N
+  · have h2 : 2 * n / 2 = n := by omega
+    rw [h2, ← Nat.centralBinom_eq_two_mul_choose, pow_mul]
+    simpa using centralBinom_sq_mul_le n
+  · have h2 : (2 * n + 1) / 2 = n := by omega
+    rw [h2]
+    have hc : (n + 1).centralBinom = 2 * (2 * n + 1).choose n := by
+      rw [Nat.centralBinom_eq_two_mul_choose, show 2 * (n + 1) = (2 * n + 1) + 1 by ring,
+        Nat.choose_succ_succ, Nat.choose_symm_half]
+      ring
+    have hb := centralBinom_sq_mul_le (n + 1)
+    rw [hc] at hb
+    have : 4 * ((2 * n + 1).choose n ^ 2 * (2 * n + 1 + 1)) ≤ 4 * 4 ^ (2 * n + 1) := by
+      calc 4 * ((2 * n + 1).choose n ^ 2 * (2 * n + 1 + 1))
+          ≤ (2 * (2 * n + 1).choose n) ^ 2 * (2 * (n + 1) + 1) := by ring_nf; omega
+        _ ≤ 16 ^ (n + 1) := hb
+        _ = 4 * 4 ^ (2 * n + 1) := by rw [pow_succ, pow_succ 4, pow_mul]; ring
+    omega
 
 theorem sum_choose_div_succ_le (m : ℕ) :
     ∑ N ∈ range (m + 1), (m.choose N : ℝ) / (2 ^ m * (N + 1)) ≤ 2 / (m + 1) := by
-  sorry
+  have hS : (∑ N ∈ range (m + 1), ((m + 1).choose (N + 1) : ℝ)) ≤ 2 ^ (m + 1) := by
+    have h := Nat.sum_range_choose (m + 1)
+    rw [sum_range_succ'] at h
+    simp only [Nat.choose_zero_right] at h
+    have : ∑ N ∈ range (m + 1), (m + 1).choose (N + 1) ≤ 2 ^ (m + 1) := by omega
+    exact_mod_cast this
+  have hterm : ∀ N ∈ range (m + 1), (m.choose N : ℝ) / (2 ^ m * (N + 1)) =
+      ((m + 1).choose (N + 1) : ℝ) / (2 ^ m * (m + 1)) := by
+    intro N _
+    have h' : ((m : ℝ) + 1) * m.choose N = (m + 1).choose (N + 1) * (N + 1) := by
+      exact_mod_cast Nat.add_one_mul_choose_eq m N
+    rw [div_eq_div_iff (by positivity) (by positivity)]
+    calc (m.choose N : ℝ) * (2 ^ m * (m + 1)) = 2 ^ m * (((m : ℝ) + 1) * m.choose N) := by ring
+      _ = _ := by rw [h']; ring
+  rw [sum_congr rfl hterm, ← sum_div, div_le_div_iff₀ (by positivity) (by positivity)]
+  calc (∑ N ∈ range (m + 1), ((m + 1).choose (N + 1) : ℝ)) * (m + 1) ≤ 2 ^ (m + 1) * (m + 1) :=
+        mul_le_mul_of_nonneg_right hS (by positivity)
+    _ = 2 * (2 ^ m * (m + 1)) := by ring
+
+/-- Pascal's rule under a sum: `∑ C(N+1,k) h k = ∑ C(N,k) (h k + h (k+1))`. -/
+theorem sum_range_choose_succ_mul (h : ℕ → ℝ) (N : ℕ) :
+    ∑ k ∈ range (N + 2), ((N + 1).choose k : ℝ) * h k =
+      ∑ k ∈ range (N + 1), (N.choose k : ℝ) * (h k + h (k + 1)) := by
+  rw [sum_range_succ']
+  have h3 := sum_range_succ' (fun k => (N.choose k : ℝ) * h k) (N + 1)
+  have h4 := sum_range_succ (fun k => (N.choose k : ℝ) * h k) (N + 1)
+  simp only [Nat.choose_succ_succ', Nat.cast_add, add_mul, sum_add_distrib, mul_add,
+    Nat.choose_succ_self, Nat.cast_zero, zero_mul, add_zero, Nat.choose_zero_right, Nat.cast_one,
+    one_mul] at h3 h4 ⊢
+  linarith
+
+/-- Binomial average: `E[h(Bin(N, 1/2) + c)]`. -/
+noncomputable def bsum (h : ℕ → ℝ) (N c : ℕ) : ℝ :=
+  ∑ k ∈ range (N + 1), (N.choose k : ℝ) * h (k + c) / 2 ^ N
+
+/-- One more fair coin: `bsum h (N+1) c` is the average of the two shifts. -/
+theorem bsum_succ (h : ℕ → ℝ) (N c : ℕ) :
+    bsum h (N + 1) c = (bsum h N c + bsum h N (c + 1)) / 2 := by
+  have e : ∀ k, k + 1 + c = k + (c + 1) := by intro k; omega
+  simp only [bsum, ← sum_div, sum_range_choose_succ_mul (fun k => h (k + c)) N, e, mul_add,
+    sum_add_distrib, pow_succ]
+  ring
+
+/-- A point mass of `Bin(N, 1/2)` shifted by `c` is at most `1/√(N+1)`. -/
+theorem bsum_indicator_le (N c s : ℕ) :
+    bsum (fun t => if t = s then 1 else 0) N c ≤ √(1 / (N + 1)) := by
+  have hmid : (N.choose (N / 2) : ℝ) / 2 ^ N ≤ √(1 / (N + 1)) := by
+    refine le_trans (le_abs_self _) (Real.abs_le_sqrt ?_)
+    have h' : ((N.choose (N / 2) : ℝ)) ^ 2 * (N + 1) ≤ 4 ^ N := by
+      exact_mod_cast choose_half_sq_mul_le N
+    have h4 : ((2 : ℝ) ^ N) ^ 2 = 4 ^ N := by rw [← pow_mul, mul_comm, pow_mul]; norm_num
+    rw [div_pow, div_le_div_iff₀ (by positivity) (by positivity), h4]
+    linarith
+  refine le_trans ?_ hmid
+  unfold bsum
+  beta_reduce
+  rw [← sum_div]
+  refine div_le_div_of_nonneg_right ?_ (by positivity)
+  by_cases hcs : c ≤ s
+  · have e : ∀ k ∈ range (N + 1), (N.choose k : ℝ) * (if k + c = s then 1 else 0) =
+        if k = s - c then (N.choose k : ℝ) else 0 := by
+      intro k _
+      split_ifs <;> first | (exfalso; omega) | ring
+    rw [sum_congr rfl e, sum_ite_eq']
+    split_ifs
+    · exact_mod_cast Nat.choose_le_middle _ _
+    · positivity
+  · rw [sum_eq_zero fun k _ => by split_ifs <;> first | (exfalso; omega) | ring]
+    positivity
 
 /-! ## 3. Star anti-concentration -/
+
+section Star
+
+variable {ι : Type*} [Fintype ι] {Ω : Type*} [Fintype Ω]
+
+theorem wsum_const_mul (μ : ι → Ω → ℝ) (f : (ι → Ω) → ℝ) (c : ℝ) :
+    wsum μ (fun ω => c * f ω) = c * wsum μ f := by
+  simp only [wsum, mul_sum]
+  exact sum_congr rfl fun ω _ => by ring
+
+/-- The expectation of a product of coordinate functions factorizes. -/
+theorem wsum_prod (μ : ι → Ω → ℝ) (g : ι → Ω → ℝ) :
+    wsum μ (fun ω => ∏ i, g i (ω i)) = ∏ i, ∑ x, μ i x * g i x := by
+  rw [Fintype.prod_sum]
+  unfold wsum
+  exact sum_congr rfl fun ω _ => prod_mul_distrib.symm
+
+/-- Expectation of a function of one coordinate. -/
+theorem wsum_coord {μ : ι → Ω → ℝ} (hμ : IsProb μ) (j : ι) (φ : Ω → ℝ) :
+    wsum μ (fun ω => φ (ω j)) = ∑ x, μ j x * φ x := by
+  let g : ι → Ω → ℝ := fun i => if i = j then φ else fun _ => 1
+  have h1 : (fun ω : ι → Ω => φ (ω j)) = fun ω => ∏ i, g i (ω i) := by
+    funext ω
+    rw [Fintype.prod_eq_single j (fun i hi => by simp [g, hi])]
+    simp [g]
+  rw [h1, wsum_prod, Fintype.prod_eq_single j (fun i hi => by simp [g, hi, hμ.sum_one])]
+  simp [g]
+
+/-- Adding a coordinate `j ∉ F` to a function that reads only the coordinates in `F`. -/
+theorem wsum_insert {μ : ι → Ω → ℝ} (hμ : IsProb μ) {F : Finset ι} {j : ι} (hj : j ∉ F)
+    (G : (ι → Ω) → Ω → ℝ) (hG : ∀ ω ω' x, (∀ i ∈ F, ω i = ω' i) → G ω x = G ω' x) :
+    wsum μ (fun ω => G ω (ω j)) = wsum μ (fun ω => ∑ x, μ j x * G ω x) := by
+  have h1 : (fun ω : ι → Ω => G ω (ω j)) =
+      fun ω => ∑ x, (if ω j = x then (1 : ℝ) else 0) * G ω x := by
+    funext ω
+    simp
+  rw [h1, wsum_sum, wsum_sum]
+  refine sum_congr rfl fun x _ => ?_
+  rw [wsum_mul_indep hμ {j} _ _ ?_ ?_, wsum_const_mul]
+  · congr 1
+    have := wsum_coord hμ j (fun y => if y = x then (1 : ℝ) else 0)
+    rw [this]
+    simp
+  · intro ω ω' h
+    simp [h j (mem_singleton_self j)]
+  · intro ω ω' h
+    refine hG ω ω' x fun i hi => h i ?_
+    intro hij
+    rw [mem_singleton] at hij
+    subst hij
+    exact hj hi
+
+/-- Jensen for the square: `(E f)² ≤ E f²`. -/
+theorem sq_wsum_le {μ : ι → Ω → ℝ} (hμ : IsProb μ) (f : (ι → Ω) → ℝ) :
+    wsum μ f ^ 2 ≤ wsum μ (fun ω => f ω ^ 2) := by
+  have h0 : 0 ≤ wsum μ (fun ω => (f ω - wsum μ f) ^ 2) := by
+    calc (0 : ℝ) = wsum μ (fun _ => 0) := (wsum_const hμ 0).symm
+      _ ≤ _ := wsum_mono hμ fun ω => sq_nonneg _
+  have h1 : wsum μ (fun ω => (f ω - wsum μ f) ^ 2) =
+      wsum μ (fun ω => f ω ^ 2) + (wsum μ f * (-2 * wsum μ f) + wsum μ f ^ 2) := by
+    have : (fun ω => (f ω - wsum μ f) ^ 2) =
+        fun ω => f ω ^ 2 + (f ω * (-2 * wsum μ f) + wsum μ f ^ 2) := by
+      funext ω; ring
+    rw [this, wsum_add, wsum_add, wsum_mul_const, wsum_const hμ]
+  nlinarith
+
+end Star
+
+/-- `#{x ∈ insert a s | p x}` when `a ∉ s`. -/
+theorem card_filter_insert_of_not_mem' {α : Type*} {s : Finset α} {a : α} (ha : a ∉ s)
+    (p : α → Prop) [DecidablePred p] :
+    #{x ∈ insert a s | p x} = #{x ∈ s | p x} + if p a then 1 else 0 := by
+  rw [filter_insert]
+  split_ifs with h
+  · rw [card_insert_of_notMem (fun hm => ha (mem_filter.mp hm).1)]
+  · rw [add_zero]
+
+section Coins
+
+variable {ι : Type*} [Fintype ι]
+
+/-- Number of fair coins (`fst = true`) in `F`. -/
+noncomputable def nF (F : Finset ι) (ω : ι → Bool × Bool) : ℕ := #{i ∈ F | (ω i).1 = true}
+
+/-- Number of biased coins in `F` showing `true`. -/
+noncomputable def cF (F : Finset ι) (ω : ι → Bool × Bool) : ℕ :=
+  #{i ∈ F | (ω i).1 = false ∧ (ω i).2 = true}
+
+omit [Fintype ι] in
+/-- Counting on `F` only reads the coordinates in `F`. -/
+theorem card_filter_congr_fun {F : Finset ι} {ω ω' : ι → Bool × Bool} (h : ∀ i ∈ F, ω i = ω' i)
+    (P : Bool × Bool → Prop) [DecidablePred P] : #{i ∈ F | P (ω i)} = #{i ∈ F | P (ω' i)} := by
+  congr 1
+  exact filter_congr fun i hi => by rw [h i hi]
+
+omit [Fintype ι] in
+theorem nF_congr {F : Finset ι} {ω ω' : ι → Bool × Bool} (h : ∀ i ∈ F, ω i = ω' i) :
+    nF F ω = nF F ω' :=
+  card_filter_congr_fun h (fun y => y.1 = true)
+
+omit [Fintype ι] in
+theorem cF_congr {F : Finset ι} {ω ω' : ι → Bool × Bool} (h : ∀ i ∈ F, ω i = ω' i) :
+    cF F ω = cF F ω' :=
+  card_filter_congr_fun h (fun y => y.1 = false ∧ y.2 = true)
+
+omit [Fintype ι] in
+theorem cnt_congr {F : Finset ι} {ω ω' : ι → Bool × Bool} (h : ∀ i ∈ F, ω i = ω' i) :
+    #{i ∈ F | (ω i).2 = true} = #{i ∈ F | (ω' i).2 = true} :=
+  card_filter_congr_fun h (fun y => y.2 = true)
+
+/-- The number of fair coins in `F` is `Bin(#F, 1/2)`. -/
+theorem fair_dist (a : ι → ℝ) (h0 : ∀ i, 0 ≤ a i) (h1 : ∀ i, a i ≤ 1 / 2) (F : Finset ι) :
+    ∀ h : ℕ → ℝ, wsum (fun i => coin (a i)) (fun ω => h (nF F ω)) =
+      ∑ k ∈ range (#F + 1), ((#F).choose k : ℝ) * h k / 2 ^ #F := by
+  have hμ := isProb_coin a h0 h1
+  induction F using Finset.induction_on with
+  | empty => intro h; simp [nF, wsum_const hμ]
+  | insert j F hj ih =>
+    intro h
+    have e : (fun ω => h (nF (insert j F) ω)) =
+        fun ω => (fun (ω : ι → Bool × Bool) (x : Bool × Bool) =>
+          h (nF F ω + if x.1 = true then 1 else 0)) ω (ω j) := by
+      funext ω
+      simp only [nF, card_filter_insert_of_not_mem' hj]
+    rw [e, wsum_insert hμ hj (fun (ω : ι → Bool × Bool) (x : Bool × Bool) =>
+      h (nF F ω + if x.1 = true then 1 else 0)) (fun ω ω' x hω => by simp only [nF_congr hω])]
+    have hc : ∀ t, ∑ x : Bool × Bool, coin (a j) x * h (t + if x.1 = true then 1 else 0) =
+        (h t + h (t + 1)) / 2 := by
+      intro t
+      simp [Fintype.sum_prod_type, coin]
+      ring
+    simp only [hc]
+    rw [show (fun ω => (h (nF F ω) + h (nF F ω + 1)) / 2) =
+      fun ω => (fun t => (h t + h (t + 1)) / 2) (nF F ω) from rfl, ih (fun t => (h t + h (t + 1)) / 2),
+      card_insert_of_notMem hj]
+    rw [show ∑ k ∈ range (#F + 1 + 1), ((#F + 1).choose k : ℝ) * h k / 2 ^ (#F + 1) =
+        (∑ k ∈ range (#F + 2), ((#F + 1).choose k : ℝ) * h k) / 2 ^ (#F + 1) by rw [sum_div],
+      sum_range_choose_succ_mul, sum_div]
+    refine sum_congr rfl fun k _ => ?_
+    rw [pow_succ]
+    field_simp
+
+/-- Adding one coin to `bsum`: the identity behind the induction step of `count_dist`. -/
+theorem bsum_coin_step (a : ℝ) (h : ℕ → ℝ) (N c : ℕ) :
+    bsum (fun t => ∑ x : Bool × Bool, coin a x * h (t + if x.2 = true then 1 else 0)) N c =
+      ∑ x : Bool × Bool, coin a x * bsum h (N + if x.1 = true then 1 else 0)
+        (c + if x.1 = false ∧ x.2 = true then 1 else 0) := by
+  have hc : ∀ t, ∑ x : Bool × Bool, coin a x * h (t + if x.2 = true then 1 else 0) =
+      (1 / 4 + a) * h (t + 1) + (3 / 4 - a) * h t := by
+    intro t
+    simp [Fintype.sum_prod_type, coin]
+    ring
+  have hlin : bsum (fun t => (1 / 4 + a) * h (t + 1) + (3 / 4 - a) * h t) N c =
+      (1 / 4 + a) * bsum h N (c + 1) + (3 / 4 - a) * bsum h N c := by
+    simp only [bsum, mul_sum, ← sum_add_distrib]
+    refine sum_congr rfl fun k _ => ?_
+    rw [show k + c + 1 = k + (c + 1) by omega]
+    ring
+  simp only [hc, hlin]
+  simp [Fintype.sum_prod_type, coin, bsum_succ]
+  ring
+
+/-- Conditioning on which coins are fair: the count of `true` bits on `F` is a binomial
+`Bin(nF, 1/2)` shifted by `cF`. -/
+theorem count_dist (a : ι → ℝ) (h0 : ∀ i, 0 ≤ a i) (h1 : ∀ i, a i ≤ 1 / 2) (F : Finset ι) :
+    ∀ h : ℕ → ℝ, wsum (fun i => coin (a i)) (fun ω => h #{i ∈ F | (ω i).2 = true}) =
+      wsum (fun i => coin (a i)) (fun ω => bsum h (nF F ω) (cF F ω)) := by
+  have hμ := isProb_coin a h0 h1
+  induction F using Finset.induction_on with
+  | empty => intro h; simp [nF, cF, bsum]
+  | insert j F hj ih =>
+    intro h
+    have e : (fun ω => h #{i ∈ insert j F | (ω i).2 = true}) =
+        fun ω => (fun (ω : ι → Bool × Bool) (x : Bool × Bool) =>
+          h (#{i ∈ F | (ω i).2 = true} + if x.2 = true then 1 else 0)) ω (ω j) := by
+      funext ω
+      simp only [card_filter_insert_of_not_mem' hj]
+    rw [e, wsum_insert hμ hj (fun (ω : ι → Bool × Bool) (x : Bool × Bool) =>
+      h (#{i ∈ F | (ω i).2 = true} + if x.2 = true then 1 else 0))
+      (fun ω ω' x hω => by simp only [cnt_congr hω])]
+    have ih' := ih (fun t => ∑ x : Bool × Bool, coin (a j) x * h (t + if x.2 = true then 1 else 0))
+    rw [ih']
+    simp only [bsum_coin_step]
+    have e2 : (fun ω => bsum h (nF (insert j F) ω) (cF (insert j F) ω)) =
+        fun ω => (fun (ω : ι → Bool × Bool) (x : Bool × Bool) =>
+          bsum h (nF F ω + if x.1 = true then 1 else 0)
+            (cF F ω + if x.1 = false ∧ x.2 = true then 1 else 0)) ω (ω j) := by
+      funext ω
+      simp only [nF, cF, card_filter_insert_of_not_mem' hj]
+    rw [e2, wsum_insert hμ hj (fun (ω : ι → Bool × Bool) (x : Bool × Bool) =>
+      bsum h (nF F ω + if x.1 = true then 1 else 0)
+        (cF F ω + if x.1 = false ∧ x.2 = true then 1 else 0))
+      (fun ω ω' x hω => by simp only [nF_congr hω, cF_congr hω])]
+
+end Coins
 
 theorem star_anticoncentration {ι : Type*} [Fintype ι] (a : ι → ℝ) (h0 : ∀ i, 0 ≤ a i)
     (h1 : ∀ i, a i ≤ 1 / 2) (F : Finset ι) (s : ℕ) :
     prob (fun i => coin (a i)) (fun ω => #{i ∈ F | (ω i).2 = true} = s) ≤
       √(2 / (#F + 1)) := by
-  sorry
+  have hμ := isProb_coin a h0 h1
+  have e : prob (fun i => coin (a i)) (fun ω => #{i ∈ F | (ω i).2 = true} = s) =
+      wsum (fun i => coin (a i))
+        (fun ω => (fun t : ℕ => if t = s then (1 : ℝ) else 0) #{i ∈ F | (ω i).2 = true}) := by
+    unfold prob
+    congr 1
+    funext ω
+    by_cases hω : #{i ∈ F | (ω i).2 = true} = s <;> simp [hω]
+  rw [e, count_dist a h0 h1 F (fun t => if t = s then 1 else 0)]
+  calc wsum (fun i => coin (a i)) (fun ω => bsum (fun t => if t = s then 1 else 0) (nF F ω) (cF F ω))
+      ≤ wsum (fun i => coin (a i)) (fun ω => √(1 / ((nF F ω : ℝ) + 1))) :=
+        wsum_mono hμ fun ω => bsum_indicator_le _ _ _
+    _ ≤ √(wsum (fun i => coin (a i)) (fun ω => √(1 / ((nF F ω : ℝ) + 1)) ^ 2)) :=
+        le_trans (le_abs_self _) (Real.abs_le_sqrt (sq_wsum_le hμ _))
+    _ = √(wsum (fun i => coin (a i)) (fun ω => (fun k : ℕ => 1 / ((k : ℝ) + 1)) (nF F ω))) := by
+        congr 1
+        congr 1
+        funext ω
+        rw [Real.sq_sqrt (by positivity)]
+    _ = √(∑ k ∈ range (#F + 1), ((#F).choose k : ℝ) * (1 / ((k : ℝ) + 1)) / 2 ^ #F) := by
+        rw [fair_dist a h0 h1 F (fun k : ℕ => 1 / ((k : ℝ) + 1))]
+    _ ≤ √(2 / (#F + 1)) := by
+        refine Real.sqrt_le_sqrt ?_
+        calc ∑ k ∈ range (#F + 1), ((#F).choose k : ℝ) * (1 / ((k : ℝ) + 1)) / 2 ^ #F
+            = ∑ k ∈ range (#F + 1), ((#F).choose k : ℝ) / (2 ^ #F * (k + 1)) :=
+              sum_congr rfl fun k _ => by field_simp
+          _ ≤ _ := sum_choose_div_succ_le _
 
 /-! ## 4. Degrees -/
 
