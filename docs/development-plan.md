@@ -26,7 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [8 回目](retro/2026-12-11.md)）。
 
-1. 78 の次から次の問題（論文は Plan の subagent が読む。ADR 0029）。ふりかえり 8 の判定: 型の不一致の場面で `check` の `library_fixes` が使われたか、論文を読んだ問題の親の最大が 15 万以下、表に `?` がない（`metrics.py` が `dogfood/calls.ndjson` から埋める）
+1. Erdős 79 `erdos_79`（in progress、数セッションの見込み。Plan 済み、[記録](../dogfood/log/2026-12-11-erdos79-minimal.md)。再開は `dogfood/Erdos79Minimal.lean` の「Next:」の行から、Work の節を subagent に任せる）。ふりかえり 8 の判定: 型の不一致の場面で `check` の `library_fixes` が使われたか、論文を読んだ問題の親の最大が 15 万以下、表に `?` がない（`metrics.py` が `dogfood/calls.ndjson` から埋める）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
