@@ -20,8 +20,8 @@ Proof plan (`S` the clique side, `k = #S`, `m = #Sᶜ`, `d v` the degree of `v �
    (cases `m ≤ h`, `h < m ≤ k`, `k < m ≤ 2k`, `m > 2k`; convex combinations cancel `T`).
 6. Assembly: `n + 2 ≤ 3 n` for `n ≥ 1`, `P = ∅` for `n = 0`.
 
-Next: section 5 (arithmetic: `arith`, one of A, B, C is `≤ 3n²/16 + n + 2`), then 6, one
-subagent each (rule 5a); sections 1–4 are done.
+Next: section 6 (assembly: `erdos_81_split` from sections 1–5, `n + 2 ≤ 3 n` for `n ≥ 1`,
+`P = ∅` for `n = 0`), one subagent (rule 5a); sections 1–5 are done.
 -/
 import FormalConjectures.ErdosProblems.«81»
 
@@ -755,12 +755,99 @@ theorem exists_subset_avg {α : Type*} [DecidableEq α] (s : Finset α) (w : α 
 
 /-! ### Section 5: arithmetic -/
 
+/-- Section 5, case `m ≤ h` (`h = k / 2`, so `#J = m` in B): `A + B` cancels `T`;
+with `2 D ≤ m k + T`, one of A, B is at most `3 (k + m)² / 16 + (k + m) + 2`. -/
+theorem arith_case1 (k m D T : ℝ) (hk : 0 ≤ k) (hm : 0 ≤ m) (hD : 2 * D ≤ m * k + T) :
+    1 + D ≤ 3 * (k + m) ^ 2 / 16 + (k + m) + 2 ∨
+      2 + k ^ 2 / 4 + k + D - T ≤ 3 * (k + m) ^ 2 / 16 + (k + m) + 2 := by
+  by_contra hc
+  push Not at hc
+  nlinarith [sq_nonneg (k - m)]
+
+/-- Section 5, case `h < m ≤ 2 h` (`#J = h` in B, `y = h T / m`): `(2h - m) A + m B`
+cancels `T`; the rest is `(3h/8)(2h - m)² + …` for `2 h ≤ k ≤ 2 h + 1`. -/
+theorem arith_case2 (k h m D T y : ℝ) (hh : 1 ≤ h) (hk1 : 2 * h ≤ k) (hk2 : k ≤ 2 * h + 1)
+    (hm : 0 < m) (hm2 : m ≤ 2 * h) (hy : m * y = h * T) (hD : 2 * D ≤ m * k + T) :
+    1 + D ≤ 3 * (k + m) ^ 2 / 16 + (k + m) + 2 ∨
+      2 + k ^ 2 / 4 + k + D - y ≤ 3 * (k + m) ^ 2 / 16 + (k + m) + 2 := by
+  by_contra hc
+  push Not at hc
+  obtain ⟨hA, hB⟩ := hc
+  have e1 := mul_le_mul_of_nonneg_left hA.le (by linarith : (0:ℝ) ≤ 2 * h - m)
+  have e2 := mul_lt_mul_of_pos_left hB hm
+  have e3 := mul_le_mul_of_nonneg_left hD (by linarith : (0:ℝ) ≤ h)
+  nlinarith [mul_nonneg (by linarith : (0:ℝ) ≤ h) (sq_nonneg (2 * h - m)),
+    mul_nonneg (by linarith : (0:ℝ) ≤ k - 2 * h) (by linarith : (0:ℝ) ≤ h),
+    mul_nonneg (by linarith : (0:ℝ) ≤ k - 2 * h) (by linarith : (0:ℝ) ≤ m),
+    mul_nonneg (by linarith : (0:ℝ) ≤ 2 * h + 1 - k) (by linarith : (0:ℝ) ≤ h),
+    mul_nonneg (by linarith : (0:ℝ) ≤ k - 2 * h) (by linarith : (0:ℝ) ≤ 2 * h - m),
+    mul_nonneg (by linarith : (0:ℝ) ≤ h) (by linarith : (0:ℝ) ≤ 2 * h - m)]
+
+/-- Section 5, case `k ≤ m ≤ 2 k` (`#J = k` in C, `z = k T / m`): `(2k - m) A + m C`
+cancels `T`; the rest is `(3k/16)(k - m)² + …`. -/
+theorem arith_case3 (k m D T z : ℝ) (hk : 0 ≤ k) (hm1 : k ≤ m) (hm2 : m ≤ 2 * k) (hm : 0 < m)
+    (hz : m * z = k * T) (hD : 2 * D ≤ m * k + T) :
+    1 + D ≤ 3 * (k + m) ^ 2 / 16 + (k + m) + 2 ∨
+      k ^ 2 / 2 + k + D - z ≤ 3 * (k + m) ^ 2 / 16 + (k + m) + 2 := by
+  by_contra hc
+  push Not at hc
+  obtain ⟨hA, hC⟩ := hc
+  have e1 := mul_le_mul_of_nonneg_left hA.le (by linarith : (0:ℝ) ≤ 2 * k - m)
+  have e2 := mul_lt_mul_of_pos_left hC hm
+  have e3 := mul_le_mul_of_nonneg_left hD hk
+  nlinarith [mul_nonneg hk (sq_nonneg (k - m)), mul_nonneg hk hm.le]
+
+/-- Section 5, case `m > 2 k` (`#J = k` in C, `z = k T / m`): C increases in `T`, so its
+value at `T = m k` bounds it: `k + m k - k²/2 ≤ 3 (k + m)² / 16 + (k + m) + 2`. -/
+theorem arith_case4 (k m D T z : ℝ) (hk : 0 ≤ k) (hm : 2 * k < m) (hT : T ≤ m * k)
+    (hz : m * z = k * T) (hD : 2 * D ≤ m * k + T) :
+    k ^ 2 / 2 + k + D - z ≤ 3 * (k + m) ^ 2 / 16 + (k + m) + 2 := by
+  have hm0 : 0 < m := by linarith
+  have e := mul_le_mul_of_nonneg_right hT (by linarith : (0:ℝ) ≤ m - 2 * k)
+  rw [← mul_le_mul_iff_of_pos_left hm0]
+  nlinarith [mul_nonneg hm0.le (sq_nonneg (3 * m - 5 * k)), mul_nonneg hm0.le (sq_nonneg k)]
+
 theorem arith (k m : ℕ) (D T : ℝ) (hD : 2 * D ≤ m * k + T) (hT0 : 0 ≤ T) (hT : T ≤ m * k) :
     let b : ℝ := 3 * ((k : ℝ) + m) ^ 2 / 16 + ((k : ℝ) + m) + 2
     1 + D ≤ b ∨
       2 + (k : ℝ) ^ 2 / 4 + k + D - ((min (k / 2) m : ℕ) : ℝ) / m * T ≤ b ∨
       (k : ℝ) ^ 2 / 2 + k + D - ((min k m : ℕ) : ℝ) / m * T ≤ b := by
-  sorry
+  intro b
+  have hk0 : (0 : ℝ) ≤ k := Nat.cast_nonneg k
+  rcases Nat.eq_zero_or_pos m with rfl | hm
+  · left
+    simp only [Nat.cast_zero, zero_mul, zero_add] at hD hT
+    simp only [b]
+    nlinarith
+  have hmR : (0 : ℝ) < m := by exact_mod_cast hm
+  set h := k / 2 with hh
+  have hk1 : 2 * h ≤ k := by omega
+  have hk2 : k ≤ 2 * h + 1 := by omega
+  have hk1R : 2 * (h : ℝ) ≤ k := by exact_mod_cast hk1
+  have hk2R : (k : ℝ) ≤ 2 * h + 1 := by exact_mod_cast hk2
+  rcases le_or_gt m h with c1 | c1
+  · rw [min_eq_right c1, min_eq_right (by omega : m ≤ k), div_self hmR.ne', one_mul]
+    rcases arith_case1 k m D T hk0 hmR.le hD with h1 | h1
+    · exact Or.inl h1
+    · exact Or.inr (Or.inl h1)
+  rcases le_or_gt m (2 * h) with c2 | c2
+  · rw [min_eq_left c1.le]
+    have hh1 : (1 : ℝ) ≤ h := by exact_mod_cast (show 1 ≤ h by omega)
+    have c2R : (m : ℝ) ≤ 2 * h := by exact_mod_cast c2
+    rcases arith_case2 k h m D T ((h : ℝ) / m * T) hh1 hk1R hk2R hmR c2R
+      (by field_simp) hD with h1 | h1
+    · exact Or.inl h1
+    · exact Or.inr (Or.inl h1)
+  rw [min_eq_left (by omega : k ≤ m)]
+  have hz : (m : ℝ) * ((k : ℝ) / m * T) = k * T := by field_simp
+  rcases le_or_gt m (2 * k) with c3 | c3
+  · have c3a : (k : ℝ) ≤ m := by exact_mod_cast (show k ≤ m by omega)
+    have c3b : (m : ℝ) ≤ 2 * k := by exact_mod_cast c3
+    rcases arith_case3 k m D T _ hk0 c3a c3b hmR hz hD with h1 | h1
+    · exact Or.inl h1
+    · exact Or.inr (Or.inr h1)
+  · have c4 : 2 * (k : ℝ) < m := by exact_mod_cast c3
+    exact Or.inr (Or.inr (arith_case4 k m D T _ hk0 c4 hT hz hD))
 
 /-! ### Section 6: assembly -/
 
