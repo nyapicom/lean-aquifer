@@ -21,10 +21,10 @@ Proof plan (one `c = 1/12`; for each `ε`, a fixed alphabet `r` with `(2r) ^ ε 
    `#{w ∈ [-M, M]^d | ‖w‖² ≤ R} ≤ 2 ^ R 3 ^ d`. So `bookNumber ≤ 12 ^ d`.
 5. Assembly: `12 ^ d ≤ ((2r) ^ d) ^ ε ≤ n ^ ε`, infinitely many `d`, so `¬ ∀ᶠ`.
 
-Next: Section 3 (sum_sq_sum_eq by induction on d via Fin.consEquiv / piFinSucc, cross terms
-vanish by hf; card_good_ge by Chebyshev on f u v = r² (u - v)² - S; card_edgeFinset_ge counts
-the AB edges, 2^d × 2^d copies per good pair), then 4, 5 (each a Work subagent). Sections 1, 2
-are done.
+Next: Section 4 (card_lattice_le: generating function, `∏ i ∑_{|w_i| ≤ M} 2^(-w_i²) ≤ 3^d`
+with `2 ^ (R - nsq w) ≥ 1` on the set; card_common_le: parallelogram law per edge type, the
+common neighbour determined by `w` with `nsq w ≤ d` (times `2 ^ d` copies), then
+card_lattice_le), then 5 (each a Work subagent). Sections 1, 2, 3 are done.
 -/
 import FormalConjectures.ErdosProblems.«80»
 
@@ -192,21 +192,155 @@ theorem exists_common (r d : ℕ) (u v : V r d) (h : (G r d).Adj u v) :
 
 /-! ### Section 3: many edges (second moment) -/
 
+/-- A sum over `ι → Ω` of (a function of the `i`-th coordinate) times (a function of the other
+coordinates) is the product of the two sums. Use it to integrate out one coordinate of a
+product measure on a finite power, e.g. for second moments of sums of independent copies. -/
+theorem sum_pi_eval_mul {ι Ω : Type*} [Fintype ι] [DecidableEq ι] [Fintype Ω] (i : ι)
+    (g : Ω → ℤ) (h : ({j // j ≠ i} → Ω) → ℤ) :
+    ∑ p : ι → Ω, g (p i) * h (fun j => p j) = (∑ x, g x) * ∑ q, h q := by
+  rw [Finset.sum_mul_sum, ← Fintype.sum_prod_type']
+  exact Fintype.sum_equiv (Equiv.funSplitAt i Ω) _ _ (fun p => rfl)
+
 /-- Second moment of a sum of `d` independent uniform copies of a centred function. -/
 theorem sum_sq_sum_eq {Ω : Type*} [Fintype Ω] (d : ℕ) (f : Ω → ℤ) (hf : ∑ x, f x = 0) :
     ∑ p : Fin d → Ω, (∑ i, f (p i)) ^ 2 = d * Fintype.card Ω ^ (d - 1) * ∑ x, f x ^ 2 := by
-  sorry
+  have hdiag : ∀ i : Fin d, ∑ p : Fin d → Ω, f (p i) * f (p i) =
+      Fintype.card Ω ^ (d - 1) * ∑ x, f x ^ 2 := by
+    intro i
+    have := sum_pi_eval_mul i (fun x => f x * f x) (fun _ => (1 : ℤ))
+    simp only [mul_one] at this
+    rw [this, Finset.sum_const, Finset.card_univ, Fintype.card_fun]
+    simp [sq, mul_comm]
+  have hoff : ∀ i j : Fin d, j ≠ i → ∑ p : Fin d → Ω, f (p i) * f (p j) = 0 := by
+    intro i j hji
+    rw [sum_pi_eval_mul i f (fun q => f (q ⟨j, hji⟩)), hf, zero_mul]
+  calc ∑ p : Fin d → Ω, (∑ i, f (p i)) ^ 2 = ∑ p : Fin d → Ω, ∑ i, ∑ j, f (p i) * f (p j) := by
+        simp only [sq, Finset.sum_mul_sum]
+    _ = ∑ i, ∑ j, ∑ p : Fin d → Ω, f (p i) * f (p j) := by
+        rw [Finset.sum_comm]; exact Finset.sum_congr rfl fun i _ => Finset.sum_comm
+    _ = ∑ i : Fin d, ∑ p : Fin d → Ω, f (p i) * f (p i) := by
+        refine Finset.sum_congr rfl fun i _ => ?_
+        rw [Finset.sum_eq_single i (fun j _ hji => hoff i j hji) (by simp)]
+    _ = _ := by simp [hdiag]; ring
 
 open scoped Classical in
 /-- At least three quarters of the pairs are good when `d ≥ 64 r ^ 4`. -/
 theorem card_good_ge {r d : ℕ} (hr : 2 ≤ r) (hd : 64 * r ^ 4 ≤ d) :
     3 * r ^ (2 * d) ≤ 4 * #{p : (Fin d → Fin r) × (Fin d → Fin r) | good p.1 p.2} := by
-  sorry
+  have hd1 : 1 ≤ d := by have := pow_pos (by omega : 0 < r) 4; omega
+  let g : Fin r × Fin r → ℤ := fun x => (r : ℤ) ^ 2 * ((x.1 : ℤ) - x.2) ^ 2 - S r
+  have hg0 : ∑ x, g x = 0 := by
+    simp only [g, Finset.sum_sub_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_prod,
+      Fintype.card_fin, ← Finset.mul_sum, Fintype.sum_prod_type, S, nsmul_eq_mul]
+    push_cast; ring
+  have hsq : ∀ u v : Fin r, ((u : ℤ) - v) ^ 2 ≤ (r : ℤ) ^ 2 := by
+    intro u v
+    have hu : ((u : ℕ) : ℤ) < r := by exact_mod_cast u.isLt
+    have hv : ((v : ℕ) : ℤ) < r := by exact_mod_cast v.isLt
+    exact sq_le_sq' (by omega) (by omega)
+  have hS0 : 0 ≤ S r := Finset.sum_nonneg fun _ _ => Finset.sum_nonneg fun _ _ => sq_nonneg _
+  have hS : S r ≤ (r : ℤ) ^ 4 := by
+    calc S r ≤ ∑ _u : Fin r, ∑ _v : Fin r, (r : ℤ) ^ 2 :=
+          Finset.sum_le_sum fun u _ => Finset.sum_le_sum fun v _ => hsq u v
+      _ = (r : ℤ) ^ 4 := by simp; ring
+  have hgsq : ∑ x, g x ^ 2 ≤ (r : ℤ) ^ 10 := by
+    calc ∑ x, g x ^ 2 ≤ ∑ _x : Fin r × Fin r, ((r : ℤ) ^ 4) ^ 2 := by
+          refine Finset.sum_le_sum fun x _ => sq_le_sq' ?_ ?_
+          · have := sq_nonneg ((x.1 : ℤ) - x.2)
+            simp only [g]; nlinarith
+          · have := hsq x.1 x.2
+            simp only [g]; nlinarith
+      _ = (r : ℤ) ^ 10 := by simp; ring
+  have hX : ∀ a b : Fin d → Fin r, 4 * (r : ℤ) ^ 2 * nsq (fun i => (a i : ℤ) - b i) - 4 * d * S r
+      = 4 * ∑ i, g (a i, b i) := by
+    intro a b
+    simp only [nsq, g, Finset.sum_sub_distrib, Finset.sum_const, Finset.card_univ,
+      Fintype.card_fin, nsmul_eq_mul, ← Finset.mul_sum]
+    ring
+  have hsum : ∑ p : (Fin d → Fin r) × (Fin d → Fin r), (∑ i, g (p.1 i, p.2 i)) ^ 2
+      = d * ((r : ℤ) * r) ^ (d - 1) * ∑ x, g x ^ 2 := by
+    rw [← (Equiv.arrowProdEquivProdArrow (Fin d) (fun _ => Fin r) (fun _ => Fin r)).sum_comp]
+    have := sum_sq_sum_eq d g hg0
+    simpa using this
+  set T := (univ : Finset ((Fin d → Fin r) × (Fin d → Fin r))).filter (fun p => good p.1 p.2)
+  set Bd := (univ : Finset ((Fin d → Fin r) × (Fin d → Fin r))).filter
+    (fun p => ¬ good p.1 p.2)
+  have hcard : #T + #Bd = r ^ (2 * d) := by
+    rw [Finset.card_filter_add_card_filter_not, card_univ, Fintype.card_prod,
+      Fintype.card_fun]
+    simp only [Fintype.card_fin]; ring
+  have hbad : ∀ p ∈ Bd, ((r : ℤ) ^ 2 * d) ^ 2 ≤ (4 * ∑ i, g (p.1 i, p.2 i)) ^ 2 := by
+    intro p hp
+    simp only [Bd, mem_filter, mem_univ, true_and, good, not_le, hX] at hp
+    calc ((r : ℤ) ^ 2 * d) ^ 2 ≤ |4 * ∑ i, g (p.1 i, p.2 i)| ^ 2 :=
+          pow_le_pow_left₀ (by positivity) hp.le 2
+      _ = _ := sq_abs _
+  have key : ((r : ℤ) ^ 2 * d) ^ 2 * #Bd ≤ 16 * (d * ((r : ℤ) * r) ^ (d - 1) * r ^ 10) := by
+    have k1 : ((r : ℤ) ^ 2 * d) ^ 2 * #Bd = ∑ p ∈ Bd, ((r : ℤ) ^ 2 * d) ^ 2 := by
+      rw [sum_const, nsmul_eq_mul, mul_comm]
+    have k2 : ∑ p ∈ Bd, ((r : ℤ) ^ 2 * d) ^ 2 ≤
+        Bd.sum fun p : (Fin d → Fin r) × (Fin d → Fin r) => (4 * ∑ i, g (p.1 i, p.2 i)) ^ 2 :=
+      sum_le_sum hbad
+    have k3 : (Bd.sum fun p : (Fin d → Fin r) × (Fin d → Fin r) =>
+        (4 * ∑ i, g (p.1 i, p.2 i)) ^ 2) ≤
+        ∑ p : (Fin d → Fin r) × (Fin d → Fin r), (4 * ∑ i, g (p.1 i, p.2 i)) ^ 2 :=
+      sum_le_sum_of_subset_of_nonneg (subset_univ _) fun _ _ _ => sq_nonneg _
+    have k4 : ∑ p : (Fin d → Fin r) × (Fin d → Fin r), (4 * ∑ i, g (p.1 i, p.2 i)) ^ 2 =
+        16 * ∑ p : (Fin d → Fin r) × (Fin d → Fin r), (∑ i, g (p.1 i, p.2 i)) ^ 2 := by
+      rw [Finset.mul_sum]; refine Finset.sum_congr rfl fun p _ => ?_; ring
+    have k5 : 16 * (d * ((r : ℤ) * r) ^ (d - 1) * ∑ x, g x ^ 2) ≤
+        16 * (d * ((r : ℤ) * r) ^ (d - 1) * r ^ 10) := by gcongr
+    rw [k1]; rw [k4, hsum] at k3; linarith
+  -- arithmetic
+  have hR : (0 : ℤ) < r := by exact_mod_cast (by omega : 0 < r)
+  set Q : ℤ := (r : ℤ) ^ (2 * (d - 1)) with hQ
+  have hQpos : 0 < Q := by positivity
+  have hpow : ((r : ℤ) * r) ^ (d - 1) = Q := by
+    rw [hQ, ← sq, ← pow_mul]
+  have e : ((r : ℤ)) ^ (2 * d) = Q * r ^ 2 := by
+    rw [hQ, ← pow_add]; congr 1; omega
+  rw [hpow] at key
+  have hdpos : (0 : ℤ) < d := by positivity
+  have hd' : 64 * (r : ℤ) ^ 4 ≤ d := by exact_mod_cast hd
+  have h1 : (r : ℤ) ^ 4 * d * #Bd ≤ 16 * Q * r ^ 10 :=
+    le_of_mul_le_mul_left (a := (d : ℤ)) (by nlinarith [key]) hdpos
+  have hB0 : (0 : ℤ) ≤ #Bd := by positivity
+  have h2 : (r : ℤ) ^ 8 * (4 * #Bd) ≤ (r : ℤ) ^ 8 * (Q * r ^ 2) := by
+    have := mul_le_mul_of_nonneg_right hd' (by positivity : (0 : ℤ) ≤ (r : ℤ) ^ 4 * #Bd)
+    nlinarith
+  have h3 : 4 * (#Bd : ℤ) ≤ Q * r ^ 2 := le_of_mul_le_mul_left h2 (by positivity)
+  have hc : (#T : ℤ) + #Bd = Q * r ^ 2 := by
+    have : ((#T + #Bd : ℕ) : ℤ) = ((r ^ (2 * d) : ℕ) : ℤ) := by rw [hcard]
+    push_cast at this; rw [this, e]
+  have : (3 * r ^ (2 * d) : ℤ) ≤ 4 * #T := by
+    rw [e]; linarith
+  exact_mod_cast this
 
 open scoped Classical in
 theorem card_edgeFinset_ge {r d : ℕ} (hr : 2 ≤ r) (hd : 64 * r ^ 4 ≤ d) :
     3 * (2 * r) ^ (2 * d) ≤ 4 * #(G r d).edgeFinset := by
-  sorry
+  set T := (univ : Finset ((Fin d → Fin r) × (Fin d → Fin r))).filter (fun p => good p.1 p.2)
+  have hT : 3 * r ^ (2 * d) ≤ 4 * #T := card_good_ge hr hd
+  let F : ((Fin d → Fin r) × (Fin d → Fin r)) × Fin (2 ^ d) × Fin (2 ^ d) → Sym2 (V r d) :=
+    fun x => s(.inl (x.1.1, x.2.1), .inr (.inl (x.1.2, x.2.2)))
+  have hinj : #(T ×ˢ (univ : Finset (Fin (2 ^ d) × Fin (2 ^ d)))) ≤ #(G r d).edgeFinset := by
+    refine card_le_card_of_injOn F ?_ ?_
+    · intro x hx
+      simp only [coe_product, Set.mem_prod, mem_coe, T, mem_filter, mem_univ, true_and] at hx
+      rw [Finset.mem_coe, SimpleGraph.mem_edgeFinset]
+      show (G r d).Adj _ _
+      rw [G, fromRel_adj]
+      exact ⟨by simp, Or.inl hx.1⟩
+    · intro x _ y _ hxy
+      simp only [F, Sym2.eq_iff] at hxy
+      rcases hxy with ⟨h1, h2⟩ | ⟨h1, _⟩
+      · simp only [Sum.inl.injEq, Sum.inr.injEq, Prod.mk.injEq] at h1 h2
+        ext <;> simp_all
+      · simp at h1
+  rw [card_product, card_univ, Fintype.card_prod, Fintype.card_fin] at hinj
+  calc 3 * (2 * r) ^ (2 * d) = 3 * r ^ (2 * d) * (2 ^ d * 2 ^ d) := by ring
+    _ ≤ 4 * #T * (2 ^ d * 2 ^ d) := Nat.mul_le_mul_right _ hT
+    _ ≤ 4 * #(G r d).edgeFinset := by rw [mul_assoc]; exact Nat.mul_le_mul_left _ hinj
 
 /-! ### Section 4: small books (parallelogram law, lattice count) -/
 
