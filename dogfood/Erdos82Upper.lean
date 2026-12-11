@@ -20,8 +20,8 @@ fair (`fst = true`, weight 1/2, `snd` a fair bit) or not (`snd = true` with weig
 9. Arithmetic: `K n = ⌈100 √n log^{3/4} n⌉`, `L = ⌊k / log n⌋`, `T = ⌊e^{-5} k^{3/2}⌋`.
 10. A good graph exists; `F n ≤ K n`; `IsBigO`.
 
-Next: Work 1 (§1 product weights, then §2 binomials). Paper summary with the full redesign and
-constants: /private/tmp/claude-501/-Users-admin-g-lean-aquifer/f25df770-39dc-477e-a4bc-6e091f208cc8/scratchpad/erdos82/paper-summary.md
+Next: Work 2 (§2 binomials). Paper summary with the full redesign and constants: scratchpad of
+session f25df770, `erdos82/paper-summary.md` (path shortened: the full one would open a nested comment).
 -/
 import FormalConjectures.ErdosProblems.«82»
 
@@ -50,52 +50,113 @@ structure IsProb (μ : ι → Ω → ℝ) : Prop where
   nonneg : ∀ i x, 0 ≤ μ i x
   sum_one : ∀ i, ∑ x, μ i x = 1
 
+/-- Each product weight is nonnegative. -/
+theorem weight_nonneg {μ : ι → Ω → ℝ} (hμ : IsProb μ) (ω : ι → Ω) : 0 ≤ ∏ i, μ i (ω i) :=
+  prod_nonneg fun i _ => hμ.nonneg i (ω i)
+
+/-- The product weights sum to one (`Fintype.prod_sum`). -/
+theorem sum_weight_eq_one {μ : ι → Ω → ℝ} (hμ : IsProb μ) : ∑ ω : ι → Ω, ∏ i, μ i (ω i) = 1 := by
+  rw [← Fintype.prod_sum]
+  simp [hμ.sum_one]
+
 theorem wsum_const {μ : ι → Ω → ℝ} (hμ : IsProb μ) (c : ℝ) : wsum μ (fun _ => c) = c := by
-  sorry
+  rw [wsum, ← sum_mul, sum_weight_eq_one hμ, one_mul]
 
 theorem wsum_mono {μ : ι → Ω → ℝ} (hμ : IsProb μ) {f g : (ι → Ω) → ℝ} (h : ∀ ω, f ω ≤ g ω) :
     wsum μ f ≤ wsum μ g := by
-  sorry
+  exact sum_le_sum fun ω _ => mul_le_mul_of_nonneg_left (h ω) (weight_nonneg hμ ω)
 
 theorem wsum_add (μ : ι → Ω → ℝ) (f g : (ι → Ω) → ℝ) :
     wsum μ (fun ω => f ω + g ω) = wsum μ f + wsum μ g := by
-  sorry
+  simp only [wsum, mul_add, sum_add_distrib]
 
 theorem wsum_sum {κ : Type*} (μ : ι → Ω → ℝ) (s : Finset κ) (f : κ → (ι → Ω) → ℝ) :
     wsum μ (fun ω => ∑ j ∈ s, f j ω) = ∑ j ∈ s, wsum μ (f j) := by
-  sorry
+  simp only [wsum, mul_sum]
+  exact sum_comm
 
 theorem wsum_mul_const (μ : ι → Ω → ℝ) (f : (ι → Ω) → ℝ) (c : ℝ) :
     wsum μ (fun ω => f ω * c) = wsum μ f * c := by
-  sorry
+  simp only [wsum, sum_mul, mul_assoc]
 
 /-- Conditioning on the coordinates outside `s`: resample the coordinates in `s`. -/
 theorem wsum_split {μ : ι → Ω → ℝ} (hμ : IsProb μ) (s : Finset ι) (f : (ι → Ω) → ℝ) :
     wsum μ f = wsum μ (fun ω => wsum μ (fun ω' => f (fun i => if i ∈ s then ω' i else ω i))) := by
-  sorry
+  set W : (ι → Ω) → ℝ := fun ω => ∏ i, μ i (ω i) with hW
+  let m : (ι → Ω) → (ι → Ω) → (ι → Ω) := fun a b i => if i ∈ s then b i else a i
+  have hinv : Function.Involutive (fun p : (ι → Ω) × (ι → Ω) => (m p.1 p.2, m p.2 p.1)) := by
+    intro p
+    ext i <;> simp only [m] <;> split_ifs <;> rfl
+  have hWm : ∀ a b, W (m a b) * W (m b a) = W a * W b := by
+    intro a b
+    simp only [W, m, ← prod_mul_distrib]
+    refine prod_congr rfl fun i _ => ?_
+    split_ifs <;> ring
+  have key := Equiv.sum_comp (hinv.toPerm _) (fun p => W p.1 * W p.2 * f p.1)
+  simp only [Function.Involutive.coe_toPerm, hWm, Fintype.sum_prod_type] at key
+  have hone : ∑ y, W y = 1 := sum_weight_eq_one hμ
+  unfold wsum
+  calc ∑ ω, W ω * f ω = ∑ x, ∑ y, W x * W y * f x := by
+        refine sum_congr rfl fun x _ => ?_
+        calc W x * f x = W x * f x * ∑ y, W y := by rw [hone, mul_one]
+          _ = _ := by rw [mul_sum]; exact sum_congr rfl fun y _ => by ring
+    _ = ∑ x, ∑ y, W x * W y * f (m x y) := key.symm
+    _ = _ := by
+        refine sum_congr rfl fun x _ => ?_
+        rw [mul_sum]
+        exact sum_congr rfl fun y _ => by ring
 
 /-- Independence: `f` reads only `s`, `g` only `sᶜ`. -/
 theorem wsum_mul_indep {μ : ι → Ω → ℝ} (hμ : IsProb μ) (s : Finset ι) (f g : (ι → Ω) → ℝ)
     (hf : ∀ ω ω', (∀ i ∈ s, ω i = ω' i) → f ω = f ω')
     (hg : ∀ ω ω', (∀ i ∉ s, ω i = ω' i) → g ω = g ω') :
     wsum μ (fun ω => f ω * g ω) = wsum μ f * wsum μ g := by
-  sorry
+  rw [wsum_split hμ s]
+  have h : ∀ ω, wsum μ (fun ω' => f (fun i => if i ∈ s then ω' i else ω i) *
+      g (fun i => if i ∈ s then ω' i else ω i)) = g ω * wsum μ f := by
+    intro ω
+    have : ∀ ω', f (fun i => if i ∈ s then ω' i else ω i) * g (fun i => if i ∈ s then ω' i else ω i)
+        = f ω' * g ω := by
+      intro ω'
+      rw [hf _ ω' (fun i hi => by simp [hi]), hg _ ω (fun i hi => by simp [hi])]
+    simp only [this]
+    rw [wsum_mul_const, mul_comm]
+  simp only [h]
+  rw [wsum_mul_const, mul_comm]
 
 theorem prob_le_one {μ : ι → Ω → ℝ} (hμ : IsProb μ) (P : (ι → Ω) → Prop) : prob μ P ≤ 1 := by
-  sorry
+  calc prob μ P ≤ wsum μ (fun _ => 1) := wsum_mono hμ fun ω => by split_ifs <;> norm_num
+    _ = 1 := wsum_const hμ 1
 
 theorem prob_mono {μ : ι → Ω → ℝ} (hμ : IsProb μ) {P Q : (ι → Ω) → Prop}
     (h : ∀ ω, P ω → Q ω) : prob μ P ≤ prob μ Q := by
-  sorry
+  refine wsum_mono hμ fun ω => ?_
+  by_cases hP : P ω
+  · simp [hP, h ω hP]
+  · simp only [hP, ite_false]; split_ifs <;> norm_num
 
 theorem prob_exists_le {κ : Type*} {μ : ι → Ω → ℝ} (hμ : IsProb μ) (s : Finset κ)
     (P : κ → (ι → Ω) → Prop) : prob μ (fun ω => ∃ j ∈ s, P j ω) ≤ ∑ j ∈ s, prob μ (P j) := by
-  sorry
+  unfold prob
+  rw [← wsum_sum]
+  refine wsum_mono hμ fun ω => ?_
+  split_ifs with hω
+  · obtain ⟨j, hj, hP⟩ := hω
+    calc (1 : ℝ) = if P j ω then 1 else 0 := by simp [hP]
+      _ ≤ _ := single_le_sum (f := fun j => if P j ω then (1 : ℝ) else 0)
+          (fun k _ => by split_ifs <;> norm_num) hj
+  · exact sum_nonneg fun k _ => by split_ifs <;> norm_num
 
 /-- If an event has weight `< 1`, its complement has a witness. -/
 theorem exists_not_of_prob_lt_one {μ : ι → Ω → ℝ} (hμ : IsProb μ) (P : (ι → Ω) → Prop)
     (h : prob μ P < 1) : ∃ ω, ¬ P ω := by
-  sorry
+  by_contra hne
+  have hne : ∀ ω, P ω := fun ω => not_not.mp fun hω => hne ⟨ω, hω⟩
+  have : prob μ P = 1 := by
+    unfold prob
+    simp only [hne, ite_true]
+    exact wsum_const hμ 1
+  linarith
 
 end Weights
 
@@ -114,10 +175,29 @@ noncomputable def mu (n : ℕ) (p : Fin n × Fin n) : Bool × Bool → ℝ :=
 
 theorem isProb_coin {ι : Type*} (a : ι → ℝ) (h0 : ∀ i, 0 ≤ a i) (h1 : ∀ i, a i ≤ 1 / 2) :
     IsProb (fun i => coin (a i)) := by
-  sorry
+  refine ⟨fun i x => ?_, fun i => ?_⟩
+  · rcases x with ⟨_ | _, _ | _⟩ <;> simp [coin] <;> linarith [h0 i, h1 i]
+  · simp only [Fintype.sum_prod_type, Fintype.sum_bool, coin]
+    ring
 
 theorem isProb_mu (n : ℕ) : IsProb (mu n) := by
-  sorry
+  have hmu : mu n = fun p => coin (if p.1 < p.2 then alpha n p else 0) := by
+    funext p
+    unfold mu
+    split_ifs <;> rfl
+  rw [hmu]
+  refine isProb_coin _ (fun p => ?_) (fun p => ?_)
+  · split_ifs
+    · unfold alpha; positivity
+    · exact le_rfl
+  · split_ifs
+    · unfold alpha
+      have h1 : ((p.1 : ℕ) : ℝ) < n := by exact_mod_cast p.1.isLt
+      have h2 : ((p.2 : ℕ) : ℝ) < n := by exact_mod_cast p.2.isLt
+      have hn : (0 : ℝ) < n := by linarith [(p.1 : ℕ).cast_nonneg (α := ℝ)]
+      rw [div_le_iff₀ (by positivity)]
+      linarith
+    · norm_num
 
 /-- The ordered pair of two vertices. -/
 def sym {n : ℕ} (u v : Fin n) : Fin n × Fin n := (min u v, max u v)
