@@ -20,8 +20,8 @@ Proof plan (`S` the clique side, `k = #S`, `m = #Sᶜ`, `d v` the degree of `v �
    (cases `m ≤ h`, `h < m ≤ k`, `k < m ≤ 2k`, `m > 2k`; convex combinations cancel `T`).
 6. Assembly: `n + 2 ≤ 3 n` for `n ≥ 1`, `P = ∅` for `n = 0`.
 
-Next: section 3 (instances A, B, C: choose `𝒦`, `π`, `φ` and apply `frame`), then 4–6 in order,
-one subagent each (rule 5a); sections 1 and 2 are done.
+Next: section 4 (averaging: `exists_subset_avg`, a `j`-subset with at least its share of the
+weight), then 5–6 in order, one subagent each (rule 5a); sections 1–3 are done.
 -/
 import FormalConjectures.ErdosProblems.«81»
 
@@ -399,25 +399,316 @@ theorem frame (G : SimpleGraph V) [DecidableRel G.Adj] (S : Finset V)
 
 /-! ### Section 3: the three instances -/
 
+open Classical in
+/-- Transport of a family of maps `σ i` on `α` to `V` along an embedding `e`: points outside the
+range of `e` are fixed. -/
+noncomputable def tr {α ι : Type*} (e : α ↪ V) (σ : ι → α → α) (i : ι) (v : V) : V :=
+  if h : ∃ a, e a = v then e (σ i h.choose) else v
+
+section tr_lemmas
+variable {α ι : Type*} (e : α ↪ V) (σ : ι → α → α)
+
+/-- On the range of `e` the transported map is `σ i`. -/
+theorem tr_apply (i : ι) (a : α) : tr e σ i (e a) = e (σ i a) := by
+  unfold tr
+  split_ifs with h
+  · rw [e.injective h.choose_spec]
+  · exact absurd ⟨a, rfl⟩ h
+
+/-- Off the range of `e` the transported map is the identity. -/
+theorem tr_of_not {i : ι} {v : V} (h : ¬ ∃ a, e a = v) : tr e σ i v = v := by
+  unfold tr
+  split_ifs
+  rfl
+
+/-- The transported maps are involutions if the `σ i` are. -/
+theorem tr_invol (hσ : ∀ i a, σ i (σ i a) = a) (i : ι) (v : V) :
+    tr e σ i (tr e σ i v) = v := by
+  by_cases h : ∃ a, e a = v
+  · obtain ⟨a, rfl⟩ := h
+    rw [tr_apply, tr_apply, hσ]
+  · rw [tr_of_not e σ h, tr_of_not e σ h]
+
+/-- The transported maps keep `S ⊇ range e`. -/
+theorem tr_mem {S : Finset V} (heS : ∀ a, e a ∈ S) (i : ι) {v : V} (hv : v ∈ S) :
+    tr e σ i v ∈ S := by
+  by_cases h : ∃ a, e a = v
+  · obtain ⟨a, rfl⟩ := h
+    rw [tr_apply]; exact heS _
+  · rw [tr_of_not e σ h]; exact hv
+
+/-- Two transported maps moving a point to the same place are equal if this holds for `σ`. -/
+theorem tr_disj (hσd : ∀ i j a, σ i a = σ j a → σ i a ≠ a → i = j) (i j : ι) (v : V)
+    (h1 : tr e σ i v = tr e σ j v) (h2 : tr e σ i v ≠ v) : i = j := by
+  by_cases h : ∃ a, e a = v
+  · obtain ⟨a, rfl⟩ := h
+    rw [tr_apply, tr_apply] at h1
+    rw [tr_apply] at h2
+    exact hσd i j a (e.injective h1) (fun h => h2 (congrArg e h))
+  · exact absurd (tr_of_not e σ h) h2
+
+/-- Fixed points of a transported map in `S ⊇ range e`: those outside the range, plus those
+of `σ i`. -/
+theorem fix_tr_le [Fintype α] [DecidableEq α] {S : Finset V} (heS : ∀ a, e a ∈ S) (i : ι) :
+    fix (tr e σ) S i ≤ #S - Fintype.card α + #{a | σ i a = a} := by
+  have hsub : {v ∈ S | tr e σ i v = v} ⊆
+      (S \ univ.map e) ∪ ({a | σ i a = a} : Finset α).map e := by
+    intro v hv
+    rw [mem_filter] at hv
+    rw [mem_union, mem_sdiff, mem_map, mem_map]
+    by_cases h : ∃ a, e a = v
+    · obtain ⟨a, rfl⟩ := h
+      rw [tr_apply] at hv
+      exact Or.inr ⟨a, mem_filter.2 ⟨mem_univ _, e.injective hv.2⟩, rfl⟩
+    · exact Or.inl ⟨hv.1, fun ⟨a, _, ha⟩ => h ⟨a, ha⟩⟩
+  have hm : univ.map e ⊆ S := fun v hv => by
+    obtain ⟨a, -, rfl⟩ := mem_map.1 hv; exact heS a
+  unfold fix
+  calc _ ≤ _ := card_le_card hsub
+    _ ≤ _ := card_union_le _ _
+    _ = _ := by rw [card_sdiff_of_subset hm, card_map, card_map, card_univ]
+
+end tr_lemmas
+
+/-- `frame` with the classes transported from `σ` on `α` along an embedding `e` into `S`. -/
+theorem frame_emb (G : SimpleGraph V) [DecidableRel G.Adj] (S : Finset V)
+    (hS : G.IsClique (S : Set V)) (hI : ∀ u ∉ S, ∀ v ∉ S, ¬ G.Adj u v)
+    (𝒦 : Finset (Finset V)) (h𝒦S : ∀ K ∈ 𝒦, K ⊆ S)
+    (h𝒦 : ∀ K ∈ 𝒦, ∀ K' ∈ 𝒦, K ≠ K' → #(K ∩ K') ≤ 1)
+    {α ι : Type*} [Fintype α] [DecidableEq α] [DecidableEq ι] (e : α ↪ V)
+    (heS : ∀ a, e a ∈ S) (σ : ι → α → α) (hσ : ∀ i a, σ i (σ i a) = a)
+    (hσd : ∀ i j a, σ i a = σ j a → σ i a ≠ a → i = j)
+    (hloose : ∀ i a, σ i a ≠ a → ∀ K ∈ 𝒦, ¬ (e a ∈ K ∧ e (σ i a) ∈ K))
+    (J : Finset V) (hJ : ∀ v ∈ J, v ∉ S) (φ : V → ι) (hφ : Set.InjOn φ J) :
+    ∃ P : Finset (Finset V), G.IsCliqueEdgePartition P ∧
+      #P + ∑ v ∈ J, ex G S v ≤ #𝒦 + #(loose S 𝒦) + ∑ v ∈ Sᶜ, deg G S v +
+        ∑ v ∈ J, (#S - Fintype.card α + #{a | σ (φ v) a = a}) := by
+  have hl : ∀ i, ∀ v ∈ S, tr e σ i v ≠ v → ∀ K ∈ 𝒦, ¬ (v ∈ K ∧ tr e σ i v ∈ K) := by
+    intro i v _ hne K hK
+    by_cases h : ∃ a, e a = v
+    · obtain ⟨a, rfl⟩ := h
+      rw [tr_apply] at hne ⊢
+      exact hloose i a (fun h => hne (congrArg e h)) K hK
+    · exact absurd (tr_of_not e σ h) hne
+  obtain ⟨P, hP, hb⟩ := frame G S hS hI 𝒦 h𝒦S h𝒦 (tr e σ) (tr_invol e σ hσ)
+    (fun i a ha => tr_mem e σ heS i ha) hl (tr_disj e σ hσd) J hJ φ hφ
+  exact ⟨P, hP, hb.trans (Nat.add_le_add_left (sum_le_sum fun v _ => fix_tr_le e σ heS _) _)⟩
+
+/-- An injective labelling of `J` by `some` of `Fin n` when `#J ≤ n`. -/
+theorem exists_label (J : Finset V) {n : ℕ} (h : #J ≤ n) :
+    ∃ φ : V → Option (Fin n), Set.InjOn φ J ∧ ∀ v ∈ J, φ v ≠ none := by
+  refine ⟨fun v => if hv : v ∈ J then some (Fin.castLE h (J.equivFin ⟨v, hv⟩)) else none,
+    ?_, ?_⟩
+  · intro v hv w hw hvw
+    simp only [mem_coe.1 hv, mem_coe.1 hw, dite_true, Option.some_inj] at hvw
+    exact congrArg Subtype.val (J.equivFin.injective (Fin.castLE_injective h hvw))
+  · intro v hv; simp [hv]
+
+/-- `x ↦ c - x` is an involution of `Fin n` (any `n`, including `0`). -/
+theorem fin_sub_sub {n : ℕ} (c x : Fin n) : c - (c - x) = x := by
+  cases n
+  · exact x.elim0
+  · exact sub_sub_cancel c x
+
+/-- Cancellation `c - x = c' - x ↔ c = c'` in `Fin n` (any `n`). -/
+@[simp] theorem fin_sub_left_inj {n : ℕ} (c c' x : Fin n) : c - x = c' - x ↔ c = c' := by
+  cases n
+  · exact x.elim0
+  · exact sub_left_inj
+
+/-- `∑ c, #{x | c - x = x} = n` on `Fin n`: each `x` is fixed by exactly `c = x + x`. -/
+theorem sum_card_fix_sub (n : ℕ) : ∑ c : Fin n, #{x : Fin n | c - x = x} = n := by
+  cases n
+  · simp
+  · simp only [card_filter]
+    rw [sum_comm]
+    simp [sub_eq_iff_eq_add]
+
+/-- Classes `x ↦ c - x` on `Fin n` (instance C), with `none` the identity. -/
+def cRefl (n : ℕ) : Option (Fin n) → Fin n → Fin n
+  | none, x => x
+  | some c, x => c - x
+
+/-- Each class `cRefl n i` is an involution. -/
+theorem cRefl_invol {n : ℕ} : ∀ i x, cRefl n i (cRefl n i x) = x := by
+  rintro (_ | c) x
+  · rfl
+  · exact fin_sub_sub c x
+
+/-- Distinct classes `cRefl` never move a point to the same place. -/
+theorem cRefl_disj {n : ℕ} : ∀ i j x, cRefl n i x = cRefl n j x → cRefl n i x ≠ x → i = j := by
+  rintro (_ | c) (_ | c') x h1 h2
+  · rfl
+  · exact absurd rfl h2
+  · exact absurd h1 h2
+  · exact congrArg some ((fin_sub_left_inj c c' x).1 h1)
+
+/-- Under an injective labelling by `some`, the classes `x ↦ c - x` fix at most `n` points in
+total. -/
+theorem sum_fix_cRefl_le {n : ℕ} (J : Finset V) (φ : V → Option (Fin n)) (hφ : Set.InjOn φ J)
+    (hs : ∀ v ∈ J, φ v ≠ none) : ∑ v ∈ J, #{x | cRefl n (φ v) x = x} ≤ n := by
+  rw [← sum_image (f := fun o => #{x | cRefl n o x = x}) hφ]
+  calc _ ≤ ∑ o ∈ univ.image some, #{x | cRefl n o x = x} := by
+        apply sum_le_sum_of_subset
+        intro o ho
+        obtain ⟨v, hv, rfl⟩ := mem_image.1 ho
+        obtain ⟨c, hc⟩ := Option.ne_none_iff_exists'.1 (hs v hv)
+        rw [hc]; exact mem_image_of_mem _ (mem_univ _)
+    _ = ∑ c : Fin n, #{x : Fin n | c - x = x} := by
+        rw [sum_image (fun _ _ _ _ h => Option.some_injective _ h)]; rfl
+    _ = n := sum_card_fix_sub n
+
+/-- Without big cliques the loose pairs are the `#S (#S - 1) / 2` non-diagonal pairs of `S`. -/
+theorem card_loose_empty (S : Finset V) : 2 * #(loose S ∅) + #S ≤ #S ^ 2 := by
+  have h1 : #(loose S ∅) ≤ (#S).choose 2 := by
+    rw [← Sym2.card_image_offDiag]
+    apply card_le_card
+    intro p hp
+    induction p using Sym2.ind with
+    | h a b =>
+    simp only [loose, mem_filter, mk_mem_sym2_iff, Sym2.mk_isDiag_iff] at hp
+    exact mem_image.2 ⟨(a, b), mem_offDiag.2 ⟨hp.1.1, hp.1.2, hp.2.1⟩, rfl⟩
+  have h2 : 2 * (#S).choose 2 = #S * (#S - 1) := by
+    rw [Nat.choose_two_right]
+    exact Nat.mul_div_cancel' (Nat.even_mul_pred_self _).two_dvd
+  rcases hk : #S with _ | k
+  · rw [hk] at h1
+    have : (0 : ℕ).choose 2 = 0 := rfl
+    omega
+  · rw [hk] at h1 h2
+    have : (k + 1) * (k + 1 - 1) + (k + 1) = (k + 1) ^ 2 := by
+      rw [Nat.add_sub_cancel]; ring
+    omega
+
+/-- Pairs of `S` inside neither `X` nor `S \ X` cross between them. -/
+theorem card_loose_halves (S X : Finset V) : #(loose S {X, S \ X}) ≤ #X * #(S \ X) := by
+  have hsub : loose S {X, S \ X} ⊆ (X ×ˢ (S \ X)).image (Function.uncurry Sym2.mk) := by
+    intro p hp
+    induction p using Sym2.ind with
+    | h a b =>
+    simp only [loose, mem_filter, mk_mem_sym2_iff, mem_insert, mem_singleton, forall_eq_or_imp,
+      forall_eq] at hp
+    obtain ⟨⟨ha, hb⟩, -, hX', hY'⟩ := hp
+    rw [mem_image]
+    by_cases haX : a ∈ X <;> by_cases hbX : b ∈ X
+    · exact absurd ⟨haX, hbX⟩ hX'
+    · exact ⟨(a, b), mem_product.2 ⟨haX, mem_sdiff.2 ⟨hb, hbX⟩⟩, rfl⟩
+    · exact ⟨(b, a), mem_product.2 ⟨hbX, mem_sdiff.2 ⟨ha, haX⟩⟩, Sym2.eq_swap⟩
+    · exact absurd ⟨mem_sdiff.2 ⟨ha, haX⟩, mem_sdiff.2 ⟨hb, hbX⟩⟩ hY'
+  calc #(loose S {X, S \ X})
+    _ ≤ #((X ×ˢ (S \ X)).image (Function.uncurry Sym2.mk)) := card_le_card hsub
+    _ ≤ #(X ×ˢ (S \ X)) := card_image_le
+    _ = _ := card_product _ _
+
+/-- Classes for two halves (instance B): `inl i ↔ inr (r - i)`, with `none` the identity. -/
+def bSwap (h : ℕ) : Option (Fin h) → Fin h ⊕ Fin h → Fin h ⊕ Fin h
+  | none, a => a
+  | some r, Sum.inl i => Sum.inr (r - i)
+  | some r, Sum.inr j => Sum.inl (r - j)
+
+/-- Each class `bSwap h i` is an involution. -/
+theorem bSwap_invol {h : ℕ} : ∀ i a, bSwap h i (bSwap h i a) = a := by
+  rintro (_ | r) (i | j) <;> simp [bSwap, fin_sub_sub]
+
+/-- Distinct classes `bSwap` never move a point to the same place. -/
+theorem bSwap_disj {h : ℕ} :
+    ∀ i j a, bSwap h i a = bSwap h j a → bSwap h i a ≠ a → i = j := by
+  rintro (_ | r) (_ | r') (i | j) h1 h2 <;> simp_all [bSwap]
+
+/-- The frame with halves `X = e (inl _)` and `S \ X` as big cliques and the classes `bSwap`. -/
+theorem frame_halves (G : SimpleGraph V) [DecidableRel G.Adj] (S : Finset V)
+    (hS : G.IsClique (S : Set V)) (hI : ∀ u ∉ S, ∀ v ∉ S, ¬ G.Adj u v) {h : ℕ}
+    (e : Fin h ⊕ Fin h ↪ V) (heS : ∀ a, e a ∈ S)
+    (J : Finset V) (hJ : ∀ v ∈ J, v ∉ S) (hJh : #J ≤ h) :
+    ∃ P : Finset (Finset V), G.IsCliqueEdgePartition P ∧
+      #P + ∑ v ∈ J, ex G S v ≤
+        2 + h * (#S - h) + ∑ v ∈ Sᶜ, deg G S v + #J * (#S - 2 * h) := by
+  set X : Finset V := univ.map (Function.Embedding.inl.trans e) with hXdef
+  have hmem : ∀ a, e a ∈ X ↔ a.isLeft := by
+    intro a
+    rw [hXdef, mem_map]
+    cases a <;> simp
+  have hXS : X ⊆ S := fun v hv => by
+    obtain ⟨a, -, rfl⟩ := mem_map.1 hv; exact heS _
+  have hXc : #X = h := by rw [hXdef, card_map, card_univ, Fintype.card_fin]
+  obtain ⟨φ, hφ, hs⟩ := exists_label J hJh
+  obtain ⟨P, hP, hb⟩ := frame_emb G S hS hI {X, S \ X} (by
+      simp only [mem_insert, mem_singleton]
+      rintro K (rfl | rfl)
+      exacts [hXS, sdiff_subset]) (by
+      simp only [mem_insert, mem_singleton]
+      rintro K (rfl | rfl) K' (rfl | rfl) hne <;> simp_all)
+    e heS (bSwap h) bSwap_invol bSwap_disj (by
+      rintro (_ | r) a hne K hK
+      · exact absurd rfl hne
+      simp only [mem_insert, mem_singleton] at hK
+      rcases hK with rfl | rfl <;> cases a <;> simp [bSwap, hmem, heS]) J hJ φ hφ
+  refine ⟨P, hP, hb.trans ?_⟩
+  have h1 : #({X, S \ X} : Finset (Finset V)) ≤ 2 := card_le_two
+  have h2 := card_loose_halves S X
+  have h3 : ∑ v ∈ J, (#S - Fintype.card (Fin h ⊕ Fin h) + #{a | bSwap h (φ v) a = a}) =
+      #J * (#S - 2 * h) := by
+    rw [sum_congr rfl fun v hv => ?_, sum_const, smul_eq_mul]
+    obtain ⟨r, hr⟩ := Option.ne_none_iff_exists'.1 (hs v hv)
+    have : ({a | bSwap h (φ v) a = a} : Finset (Fin h ⊕ Fin h)) = ∅ := by
+      ext a; cases a <;> simp [hr, bSwap]
+    rw [this, card_empty, add_zero, Fintype.card_sum, Fintype.card_fin, two_mul]
+  rw [card_sdiff_of_subset hXS, hXc] at h2
+  rw [h3]
+  omega
+
+/-- Instance A: `S` as one big clique, no classes. -/
 theorem instA (G : SimpleGraph V) [DecidableRel G.Adj] (S : Finset V)
     (hS : G.IsClique (S : Set V)) (hI : ∀ u ∉ S, ∀ v ∉ S, ¬ G.Adj u v) :
     ∃ P : Finset (Finset V), G.IsCliqueEdgePartition P ∧
       #P ≤ 1 + ∑ v ∈ Sᶜ, deg G S v := by
-  sorry
+  obtain ⟨P, hP, hb⟩ := frame G S hS hI {S} (by simp) (by simp) (fun (_ : Unit) => id)
+    (fun _ _ => rfl) (fun _ _ ha => ha) (fun _ _ _ h => absurd rfl h) (fun _ _ _ _ h => absurd rfl h)
+    ∅ (by simp) (fun _ => ()) (by simp)
+  have hl : loose S {S} = ∅ := by
+    ext p
+    simp only [loose, mem_filter, mem_singleton, forall_eq, notMem_empty, iff_false]
+    exact fun h => h.2.2 h.1
+  refine ⟨P, hP, ?_⟩
+  simpa [hl] using hb
 
+/-- Instance B: halves of `S` as big cliques, cross pairs `x_i ↔ y_{r - i}` over `Fin (#S / 2)`. -/
 theorem instB (G : SimpleGraph V) [DecidableRel G.Adj] (S : Finset V)
     (hS : G.IsClique (S : Set V)) (hI : ∀ u ∉ S, ∀ v ∉ S, ¬ G.Adj u v)
     (J : Finset V) (hJ : ∀ v ∈ J, v ∉ S) (hJk : #J ≤ #S / 2) :
     ∃ P : Finset (Finset V), G.IsCliqueEdgePartition P ∧
       4 * (#P + ∑ v ∈ J, ex G S v) ≤ 8 + #S ^ 2 + 4 * #S + 4 * ∑ v ∈ Sᶜ, deg G S v := by
-  sorry
+  have hle : #S / 2 + #S / 2 ≤ #S := by omega
+  let e : Fin (#S / 2) ⊕ Fin (#S / 2) ↪ V :=
+    (finSumFinEquiv.toEmbedding.trans (Fin.castLEEmb hle)).trans
+      (S.equivFin.symm.toEmbedding.trans (Function.Embedding.subtype _))
+  obtain ⟨P, hP, hb⟩ := frame_halves G S hS hI e (fun a => (S.equivFin.symm _).2) J hJ hJk
+  refine ⟨P, hP, ?_⟩
+  set k := #S
+  set h := k / 2
+  have hJ1 : #J * (k - 2 * h) ≤ h :=
+    (Nat.mul_le_mul_left _ (show k - 2 * h ≤ 1 by omega)).trans (by simpa using hJk)
+  have hsq : 4 * (h * (k - h)) ≤ k ^ 2 := by
+    obtain ⟨r, hr, hk⟩ : ∃ r, r ≤ 1 ∧ k = 2 * h + r := ⟨k % 2, by omega, by omega⟩
+    rw [show k - h = h + r by omega, hk]
+    nlinarith [Nat.zero_le (r * r)]
+  omega
 
+/-- Instance C: no big cliques, classes `x ↦ c - x` over `Fin #S`. -/
 theorem instC (G : SimpleGraph V) [DecidableRel G.Adj] (S : Finset V)
     (hS : G.IsClique (S : Set V)) (hI : ∀ u ∉ S, ∀ v ∉ S, ¬ G.Adj u v)
     (J : Finset V) (hJ : ∀ v ∈ J, v ∉ S) (hJk : #J ≤ #S) :
     ∃ P : Finset (Finset V), G.IsCliqueEdgePartition P ∧
       2 * (#P + ∑ v ∈ J, ex G S v) ≤ #S ^ 2 + 2 * #S + 2 * ∑ v ∈ Sᶜ, deg G S v := by
-  sorry
+  obtain ⟨φ, hφ, hs⟩ := exists_label J hJk
+  obtain ⟨P, hP, hb⟩ := frame_emb G S hS hI ∅ (by simp) (by simp)
+    (S.equivFin.symm.toEmbedding.trans (Function.Embedding.subtype _))
+    (fun a => (S.equivFin.symm a).2) (cRefl #S) cRefl_invol cRefl_disj (by simp) J hJ φ hφ
+  refine ⟨P, hP, ?_⟩
+  have h1 := sum_fix_cRefl_le J φ hφ hs
+  have h2 := card_loose_empty S
+  simp only [Fintype.card_fin, Nat.sub_self, zero_add, card_empty] at hb
+  omega
 
 /-! ### Section 4: averaging -/
 
