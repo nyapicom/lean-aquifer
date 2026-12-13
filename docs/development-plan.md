@@ -36,8 +36,9 @@
 
 ### 投稿の進行
 
-- Erdős 65 `parts.i`・70 `erdos_rado` の再申請（2026-12-11。10:28 UTC もまだ `registered_url` は空）: 審査の blocking（人間の寄与、概略と Lean の食い違い）を直して新しい submission で出した。65 は `cj0ahxjc9gtr`（commit 624a6fc）、70 は `9rqazy5nz7zt`（commit 0a1be3e）。2026-12-11 に両方 `review-ready`（blocking なし）、ユーザーの指示で同日に登録した（`review_sha256` を直前に確かめた）。2026-12-11 08:51 UTC の時点で両方とも `registered_url` は空（登録の依頼は 07:35 UTC に受理）。次: `registered_url` を確かめ、65 は URL が出たら formal-conjectures に `formal_proof` の PR を出す（2026-12-11 ユーザーの指示。`~/g/formal-conjectures-pr` の `erdos65-palomar`、#10054 と同じ形）。70 は上流に他の人のリンク PALOMAR-2026-11-27-000043 があるので出さない。[65 の記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)・[70 の記録](../dogfood/log/2026-12-10-erdos70-erdos-rado.md)の末尾
-- Erdős 80 `parts.i`（https://github.com/nyapicom/erdos80-books commit 20c76b0）: 2026-12-11 に申請、submission `owzr3sewm98g`。事前検査 `status: pass`。次: 審査はふりかえりのときに見る。[記録](../dogfood/log/2026-12-11-erdos80-books.md)の末尾
+- Erdős 65 `parts.i` は [PALOMAR-2026-12-11-000048](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-11-000048&version=1) に登録済み。2026-12-13 に formal-conjectures の [#10438](https://github.com/google-deepmind/formal-conjectures/pull/10438) を提出。対象の Lean モジュールのローカルビルドと CLA 検査は通過。[記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)
+- Erdős 70 `erdos_rado` は [PALOMAR-2026-12-11-000051](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-11-000051&version=1) に登録済み。上流の既存リンクは PALOMAR-2026-11-27-000043。[記録](../dogfood/log/2026-12-10-erdos70-erdos-rado.md)
+- Erdős 80 `parts.i` は初回申請 `owzr3sewm98g` の審査指摘3件を [修正](https://github.com/nyapicom/erdos80-books/compare/20c76b0...183e095)。Lean ビルドと metadata v0.4 のスキーマ検証は通過。[修正後の事前検査](https://github.com/nyapicom/erdos80-books/actions/runs/49092624840) を起動済み。同じ定理の独立した証明をリンクする上流 [#8934](https://github.com/google-deepmind/formal-conjectures/pull/8934) が開いているため、再申請と上流への投稿は保留。[記録](../dogfood/log/2026-12-11-erdos80-books.md)
 - Erdős 61 `variants.bnss23`（PALOMAR-2026-12-04-000004）・`p5`（PALOMAR-2026-12-06-000023）: formal-conjectures の [#9957](https://github.com/google-deepmind/formal-conjectures/pull/9957)・[#10054](https://github.com/google-deepmind/formal-conjectures/pull/10054) が 2026-12-10 にマージ済み（手順は [記録](../dogfood/log/2026-12-03-erdos61-bnss23.md)）。以後の投稿は formalization.yaml を `check-jsonschema` で確かめ、`classification.arxiv` を必ず書く
 
 ## 保留中（測定）
