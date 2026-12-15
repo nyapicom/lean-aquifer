@@ -399,4 +399,36 @@ theorem one_sub_inv_pow_le_half {q : ℕ} (hq : 1 ≤ q) : (1 - 1 / (q : ℝ)) ^
 
 end RandomSubset
 
+/-! ### Exponential moments (from Erdős 82 `variants.F_upper_bound`, dogfood/Erdos82Upper.lean) -/
+
+open Real in
+/-- **Moment generating function of a centred coin.** For a `{0,1}` variable `Y` with mean `q`
+and `|t| ≤ 1`: `E e^{t(Y - q)} = q e^{t(1-q)} + (1-q) e^{-tq} ≤ e^{t²}`. Multiply over
+independent coins for a Hoeffding/Chernoff-type tail `P(∑ (Y_i - q_i) ≤ -a) ≤ e^{-a²/(4N)}`
+(take `t = a/(2N)`) without measure theory. -/
+theorem coin_mgf_le (q t : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) (ht : |t| ≤ 1) :
+    q * exp (t * (1 - q)) + (1 - q) * exp (t * (0 - q)) ≤ exp (t ^ 2) := by
+  have key : ∀ y : ℝ, 0 ≤ y → y ≤ 1 → exp (t * y) ≤ 1 + t * y + t ^ 2 * y ^ 2 ∧
+      exp (t * -y) ≤ 1 - t * y + t ^ 2 * y ^ 2 := by
+    intro y hy0 hy1
+    have hb : ∀ x : ℝ, |x| ≤ |t| * y → exp x ≤ 1 + x + x ^ 2 := by
+      intro x hx
+      have hx1 : |x| ≤ 1 := hx.trans (by nlinarith [abs_nonneg t])
+      have := Real.abs_exp_sub_one_sub_id_le hx1
+      linarith [le_abs_self (exp x - 1 - x)]
+    refine ⟨?_, ?_⟩
+    · have := hb (t * y) (by rw [abs_mul, abs_of_nonneg hy0])
+      nlinarith
+    · have := hb (t * -y) (by rw [abs_mul, abs_neg, abs_of_nonneg hy0])
+      nlinarith
+  obtain ⟨h1, -⟩ := key (1 - q) (by linarith) (by linarith)
+  obtain ⟨-, h2⟩ := key q hq0 hq1
+  rw [zero_sub]
+  have ht2 : t ^ 2 ≤ 1 := by nlinarith [sq_abs t, abs_nonneg t]
+  have hsum : q * exp (t * (1 - q)) + (1 - q) * exp (t * -q) ≤ 1 + t ^ 2 := by
+    have := mul_le_mul_of_nonneg_left h1 hq0
+    have := mul_le_mul_of_nonneg_left h2 (by linarith : (0 : ℝ) ≤ 1 - q)
+    nlinarith [sq_nonneg t, mul_nonneg hq0 (by linarith : (0 : ℝ) ≤ 1 - q)]
+  linarith [Real.add_one_le_exp (t ^ 2)]
+
 end AquiferMemo

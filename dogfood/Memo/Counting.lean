@@ -395,4 +395,92 @@ theorem exists_subset_avg {α : Type*} [DecidableEq α] (s : Finset α) (w : α 
         _ = (j + 1) * (#s * ∑ y ∈ J.erase x, w y) := by ring
     exact Nat.le_of_mul_le_mul_left this (Nat.succ_pos j)
 
+/-! ### Binomial coefficients (from Erdős 82 `variants.F_upper_bound`, dogfood/Erdos82Upper.lean) -/
+
+/-- **Central binomial coefficient, squared.** `C(2n, n)² (2n+1) ≤ 16^n`, i.e.
+`C(2n, n) ≤ 4^n / √(2n+1)`. Use it for the point probability of a fair binomial being
+`O(1/√n)` without Stirling. -/
+theorem centralBinom_sq_mul_le (n : ℕ) : n.centralBinom ^ 2 * (2 * n + 1) ≤ 16 ^ n := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    have h := Nat.succ_mul_centralBinom_succ n
+    have hq : (2 * n + 1) * (2 * n + 3) ≤ 4 * (n + 1) ^ 2 := by ring_nf; omega
+    have key : (n + 1) ^ 2 * ((n + 1).centralBinom ^ 2 * (2 * (n + 1) + 1)) ≤
+        (n + 1) ^ 2 * 16 ^ (n + 1) := by
+      have e : (n + 1) ^ 2 * ((n + 1).centralBinom ^ 2 * (2 * (n + 1) + 1)) =
+          (2 * (2 * n + 1) * n.centralBinom) ^ 2 * (2 * n + 3) := by
+        rw [← h]; ring
+      rw [e]
+      calc (2 * (2 * n + 1) * n.centralBinom) ^ 2 * (2 * n + 3)
+          = 4 * n.centralBinom ^ 2 * (2 * n + 1) * ((2 * n + 1) * (2 * n + 3)) := by ring
+        _ ≤ 4 * n.centralBinom ^ 2 * (2 * n + 1) * (4 * (n + 1) ^ 2) := Nat.mul_le_mul_left _ hq
+        _ = 16 * (n + 1) ^ 2 * (n.centralBinom ^ 2 * (2 * n + 1)) := by ring
+        _ ≤ 16 * (n + 1) ^ 2 * 16 ^ n := Nat.mul_le_mul_left _ ih
+        _ = (n + 1) ^ 2 * 16 ^ (n + 1) := by ring
+    exact Nat.le_of_mul_le_mul_left key (by positivity)
+
+/-- **Middle binomial coefficient, squared.** `C(N, ⌊N/2⌋)² (N+1) ≤ 4^N` for every `N`, so every
+point probability of `Bin(N, 1/2)` is at most `1/√(N+1)` (anti-concentration of a fair
+binomial without Stirling). -/
+theorem choose_half_sq_mul_le (N : ℕ) : (N.choose (N / 2)) ^ 2 * (N + 1) ≤ 4 ^ N := by
+  obtain ⟨n, rfl | rfl⟩ := Nat.even_or_odd' N
+  · have h2 : 2 * n / 2 = n := by omega
+    rw [h2, ← Nat.centralBinom_eq_two_mul_choose, pow_mul]
+    simpa using centralBinom_sq_mul_le n
+  · have h2 : (2 * n + 1) / 2 = n := by omega
+    rw [h2]
+    have hc : (n + 1).centralBinom = 2 * (2 * n + 1).choose n := by
+      rw [Nat.centralBinom_eq_two_mul_choose, show 2 * (n + 1) = (2 * n + 1) + 1 by ring,
+        Nat.choose_succ_succ, Nat.choose_symm_half]
+      ring
+    have hb := centralBinom_sq_mul_le (n + 1)
+    rw [hc] at hb
+    have : 4 * ((2 * n + 1).choose n ^ 2 * (2 * n + 1 + 1)) ≤ 4 * 4 ^ (2 * n + 1) := by
+      calc 4 * ((2 * n + 1).choose n ^ 2 * (2 * n + 1 + 1))
+          ≤ (2 * (2 * n + 1).choose n) ^ 2 * (2 * (n + 1) + 1) := by ring_nf; omega
+        _ ≤ 16 ^ (n + 1) := hb
+        _ = 4 * 4 ^ (2 * n + 1) := by rw [pow_succ, pow_succ 4, pow_mul]; ring
+    omega
+
+/-- **`E[1/(X+1)]` for a fair binomial.** `∑_N C(m,N) / (2^m (N+1)) ≤ 2/(m+1)`, i.e. for
+`X ~ Bin(m, 1/2)`, `E[1/(X+1)] ≤ 2/(m+1)` (from `(m+1) C(m,N) = (N+1) C(m+1,N+1)`). Use it to
+average a bound `c/√(X+1)` or `1/(X+1)` over a random number of fair coins. -/
+theorem sum_choose_div_succ_le (m : ℕ) :
+    ∑ N ∈ range (m + 1), (m.choose N : ℝ) / (2 ^ m * (N + 1)) ≤ 2 / (m + 1) := by
+  have hS : (∑ N ∈ range (m + 1), ((m + 1).choose (N + 1) : ℝ)) ≤ 2 ^ (m + 1) := by
+    have h := Nat.sum_range_choose (m + 1)
+    rw [sum_range_succ'] at h
+    simp only [Nat.choose_zero_right] at h
+    have : ∑ N ∈ range (m + 1), (m + 1).choose (N + 1) ≤ 2 ^ (m + 1) := by omega
+    exact_mod_cast this
+  have hterm : ∀ N ∈ range (m + 1), (m.choose N : ℝ) / (2 ^ m * (N + 1)) =
+      ((m + 1).choose (N + 1) : ℝ) / (2 ^ m * (m + 1)) := by
+    intro N _
+    have h' : ((m : ℝ) + 1) * m.choose N = (m + 1).choose (N + 1) * (N + 1) := by
+      exact_mod_cast Nat.add_one_mul_choose_eq m N
+    rw [div_eq_div_iff (by positivity) (by positivity)]
+    calc (m.choose N : ℝ) * (2 ^ m * (m + 1)) = 2 ^ m * (((m : ℝ) + 1) * m.choose N) := by ring
+      _ = _ := by rw [h']; ring
+  rw [sum_congr rfl hterm, ← sum_div, div_le_div_iff₀ (by positivity) (by positivity)]
+  calc (∑ N ∈ range (m + 1), ((m + 1).choose (N + 1) : ℝ)) * (m + 1) ≤ 2 ^ (m + 1) * (m + 1) :=
+        mul_le_mul_of_nonneg_right hS (by positivity)
+    _ = 2 * (2 ^ m * (m + 1)) := by ring
+
+/-- **`C(T, m) ≤ (e T / m)^m`**, the standard upper bound on a binomial coefficient
+(from `C(T,m) ≤ T^m/m!` and `m^m/m! ≤ e^m`). Use it to count `m`-subsets of a range of
+size `T` in a union bound. -/
+theorem choose_le_exp_mul_pow (T m : ℕ) (hm : 0 < m) :
+    (T.choose m : ℝ) ≤ (Real.exp 1 * T / m) ^ m := by
+  have h1 : (T.choose m : ℝ) ≤ (T : ℝ) ^ m / m.factorial := Nat.choose_le_pow_div m T
+  have h2 := Real.pow_div_factorial_le_exp (m : ℝ) (by positivity) m
+  have hm' : (0 : ℝ) < m := by exact_mod_cast hm
+  have hf : (0 : ℝ) < m.factorial := by exact_mod_cast m.factorial_pos
+  refine h1.trans ?_
+  rw [div_le_iff₀ hf, div_pow, mul_pow, ← Real.exp_nat_mul, mul_one]
+  rw [div_le_iff₀ hf] at h2
+  rw [div_mul_eq_mul_div, le_div_iff₀ (by positivity)]
+  calc (T : ℝ) ^ m * (m : ℝ) ^ m ≤ T ^ m * (Real.exp m * m.factorial) := by gcongr
+    _ = Real.exp m * T ^ m * m.factorial := by ring
+
 end AquiferMemo

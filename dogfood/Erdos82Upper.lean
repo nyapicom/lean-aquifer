@@ -21,9 +21,11 @@ fair (`fst = true`, weight 1/2, `snd` a fair bit) or not (`snd = true` with weig
    for `n ≥ 10000`, `k ∈ [K n, n]` both terms of §8 are `≤ 1/(2(n+1))` (`arith_at`).
 10. A good graph exists; `F n ≤ K n`; `IsBigO`.
 
-Next: Finish (verify done: `F_upper_bound` is L1; memo sync, log numbers).
+Next: Palomar submission (verify L1 on 2026-12-15; memo moved to Counting and Bernoulli).
 -/
 import FormalConjectures.ErdosProblems.«82»
+import AquiferMemo.Counting
+import AquiferMemo.Bernoulli
 
 open Finset Real Filter Asymptotics
 
@@ -226,68 +228,6 @@ noncomputable def cnt {n : ℕ} (ω : Fin n × Fin n → Bool × Bool) (A : Fins
 
 /-! ## 2. Binomials -/
 
-/-- `c_n² (2n+1) ≤ 16^n` for the central binomial coefficient `c_n = C(2n, n)`. -/
-theorem centralBinom_sq_mul_le (n : ℕ) : n.centralBinom ^ 2 * (2 * n + 1) ≤ 16 ^ n := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    have h := Nat.succ_mul_centralBinom_succ n
-    have hq : (2 * n + 1) * (2 * n + 3) ≤ 4 * (n + 1) ^ 2 := by ring_nf; omega
-    have key : (n + 1) ^ 2 * ((n + 1).centralBinom ^ 2 * (2 * (n + 1) + 1)) ≤
-        (n + 1) ^ 2 * 16 ^ (n + 1) := by
-      have e : (n + 1) ^ 2 * ((n + 1).centralBinom ^ 2 * (2 * (n + 1) + 1)) =
-          (2 * (2 * n + 1) * n.centralBinom) ^ 2 * (2 * n + 3) := by
-        rw [← h]; ring
-      rw [e]
-      calc (2 * (2 * n + 1) * n.centralBinom) ^ 2 * (2 * n + 3)
-          = 4 * n.centralBinom ^ 2 * (2 * n + 1) * ((2 * n + 1) * (2 * n + 3)) := by ring
-        _ ≤ 4 * n.centralBinom ^ 2 * (2 * n + 1) * (4 * (n + 1) ^ 2) := Nat.mul_le_mul_left _ hq
-        _ = 16 * (n + 1) ^ 2 * (n.centralBinom ^ 2 * (2 * n + 1)) := by ring
-        _ ≤ 16 * (n + 1) ^ 2 * 16 ^ n := Nat.mul_le_mul_left _ ih
-        _ = (n + 1) ^ 2 * 16 ^ (n + 1) := by ring
-    exact Nat.le_of_mul_le_mul_left key (by positivity)
-
-theorem choose_half_sq_mul_le (N : ℕ) : (N.choose (N / 2)) ^ 2 * (N + 1) ≤ 4 ^ N := by
-  obtain ⟨n, rfl | rfl⟩ := Nat.even_or_odd' N
-  · have h2 : 2 * n / 2 = n := by omega
-    rw [h2, ← Nat.centralBinom_eq_two_mul_choose, pow_mul]
-    simpa using centralBinom_sq_mul_le n
-  · have h2 : (2 * n + 1) / 2 = n := by omega
-    rw [h2]
-    have hc : (n + 1).centralBinom = 2 * (2 * n + 1).choose n := by
-      rw [Nat.centralBinom_eq_two_mul_choose, show 2 * (n + 1) = (2 * n + 1) + 1 by ring,
-        Nat.choose_succ_succ, Nat.choose_symm_half]
-      ring
-    have hb := centralBinom_sq_mul_le (n + 1)
-    rw [hc] at hb
-    have : 4 * ((2 * n + 1).choose n ^ 2 * (2 * n + 1 + 1)) ≤ 4 * 4 ^ (2 * n + 1) := by
-      calc 4 * ((2 * n + 1).choose n ^ 2 * (2 * n + 1 + 1))
-          ≤ (2 * (2 * n + 1).choose n) ^ 2 * (2 * (n + 1) + 1) := by ring_nf; omega
-        _ ≤ 16 ^ (n + 1) := hb
-        _ = 4 * 4 ^ (2 * n + 1) := by rw [pow_succ, pow_succ 4, pow_mul]; ring
-    omega
-
-theorem sum_choose_div_succ_le (m : ℕ) :
-    ∑ N ∈ range (m + 1), (m.choose N : ℝ) / (2 ^ m * (N + 1)) ≤ 2 / (m + 1) := by
-  have hS : (∑ N ∈ range (m + 1), ((m + 1).choose (N + 1) : ℝ)) ≤ 2 ^ (m + 1) := by
-    have h := Nat.sum_range_choose (m + 1)
-    rw [sum_range_succ'] at h
-    simp only [Nat.choose_zero_right] at h
-    have : ∑ N ∈ range (m + 1), (m + 1).choose (N + 1) ≤ 2 ^ (m + 1) := by omega
-    exact_mod_cast this
-  have hterm : ∀ N ∈ range (m + 1), (m.choose N : ℝ) / (2 ^ m * (N + 1)) =
-      ((m + 1).choose (N + 1) : ℝ) / (2 ^ m * (m + 1)) := by
-    intro N _
-    have h' : ((m : ℝ) + 1) * m.choose N = (m + 1).choose (N + 1) * (N + 1) := by
-      exact_mod_cast Nat.add_one_mul_choose_eq m N
-    rw [div_eq_div_iff (by positivity) (by positivity)]
-    calc (m.choose N : ℝ) * (2 ^ m * (m + 1)) = 2 ^ m * (((m : ℝ) + 1) * m.choose N) := by ring
-      _ = _ := by rw [h']; ring
-  rw [sum_congr rfl hterm, ← sum_div, div_le_div_iff₀ (by positivity) (by positivity)]
-  calc (∑ N ∈ range (m + 1), ((m + 1).choose (N + 1) : ℝ)) * (m + 1) ≤ 2 ^ (m + 1) * (m + 1) :=
-        mul_le_mul_of_nonneg_right hS (by positivity)
-    _ = 2 * (2 ^ m * (m + 1)) := by ring
-
 /-- Pascal's rule under a sum: `∑ C(N+1,k) h k = ∑ C(N,k) (h k + h (k+1))`. -/
 theorem sum_range_choose_succ_mul (h : ℕ → ℝ) (N : ℕ) :
     ∑ k ∈ range (N + 2), ((N + 1).choose k : ℝ) * h k =
@@ -318,7 +258,7 @@ theorem bsum_indicator_le (N c s : ℕ) :
   have hmid : (N.choose (N / 2) : ℝ) / 2 ^ N ≤ √(1 / (N + 1)) := by
     refine le_trans (le_abs_self _) (Real.abs_le_sqrt ?_)
     have h' : ((N.choose (N / 2) : ℝ)) ^ 2 * (N + 1) ≤ 4 ^ N := by
-      exact_mod_cast choose_half_sq_mul_le N
+      exact_mod_cast AquiferMemo.choose_half_sq_mul_le N
     have h4 : ((2 : ℝ) ^ N) ^ 2 = 4 ^ N := by rw [← pow_mul, mul_comm, pow_mul]; norm_num
     rw [div_pow, div_le_div_iff₀ (by positivity) (by positivity), h4]
     linarith
@@ -566,7 +506,7 @@ theorem star_anticoncentration {ι : Type*} [Fintype ι] (a : ι → ℝ) (h0 : 
         calc ∑ k ∈ range (#F + 1), ((#F).choose k : ℝ) * (1 / ((k : ℝ) + 1)) / 2 ^ #F
             = ∑ k ∈ range (#F + 1), ((#F).choose k : ℝ) / (2 ^ #F * (k + 1)) :=
               sum_congr rfl fun k _ => by field_simp
-          _ ≤ _ := sum_choose_div_succ_le _
+          _ ≤ _ := AquiferMemo.sum_choose_div_succ_le _
 
 /-! ## 4. Degrees -/
 
@@ -779,32 +719,6 @@ theorem wsum_prod_finset {ι : Type*} [Fintype ι] {Ω : Type*} [Fintype Ω] {μ
   rw [h, ← prod_subset (subset_univ S) (fun i _ hi => by simp [hi, hμ.sum_one])]
   exact prod_congr rfl fun i hi => by simp [hi]
 
-/-- One centred `{0,1}` coin with mean `q`: `E e^{t(Y - q)} ≤ e^{t²}` for `|t| ≤ 1`. -/
-theorem coin_mgf_le (q t : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) (ht : |t| ≤ 1) :
-    q * exp (t * (1 - q)) + (1 - q) * exp (t * (0 - q)) ≤ exp (t ^ 2) := by
-  have key : ∀ y : ℝ, 0 ≤ y → y ≤ 1 → exp (t * y) ≤ 1 + t * y + t ^ 2 * y ^ 2 ∧
-      exp (t * -y) ≤ 1 - t * y + t ^ 2 * y ^ 2 := by
-    intro y hy0 hy1
-    have hb : ∀ x : ℝ, |x| ≤ |t| * y → exp x ≤ 1 + x + x ^ 2 := by
-      intro x hx
-      have hx1 : |x| ≤ 1 := hx.trans (by nlinarith [abs_nonneg t])
-      have := Real.abs_exp_sub_one_sub_id_le hx1
-      linarith [le_abs_self (exp x - 1 - x)]
-    refine ⟨?_, ?_⟩
-    · have := hb (t * y) (by rw [abs_mul, abs_of_nonneg hy0])
-      nlinarith
-    · have := hb (t * -y) (by rw [abs_mul, abs_neg, abs_of_nonneg hy0])
-      nlinarith
-  obtain ⟨h1, -⟩ := key (1 - q) (by linarith) (by linarith)
-  obtain ⟨-, h2⟩ := key q hq0 hq1
-  rw [zero_sub]
-  have ht2 : t ^ 2 ≤ 1 := by nlinarith [sq_abs t, abs_nonneg t]
-  have hsum : q * exp (t * (1 - q)) + (1 - q) * exp (t * -q) ≤ 1 + t ^ 2 := by
-    have := mul_le_mul_of_nonneg_left h1 hq0
-    have := mul_le_mul_of_nonneg_left h2 (by linarith : (0 : ℝ) ≤ 1 - q)
-    nlinarith [sq_nonneg t, mul_nonneg hq0 (by linarith : (0 : ℝ) ≤ 1 - q)]
-  linarith [Real.add_one_le_exp (t ^ 2)]
-
 /-- The bit of a biased pair under `mu n`, centred: `E e^{t(Y - q)} ≤ e^{t²}`. -/
 theorem mu_mgf_le {n : ℕ} (p : Fin n × Fin n) (hp : p.1 < p.2) (t : ℝ) (ht : |t| ≤ 1) :
     ∑ x, mu n p x * exp (t * ((if x.2 = true then (1 : ℝ) else 0) - (1 / 4 + alpha n p))) ≤
@@ -812,7 +726,7 @@ theorem mu_mgf_le {n : ℕ} (p : Fin n × Fin n) (hp : p.1 < p.2) (t : ℝ) (ht 
   have h0 := bias_nonneg n p
   have h1 := bias_le_half n p
   simp only [hp, ite_true] at h0 h1
-  have := coin_mgf_le (1 / 4 + alpha n p) t (by linarith) (by linarith) ht
+  have := AquiferMemo.coin_mgf_le (1 / 4 + alpha n p) t (by linarith) (by linarith) ht
   simp only [mu, hp, ite_true, Fintype.sum_prod_type, Fintype.sum_bool, coin]
   simp only [Bool.false_eq_true, ite_false]
   linarith
@@ -1470,20 +1384,6 @@ theorem rpow_three_halves (x : ℝ) (hx : 0 ≤ x) : x ^ (3 / 2 : ℝ) = x * √
   rw [show (3 / 2 : ℝ) = 1 + 1 / 2 by norm_num, Real.rpow_add' hx (by norm_num), Real.rpow_one,
     Real.sqrt_eq_rpow]
 
-/-- `C(T, m) ≤ (e T / m)^m`. -/
-theorem choose_le_exp_mul_pow (T m : ℕ) (hm : 0 < m) :
-    (T.choose m : ℝ) ≤ (exp 1 * T / m) ^ m := by
-  have h1 : (T.choose m : ℝ) ≤ (T : ℝ) ^ m / m.factorial := Nat.choose_le_pow_div m T
-  have h2 := Real.pow_div_factorial_le_exp (m : ℝ) (by positivity) m
-  have hm' : (0 : ℝ) < m := by exact_mod_cast hm
-  have hf : (0 : ℝ) < m.factorial := by exact_mod_cast m.factorial_pos
-  refine h1.trans ?_
-  rw [div_le_iff₀ hf, div_pow, mul_pow, ← Real.exp_nat_mul, mul_one]
-  rw [div_le_iff₀ hf] at h2
-  rw [div_mul_eq_mul_div, le_div_iff₀ (by positivity)]
-  calc (T : ℝ) ^ m * (m : ℝ) ^ m ≤ T ^ m * (exp m * m.factorial) := by gcongr
-    _ = exp m * T ^ m * m.factorial := by ring
-
 /-- Case 2 numerics: with `h ≈ k/2`, `L ≥ k/(2ℓ)`, `T + 1 ≥ e^{-5} k √k` and `k` large compared
 to `n ℓ^{3/2}`, the mean `M = (h-1) L (T+1)/(4n)` is at least `h/2` and
 `(M - h/2)²/k² ≥ 2 k ℓ`. -/
@@ -1620,7 +1520,7 @@ theorem case1_bound (n k L T : ℕ) (hn : 2 ≤ n) (hk : 20000 ≤ k) (hnk : n �
       rw [Real.le_sqrt (by norm_num) (by linarith)]; linarith
     norm_num at h4 ⊢; linarith
   have hb : (T.choose (k - 2 * L) : ℝ) ≤ B ^ k :=
-    (choose_le_exp_mul_pow T _ hm0).trans <|
+    (AquiferMemo.choose_le_exp_mul_pow T _ hm0).trans <|
       (pow_le_pow_left₀ (by positivity) hbase _).trans (pow_le_pow_right₀ hB1 (by omega))
   -- (c) the regular-set factor
   have hc : √((2 * exp 1 / k) ^ k) = √(2 * exp 1 / k) ^ k := sqrt_pow_eq (by positivity) k

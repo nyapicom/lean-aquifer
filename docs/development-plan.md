@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-11（改修の周 18）
+最終更新: 2026-12-15（Erdős 82 `F_upper_bound` の Finish）
 
 ## 目標と今の進め方
 
@@ -14,32 +14,42 @@
 |---|---|---|
 | 段階 1（解析） | 主張の完全一致の重複は小さい（コーパス内 0.3%）。同じ問題の別々の形式化は正規化ではほぼ一致せず、出典では束ねられる | [ADR 0007](decisions/0007-stage1-findings-and-direction.md)〜[0009](decisions/0009-l2-minimal.md)、`bench/stage1/` |
 | 段階 2（読み取り専用 MCP） | 基盤の補題は見つかれば効く（T4 で約 22% 短縮）。ただし AI が自分から検索を呼ぶかが律速 | [ADR 0010](decisions/0010-stage2-read-only-mcp.md)〜[0014](decisions/0014-natural-language-search.md)、`bench/` |
-| ドッグフーディング（30 問） | すべて verify L1（競技の幾何 3 問、formal-conjectures の Erdős 26 主張: 16・30 の 7 主張・36・41・43・44・50 `schoenberg`・`singular`・53 `upper`・59 EFR・61 `erha89`・`bnss23`・`p5`・`c5`・65 `parts.i`・70 `erdos_rado`・78 `nonconstructive`・79 `erdos_79`・80 `parts.i`・81 `variants.split`・168）。問題をまたいだメモの使用は 13 / 24（同じ分野が続いたとき）。道具の使われ方は ADR 0024 の表 | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
+| ドッグフーディング（31 問） | すべて verify L1（競技の幾何 3 問、formal-conjectures の Erdős 26 主張: 16・30 の 7 主張・36・41・43・44・50 `schoenberg`・`singular`・53 `upper`・59 EFR・61 `erha89`・`bnss23`・`p5`・`c5`・65 `parts.i`・70 `erdos_rado`・78 `nonconstructive`・79 `erdos_79`・80 `parts.i`・81 `variants.split`・82 `F_upper_bound`・168）。問題をまたいだメモの使用は 13 / 24（同じ分野が続いたとき）。道具の使われ方は ADR 0024 の表 | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
 
 ## 現在地
 
 - 動いているもの: MCP の `search`（goal・出典・名前・言葉。言葉の検索は `AQUIFER_NL_MATHLIB=on` で Mathlib も対象。ADR 0023）、`check`（候補・`did_you_mean`・`deprecated`）、`verify`、`get`・`expand`・`resolve`、試行の記録
-- 証明済み: `dogfood/*.lean`（作業ファイル 29 個）。メモは `dogfood/Memo/*.lean` の 17 分野・計 515 件（memo_sync の数）（一覧は `search(source="memo")`）
+- 証明済み: `dogfood/*.lean`（作業ファイル 30 個）。メモは `dogfood/Memo/*.lean` の 17 分野・計 520 件（memo_sync の数）（一覧は `search(source="memo")`）
 - 起動・メモの同期・回帰テストは [dogfood/README.md](../dogfood/README.md) の「道具と場所」
 
 ## 次の作業
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [8 回目](retro/2026-12-11.md)）。
 
-1. 次: Erdős 82 `variants.F_upper_bound`（AKS07 Thm 1.4、数セッションの見込み）の Work 1（§1 重み）。Plan 済み、骨組み `dogfood/Erdos82Upper.lean`（10 節・`sorry` 31）、[記録](../dogfood/log/2026-12-11-erdos82-upper.md)。ふりかえり 9 はこの問題の後
-2. Erdős 81 `variants.split` は verify L1。上流 PR #9013 が既に Palomar の証明をリンクしていたので投稿しない。[記録](../dogfood/log/2026-12-11-erdos81-split.md)
+1. 次: Erdős 82 `variants.F_upper_bound` の Palomar 申請（規則 6。申請で 1 区切り）。2026-12-15 に verify L1（`dogfood/Erdos82Upper.lean`、メモ `Counting`・`Bernoulli` を import）。上流の閉じた PR #2649・#3012・#3171 は `sorry` のままの属性付けで証明ではなく、先行の証明なし。申請の前に Palomar の登録簿でも 82 を確かめる。[記録](../dogfood/log/2026-12-11-erdos82-upper.md)
+2. その後: [ふりかえり](retro/README.md) 9（3 問ごと）と改修の周 19（候補が 5 件を超え、回数 2 の候補がある。規則 4）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
-- `rcases` の「Quot.lift … is not an inductive datatype」（`simp only [mem_filter, cov] at ha` が filter の述語の中を先に展開）`[1|1]`: 周 18 で `note_quot` を入れたが元の場面を MCP で再現できず、単体テストだけ（81 の節 2）
-- 推測した名前に無関係な `did_you_mean` だけが出る `[1|1]`: `Finset.sum_const_nat_mul_eq`（欲しいのは `Finset.sum_const` と `nsmul_eq_mul`、79 の節 2）。51・62 の先送りと同じ種類（周 12・17 で名前の語の順位では届かず先送り）
+番号は [82 の記録](../dogfood/log/2026-12-11-erdos82-upper.md) の friction。
+
+- 冒頭コメントの `/-` を含むパスで閉じないコメントになり、`check` が位置なしの「could not parse the file header」だけを返す `[1|6]`（2）
+- `open Filter` で `Finset`/`Filter` の同名が曖昧になり、`note_ambiguous` が型の合う改名先（`Finset.prod_le_prod₀`）を示さない `[2|5]`（10・12）
+- 宣言全体で heartbeats を使い切ったのに、`note_timeout_defeq` がインスタンスの違いを疑うよう示す `[1|4]`（15）
+- `rw`・`simp only` が表示の同じ別インスタンス（`Classical` と `DecidableEq`）で失敗し、`note_hidden_args` が出ない `[1|3]`（8）
+- 関数を量化した補題を `rw` に `_` で渡すと失敗する `[1|3]`（4）
+- `gcongr` が自分で閉じた副ゴールが見えず、後の箇条が「No goals」や未使用で失敗する `[2|2]`（14・16）
+- 非推奨の置き換え先（`if_pos`→`ite_eq_left`、`ite_cond_eq_true`→`ite_eq_left_of_eq_true`）がそのまま置けない形 `[2|2]`（9・12）
+- `rcases` の「Quot.lift … is not an inductive datatype」`[2|2]`: 周 18 の `note_quot` は元の場面を MCP で再現できず単体テストだけ（81 の節 2）。82 の 11 でも同じエラー（原因は束縛変数の型が強制から `ℕ` になったこと。`note_monadic_bind` で分かった）
+- 推測した名前に無関係な `did_you_mean` だけが出る `[1|1]`: `Finset.sum_const_nat_mul_eq`（79 の節 2）。51・62 の先送りと同じ種類
+- その他 1 回・費用 1 以下: 82 の 5・6・7・11・13・17・18（ふりかえり 9 で捨てるか決める）
 
 ### 投稿の進行
 
 - Erdős 65 `parts.i` は [PALOMAR-2026-12-11-000048](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-11-000048&version=1) に登録済み。2026-12-13 に formal-conjectures の [#10438](https://github.com/google-deepmind/formal-conjectures/pull/10438) を提出。対象の Lean モジュールのローカルビルド、上流 CI、CLA 検査は通過。メンテナーのレビュー待ち。[記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)
 - Erdős 70 `erdos_rado` は [PALOMAR-2026-12-11-000051](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-11-000051&version=1) に登録済み。上流の既存リンクは PALOMAR-2026-11-27-000043。[記録](../dogfood/log/2026-12-10-erdos70-erdos-rado.md)
 - Erdős 80 `parts.i` は初回申請 `owzr3sewm98g` の審査指摘3件を [修正](https://github.com/nyapicom/erdos80-books/compare/20c76b0...183e095)。Lean ビルドと metadata v0.4 のスキーマ検証は通過。[修正後の事前検査](https://github.com/nyapicom/erdos80-books/actions/runs/49092624840) は警告・エラーなしで通過し、Palomar が再申請 `m6qx9sd11xvw` を受理。次は審査結果の確認。同じ定理の独立した証明をリンクする上流 [#8934](https://github.com/google-deepmind/formal-conjectures/pull/8934) は引き続き開いている。[記録](../dogfood/log/2026-12-11-erdos80-books.md)
-- Erdős 61 `variants.bnss23`（PALOMAR-2026-12-04-000004）・`p5`（PALOMAR-2026-12-06-000023）: formal-conjectures の [#9957](https://github.com/google-deepmind/formal-conjectures/pull/9957)・[#10054](https://github.com/google-deepmind/formal-conjectures/pull/10054) が 2026-12-10 にマージ済み（手順は [記録](../dogfood/log/2026-12-03-erdos61-bnss23.md)）。以後の投稿は formalization.yaml を `check-jsonschema` で確かめ、`classification.arxiv` を必ず書く
+- Erdős 61 `bnss23`・`p5` は formal-conjectures の #9957・#10054 が 2026-12-10 にマージ済み（[記録](../dogfood/log/2026-12-03-erdos61-bnss23.md)）。投稿では formalization.yaml を `check-jsonschema` で確かめ、`classification.arxiv` を必ず書く
 
 ## 保留中（測定）
 
