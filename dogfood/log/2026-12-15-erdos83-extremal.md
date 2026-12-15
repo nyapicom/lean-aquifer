@@ -1,0 +1,24 @@
+# Erdős 83 `variants.extremal` — 交わり 2 以上の族の上界が達成されること
+
+結果: in progress（Plan 2026-12-15）。
+
+規則: 前回の 82 の次から served の版で番号順に、未証明の `research solved` を選ぶ。
+83 の `Erdos83.erdos_83`（上界）は served の版で `formal_proof`（plby/lean-proofs）があるので飛ばす。
+次の `erdos_83.variants.extremal`（上界を達成する族の構成）が該当（served の版で `formal_proof` なし）。
+1 セッションで終わる見込み（前回の 82 は数セッション。ルール 2 の最後の項に反しない）。
+
+## Plan
+
+- `search(source="erdos:83")` 1 回で先行が出そろった: `extremal` は上流 main の `formal_proof` が
+  Palomar の登録（PALOMAR-2026-12-05-000071、ChironTheCentaur/formal-conjectures-proofs）を指し、
+  `palomar` の行にも同じ登録が出た（`prior_art: before`）。投稿はしない。
+  - 周 19 で直した `prior_art.palomar` の効果: 登録の題名（「Extremal Set Systems, … (Erdős #83, …)」）
+    と定理名 `Erdos83.erdos_83.variants.extremal` が応答に直接出て、投稿の要否が Plan の 1 回の
+    呼び出しで決まった。今回は定理名でも見つかる場合で、別名の登録の検出は試されていない。
+  - `ahlswede_khachatrian`（完全交差定理）は次の候補。
+- 論文は読まない（構成は docstring に書いてあり、数え上げは自明）。
+- 道具: `search(query=…)` 2 回・`search(name=…)` 1 回で「`#(A ∩ s) = i` の `(i+j)` 部分集合の数 =
+  `C(#s,i) C(#sᶜ,j)`」を探したが、Mathlib にもメモにもなかった（`card_filter_powersetCard_subset` は
+  部分集合を含む数で、別物）。自分で証明する（メモ候補）。
+- 骨組み（4 節）: `dogfood/Erdos83Extremal.lean`、`sorry` 8 個。`check` 1 回で通過、上流の主張と `rfl`。
+- friction: なし
