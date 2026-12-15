@@ -311,7 +311,13 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
   let inputCtx := Parser.mkInputContext src "<check>"
   let (header, parserState, headerMsgs) ← Parser.parseHeader inputCtx
   if headerMsgs.hasErrors then
-    return .error "could not parse the file header"
+    -- with the position and Lean's message: a path `/-Users/…` in the header comment opened a
+    -- nested comment and the bare message took 6 checks to locate (2026-12-11-erdos82-upper.md 2)
+    let mut detail := #[]
+    for m in headerMsgs.toList do
+      if m.severity == .error then
+        detail := detail.push s!"{m.pos.line}:{m.pos.column}: {(← m.data.toString).trimAscii}"
+    return .error s!"could not parse the file header: {"; ".intercalate detail.toList}"
   let missing := Elab.HeaderSyntax.imports header (includeInit := false) |>.filter fun i =>
     (env.getModuleIdx? i.module).isNone
   unless missing.isEmpty do

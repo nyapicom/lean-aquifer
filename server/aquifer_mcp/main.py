@@ -197,7 +197,9 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
       statement's docstring: literature, what it claims) and `statement` (as written), and
       `definitions` gives that file's definitions they use (doc and source). Prior art comes with it: `work_proof` (a work file
       here that restates and proves the statement), `public_proofs` (GitHub code search for the
-      statement's name: repository and path) and `prior_art.repos` (public repositories with a
+      statement's name: repository and path), `public_proofs_by_authors` (files naming the
+      result after the people its docstring credits, `AhlswedeKhachatrian`: a proof may be stated
+      with other names and definitions; read it) and `prior_art.repos` (public repositories with a
       proof for this problem number), and `upstream_formal_proof` (a `formal_proof` link the
       statement has on formal-conjectures' main branch, which may be newer than the served
       version: a proof already exists), and for "erdos:N" `prior_art.palomar` (Palomar registry
@@ -955,6 +957,20 @@ def explain_hidden_args(m: dict) -> None:
         if sub:
             m["note_hidden_args"] = "the pattern occurs in the target as printed: " + HIDDEN_ARGS + \
                 "; `set_option pp.explicit true in` before the declaration shows them"
+        elif (holes := terms.hole_matches(pat, target)):
+            # `?f` printed where the target has `f`: a hidden instance (82 friction 8)
+            m["note_hidden_args"] = (
+                "the pattern matches `" + holes[0][:120] + "` in the target as printed, its `?…` "
+                "standing for the arguments there: " + HIDDEN_ARGS
+                + "; `set_option pp.explicit true in` before the declaration shows them")
+        elif "?" in pat and (heads := terms.same_head(pat, target)):
+            # an implicit argument fixed from an explicit one (`fun C hC => (mem_filter.1 hC).2`
+            # made `s` a filter), not from the target (AK friction 7)
+            m["same_head_in_target"] = heads
+            m["note_implicit_inferred"] = (
+                "the pattern's implicit arguments were fixed by the explicit arguments you gave "
+                "(a `fun x hx => …` fixes a set from how `hx` is used), not by the target, which has "
+                "`same_head_in_target`; pass the argument by name, e.g. `(s := …)`")
         elif found:
             m["note_not_subterm"] = (
                 "the pattern's text occurs in the target but not as a subterm: operators of the same "
@@ -1425,6 +1441,50 @@ def opens_in_effect(r: dict, file: str, only: list[str] | None) -> None:
                            "`open scoped Classical in` before each moved declaration")
 
 
+def unclosed_comments(src: str) -> dict | None:
+    """The block comment `/- … -/` still open at the end of the file (`opened`) and the `/-`
+    nested in it (`nested`, first five): Lean nests block comments, so a path
+    `/private/tmp/-Users-…` in a header comment opened a nested one that took the closing `-/`, and
+    the file became one comment (dogfood/log/2026-12-11-erdos82-upper.md 2)."""
+    depth, outer, nested = 0, None, []
+    i, line, col0, n = 0, 1, 0, len(src)
+    while i < n:
+        c = src[i]
+        if c == "\n":
+            line, col0 = line + 1, i + 1
+        elif src.startswith("/-", i):
+            if depth == 0:
+                outer, nested = (line, i - col0), []
+            else:
+                nested.append((line, i - col0))
+            depth += 1
+            i += 2
+            continue
+        elif depth and src.startswith("-/", i):
+            depth -= 1
+            i += 2
+            continue
+        elif not depth and src.startswith("--", i):
+            j = src.find("\n", i)
+            i = n if j < 0 else j
+            continue
+        elif not depth and c == '"':
+            j = i + 1
+            while j < n and src[j] != '"':
+                j += 2 if src[j] == "\\" else 1
+            for k in range(i, min(j, n)):
+                if src[k] == "\n":
+                    line, col0 = line + 1, k + 1
+            i = j + 1
+            continue
+        i += 1
+    if not depth or outer is None:
+        return None
+    lines = src.split("\n")
+    at = lambda p: {"line": p[0], "column": p[1], "text": lines[p[0] - 1].strip()[:160]}
+    return {"opened": at(outer), "nested": [at(p) for p in nested[:5]]}
+
+
 @mcp.tool(structured_output=False)
 async def check(file: str, suggest: bool = True, details: bool = False,
                 only: list[str] | None = None, imports: list[str] | None = None) -> dict:
@@ -1498,6 +1558,14 @@ arguments (and a `rw` whose pattern occurs in the target as printed) carries `no
     if imports is not None:
         req["reach_imports"] = list(imports)
     r = await lean.request(req)
+    if isinstance(r, dict) and str(r.get("error", "")).startswith("could not parse the file header"):
+        if (opened := unclosed_comments(file)):
+            r["unclosed_comments"] = opened
+            r["note_unclosed_comment"] = (
+                "a block comment is never closed: Lean nests `/-` inside `/- … -/`, so a `/-` in a "
+                "comment (a path like `/private/tmp/-Users-…`) opens another one that takes the "
+                "closing `-/` (`nested` lists them). Break it (`/ -`) or move the text out of the comment")
+        return finish(r)
     if isinstance(r, dict) and imports is not None:
         missing_imports(r, only)
         opens_in_effect(r, file, only)

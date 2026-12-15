@@ -108,3 +108,86 @@ def subterm_occurrences(pattern: str, target: str) -> tuple[int, int]:
                 ok = False
         sub += ok
     return found, sub
+
+
+def untokens(toks: list[str]) -> str:
+    out = ""
+    for k, t in enumerate(toks):
+        prev = toks[k - 1] if k else None
+        if prev is not None and not (prev in OPENERS or t in CLOSERS or t == "," or prev in ("#", "↑")):
+            out += " "
+        out += t
+    return out
+
+
+def _group_end(toks: list[str], i: int) -> int:
+    """The index after the token or bracketed group starting at `i`."""
+    if toks[i] not in OPENERS:
+        return i + 1
+    depth = 0
+    for j in range(i, len(toks)):
+        depth += toks[j] in OPENERS
+        depth -= toks[j] in CLOSERS
+        if depth == 0:
+            return j + 1
+    return len(toks)
+
+
+def _match_holes(pat: list[str], tgt: list[str], i: int) -> int | None:
+    """The end of a match of `pat` at `tgt[i:]`, a `?m` of the pattern standing for one token or
+    bracketed group of the target; None if it does not match."""
+    j = i
+    for t in pat:
+        if j >= len(tgt):
+            return None
+        if t.startswith("?") and len(t) > 1:
+            if tgt[j] in CLOSERS:
+                return None
+            j = _group_end(tgt, j)
+        elif tgt[j] == t:
+            j += 1
+        else:
+            return None
+    return j
+
+
+def hole_matches(pattern: str, target: str) -> list[str]:
+    """Subterms of the target the pattern matches as printed when its metavariables (`?f`,
+    `?m.49`) stand for any argument: a `rw [← wsum_split …]` printed `?f fun i => …` where the
+    target had `f fun i => …`, and failed on a hidden instance
+    (dogfood/log/2026-12-11-erdos82-upper.md friction 8)."""
+    pat, tgt = tokens(pattern), tokens(target)
+    if not any(t.startswith("?") and len(t) > 1 for t in pat):
+        return []
+    out = []
+    for i in range(len(tgt)):
+        e = _match_holes(pat, tgt, i)
+        if e is not None:
+            out.append(untokens(tgt[i:e]))
+    return out
+
+
+def same_head(pattern: str, target: str, limit: int = 3) -> list[str]:
+    """Subterms of the target with the pattern's head (`#`, `Finset.card`, `∑`) and as many
+    arguments, other than the pattern: where its arguments came from elsewhere, e.g. an implicit
+    `s` inferred from `fun C hC => (mem_filter.1 hC).2` (2026-12-16-erdos83-ak.md friction 7)."""
+    pat, tgt = tokens(pattern), tokens(target)
+    if len(pat) < 2 or pat[0] in OPENERS or pat[0] in CLOSERS or pat[0] in PREC or pat[0].startswith("?"):
+        return []
+    nargs, k = 0, 1
+    while k < len(pat):
+        if pat[k] in PREC or pat[k] in {",", "=>", "|"}:
+            return []  # not a plain application
+        k = _group_end(pat, k)
+        nargs += 1
+    out: list[str] = []
+    for i, t in enumerate(tgt):
+        if t != pat[0]:
+            continue
+        j, n = i + 1, 0
+        while n < nargs and j < len(tgt) and tgt[j] not in CLOSERS and tgt[j] not in PREC:
+            j, n = _group_end(tgt, j), n + 1
+        s = untokens(tgt[i:j])
+        if n == nargs and tgt[i:j] != pat and s not in out:
+            out.append(s)
+    return out[:limit]

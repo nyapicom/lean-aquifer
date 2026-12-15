@@ -912,6 +912,22 @@ class MessageNoteTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("note_hidden_args", b)
         self.assertNotIn("note_not_subterm", b)
 
+    async def test_rewrite_pattern_with_metavariables(self):
+        # 82 friction 8 (`?f` where the target has `f`), AK friction 7 (`s` inferred from `fun C hC`)
+        r = await self.run_check([
+            {"severity": "error", "line": 3, "text": "Tactic `rewrite` failed: Did not find an occurrence of the "
+             "pattern\n  wsum (mu n) fun ω => wsum (mu n) fun ω' => ?f fun i => if i ∈ pairsIn s then ω' i else ω i\n"
+             "in the target expression\n  wsum (mu n) f = wsum (mu n) fun ω => wsum (mu n) fun ω' => f fun i => "
+             "if i ∈ pairsIn s then ω' i else ω i\n\n⊢ False"},
+            {"severity": "error", "line": 4, "text": "Tactic `rewrite` failed: Did not find an occurrence of the "
+             "pattern\n  #({C ∈ ?m.49 | (fun C => C ∩ pre n L) C ∈ ↑U})\nin the target expression\n"
+             "  #(withTrace k L U) = #U * (n - L).choose (k - a)\n\n⊢ False"}])
+        a, b = r["messages"]
+        self.assertIn("`?…`", a["note_hidden_args"])
+        self.assertNotIn("note_hidden_args", b)
+        self.assertEqual(b["same_head_in_target"], ["#(withTrace k L U)"])
+        self.assertIn("(s := …)", b["note_implicit_inferred"])
+
     async def test_motive_explanation_stays_out_of_differs(self):
         r = await self.run_check([{"severity": "error", "line": 3, "text":
             "Type mismatch\n  h\nhas type\n  a_long_name_one + a_long_name_two = a_long_name_three\nbut is expected "
@@ -1096,3 +1112,23 @@ class MessageNoteTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(main, "lean", SimpleNamespace(request=AsyncMock(side_effect=answer)), create=True):
             r = await main.get("Erdos79.graphRamsey")
         self.assertEqual(r["did_you_mean"][0]["name"], "SimpleGraph.graphRamsey")
+
+
+class UnclosedCommentTests(unittest.IsolatedAsyncioTestCase):
+    """dogfood/log/2026-12-11-erdos82-upper.md 2: a path in the header comment opened a nested comment."""
+
+    SRC = ("/- Erdős 82\nNext: /private/tmp/claude-501/-Users-admin/x.md\n-/\nimport Mathlib\n"
+           "-- not /- here\ntheorem t : True := trivial\n")
+
+    def test_scan(self):
+        u = main.unclosed_comments(self.SRC)
+        self.assertEqual(u["opened"]["line"], 1)
+        self.assertEqual([p["line"] for p in u["nested"]][:1], [2])
+        self.assertIsNone(main.unclosed_comments('/- a -/\nimport Mathlib\n-- /- b\ndef s := "/-"\n'))
+
+    async def test_check_reports_it(self):
+        err = {"ok": False, "error": "could not parse the file header: 7:0: unterminated comment"}
+        with patch.object(main, "lean", SimpleNamespace(request=AsyncMock(return_value=err)), create=True):
+            r = await main.check(self.SRC)
+        self.assertEqual(r["unclosed_comments"]["nested"][0]["line"], 2)
+        self.assertIn("note_unclosed_comment", r)

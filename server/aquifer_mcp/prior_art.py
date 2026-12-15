@@ -55,6 +55,25 @@ PALOMAR_PAGES = 3  # 25 entries a page
 # the search ANDs words loosely (`erdos_82` also returned an Erdős 291 entry): keep entries that
 # name the problem. `Erdős #81`, `Erdős Problem 81`, `erdos81_eventual`, `Erdos61.erdos_61.…`
 ERDOS_SOURCE = re.compile(r"^erdos:(\d+)$")
+# a statement named after a result (`ahlswede_khachatrian`) is proved elsewhere under the result's
+# name (joshlf/pnp `AhlswedeKhachatrian97CompleteIntersect.lean`, `ak97_complete_intersect`), not
+# the statement's (dogfood/log/2026-12-16-erdos83-ak.md friction 1): the docstring's names of
+# people ("of Ahlswede and Khachatrian", "Erdős–Ko–Rado") are searched as `AhlswedeKhachatrian`
+SURNAME = r"[A-ZÀ-Þ][a-zß-ÿőűłńśźżčřšž]+"
+PEOPLE = re.compile(SURNAME + r"(?:(?:\s+and\s+|\s*[–—-]\s*)" + SURNAME + r")+")
+MAX_ALIASES = 2
+ASCII = str.maketrans("őöóòôűüúùûéèêëáàâäåíìîïñçłńśźżčřšž", "ooooouuuuueeeeaaaaaiiiinclnszzcrsz")
+
+
+def aliases(doc: str | None) -> list[str]:
+    """CamelCase names of the people a docstring names a result after: `AhlswedeKhachatrian`."""
+    out: list[str] = []
+    for m in PEOPLE.finditer(doc or ""):
+        names = re.findall(SURNAME, m.group(0))
+        a = "".join(n.translate(ASCII).capitalize() for n in names if n != "and")
+        if a not in out:
+            out.append(a)
+    return out[:MAX_ALIASES]
 
 
 def palomar_mentions(n: str) -> re.Pattern:
@@ -264,10 +283,12 @@ class PriorArt:
         return tail if tail and head[:1].isupper() else name
 
     async def _gh(self, q: str) -> dict[str, list[str]] | str:
+        # not `--language lean`: GitHub did not count joshlf/pnp's `.lean` files as Lean and the
+        # filter dropped its proof (2026-12-16-erdos83-ak.md friction 1); keep `.lean` paths here
         try:
             proc = await asyncio.create_subprocess_exec(
-                "gh", "search", "code", q, "--language", "lean", "--json", "repository,path,textMatches",
-                "--limit", "30", stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+                "gh", "search", "code", q, "--json", "repository,path,textMatches",
+                "--limit", "50", stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
             out, err = await asyncio.wait_for(proc.communicate(), 20)
         except (OSError, asyncio.TimeoutError) as exc:
             return f"gh search code failed: {exc}"
@@ -275,12 +296,17 @@ class PriorArt:
             return "gh search code failed: " + err.decode(errors="replace").strip()[:200]
         # the search matches prefixes (`erdos_50` finds `erdos_500`): keep files whose matched
         # fragment has the name as a whole word
-        word = re.compile(r"(?<![\w.'])" + re.escape(q) + r"(?![\w'])")
+        # fragment has the name as a whole word. A CamelCase alias of people's names is a prefix of
+        # identifiers (`AhlswedeKhachatrian97CompleteIntersect`, `section AhlswedeKhachatrianSubTwo`)
+        # and may match the file name only
+        alias = "_" not in q and "." not in q and q[:1].isupper()
+        word = re.compile(r"(?<![\w.'])" + re.escape(q) + ("" if alias else r"(?![\w'])"))
         hits: dict[str, list[str]] = {}
         for h in json.loads(out or b"[]"):
             repo = h["repository"]["nameWithOwner"]
-            if repo in STATEMENT_REPOS or not any(word.search(t.get("fragment", ""))
-                                                  for t in h.get("textMatches") or []):
+            if repo in STATEMENT_REPOS or not h["path"].endswith(".lean") or not (
+                    any(word.search(t.get("fragment", "")) for t in h.get("textMatches") or [])
+                    or (alias and q in h["path"])):
                 continue
             paths = hits.setdefault(repo, [])
             if len(paths) < 5:
@@ -381,7 +407,9 @@ async def attach(r: dict, source: str) -> dict:
     if not r.get("ok") or not isinstance(r.get("statements"), list):
         return r
     names = [s["name"] for s in r["statements"] if isinstance(s.get("name"), str)]
-    hits, errors, date = await prior_art.code_search(names)
+    people = {s["name"]: aliases(s.get("doc")) for s in r["statements"] if isinstance(s.get("name"), str)}
+    hits, errors, date = await prior_art.code_search(
+        names + [a for v in people.values() for a in v if a not in names])
     modules = [s["module"] for s in r["statements"] if isinstance(s.get("module"), str)]
     links, up_date, up_errors = await prior_art.upstream(modules)
     palomar, pal_date, pal_errors = await prior_art.palomar(source)
@@ -389,6 +417,9 @@ async def attach(r: dict, source: str) -> dict:
     for s in r["statements"]:
         if hits.get(s.get("name")):
             s["public_proofs"] = hits[s["name"]]
+        if (by := {a: hits[a] for a in people.get(s.get("name"), []) if hits.get(a)}):
+            # files naming the result after its authors: may prove it under other names and definitions
+            s["public_proofs_by_authors"] = by
         name = s.get("name")
         if isinstance(name, str) and (u := next((v for k, v in links.items()
                                                  if name == k or name.endswith("." + k)), None)):
@@ -417,7 +448,8 @@ async def attach(r: dict, source: str) -> dict:
                                        "read the titles: a result can be registered under other "
                                        "theorem names"}
     if date:
-        info["code_search"] = f"gh search code <name without namespace> --language lean, {date}"
+        info["code_search"] = (f"gh search code <name without namespace> (and <the docstring's authors "
+                               f"in CamelCase>), .lean files, {date}")
     if errors:
         info["errors"] = errors
     if info:

@@ -92,6 +92,42 @@ class PriorArtTests(unittest.IsolatedAsyncioTestCase):
             await pa.attach({"ok": True, "statements": [{"name": "Erdos50.erdos_50"}]}, "erdos:50")
         self.assertEqual(calls, ["erdos_50"])  # the second call used the cache
 
+    async def test_code_search_by_authors(self):
+        """2026-12-16-erdos83-ak.md friction 1: the proof was named after Ahlswede and Khachatrian."""
+        calls = []
+
+        class Proc:
+            returncode = 0
+
+            def __init__(self, q):
+                self.q = q
+
+            async def communicate(self):
+                rows = [] if self.q != "AhlswedeKhachatrian" else [
+                    {"repository": {"nameWithOwner": "joshlf/pnp"},
+                     "path": "PNP/AhlswedeKhachatrian97CompleteIntersect.lean",
+                     "textMatches": [{"fragment": "In `google-deepmind/formal-papers`"}]},
+                    {"repository": {"nameWithOwner": "g/p"}, "path": "Wilson.lean",
+                     "textMatches": [{"fragment": "section AhlswedeKhachatrianDecidable"}]},
+                    {"repository": {"nameWithOwner": "x/y"}, "path": "notes.tex",
+                     "textMatches": [{"fragment": "AhlswedeKhachatrian"}]}]
+                return json.dumps(rows).encode(), b""
+
+        async def fake_exec(*args, **kw):
+            calls.append(args)
+            return Proc(args[3])
+
+        doc = "The complete intersection theorem of Ahlswede and Khachatrian [AhKh97]: for $2\\leq t$"
+        with patch.object(pa, "prior_art", self.p), patch("asyncio.create_subprocess_exec", fake_exec):
+            r = await pa.attach({"ok": True, "statements": [
+                {"name": "Erdos83.erdos_83.variants.ahlswede_khachatrian", "doc": doc}]}, "erdos:83")
+        s = r["statements"][0]
+        self.assertNotIn("public_proofs", s)
+        self.assertEqual(s["public_proofs_by_authors"], {"AhlswedeKhachatrian": {
+            "joshlf/pnp": ["PNP/AhlswedeKhachatrian97CompleteIntersect.lean"], "g/p": ["Wilson.lean"]}})
+        self.assertTrue(all("--language" not in a for a in calls))
+        self.assertEqual(pa.aliases("By the Erdős–Ko–Rado theorem"), ["ErdosKoRado"])
+
     async def test_code_search_retries_rate_limit(self):
         # erdos70 friction 2: HTTP 429 came back as the answer; asking again passed
         answers = ["gh search code failed: HTTP 429: API rate limit exceeded", {"a/b": ["P.lean"]}]
