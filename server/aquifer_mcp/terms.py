@@ -162,8 +162,41 @@ def hole_matches(pattern: str, target: str) -> list[str]:
     out = []
     for i in range(len(tgt)):
         e = _match_holes(pat, tgt, i)
-        if e is not None:
+        if e is not None and _ends_subterm(pat, tgt[e] if e < len(tgt) else None):
             out.append(untokens(tgt[i:e]))
+    return out
+
+
+# a big operator's body (`∑ i ∈ s, body`) is parsed at precedence 67, a `fun`'s as far as it goes
+BINDER_BODY = {"∑": 67, "∏": 67, "fun": 0, "λ": 0}
+
+
+def _ends_subterm(pat: list[str], right: str | None) -> bool:
+    """Whether a match of `pat` followed by the token `right` is a whole subterm: `∑ i ∈ s, ?h (i+1)`
+    matched `∑ i ∈ s, g (i+1)` inside `∑ i ∈ s, g (i+1) * 2` (82 friction 4)."""
+    if right is None or right in CLOSERS or right == ",":
+        return True
+    body = BINDER_BODY.get(pat[0])
+    if body is not None:
+        return right in PREC and PREC[right] < body
+    p, op = top_prec(pat)
+    if p >= APP:
+        return right in PREC or right in {"=>", "|", ":="}
+    return right in PREC and (PREC[right] < p or (PREC[right] == p and op not in RIGHT))
+
+
+HO_HOLE = re.compile(r"(\?[\w.']+)\s+(?=[(\w↑#])")
+
+
+def higher_order_holes(pattern: str) -> list[str]:
+    """Metavariables applied to arguments in a printed pattern (`?h (i + 1)`): `rw` cannot guess
+    the function, so a lemma `∀ h, … h (x i) …` given `_` fails to match
+    (dogfood/log/2026-12-11-erdos82-upper.md friction 4)."""
+    out: list[str] = []
+    for m in HO_HOLE.finditer(pattern):
+        rest = pattern[m.end():]
+        if rest[:1] and not re.match(r"(?:=>|:=|\||then|else)\b", rest) and m.group(1) not in out:
+            out.append(m.group(1))
     return out
 
 

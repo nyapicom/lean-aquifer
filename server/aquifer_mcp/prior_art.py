@@ -55,6 +55,12 @@ PALOMAR_PAGES = 3  # 25 entries a page
 # the search ANDs words loosely (`erdos_82` also returned an Erdős 291 entry): keep entries that
 # name the problem. `Erdős #81`, `Erdős Problem 81`, `erdos81_eventual`, `Erdos61.erdos_61.…`
 ERDOS_SOURCE = re.compile(r"^erdos:(\d+)$")
+BLOB_URL = re.compile(r"^https://github\.com/([^/]+/[^/]+)/blob/[^/]+/(.+\.lean)$")
+IMPORT = re.compile(r"^import\s+([\w.«»]+)", re.M)
+MODULE_DOC = re.compile(r"/-!\s*(.*?)(?:\n\s*\n|-/)", re.S)
+LIBRARY_ROOTS = {"Mathlib", "Std", "Lean", "Batteries", "Init", "Aesop", "Qq", "Plausible", "ProofWidgets",
+                 "FormalConjectures", "LeanSearchClient", "ImportGraph"}
+MAX_LOCAL_IMPORTS = 6
 # a statement named after a result (`ahlswede_khachatrian`) is proved elsewhere under the result's
 # name (joshlf/pnp `AhlswedeKhachatrian97CompleteIntersect.lean`, `ak97_complete_intersect`), not
 # the statement's (dogfood/log/2026-12-16-erdos83-ak.md friction 1): the docstring's names of
@@ -160,6 +166,69 @@ class PriorArt:
             self._index = (mtime, rows)
         return [{k: v for k, v in r.items() if k not in ("problem", "path")} for r in self._index[1]
                 if r.get("problem") == source]
+
+    # -- the indexed proofs' own modules -----------------------------------------------------
+    async def local_imports(self, rows: list[dict]) -> list[str]:
+        """Add `local_imports` to indexed proof files: the modules of the same repository they
+        import, with the first line of each one's module doc. plby's Erdős 83 proof imports
+        `ErdosProblems.Erdos83.DualLayers`, the general Ahlswede–Khachatrian tools the
+        `ahlswede_khachatrian` statement needed (dogfood/log/2026-12-16-erdos83-ak.md friction 2)."""
+        if not self.live:
+            return []
+        cache, now, dirty, errors = self._cache(), time.time(), False, []
+
+        async def text(repo: str, path: str) -> str | None:
+            nonlocal dirty
+            key = f"file:{repo}:{path}"
+            c = cache.get(key)
+            if not c or now - c["at"] > CACHE_DAYS * 86400:
+                t = await self._fetch(repo, path)
+                if t is None:
+                    return None
+                # keep the header only: imports and the module doc
+                c = cache[key] = {"at": now, "head": t[:6000]}
+                dirty = True
+            return c["head"]
+
+        for r in rows:
+            m = BLOB_URL.match(r.get("url") or "")
+            if not m:
+                continue
+            repo, path = m.group(1), m.group(2)
+            head = await text(repo, path)
+            if head is None:
+                errors.append(f"could not read {path} in {repo}")
+                continue
+            mods = [i for i in IMPORT.findall(head) if i.split(".")[0] not in LIBRARY_ROOTS]
+            if not mods:
+                continue
+            # `src/latest/ErdosProblems/Erdos83.lean` holds module `ErdosProblems.Erdos83`: the root
+            root = path[:-len(".lean")]
+            first = mods[0].split(".")[0]
+            k = root.find(first + "/")
+            root = root[:k] if k >= 0 else ""
+            out = []
+            for mod in mods[:MAX_LOCAL_IMPORTS]:
+                mp = root + mod.replace(".", "/") + ".lean"
+                h = await text(repo, mp)
+                entry = {"module": mod, "url": f"https://github.com/{repo}/blob/HEAD/{mp}"}
+                if h and (d := MODULE_DOC.search(h)):
+                    entry["doc"] = " ".join(d.group(1).split())[:240]
+                out.append(entry)
+            r["local_imports"] = out
+        if dirty:
+            self._save(cache)
+        return errors
+
+    async def _fetch(self, repo: str, path: str) -> str | None:
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                "gh", "api", "-H", "Accept: application/vnd.github.raw", f"repos/{repo}/contents/{path}",
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+            out, _ = await asyncio.wait_for(proc.communicate(), 20)
+        except (OSError, asyncio.TimeoutError):
+            return None
+        return out.decode(errors="replace") if proc.returncode == 0 else None
 
     # -- upstream formal_proof attributes ----------------------------------------------------
     async def _fetch_upstream(self, path: str) -> str | None:
@@ -432,6 +501,7 @@ async def attach(r: dict, source: str) -> dict:
     info: dict = {}
     repos = prior_art.repos(source)
     if repos:
+        errors += await prior_art.local_imports(repos)
         info["repos"] = repos
     if up_date:
         info["upstream"] = (f"formal_proof attributes on {UPSTREAM_REPO} main, {up_date}; "

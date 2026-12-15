@@ -92,6 +92,30 @@ class PriorArtTests(unittest.IsolatedAsyncioTestCase):
             await pa.attach({"ok": True, "statements": [{"name": "Erdos50.erdos_50"}]}, "erdos:50")
         self.assertEqual(calls, ["erdos_50"])  # the second call used the cache
 
+    async def test_local_imports_of_indexed_proofs(self):
+        """2026-12-16-erdos83-ak.md friction 2: the AK tools were in a module plby's proof imports."""
+        files = {
+            "src/latest/ErdosProblems/Erdos83.lean":
+                "/- v4.33 -/\nimport Mathlib\nimport ErdosProblems.Erdos83.DualLayers\n",
+            "src/latest/ErdosProblems/Erdos83/DualLayers.lean":
+                "import Mathlib\n/-!\n# Dual layers\nAhlswede–Khachatrian prefix invariance.\n\nMore.\n-/\n"}
+        fetched = []
+
+        async def fetch(repo, path):
+            fetched.append(path)
+            return files.get(path)
+
+        rows = [{"repo": "plby/lean-proofs",
+                 "url": "https://github.com/plby/lean-proofs/blob/HEAD/src/latest/ErdosProblems/Erdos83.lean"}]
+        with patch.object(self.p, "_fetch", fetch):
+            self.assertEqual(await self.p.local_imports(rows), [])
+            await self.p.local_imports([dict(r) for r in rows])
+        self.assertEqual(rows[0]["local_imports"], [{
+            "module": "ErdosProblems.Erdos83.DualLayers",
+            "url": "https://github.com/plby/lean-proofs/blob/HEAD/src/latest/ErdosProblems/Erdos83/DualLayers.lean",
+            "doc": "# Dual layers Ahlswede–Khachatrian prefix invariance."}])
+        self.assertEqual(len(fetched), 2)  # the second call used the cache
+
     async def test_code_search_by_authors(self):
         """2026-12-16-erdos83-ak.md friction 1: the proof was named after Ahlswede and Khachatrian."""
         calls = []

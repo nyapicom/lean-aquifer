@@ -928,6 +928,31 @@ class MessageNoteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(b["same_head_in_target"], ["#(withTrace k L U)"])
         self.assertIn("(s := …)", b["note_implicit_inferred"])
 
+    async def test_rewrite_with_a_function_left_to_rw(self):
+        # 82 friction 4: `rw [L _]` with `L : ∀ h, … h (i + 1) …`
+        r = await self.run_check([{"severity": "error", "line": 3, "text": "Tactic `rewrite` failed: Did not find "
+            "an occurrence of the pattern\n  ∑ i ∈ range 3, ?m.43 (i + 1)\nin the target expression\n"
+            "  ∑ i ∈ range 3, g (i + 1) * 2 = (g 1 + g 2 + g 3) * 2\n\n⊢ False"}])
+        m = r["messages"][0]
+        self.assertNotIn("note_hidden_args", m)
+        self.assertIn("`?m.43`", m["note_higher_order"])
+
+    async def test_timeout_of_a_long_declaration_is_cumulative(self):
+        # 82 friction 15: light `nlinarith` lines timed out one after another
+        source = "import Mathlib\ntheorem arith : True := by\n" + "  have : True := trivial\n" * 45 + "  trivial\n"
+        t = "(deterministic) timeout at `whnf`, maximum number of heartbeats (200000) has been reached\nUse `set_option maxHeartbeats <num>` to set the limit."
+        r = await self.run_check([{"severity": "error", "line": 2, "column": 0, "text": t},
+                                  {"severity": "error", "line": 20, "column": 4, "text": t},
+                                  {"severity": "error", "line": 30, "column": 4, "text": t}], source)
+        for m in r["messages"]:
+            self.assertNotIn("note_timeout_defeq", m)
+            self.assertIn("lines 20, 30", m["note_timeout_cumulative"])
+        short = "import Mathlib\ntheorem one : True := by\n  simp\n"
+        r = await self.run_check([{"severity": "error", "line": 2, "column": 0, "text": t},
+                                  {"severity": "error", "line": 3, "column": 2, "text": t}], short)
+        self.assertIn("note_timeout_defeq", r["messages"][1])
+        self.assertNotIn("note_timeout_cumulative", r["messages"][1])
+
     async def test_motive_explanation_stays_out_of_differs(self):
         r = await self.run_check([{"severity": "error", "line": 3, "text":
             "Type mismatch\n  h\nhas type\n  a_long_name_one + a_long_name_two = a_long_name_three\nbut is expected "

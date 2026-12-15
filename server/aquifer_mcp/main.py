@@ -200,7 +200,8 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
       statement's name: repository and path), `public_proofs_by_authors` (files naming the
       result after the people its docstring credits, `AhlswedeKhachatrian`: a proof may be stated
       with other names and definitions; read it) and `prior_art.repos` (public repositories with a
-      proof for this problem number), and `upstream_formal_proof` (a `formal_proof` link the
+      proof for this problem number; `local_imports`: the modules of that repository the proof
+      imports, with their module doc: general tools for the problem's other statements), and `upstream_formal_proof` (a `formal_proof` link the
       statement has on formal-conjectures' main branch, which may be newer than the served
       version: a proof already exists), and for "erdos:N" `prior_art.palomar` (Palomar registry
       entries naming the problem, with titles: a result may be registered under other theorem
@@ -963,6 +964,13 @@ def explain_hidden_args(m: dict) -> None:
                 "the pattern matches `" + holes[0][:120] + "` in the target as printed, its `?…` "
                 "standing for the arguments there: " + HIDDEN_ARGS
                 + "; `set_option pp.explicit true in` before the declaration shows them")
+        elif (ho := terms.higher_order_holes(pat)):
+            # `rw [L _]` with `L : ∀ h, … h (x i) …`: the function is not found by matching (82 friction 4)
+            m["note_higher_order"] = (
+                "the pattern applies " + ", ".join(f"`{h}`" for h in ho[:3]) + " to arguments: an argument "
+                "of the lemma that is a function was left to `rw` (`_` or implicit), and `rw` does not "
+                "guess functions. Pass it explicitly, e.g. `L (fun x => g x * 2)`, or rewrite the "
+                "target into the lemma's shape first")
         elif "?" in pat and (heads := terms.same_head(pat, target)):
             # an implicit argument fixed from an explicit one (`fun C hC => (mem_filter.1 hC).2`
             # made `s` a filter), not from the target (AK friction 7)
@@ -1168,6 +1176,32 @@ def note_earlier_error(msgs: list[dict], file: str | None) -> None:
             m["note_earlier_error"] = (f"the same declaration times out at line {cause[0]['line']}, whose cause "
                                        "is given there (`note_timeout_untyped`): fix that one first")
             m.pop("note_timeout_defeq", None)
+    # the budget is the whole declaration's: a long proof timed out at light `nlinarith` lines one
+    # after another, its profile ranked only `have`/`focus`, and `note_timeout_defeq` blamed
+    # instances (dogfood/log/2026-12-11-erdos82-upper.md friction 15)
+    for m in errors:
+        if "maxHeartbeats" not in m.get("text", "") or "note_earlier_error" in m or "note_timeout_untyped" in m:
+            continue
+        s = start(m["line"])
+        end = next((i for i in range(m["line"] + 1, len(lines) + 1) if head.match(lines[i - 1])), len(lines) + 1)
+        # the enclosing `by` on the declaration's line times out with any slow tactic: not counted
+        timed = sorted({e["line"] for e in errors if "maxHeartbeats" in e.get("text", "")
+                        and start(e["line"]) == s and e["line"] != s})
+        kinds = [str(t.get("kind", "")) for t in (m.get("heartbeat_profile") or {}).get("tactics", [])]
+        # no single tactic stands out: only structural steps ranked, or none
+        structural = all(STRUCTURAL_TACTIC.search(k) for k in kinds)
+        if len(timed) >= 2 or (end - s >= 40 and structural and timed):
+            m["note_timeout_cumulative"] = (
+                f"`maxHeartbeats` is a budget for the whole declaration (line {s}, {end - s} lines"
+                + (f"; timeouts at lines {', '.join(map(str, timed))}" if len(timed) >= 2 else "")
+                + (", no single tactic ranks high in the profile" if structural else "")
+                + "): the steps add up rather than one being slow. Split it into lemmas "
+                "(each gets its own budget), or check the parts with `only`")
+            m.pop("note_timeout_defeq", None)
+
+
+STRUCTURAL_TACTIC = re.compile(r"(?:^|\.)(?:tacticHave_|have|focus|cdot|«·»|tacticSeq|calc|refine_lift|"
+                               r"tacticSuffices_|paren|first|allGoals|case|nestedTactic)", re.I)
 
 
 OMEGA_ATOMS = re.compile(r"^omega could not prove the goal:.*?\nwhere\n(.*)", re.S)
