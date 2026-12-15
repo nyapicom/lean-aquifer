@@ -17,11 +17,13 @@ fair (`fst = true`, weight 1/2, `snd` a fair bit) or not (`snd = true` with weig
    mean `≥ (h-1) L t / (4n)` with `t` the spread `u_{k-L} - u_{L-1}` (0-indexed).
 7. Case 1 counting: `#{U | #U = k, spread ≤ T} ≤ n^(2L) C(T, k-2L)`.
 8. Union bound over `U` of size `k`.
-9. Arithmetic: `K n = ⌈100 √n log^{3/4} n⌉`, `L = ⌊k / log n⌋`, `T = ⌊e^{-5} k^{3/2}⌋`.
+9. Arithmetic: `K n = ⌈200 √n log^{3/4} n⌉`, `L = ⌊k / log n⌋`, `T = ⌊e^{-5} k^{3/2}⌋`;
+   for `n ≥ 10000`, `k ∈ [K n, n]` both terms of §8 are `≤ 1/(2(n+1))` (`arith_at`).
 10. A good graph exists; `F n ≤ K n`; `IsBigO`.
 
-Next: Work 7 (§9 arithmetic). Paper summary with the full redesign and constants: scratchpad of
-session f25df770, `erdos82/paper-summary.md` (path shortened: the full one would open a nested comment).
+Next: Work 8 (§10 assembly): for each `k ∈ [K n, n]` combine `arith` with `prob_exists_regular_le`,
+union bound over `k` (`∑ 1/(n+1) < 1`) for a graph with no regular induced subgraph of size
+`≥ K n`; then `F n ≤ K n` and `IsBigO` via `K_le` (constant 400).
 -/
 import FormalConjectures.ErdosProblems.«82»
 
@@ -1438,11 +1440,342 @@ theorem prob_exists_regular_le (n k L T : ℕ) (hL : 1 ≤ L) (hLk : 4 * L ≤ k
 
 /-! ## 9. Arithmetic -/
 
-noncomputable def K (n : ℕ) : ℕ := ⌈100 * √n * log n ^ (3 / 4 : ℝ)⌉₊
+noncomputable def K (n : ℕ) : ℕ := ⌈200 * √n * log n ^ (3 / 4 : ℝ)⌉₊
 
 noncomputable def Lp (n k : ℕ) : ℕ := ⌊(k : ℝ) / log n⌋₊
 
 noncomputable def Tp (k : ℕ) : ℕ := ⌊exp (-5) * (k : ℝ) ^ (3 / 2 : ℝ)⌋₊
+
+/-- `exp 1 ^ j` with the numeric upper bound `exp 1 < 2.7182818286`. -/
+theorem exp_nat_le (j : ℕ) : exp j ≤ 2.7182818286 ^ j := by
+  rw [← mul_one (j : ℝ), Real.exp_nat_mul]
+  exact pow_le_pow_left₀ (exp_pos 1).le Real.exp_one_lt_d9.le j
+
+/-- `log n ≥ 4` for `n ≥ 10000`. -/
+theorem four_le_log {n : ℕ} (hn : 10000 ≤ n) : (4 : ℝ) ≤ log n := by
+  have hn' : (10000 : ℝ) ≤ n := by exact_mod_cast hn
+  rw [Real.le_log_iff_exp_le (by linarith)]
+  have := exp_nat_le 4
+  norm_num at this ⊢
+  linarith
+
+/-- `log x ≤ 2 √x` for `x ≥ 0`. -/
+theorem log_le_two_sqrt {x : ℝ} (hx : 0 ≤ x) : log x ≤ 2 * √x := by
+  rcases hx.eq_or_lt with rfl | hx
+  · simp
+  have h1 : log x = 2 * log √x := by rw [Real.log_sqrt hx.le]; ring
+  have h2 := Real.log_le_sub_one_of_pos (Real.sqrt_pos.mpr hx)
+  linarith
+
+/-- `k ^ (3/2) = k √k`. -/
+theorem rpow_three_halves (x : ℝ) (hx : 0 ≤ x) : x ^ (3 / 2 : ℝ) = x * √x := by
+  rw [show (3 / 2 : ℝ) = 1 + 1 / 2 by norm_num, Real.rpow_add' hx (by norm_num), Real.rpow_one,
+    Real.sqrt_eq_rpow]
+
+/-- `C(T, m) ≤ (e T / m)^m`. -/
+theorem choose_le_exp_mul_pow (T m : ℕ) (hm : 0 < m) :
+    (T.choose m : ℝ) ≤ (exp 1 * T / m) ^ m := by
+  have h1 : (T.choose m : ℝ) ≤ (T : ℝ) ^ m / m.factorial := Nat.choose_le_pow_div m T
+  have h2 := Real.pow_div_factorial_le_exp (m : ℝ) (by positivity) m
+  have hm' : (0 : ℝ) < m := by exact_mod_cast hm
+  have hf : (0 : ℝ) < m.factorial := by exact_mod_cast m.factorial_pos
+  refine h1.trans ?_
+  rw [div_le_iff₀ hf, div_pow, mul_pow, ← Real.exp_nat_mul, mul_one]
+  rw [div_le_iff₀ hf] at h2
+  rw [div_mul_eq_mul_div, le_div_iff₀ (by positivity)]
+  calc (T : ℝ) ^ m * (m : ℝ) ^ m ≤ T ^ m * (exp m * m.factorial) := by gcongr
+    _ = exp m * T ^ m * m.factorial := by ring
+
+/-- Case 2 numerics: with `h ≈ k/2`, `L ≥ k/(2ℓ)`, `T + 1 ≥ e^{-5} k √k` and `k` large compared
+to `n ℓ^{3/2}`, the mean `M = (h-1) L (T+1)/(4n)` is at least `h/2` and
+`(M - h/2)²/k² ≥ 2 k ℓ`. -/
+theorem case2_real (n ℓ k h L T : ℝ) (hn : 0 < n) (hℓ : 1 ≤ ℓ) (hk : 6 ≤ k)
+    (hh : k / 2 - 1 / 2 ≤ h) (hh' : h ≤ k / 2) (hL : k / (2 * ℓ) ≤ L)
+    (hT : exp (-5) * (k * √k) ≤ T + 1) (hk2 : 16 * n * ℓ * exp 5 ≤ k ^ 2)
+    (hk4 : 8192 * n ^ 2 * ℓ ^ 3 * exp 10 ≤ k ^ 4) :
+    h / 2 ≤ (h - 1) * L * (T + 1) / (4 * n) ∧
+      2 * k * ℓ ≤ ((h - 1) * L * (T + 1) / (4 * n) - h / 2) ^ 2 / k ^ 2 := by
+  have hℓ0 : 0 < ℓ := by linarith
+  have hk0 : 0 < k := by linarith
+  have hs : 1 ≤ √k := Real.one_le_sqrt.mpr (by linarith)
+  have hss : √k ^ 2 = k := Real.sq_sqrt hk0.le
+  set M := (h - 1) * L * (T + 1) / (4 * n) with hMdef
+  set M0 := exp (-5) * k ^ 3 * √k / (32 * n * ℓ) with hM0def
+  have hM0 : M0 ≤ M := by
+    have e : M0 = (k / 4) * (k / (2 * ℓ)) * (exp (-5) * (k * √k)) / (4 * n) := by
+      rw [hM0def]; field_simp; ring
+    have h1 : 0 ≤ h - 1 := by linarith
+    have hL0 : 0 ≤ L := le_trans (by positivity) hL
+    rw [e, hMdef]
+    gcongr
+    linarith
+  have e5 : exp (-5) * exp 5 = 1 := by rw [← Real.exp_add]; norm_num
+  have e10 : exp (-5) ^ 2 * exp 10 = 1 := by rw [← Real.exp_nat_mul, ← Real.exp_add]; norm_num
+  have hk2' : 16 * n * ℓ ≤ exp (-5) * k ^ 2 := by
+    have := mul_le_mul_of_nonneg_left hk2 (exp_pos (-5)).le
+    have e : exp (-5) * (16 * n * ℓ * exp 5) = 16 * n * ℓ := by
+      rw [show exp (-5) * (16 * n * ℓ * exp 5) = 16 * n * ℓ * (exp (-5) * exp 5) by ring, e5,
+        mul_one]
+    linarith
+  have hM0k : k / 2 ≤ M0 := by
+    rw [hM0def, le_div_iff₀ (by positivity)]
+    have : k ≤ k * √k := le_mul_of_one_le_right hk0.le hs
+    calc k / 2 * (32 * n * ℓ) = (16 * n * ℓ) * k := by ring
+      _ ≤ (exp (-5) * k ^ 2) * (k * √k) := by gcongr
+      _ = exp (-5) * k ^ 3 * √k := by ring
+  have hM : h ≤ M := by linarith
+  have h0 : 0 ≤ h := by linarith
+  refine ⟨by linarith, ?_⟩
+  have hdiff : M0 / 2 ≤ M - h / 2 := by linarith
+  have hM0pos : 0 ≤ M0 / 2 := by linarith
+  have hsq : (M0 / 2) ^ 2 ≤ (M - h / 2) ^ 2 := pow_le_pow_left₀ hM0pos hdiff 2
+  rw [le_div_iff₀ (by positivity)]
+  refine le_trans ?_ hsq
+  have hM0sq : (M0 / 2) ^ 2 = exp (-5) ^ 2 * k ^ 7 / (4096 * n ^ 2 * ℓ ^ 2) := by
+    rw [hM0def]; field_simp
+    rw [show (√k) ^ 2 = k from hss]; ring
+  rw [hM0sq, le_div_iff₀ (by positivity)]
+  have hk4' : 8192 * n ^ 2 * ℓ ^ 3 ≤ exp (-5) ^ 2 * k ^ 4 := by
+    have := mul_le_mul_of_nonneg_left hk4 (sq_nonneg (exp (-5)))
+    have e : exp (-5) ^ 2 * (8192 * n ^ 2 * ℓ ^ 3 * exp 10) = 8192 * n ^ 2 * ℓ ^ 3 := by
+      rw [show exp (-5) ^ 2 * (8192 * n ^ 2 * ℓ ^ 3 * exp 10) =
+        8192 * n ^ 2 * ℓ ^ 3 * (exp (-5) ^ 2 * exp 10) by ring, e10, mul_one]
+    linarith
+  calc 2 * k * ℓ * k ^ 2 * (4096 * n ^ 2 * ℓ ^ 2) = (8192 * n ^ 2 * ℓ ^ 3) * k ^ 3 := by ring
+    _ ≤ (exp (-5) ^ 2 * k ^ 4) * k ^ 3 := by gcongr
+    _ = exp (-5) ^ 2 * k ^ 7 := by ring
+
+/-- `√(x^k) = (√x)^k` for `x ≥ 0`. -/
+theorem sqrt_pow_eq {x : ℝ} (hx : 0 ≤ x) (k : ℕ) : √(x ^ k) = √x ^ k := by
+  rw [show x ^ k = (√x ^ k) ^ 2 by rw [← pow_mul, mul_comm, pow_mul, Real.sq_sqrt hx],
+    Real.sqrt_sq (by positivity)]
+
+/-- `2 (n+1)(k+1) (2/3)^k ≤ 1` for `k ≥ 20000` and `n ≤ k²`. -/
+theorem two_thirds_pow_small (n k : ℕ) (hk : 20000 ≤ k) (hnk : n ≤ k ^ 2) :
+    ((k : ℝ) + 1) * (2 / 3) ^ k ≤ 1 / (2 * (n + 1)) := by
+  have hk' : (20000 : ℝ) ≤ k := by exact_mod_cast hk
+  have hnk' : (n : ℝ) ≤ (k : ℝ) ^ 2 := by exact_mod_cast hnk
+  have hn0 : (0 : ℝ) ≤ n := by positivity
+  have hlog : (1 : ℝ) / 3 ≤ log (3 / 2) := by
+    have := Real.one_sub_inv_le_log_of_pos (show (0 : ℝ) < 3 / 2 by norm_num)
+    norm_num at this ⊢; linarith
+  have hQ : exp (k / 3) ≤ (3 / 2 : ℝ) ^ k := by
+    rw [← Real.exp_log (show (0 : ℝ) < 3 / 2 by norm_num), ← Real.exp_nat_mul]
+    exact exp_le_exp.mpr (by nlinarith)
+  have hE := Real.pow_div_factorial_le_exp ((k : ℝ) / 3) (by positivity) 4
+  norm_num [Nat.factorial] at hE
+  have hqQ : (3 / 2 : ℝ) ^ k * (2 / 3) ^ k = 1 := by rw [← mul_pow]; norm_num
+  have hq : (0 : ℝ) ≤ (2 / 3) ^ k := by positivity
+  have hX : 2 * (n + 1) * ((k : ℝ) + 1) ≤ (3 / 2 : ℝ) ^ k := by
+    have h1 : 2 * (n + 1) * ((k : ℝ) + 1) ≤ 8 * (k : ℝ) ^ 3 := by nlinarith
+    have h2 : 8 * (k : ℝ) ^ 3 ≤ (k / 3) ^ 4 / 24 := by
+      have : (k : ℝ) ^ 4 = k * k ^ 3 := by ring
+      rw [div_pow, this]
+      have h3 : (0 : ℝ) ≤ k ^ 3 := by positivity
+      nlinarith
+    linarith
+  rw [le_div_iff₀ (by positivity)]
+  nlinarith
+
+/-- Case 1 numerics: for `k ≥ 20000`, `n ≤ k²`, `4L ≤ k`, `L log n ≤ k` and
+`T ≤ e^{-5} k √k`, `n^{2L} C(T, k-2L) (k+1) √((2e/k)^k) ≤ 1/(2(n+1))`. The bound is
+`(k+1) ρ^k` with `ρ = 2 √(2e) / e² ≤ 2/3`. -/
+theorem case1_bound (n k L T : ℕ) (hn : 2 ≤ n) (hk : 20000 ≤ k) (hnk : n ≤ k ^ 2)
+    (hLk : 4 * L ≤ k) (hLl : (L : ℝ) * log n ≤ k) (hT : (T : ℝ) ≤ exp (-5) * (k * √k)) :
+    (n : ℝ) ^ (2 * L) * (T.choose (k - 2 * L) : ℝ) * ((k + 1) * √((2 * exp 1 / k) ^ k)) ≤
+      1 / (2 * (n + 1)) := by
+  have hk' : (20000 : ℝ) ≤ k := by exact_mod_cast hk
+  have hk0 : (0 : ℝ) < k := by linarith
+  have hn' : (2 : ℝ) ≤ n := by exact_mod_cast hn
+  have hm : ((k - 2 * L : ℕ) : ℝ) = k - 2 * L := by
+    rw [Nat.cast_sub (by omega)]; push_cast; ring
+  have hLk' : (4 * L : ℝ) ≤ k := by exact_mod_cast hLk
+  have hmk : (k : ℝ) / 2 ≤ ((k - 2 * L : ℕ) : ℝ) := by rw [hm]; linarith
+  have hm0 : 0 < k - 2 * L := by omega
+  have hsk : 1 ≤ √(k : ℝ) := Real.one_le_sqrt.mpr (by linarith)
+  -- (a) `n^{2L} ≤ e^{2k}`
+  have ha : (n : ℝ) ^ (2 * L) ≤ exp 2 ^ k := by
+    have e : (n : ℝ) ^ (2 * L) = exp (((2 * L : ℕ) : ℝ) * log n) := by
+      rw [Real.exp_nat_mul, Real.exp_log (by linarith)]
+    rw [e, ← Real.exp_nat_mul]
+    exact exp_le_exp.mpr (by push_cast; nlinarith)
+  -- (b) `C(T, m) ≤ B^k` with `B = 2 √k / e⁴`
+  set B : ℝ := 2 * √k / exp 4 with hB
+  have e45 : exp 1 * exp 4 = exp 5 := by rw [← Real.exp_add]; norm_num
+  have e55 : exp (-5) * exp 5 = 1 := by rw [← Real.exp_add]; norm_num
+  have hbase : exp 1 * T / ((k - 2 * L : ℕ) : ℝ) ≤ B := by
+    rw [hB, div_le_div_iff₀ (by linarith) (exp_pos 4)]
+    have hT5 : (T : ℝ) * exp 5 ≤ k * √k := by
+      have := mul_le_mul_of_nonneg_right hT (exp_pos 5).le
+      rw [show exp (-5) * (k * √k) * exp 5 = k * √k * (exp (-5) * exp 5) by ring, e55,
+        mul_one] at this
+      exact this
+    calc exp 1 * T * exp 4 = T * (exp 1 * exp 4) := by ring
+      _ = T * exp 5 := by rw [e45]
+      _ ≤ k * √k := hT5
+      _ = 2 * √k * (k / 2) := by ring
+      _ ≤ 2 * √k * ((k - 2 * L : ℕ) : ℝ) := by gcongr
+  have hB1 : 1 ≤ B := by
+    rw [hB, le_div_iff₀ (exp_pos 4)]
+    have h4 := exp_nat_le 4
+    have hs : (100 : ℝ) ≤ √k := by
+      rw [Real.le_sqrt (by norm_num) (by linarith)]; linarith
+    norm_num at h4 ⊢; linarith
+  have hb : (T.choose (k - 2 * L) : ℝ) ≤ B ^ k :=
+    (choose_le_exp_mul_pow T _ hm0).trans <|
+      (pow_le_pow_left₀ (by positivity) hbase _).trans (pow_le_pow_right₀ hB1 (by omega))
+  -- (c) the regular-set factor
+  have hc : √((2 * exp 1 / k) ^ k) = √(2 * exp 1 / k) ^ k := sqrt_pow_eq (by positivity) k
+  -- (d) `ρ ≤ 2/3`
+  have hρ : exp 2 * B * √(2 * exp 1 / k) ≤ 2 / 3 := by
+    have e1 : √k * √(2 * exp 1 / k) = √(2 * exp 1) := by
+      rw [← Real.sqrt_mul hk0.le]; congr 1; field_simp
+    have e2 : exp 2 * B * √(2 * exp 1 / k) = 2 * √(2 * exp 1) / exp 2 := by
+      rw [hB, show (4 : ℝ) = 2 + 2 by norm_num, Real.exp_add]
+      field_simp
+      rw [← e1]
+    rw [e2, div_le_iff₀ (exp_pos 2)]
+    have hs : √(2 * exp 1) ≤ 2.34 := by
+      rw [Real.sqrt_le_left (by norm_num)]
+      have := Real.exp_one_lt_d9; norm_num; linarith
+    have h2 : (2.7182818283 : ℝ) ^ 2 ≤ exp 2 := by
+      rw [show (2 : ℝ) = ((2 : ℕ) : ℝ) * 1 by norm_num, Real.exp_nat_mul]
+      exact pow_le_pow_left₀ (by norm_num) Real.exp_one_gt_d9.le 2
+    norm_num at h2; linarith
+  have hρ0 : 0 ≤ exp 2 * B * √(2 * exp 1 / k) := by positivity
+  calc (n : ℝ) ^ (2 * L) * (T.choose (k - 2 * L) : ℝ) * ((k + 1) * √((2 * exp 1 / k) ^ k))
+      ≤ exp 2 ^ k * B ^ k * ((k + 1) * √(2 * exp 1 / k) ^ k) := by
+        rw [hc]; gcongr
+    _ = (k + 1) * (exp 2 * B * √(2 * exp 1 / k)) ^ k := by rw [mul_pow, mul_pow]; ring
+    _ ≤ (k + 1) * (2 / 3) ^ k := by gcongr
+    _ ≤ 1 / (2 * (n + 1)) := two_thirds_pow_small n k hk hnk
+
+/-- Size of `k ≥ K n` for `n ≥ 10000` (with `ℓ = log n`): `k ≥ 20000`, `n ≤ k²`, `100 ℓ ≤ k`,
+`16 n ℓ e⁵ ≤ k²` and `8192 n² ℓ³ e¹⁰ ≤ k⁴`. -/
+theorem K_bounds {n k : ℕ} (hn : 10000 ≤ n) (hKk : K n ≤ k) :
+    20000 ≤ k ∧ n ≤ k ^ 2 ∧ 100 * log (n : ℝ) ≤ k ∧
+      16 * n * log (n : ℝ) * exp 5 ≤ (k : ℝ) ^ 2 ∧
+      8192 * n ^ 2 * log (n : ℝ) ^ 3 * exp 10 ≤ (k : ℝ) ^ 4 := by
+  have hℓ : 4 ≤ log (n : ℝ) := four_le_log hn
+  set ℓ := log (n : ℝ) with hℓdef
+  have hn' : (10000 : ℝ) ≤ n := by exact_mod_cast hn
+  have hn0 : (0 : ℝ) < n := by linarith
+  have hy : 1 ≤ ℓ ^ (3 / 4 : ℝ) := Real.one_le_rpow (by linarith) (by norm_num)
+  have hy4 : (ℓ ^ (3 / 4 : ℝ)) ^ 4 = ℓ ^ 3 := by
+    rw [← Real.rpow_natCast, ← Real.rpow_mul (by linarith)]; norm_num
+  set y := ℓ ^ (3 / 4 : ℝ) with hydef
+  have hsn : 100 ≤ √(n : ℝ) := by rw [Real.le_sqrt (by norm_num) hn0.le]; linarith
+  have hsn2 : √(n : ℝ) ^ 2 = n := Real.sq_sqrt hn0.le
+  have hk0 : 200 * √(n : ℝ) * y ≤ k := by
+    have h1 := Nat.le_ceil (200 * √(n : ℝ) * y)
+    have h2 : (K n : ℝ) ≤ k := by exact_mod_cast hKk
+    exact h1.trans h2
+  have hsy : √(n : ℝ) ≤ √(n : ℝ) * y := le_mul_of_one_le_right (by positivity) hy
+  have hk' : (20000 : ℝ) ≤ k := by linarith
+  have hsk : √(n : ℝ) ≤ k := by linarith
+  have hℓs : ℓ ≤ 2 * √(n : ℝ) := log_le_two_sqrt hn0.le
+  refine ⟨by exact_mod_cast hk', ?_, by linarith, ?_, ?_⟩
+  · have : (n : ℝ) ≤ (k : ℝ) ^ 2 := by rw [← hsn2]; gcongr
+    exact_mod_cast this
+  · have e5 : exp 5 ≤ 149 := by have := exp_nat_le 5; norm_num at this; linarith
+    have hy2 : ℓ ≤ y ^ 2 := by
+      have h1 : ℓ ^ 2 ≤ (y ^ 2) ^ 2 := by
+        rw [← pow_mul, hy4]; nlinarith [sq_nonneg ℓ]
+      by_contra hc
+      push Not at hc
+      nlinarith [mul_lt_mul'' hc hc (by positivity) (by positivity)]
+    have h1 : (200 * √(n : ℝ) * y) ^ 2 ≤ (k : ℝ) ^ 2 := pow_le_pow_left₀ (by positivity) hk0 2
+    have h2 : (200 * √(n : ℝ) * y) ^ 2 = 40000 * n * y ^ 2 := by
+      rw [mul_pow, mul_pow, hsn2]; ring
+    have h3 := mul_le_mul_of_nonneg_left hy2 (show (0 : ℝ) ≤ 40000 * n by positivity)
+    have h4 := mul_le_mul_of_nonneg_left e5 (show (0 : ℝ) ≤ 16 * n * ℓ by positivity)
+    have h0 : (0 : ℝ) ≤ n * ℓ := by positivity
+    linarith
+  · have e10 : exp 10 ≤ 22100 := by have := exp_nat_le 10; norm_num at this; linarith
+    have h1 : (200 * √(n : ℝ) * y) ^ 4 ≤ (k : ℝ) ^ 4 := pow_le_pow_left₀ (by positivity) hk0 4
+    have h2 : (200 * √(n : ℝ) * y) ^ 4 = 1600000000 * n ^ 2 * ℓ ^ 3 := by
+      rw [mul_pow, mul_pow, hy4, show √(n : ℝ) ^ 4 = (√(n : ℝ) ^ 2) ^ 2 by ring, hsn2]; ring
+    have h3 : 0 ≤ (n : ℝ) ^ 2 * ℓ ^ 3 := by positivity
+    have := mul_le_mul_of_nonneg_left e10 (show (0 : ℝ) ≤ 8192 * n ^ 2 * ℓ ^ 3 by positivity)
+    linarith
+
+/-- `L = ⌊k / log n⌋` for `log n ≥ 4` and `k ≥ 2 log n`: `1 ≤ L`, `4L ≤ k`, `k/(2 log n) ≤ L`
+and `L log n ≤ k`. -/
+theorem Lp_bounds {n k : ℕ} (hℓ : 4 ≤ log (n : ℝ)) (hk : 2 * log (n : ℝ) ≤ k) :
+    1 ≤ Lp n k ∧ 4 * Lp n k ≤ k ∧ (k : ℝ) / (2 * log n) ≤ Lp n k ∧
+      (Lp n k : ℝ) * log n ≤ k := by
+  set ℓ := log (n : ℝ)
+  have hℓ0 : 0 < ℓ := by linarith
+  have hkℓ : 2 ≤ (k : ℝ) / ℓ := by rw [le_div_iff₀ hℓ0]; linarith
+  have hL1 : (Lp n k : ℝ) ≤ k / ℓ := Nat.floor_le (by positivity)
+  have hL2 : (k : ℝ) / ℓ - 1 < Lp n k := Nat.sub_one_lt_floor _
+  have hk4ℓ : (k : ℝ) / ℓ ≤ k / 4 := div_le_div_of_nonneg_left (by positivity) (by norm_num) hℓ
+  refine ⟨Nat.le_floor (by push_cast; linarith), ?_, ?_, by rwa [le_div_iff₀ hℓ0] at hL1⟩
+  · have : ((4 * Lp n k : ℕ) : ℝ) ≤ k := by push_cast; linarith
+    exact_mod_cast this
+  · rw [show (k : ℝ) / (2 * ℓ) = k / ℓ / 2 by field_simp]; linarith
+
+/-- `T = ⌊e^{-5} k^{3/2}⌋` satisfies `T ≤ e^{-5} k √k ≤ T + 1`. -/
+theorem Tp_bounds (k : ℕ) :
+    (Tp k : ℝ) ≤ exp (-5) * (k * √k) ∧ exp (-5) * (k * √k) ≤ Tp k + 1 := by
+  have hkk : (k : ℝ) ^ (3 / 2 : ℝ) = k * √k := rpow_three_halves _ (by positivity)
+  unfold Tp
+  rw [← hkk]
+  exact ⟨Nat.floor_le (by positivity), (Nat.lt_floor_add_one _).le⟩
+
+/-- `k/2 - 1/2 ≤ ⌊k/2⌋ ≤ k/2` in `ℝ`. -/
+theorem half_bounds (k : ℕ) :
+    (k : ℝ) / 2 - 1 / 2 ≤ ((k / 2 : ℕ) : ℝ) ∧ ((k / 2 : ℕ) : ℝ) ≤ k / 2 := by
+  refine ⟨?_, Nat.cast_div_le⟩
+  have h1 : k ≤ 2 * (k / 2) + 1 := by omega
+  have h2 : (k : ℝ) ≤ 2 * ((k / 2 : ℕ) : ℝ) + 1 := by exact_mod_cast h1
+  linarith
+
+/-- The case 2 term: if `2 k log n ≤ X²/k²` then `n^k e^{-X²/k²} ≤ 1/(2(n+1))` (`n ≥ 3`). -/
+theorem case2_term (n k : ℕ) (hn : 3 ≤ n) (hk : 2 ≤ k) (X : ℝ)
+    (hX : 2 * k * log (n : ℝ) ≤ X ^ 2 / k ^ 2) :
+    (n : ℝ) ^ k * exp (-X ^ 2 / k ^ 2) ≤ 1 / (2 * (n + 1)) := by
+  have hn' : (3 : ℝ) ≤ n := by exact_mod_cast hn
+  have hn0 : (0 : ℝ) < n := by linarith
+  set ℓ := log (n : ℝ)
+  set P := (n : ℝ) ^ k with hPdef
+  have hP : exp (k * ℓ) = P := by rw [Real.exp_nat_mul, Real.exp_log hn0]
+  have hEP : exp (-(2 * k * ℓ)) * P ^ 2 = 1 := by
+    rw [← hP, ← Real.exp_nat_mul, ← Real.exp_add]; push_cast; ring_nf; exact Real.exp_zero
+  have hPn : (n : ℝ) ^ 2 ≤ P := pow_le_pow_right₀ (by linarith) hk
+  have h1 : exp (-X ^ 2 / k ^ 2) ≤ exp (-(2 * k * ℓ)) := by
+    rw [exp_le_exp, neg_div, neg_le_neg_iff]; exact hX
+  have hP0 : 0 ≤ P := by positivity
+  have h2 : P * exp (-X ^ 2 / k ^ 2) ≤ P * exp (-(2 * k * ℓ)) := by gcongr
+  refine h2.trans ?_
+  rw [le_div_iff₀ (by positivity)]
+  have h3 : 0 ≤ P * exp (-(2 * k * ℓ)) := by positivity
+  have hP2 : 2 * ((n : ℝ) + 1) ≤ P := by nlinarith
+  calc P * exp (-(2 * k * ℓ)) * (2 * (n + 1)) ≤ P * exp (-(2 * k * ℓ)) * P :=
+        mul_le_mul_of_nonneg_left hP2 h3
+    _ = 1 := by rw [← hEP]; ring
+
+/-- Pointwise form of `arith` for one `n ≥ 10000` and one `k ∈ [K n, n]`. -/
+theorem arith_at {n k : ℕ} (hn : 10000 ≤ n) (hKk : K n ≤ k) :
+    1 ≤ Lp n k ∧ 4 * Lp n k ≤ k ∧
+    ((k / 2 : ℕ) : ℝ) / 2 ≤ ((k / 2 : ℕ) - 1 : ℝ) * Lp n k * (Tp k + 1) / (4 * n) ∧
+    n ^ (2 * Lp n k) * (Tp k).choose (k - 2 * Lp n k) * ((k + 1) * √((2 * exp 1 / k) ^ k)) +
+        n ^ k * exp (-(((k / 2 : ℕ) - 1 : ℝ) * Lp n k * (Tp k + 1) / (4 * n) -
+          ((k / 2 : ℕ) : ℝ) / 2) ^ 2 / k ^ 2) ≤ 1 / (n + 1) := by
+  have hℓ : 4 ≤ log (n : ℝ) := four_le_log hn
+  have hn0 : (0 : ℝ) < n := by exact_mod_cast (show 0 < n by omega)
+  obtain ⟨hk20, hnk, hkℓ, hk2, hk4⟩ := K_bounds hn hKk
+  obtain ⟨hL1, h4L, hLge, hLl⟩ := Lp_bounds hℓ (by linarith)
+  obtain ⟨hT1, hT2⟩ := Tp_bounds k
+  obtain ⟨hh2, hh1⟩ := half_bounds k
+  have hk' : (20000 : ℝ) ≤ k := by exact_mod_cast hk20
+  obtain ⟨hM, hX⟩ := case2_real n (log n) k (k / 2 : ℕ) (Lp n k) (Tp k) hn0 (by linarith)
+    (by linarith) hh2 hh1 hLge hT2 hk2 hk4
+  refine ⟨hL1, h4L, hM, ?_⟩
+  have hA := case1_bound n k (Lp n k) (Tp k) (by omega) hk20 hnk h4L hLl hT1
+  have hB := case2_term n k (by omega) (by omega) _ hX
+  calc _ ≤ (1 : ℝ) / (2 * (n + 1)) + 1 / (2 * (n + 1)) := add_le_add hA hB
+    _ = 1 / (n + 1) := by field_simp; ring
 
 theorem arith : ∀ᶠ n : ℕ in atTop, ∀ k, K n ≤ k → k ≤ n →
     1 ≤ Lp n k ∧ 4 * Lp n k ≤ k ∧
@@ -1450,10 +1783,18 @@ theorem arith : ∀ᶠ n : ℕ in atTop, ∀ k, K n ≤ k → k ≤ n →
     n ^ (2 * Lp n k) * (Tp k).choose (k - 2 * Lp n k) * ((k + 1) * √((2 * exp 1 / k) ^ k)) +
         n ^ k * exp (-(((k / 2 : ℕ) - 1 : ℝ) * Lp n k * (Tp k + 1) / (4 * n) -
           ((k / 2 : ℕ) : ℝ) / 2) ^ 2 / k ^ 2) ≤ 1 / (n + 1) := by
-  sorry
+  filter_upwards [eventually_ge_atTop 10000] with n hn k hKk _
+  exact arith_at hn hKk
 
-theorem K_le : ∀ᶠ n : ℕ in atTop, (K n : ℝ) ≤ 200 * √n * log n ^ (3 / 4 : ℝ) := by
-  sorry
+theorem K_le : ∀ᶠ n : ℕ in atTop, (K n : ℝ) ≤ 400 * √n * log n ^ (3 / 4 : ℝ) := by
+  filter_upwards [eventually_ge_atTop 10000] with n hn
+  have hℓ := four_le_log hn
+  have hy : 1 ≤ log (n : ℝ) ^ (3 / 4 : ℝ) := Real.one_le_rpow (by linarith) (by norm_num)
+  have hs : 1 ≤ √(n : ℝ) := Real.one_le_sqrt.mpr (by exact_mod_cast (by omega : 1 ≤ n))
+  have h1 := Nat.ceil_lt_add_one (show 0 ≤ 200 * √(n : ℝ) * log n ^ (3 / 4 : ℝ) by positivity)
+  have h2 : 1 ≤ √(n : ℝ) * log n ^ (3 / 4 : ℝ) := one_le_mul_of_one_le_of_one_le hs hy
+  unfold K
+  nlinarith
 
 /-! ## 10. Assembly -/
 
