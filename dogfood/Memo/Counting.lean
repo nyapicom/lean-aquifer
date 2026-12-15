@@ -564,4 +564,91 @@ theorem card_powersetCard_inter_eq {α : Type*} [Fintype α] [DecidableEq α] (s
         · exact hx
       · intro hx; exact ⟨Or.inr hx, hY x hx⟩
 
+/-! ### Prescribed traces, averaging, replacement (from Erdős 83 `variants.ahlswede_khachatrian`,
+dogfood/Erdos83AK.lean) -/
+
+/-- **Subsets with a prescribed trace.** In a finite type, the `k`-sets `C` with `C ∩ P = Y`
+(for `Y ⊆ P`, `#Y ≤ k`) number `C(#Pᶜ, k - #Y)`: choose the rest of `C` outside `P`. -/
+theorem card_trace_eq {α : Type*} [Fintype α] [DecidableEq α] {k : ℕ} {P Y : Finset α}
+    (hY : Y ⊆ P) (hYk : #Y ≤ k) :
+    #((powersetCard k (univ : Finset α)).filter fun C => C ∩ P = Y) = (#Pᶜ).choose (k - #Y) := by
+  rw [← card_powersetCard]
+  refine card_nbij' (fun C => C \ P) (fun Z => Y ∪ Z) ?_ ?_ ?_ ?_
+  · intro C hC
+    simp only [mem_coe, Finset.mem_filter, mem_powersetCard, subset_univ, true_and] at hC ⊢
+    refine ⟨fun x hx => mem_compl.2 (Finset.mem_sdiff.1 hx).2, ?_⟩
+    have := card_sdiff_add_card_inter C P
+    rw [hC.2] at this
+    omega
+  · intro Z hZ
+    simp only [mem_coe, Finset.mem_filter, mem_powersetCard, subset_univ, true_and] at hZ ⊢
+    have hdisj : Disjoint Y Z := disjoint_left.2 fun x hx hxZ => mem_compl.1 (hZ.1 hxZ) (hY hx)
+    refine ⟨by rw [card_union_of_disjoint hdisj, hZ.2]; omega, ?_⟩
+    ext x
+    simp only [mem_inter, mem_union]
+    constructor
+    · rintro ⟨h | h, h'⟩
+      · exact h
+      · exact absurd h' (mem_compl.1 (hZ.1 h))
+    · intro h; exact ⟨Or.inl h, hY h⟩
+  · intro C hC
+    simp only [mem_coe, Finset.mem_filter, mem_powersetCard, subset_univ, true_and] at hC
+    rw [← hC.2]
+    ext x; simp only [mem_union, mem_inter, Finset.mem_sdiff]; tauto
+  · intro Z hZ
+    simp only [mem_coe, mem_powersetCard] at hZ
+    ext x
+    simp only [Finset.mem_sdiff, mem_union]
+    constructor
+    · rintro ⟨h | h, h'⟩
+      · exact absurd (hY h) h'
+      · exact h
+    · intro h; exact ⟨Or.inr h, mem_compl.1 (hZ.1 h)⟩
+
+/-- **Subsets with a prescribed trace, upper bound.** In a finite type, the `k`-sets `C` with
+`C ∩ P = Y` (for `Y ⊆ P`) number at most `C(#Pᶜ, k - #Y)` (none when `#Y > k`). -/
+theorem card_trace_le {α : Type*} [Fintype α] [DecidableEq α] {k : ℕ} {P Y : Finset α}
+    (hY : Y ⊆ P) :
+    #((powersetCard k (univ : Finset α)).filter fun C => C ∩ P = Y) ≤ (#Pᶜ).choose (k - #Y) := by
+  by_cases hYk : #Y ≤ k
+  · exact (card_trace_eq hY hYk).le
+  · rw [card_eq_zero.2]
+    · exact Nat.zero_le _
+    · ext C
+      simp only [Finset.mem_filter, mem_powersetCard, subset_univ, true_and, notMem_empty,
+        iff_false, not_and]
+      intro hC hCY
+      have := card_le_card (inter_subset_left (s₁ := C) (s₂ := P))
+      rw [hCY] at this
+      omega
+
+/-- **A point missed by many sets (averaging).** For a nonempty `Q` and a family `D` of
+`a`-subsets of `Q`, some `x ∈ Q` lies outside at least the share `(#Q - a) / #Q` of the members:
+`#D (#Q - a) ≤ #Q · #{X ∈ D | x ∉ X}` (double count the pairs `x ∈ Q \ X`). -/
+theorem exists_many_avoid {α : Type*} [DecidableEq α] {Q : Finset α} (hQ : Q.Nonempty)
+    {D : Finset (Finset α)} {a : ℕ} (hD : ∀ X ∈ D, X ⊆ Q ∧ #X = a) :
+    ∃ x ∈ Q, #D * (#Q - a) ≤ #Q * #(D.filter (x ∉ ·)) := by
+  have hsum : ∑ x ∈ Q, #(D.filter (x ∉ ·)) = #D * (#Q - a) := by
+    have := sum_card_bipartiteAbove_eq_sum_card_bipartiteBelow (s := Q) (t := D)
+      (fun x X => x ∉ X)
+    simp only [bipartiteAbove, bipartiteBelow] at this
+    rw [this, sum_const_nat]
+    intro X hX
+    rw [← sdiff_eq_filter, card_sdiff_of_subset (hD X hX).1, (hD X hX).2]
+  obtain ⟨x, hx, h⟩ := exists_le_of_sum_le hQ (f := fun _ => #D * (#Q - a))
+    (g := fun x => #Q * #(D.filter (x ∉ ·))) (by rw [sum_const, ← mul_sum, hsum, smul_eq_mul])
+  exact ⟨x, hx, h⟩
+
+/-- **Replacing part of a largest family.** If `𝒜` is a largest family with property `Q`
+(`Q ℬ → #ℬ ≤ #𝒜`), and removing `ℛ` from `𝒜` and adding `𝒩` (disjoint from `𝒜`) keeps `Q`,
+then `#𝒩 ≤ #ℛ`. The exchange step of extremal arguments (e.g. Ahlswede–Khachatrian). -/
+theorem card_le_of_replace {β : Type*} [DecidableEq β] {Q : Finset β → Prop}
+    {𝒜 ℛ 𝒩 : Finset β} (hmax : ∀ ℬ, Q ℬ → #ℬ ≤ #𝒜) (hdisj : Disjoint 𝒜 𝒩)
+    (hQ : Q ((𝒜 \ ℛ) ∪ 𝒩)) : #𝒩 ≤ #ℛ := by
+  have h1 := hmax _ hQ
+  rw [card_union_of_disjoint (disjoint_of_subset_left sdiff_subset hdisj)] at h1
+  have h2 := card_sdiff_add_card_inter 𝒜 ℛ
+  have h3 := card_le_card (inter_subset_right (s₁ := 𝒜) (s₂ := ℛ))
+  omega
+
 end AquiferMemo
