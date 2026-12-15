@@ -130,6 +130,9 @@ section or more than 10 `check` calls).
   `/clear`. The next segment resumes from the plan's current state, the `次:` line and `check`.
 
 ### 5. Finish
+- In dogfooding, moving helpers to the memo (choosing general lemmas, docstrings, the
+  `check(imports=…, only=…)` of the draft) goes to a fresh subagent too; the parent does not read
+  the memo files (`dogfood/README.md` rule 5a, ADR 0030).
 - `verify` the work file (fresh compile with its own imports, axioms audited). Only `L1` trust
   counts as proved.
 - Final log entry: what was reused and how it was found, what was searched for and not found,

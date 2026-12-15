@@ -46,6 +46,7 @@
 | [0027](0027-prior-art-minimal.md) | 先行調査の最小版: `search(source=…)` に作業ファイル・公開リポジトリの索引・コード検索のリンクを付ける（取り込まず、リンクだけ） | Accepted |
 | [0028](0028-lookups-through-aquifer.md) | 調べ物は Aquifer を通す: served のソースとメモへの grep をフックで止める | Accepted |
 | [0029](0029-paper-reading-and-outline-subagents.md) | 論文を読む段と投稿の証明の概略を subagent に任せる | Accepted |
+| [0030](0030-finish-memo-subagent-size-normalized-metrics.md) | Finish のメモの移動を subagent に任せ、問題ごとの数を証明の大きさで割る | Accepted |
 
 ## 雛形
 

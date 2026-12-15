@@ -132,6 +132,36 @@ def counted_calls(text: str, calls: list[dict]) -> dict[str, int] | None:
             "search_source": kinds[("search", "source")]}
 
 
+def work_file(log: Path, text: str) -> Path | None:
+    """The log's work file: the `dogfood/*.lean` it names most, else the one file for its Erdős
+    number (older logs name it only by its theorem), else the one sharing most letters with the log."""
+    names = Counter(n for n in re.findall(r"(?:dogfood/)?\b([A-Z]\w*\.lean)", text)
+                    if (ROOT / "dogfood" / n).exists())
+    num = re.match(r"\d{4}-\d\d-\d\d-erdos(\d+)-", log.name)
+    same = sorted((ROOT / "dogfood").glob(f"Erdos{num.group(1)}[A-Z]*.lean")) if num else []
+    named = [ROOT / "dogfood" / n for n, _ in names.most_common()]
+    for f in named:
+        if not same or f in same:
+            return f
+    if not same:
+        return None
+    stem = log.stem.split("-", 3)[-1].replace("-", "").lower()
+    return max(same, key=lambda f: len(set(f.stem.lower()[5:]) & set(stem)))
+
+
+def peak_lines(f: Path) -> int:
+    """Largest line count the file had in any commit: memo moves shrink the final file."""
+    out = subprocess.run(["git", "-C", str(ROOT), "log", "--reverse", "--numstat", "--format=",
+                          "--", str(f.relative_to(ROOT))], capture_output=True, text=True).stdout
+    n = peak = 0
+    for line in out.splitlines():
+        parts = line.split("\t")
+        if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit():
+            n += int(parts[0]) - int(parts[1])
+            peak = max(peak, n)
+    return max(peak, len(f.read_text().splitlines()))
+
+
 def problem_table() -> None:
     """One row per dogfood log that has a `## 数字` block (ADR 0025), oldest first."""
     rows = []
@@ -149,6 +179,15 @@ def problem_table() -> None:
                 if kv.get(k) == "?":
                     kv[k] = f"{n}*"
                     filled = True
+        work = work_file(p, text)
+        if work:
+            # size of the proof: per-problem counts are compared per 100 lines (ADR 0030)
+            lines = peak_lines(work)
+            kv["lines"] = str(lines)
+            for k, out in (("check", "chk100"), ("friction_cost", "cost100")):
+                v = kv.get(k, "?").rstrip("*")
+                if v.isdigit() and lines:
+                    kv[out] = f"{100 * int(v) / lines:.1f}"
         rows.append((p.stem[:26], kv))
     print(f"## problems with a 数字 block: {len(rows)}")
     if not rows:
@@ -156,9 +195,10 @@ def problem_table() -> None:
     short = {"search_query": "sq", "search_name": "sn", "search_source": "ss", "grep_outside": "grep",
              "memo_added": "m+", "memo_reused": "mre", "prior_art": "prior", "friction": "fr",
              "friction_cost": "cost", "fixed_now": "fix"}
-    print(f"{'log':26} " + " ".join(f"{short.get(k, k):>6}" for k in NUMBER_KEYS))
+    keys = NUMBER_KEYS + ["lines", "chk100", "cost100"]
+    print(f"{'log':26} " + " ".join(f"{short.get(k, k):>6}" for k in keys))
     for name, kv in rows:
-        print(f"{name:26} " + " ".join(f"{kv.get(k, '-')[:6]:>6}" for k in NUMBER_KEYS))
+        print(f"{name:26} " + " ".join(f"{kv.get(k, '-')[:6]:>6}" for k in keys))
     if filled:
         print("(* counted from dogfood/calls.ndjson, the server's call log)")
 

@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-15（Erdős 82 `F_upper_bound` の Palomar 申請）
+最終更新: 2026-12-15（ふりかえり 9）
 
 ## 目標と今の進め方
 
@@ -24,15 +24,16 @@
 
 ## 次の作業
 
-進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [8 回目](retro/2026-12-11.md)）。
+進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [9 回目](retro/2026-12-15.md)）。
 
-1. 次: [ふりかえり](retro/README.md) 9（3 問ごと）と改修の周 19（候補が 5 件を超え、回数 2 の候補がある。規則 4）
-2. その後: 次の問題（規則 1。83 から）
+1. 次: 改修の周 19（[Try] と回数 2 の候補をすべて。規則 4）
+2. その後: 次の問題（規則 1。83 から）。Finish のメモの移動は subagent（ADR 0030）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
 番号は [82 の記録](../dogfood/log/2026-12-11-erdos82-upper.md) の friction。
 
+- [Try] 先行調査が Palomar の登録簿を見ない `[2|30]`: 81 の Finish の 1（登録済みの PALOMAR-2026-10-29-000006 を出さず、費用 28）、82 の申請で登録簿 2143 件を手で走査。`search(source="erdos:N")` の `prior_art` に登録簿を足す（あわせて公開リポジトリの索引に kubakos/lean-proofs があるか確かめる）
 - 冒頭コメントの `/-` を含むパスで閉じないコメントになり、`check` が位置なしの「could not parse the file header」だけを返す `[1|6]`（2）
 - `open Filter` で `Finset`/`Filter` の同名が曖昧になり、`note_ambiguous` が型の合う改名先（`Finset.prod_le_prod₀`）を示さない `[2|5]`（10・12）
 - 宣言全体で heartbeats を使い切ったのに、`note_timeout_defeq` がインスタンスの違いを疑うよう示す `[1|4]`（15）
@@ -40,17 +41,14 @@
 - 関数を量化した補題を `rw` に `_` で渡すと失敗する `[1|3]`（4）
 - `gcongr` が自分で閉じた副ゴールが見えず、後の箇条が「No goals」や未使用で失敗する `[2|2]`（14・16）
 - 非推奨の置き換え先（`if_pos`→`ite_eq_left`、`ite_cond_eq_true`→`ite_eq_left_of_eq_true`）がそのまま置けない形 `[2|2]`（9・12）
-- `rcases` の「Quot.lift … is not an inductive datatype」`[2|2]`: 周 18 の `note_quot` は元の場面を MCP で再現できず単体テストだけ（81 の節 2）。82 の 11 でも同じエラー（原因は束縛変数の型が強制から `ℕ` になったこと。`note_monadic_bind` で分かった）
-- 推測した名前に無関係な `did_you_mean` だけが出る `[1|1]`: `Finset.sum_const_nat_mul_eq`（79 の節 2）。51・62 の先送りと同じ種類
-- その他 1 回・費用 2 以下: 82 の 5・6・7・11・13・17・18・19（投稿の準備の読み取りも `lookup_guard` が止める）・20（照合の `check` が 120 秒超）（ふりかえり 9 で捨てるか決める）
+- `rcases` の「Quot.lift … is not an inductive datatype」`[2|2]`: 周 18 の `note_quot` は元の場面を MCP で再現できず単体テストだけ（81 の節 2）。82 の 11 でも同じエラー（原因は束縛変数の型が強制から `ℕ` になったこと）
 
 ### 投稿の進行
 
-- Erdős 82 `variants.F_upper_bound` は 2026-12-15 に申請（submission `6hzaodz88cu0`、[nyapicom/erdos82-regular-induced](https://github.com/nyapicom/erdos82-regular-induced) commit dbb06e4）。登録簿・上流に先行なし。事前検査は警告・エラーなしで通過。審査はふりかえりで見る。[記録](../dogfood/log/2026-12-11-erdos82-upper.md)
-- Erdős 65 `parts.i` は [PALOMAR-2026-12-11-000048](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-11-000048&version=1) に登録済み。2026-12-13 に formal-conjectures の [#10438](https://github.com/google-deepmind/formal-conjectures/pull/10438) を提出。対象の Lean モジュールのローカルビルド、上流 CI、CLA 検査は通過。メンテナーのレビュー待ち。[記録](../dogfood/log/2026-12-06-erdos65-cycle-lengths.md)
-- Erdős 70 `erdos_rado` は [PALOMAR-2026-12-11-000051](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-11-000051&version=1) に登録済み。上流の既存リンクは PALOMAR-2026-11-27-000043。[記録](../dogfood/log/2026-12-10-erdos70-erdos-rado.md)
-- Erdős 80 `parts.i` は初回申請 `owzr3sewm98g` の審査指摘3件を [修正](https://github.com/nyapicom/erdos80-books/compare/20c76b0...183e095)。Lean ビルドと metadata v0.4 のスキーマ検証は通過。[修正後の事前検査](https://github.com/nyapicom/erdos80-books/actions/runs/49092624840) は警告・エラーなしで通過し、Palomar が再申請 `m6qx9sd11xvw` を受理。次は審査結果の確認。同じ定理の独立した証明をリンクする上流 [#8934](https://github.com/google-deepmind/formal-conjectures/pull/8934) は引き続き開いている。[記録](../dogfood/log/2026-12-11-erdos80-books.md)
-- Erdős 61 `bnss23`・`p5` は formal-conjectures の #9957・#10054 が 2026-12-10 にマージ済み（[記録](../dogfood/log/2026-12-03-erdos61-bnss23.md)）。投稿では formalization.yaml を `check-jsonschema` で確かめ、`classification.arxiv` を必ず書く
+- Erdős 82 `variants.F_upper_bound` は 2026-12-15 に申請（submission `6hzaodz88cu0`、[nyapicom/erdos82-regular-induced](https://github.com/nyapicom/erdos82-regular-induced) commit dbb06e4）。登録簿・上流に先行なし。事前検査は警告・エラーなしで通過。ふりかえり 9（同日）の時点で審査なし。[記録](../dogfood/log/2026-12-11-erdos82-upper.md)
+- Erdős 65 `parts.i`（[PALOMAR-…-000048](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-11-000048&version=1)）・70 `erdos_rado`（[…-000051](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-11-000051&version=1)）は登録済み。65 の上流 #10438 はマージ済み
+- Erdős 80 `parts.i` の再申請 `m6qx9sd11xvw` は審査で blocking・警告・コメントなし（2026-12-13）。**登録はユーザーの指示待ち**（登録の直前に審査を読み直す）。上流 [#8934](https://github.com/google-deepmind/formal-conjectures/pull/8934)（同じ定理の独立した証明）は開いたまま。[記録](../dogfood/log/2026-12-11-erdos80-books.md)
+- 投稿では formalization.yaml を `check-jsonschema` で確かめ、`classification.arxiv` を必ず書く
 
 ## 保留中（測定）
 
