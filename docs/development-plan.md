@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-16（Erdős 83 `variants.extremal`）
+最終更新: 2026-12-16（Erdős 83 `ahlswede_khachatrian` の Plan）
 
 ## 目標と今の進め方
 
@@ -26,7 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [9 回目](retro/2026-12-15.md)）。
 
-1. 次: 次の問題（規則 1。83 `ahlswede_khachatrian` から）。Finish のメモの移動は subagent（ADR 0030）。`prior_art.palomar` は 83 `extremal` で定理名の一致する登録を Plan の 1 回で出した（[記録](../dogfood/log/2026-12-15-erdos83-extremal.md)）。別名の登録の検出はまだ試されていない
+1. 次: Erdős 83 `ahlswede_khachatrian`（完全交差定理、数セッション）の Work 節 1。作業ファイル `dogfood/Erdos83AK.lean` の冒頭の「次:」、論文の要約 `dogfood/notes/erdos83-ak-paper.md`、[記録](../dogfood/log/2026-12-16-erdos83-ak.md)。先行の証明 joshlf/pnp（Apache-2.0）があり投稿しない。Aquifer の `prior_art` はこれを出せなかった（friction 1、費用 7）
 2. ふりかえり 10 は 84 以降の 2 問の後
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
