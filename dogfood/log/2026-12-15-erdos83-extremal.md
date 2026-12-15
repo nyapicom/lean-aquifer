@@ -1,6 +1,6 @@
 # Erdős 83 `variants.extremal` — 交わり 2 以上の族の上界が達成されること
 
-結果: in progress（Plan 2026-12-15）。
+結果: verify L1（2026-12-16。公理は `propext`・`Classical.choice`・`Quot.sound`）。先行の証明が Palomar に登録済みなので投稿しない。
 
 規則: 前回の 82 の次から served の版で番号順に、未証明の `research solved` を選ぶ。
 83 の `Erdos83.erdos_83`（上界）は served の版で `formal_proof`（plby/lean-proofs）があるので飛ばす。
@@ -44,3 +44,25 @@
 - 道具: `search(source="memo")` 1、`search(query=…)` 2、`search(name=…)` 2（同名・同等の既存なし）、`check(imports=["Mathlib"], only=…)` 1（passed）、`check` 作業ファイル 1（passed、L1 10、sorry なし）。`memo_sync.py` で 523 件。
 - friction:
   1. メモ側の `open Filter` で `mem_sdiff` が `Finset.mem_sdiff` と `Filter.mem_sdiff` の曖昧になり、`memo_sync` の `lake build` が 7 エラーで失敗（作業ファイルは `open Finset` だけなので通っていた）。`Finset.mem_sdiff` に書き換えて解決（費用: memo_sync 1 回分の再実行、約 4 分）。`check(imports=…, only=…)` は移動前に使えば `opens_in_effect` で気づけたはずで、順序を誤った。
+
+## 親の Finish
+
+- `verify(Erdos83Extremal.erdos_83_extremal)` をメモの移動の前後に 1 回ずつ: 通過、L1。
+- 候補の振り分け: Finish の friction 1 を開発計画の改修候補へ（`[1|1]`）。
+- コミットの署名（1Password）が一時的に失敗し、ユーザーが復旧してから続けた（道具の外の中断）。
+
+## 数字
+check: ?
+verify: ?
+search_query: ?
+search_name: ?
+search_source: ?
+grep_outside: 0
+papers: 0
+memo_added: 3
+memo_reused: 0
+prior_art: before
+clears: 1
+friction: 1
+friction_cost: 1
+fixed_now: 0

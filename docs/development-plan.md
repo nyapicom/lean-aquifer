@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-15（改修の周 19）
+最終更新: 2026-12-16（Erdős 83 `variants.extremal`）
 
 ## 目標と今の進め方
 
@@ -14,19 +14,20 @@
 |---|---|---|
 | 段階 1（解析） | 主張の完全一致の重複は小さい（コーパス内 0.3%）。同じ問題の別々の形式化は正規化ではほぼ一致せず、出典では束ねられる | [ADR 0007](decisions/0007-stage1-findings-and-direction.md)〜[0009](decisions/0009-l2-minimal.md)、`bench/stage1/` |
 | 段階 2（読み取り専用 MCP） | 基盤の補題は見つかれば効く（T4 で約 22% 短縮）。ただし AI が自分から検索を呼ぶかが律速 | [ADR 0010](decisions/0010-stage2-read-only-mcp.md)〜[0014](decisions/0014-natural-language-search.md)、`bench/` |
-| ドッグフーディング（31 問） | すべて verify L1（競技の幾何 3 問、formal-conjectures の Erdős 26 主張: 16・30 の 7 主張・36・41・43・44・50 `schoenberg`・`singular`・53 `upper`・59 EFR・61 `erha89`・`bnss23`・`p5`・`c5`・65 `parts.i`・70 `erdos_rado`・78 `nonconstructive`・79 `erdos_79`・80 `parts.i`・81 `variants.split`・82 `F_upper_bound`・168）。問題をまたいだメモの使用は 13 / 24（同じ分野が続いたとき）。道具の使われ方は ADR 0024 の表 | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
+| ドッグフーディング（32 問） | すべて verify L1（競技の幾何 3 問、formal-conjectures の Erdős 27 主張: 16・30 の 7 主張・36・41・43・44・50 `schoenberg`・`singular`・53 `upper`・59 EFR・61 `erha89`・`bnss23`・`p5`・`c5`・65 `parts.i`・70 `erdos_rado`・78 `nonconstructive`・79 `erdos_79`・80 `parts.i`・81 `variants.split`・82 `F_upper_bound`・83 `extremal`・168）。問題をまたいだメモの使用は 13 / 25（同じ分野が続いたとき）。道具の使われ方は ADR 0024 の表 | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
 
 ## 現在地
 
 - 動いているもの: MCP の `search`（goal・出典・名前・言葉。言葉の検索は `AQUIFER_NL_MATHLIB=on` で Mathlib も対象。ADR 0023）、`check`（候補・`did_you_mean`・`deprecated`）、`verify`、`get`・`expand`・`resolve`、試行の記録
-- 証明済み: `dogfood/*.lean`（作業ファイル 30 個）。メモは `dogfood/Memo/*.lean` の 17 分野・計 520 件（memo_sync の数）（一覧は `search(source="memo")`）
+- 証明済み: `dogfood/*.lean`（作業ファイル 31 個）。メモは `dogfood/Memo/*.lean` の 17 分野・計 523 件（memo_sync の数）（一覧は `search(source="memo")`）
 - 起動・メモの同期・回帰テストは [dogfood/README.md](../dogfood/README.md) の「道具と場所」
 
 ## 次の作業
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [9 回目](retro/2026-12-15.md)）。
 
-1. 次: 次の問題（規則 1。83 から）。Finish のメモの移動は subagent（ADR 0030）。周 19 で直した Palomar の先行調査（`prior_art.palomar`）を Plan で使い、効いたかを記録に書く
+1. 次: 次の問題（規則 1。83 `ahlswede_khachatrian` から）。Finish のメモの移動は subagent（ADR 0030）。`prior_art.palomar` は 83 `extremal` で定理名の一致する登録を Plan の 1 回で出した（[記録](../dogfood/log/2026-12-15-erdos83-extremal.md)）。別名の登録の検出はまだ試されていない
+2. ふりかえり 10 は 84 以降の 2 問の後
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
@@ -36,6 +37,7 @@
 - 宣言全体で heartbeats を使い切ったのに、`note_timeout_defeq` がインスタンスの違いを疑うよう示す `[1|4]`（15）
 - `rw`・`simp only` が表示の同じ別インスタンス（`Classical` と `DecidableEq`）で失敗し、`note_hidden_args` が出ない `[1|3]`（8）
 - 関数を量化した補題を `rw` に `_` で渡すと失敗する `[1|3]`（4）
+- メモへ移すと移動先の `open Filter` で名前が曖昧になり、`memo_sync` の build まで分からない（移動前の `check(imports=…, only=…)` を飛ばした）`[1|1]`（[83](../dogfood/log/2026-12-15-erdos83-extremal.md) Finish 1）
 
 ### 投稿の進行
 
