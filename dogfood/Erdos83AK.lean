@@ -21,7 +21,7 @@ Proof plan (`pre L = {x | x < L}`, `fam r` = k-sets with `≥ t + r` elements in
    `𝒜 ⊆ fam ρ` (`exists_subset_fam`), and `#F ≤ #𝒜 ≤ #(fam _)`.
 Paper notes (steps with page numbers, Mathlib names, edge cases): dogfood/notes/erdos83-ak-paper.md.
 
-次: Finish. All sections done, no `sorry`; `verify Erdos83AK.erdos_83_ak` passes (L1, 2026-12-16).
+次: done (Finish 2026-12-16, memo moved to Intersecting/Counting). All sections done, no `sorry`; `verify Erdos83AK.erdos_83_ak` passes (L1, 2026-12-16).
 Section 3 (`prefix_descent`) is proved in trace form via defects (`defects`, `no_defect`, cases
 (a) `noncentral_le` + `arith_noncentral`, (b) `central_le` + `exists_many_avoid` + `arith_central`).
 General lemmas (shifting, duality, traces of left-compressed families; prescribed traces,
