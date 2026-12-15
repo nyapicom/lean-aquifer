@@ -2,7 +2,8 @@
 Memo entries on counting and averages (Aquifer dogfooding, 2026-12).
 From the proof of Erdős 168 `variants.limit_exists` (dogfood/Erdos168Limit.lean), and the second
 moment and lattice-point entries from Erdős 80 `parts.i` (dogfood/Erdos80Books.lean), and the
-averaging and mapped-out entries from Erdős 81 for split graphs (dogfood/Erdos81Split.lean).
+averaging and mapped-out entries from Erdős 81 for split graphs (dogfood/Erdos81Split.lean),
+and the trace entries from Erdős 83 `variants.extremal` (dogfood/Erdos83Extremal.lean).
 Apache-2.0.
 -/
 import Mathlib
@@ -482,5 +483,85 @@ theorem choose_le_exp_mul_pow (T m : ℕ) (hm : 0 < m) :
   rw [div_mul_eq_mul_div, le_div_iff₀ (by positivity)]
   calc (T : ℝ) ^ m * (m : ℝ) ^ m ≤ T ^ m * (Real.exp m * m.factorial) := by gcongr
     _ = Real.exp m * T ^ m * m.factorial := by ring
+
+/-! ### Traces of subsets on a fixed set (from Erdős 83 `variants.extremal`,
+dogfood/Erdos83Extremal.lean) -/
+
+/-- **Two traces on `s` overlap.** `#(A ∩ s) + #(B ∩ s) ≤ #s + #(A ∩ B ∩ s)`: inclusion-exclusion
+inside `s`. Use it to show that two sets each meeting `s` in more than half of `s` share elements
+(e.g. `#(A ∩ s), #(B ∩ s) ≥ m + 1` with `#s = 2m` give `#(A ∩ B) ≥ 2`, an intersecting family). -/
+theorem card_inter_inter_ge {α : Type*} [DecidableEq α] (s A B : Finset α) :
+    #(A ∩ s) + #(B ∩ s) ≤ #s + #(A ∩ B ∩ s) := by
+  have h := card_union_add_card_inter (A ∩ s) (B ∩ s)
+  have h1 : #((A ∩ s) ∪ (B ∩ s)) ≤ #s :=
+    card_le_card (union_subset inter_subset_right inter_subset_right)
+  have h2 : (A ∩ s) ∩ (B ∩ s) = A ∩ B ∩ s := by
+    ext x; simp only [mem_inter]; tauto
+  rw [h2] at h
+  omega
+
+/-- **Trace of the complement.** `#(Aᶜ ∩ s) = #s - #(A ∩ s)` in a finite type. Use it with the
+bijection `A ↦ Aᶜ` to swap the families "many elements in `s`" and "few elements in `s`". -/
+theorem card_compl_inter {α : Type*} [Fintype α] [DecidableEq α] (s A : Finset α) :
+    #(Aᶜ ∩ s) = #s - #(A ∩ s) := by
+  have h1 : Aᶜ ∩ s = s \ A := by
+    ext x; simp only [mem_inter, mem_compl, Finset.mem_sdiff]; tauto
+  have h2 := card_sdiff_add_card_inter s A
+  rw [h1, inter_comm A s]
+  omega
+
+/-- **Subsets with a prescribed trace size (Vandermonde term).** The number of `(i + j)`-subsets
+of a finite type meeting `s` in exactly `i` elements is `C(#s, i) · C(#sᶜ, j)` (split `A` into
+`A ∩ s` and `A \ s`). Use it to count the middle layer when sorting `k`-subsets by how many
+elements they have in a fixed half. -/
+theorem card_powersetCard_inter_eq {α : Type*} [Fintype α] [DecidableEq α] (s : Finset α)
+    (i j : ℕ) :
+    #{A ∈ powersetCard (i + j) (univ : Finset α) | #(A ∩ s) = i} =
+      (#s).choose i * (#sᶜ).choose j := by
+  rw [← card_powersetCard i s, ← card_powersetCard j sᶜ, ← card_product]
+  refine card_nbij' (fun A => (A ∩ s, A \ s)) (fun p => p.1 ∪ p.2) ?_ ?_ ?_ ?_
+  · intro A hA
+    simp only [coe_filter, mem_powersetCard, subset_univ, true_and, Set.mem_ofPred_eq] at hA
+    simp only [coe_product, Set.mem_prod, mem_coe, mem_powersetCard]
+    have h := card_sdiff_add_card_inter A s
+    refine ⟨⟨inter_subset_right, hA.2⟩, ?_, by omega⟩
+    intro x hx; simp only [Finset.mem_sdiff] at hx; simpa using hx.2
+  · rintro ⟨X, Y⟩ hp
+    simp only [coe_product, Set.mem_prod, mem_coe, mem_powersetCard] at hp
+    obtain ⟨⟨hXs, hX⟩, hYs, hY⟩ := hp
+    have hd : Disjoint X Y := by
+      rw [disjoint_left]; intro x hx hy
+      have := hYs hy; simp only [mem_compl] at this; exact this (hXs hx)
+    have hi : (X ∪ Y) ∩ s = X := by
+      ext x; simp only [mem_inter, mem_union]
+      constructor
+      · rintro ⟨hx | hx, hxs⟩
+        · exact hx
+        · have := hYs hx; simp only [mem_compl] at this; exact absurd hxs this
+      · intro hx; exact ⟨Or.inl hx, hXs hx⟩
+    simp only [coe_filter, mem_powersetCard, subset_univ, true_and, Set.mem_ofPred_eq]
+    rw [card_union_of_disjoint hd, hi]
+    omega
+  · intro A _
+    ext x; simp only [mem_union, mem_inter, Finset.mem_sdiff]; tauto
+  · rintro ⟨X, Y⟩ hp
+    simp only [coe_product, Set.mem_prod, mem_coe, mem_powersetCard] at hp
+    obtain ⟨⟨hXs, -⟩, hYs, -⟩ := hp
+    have hY : ∀ x ∈ Y, x ∉ s := fun x hx => by simpa using hYs hx
+    have hX : ∀ x ∈ X, x ∈ s := fun x hx => hXs hx
+    simp only [Prod.mk.injEq]
+    constructor
+    · ext x; simp only [mem_inter, mem_union]
+      constructor
+      · rintro ⟨hx | hx, hxs⟩
+        · exact hx
+        · exact absurd hxs (hY x hx)
+      · intro hx; exact ⟨Or.inl hx, hX x hx⟩
+    · ext x; simp only [Finset.mem_sdiff, mem_union]
+      constructor
+      · rintro ⟨hx | hx, hxs⟩
+        · exact absurd (hX x hx) hxs
+        · exact hx
+      · intro hx; exact ⟨Or.inr hx, hY x hx⟩
 
 end AquiferMemo

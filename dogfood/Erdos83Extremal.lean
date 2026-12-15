@@ -10,9 +10,11 @@ Proof plan (`low A = #(A ∩ L)`, `L = {i | i < 2n}`, `#L = 2n`):
 3. Middle: `#{A | #A = i + j, #(A ∩ s) = i} = C(#s, i) C(#sᶜ, j)` via `A ↦ (A ∩ s, A \ s)`.
 4. Arithmetic: `2 #F + C(2n,n)² = C(4n,2n)`.
 
-Next: Finish (verify, memo)
+General lemmas (`card_inter_inter_ge`, `card_compl_inter`, `card_powersetCard_inter_eq`) are in
+memo `AquiferMemo.Counting`.
 -/
 import FormalConjectures.ErdosProblems.«83»
+import AquiferMemo.Counting
 
 open Finset
 
@@ -30,36 +32,16 @@ lemma card_L (n : ℕ) : #(L n) = 2 * n := by
 def fam (n : ℕ) : Finset (Finset (Fin (4 * n))) :=
   {A ∈ powersetCard (2 * n) univ | n + 1 ≤ #(A ∩ L n)}
 
-/-- Two subsets each meeting a set of size `m` in more than `m / 2` elements share at least
-`a + b - m` of its elements. -/
-lemma card_inter_inter_ge {α : Type*} [DecidableEq α] (s A B : Finset α) :
-    #(A ∩ s) + #(B ∩ s) ≤ #s + #(A ∩ B ∩ s) := by
-  have h := card_union_add_card_inter (A ∩ s) (B ∩ s)
-  have h1 : #((A ∩ s) ∪ (B ∩ s)) ≤ #s :=
-    card_le_card (union_subset inter_subset_right inter_subset_right)
-  have h2 : (A ∩ s) ∩ (B ∩ s) = A ∩ B ∩ s := by
-    ext x; simp only [mem_inter]; tauto
-  rw [h2] at h
-  omega
-
 lemma two_le_card_inter (n : ℕ) {A B : Finset (Fin (4 * n))} (hA : A ∈ fam n) (hB : B ∈ fam n) :
     2 ≤ #(A ∩ B) := by
   have hA' := (mem_filter.1 hA).2
   have hB' := (mem_filter.1 hB).2
-  have h := card_inter_inter_ge (L n) A B
+  have h := AquiferMemo.card_inter_inter_ge (L n) A B
   have h1 : #(A ∩ B ∩ L n) ≤ #(A ∩ B) := card_le_card inter_subset_left
   rw [card_L] at h
   omega
 
 /-! ### Section 2: complement -/
-
-lemma card_compl_inter {α : Type*} [Fintype α] [DecidableEq α] (s A : Finset α) :
-    #(Aᶜ ∩ s) = #s - #(A ∩ s) := by
-  have h1 : Aᶜ ∩ s = s \ A := by
-    ext x; simp only [mem_inter, mem_compl, mem_sdiff]; tauto
-  have h2 := card_sdiff_add_card_inter s A
-  rw [h1, inter_comm A s]
-  omega
 
 /-- The families with at least `n + 1` and at most `n - 1` elements in `L n` have the same size. -/
 lemma card_fam_eq_card_low (n : ℕ) :
@@ -74,75 +56,24 @@ lemma card_fam_eq_card_low (n : ℕ) :
     simp only [fam, coe_filter, Set.mem_ofPred_eq, mem_powersetCard, subset_univ, true_and]
       at hA ⊢
     refine ⟨hc A hA.1, ?_⟩
-    rw [card_compl_inter, card_L]
+    rw [AquiferMemo.card_compl_inter, card_L]
     have := hle A
     omega
   · intro A hA
     simp only [fam, coe_filter, Set.mem_ofPred_eq, mem_powersetCard, subset_univ, true_and]
       at hA ⊢
     refine ⟨hc A hA.1, ?_⟩
-    rw [card_compl_inter, card_L]
+    rw [AquiferMemo.card_compl_inter, card_L]
     omega
   · intro A _; simp
   · intro A _; simp
 
 /-! ### Section 3: middle layer -/
 
-/-- The number of `(i + j)`-subsets meeting `s` in exactly `i` elements is `C(#s, i) C(#sᶜ, j)`. -/
-lemma card_powersetCard_inter_eq {α : Type*} [Fintype α] [DecidableEq α] (s : Finset α)
-    (i j : ℕ) :
-    #{A ∈ powersetCard (i + j) (univ : Finset α) | #(A ∩ s) = i} =
-      (#s).choose i * (#sᶜ).choose j := by
-  rw [← card_powersetCard i s, ← card_powersetCard j sᶜ, ← card_product]
-  refine card_nbij' (fun A => (A ∩ s, A \ s)) (fun p => p.1 ∪ p.2) ?_ ?_ ?_ ?_
-  · intro A hA
-    simp only [coe_filter, mem_powersetCard, subset_univ, true_and, Set.mem_ofPred_eq] at hA
-    simp only [coe_product, Set.mem_prod, mem_coe, mem_powersetCard]
-    have h := card_sdiff_add_card_inter A s
-    refine ⟨⟨inter_subset_right, hA.2⟩, ?_, by omega⟩
-    intro x hx; simp only [mem_sdiff] at hx; simpa using hx.2
-  · rintro ⟨X, Y⟩ hp
-    simp only [coe_product, Set.mem_prod, mem_coe, mem_powersetCard] at hp
-    obtain ⟨⟨hXs, hX⟩, hYs, hY⟩ := hp
-    have hd : Disjoint X Y := by
-      rw [disjoint_left]; intro x hx hy
-      have := hYs hy; simp only [mem_compl] at this; exact this (hXs hx)
-    have hi : (X ∪ Y) ∩ s = X := by
-      ext x; simp only [mem_inter, mem_union]
-      constructor
-      · rintro ⟨hx | hx, hxs⟩
-        · exact hx
-        · have := hYs hx; simp only [mem_compl] at this; exact absurd hxs this
-      · intro hx; exact ⟨Or.inl hx, hXs hx⟩
-    simp only [coe_filter, mem_powersetCard, subset_univ, true_and, Set.mem_ofPred_eq]
-    rw [card_union_of_disjoint hd, hi]
-    omega
-  · intro A _
-    ext x; simp only [mem_union, mem_inter, mem_sdiff]; tauto
-  · rintro ⟨X, Y⟩ hp
-    simp only [coe_product, Set.mem_prod, mem_coe, mem_powersetCard] at hp
-    obtain ⟨⟨hXs, -⟩, hYs, -⟩ := hp
-    have hY : ∀ x ∈ Y, x ∉ s := fun x hx => by simpa using hYs hx
-    have hX : ∀ x ∈ X, x ∈ s := fun x hx => hXs hx
-    simp only [Prod.mk.injEq]
-    constructor
-    · ext x; simp only [mem_inter, mem_union]
-      constructor
-      · rintro ⟨hx | hx, hxs⟩
-        · exact hx
-        · exact absurd hxs (hY x hx)
-      · intro hx; exact ⟨Or.inl hx, hX x hx⟩
-    · ext x; simp only [mem_sdiff, mem_union]
-      constructor
-      · rintro ⟨hx | hx, hxs⟩
-        · exact absurd (hX x hx) hxs
-        · exact hx
-      · intro hx; exact ⟨Or.inr hx, hY x hx⟩
-
 lemma card_mid (n : ℕ) :
     #{A ∈ powersetCard (2 * n) (univ : Finset (Fin (4 * n))) | #(A ∩ L n) = n} =
       (2 * n).choose n ^ 2 := by
-  have h := card_powersetCard_inter_eq (L n) n n
+  have h := AquiferMemo.card_powersetCard_inter_eq (L n) n n
   rw [show n + n = 2 * n by ring] at h
   rw [h, card_compl, Fintype.card_fin, card_L, show 4 * n - 2 * n = 2 * n by omega, sq]
 

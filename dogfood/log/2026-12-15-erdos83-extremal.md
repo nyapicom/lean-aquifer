@@ -37,3 +37,10 @@
 - 最初の `check` の style 警告で `Set.mem_setOf_eq` の非推奨（置換先 `Set.mem_ofPred_eq`）が分かり、置換した。
 - メモの再利用なし（Counting・Overlap は使わず、Mathlib の補題で足りた）。
 - friction: なし
+
+## Finish（メモ、subagent）
+
+- 移動: `card_inter_inter_ge`・`card_compl_inter`・`card_powersetCard_inter_eq` を `dogfood/Memo/Counting.lean`（`AquiferMemo`、節「Traces of subsets on a fixed set」）へ。作業ファイルは `import AquiferMemo.Counting` にして局所の写しを消し、`AquiferMemo.` 付きで使う。`card_inter_inter_ge` の docstring は内容と合っていなかったので書き直した。
+- 道具: `search(source="memo")` 1、`search(query=…)` 2、`search(name=…)` 2（同名・同等の既存なし）、`check(imports=["Mathlib"], only=…)` 1（passed）、`check` 作業ファイル 1（passed、L1 10、sorry なし）。`memo_sync.py` で 523 件。
+- friction:
+  1. メモ側の `open Filter` で `mem_sdiff` が `Finset.mem_sdiff` と `Filter.mem_sdiff` の曖昧になり、`memo_sync` の `lake build` が 7 エラーで失敗（作業ファイルは `open Finset` だけなので通っていた）。`Finset.mem_sdiff` に書き換えて解決（費用: memo_sync 1 回分の再実行、約 4 分）。`check(imports=…, only=…)` は移動前に使えば `opens_in_effect` で気づけたはずで、順序を誤った。
