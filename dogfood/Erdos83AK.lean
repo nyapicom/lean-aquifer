@@ -21,9 +21,13 @@ Proof plan (`pre L = {x | x < L}`, `fam r` = k-sets with `≥ t + r` elements in
    `𝒜 ⊆ fam ρ` (`exists_subset_fam`), and `#F ≤ #𝒜 ≤ #(fam _)`.
 Paper notes (steps with page numbers, Mathlib names, edge cases): dogfood/notes/erdos83-ak-paper.md.
 
-次: Work section 2 (subagent): `choose_r`, `cross_union`, `exists_subset_fam`, `prefixInv_window`
-(from `prefix_descent` by descent from `L = n`, start `prefixInv_of_le`). Then `prefix_descent` (AK Lemma 6).
-Section 1 is done (shifting, weight argument, duality helpers `mem_dualSet`, `card_dual`, …).
+次: Work section 3 (subagent): `prefix_descent` (AK Lemma 6, pp. 129–132), the only `sorry` left.
+Suggested split: defect traces `X ⊆ pre (L-1)` with `X ∪ {L-1}` a minimal trace, layered by `#X`;
+helpers for Lemma 1 (traces t-intersect), Lemma 5 (`+1` by shifting `L-1 → x`), the trace counting
+`#{k-sets with trace X} = C(n-L, k-#X)` (memo `card_powersetCard_inter_eq`), then the low-layer H-argument,
+case (a) (non-central layers, (3.7)–(3.11)) and case (b) (central layer, pigeonhole, (3.17)). Reuse
+`exists_push` / `mem_of_trace_subset` (trace up-closure) from section 2.
+Sections 1–2 are done (shifting, weight argument, duality helpers `mem_dualSet`, `card_dual`, …).
 -/
 import FormalConjectures.ErdosProblems.«83»
 
@@ -299,7 +303,16 @@ lemma prefix_descent {k t r L : ℕ} (ht : 1 ≤ t) (htk : t ≤ k) (hn : 2 * k 
 lemma prefixInv_window {k t r : ℕ} (ht : 1 ≤ t) (htk : t ≤ k) (hn : 2 * k < n + t)
     (hr : (k - t + 1) * (t + 2 * r + 1) < n * (r + 1)) {𝒜 : Finset (Finset (Fin n))}
     (hopt : Optimal k t 𝒜) (hlc : LeftComp 𝒜) : PrefixInv k 𝒜 (t + 2 * r) := by
-  sorry
+  have key : ∀ d, PrefixInv k 𝒜 (t + 2 * r + (n - d)) := by
+    intro d
+    induction d with
+    | zero => exact prefixInv_of_le 𝒜 (by omega)
+    | succ d ih =>
+      by_cases hd : d < n
+      · have := prefix_descent ht htk hn hr hopt hlc (by omega) ih
+        rwa [show t + 2 * r + (n - d) - 1 = t + 2 * r + (n - (d + 1)) by omega] at this
+      · rwa [show n - (d + 1) = n - d by omega]
+  simpa using key n
 
 /-! ### Section 2: choice of `r`, Lemma 7 of AK, assembly -/
 
@@ -308,7 +321,140 @@ lemma prefixInv_window {k t r : ℕ} (ht : 1 ≤ t) (htk : t ≤ k) (hn : 2 * k 
 lemma choose_r {n k t : ℕ} (ht : 2 ≤ t) (htk : t ≤ k) (hn : 2 * k < n + t) :
     ∃ r ρ : ℕ, ρ ≤ r ∧ r ≤ ρ + 1 ∧ ρ ≤ k - t ∧
       (k - t + 1) * (t + 2 * r + 1) < n * (r + 1) ∧ n * ρ < (k - t + 1) * (t + 2 * ρ - 1) := by
-  sorry
+  generalize hcdef : k - t + 1 = c
+  have hc1 : 1 ≤ c := by omega
+  have hnc : 2 * c + t ≤ n + 1 := by omega
+  have hex : ∃ r, c * (t + 2 * r + 1) < n * (r + 1) :=
+    ⟨c, by nlinarith [Nat.mul_le_mul_right (c + 1) hnc]⟩
+  obtain ⟨r, hr, hmin⟩ : ∃ r, c * (t + 2 * r + 1) < n * (r + 1) ∧
+      ∀ m < r, ¬ c * (t + 2 * m + 1) < n * (m + 1) :=
+    ⟨Nat.find hex, Nat.find_spec hex, fun m hm => Nat.find_min hex hm⟩
+  have hrc : r ≤ c := by
+    by_contra h
+    exact hmin c (by omega) (by nlinarith [Nat.mul_le_mul_right (c + 1) hnc])
+  by_cases h1 : n * r < c * (t + 2 * r - 1)
+  · refine ⟨r, r, le_rfl, by omega, ?_, hr, h1⟩
+    by_contra hcon
+    have hrc' : r = c := by omega
+    subst hrc'
+    have : (t + 2 * r - 1) * r ≤ n * r := Nat.mul_le_mul_right _ (by omega)
+    nlinarith
+  · have hr0 : r ≠ 0 := by
+      rintro h0
+      apply h1
+      rw [h0, Nat.mul_zero]
+      exact Nat.mul_pos (by omega) (by omega)
+    obtain ⟨s, rfl⟩ : ∃ s, r = s + 1 := ⟨r - 1, by omega⟩
+    have hm := hmin s (by omega)
+    rw [show t + 2 * (s + 1) - 1 = t + 2 * s + 1 by omega] at h1
+    refine ⟨s + 1, s, by omega, le_rfl, by omega, hr, ?_⟩
+    obtain ⟨u, hu⟩ : ∃ u, t + 2 * s + 1 = u + 2 := ⟨t + 2 * s - 1, by omega⟩
+    rw [show t + 2 * s - 1 = u by omega]
+    rw [hu] at h1 hm
+    nlinarith
+
+/-- Iterated left shifts: points `Z` below `L` missing from a member `A` of a left-compressed
+family can replace as many points of `A` at or above `L`. The result is a member of the same size
+whose trace on `pre n L` is `(A ∩ pre n L) ∪ Z`. -/
+lemma exists_push {L : ℕ} {𝒜 : Finset (Finset (Fin n))} (hlc : LeftComp 𝒜) {A : Finset (Fin n)}
+    (hA : A ∈ 𝒜) {Z : Finset (Fin n)} (hZ : Z ⊆ pre n L) (hZA : Disjoint Z A)
+    (hcard : #Z ≤ #(A \ pre n L)) :
+    ∃ A' ∈ 𝒜, A' ∩ pre n L = (A ∩ pre n L) ∪ Z ∧ #A' = #A := by
+  classical
+  induction Z using Finset.induction_on with
+  | empty => exact ⟨A, hA, by simp, rfl⟩
+  | @insert z Z hz ih =>
+    obtain ⟨A0, hA0, htr, hcA0⟩ := ih ((subset_insert _ _).trans hZ)
+      (disjoint_of_subset_left (subset_insert _ _) hZA)
+      ((card_le_card (subset_insert _ _)).trans hcard)
+    have hzL : z ∈ pre n L := hZ (mem_insert_self _ _)
+    have hzA : z ∉ A := disjoint_left.1 hZA (mem_insert_self _ _)
+    have hzA0 : z ∉ A0 := by
+      intro h
+      have : z ∈ A0 ∩ pre n L := mem_inter.2 ⟨h, hzL⟩
+      rw [htr] at this
+      simp only [mem_union, mem_inter] at this
+      tauto
+    have hdisj : Disjoint (A ∩ pre n L) Z := disjoint_left.2 fun x hx hxZ =>
+      disjoint_left.1 hZA (mem_insert_of_mem hxZ) (mem_inter.1 hx).1
+    have h1 := card_sdiff_add_card_inter A0 (pre n L)
+    have h2 := card_sdiff_add_card_inter A (pre n L)
+    rw [htr, card_union_of_disjoint hdisj] at h1
+    rw [card_insert_of_notMem hz] at hcard
+    obtain ⟨j, hj⟩ : (A0 \ pre n L).Nonempty := by
+      rw [← card_pos]; omega
+    rw [mem_sdiff] at hj
+    have hzj : z < j := by
+      have := hj.2
+      simp only [pre, mem_filter, mem_univ, true_and, not_lt] at hzL this
+      exact Fin.lt_def.2 (by omega)
+    refine ⟨insert z (A0.erase j), hlc z j hzj A0 hA0 hj.1 hzA0, ?_, ?_⟩
+    · ext x
+      have hx := congrArg (x ∈ ·) htr
+      simp only [mem_inter, mem_union, eq_iff_iff] at hx
+      simp only [mem_inter, mem_insert, mem_erase, mem_union]
+      by_cases hxz : x = z
+      · subst hxz; simp [hzL]
+      · by_cases hxj : x = j
+        · subst hxj
+          have : x ∉ Z := fun h => hj.2 (hZ (mem_insert_of_mem h))
+          simp [hj.2, hxz, this]
+        · simp only [hxz, hxj, false_or, ne_eq, not_false_eq_true, true_and]
+          tauto
+    · rw [card_insert_of_notMem (by simp [hzA0]), card_erase_of_mem hj.1, hcA0]
+      have : 0 < #A0 := card_pos.2 ⟨j, hj.1⟩
+      omega
+
+/-- In a left-compressed `k`-uniform family invariant on `pre n L`, membership is up-closed in
+the trace: a `k`-set containing the trace of a member on `pre n L` is a member. -/
+lemma mem_of_trace_subset {k L : ℕ} {𝒜 : Finset (Finset (Fin n))} (hu : Uniform k 𝒜)
+    (hlc : LeftComp 𝒜) (hinv : PrefixInv k 𝒜 L) {B B' : Finset (Fin n)} (hB : B ∈ 𝒜)
+    (hB' : #B' = k) (hsub : B ∩ pre n L ⊆ B') : B' ∈ 𝒜 := by
+  classical
+  set Z := (B' ∩ pre n L) \ B with hZdef
+  have hZeq : (B ∩ pre n L) ∪ Z = B' ∩ pre n L := by
+    ext x
+    simp only [Z, mem_union, mem_sdiff, mem_inter]
+    constructor
+    · rintro (h | h)
+      · exact ⟨hsub (mem_inter.2 h), h.2⟩
+      · exact h.1
+    · intro h
+      by_cases hx : x ∈ B
+      · exact Or.inl ⟨hx, h.2⟩
+      · exact Or.inr ⟨h, hx⟩
+  have hdisj : Disjoint (B ∩ pre n L) Z :=
+    disjoint_left.2 fun x hx hxZ => (mem_sdiff.1 hxZ).2 (mem_inter.1 hx).1
+  have h1 := card_union_of_disjoint hdisj
+  rw [hZeq] at h1
+  have h2 := card_sdiff_add_card_inter B (pre n L)
+  have h3 : #(B' ∩ pre n L) ≤ #B' := card_le_card inter_subset_left
+  have hBk := hu B hB
+  obtain ⟨A', hA', htr, hc⟩ := exists_push hlc hB (Z := Z) (sdiff_subset.trans inter_subset_right)
+    (disjoint_left.2 fun x hxZ hxB => (mem_sdiff.1 hxZ).2 hxB) (by omega)
+  rw [hZeq] at htr
+  exact (hinv A' B' (hc.trans hBk) hB' htr).1 hA'
+
+/-- A set splits into its part below `L` and its part at or above `L`. -/
+lemma card_inter_pre_add_suf (A : Finset (Fin n)) (L : ℕ) :
+    #(A ∩ pre n L) + #(A ∩ ({x | L ≤ (x : ℕ)} : Finset (Fin n))) = #A := by
+  have e1 : A ∩ pre n L = A.filter (fun x : Fin n => (x : ℕ) < L) := by ext; simp [pre]
+  have e2 : A ∩ ({x | L ≤ (x : ℕ)} : Finset (Fin n)) =
+      A.filter (fun x : Fin n => ¬ (x : ℕ) < L) := by ext; simp
+  rw [e1, e2]
+  exact card_filter_add_card_filter_not _
+
+/-- Inside `s`, a set and its complement split `s`. -/
+lemma card_compl_inter_add (C s : Finset (Fin n)) : #(Cᶜ ∩ s) + #(C ∩ s) = #s := by
+  rw [show Cᶜ ∩ s = s \ C by ext; simp [and_comm], inter_comm]
+  exact card_sdiff_add_card_inter s C
+
+lemma card_pre {L : ℕ} (hL : L ≤ n) : #(pre n L) = L := by
+  rw [pre, Fin.card_filter_val_lt]; omega
+
+lemma filter_eq_inter_pre (A : Finset (Fin n)) (L : ℕ) :
+    A.filter (fun i : Fin n => (i : ℕ) < L) = A ∩ pre n L := by
+  ext; simp [pre]
 
 /-- AK Lemma 7, trace form: for an optimal left-compressed `𝒜` invariant on `pre a`, whose
 dual is invariant on `pre b'` (so `𝒜`'s complements are determined on `[n - b', n)`), the trace
@@ -319,13 +465,93 @@ lemma cross_union {k t a b' : ℕ} (ht : 1 ≤ t) (htk : t ≤ k) (hn : 2 * k < 
     (ha : PrefixInv k 𝒜 a) (hb : PrefixInv (n - k) (dual 𝒜) b') {B C : Finset (Fin n)}
     (hB : B ∈ 𝒜) (hC : C ∈ 𝒜) :
     n - k + t ≤ #((B ∩ pre n a) ∪ (Cᶜ ∩ ({x | n - b' ≤ (x : ℕ)} : Finset (Fin n)))) := by
-  sorry
+  classical
+  have hu := hopt.1
+  set X := B ∩ pre n a with hX
+  set Y := Cᶜ ∩ ({x | n - b' ≤ (x : ℕ)} : Finset (Fin n)) with hY
+  by_contra hlt
+  push Not at hlt
+  obtain ⟨F, hXYF, hF⟩ := exists_superset_card_eq (s := X ∪ Y) (n := n - k + t - 1)
+    (by omega) (by simp; omega)
+  have hXB : #X ≤ k := (card_le_card inter_subset_left).trans (hu B hB).le
+  obtain ⟨B₁, hXB₁, hB₁F, hB₁⟩ :=
+    exists_subsuperset_card_eq (subset_union_left.trans hXYF) hXB (by omega)
+  have hYC : #Y ≤ n - k :=
+    (card_le_card inter_subset_left).trans (by rw [card_compl, hu C hC]; simp)
+  obtain ⟨G, hYG, hGF, hG⟩ :=
+    exists_subsuperset_card_eq (subset_union_right.trans hXYF) hYC (by omega)
+  have hB₁mem : B₁ ∈ 𝒜 := mem_of_trace_subset hu hlc ha hB hB₁ hXB₁
+  have hD : G.map Fin.revPerm.toEmbedding ∈ dual 𝒜 := by
+    refine mem_of_trace_subset (uniform_dual hu) (leftComp_dual hlc) hb
+      (B := (Cᶜ).map Fin.revPerm.toEmbedding) (mem_image_of_mem _ hC) (by simp [hG]) ?_
+    intro x hx
+    rw [mem_inter, mem_dualSet] at hx
+    have hxb : (x : ℕ) < b' := by simpa [pre] using hx.2
+    rw [mem_map_equiv]
+    apply hYG
+    simp only [hY, mem_inter, mem_compl, mem_filter, mem_univ, true_and]
+    refine ⟨by simpa using hx.1, ?_⟩
+    rw [Fin.revPerm_symm, Fin.revPerm_apply, Fin.val_rev]
+    omega
+  obtain ⟨C₁, hC₁, hC₁e⟩ := mem_image.1 hD
+  have hCG : C₁ᶜ = G := (map_inj).1 hC₁e
+  have hsub : B₁ ∩ C₁ ⊆ F \ G := by
+    intro x hx
+    rw [mem_inter] at hx
+    rw [mem_sdiff, ← hCG, mem_compl, not_not]
+    exact ⟨hB₁F hx.1, hx.2⟩
+  have h1 := card_le_card hsub
+  rw [card_sdiff_of_subset hGF] at h1
+  have h2 := hopt.2.1 B₁ hB₁mem C₁ hC₁
+  omega
 
 /-- AK §5: an optimal left-compressed family lies inside some `fam n k t r`. -/
 lemma exists_subset_fam {k t : ℕ} (ht : 2 ≤ t) (htk : t ≤ k) (hn : 2 * k < n + t)
     {𝒜 : Finset (Finset (Fin n))} (hopt : Optimal k t 𝒜) (hlc : LeftComp 𝒜) :
     ∃ r, 𝒜 ⊆ fam n k t r := by
-  sorry
+  classical
+  obtain ⟨r, ρ, hρr, hrρ, hρk, hr, hρ⟩ := choose_r ht htk hn
+  have hkn : k < n := by omega
+  have hA := prefixInv_window (by omega) htk hn hr hopt hlc
+  have hopt' := optimal_dual hkn.le (by omega) hopt
+  have hρn : t + 2 * ρ < n := by omega
+  have hr' : (n - k - (n + t - 2 * k) + 1) * (n + t - 2 * k + 2 * (k - t - ρ) + 1) <
+      n * (k - t - ρ + 1) := by
+    rw [show n - k - (n + t - 2 * k) + 1 = k - t + 1 by omega,
+      show n + t - 2 * k + 2 * (k - t - ρ) + 1 = n - (t + 2 * ρ - 1) by omega,
+      show k - t - ρ + 1 = k - t + 1 - ρ by omega]
+    have hun : t + 2 * ρ - 1 ≤ n := by omega
+    have hρc : ρ ≤ k - t + 1 := by omega
+    generalize k - t + 1 = c at hρ hρc ⊢
+    generalize t + 2 * ρ - 1 = u at hρ hun ⊢
+    obtain ⟨p, rfl⟩ : ∃ p, n = u + p := ⟨n - u, by omega⟩
+    obtain ⟨q, rfl⟩ : ∃ q, c = ρ + q := ⟨c - ρ, by omega⟩
+    rw [show u + p - u = p by omega, show ρ + q - ρ = q by omega]
+    nlinarith
+  have hD := prefixInv_window (r := k - t - ρ) (by omega) (by omega) (by omega) hr' hopt'
+    (leftComp_dual hlc)
+  have hsuf : n - (n + t - 2 * k + 2 * (k - t - ρ)) = t + 2 * ρ := by omega
+  by_cases hall : ∀ B ∈ 𝒜, t + r ≤ #(B ∩ pre n (t + 2 * r))
+  · refine ⟨r, fun B hB => ?_⟩
+    simp only [fam, mem_filter, mem_univ, true_and]
+    rw [filter_eq_inter_pre]
+    exact ⟨hopt.1 B hB, hall B hB⟩
+  · push Not at hall
+    obtain ⟨B, hB, hBlt⟩ := hall
+    refine ⟨ρ, fun C hC => ?_⟩
+    simp only [fam, mem_filter, mem_univ, true_and]
+    rw [filter_eq_inter_pre]
+    refine ⟨hopt.1 C hC, ?_⟩
+    have h1 := cross_union (by omega) htk hn hopt hlc hA hD hB hC
+    rw [hsuf] at h1
+    have h2 := card_union_le (B ∩ pre n (t + 2 * r))
+      (Cᶜ ∩ ({x | t + 2 * ρ ≤ (x : ℕ)} : Finset (Fin n)))
+    have h3 := card_inter_pre_add_suf C (t + 2 * ρ)
+    have h4 := card_inter_pre_add_suf (univ : Finset (Fin n)) (t + 2 * ρ)
+    have h5 := card_compl_inter_add C ({x | t + 2 * ρ ≤ (x : ℕ)} : Finset (Fin n))
+    rw [univ_inter, univ_inter, card_pre hρn.le, card_univ, Fintype.card_fin] at h4
+    rw [hopt.1 C hC] at h3
+    omega
 
 /-- Small ground sets: every `k`-uniform family lies in `fam n k t (k - t)`. -/
 lemma subset_fam_small {k t : ℕ} (htk : t ≤ k) (hn : n + t ≤ 2 * k)
