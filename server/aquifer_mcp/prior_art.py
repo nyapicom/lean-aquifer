@@ -139,7 +139,10 @@ class PriorArt:
             entry = {"file": os.path.relpath(path, root), "sorry_free": not SORRY.search(body)}
             if (log := LOG.search(m.group(1))):
                 entry["log"] = log.group(1)
-            for t in TOKEN.findall(m.group(1)):
+            # the statement is named in the first paragraph; later ones are the proof plan, whose
+            # lemma names (`exists_push`) linked Mathlib's `Vector.exists_push` to this file
+            # (dogfood/log/2026-12-16-erdos83-ak.md friction 10)
+            for t in TOKEN.findall(m.group(1).strip().split("\n\n")[0]):
                 if ("." in t or "_" in t) and not t.startswith(("AquiferMemo", "dogfood/")):
                     out.setdefault(t, entry)
         self._work = (stamp, out)

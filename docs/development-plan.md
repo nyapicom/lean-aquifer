@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-16（Erdős 83 `ahlswede_khachatrian` の Finish）
+最終更新: 2026-12-16（改修の周 20 回目、途中で中断）
 
 ## 目標と今の進め方
 
@@ -26,19 +26,13 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [9 回目](retro/2026-12-15.md)）。
 
-1. 次: 改修だけの周（候補が 5 件を超えた。ルール 4）。回数 2 の「`note_hidden_args` が出ない」と、30 分で直せる「`search(name=)` の誤った `work_proof`」は必ず直す。候補が 5 件以下になるまで費用の大きい順に
+1. 次: 改修の周 20 回目の続き（候補 7 件 → 5 件以下。直した 7 件は[改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)）。次は AK 11（`memo_sync.py` を先に、の示唆。`check` の「imports outside the served environment」に `AquiferMemo.<分野>` があり `dogfood/Memo/<分野>.lean` が在るとき）ともう 1 件。最初に Python の全テストと `lake test` を回す
 2. その後、83 の次の主張から番号順に 1 問。ふりかえり 10 はその問題の後（83 AK は 2 セッション、[記録](../dogfood/log/2026-12-16-erdos83-ak.md)。先行の証明 joshlf/pnp があり投稿しない）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
 番号は [82 の記録](../dogfood/log/2026-12-11-erdos82-upper.md)・[83 AK の記録](../dogfood/log/2026-12-16-erdos83-ak.md)（AK と書く）の friction。周 19 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
 
-- `prior_art`・`public_proofs` が主張の名前でしか探さず、定理の通称（"Ahlswede–Khachatrian"、"complete intersection theorem"）・別の定義で書かれた完全な証明（joshlf/pnp）を出さない `[1|7]`（AK 1）
-- 冒頭コメントの `/-` を含むパスで閉じないコメントになり、`check` が位置なしの「could not parse the file header」だけを返す `[1|6]`（2）
-- `rw`・`simp only` が表示の同じ別インスタンス（`Classical` と `DecidableEq`）や誤って推論された暗黙の引数（`card_eq_sum_card_fiberwise` の `s`）で失敗し、`note_hidden_args` が出ない `[2|4]`（8、AK 7）
-- 宣言全体で heartbeats を使い切ったのに、`note_timeout_defeq` がインスタンスの違いを疑うよう示す `[1|4]`（15）
-- 関数を量化した補題を `rw` に `_` で渡すと失敗する `[1|3]`（4）
-- `search(source="erdos:N")` が兄弟の主張の証明の補助モジュールにある一般の道具を示さない `[1|3]`（AK 2）
 - `apply` の単一化の失敗に `library_fixes`・変種が付かない `[1|1]`（AK 3）
 - 言葉の query で `Fin.card_filter_val_lt` が出ない（式なら出る）`[1|1]`（AK 5）
 - 「simp made no progress」の goal に `Fin.revPerm_symm` のような畳む補題の示唆がない `[1|1]`（AK 6）
@@ -46,7 +40,6 @@
 - 新しいメモ領域を import した作業ファイルの `check` が「imports outside the served environment」で止まり、`memo_sync.py` を先に、と示さない `[1|1]`（AK 11）
 - `memo_sync.py` が 5 分 19 秒`[1|1]`（AK 12）
 - メモへ移すと移動先の `open Filter` で名前が曖昧になる`[1|1]`（[83](../dogfood/log/2026-12-15-erdos83-extremal.md) Finish 1）
-- `search(name="exists_push")` が Mathlib の `Vector.exists_push` に作業ファイルの `work_proof` を付ける（短い名前の照合による誤リンク）`[1|0]`（AK 10）
 
 ### 投稿の進行
 

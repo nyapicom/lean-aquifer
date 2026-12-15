@@ -16,6 +16,14 @@ import Mathlib
 theorem erdos_50_singular : True := trivial
 """
 
+PLAN_HEADER = """/-
+Statement from formal-conjectures, 83.lean: `Erdos83.erdos_83.variants.ahlswede_khachatrian`.
+
+Proof plan: push points down (`exists_push`), then `Classical.choice`.
+-/
+theorem x : True := trivial
+"""
+
 TAIL_HEADER = """/-
 Statements from formal-conjectures (36.lean): `minimum_overlap.variants.upper.haugland_2022`
 and `AquiferMemo.Overlap` (memo).
@@ -30,7 +38,7 @@ class PriorArtTests(unittest.IsolatedAsyncioTestCase):
         self.work = os.path.join(self.tmp.name, "dogfood")
         os.makedirs(self.work)
         for name, text in [("Erdos50Singular.lean", HEADER), ("Haugland.lean", TAIL_HEADER),
-                           ("Imo.lean", "/-\nStatement from Compfiles, `theorem`\n-/\n")]:
+                           ("Imo.lean", "/-\nStatement from Compfiles, `theorem`\n-/\n"), ("AK.lean", PLAN_HEADER)]:
             with open(os.path.join(self.work, name), "w") as f:
                 f.write(text)
         self.p = pa.PriorArt()
@@ -57,6 +65,13 @@ class PriorArtTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(self.p.work_proof("Erdos50.erdos_50"))
         self.assertIsNone(self.p.work_proof("AquiferMemo.Overlap"))
         self.assertIsNone(self.p.work_proof("Foo.theorem"))  # not a formal-conjectures header
+
+    def test_proof_plan_names_are_not_statements(self):
+        # AK friction 10: `Vector.exists_push` got this work file as its `work_proof`
+        self.assertIsNone(self.p.work_proof("Vector.exists_push"))
+        self.assertIsNone(self.p.work_proof("Classical.choice"))
+        self.assertEqual(self.p.work_proof("Erdos83.erdos_83.variants.ahlswede_khachatrian")["file"],
+                         "dogfood/AK.lean")
 
     def test_repos_by_problem(self):
         self.assertEqual(self.p.repos("erdos:43"), [{"repo": "plby/lean-proofs", "license": "none", "url": "u"}])
