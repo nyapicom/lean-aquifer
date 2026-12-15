@@ -22,3 +22,18 @@
   部分集合を含む数で、別物）。自分で証明する（メモ候補）。
 - 骨組み（4 節）: `dogfood/Erdos83Extremal.lean`、`sorry` 8 個。`check` 1 回で通過、上流の主張と `rfl`。
 - friction: なし
+
+## Work（節 1、subagent）
+
+- `sorry` 8 個をすべて埋めた。補題の追加なし。最初の `check` で通過（エラー 0）、
+  `verify(Erdos83Extremal.erdos_83_extremal)` も通過（標準公理のみ、L1）。
+- `search(name="card_filter_add_card_filter_not")` → `Finset.card_filter_add_card_filter_not`（`card_split` の 3 分割に使用）。
+- `search(query="#(s \\ t) + #(s ∩ t) = #s")` → `Finset.card_sdiff_add_card_inter` が 4 位、
+  `card_union_add_card_inter` も同時に出た（`card_inter_inter_ge`・`card_compl_inter`・中層の全単射に使用）。
+- `search(query="card of filter of Fin n by val < m equals m")` → `Fin.card_filter_val_lt`（`{i | ↑i < m}.card = min n m`）が 1 位、
+  `card_L` は `rw` + `omega` の 1 行。
+- 中層 `card_powersetCard_inter_eq` は `card_nbij'` で `A ↦ (A ∩ s, A \ s)`、逆写像 `(X, Y) ↦ X ∪ Y`。
+  補集合は `card_nbij'` で `A ↦ Aᶜ`。
+- 最初の `check` の style 警告で `Set.mem_setOf_eq` の非推奨（置換先 `Set.mem_ofPred_eq`）が分かり、置換した。
+- メモの再利用なし（Counting・Overlap は使わず、Mathlib の補題で足りた）。
+- friction: なし
