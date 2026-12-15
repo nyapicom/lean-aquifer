@@ -38,6 +38,10 @@ class PriorArtTests(unittest.IsolatedAsyncioTestCase):
         self.p.cache_path = os.path.join(self.tmp.name, "cache.json")
         self.p.live = True
         self.p.index_path = os.path.join(self.tmp.name, "index.ndjson")
+
+        async def no_palomar(q):  # no network in the tests
+            return []
+        self.p._palomar_query = no_palomar
         with open(self.p.index_path, "w") as f:
             f.write(json.dumps({"problem": "erdos:43", "repo": "plby/lean-proofs", "license": "none",
                                 "path": "src/latest/ErdosProblems/Erdos43.lean", "url": "u"}) + "\n")
@@ -176,6 +180,44 @@ theorem erdos_81 : True := by
                          [{"using": "lean4", "url": "https://palomar-registry.org/entry.html?id=PALOMAR-2026-10-29-000006"}])
         self.assertIn("upstream", r["prior_art"])
         self.assertEqual(fetched, ["FormalConjectures/ErdosProblems/81.lean"])  # cached
+
+    async def test_palomar_entries_naming_the_problem(self):
+        # erdos81 Finish friction 1 (registered as `ErdosPaperIII.theorem_1_1`), erdos82 投稿 (2143
+        # entries scanned by hand)
+        def entry(id_, title, names, abstract=""):
+            return {"id": id_, "version": 1, "title": title, "abstract": abstract,
+                    "formalization": {"theorem_names": names}, "source": {"repository": "a/b"},
+                    "trust": {"level": "high"}}
+        entries = [entry("PALOMAR-2026-10-29-000006", "Linear-error clique partitions of split graphs",
+                         ["ErdosPaperIII.theorem_1_1"], "(Erdős #81 series, Paper III)"),
+                   entry("PALOMAR-2026-12-14-000071", "Bundle I", ["Erdos81.erdos_81.variants.split"]),
+                   entry("PALOMAR-2026-12-14-000060", "Harmonic numbers", ["Erdos291.x"], "Erdős #291"),
+                   entry("PALOMAR-2026-11-28-000069", "Erdős Problem 1033: an 81-vertex graph", ["E.x"])]
+        queries = []
+
+        async def query(q):
+            queries.append(q)
+            return entries
+
+        async def no_search(names):
+            return {}, [], None
+
+        async def no_upstream(modules):
+            return {}, None, []
+
+        self.p._palomar_query = query
+        with patch.object(pa, "prior_art", self.p), patch.object(self.p, "code_search", no_search), \
+                patch.object(self.p, "upstream", no_upstream):
+            stmts = [{"name": "Erdos81.erdos_81.variants.split"}, {"name": "Erdos81.erdos_81"}]
+            r = await pa.attach({"ok": True, "statements": stmts}, "erdos:81")
+            await pa.attach({"ok": True, "statements": stmts}, "erdos:81")
+        ids = [e["id"] for e in r["prior_art"]["palomar"]["entries"]]
+        self.assertEqual(ids, ["PALOMAR-2026-10-29-000006", "PALOMAR-2026-12-14-000071"])
+        self.assertEqual(r["statements"][0]["palomar"],
+                         [{"url": "https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-14-000071&version=1",
+                           "theorem": "Erdos81.erdos_81.variants.split"}])
+        self.assertNotIn("palomar", r["statements"][1])
+        self.assertEqual(len(queries), 2)  # cached
 
     def test_query_drops_the_namespace_only(self):
         self.assertEqual(pa.PriorArt.query_for("Erdos43.erdos_43.parts.ii"), "erdos_43.parts.ii")

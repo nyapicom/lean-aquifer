@@ -933,6 +933,31 @@ class MessageNoteTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("ambiguous", c)
         self.assertNotIn("local_use_columns", c)
 
+    async def test_goals_left_by_gcongr(self):
+        # erdos82 friction 14 (a bullet for a goal gcongr closed), 16 (an "unused" branch still needed)
+        g = {"line": 4, "goals_left": ["k / 4 ≤ h - 1"]}
+        r = await self.run_check([
+            {"severity": "error", "line": 5, "text": "No goals to be solved", "after_gcongr": {"line": 4, "goals_left": []}},
+            {"severity": "warning", "line": 6, "text": "this tactic is never executed\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`", "after_gcongr": g},
+            {"severity": "error", "line": 7, "text": "unknown identifier `x`", "after_gcongr": g}])
+        a, b = r["messages"]
+        self.assertIn("left 0 goal(s)", a["note_gcongr"])
+        self.assertNotIn("after_gcongr", b)
+        self.assertNotIn("note_gcongr", b)
+        self.assertIn("left 1 goal(s): `k / 4 ≤ h - 1`", r["style"][0])
+
+    async def test_ambiguous_name_shows_renamed_variants(self):
+        # erdos82 friction 10: the nonnegative real version had become `Finset.prod_le_prod₀`
+        source = "import Mathlib\nopen Finset Filter\n  prod_le_prod h0 h1\n"
+        briefs = [{"name": "Finset.prod_le_prod", "type": "(∀ i ∈ s, f i ≤ g i) → …"},
+                  {"name": "Filter.prod_le_prod", "type": "f₁ ×ˢ g₁ ≤ f₂ ×ˢ g₂ ↔ …"},
+                  {"name": "Finset.prod_le_prod₀", "type": "(∀ i ∈ s, 0 ≤ f i) → …"},
+                  {"name": "Finset.prod_le_prod'", "type": "…", "deprecated": {"use": "Finset.prod_le_prod"}}]
+        r = await self.run_check([{"severity": "error", "line": 3, "text": "overloaded, errors"}], source, briefs)
+        m = r["messages"][0]
+        self.assertEqual([v["name"] for v in m["ambiguous"][0]["variants"]], ["Finset.prod_le_prod₀"])
+        self.assertIn("`…₀`", m["note_variants"])
+
     async def test_ambiguity_error_keeps_only_listed_outside_constants(self):
         r = await self.run_check([{"severity": "error", "line": 3, "text":
             "Ambiguous term\n  mem_pi.mp h\nPossible interpretations:\n  Filter.mem_pi : …\n\n  Finset.mem_pi : …",
@@ -985,6 +1010,15 @@ class MessageNoteTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("line 2", hole["note_obtain_hole"])
         self.assertIn("mem_filter", quot["note_quot"])
         self.assertIn("linarith", r["style"][0])
+
+    async def test_quot_from_a_finset_coerced_through_the_monad(self):
+        # erdos82 friction 11: `U.filter (fun v => (v : ℕ) < k)` coerced `U : Finset (Fin n)`
+        r = await self.run_check([{"severity": "error", "line": 4, "text":
+            "Tactic `rcases` failed: `h1 : Quot.lift (fun l => y ∈ l) ⋯\n  (do\n      let a ← U\n      pure ↑a).val` "
+            "is not an inductive datatype"}])
+        note = r["messages"][0]["note_quot"]
+        self.assertIn("fun v : Fin n", note)
+        self.assertNotIn("mem_filter", note)
 
     async def test_timeout_notes_point_to_the_cause(self):
         timeout = ("(deterministic) timeout at `isDefEq`, maximum number of heartbeats (200000) has been "

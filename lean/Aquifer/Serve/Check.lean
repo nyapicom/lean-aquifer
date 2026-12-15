@@ -93,6 +93,31 @@ def goalSites (trees : Array InfoTree) (fileMap : FileMap) (errorPos : Array Str
       errs := errs.push { site with errorPos := some p }
   return sorries ++ errs
 
+/-- A `gcongr` step: the goals it left. `gcongr` closes side goals itself (with its discharger and
+the hypotheses), so the bullets written after it can meet "No goals", or an unused-tactic warning
+for a branch that is still needed (dogfood/log/2026-12-11-erdos82-upper.md friction 14, 16). -/
+structure GcongrStep where
+  ctx : ContextInfo
+  line : Nat
+  endLine : Nat
+  goalsAfter : List MVarId
+
+def gcongrSteps (trees : Array InfoTree) (fileMap : FileMap) : Array GcongrStep := Id.run do
+  let mut out := #[]
+  for t in trees do
+    out := t.foldInfo (init := out) fun ctx info acc =>
+      match info with
+      | .ofTacticInfo ti =>
+        let isGcongr := ti.stx.getKind.toString.endsWith "gcongr" ||
+          (ti.stx.getArg 0).isToken "gcongr"
+        match isGcongr, ti.stx.getPos?, ti.stx.getTailPos? with
+        | true, some a, some b =>
+          acc.push { ctx := { ctx with mctx := ti.mctxAfter }, line := (fileMap.toPosition a).line,
+                     endLine := (fileMap.toPosition b).line, goalsAfter := ti.goalsAfter }
+        | _, _, _ => acc
+      | _ => acc
+  return out
+
 structure CheckResult where
   ok : Bool
   messages : Array Json
@@ -296,6 +321,7 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
   let errorPos := cmd.messages.toList.toArray.filterMap fun m =>
     if m.severity == .error then some (inputCtx.fileMap.ofPosition m.pos) else none
   let sites := goalSites cmd.infoState.trees.toArray inputCtx.fileMap errorPos
+  let gcongrs := gcongrSteps cmd.infoState.trees.toArray inputCtx.fileMap
   let errorLines := cmd.messages.toList.foldl (init := ({} : Std.HashSet Nat)) fun lines m =>
     if m.severity == .error then lines.insert m.pos.line else lines
   let localUses := localUseColumns cmd.infoState.trees.toArray inputCtx.fileMap errorLines
@@ -375,6 +401,21 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
               return out
             message := message.setObjVal! "hypotheses" (Json.arr (hyps.extract (hyps.size - min hyps.size 30) hyps.size))
           catch _ => pure ()
+    -- the nearest `gcongr` at most 12 lines above: the goals it left
+    if m.severity != .information then
+      let above := gcongrs.filter fun g => g.endLine ≤ pos.line && pos.line ≤ g.endLine + 12
+      if let some g := above.foldl (init := none) fun best g =>
+          match best with
+          | some b => if g.line ≥ b.line then some g else best
+          | none => some g then
+        try
+          let goals ← g.ctx.runMetaM {} do
+            g.goalsAfter.toArray.mapM fun mv => mv.withContext do
+              let t := toString (← Meta.ppExpr (← instantiateMVars (← mv.getType)))
+              return if t.length > 300 then (t.take 300).toString ++ " …" else t
+          message := message.setObjVal! "after_gcongr" (Json.mkObj [("line", toJson g.line),
+            ("goals_left", toJson goals)])
+        catch _ => pure ()
     let mismatch := text.contains "mismatch"
     if m.severity == .error && fixesLeft > 0 && (mismatch || text.startsWith "Unknown identifier " ||
         text.startsWith "Unknown constant ") then

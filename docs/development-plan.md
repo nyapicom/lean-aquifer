@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-15（ふりかえり 9）
+最終更新: 2026-12-15（改修の周 19）
 
 ## 目標と今の進め方
 
@@ -26,22 +26,16 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [9 回目](retro/2026-12-15.md)）。
 
-1. 次: 改修の周 19（[Try] と回数 2 の候補をすべて。規則 4）
-2. その後: 次の問題（規則 1。83 から）。Finish のメモの移動は subagent（ADR 0030）
+1. 次: 次の問題（規則 1。83 から）。Finish のメモの移動は subagent（ADR 0030）。周 19 で直した Palomar の先行調査（`prior_art.palomar`）を Plan で使い、効いたかを記録に書く
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
-番号は [82 の記録](../dogfood/log/2026-12-11-erdos82-upper.md) の friction。
+番号は [82 の記録](../dogfood/log/2026-12-11-erdos82-upper.md) の friction。周 19 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
 
-- [Try] 先行調査が Palomar の登録簿を見ない `[2|30]`: 81 の Finish の 1（登録済みの PALOMAR-2026-10-29-000006 を出さず、費用 28）、82 の申請で登録簿 2143 件を手で走査。`search(source="erdos:N")` の `prior_art` に登録簿を足す（あわせて公開リポジトリの索引に kubakos/lean-proofs があるか確かめる）
 - 冒頭コメントの `/-` を含むパスで閉じないコメントになり、`check` が位置なしの「could not parse the file header」だけを返す `[1|6]`（2）
-- `open Filter` で `Finset`/`Filter` の同名が曖昧になり、`note_ambiguous` が型の合う改名先（`Finset.prod_le_prod₀`）を示さない `[2|5]`（10・12）
 - 宣言全体で heartbeats を使い切ったのに、`note_timeout_defeq` がインスタンスの違いを疑うよう示す `[1|4]`（15）
 - `rw`・`simp only` が表示の同じ別インスタンス（`Classical` と `DecidableEq`）で失敗し、`note_hidden_args` が出ない `[1|3]`（8）
 - 関数を量化した補題を `rw` に `_` で渡すと失敗する `[1|3]`（4）
-- `gcongr` が自分で閉じた副ゴールが見えず、後の箇条が「No goals」や未使用で失敗する `[2|2]`（14・16）
-- 非推奨の置き換え先（`if_pos`→`ite_eq_left`、`ite_cond_eq_true`→`ite_eq_left_of_eq_true`）がそのまま置けない形 `[2|2]`（9・12）
-- `rcases` の「Quot.lift … is not an inductive datatype」`[2|2]`: 周 18 の `note_quot` は元の場面を MCP で再現できず単体テストだけ（81 の節 2）。82 の 11 でも同じエラー（原因は束縛変数の型が強制から `ℕ` になったこと）
 
 ### 投稿の進行
 

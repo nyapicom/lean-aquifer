@@ -23,6 +23,8 @@ TREES = [
      "proof of formal-conjectures statements"),
     # verification bundles of erdosproblemaday.com; `bridge/` connects a proof to formal-conjectures
     ("pw/erdosproblemaday-verification", r"^(\d+)/[^/]+/bridge$", "verification bundle with a bridge to formal-conjectures"),
+    # Palomar Challenge/Solution layout, one directory per problem (docs/related-systems.md)
+    ("kubakos/lean-proofs", r"^Research/Erdos(\d+)$", "proof"),
 ]
 # owners whose repositories are named by problem (`rh-lab-erdos50`)
 REPO_NAMES = [("ChironTheCentaur", r"^rh-lab-erdos(\d+)(?:-|$)")]

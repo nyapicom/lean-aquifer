@@ -200,7 +200,10 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
       statement's name: repository and path) and `prior_art.repos` (public repositories with a
       proof for this problem number), and `upstream_formal_proof` (a `formal_proof` link the
       statement has on formal-conjectures' main branch, which may be newer than the served
-      version: a proof already exists). These are links, not checked by Aquifer.
+      version: a proof already exists), and for "erdos:N" `prior_art.palomar` (Palomar registry
+      entries naming the problem, with titles: a result may be registered under other theorem
+      names, so read the titles) and a row's `palomar` (an entry registering that statement's own
+      name). These are links, not checked by Aquifer.
       With the memo served, `source="memo"` lists the memo topics and `source="memo:Sidon"` the
       entries of `AquiferMemo.Sidon` (name, kind, first sentence of the docstring, status, axioms).
       Pass the response's `next_offset` as `offset` to continue a memo topic listing.
@@ -985,6 +988,27 @@ def explain_subst(m: dict, file: str | None = None) -> None:
                        "`Eq.mpr (congrArg … h) e`)")
 
 
+MONADIC_COERCION = re.compile(r"\bdo\s+let\s+\S+\s+←[^\n]*\n?\s*pure\s+↑")
+
+
+# a message after a `gcongr` that the goals it left would explain: a bullet with nothing left to
+# prove, a tactic that failed on a different goal, a branch reported unused
+GCONGR_FOLLOWUP = re.compile(r"(?i)no goals|failed|mismatch|never executed|unused|unsolved goals")
+
+
+def note_gcongr(m: dict) -> None:
+    text = m.get("text", "")
+    if (g := m.pop("after_gcongr", None)) and GCONGR_FOLLOWUP.search(text):
+        # `gcongr` closed side goals itself and the bullets written for them failed as "No goals" or
+        # were reported unused (dogfood/log/2026-12-11-erdos82-upper.md friction 14, 16)
+        m["after_gcongr"] = g
+        left = g.get("goals_left") or []
+        m["note_gcongr"] = (f"`gcongr` at line {g.get('line')} left {len(left)} goal(s)"
+                            + (": " + "; ".join(f"`{x}`" for x in left[:4]) if left else "")
+                            + ". It closes side goals itself (its discharger `positivity` and the "
+                            "hypotheses), so write one tactic per goal left, in this order")
+
+
 def explain_small(m: dict, file: str | None = None) -> None:
     """Short notes for errors whose fix is one idiom (dogfood/log/2026-12-11-erdos79-minimal.md):
     a missing `Decidable…` instance (friction 7), a lambda given for `s ⊆ t` (friction 5, Work 5),
@@ -1019,7 +1043,15 @@ def explain_small(m: dict, file: str | None = None) -> None:
                                    "differ (a `Decidable…`/`Fintype` from `classical` against the lemma's), "
                                    "which Lean unfolds to compare. Try `convert h using n`, or state the lemma "
                                    "with the instance as an argument")
-    if "is not an inductive datatype" in text and "Quot.lift" in text:
+    if "is not an inductive datatype" in text and "Quot.lift" in text and MONADIC_COERCION.search(text):
+        # `U.filter (fun v => (v : ℕ) < k)` with `U : Finset (Fin n)`: the binder's type became `ℕ`
+        # and `U` was coerced through the monad, so the membership is in `do let a ← U; pure ↑a`
+        # (dogfood/log/2026-12-11-erdos82-upper.md friction 11)
+        m["note_quot"] = ("the set here is `do let a ← s; pure ↑a`: a coercion (`(v : ℕ)` in a `filter`/`sum` "
+                          "lambda) made the binder's type the target type and Lean coerced the `Finset` itself "
+                          "through the monad, so its membership unfolds to the quotient. Write the binder's type "
+                          "(`fun v : Fin n => (v : ℕ) < k`); other errors nearby usually have the same cause")
+    elif "is not an inductive datatype" in text and "Quot.lift" in text:
         # `simp only [mem_filter, cov] at h` unfolded `cov` inside the filter's predicate first and
         # `rcases h` then saw the quotient under `Finset` (dogfood/log/2026-12-11-erdos81-split.md, Work 3)
         m["note_quot"] = ("the hypothesis was unfolded down to the quotient that implements `Finset`/`Multiset` "
@@ -1201,6 +1233,8 @@ def compact_messages(r: dict, file: str | None = None) -> None:
             m.pop("note_hidden_args", None)
         explain_omega(m, file)
         explain_small(m, file)
+    for m in keep:
+        note_gcongr(m)
     note_earlier_error(keep, file)
     if len(keep) < len(msgs):
         r["messages"] = keep
@@ -1221,6 +1255,11 @@ def compact_messages(r: dict, file: str | None = None) -> None:
                 # removing an assumption only `linarith` used broke the proof
                 # (dogfood/log/2026-12-11-erdos81-split.md, Work 5 friction 2)
                 line += " (a tactic such as `linarith`/`omega`/`simp_all`/`assumption` may still use it)"
+            note_gcongr(m)
+            if "note_gcongr" in m:
+                # removing a branch after `gcongr` that the linter called unused left a goal open
+                # (dogfood/log/2026-12-11-erdos82-upper.md friction 16)
+                line += f" ({m['note_gcongr'].split('. It closes')[0]})"
             style.append(line)
         r["style"] = style[:8] + ([f"... {len(style) - 8} more (details=True)"] if len(style) > 8 else [])
     # a skeleton of 13 `sorry` lemmas listed them twice, by name (`sorry_decls`) and as 13
@@ -1303,6 +1342,32 @@ async def note_ambiguous(r: dict, source: str) -> None:
             m["note_ambiguous"] = ("under the file's `open`s these names mean several constants; Lean "
                                    "takes the first interpretation that elaborates (`rw`/`simp` may take "
                                    "the wrong one silently): qualify the one you mean")
+    await ambiguous_variants(r)
+
+
+# `open Finset Filter`: `prod_le_prod` meant `Filter.prod_le_prod` and the ordered-monoid
+# `Finset.prod_le_prod`; the nonnegative real version the proof needed had been renamed
+# `Finset.prod_le_prod₀`, which neither the ambiguity nor a name search showed
+# (dogfood/log/2026-12-11-erdos82-upper.md friction 10). Same suffixes as a misapplied constant.
+async def ambiguous_variants(r: dict) -> None:
+    """Add `variants` (the same name with `₀`/`'`, with types) to each `ambiguous` entry."""
+    entries = [a for m in r.get("messages") or [] for a in m.get("ambiguous") or []]
+    want = {v for a in entries for c in a["means"] for v in
+            (c["name"] + s for s in VARIANT_SUFFIXES)}
+    if not want:
+        return
+    found = await lean.request({"op": "decl_brief", "names": sorted(want)})
+    brief = {d["name"]: d for d in (found.get("decls") or []) if not d.get("deprecated")} \
+        if isinstance(found, dict) else {}
+    for m in r.get("messages") or []:
+        for a in m.get("ambiguous") or []:
+            vs = [{"name": v, "type": " ".join(str(brief[v].get("type", "")).split())[:160]}
+                  for c in a["means"] for v in (c["name"] + s for s in VARIANT_SUFFIXES) if v in brief]
+            if vs:
+                a["variants"] = vs[:4]
+                m["note_variants"] = ("if no interpretation has the type you need, a variant may: "
+                                      "Mathlib renames a lemma to `…₀` (nonnegative, or with zero) or "
+                                      "`…'` when it reuses the name for a more general statement")
 
 
 def unrelated_outside(r: dict) -> None:

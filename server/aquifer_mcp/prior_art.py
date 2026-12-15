@@ -14,12 +14,18 @@ Aquifer):
 - the `formal_proof` attributes of the statement's file on formal-conjectures' main branch,
   cached for a day. The served version is older: Erdős 81 `variants.split` was linked upstream to
   a Palomar entry a week after it (dogfood/log/2026-12-11-erdos81-split.md, Finish friction 1).
+- the Palomar registry's search API (entries whose title, abstract, theorem names or repository
+  mention the Erdős problem), cached for a day. Erdős 81 `variants.split` was registered there
+  under other names (`ErdosPaperIII.theorem_1_1`) and was missed until Finish, and the 82
+  submission scanned 2143 entries by hand (dogfood/log/2026-12-11-erdos82-upper.md, 投稿).
 """
 import asyncio
 import json
 import os
 import re
 import time
+import urllib.parse
+import urllib.request
 
 HEADER = re.compile(r"\A\s*/-(.*?)-/", re.S)
 TOKEN = re.compile(r"`([^`\s]+)`")
@@ -43,6 +49,21 @@ UPSTREAM_DAYS = 1
 ATTR_DECL = re.compile(r"@\[((?:[^\[\]]|\[[^\]]*\])*)\]\s*(?:(?:private|protected|noncomputable)\s+)*"
                        r"(?:theorem|lemma|def|abbrev)\s+([^\s:({\[]+)", re.S)
 FORMAL_PROOF = re.compile(r"formal_proof\s+using\s+(\S+)\s+at\s+\"([^\"]+)\"")
+PALOMAR_API = "https://data.palomar-registry.org/api/v1/results"
+PALOMAR_DAYS = 1
+PALOMAR_PAGES = 3  # 25 entries a page
+# the search ANDs words loosely (`erdos_82` also returned an Erdős 291 entry): keep entries that
+# name the problem. `Erdős #81`, `Erdős Problem 81`, `erdos81_eventual`, `Erdos61.erdos_61.…`
+ERDOS_SOURCE = re.compile(r"^erdos:(\d+)$")
+
+
+def palomar_mentions(n: str) -> re.Pattern:
+    return re.compile(r"(?i)(?:erd(?:o|ő|ö|ö)s[\s_#.-]*(?:problems?[\s#.]*)?(?:no\.?\s*)?#?|erdos_?)"
+                      + n + r"(?!\d)")
+
+
+def palomar_url(e: dict) -> str:
+    return f"https://palomar-registry.org/entry.html?id={e['id']}&version={e.get('version', 1)}"
 
 
 def upstream_path(module: str) -> str | None:
@@ -158,6 +179,65 @@ class PriorArt:
             self._save(cache)
         date = time.strftime("%Y-%m-%d", time.localtime(oldest)) if oldest else None
         return out, date, errors
+
+    # -- Palomar registry ------------------------------------------------------------------------
+    @staticmethod
+    def _get_json(url: str) -> dict | str:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "aquifer-prior-art"})
+            with urllib.request.urlopen(req, timeout=20) as f:
+                return json.loads(f.read())
+        except Exception as exc:  # network, HTTP, JSON
+            return f"{type(exc).__name__}: {exc}"[:200]
+
+    async def _palomar_query(self, q: str) -> list[dict] | str:
+        out, cursor = [], None
+        for _ in range(PALOMAR_PAGES):
+            params = {"q": q} | ({"cursor": cursor} if cursor else {})
+            d = await asyncio.to_thread(self._get_json, PALOMAR_API + "?" + urllib.parse.urlencode(params))
+            if isinstance(d, str):
+                return d
+            out += d.get("entries") or []
+            if not (cursor := d.get("next")):
+                break
+        return out
+
+    async def palomar(self, source: str) -> tuple[list[dict], str | None, list[str]]:
+        """Registered Palomar entries naming the problem (newest version), the fetch date, errors."""
+        m = ERDOS_SOURCE.match(source)
+        if not self.live or not m:
+            return [], None, []
+        n = m.group(1)
+        cache = self._cache()
+        key = "palomar:" + source
+        c = cache.get(key)
+        errors: list[str] = []
+        if not c or time.time() - c["at"] > PALOMAR_DAYS * 86400:
+            found: dict[str, dict] = {}
+            for q in (f"Erdős {n}", f"Erdos{n}"):  # the search tokenizes `Erdos61` and `Erdős 61` differently
+                r = await self._palomar_query(q)
+                if isinstance(r, str):
+                    errors.append(f"Palomar registry search ({q}): {r}")
+                    continue
+                for e in r:
+                    found.setdefault(e["id"], e)
+            if not errors:
+                mention = palomar_mentions(n)
+                rows = []
+                for e in found.values():
+                    names = (e.get("formalization") or {}).get("theorem_names") or []
+                    if not mention.search(json.dumps(e, ensure_ascii=False)):
+                        continue
+                    rows.append({"id": e["id"], "version": e.get("version"), "url": palomar_url(e),
+                                 "title": e.get("title"), "theorem_names": names,
+                                 "repository": (e.get("source") or {}).get("repository"),
+                                 "trust": (e.get("trust") or {}).get("level")})
+                rows.sort(key=lambda x: x["id"])
+                c = cache[key] = {"at": time.time(), "entries": rows}
+                self._save(cache)
+        if not c:
+            return [], None, errors
+        return c["entries"], time.strftime("%Y-%m-%d", time.localtime(c["at"])), errors
 
     # -- code search ---------------------------------------------------------------------------
     def _cache(self) -> dict:
@@ -304,7 +384,8 @@ async def attach(r: dict, source: str) -> dict:
     hits, errors, date = await prior_art.code_search(names)
     modules = [s["module"] for s in r["statements"] if isinstance(s.get("module"), str)]
     links, up_date, up_errors = await prior_art.upstream(modules)
-    errors = errors + up_errors
+    palomar, pal_date, pal_errors = await prior_art.palomar(source)
+    errors = errors + up_errors + pal_errors
     for s in r["statements"]:
         if hits.get(s.get("name")):
             s["public_proofs"] = hits[s["name"]]
@@ -313,6 +394,10 @@ async def attach(r: dict, source: str) -> dict:
                                                  if name == k or name.endswith("." + k)), None)):
             # attached upstream after the served version (or already in it)
             s["upstream_formal_proof"] = u
+        if isinstance(name, str) and (p := [{"url": e["url"], "theorem": t} for e in palomar
+                                            for t in e["theorem_names"]
+                                            if prior_art.query_for(t) == prior_art.query_for(name)]):
+            s["palomar"] = p  # registered under the statement's own name
     info: dict = {}
     repos = prior_art.repos(source)
     if repos:
@@ -320,6 +405,17 @@ async def attach(r: dict, source: str) -> dict:
     if up_date:
         info["upstream"] = (f"formal_proof attributes on {UPSTREAM_REPO} main, {up_date}; "
                             "a link there means a proof exists (do not post it again)")
+    if pal_date:
+        # entries registered under other names (a paper's `theorem_1_1`) are only found by reading
+        # the titles: Erdős 81 `variants.split` is "Linear-Error Clique Partitions of Split Graphs"
+        info["palomar"] = {"entries": [{k: v for k, v in e.items() if k != "theorem_names"}
+                                       | {"theorems": e["theorem_names"][:4]}
+                                       | ({"more_theorems": len(e["theorem_names"]) - 4}
+                                          if len(e["theorem_names"]) > 4 else {})
+                                       for e in palomar],
+                           "searched": f"Palomar registry entries naming the problem, {pal_date}; "
+                                       "read the titles: a result can be registered under other "
+                                       "theorem names"}
     if date:
         info["code_search"] = f"gh search code <name without namespace> --language lean, {date}"
     if errors:
