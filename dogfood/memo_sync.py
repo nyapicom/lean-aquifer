@@ -18,6 +18,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -150,12 +151,16 @@ def main() -> None:
     names, local = os.path.join(OUT, "memo-names.ndjson"), os.path.join(OUT, "memo-local.ndjson")
     run(["lake", "env", "lean", "--run", os.path.join(HERE, "memo_names.lean"), names, local])
     keys = os.path.join(OUT, "memo-keys.ndjson")
+    # provenance (git log, ~17 s) while aquifer-keys imports the memo (~30 s): the sync took
+    # 5 min in 2026-12-16-erdos83-ak.md friction 12
+    prov = threading.Thread(target=write_provenance)
+    prov.start()
     run(["lake", "env", KEYS_BIN, "-", "AquiferMemo", names, keys + ".tmp", "--l2", "--local", local])
     with open(os.path.join(OUT, "memo-sources.ndjson"), "w") as f:
         for line in open(names):
             if line.strip():
                 f.write(json.dumps({"n": json.loads(line)["n"], "role": "memo", "sources": []}) + "\n")
-    write_provenance()
+    prov.join()
     os.replace(keys + ".tmp", keys)  # last: the server reloads when this file changes
     print(keys)
 

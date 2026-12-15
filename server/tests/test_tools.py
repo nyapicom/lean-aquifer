@@ -1157,3 +1157,20 @@ class UnclosedCommentTests(unittest.IsolatedAsyncioTestCase):
             r = await main.check(self.SRC)
         self.assertEqual(r["unclosed_comments"]["nested"][0]["line"], 2)
         self.assertIn("note_unclosed_comment", r)
+
+
+class UnservedMemoTests(unittest.IsolatedAsyncioTestCase):
+    """dogfood/log/2026-12-16-erdos83-ak.md 11: a new memo topic imported before memo_sync.py."""
+
+    async def test_check_names_memo_sync(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "AquiferMemo"))
+            open(os.path.join(d, "AquiferMemo", "NewTopic.lean"), "w").close()
+            err = {"ok": False, "error": "imports outside the served environment: "
+                                         "[AquiferMemo.NewTopic, AquiferMemo.Nowhere, Foo.Bar]"}
+            with patch.object(main, "lean", SimpleNamespace(request=AsyncMock(return_value=err)), create=True), \
+                    patch.dict(main.source_roots, {"memo": d}):
+                r = await main.check("import AquiferMemo.NewTopic\n")
+        self.assertEqual([m["module"] for m in r["unserved_memo"]], ["AquiferMemo.NewTopic"])
+        self.assertIn("memo_sync.py", r["note_memo_sync"])
+        self.assertIsNone(main.unserved_memo("imports outside the served environment: [Foo.Bar]"))

@@ -1475,6 +1475,35 @@ def opens_in_effect(r: dict, file: str, only: list[str] | None) -> None:
                            "`open scoped Classical in` before each moved declaration")
 
 
+MEMO_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                        "dogfood", "Memo")
+
+
+def unserved_memo(error: str) -> dict | None:
+    """For "imports outside the served environment: [AquiferMemo.X, …]": the memo modules among
+    them whose file exists but is not served yet, i.e. a new memo topic before `memo_sync.py`
+    (dogfood/log/2026-12-16-erdos83-ak.md friction 11)."""
+    m = re.match(r"imports outside the served environment: \[(.*)\]", error)
+    if not m:
+        return None
+    dirs = [os.path.join(source_roots["memo"], "AquiferMemo")] if "memo" in source_roots else []
+    dirs.append(MEMO_DIR)
+    found = []
+    for mod in (s.strip() for s in m.group(1).split(",")):
+        if not mod.startswith("AquiferMemo."):
+            continue
+        rel = os.path.join(*mod.split(".")[1:]) + ".lean"
+        path = next((os.path.join(d, rel) for d in dirs if os.path.isfile(os.path.join(d, rel))), None)
+        if path:
+            found.append({"module": mod, "file": os.path.realpath(path)})
+    if not found:
+        return None
+    return {"unserved_memo": found,
+            "note_memo_sync": ("these memo files exist but are not served yet (a new topic, or an "
+                               "edit not synced): run `python3 dogfood/memo_sync.py`, then check again; "
+                               "the running server reloads them on the next call")}
+
+
 def unclosed_comments(src: str) -> dict | None:
     """The block comment `/- … -/` still open at the end of the file (`opened`) and the `/-`
     nested in it (`nested`, first five): Lean nests block comments, so a path
@@ -1558,7 +1587,8 @@ arguments (and a `rw` whose pattern occurs in the target as printed) carries `no
     Declarations that use a constant of such a module are listed in `uses_outside_imports`:
     `verify` may fail on them. Instances and `simp` lemmas of those modules are not used.
     A file that redeclares many served constants (a memo file already synced) is compiled
-    with its own imports instead (`environment: "own_imports"`, no suggestions).
+    with its own imports instead (`environment: "own_imports"`, no suggestions). An import of a memo
+    file that is not synced yet carries `unserved_memo` and `note_memo_sync` (run memo_sync.py).
     Failed checks can include stored results for open goals. `proof_checked` means the proof
     term was kernel checked in that local context; use its `hint` at the indicated line.
     `related_by_meaning` lists proved results related in meaning to a `sorry` goal and to your own
@@ -1599,6 +1629,9 @@ arguments (and a `rw` whose pattern occurs in the target as printed) carries `no
                 "a block comment is never closed: Lean nests `/-` inside `/- … -/`, so a `/-` in a "
                 "comment (a path like `/private/tmp/-Users-…`) opens another one that takes the "
                 "closing `-/` (`nested` lists them). Break it (`/ -`) or move the text out of the comment")
+        return finish(r)
+    if isinstance(r, dict) and (memo_note := unserved_memo(str(r.get("error", "")))):
+        r.update(memo_note)
         return finish(r)
     if isinstance(r, dict) and imports is not None:
         missing_imports(r, only)

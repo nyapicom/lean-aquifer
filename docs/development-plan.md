@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-16（改修の周 20 回目、途中で中断）
+最終更新: 2026-12-16（改修の周 20 回目を終えた）
 
 ## 目標と今の進め方
 
@@ -26,8 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [9 回目](retro/2026-12-15.md)）。
 
-1. 次: 改修の周 20 回目の続き（候補 7 件 → 5 件以下。直した 7 件は[改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)）。次は AK 11（`memo_sync.py` を先に、の示唆。`check` の「imports outside the served environment」に `AquiferMemo.<分野>` があり `dogfood/Memo/<分野>.lean` が在るとき）ともう 1 件。最初に Python の全テストと `lake test` を回す
-2. その後、83 の次の主張から番号順に 1 問。ふりかえり 10 はその問題の後（83 AK は 2 セッション、[記録](../dogfood/log/2026-12-16-erdos83-ak.md)。先行の証明 joshlf/pnp があり投稿しない）
+1. 次: 83 の次の主張から番号順に 1 問（改修の周 20 で候補は 5 件。[改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)）。ふりかえり 10 はその問題の後（83 AK は 2 セッション、[記録](../dogfood/log/2026-12-16-erdos83-ak.md)。先行の証明 joshlf/pnp があり投稿しない）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
@@ -37,8 +36,6 @@
 - 言葉の query で `Fin.card_filter_val_lt` が出ない（式なら出る）`[1|1]`（AK 5）
 - 「simp made no progress」の goal に `Fin.revPerm_symm` のような畳む補題の示唆がない `[1|1]`（AK 6）
 - 未知の名前 `coe_powersetCard` の `did_you_mean` が無関係な `Set.powersetCard.*` だけ `[1|1]`（AK 9）
-- 新しいメモ領域を import した作業ファイルの `check` が「imports outside the served environment」で止まり、`memo_sync.py` を先に、と示さない `[1|1]`（AK 11）
-- `memo_sync.py` が 5 分 19 秒`[1|1]`（AK 12）
 - メモへ移すと移動先の `open Filter` で名前が曖昧になる`[1|1]`（[83](../dogfood/log/2026-12-15-erdos83-extremal.md) Finish 1）
 
 ### 投稿の進行

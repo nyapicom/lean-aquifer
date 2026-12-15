@@ -18,19 +18,20 @@ unsafe def main (args : List String) : IO UInt32 := do
   let env ← importModules #[{ module := `AquiferMemo }] {}
   let mut names := #[]
   let mut locals := #[]
-  for (n, ci) in env.constants.toList do
-    let some idx := env.getModuleIdxFor? n | continue
-    let mod := env.header.moduleNames[idx.toNat]!
+  -- only the memo modules' constants: walking all of `env.constants` (Mathlib's too) in the
+  -- interpreter took most of the step's 45 s (2026-12-16-erdos83-ak.md friction 12)
+  for mod in env.header.moduleNames, data in env.header.moduleData do
     unless (`AquiferMemo).isPrefixOf mod do continue
-    locals := locals.push (nameJson n).compress
-    -- not the equation lemmas Lean generates for a definition (`sidonWindow.eq_1`, `eq_def`):
-    -- they restate the definition and showed up in `search` with the section's docstring
-    let eqn := match n with
-      | .str _ s => s == "eq_def" || s == "eq_unfold" ||
-          (s.startsWith "eq_" && (s.drop 3).all Char.isDigit && s.length > 3)
-      | _ => false
-    if ci matches .thmInfo _ && !n.isInternal && !eqn && (`AquiferMemo).isPrefixOf n then
-      names := names.push (Json.mkObj [("n", nameJson n), ("mod", nameJson mod)]).compress
+    for n in data.constNames, ci in data.constants do
+      locals := locals.push (nameJson n).compress
+      -- not the equation lemmas Lean generates for a definition (`sidonWindow.eq_1`, `eq_def`):
+      -- they restate the definition and showed up in `search` with the section's docstring
+      let eqn := match n with
+        | .str _ s => s == "eq_def" || s == "eq_unfold" ||
+            (s.startsWith "eq_" && (s.drop 3).all Char.isDigit && s.length > 3)
+        | _ => false
+      if ci matches .thmInfo _ && !n.isInternal && !eqn && (`AquiferMemo).isPrefixOf n then
+        names := names.push (Json.mkObj [("n", nameJson n), ("mod", nameJson mod)]).compress
   IO.FS.writeFile namesOut (String.intercalate "\n" names.qsort.toList ++ "\n")
   IO.FS.writeFile localOut (String.intercalate "\n" locals.qsort.toList ++ "\n")
   IO.println s!"{names.size} theorems, {locals.size} constants"
