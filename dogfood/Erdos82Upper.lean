@@ -21,9 +21,7 @@ fair (`fst = true`, weight 1/2, `snd` a fair bit) or not (`snd = true` with weig
    for `n ≥ 10000`, `k ∈ [K n, n]` both terms of §8 are `≤ 1/(2(n+1))` (`arith_at`).
 10. A good graph exists; `F n ≤ K n`; `IsBigO`.
 
-Next: Work 8 (§10 assembly): for each `k ∈ [K n, n]` combine `arith` with `prob_exists_regular_le`,
-union bound over `k` (`∑ 1/(n+1) < 1`) for a graph with no regular induced subgraph of size
-`≥ K n`; then `F n ≤ K n` and `IsBigO` via `K_le` (constant 400).
+Next: Finish (verify done: `F_upper_bound` is L1; memo sync, log numbers).
 -/
 import FormalConjectures.ErdosProblems.«82»
 
@@ -1798,16 +1796,72 @@ theorem K_le : ∀ᶠ n : ℕ in atTop, (K n : ℝ) ≤ 400 * √n * log n ^ (3 
 
 /-! ## 10. Assembly -/
 
+/-- `K n ≥ 1` for `n ≥ 2`. -/
+theorem one_le_K {n : ℕ} (hn : 2 ≤ n) : 1 ≤ K n := by
+  have h1 : (0 : ℝ) < √n := Real.sqrt_pos.mpr (by exact_mod_cast (by omega : 0 < n))
+  have h2 : (0 : ℝ) < log n := Real.log_pos (by exact_mod_cast (by omega : 1 < n))
+  have : (0 : ℝ) < 200 * √n * log n ^ (3 / 4 : ℝ) := by positivity
+  exact Nat.one_le_iff_ne_zero.mpr (Nat.ceil_pos.mpr this).ne'
+
+/-- For large `n` some `n`-vertex graph has no regular induced subgraph on `≥ K n` vertices. -/
 theorem exists_good_graph : ∀ᶠ n : ℕ in atTop, ∃ G : SimpleGraph (Fin n),
     ∀ U : Finset (Fin n), (∃ d, ∀ v ∈ U, #{w ∈ U | G.Adj v w} = d) → #U < K n := by
-  sorry
+  filter_upwards [arith, eventually_ge_atTop 2] with n hA hn
+  have hμ := isProb_mu n
+  have hK := one_le_K hn
+  have hn0 : (0 : ℝ) < n + 1 := by positivity
+  have hP : prob (mu n) (fun ω => ∃ k ∈ Icc (K n) n, ∃ U : Finset (Fin n), #U = k ∧ RegularIn ω U)
+      < 1 := by
+    calc _ ≤ ∑ k ∈ Icc (K n) n, prob (mu n) (fun ω => ∃ U : Finset (Fin n), #U = k ∧ RegularIn ω U) :=
+          prob_exists_le hμ _ _
+      _ ≤ ∑ k ∈ Icc (K n) n, (1 : ℝ) / (n + 1) := by
+          refine sum_le_sum fun k hk => ?_
+          obtain ⟨hk1, hk2⟩ := mem_Icc.mp hk
+          obtain ⟨hL, hLk, hM, hB⟩ := hA k hk1 hk2
+          exact (prob_exists_regular_le n k _ _ hL hLk hM).trans hB
+      _ = (n + 1 - K n : ℕ) * (1 / (n + 1)) := by rw [sum_const, Nat.card_Icc, nsmul_eq_mul]
+      _ ≤ n * (1 / (n + 1)) := by
+          gcongr
+          exact_mod_cast (by omega : n + 1 - K n ≤ n)
+      _ < 1 := by rw [mul_one_div, div_lt_one hn0]; linarith
+  obtain ⟨ω, hω⟩ := exists_not_of_prob_lt_one hμ _ hP
+  refine ⟨graphOf ω, fun U hU => ?_⟩
+  by_contra hlt
+  have hle : #U ≤ n := by simpa using card_le_univ U
+  exact hω ⟨#U, mem_Icc.mpr ⟨by omega, hle⟩, U, rfl, hU⟩
+
+/-- The degree of `v` in an induced subgraph `S` counts the `G`-neighbours of `v` in `S.verts`. -/
+theorem degree_induced {n : ℕ} {G : SimpleGraph (Fin n)} (S : G.Subgraph) (hS : S.IsInduced)
+    {v : Fin n} (hv : v ∈ S.verts) [Fintype (S.neighborSet v)] :
+    S.degree v = #{w ∈ S.verts.toFinset | G.Adj v w} := by
+  rw [← SimpleGraph.Subgraph.finset_card_neighborSet_eq_degree]
+  congr 1
+  ext w
+  simp only [Set.mem_toFinset, SimpleGraph.Subgraph.mem_neighborSet, mem_filter]
+  exact ⟨fun h => ⟨S.edge_vert h.symm, S.adj_sub h⟩, fun h => hS hv h.1 h.2⟩
 
 theorem F_le : ∀ᶠ n : ℕ in atTop, Erdos82.F n ≤ K n := by
-  sorry
+  filter_upwards [exists_good_graph] with n ⟨G, hG⟩
+  unfold Erdos82.F
+  refine csSup_le' fun k hk => ?_
+  obtain ⟨S, ⟨hind, d, hreg⟩, hkS⟩ := hk G
+  have hU := hG S.verts.toFinset ⟨d, fun v hv => by
+    rw [Set.mem_toFinset] at hv
+    have h := hreg.degree_eq ⟨v, hv⟩
+    rw [SimpleGraph.Subgraph.coe_degree] at h
+    rw [← degree_induced S hind hv]
+    convert h⟩
+  rw [Set.ncard_eq_toFinset_card'] at hkS
+  omega
 
 theorem F_upper_bound :
     (fun n => (Erdos82.F n : ℝ)) =O[atTop] (fun n => √n * (log n) ^ (3 / 4 : ℝ)) := by
-  sorry
+  refine IsBigO.of_bound 400 ?_
+  filter_upwards [F_le, K_le, eventually_ge_atTop 1] with n hF hK hn
+  have hl : 0 ≤ log (n : ℝ) := Real.log_nonneg (by exact_mod_cast hn)
+  rw [Real.norm_of_nonneg (by positivity), Real.norm_of_nonneg (by positivity)]
+  have : (Erdos82.F n : ℝ) ≤ K n := by exact_mod_cast hF
+  linarith [show 400 * √(n : ℝ) * log n ^ (3 / 4 : ℝ) = 400 * (√n * log n ^ (3 / 4 : ℝ)) by ring]
 
 theorem matches_upstream :
     type_of% @F_upper_bound = type_of% @Erdos82.erdos_82.variants.F_upper_bound := by
