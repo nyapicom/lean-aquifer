@@ -21,7 +21,8 @@ Proof plan. `S` = positive sums of two squares, `B x = #(S ∩ [1, x])`.
 3. `2k² ≤ 8n` for `k = ⌈√n⌉`, and `8n / √(log 8n) ≤ C n / √(log n)` (`erdos_89_grid`).
 No paper reading: Erdős 1946 only cites Landau for step 2; the route above is ours.
 
-次: Work 節 1 (number theory: `f_isMultiplicative`, `f_mul_f`, `zeta_mul_chi_nonneg`).
+次: Work 節 2b: `sum_f_log_le` (log n = ∑_{p^k ∥ n} log p^k, n/p^k ∈ S, Chebyshev), then `landau_upper`
+(step 2d, from `sum_f_div_sq_le` and `sum_f_log_le`). Then section 3 (`minimal_le_B`, `erdos_89_grid`).
 -/
 import FormalConjectures.ErdosProblems.«89»
 
@@ -343,24 +344,186 @@ lemma h_nonneg (n : ℕ) : 0 ≤ h n := by
 
 /-! #### Section 2: Landau's upper bound -/
 
+/-- Adding the last term to a sum over `Icc 1 (y + 1)`. -/
+lemma sum_Icc_one_succ (u : ℕ → ℝ) (y : ℕ) :
+    ∑ d ∈ Icc 1 (y + 1), u d = ∑ d ∈ Icc 1 y, u d + u (y + 1) :=
+  Finset.sum_Icc_succ_top (by omega) u
+
+/-- The values of `χ₄` at `4k + 1, …, 4k + 4`, as reals. -/
+lemma chi_four_mul_add (k : ℕ) :
+    (chi (4 * k + 1) : ℝ) = 1 ∧ (chi (4 * k + 2) : ℝ) = 0 ∧ (chi (4 * k + 3) : ℝ) = -1 ∧
+      (chi (4 * k + 4) : ℝ) = 0 := by
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> rw [chi_apply] <;> split_ifs <;> first | omega | norm_num
+
+/-- The partial sums `S y = ∑_{d ≤ y} χ₄(d)/d` over one period `4k + 1, …, 4k + 4`. -/
+lemma sum_chi_div_steps (k : ℕ) :
+    ∑ d ∈ Icc 1 (4 * k + 1), (chi d : ℝ) / d =
+        ∑ d ∈ Icc 1 (4 * k), (chi d : ℝ) / d + 1 / (4 * k + 1) ∧
+      ∑ d ∈ Icc 1 (4 * k + 2), (chi d : ℝ) / d = ∑ d ∈ Icc 1 (4 * k + 1), (chi d : ℝ) / d ∧
+      ∑ d ∈ Icc 1 (4 * k + 3), (chi d : ℝ) / d =
+        ∑ d ∈ Icc 1 (4 * k + 2), (chi d : ℝ) / d - 1 / (4 * k + 3) ∧
+      ∑ d ∈ Icc 1 (4 * k + 4), (chi d : ℝ) / d = ∑ d ∈ Icc 1 (4 * k + 3), (chi d : ℝ) / d := by
+  obtain ⟨h1, h2, h3, h4⟩ := chi_four_mul_add k
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · rw [sum_Icc_one_succ (fun d => (chi d : ℝ) / d) (4 * k), h1]; push_cast; rfl
+  · rw [sum_Icc_one_succ (fun d => (chi d : ℝ) / d) (4 * k + 1), h2]; simp
+  · rw [sum_Icc_one_succ (fun d => (chi d : ℝ) / d) (4 * k + 2), h3]; push_cast; ring
+  · rw [sum_Icc_one_succ (fun d => (chi d : ℝ) / d) (4 * k + 3), h4]; simp
+
+/-- Leibniz partial sums at multiples of 4: `0 ≤ S (4k)` and `S (4k) + 1/(4k+1) ≤ 1`. -/
+lemma sum_chi_div_four_mul (k : ℕ) :
+    0 ≤ ∑ d ∈ Icc 1 (4 * k), (chi d : ℝ) / d ∧
+      ∑ d ∈ Icc 1 (4 * k), (chi d : ℝ) / d + 1 / (4 * k + 1) ≤ 1 := by
+  induction k with
+  | zero => norm_num
+  | succ k ih =>
+    obtain ⟨e1, e2, e3, e4⟩ := sum_chi_div_steps k
+    rw [show 4 * (k + 1) = 4 * k + 4 by ring, e4, e3, e2, e1]
+    have a1 : 1 / (4 * (k : ℝ) + 3) ≤ 1 / (4 * k + 1) :=
+      one_div_le_one_div_of_le (by positivity) (by linarith)
+    have a2 : 1 / (4 * (k : ℝ) + 5) ≤ 1 / (4 * k + 3) :=
+      one_div_le_one_div_of_le (by positivity) (by linarith)
+    push_cast
+    constructor
+    · linarith [ih.1]
+    · have : 4 * ((k : ℝ) + 1) + 1 = 4 * k + 5 := by ring
+      rw [this]; linarith [ih.2]
+
 /-- The partial sums of the Leibniz series `∑ χ₄(d)/d` lie in `[0, 1]`. -/
 lemma sum_chi_div_mem (y : ℕ) :
     0 ≤ ∑ d ∈ Icc 1 y, (chi d : ℝ) / d ∧ ∑ d ∈ Icc 1 y, (chi d : ℝ) / d ≤ 1 := by
-  sorry
+  obtain ⟨k, r, hr, rfl⟩ : ∃ k r, r < 4 ∧ y = 4 * k + r :=
+    ⟨y / 4, y % 4, Nat.mod_lt _ (by norm_num), (Nat.div_add_mod y 4).symm⟩
+  obtain ⟨e1, e2, e3, -⟩ := sum_chi_div_steps k
+  obtain ⟨b0, b1⟩ := sum_chi_div_four_mul k
+  have p1 : 0 ≤ 1 / (4 * (k : ℝ) + 1) := by positivity
+  have a1 : 1 / (4 * (k : ℝ) + 3) ≤ 1 / (4 * k + 1) :=
+    one_div_le_one_div_of_le (by positivity) (by linarith)
+  have p3 : 0 ≤ 1 / (4 * (k : ℝ) + 3) := by positivity
+  interval_cases r
+  · rw [add_zero]; exact ⟨b0, by linarith⟩
+  · rw [e1]; exact ⟨by linarith, b1⟩
+  · rw [e2, e1]; exact ⟨by linarith, b1⟩
+  · rw [e3, e2, e1]; exact ⟨by linarith, by linarith⟩
+
+/-- `n ↦ a(n)/n` as a real arithmetic function. -/
+noncomputable def divId (a : ArithmeticFunction ℤ) : ArithmeticFunction ℝ :=
+  ⟨fun n => (a n : ℝ) / n, by simp⟩
+
+lemma divId_apply (a : ArithmeticFunction ℤ) (n : ℕ) : divId a n = (a n : ℝ) / n := rfl
+
+/-- Dividing by `n` commutes with Dirichlet convolution: `(a * b)(n)/n = ∑_{de = n} (a d/d)(b e/e)`. -/
+lemma divId_mul (a b : ArithmeticFunction ℤ) : divId (a * b) = divId a * divId b := by
+  ext n
+  rw [divId_apply, ArithmeticFunction.mul_apply, ArithmeticFunction.mul_apply, Int.cast_sum,
+    sum_div]
+  refine sum_congr rfl fun x hx => ?_
+  rw [Nat.mem_divisorsAntidiagonal] at hx
+  rw [divId_apply, divId_apply, ← hx.1, div_mul_div_comm]
+  push_cast
+  rfl
+
+/-- `∑_{n ≤ N} (a * b)(n)/n = ∑_{e ≤ N} (a(e)/e) ∑_{d ≤ N/e} b(d)/d`. -/
+lemma sum_mul_div_eq (a b : ArithmeticFunction ℤ) (N : ℕ) :
+    ∑ n ∈ Icc 1 N, (((a * b) n : ℤ) : ℝ) / n =
+      ∑ e ∈ Icc 1 N, (a e : ℝ) / e * ∑ d ∈ Icc 1 (N / e), (b d : ℝ) / d := by
+  have H := sum_Ioc_mul_eq_sum_sum (divId a) (divId b) N
+  rw [← divId_mul] at H
+  have e : ∀ M : ℕ, Icc 1 M = Ioc 0 M := fun M => by ext; simp; omega
+  simp only [e]
+  simpa only [divId_apply] using H
 
 /-- `∑_{n ≤ y} (ζ * χ₄)(n)/n ≤ log y + 1`. -/
 lemma sum_zeta_mul_chi_div_le (y : ℕ) (hy : 1 ≤ y) :
     ∑ n ∈ Icc 1 y, ((((ζ : ArithmeticFunction ℤ) * chi) n : ℤ) : ℝ) / n ≤ Real.log y + 1 := by
-  sorry
+  have H := harmonic_le_one_add_log y
+  rw [harmonic_eq_sum_Icc] at H
+  push_cast at H
+  rw [sum_mul_div_eq]
+  calc _ ≤ ∑ e ∈ Icc 1 y, ((e : ℕ) : ℝ)⁻¹ := by
+        refine sum_le_sum fun e he => ?_
+        have he1 : e ≠ 0 := by simp only [mem_Icc] at he; omega
+        simp only [natCoe_apply, zeta_apply, if_neg he1, Nat.cast_one, Int.cast_one, one_div]
+        exact mul_le_of_le_one_right (by positivity) (sum_chi_div_mem _).2
+    _ ≤ _ := by linarith
 
 /-- `∑_{n ≤ y} h(n)/n ≤ 4` (at most `2 ζ(2)`). -/
 lemma sum_h_div_le (y : ℕ) : ∑ n ∈ Icc 1 y, (h n : ℝ) / n ≤ 4 := by
-  sorry
+  classical
+  set T := (range (y + 1) ×ˢ Icc 1 y).image (fun p : ℕ × ℕ => 2 ^ p.1 * p.2 ^ 2) with hT
+  have hle : ∀ n ∈ Icc 1 y, (h n : ℝ) / n ≤ if n ∈ T then ((n : ℕ) : ℝ)⁻¹ else 0 := by
+    intro n hn
+    rcases h_zero_or_one n with h0 | h0
+    · rw [h0]; split_ifs <;> simp
+    rw [h0, Int.cast_one, one_div]
+    have hnT : n ∈ T := by
+      simp only [h, ArithmeticFunction.coe_mk] at h0
+      split_ifs at h0 with H
+      · obtain ⟨hpos, a, b, hab, -⟩ := H
+        have hb : b ≠ 0 := by rintro rfl; simp at hab; omega
+        have h1 : 2 ^ a ≤ n := by rw [hab]; exact Nat.le_mul_of_pos_right _ (by positivity)
+        have h2 : b ^ 2 ≤ n := by rw [hab]; exact Nat.le_mul_of_pos_left _ (by positivity)
+        have h3 : a < 2 ^ a := Nat.lt_two_pow_self
+        have h4 : b ≤ b ^ 2 := Nat.le_self_pow (by norm_num) b
+        simp only [mem_Icc] at hn
+        exact mem_image.2 ⟨(a, b), by simp only [mem_product, mem_range, mem_Icc]; omega,
+          hab.symm⟩
+      · exact absurd h0 (by norm_num)
+    rw [if_pos hnT]
+  have hb2 : ∑ b ∈ Icc 1 y, ((b : ℝ) ^ 2)⁻¹ ≤ 2 := by
+    have := sum_Ioo_inv_sq_le (α := ℝ) 0 (y + 1)
+    have e : Icc 1 y = Ioo 0 (y + 1) := by ext; simp; omega
+    rw [e]; simpa using this
+  calc _ ≤ ∑ n ∈ Icc 1 y, if n ∈ T then ((n : ℕ) : ℝ)⁻¹ else 0 := sum_le_sum hle
+    _ = ∑ n ∈ Icc 1 y ∩ T, ((n : ℕ) : ℝ)⁻¹ := sum_ite_mem _ _ _
+    _ ≤ ∑ n ∈ T, ((n : ℕ) : ℝ)⁻¹ :=
+        sum_le_sum_of_subset_of_nonneg inter_subset_right fun _ _ _ => by positivity
+    _ ≤ ∑ p ∈ range (y + 1) ×ˢ Icc 1 y, (((2 ^ p.1 * p.2 ^ 2 : ℕ) : ℕ) : ℝ)⁻¹ :=
+        sum_image_le_of_nonneg fun _ _ => by positivity
+    _ = (∑ a ∈ range (y + 1), (1 / 2 : ℝ) ^ a) * ∑ b ∈ Icc 1 y, ((b : ℝ) ^ 2)⁻¹ := by
+        rw [sum_product, sum_mul]
+        refine sum_congr rfl fun a _ => ?_
+        rw [mul_sum]
+        refine sum_congr rfl fun b _ => ?_
+        push_cast
+        rw [mul_inv, one_div, inv_pow]
+    _ ≤ 2 * 2 := mul_le_mul (sum_geometric_two_le _) hb2 (sum_nonneg fun _ _ => by positivity)
+        (by norm_num)
+    _ = 4 := by norm_num
 
 /-- `(∑_{m ≤ x} f(m)/m)² ≤ 4 (2 log x + 1)`. -/
 lemma sum_f_div_sq_le (x : ℕ) (hx : 1 ≤ x) :
     (∑ m ∈ Icc 1 x, (f m : ℝ) / m) ^ 2 ≤ 4 * (2 * Real.log x + 1) := by
-  sorry
+  have fnn : ∀ m : ℕ, 0 ≤ (f m : ℝ) / m :=
+    fun m => div_nonneg (Int.cast_nonneg (f_nonneg m)) (Nat.cast_nonneg _)
+  have hxN : x ≤ x ^ 2 := Nat.le_self_pow (by norm_num) x
+  have step1 : (∑ m ∈ Icc 1 x, (f m : ℝ) / m) ^ 2 ≤
+      ∑ n ∈ Icc 1 (x ^ 2), (((f * f) n : ℤ) : ℝ) / n := by
+    rw [sum_mul_div_eq]
+    calc (∑ m ∈ Icc 1 x, (f m : ℝ) / m) ^ 2
+        = ∑ e ∈ Icc 1 x, (f e : ℝ) / e * ∑ m ∈ Icc 1 x, (f m : ℝ) / m := by rw [sq, sum_mul]
+      _ ≤ ∑ e ∈ Icc 1 x, (f e : ℝ) / e * ∑ d ∈ Icc 1 (x ^ 2 / e), (f d : ℝ) / d := by
+          refine sum_le_sum fun e he => mul_le_mul_of_nonneg_left ?_ (fnn e)
+          refine sum_le_sum_of_subset_of_nonneg (Icc_subset_Icc le_rfl ?_) fun d _ _ => fnn d
+          simp only [mem_Icc] at he
+          rw [Nat.le_div_iff_mul_le (by omega), sq]
+          exact Nat.mul_le_mul_left x he.2
+      _ ≤ _ := sum_le_sum_of_subset_of_nonneg (Icc_subset_Icc le_rfl hxN)
+          fun e _ _ => mul_nonneg (fnn e) (sum_nonneg fun d _ => fnn d)
+  have step2 : ∑ n ∈ Icc 1 (x ^ 2), (((f * f) n : ℤ) : ℝ) / n ≤
+      4 * (Real.log ((x ^ 2 : ℕ) : ℝ) + 1) := by
+    rw [f_mul_f, sum_mul_div_eq]
+    calc _ ≤ ∑ e ∈ Icc 1 (x ^ 2), ((((ζ : ArithmeticFunction ℤ) * chi) e : ℤ) : ℝ) / e * 4 := by
+          refine sum_le_sum fun e _ => mul_le_mul_of_nonneg_left (sum_h_div_le _) ?_
+          exact div_nonneg (Int.cast_nonneg (zeta_mul_chi_nonneg e)) (Nat.cast_nonneg _)
+      _ = 4 * ∑ e ∈ Icc 1 (x ^ 2), ((((ζ : ArithmeticFunction ℤ) * chi) e : ℤ) : ℝ) / e := by
+          rw [mul_sum]; exact sum_congr rfl fun _ _ => mul_comm _ _
+      _ ≤ _ := mul_le_mul_of_nonneg_left (sum_zeta_mul_chi_div_le _ (le_trans hx hxN))
+          (by norm_num)
+  have hlog : Real.log ((x ^ 2 : ℕ) : ℝ) = 2 * Real.log x := by
+    push_cast; rw [Real.log_pow]; norm_num
+  rw [hlog] at step2
+  linarith
 
 /-- `∑_{n ≤ x} f(n) log n ≤ C x ∑_{m ≤ x} f(m)/m`, from `log n = ∑_{p^k ∥ n} log p^k`. -/
 lemma sum_f_log_le : ∃ C : ℝ, ∀ x : ℕ, 1 ≤ x →
