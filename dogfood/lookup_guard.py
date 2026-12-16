@@ -5,7 +5,12 @@ Blocks Bash lookups (grep, rg, find, sed, awk, cat, head, tail, less) over the
 served sources (Mathlib, the corpora) and the memo files, and Read of the served
 sources. A command carrying `# aquifer-miss: <the Aquifer call that failed>` (proof
 work) or `# aquifer-dev: <reason>` (developing Aquifer itself) passes; each such
-bypass is friction to log with its cost.
+bypass is friction to log with its cost. `# aquifer-copy: <where to>` passes a read that
+transcribes a known file or definition (a submission repository), which is not a lookup.
+
+Reads that are not lemma searches pass without a marker (fix cycle 22): a count of memo
+files (`grep -c`, `... | wc`), a line count of any file (`cat|head|tail ... | wc`), and reads
+of non-Lean files under the guarded paths (`lean-toolchain`, `*.json`, `*.md`, ...).
 """
 import json
 import re
@@ -13,7 +18,7 @@ import sys
 
 GUARDED = re.compile(r"\.lake/packages|ingest/work/served|dogfood/Memo|/mathlib/|Mathlib/[A-Z]")
 LOOKUP_CMDS = {"grep", "rg", "egrep", "find", "sed", "awk", "cat", "head", "tail", "less"}
-BYPASS = re.compile(r"#\s*aquifer-(miss|dev):\s*\S")
+BYPASS = re.compile(r"#\s*aquifer-(miss|dev|copy):\s*\S")
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1")
 # stdout to a file (not `2>`, `>&2`, `>/dev/null`): the command copies, it does not show
 TO_FILE = re.compile(r"(?<![0-9&>])>>?\s*(?!&|/dev/null)[^\s|;&]")
@@ -32,7 +37,9 @@ MESSAGE = (
     "Blocked by dogfood/lookup_guard.py (ADR 0028): look this up with Aquifer "
     "(search query=/name=/module=/source=, get, check's did_you_mean). "
     "If Aquifer cannot answer, retry with a comment `# aquifer-miss: <the failed call>` "
-    "and log it as friction with its cost. Developing Aquifer itself: `# aquifer-dev: <reason>`."
+    "and log it as friction with its cost. Developing Aquifer itself: `# aquifer-dev: <reason>`. "
+    "Transcribing a known file or definition (e.g. the upstream statement into a submission repository): "
+    "copy it with `cp` or a redirect to the file, or add `# aquifer-copy: <where to>` (not friction)."
 )
 
 
@@ -69,6 +76,37 @@ def writes_memo(cmd: str) -> bool:
     return bool(MEMO.search(cmd) and MEMO_WRITE.search(cmd))
 
 
+# a file under a guarded path that holds no Lean declarations (toolchain, manifests, docs)
+NON_SOURCE = re.compile(r"(lean-toolchain|\.(json|toml|md|ya?ml|txt|cfg))$")
+COUNT_FLAG = re.compile(r"-[A-Za-z]*c[A-Za-z]*|--count")
+
+
+def guarded_paths(stage: str) -> list[str]:
+    return [w.strip("'\"`()") for w in stage.split() if GUARDED.search(w)]
+
+
+def is_memo_path(path: str) -> bool:
+    memo = re.compile(r"dogfood/Memo(/[\w./-]*)?")
+    return bool(memo.search(path)) and not GUARDED.search(memo.sub("", path))
+
+
+def not_a_search(name: str, words: list[str], stage: str, pipeline: str) -> bool:
+    """A read of guarded paths that cannot find a lemma (fix cycle 22; dogfood/log/2026-12-16-erdos89-grid.md
+    friction 16, 2026-12-11-erdos82-upper.md friction 19): every guarded path is a non-Lean file; a
+    count over memo files only (`grep -c`, or a pipeline ending in `wc`); a line count of files read
+    whole (`cat|head|tail ... | wc`). A count of pattern matches over Mathlib or the corpora still
+    tells where a name is, so it stays a lookup."""
+    paths = guarded_paths(stage)
+    if paths and all(NON_SOURCE.search(p) for p in paths):
+        return True
+    stages = [s.split() for s in pipeline.split("|") if s.split()]
+    to_wc = bool(stages) and stages[-1][0].rsplit("/", 1)[-1] == "wc"
+    if to_wc and all(st[0].rsplit("/", 1)[-1] in {"cat", "head", "tail", "wc"} for st in stages):
+        return True
+    counts = to_wc or (name in {"grep", "rg", "egrep"} and any(COUNT_FLAG.fullmatch(w) for w in words[1:]))
+    return counts and bool(paths) and all(is_memo_path(p) for p in paths)
+
+
 def is_lookup(cmd: str) -> bool:
     """A lookup command (grep, sed, cat, ...) that reads the served sources or the memo and shows
     what it read. Not: `git add dogfood/Memo/...`, a commit message or a here-document that
@@ -92,6 +130,8 @@ def is_lookup(cmd: str) -> bool:
             if name == "xargs" and len(words) > 1:
                 name = words[1].rsplit("/", 1)[-1]
             if name not in LOOKUP_CMDS or copies or (name == "sed" and "-i" in words):
+                continue
+            if not inside and name != "xargs" and not_a_search(name, words, stage, pipeline):
                 continue
             if own and not inside and MEMO.search(stage) and not GUARDED.search(MEMO.sub("", stage)):
                 continue  # reads back the memo it writes

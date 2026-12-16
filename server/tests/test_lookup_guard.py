@@ -42,3 +42,32 @@ class LookupGuardTests(unittest.TestCase):
         self.assertTrue(guard.memo_only("sed -n 900,980p dogfood/Memo/Counting.lean"))
         self.assertFalse(guard.memo_only("grep foo dogfood/Memo/A.lean .lake/packages/mathlib/Mathlib/X.lean"))
         self.assertFalse(guard.memo_only("grep foo .lake/packages/mathlib/Mathlib/X.lean"))
+
+    def test_reads_that_are_not_lemma_searches_pass(self):
+        # fix cycle 22: dogfood/log/2026-12-16-erdos89-grid.md friction 16 (count of a memo file),
+        # 2026-12-16-erdos90-lattice.md friction 19 and 2026-12-11-erdos82-upper.md friction 19
+        # (transcribing the upstream statement, reading served's lean-toolchain)
+        s = "ingest/work/served/FormalConjectures/ErdosProblems/90.lean"
+        for cmd in ["grep -c '^theorem' dogfood/Memo/Packing.lean",
+                    "grep '^theorem' dogfood/Memo/Packing.lean | wc -l",
+                    "grep -rc '^theorem' dogfood/Memo",
+                    f"cat {s} > ../erdos90-lattice-reduction/Erdos90Lattice/Basic.lean",
+                    f"cp {s} ../erdos90-lattice-reduction/",
+                    f"cat {s} | wc -l",
+                    "cat ingest/work/served/lean-toolchain",
+                    "head -3 .lake/packages/mathlib/lake-manifest.json"]:
+            self.assertFalse(guard.is_lookup(cmd), cmd)
+        # still lookups: a search or a count of a pattern over Mathlib or the corpora, showing a served file
+        m = ".lake/packages/mathlib/Mathlib"
+        for cmd in [f"grep -rn addHaar_closedBall {m}",
+                    f"grep -c addHaar_closedBall {m}/MeasureTheory/Measure/Lebesgue/Basic.lean",
+                    f"grep -rl foo {m} | wc -l", f"cat {m}/X.lean | grep foo | wc -l",
+                    f"grep -c foo dogfood/Memo/A.lean {m}/X.lean",
+                    f"cat {s}", f"sed -n '/def unitDistNum/,/^$/p' {s}",
+                    "cd ingest/work/served && cat lean-toolchain && grep -rn foo ."]:
+            self.assertTrue(guard.is_lookup(cmd), cmd)
+
+    def test_copy_marker_passes(self):
+        s = "ingest/work/served/FormalConjectures/ErdosProblems/90.lean"
+        self.assertTrue(guard.BYPASS.search(f"sed -n '/def unitDistNum/,/^$/p' {s} # aquifer-copy: Basic.lean"))
+        self.assertIn("aquifer-copy", guard.MESSAGE)
