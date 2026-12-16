@@ -19,9 +19,9 @@ Proof plan (ours; the paper is not read). Work in a finite-dimensional real inne
    ordered unit pair `(π x, π (x + v))` in `U`, injectively; ordered pairs `≤ 2 u(U)`
    (`card_ordered_unit_pairs_le`). Hence `|S| N t (R-1) ≤ 2 u(U)`.
 
-次: Work 節 2（`lintegral_N_ge`・`lintegral_N_le`。`N t r` を `x ∈ L` の指示関数 `1_{‖x - t‖ ≤ r}` の和に
-書き、和と積分を入れ替えて各 `x` で `μ (B(0,T) ∩ B(x, r))` を評価。節 1 は済み）、節 3（`exists_gap`・`not_geometric_growth`・`exists_good_center`）、
-節 4（`card_ordered_unit_pairs_le`・`sawin_lattice_reduction`）。
+次: Work 節 3（`exists_gap`: 有界な整数値なので `f t / g t` の取りうる値は有限、その最大を `β`。
+`not_geometric_growth`: `F (s₀ + k a) ≥ γ^{-k}` と多項式の上界の比較。`exists_good_center`: 背理法で節 2 の積分の
+挟み込みと `exists_gap`・`not_geometric_growth` を使う。節 1・2 は済み）、節 4（`card_ordered_unit_pairs_le`・`sawin_lattice_reduction`）。
 -/
 import FormalConjectures.ErdosProblems.«90»
 
@@ -115,13 +115,63 @@ theorem N_le {L : Set E} {ρ : ℝ} (hρ : 0 < ρ) (hL : Separated L ρ) (t : E)
 
 variable [MeasurableSpace E] [BorelSpace E]
 
+/-- The number of points of a finite set `F` in the closed ball `B(t, r)`, written as a sum of
+indicators of the balls `B(x, r)`, `x ∈ F`. -/
+theorem sum_indicator_closedBall (F : Finset E) (t : E) (r : ℝ) :
+    ∑ x ∈ F, (closedBall x r).indicator (1 : E → ℝ≥0∞) t =
+      ((F.filter fun x => ‖x - t‖ ≤ r).card : ℝ≥0∞) := by
+  rw [Finset.card_filter]
+  push_cast
+  refine Finset.sum_congr rfl fun x _ => ?_
+  have hmem : t ∈ closedBall x r ↔ ‖x - t‖ ≤ r := by rw [mem_closedBall, dist_eq_norm, norm_sub_rev]
+  by_cases h : ‖x - t‖ ≤ r
+  · rw [if_pos h, Set.indicator_of_mem (hmem.2 h)]; rfl
+  · rw [if_neg h, Set.indicator_of_notMem (mt hmem.1 h)]
+
+/-- Integrating a finite sum of indicators of closed balls over a set `s`. -/
+theorem setLIntegral_sum_indicator_closedBall (μ : Measure E) (F : Finset E) (s : Set E)
+    (r : ℝ) :
+    ∫⁻ t in s, ∑ x ∈ F, (closedBall x r).indicator (1 : E → ℝ≥0∞) t ∂μ =
+      ∑ x ∈ F, μ (closedBall x r ∩ s) := by
+  rw [lintegral_finsetSum _ fun x _ => measurable_one.indicator measurableSet_closedBall]
+  refine Finset.sum_congr rfl fun x _ => ?_
+  rw [lintegral_indicator_one measurableSet_closedBall,
+    Measure.restrict_apply measurableSet_closedBall]
+
 /-- Lower bound for the average count: every `x ∈ L` with `‖x‖ ≤ T - r` contributes the whole
 ball `B(x, r) ⊆ B(0, T)`. -/
 theorem lintegral_N_ge (μ : Measure E) [μ.IsAddHaarMeasure] {L : Set E} {ρ : ℝ} (hρ : 0 < ρ)
     (hL : Separated L ρ) {r T : ℝ} (hr : 0 ≤ r) :
     (N L 0 (T - r) : ℝ≥0∞) * μ (closedBall 0 r) ≤
       ∫⁻ t in closedBall (0 : E) T, (N L t r : ℝ≥0∞) ∂μ := by
-  sorry
+  have hfin := finite_of_separated hρ hL 0 (T - r)
+  have hpt : ∀ᵐ t ∂μ, t ∈ closedBall (0 : E) T →
+      ∑ x ∈ hfin.toFinset, (closedBall x r).indicator (1 : E → ℝ≥0∞) t ≤ (N L t r : ℝ≥0∞) := by
+    refine ae_of_all _ fun t _ => ?_
+    rw [sum_indicator_closedBall]
+    norm_cast
+    rw [N, ← Set.ncard_coe_finset]
+    refine Set.ncard_le_ncard ?_ (finite_of_separated hρ hL t r)
+    intro x hx
+    simp only [Finset.coe_filter, Set.Finite.mem_toFinset, Set.mem_ofPred_eq] at hx
+    exact ⟨hx.1.1, hx.2⟩
+  calc (N L 0 (T - r) : ℝ≥0∞) * μ (closedBall 0 r)
+      = ∑ x ∈ hfin.toFinset, μ (closedBall x r ∩ closedBall 0 T) := by
+        rw [N, Set.ncard_eq_toFinset_card _ hfin, ← nsmul_eq_mul, ← Finset.sum_const]
+        refine Finset.sum_congr rfl fun x hx => ?_
+        rw [Set.Finite.mem_toFinset] at hx
+        have hsub : closedBall x r ⊆ closedBall (0 : E) T := by
+          refine closedBall_subset_closedBall' ?_
+          rw [dist_zero_right]
+          have := hx.2
+          rw [sub_zero] at this
+          linarith
+        rw [Set.inter_eq_left.mpr hsub]
+        exact (Measure.addHaar_closedBall_center μ x r).symm
+    _ = ∫⁻ t in closedBall (0 : E) T,
+          ∑ x ∈ hfin.toFinset, (closedBall x r).indicator (1 : E → ℝ≥0∞) t ∂μ :=
+        (setLIntegral_sum_indicator_closedBall μ _ _ r).symm
+    _ ≤ _ := setLIntegral_mono_ae' measurableSet_closedBall hpt
 
 /-- Upper bound for the average count: only `x ∈ L` with `‖x‖ ≤ T + r` contribute, each at most
 `μ B(x, r)`. -/
@@ -129,7 +179,32 @@ theorem lintegral_N_le (μ : Measure E) [μ.IsAddHaarMeasure] {L : Set E} {ρ : 
     (hL : Separated L ρ) {r T : ℝ} (hr : 0 ≤ r) :
     ∫⁻ t in closedBall (0 : E) T, (N L t r : ℝ≥0∞) ∂μ ≤
       (N L 0 (T + r) : ℝ≥0∞) * μ (closedBall 0 r) := by
-  sorry
+  have hfin := finite_of_separated hρ hL 0 (T + r)
+  have hpt : ∀ᵐ t ∂μ, t ∈ closedBall (0 : E) T →
+      (N L t r : ℝ≥0∞) ≤ ∑ x ∈ hfin.toFinset, (closedBall x r).indicator (1 : E → ℝ≥0∞) t := by
+    refine ae_of_all _ fun t ht => ?_
+    rw [sum_indicator_closedBall]
+    norm_cast
+    rw [N, ← Set.ncard_coe_finset]
+    refine Set.ncard_le_ncard ?_ (Finset.finite_toSet _)
+    intro x hx
+    rw [mem_closedBall, dist_zero_right] at ht
+    simp only [Finset.coe_filter, Set.Finite.mem_toFinset, Set.mem_ofPred_eq]
+    refine ⟨⟨hx.1, ?_⟩, hx.2⟩
+    rw [sub_zero]
+    calc ‖x‖ = ‖(x - t) + t‖ := by rw [sub_add_cancel]
+      _ ≤ ‖x - t‖ + ‖t‖ := norm_add_le _ _
+      _ ≤ T + r := by linarith [hx.2]
+  calc ∫⁻ t in closedBall (0 : E) T, (N L t r : ℝ≥0∞) ∂μ
+      ≤ ∫⁻ t in closedBall (0 : E) T,
+          ∑ x ∈ hfin.toFinset, (closedBall x r).indicator (1 : E → ℝ≥0∞) t ∂μ :=
+        setLIntegral_mono_ae' measurableSet_closedBall hpt
+    _ = ∑ x ∈ hfin.toFinset, μ (closedBall x r ∩ closedBall 0 T) :=
+        setLIntegral_sum_indicator_closedBall μ _ _ r
+    _ ≤ ∑ x ∈ hfin.toFinset, μ (closedBall 0 r) := Finset.sum_le_sum fun x _ =>
+        (measure_mono Set.inter_subset_left).trans_eq (Measure.addHaar_closedBall_center μ x r)
+    _ = _ := by
+        rw [Finset.sum_const, nsmul_eq_mul, N, Set.ncard_eq_toFinset_card _ hfin]
 
 /-! ### 3. A good centre -/
 

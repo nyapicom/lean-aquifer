@@ -56,3 +56,24 @@
      `← mul_assoc` を外したら、実際は右結合で `rw` が失敗した。表示ではなく、直前の失敗した `rw` の前の状態だった
      （費用: check 1）
   - 良かった点: `ENNReal.mul_le_mul_right` の改名が `did_you_mean` の `renamed_from` で 1 回で直った。
+
+## Work 節 2
+
+- 対象: `lintegral_N_ge`・`lintegral_N_le`。2 つとも証明（`check(only=…)` で通過）。補助の補題 2 つを足した:
+  `sum_indicator_closedBall`（有限集合 `F` の点のうち `B(t, r)` にある数 = 閉球の指示関数の和）、
+  `setLIntegral_sum_indicator_closedBall`（その和の集合上の積分 = `Σ μ (B(x, r) ∩ s)`）。
+- 道具の確認（`search(name=…)`）: `Measure.addHaar_closedBall_center`（平行移動で `μ B(x, r) = μ B(0, r)`）、
+  `setLIntegral_mono_ae'`（集合が可測なら被積分関数の可測性が要らない。`N L t r` の可測性を避けた）。
+- 方針: `T ± r` の有限集合 `F`（`finite_of_separated` の `toFinset`）で、`t ∈ B(0, T)` なら
+  `N L t r ≤ Σ_{x ∈ F} 1_{B(x,r)}(t)`、常に `Σ_{x ∈ F'} 1_{B(x,r)}(t) ≤ N L t r`（どちらも `Set.ncard_le_ncard`）。
+  下の評価は `‖x‖ ≤ T - r` なら `B(x, r) ⊆ B(0, T)`（`closedBall_subset_closedBall'`）。`T - r < 0` は `F'` が空になるだけで
+  場合分けは要らなかった。
+- friction:
+  5. `lintegral_finset_sum` が `lintegral_finsetSum` に改名されていた。`did_you_mean` の `renamed_from` で 1 回で直った（費用: check 1。良かった点でもある）
+  6. `rw [Measure.addHaar_closedBall_center]` が左辺の `μ (closedBall 0 r)` に `x := 0` で当たって何も変えず、
+     エラーは次の `refine` の型の不一致（`closedBall_subset_closedBall'` 対 `μ B(0,r) = μ B(x,r)`）として出た。
+     書き換えが恒等だったことは出力から分からず、推して `exact (… μ x r).symm` にした（費用: check 1）
+  7. `simp [Set.indicator_apply, …]` が `(closedBall x r).indicator 1 t` を開かず、「unsolved goals」だけで理由
+     （`1` が関数の `1` で `indicator_apply` が当たらない等）は出なかった。`by_cases` と `Set.indicator_of_mem` に
+     書き直した（費用: check 1）
+- 数: check 3、search_name 2、search_query 0、grep_outside 0、memo_reused 0。
