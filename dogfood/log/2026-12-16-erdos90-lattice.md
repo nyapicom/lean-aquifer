@@ -123,3 +123,35 @@
       （費用: 上と同じ check）
   14. 自分の誤り: 置換スクリプトが途中で止まったのに気づかず、変更前のファイルで `check` した（費用: check 1）
 - 数: check 5（`only` 4、全体 1）、verify 1、search_name 1、search_query 0、get 3、grep_outside 0、memo_reused 0。
+
+## Finish（メモ、subagent）
+
+- 移動（全て docstring 付き、L1）: 新しい領域 `dogfood/Memo/Packing.lean`（`AquiferMemo.Packing`、12 件 = 定義 1・定理 11）。
+  作業ファイルの節 1〜3 をまるごと移し、名前を付け替えた: `N` → `ballCount`、`card_le_of_separated` →
+  `card_le_of_separated_in_ball`、`finite_of_separated` → `finite_inter_closedBall_of_separated`、`N_le` → `ballCount_le`、
+  `lintegral_N_ge`/`_le` → `lintegral_ballCount_ge`/`_le`（使っていない `hr` を落とした。`_ge` は元から不要）、
+  `exists_gap` → `exists_uniform_ratio_lt`、`exists_good_center` → `exists_ballCount_shrink_ge`（`MeasurableSpace` は中で
+  `borel E` に）、`sum_indicator_closedBall`・`setLIntegral_sum_indicator_closedBall`・`not_geometric_growth` はそのまま
+  （前 2 つは `omit` で内積空間・有限次元の仮定を外した）。
+  - `Separated`: Mathlib の `Metric.IsSeparated` は `s.Pairwise (ε < edist · ·)`（`ℝ≥0∞`・狭義）で `ρ ≤ ‖x - y‖` と
+    合わないので使わず、定義も移さずに `L.Pairwise fun x y => ρ ≤ ‖x - y‖` へ展開した（compfiles の
+    `Imo2020P6.card_le_of_separated` と同じ形）。
+  - `card_ordered_unit_pairs_le` は formal-conjectures の `unitDistNum` を使うので作業ファイルに残し、一般形
+    `card_filter_product_le_two_mul_card_sym2`（対称な関係 `r` の順序対 ≤ 2 × `s.sym2` の `r` の対、`Sym2.out` 経由）を
+    メモに足した。作業ファイルの方は `unfold unitDistNum; convert …` の 2 行。
+- 作業ファイル: `import AquiferMemo.Packing`、`open … AquiferMemo`。462 行 → 約 125 行。`Separated`・`N` の定義を消し、
+  目標の主張と `rfl` の `example` は変えていない。冒頭のコメントに旧名 → メモの名前の対応を書いた。
+- 道具: `search(source=…)` 2（`memo` で領域の一覧、同期後の `memo:Packing` で 12 件）、`search(name="IsSeparated")` 1、
+  `search(query=…)` 1（詰め込みの上界: Mathlib・memo になし、compfiles の 1 次元版だけ）、`get` 2（`Metric.IsSeparated`、
+  `unitDistNum`）、`check` 5（作業ファイルに `imports=["Mathlib"]`・`only` 10 件で 1: `missing_imports` なし、
+  `local_definitions` は `Separated`・`N`。メモのファイル 3、作業ファイル全体 1）、`verify` 1
+  （`Erdos90Lattice.sawin_lattice_reduction`、passed、L1、公理は `propext`, `Classical.choice`, `Quot.sound`）、
+  `memo_sync.py` 1 回で 596 件（585 → 596、定理 11）。メモのファイルは最初の `check` で通り、2・3 回目は警告の片付け。
+- friction（この log の通し番号で 15 から）:
+  15. Mathlib の `Metric.IsSeparated` が見つかったが、`ℝ≥0∞` の `edist` で狭義の不等式なので `ρ ≤ ‖x - y‖` の形に
+      合わなかった。`search(name=…)` の結果には型しかなく、定義の中身は `get` で初めて分かった（費用: get 1、判断のみ）
+  16. 警告を消すために置いた `omit … in` を docstring と `theorem` の間に置いて構文エラー（docstring の前に置く）。
+      自分の誤り（費用: check 1）
+  17. `memo_sync.py` は 2 分 25 秒（build 77 秒・import と key 67 秒。README の「約 40 秒〜1 分半」より長い。89 の
+      Finish 17 と同じ）（費用: 待ち 2.5 分）
+- 数: check 5、verify 1、search_source 2、search_name 1、search_query 1、get 2、grep_outside 0、memo_reused 0、memo_added 12。
