@@ -26,6 +26,7 @@ No paper reading: Erdős 1946 only cites Landau for step 2; the route above is o
 import FormalConjectures.ErdosProblems.«89»
 
 open Finset Filter Asymptotics ArithmeticFunction
+open scoped ArithmeticFunction.zeta
 
 namespace Erdos89Grid
 
@@ -48,25 +49,297 @@ noncomputable def h : ArithmeticFunction ℤ :=
 
 lemma f_apply {n : ℕ} : f n = if 0 < n ∧ ∃ a b, n = a ^ 2 + b ^ 2 then 1 else 0 := by
   classical
-  sorry
+  simp only [f, ArithmeticFunction.coe_mk]
+
+/-- An arithmetic function with values in `{0, 1}` that is the indicator of
+`n ≠ 0 ∧ ∀ p, P p (n.factorization p)`, where `P p 0` holds for all `p`, is multiplicative. -/
+lemma isMultiplicative_of_indicator_factorization (g : ArithmeticFunction ℤ)
+    (P : ℕ → ℕ → Prop) (hP : ∀ p, P p 0) (h01 : ∀ n, g n = 0 ∨ g n = 1)
+    (hg : ∀ n, g n = 1 ↔ n ≠ 0 ∧ ∀ p, P p (n.factorization p)) : g.IsMultiplicative := by
+  refine ⟨(hg 1).2 ⟨one_ne_zero, fun p => by simpa using hP p⟩, fun {m n} hmn => ?_⟩
+  have key : g (m * n) = 1 ↔ g m = 1 ∧ g n = 1 := by
+    rw [hg, hg, hg]
+    by_cases hm : m = 0
+    · simp [hm]
+    by_cases hn : n = 0
+    · simp [hn]
+    have disj : ∀ p, m.factorization p = 0 ∨ n.factorization p = 0 := by
+      intro p
+      by_contra H
+      push_neg at H
+      have hp : p.Prime := Nat.prime_of_mem_primeFactors
+        (by rw [← Nat.support_factorization]; exact Finsupp.mem_support_iff.2 H.1)
+      have h1 := Nat.dvd_gcd (Nat.dvd_of_factorization_pos H.1) (Nat.dvd_of_factorization_pos H.2)
+      rw [Nat.Coprime.gcd_eq_one hmn] at h1
+      exact hp.not_dvd_one h1
+    simp only [ne_eq, mul_eq_zero, hm, hn, or_self, not_false_eq_true, true_and,
+      Nat.factorization_mul hm hn, Finsupp.add_apply]
+    constructor
+    · intro H
+      refine ⟨fun p => ?_, fun p => ?_⟩
+      · rcases disj p with h0 | h0
+        · rw [h0]; exact hP p
+        · simpa [h0] using H p
+      · rcases disj p with h0 | h0
+        · simpa [h0] using H p
+        · rw [h0]; exact hP p
+    · rintro ⟨Hm, Hn⟩ p
+      rcases disj p with h0 | h0
+      · rw [h0, zero_add]; exact Hn p
+      · rw [h0, add_zero]; exact Hm p
+  rcases h01 m with hm | hm <;> rcases h01 n with hn | hn
+  · rw [hm, hn, mul_zero]
+    rcases h01 (m * n) with h0 | h0
+    · exact h0
+    · exact absurd (key.1 h0).1 (by rw [hm]; norm_num)
+  · rw [hm, hn, zero_mul]
+    rcases h01 (m * n) with h0 | h0
+    · exact h0
+    · exact absurd (key.1 h0).1 (by rw [hm]; norm_num)
+  · rw [hm, hn, mul_zero]
+    rcases h01 (m * n) with h0 | h0
+    · exact h0
+    · exact absurd (key.1 h0).2 (by rw [hn]; norm_num)
+  · rw [hm, hn, mul_one]
+    exact key.2 ⟨hm, hn⟩
+
+/-- `f` takes the values `0` and `1`. -/
+lemma f_zero_or_one (n : ℕ) : f n = 0 ∨ f n = 1 := by
+  rw [f_apply]; split_ifs <;> simp
+
+/-- `f n = 1` iff `n ≠ 0` and every prime `≡ 3 mod 4` occurs in `n` to an even power. -/
+lemma f_eq_one_iff (n : ℕ) : f n = 1 ↔ n ≠ 0 ∧ ∀ p, p % 4 = 3 → Even (n.factorization p) := by
+  rw [f_apply]
+  split_ifs with H
+  · simp only [true_iff]
+    obtain ⟨hn, hsq⟩ := H
+    refine ⟨hn.ne', fun p hp => ?_⟩
+    by_cases hpf : p ∈ n.primeFactors
+    · rw [Nat.factorization_def n (Nat.prime_of_mem_primeFactors hpf), ← Nat.padicValNat_def]
+      exact Nat.eq_sq_add_sq_iff.1 hsq p hpf hp
+    · rw [← Nat.support_factorization] at hpf
+      rw [Finsupp.notMem_support_iff.1 hpf]
+      exact Even.zero
+  · simp only [zero_ne_one, false_iff]
+    rintro ⟨hn, H2⟩
+    apply H
+    refine ⟨Nat.pos_of_ne_zero hn, Nat.eq_sq_add_sq_iff.2 fun q hq hq4 => ?_⟩
+    rw [Nat.padicValNat_def, ← Nat.factorization_def n (Nat.prime_of_mem_primeFactors hq)]
+    exact H2 q hq4
+
+/-- `h` takes the values `0` and `1`. -/
+lemma h_zero_or_one (n : ℕ) : h n = 0 ∨ h n = 1 := by
+  simp only [h, ArithmeticFunction.coe_mk]; split_ifs <;> simp
+
+/-- `h n = 1` iff `n ≠ 0` and every odd prime of `n` is `≡ 3 mod 4` with an even exponent. -/
+lemma h_eq_one_iff (n : ℕ) : h n = 1 ↔
+    n ≠ 0 ∧ ∀ p, p ≠ 2 → n.factorization p = 0 ∨ (p % 4 = 3 ∧ Even (n.factorization p)) := by
+  have key : (0 < n ∧ ∃ a b, n = 2 ^ a * b ^ 2 ∧ ∀ p ∈ b.primeFactors, p % 4 = 3) ↔
+      n ≠ 0 ∧ ∀ p, p ≠ 2 → n.factorization p = 0 ∨ (p % 4 = 3 ∧ Even (n.factorization p)) := by
+    constructor
+    · rintro ⟨hn, a, b, rfl, hb⟩
+      have hb0 : b ≠ 0 := by rintro rfl; simp at hn
+      refine ⟨hn.ne', fun p hp2 => ?_⟩
+      have hfp : (2 ^ a * b ^ 2).factorization p = 2 * b.factorization p := by
+        rw [Nat.factorization_mul (by positivity) (pow_ne_zero 2 hb0), Nat.factorization_pow,
+          Nat.factorization_pow, Finsupp.add_apply, Finsupp.smul_apply, Finsupp.smul_apply,
+          Nat.Prime.factorization Nat.prime_two, Finsupp.single_apply, if_neg (Ne.symm hp2)]
+        simp
+      rw [hfp]
+      by_cases h0 : b.factorization p = 0
+      · left; simp [h0]
+      · right
+        refine ⟨hb p ?_, even_two_mul _⟩
+        rw [← Nat.support_factorization]; exact Finsupp.mem_support_iff.2 h0
+    · rintro ⟨hn, H⟩
+      set m := n / 2 ^ n.factorization 2 with hm
+      have hmn : 2 ^ n.factorization 2 * m = n := Nat.ordProj_mul_ordCompl_eq_self n 2
+      have hmf : m.factorization = n.factorization.erase 2 := Nat.factorization_ordCompl n 2
+      have hsq : IsSquare m := by
+        rw [Nat.isSquare_iff_even_factorization]
+        intro q _
+        rw [hmf, Finsupp.erase_apply]
+        split_ifs with hq2
+        · exact Even.zero
+        · rcases H q hq2 with h0 | ⟨-, he⟩
+          · rw [h0]; exact Even.zero
+          · exact he
+      obtain ⟨b, hb⟩ := hsq
+      have hm0 : m ≠ 0 := by
+        intro h0; rw [h0, mul_zero] at hmn; exact hn hmn.symm
+      have hb0 : b ≠ 0 := by rintro rfl; exact hm0 (by simpa using hb)
+      refine ⟨Nat.pos_of_ne_zero hn, n.factorization 2, b, by rw [sq, ← hb]; exact hmn.symm, fun q hq => ?_⟩
+      have hqb : b.factorization q ≠ 0 := by
+        rw [← Finsupp.mem_support_iff, Nat.support_factorization]; exact hq
+      have hqm : m.factorization q ≠ 0 := by
+        rw [hb, Nat.factorization_mul hb0 hb0, Finsupp.add_apply]; omega
+      rw [hmf, Finsupp.erase_apply] at hqm
+      split_ifs at hqm with hq2
+      · exact absurd rfl hqm
+      · rcases H q hq2 with h0 | ⟨h3, -⟩
+        · exact absurd h0 hqm
+        · exact h3
+  simp only [h, ArithmeticFunction.coe_mk]
+  split_ifs with H
+  · simpa using key.1 H
+  · simp only [zero_ne_one, false_iff]; exact fun H' => H (key.2 H')
 
 /-- The indicator of sums of two squares is multiplicative. -/
-lemma f_isMultiplicative : f.IsMultiplicative := by
-  sorry
+lemma f_isMultiplicative : f.IsMultiplicative :=
+  isMultiplicative_of_indicator_factorization f (fun p k => p % 4 = 3 → Even k)
+    (fun _ _ => Even.zero) f_zero_or_one f_eq_one_iff
+
+/-- `h` is multiplicative. -/
+lemma h_isMultiplicative : h.IsMultiplicative :=
+  isMultiplicative_of_indicator_factorization h
+    (fun p k => p ≠ 2 → k = 0 ∨ (p % 4 = 3 ∧ Even k)) (fun _ _ => Or.inl rfl)
+    h_zero_or_one h_eq_one_iff
+
+lemma chi_apply (n : ℕ) : chi n = if n % 4 = 1 then 1 else if n % 4 = 3 then -1 else 0 := rfl
+
+/-- `χ₄` is completely multiplicative. -/
+lemma chi_mul (m n : ℕ) : chi (m * n) = chi m * chi n := by
+  simp only [chi_apply]
+  rw [Nat.mul_mod]
+  have hm := Nat.mod_lt m (show 4 > 0 by norm_num)
+  have hn := Nat.mod_lt n (show 4 > 0 by norm_num)
+  interval_cases m % 4 <;> interval_cases n % 4 <;> simp
+
+lemma chi_isMultiplicative : chi.IsMultiplicative :=
+  ⟨by simp [chi_apply], fun {m n} _ => chi_mul m n⟩
+
+lemma chi_pow (p i : ℕ) : chi (p ^ i) = chi p ^ i := by
+  induction i with
+  | zero => simp [chi_apply]
+  | succ i ih => rw [pow_succ, chi_mul, ih, pow_succ]
+
+lemma chi_cases (n : ℕ) : chi n = 0 ∨ chi n = 1 ∨ chi n = -1 := by
+  rw [chi_apply]; split_ifs <;> simp
+
+lemma zeta_mul_chi_isMultiplicative : ((ζ : ArithmeticFunction ℤ) * chi).IsMultiplicative :=
+  isMultiplicative_zeta.natCast.mul chi_isMultiplicative
+
+/-- `(ζ * χ₄)(p^k) = ∑_{i ≤ k} χ₄(p)^i`. -/
+lemma zeta_mul_chi_prime_pow {p : ℕ} (hp : p.Prime) (k : ℕ) :
+    ((ζ : ArithmeticFunction ℤ) * chi) (p ^ k) = ∑ i ∈ range (k + 1), chi p ^ i := by
+  rw [coe_zeta_mul_apply, Nat.sum_divisors_prime_pow hp]
+  simp [chi_pow]
+
+/-- `∑_{i ≤ k} (-1)^i` is `1` for even `k` and `0` for odd `k`. -/
+lemma sum_range_neg_one_pow (k : ℕ) :
+    ∑ i ∈ range (k + 1), (-1 : ℤ) ^ i = if Even k then 1 else 0 := by
+  induction k with
+  | zero => simp
+  | succ k ih =>
+    rw [sum_range_succ, ih]
+    rcases Nat.even_or_odd k with he | ho
+    · rw [if_pos he, if_neg (Nat.not_even_iff_odd.2 he.add_one), he.add_one.neg_one_pow]; ring
+    · rw [if_neg (Nat.not_even_iff_odd.2 ho), if_pos ho.add_one, ho.add_one.neg_one_pow]; ring
+
+/-- Dirichlet convolution at a prime power. -/
+lemma mul_apply_prime_pow (F G : ArithmeticFunction ℤ) {p : ℕ} (hp : p.Prime) (k : ℕ) :
+    (F * G) (p ^ k) = ∑ i ∈ range (k + 1), F (p ^ i) * G (p ^ (k - i)) := by
+  rw [ArithmeticFunction.mul_apply, Nat.sum_divisorsAntidiagonal (fun a b => F a * G b),
+    Nat.sum_divisors_prime_pow hp]
+  refine sum_congr rfl fun i hi => ?_
+  rw [Nat.pow_div (by simpa [Nat.lt_succ_iff] using hi) hp.pos]
+
+lemma f_prime_pow {p : ℕ} (hp : p.Prime) (k : ℕ) : f (p ^ k) = 1 ↔ (p % 4 = 3 → Even k) := by
+  rw [f_eq_one_iff, hp.factorization_pow]
+  constructor
+  · rintro ⟨-, H⟩ h3; simpa using H p h3
+  · intro H
+    refine ⟨pow_ne_zero _ hp.ne_zero, fun q hq => ?_⟩
+    rw [Finsupp.single_apply]
+    split_ifs with hpq
+    · subst hpq; exact H hq
+    · exact Even.zero
+
+lemma h_prime_pow {p : ℕ} (hp : p.Prime) (k : ℕ) :
+    h (p ^ k) = 1 ↔ (p ≠ 2 → k = 0 ∨ (p % 4 = 3 ∧ Even k)) := by
+  rw [h_eq_one_iff, hp.factorization_pow]
+  constructor
+  · rintro ⟨-, H⟩ h2; simpa using H p h2
+  · intro H
+    refine ⟨pow_ne_zero _ hp.ne_zero, fun q hq => ?_⟩
+    rw [Finsupp.single_apply]
+    split_ifs with hpq
+    · subst hpq; exact H hq
+    · exact Or.inl rfl
 
 /-- `1_S * 1_S = (ζ * χ₄) * h`: compare the Euler factors at `2`, `p ≡ 1` and `p ≡ 3` mod 4. -/
 lemma f_mul_f : f * f = ((ζ : ArithmeticFunction ℤ) * chi) * h := by
-  sorry
+  refine (IsMultiplicative.eq_iff_eq_on_prime_powers _ (f_isMultiplicative.mul f_isMultiplicative)
+    _ (zeta_mul_chi_isMultiplicative.mul h_isMultiplicative)).2 fun p k hp => ?_
+  rw [mul_apply_prime_pow _ _ hp, mul_apply_prime_pow _ _ hp]
+  rcases hp.eq_two_or_odd with rfl | hodd
+  · have hf : ∀ i, f (2 ^ i) = 1 := fun i => (f_prime_pow Nat.prime_two i).2 (by norm_num)
+    have hh : ∀ i, h (2 ^ i) = 1 := fun i => (h_prime_pow Nat.prime_two i).2 (by simp)
+    have hz : ∀ i, ((ζ : ArithmeticFunction ℤ) * chi) (2 ^ i) = 1 := by
+      intro i
+      rw [zeta_mul_chi_prime_pow Nat.prime_two, sum_range_succ', show chi 2 = 0 by simp [chi_apply]]
+      simp
+    simp [hf, hh, hz]
+  · rcases (show p % 4 = 1 ∨ p % 4 = 3 by omega) with h1 | h3
+    · have hf : ∀ i, f (p ^ i) = 1 := fun i => (f_prime_pow hp i).2 (by omega)
+      have hh : ∀ i, h (p ^ i) = if i = 0 then 1 else 0 := by
+        intro i
+        split_ifs with hi
+        · exact (h_prime_pow hp i).2 fun _ => Or.inl hi
+        · rcases h_zero_or_one (p ^ i) with h0 | h0
+          · exact h0
+          · rcases (h_prime_pow hp i).1 h0 (by omega) with h0' | ⟨h3, -⟩
+            · exact absurd h0' hi
+            · omega
+      have hchi : chi p = 1 := by rw [chi_apply, if_pos h1]
+      have hz : ∀ i : ℕ, ((ζ : ArithmeticFunction ℤ) * chi) (p ^ i) = (i : ℤ) + 1 := by
+        intro i; rw [zeta_mul_chi_prime_pow hp, hchi]; simp
+      simp only [hf, hh, hz, mul_one]
+      rw [sum_const, card_range, sum_eq_single k]
+      · simp
+      · intro i hi hik
+        rw [if_neg (by simp at hi; omega), mul_zero]
+      · simp
+    · have hf : ∀ i, f (p ^ i) = if Even i then 1 else 0 := by
+        intro i
+        split_ifs with he
+        · exact (f_prime_pow hp i).2 fun _ => he
+        · rcases f_zero_or_one (p ^ i) with h0 | h0
+          · exact h0
+          · exact absurd ((f_prime_pow hp i).1 h0 h3) he
+      have hh : ∀ i, h (p ^ i) = if Even i then 1 else 0 := by
+        intro i
+        split_ifs with he
+        · exact (h_prime_pow hp i).2 fun _ => Or.inr ⟨h3, he⟩
+        · rcases h_zero_or_one (p ^ i) with h0 | h0
+          · exact h0
+          · rcases (h_prime_pow hp i).1 h0 (by omega) with h0' | ⟨-, he'⟩
+            · exact absurd (h0' ▸ Even.zero) he
+            · exact absurd he' he
+      have hchi : chi p = -1 := by rw [chi_apply, if_neg (by omega), if_pos h3]
+      have hz : ∀ i, ((ζ : ArithmeticFunction ℤ) * chi) (p ^ i) = if Even i then 1 else 0 := by
+        intro i; rw [zeta_mul_chi_prime_pow hp, hchi, sum_range_neg_one_pow]
+      simp only [hf, hh, hz]
 
 /-- `ζ * χ₄` (a quarter of the number of representations as a sum of two squares) is `≥ 0`. -/
 lemma zeta_mul_chi_nonneg (n : ℕ) : 0 ≤ ((ζ : ArithmeticFunction ℤ) * chi) n := by
-  sorry
+  rcases eq_or_ne n 0 with rfl | hn
+  · simp
+  rw [IsMultiplicative.multiplicative_factorization _ zeta_mul_chi_isMultiplicative hn,
+    Finsupp.prod]
+  refine prod_nonneg fun p hp => ?_
+  have hp' : p.Prime := Nat.prime_of_mem_primeFactors (by rwa [← Nat.support_factorization])
+  rw [zeta_mul_chi_prime_pow hp']
+  rcases chi_cases p with h0 | h0 | h0
+  · exact sum_nonneg fun i _ => by rw [h0]; exact pow_nonneg le_rfl _
+  · exact sum_nonneg fun i _ => by rw [h0]; exact pow_nonneg zero_le_one _
+  · rw [h0, sum_range_neg_one_pow]; split_ifs <;> norm_num
 
 lemma f_nonneg (n : ℕ) : 0 ≤ f n := by
-  sorry
+  rcases f_zero_or_one n with h0 | h0 <;> rw [h0] <;> norm_num
 
 lemma h_nonneg (n : ℕ) : 0 ≤ h n := by
-  sorry
+  rcases h_zero_or_one n with h0 | h0 <;> rw [h0] <;> norm_num
 
 /-! #### Section 2: Landau's upper bound -/
 
