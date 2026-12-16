@@ -1,6 +1,6 @@
 # Erdős 90 `sawin_lattice_reduction` — Sawin の Lemma 2（格子の単位距離の幾何）
 
-結果: in progress（Plan 済み、2026-12-16）。作業ファイル `dogfood/Erdos90Lattice.lean`。
+結果: verify L1（2026-12-16。公理は `propext`・`Classical.choice`・`Quot.sound`）。投稿に値する（先行なし）ので Palomar に申請する。作業ファイル `dogfood/Erdos90Lattice.lean`。
 
 規則: 前回の 89 `grid_upper_bound` の次から served の版で番号順に、未証明の `research solved` を選ぶ。
 （ふりかえり 10 の「3 問に 1 問は仮説: 図書館」は、この後の 2 問のどちらかで使う。）
@@ -155,3 +155,41 @@
   17. `memo_sync.py` は 2 分 25 秒（build 77 秒・import と key 67 秒。README の「約 40 秒〜1 分半」より長い。89 の
       Finish 17 と同じ）（費用: 待ち 2.5 分）
 - 数: check 5、verify 1、search_source 2、search_name 1、search_query 1、get 2、grep_outside 0、memo_reused 0、memo_added 12。
+
+## 親の Finish
+
+- `verify(Erdos90Lattice.sawin_lattice_reduction)` を Work 節 4 の後とメモの移動の後に 1 回ずつ: 通過、L1。
+- Work は 4 回の subagent がいずれも 1 回で終わった（節 3 は親が背理法から `not_geometric_growth` への道筋を細かく
+  書いて渡した）。主張の変更なし。各節の後に親が `check` 1 回。
+- 投稿の判断（先行調査）: `search(source="erdos:90", name="sawin_lattice_reduction")` は `upstream_formal_proof`・
+  `palomar` なし、`upstream_prs` は #9069（別の定数、リンクなし）、`public_proofs` 2 件は主張の写し。`prior_art.repos` の
+  plby/lean-proofs `Erdos90b`（Alpöge の反例、Kim Morrison ら）を `gh api` で読むと、`GeometricCore.geometric_core` は
+  多重円板の箱と倍加による `#Z·n ≤ 2·64^#ι·unitDist Q` で、Sawin の Lemma 2（平均による `(1-1/R)^{2d}`）とは主張も
+  道筋も違う。89 の P1 に倣い google-deepmind/formal-papers・formal-papers-2026 を `gh` で見た: Sawin の論文
+  （arXiv:2605.20579）の形式化はなく、`arxiv/2607.07991/UnitDistanceLowerBound.lean` は別の論文（色数の評価）。
+  `gh search code 2605.20579` は主張の写しと文書だけ。`prior_art: none`。投稿する（ルール 6）。
+- friction（親）:
+  P1. 先行調査（中核 B）が `prior_art.repos` の証明（plby の `Erdos90b`）がこの主張を別名で含むかを示さず、
+      `GeometricCore` を手で読んだ。formal-papers 系も主張の中身（論文の arXiv 番号・著者）から探さないので手で
+      木を引いた（89 P1 と同じ）（費用: gh 5）
+- 候補の振り分け（開発計画）: 先行調査の取りこぼし（Plan 1・P1、89 P1 と合わせて回数 3）と `library_fixes` が
+  役に立たない候補だけ（節 4 の 11、89 節 2b-2 と合わせて回数 2）は次の問題の前に直す。言葉の検索の取りこぼし（Plan 2）、
+  `simp only` の中のインスタンスの合成失敗の位置（節 1 の 3）、`memo_sync` の遅さの再発（Finish 17。周 21 の後）を
+  候補に足す。自分の誤り（4・8・14・16）、Lean・Mathlib の挙動（6・7・10・12・13）、判断のみの 15、良かった点（5・9）は
+  候補にしない。候補が 8 件で 5 件を超えるので、申請の後に改修の周 22 を入れる。
+
+## 数字
+check: ?
+verify: ?
+search_query: ?
+search_name: ?
+search_source: ?
+grep_outside: 0
+papers: 0
+memo_added: 12
+memo_reused: 0
+prior_art: none
+clears: 1
+friction: 18
+friction_cost: 25
+fixed_now: 0
