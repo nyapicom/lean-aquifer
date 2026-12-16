@@ -99,3 +99,27 @@
   10. `Measure.addHaar_closedBall` の右辺が `μ (closedBall 0 1)` でなく `μ (ball 0 1)` で、打ち消しの `rw` が失敗した。
       エラーに目標の式が出ていたので 1 回で直った（費用: check 1）
 - 数: check 5（`only` 4、全体 1）、search_name 0、search_query 0、grep_outside 0、memo_reused 0。
+
+## Work 節 4
+
+- 対象: `card_ordered_unit_pairs_le`・`sawin_lattice_reduction`。2 つとも証明。補助の補題は足さなかった。全体の `check` で
+  `sorry` なし（L1 が 15）、`verify(Erdos90Lattice.sawin_lattice_reduction)` は通過、trust L1、公理は
+  `propext`・`Classical.choice`・`Quot.sound`。末尾の `example … := rfl`（上流の文と同じ型）も通る。
+- `get(unitDistNum)`: `#{p ∈ s.sym2 | dist p.out.1 p.out.2 = 1}`。`get(Finset.card_le_mul_card_image)` で引数の順を確認。
+  `search(name="Sym2 out")` で `Sym2.mk_fst_out_snd_out`（`s(z.out.1, z.out.2) = z`）を見つけた。
+- `card_ordered_unit_pairs_le`: `f p = s(p.1, p.2)` で `Finset.card_le_mul_card_image`（各ファイバー ⊆ `{z.out, z.out.swap}`、
+  `Sym2.eq_iff`）、像 ⊆ `unitDistNum` の集合（`Finset.mk_mem_sym2_iff`、入れ替えた側は `dist_comm`）。
+- `sawin_lattice_reduction`: `L = (Λ : Set E)`、`Λ.sub_mem` で `Separated`、`exists_good_center` の `t`。
+  `∀ r, ∃ A : Finset Λ, (x ∈ A ↔ ‖↑x - t‖ ≤ r) ∧ #A = N L t r` を `Set.Finite.preimage`（`Subtype.val`）と
+  `Set.ncard_preimage_of_injective_subset_range` で作り、`U = A.image π`（`card_image_of_injective`）。
+  `(x, v) ↦ (π x, π (x + v))` を `Finset.card_le_card_of_injOn` で `B ×ˢ S` から順序対へ、最後は `nlinarith`。
+- friction:
+  11. `Sym2.mk` は対ではなく 2 引数（`Sym2.mk a b`）だった。対を渡したら「`X × X → Sym2 (X × X)` が期待される」という
+      型の不一致で、原因は `get(Sym2.mk)` で分かった。`library_fixes`（`Nat.Internal.Linear.PolyCnstr` など）は無関係な雑音
+      （費用: check 1）
+  12. `Finset.card_le_mul_card_image` の `n` が明示引数で、`f` を渡すと「`ℕ` が期待される」。`get` で 1 回で直った（費用: check 1）
+  13. `set E := EuclideanSpace …` の下で `rw [← hfr]`（`finrank ℝ E = 2 * d`）が motive の型エラー（`N` の
+      `NormedAddCommGroup` が `PiLp` のもので `E` と合わない）。右辺だけを `trans_eq (by rw [hfr])` で書き換えて回避
+      （費用: 上と同じ check）
+  14. 自分の誤り: 置換スクリプトが途中で止まったのに気づかず、変更前のファイルで `check` した（費用: check 1）
+- 数: check 5（`only` 4、全体 1）、verify 1、search_name 1、search_query 0、get 3、grep_outside 0、memo_reused 0。

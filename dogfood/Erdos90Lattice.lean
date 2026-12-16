@@ -19,10 +19,7 @@ Proof plan (ours; the paper is not read). Work in a finite-dimensional real inne
    ordered unit pair `(π x, π (x + v))` in `U`, injectively; ordered pairs `≤ 2 u(U)`
    (`card_ordered_unit_pairs_le`). Hence `|S| N t (R-1) ≤ 2 u(U)`.
 
-次: Work 節 4（`card_ordered_unit_pairs_le`: 順序対の集合を `unitDistNum` の非順序対へ 2 対 1 で写す。
-`sawin_lattice_reduction`: `E = ℝ^{2d}`、`L = Λ` の像で `exists_good_center` の `t` を取り、`U = π(L ∩ B(t, R))`、
-`(x, v) ↦ (π x, π (x + v))` の単射と `card_ordered_unit_pairs_le`。節 1〜3 は済み。`exists_good_center` は節 2 の
-`[MeasurableSpace E] [BorelSpace E]` を引数に持つ（`EuclideanSpace` では自動で入る））。
+次: Finish（verify 済みなら記録の数字・メモ・候補の振り分け）
 -/
 import FormalConjectures.ErdosProblems.«90»
 
@@ -363,7 +360,30 @@ theorem exists_good_center {L : Set E} {ρ : ℝ} (hρ : 0 < ρ) (hL : Separated
 /-- Ordered pairs at distance `1` are at most twice the unordered ones. -/
 theorem card_ordered_unit_pairs_le {X : Type*} [MetricSpace X] (s : Finset X) :
     (Finset.filter (fun p : X × X => dist p.1 p.2 = 1) (s ×ˢ s)).card ≤ 2 * unitDistNum s := by
-  sorry
+  classical
+  set P := Finset.filter (fun p : X × X => dist p.1 p.2 = 1) (s ×ˢ s)
+  set f : X × X → Sym2 X := fun p => s(p.1, p.2) with hf
+  have hout : ∀ (z : Sym2 X) (p : X × X), f p = z → p = z.out ∨ p = z.out.swap := by
+    intro z p hp
+    have h := hp.trans (Sym2.mk_fst_out_snd_out z).symm
+    rcases Sym2.eq_iff.1 h with ⟨h1, h2⟩ | ⟨h1, h2⟩
+    · left; exact Prod.ext h1 h2
+    · right; exact Prod.ext h1 h2
+  have hfib : ∀ z ∈ P.image f, (P.filter fun p => f p = z).card ≤ 2 := by
+    intro z _
+    refine (Finset.card_le_card (t := {z.out, z.out.swap}) fun p hp => ?_).trans
+      Finset.card_le_two
+    rcases hout z p (Finset.mem_filter.1 hp).2 with h | h <;> simp [h]
+  refine (Finset.card_le_mul_card_image (f := f) P 2 hfib).trans (Nat.mul_le_mul_left 2 ?_)
+  unfold unitDistNum
+  refine Finset.card_le_card fun z hz => ?_
+  obtain ⟨p, hp, rfl⟩ := Finset.mem_image.1 hz
+  obtain ⟨hp1, hp2⟩ := Finset.mem_filter.1 hp
+  rw [Finset.mem_product] at hp1
+  refine Finset.mem_filter.2 ⟨Finset.mk_mem_sym2_iff.2 hp1, ?_⟩
+  rcases hout _ p rfl with h | h
+  · rw [← h]; exact hp2
+  · rw [← Prod.swap_swap (Quot.out _), ← h]; rw [dist_comm]; exact hp2
 
 theorem sawin_lattice_reduction (d : ℕ) (hd : 1 ≤ d) (R : ℝ) (hR : 1 < R)
     (Λ : Submodule ℤ (EuclideanSpace ℝ (Fin (2*d)))) (ρ : ℝ) (hρ : 0 < ρ)
@@ -375,7 +395,67 @@ theorem sawin_lattice_reduction (d : ℕ) (hd : 1 ≤ d) (R : ℝ) (hR : 1 < R)
     ∃ U : Finset ℝ², 0 < U.card ∧
       (U.card : ℝ) ≤ (2 * R / ρ + 1) ^ (2*d) ∧
       ((1 : ℝ) - 1/R) ^ (2*d) * (S.card : ℝ) * (U.card : ℝ) ≤ 2 * (unitDistNum U : ℝ) := by
-  sorry
+  classical
+  set E := EuclideanSpace ℝ (Fin (2*d))
+  set L : Set E := (Λ : Set E)
+  have hfr : Module.finrank ℝ E = 2 * d := finrank_euclideanSpace_fin
+  have hsep : Separated L ρ := by
+    intro x hx y hy hxy
+    have := hΛ ⟨x - y, Λ.sub_mem hx hy⟩
+      (fun h => hxy (sub_eq_zero.1 (congrArg Subtype.val h)))
+    exact this
+  obtain ⟨t, ht1, htα⟩ := exists_good_center hρ hsep (Λ.zero_mem) hR
+  rw [hfr] at htα
+  -- the points of `Λ` in a ball around `t`
+  have hball : ∀ r : ℝ, ∃ A : Finset Λ, (∀ x : Λ, x ∈ A ↔ ‖(x : E) - t‖ ≤ r) ∧
+      A.card = N L t r := by
+    intro r
+    have hfin := finite_of_separated hρ hsep t r
+    have hpre := Set.Finite.preimage (f := ((↑) : Λ → E)) Subtype.val_injective.injOn hfin
+    refine ⟨hpre.toFinset, fun x => ?_, ?_⟩
+    · simp only [Set.Finite.mem_toFinset, Set.mem_preimage]
+      exact ⟨fun h => h.2, fun h => ⟨x.2, h⟩⟩
+    · rw [← Set.ncard_eq_toFinset_card _ hpre,
+        Set.ncard_preimage_of_injective_subset_range Subtype.val_injective]
+      · rfl
+      · intro x hx
+        exact ⟨⟨x, hx.1⟩, rfl⟩
+  obtain ⟨A, hA, hAc⟩ := hball R
+  obtain ⟨B, hB, hBc⟩ := hball (R - 1)
+  have hUc : (A.image π).card = A.card := Finset.card_image_of_injective _ hπ
+  refine ⟨A.image π, ?_, ?_, ?_⟩
+  · rw [hUc, hAc]; exact ht1
+  · rw [hUc, hAc]; exact (N_le hρ hsep t (by linarith)).trans_eq (by rw [hfr])
+  · have hpairs : B.card * S.card ≤
+        (Finset.filter (fun p : ℝ² × ℝ² => dist p.1 p.2 = 1)
+          (A.image π ×ˢ A.image π)).card := by
+      rw [← Finset.card_product]
+      refine Finset.card_le_card_of_injOn (fun q : Λ × Λ => (π q.1, π (q.1 + q.2)))
+        (fun q hq => ?_) (fun q hq q' hq' h => ?_)
+      · rw [Finset.mem_coe, Finset.mem_product] at hq
+        have hx := (hB q.1).1 hq.1
+        have hv := hS_norm q.2 hq.2
+        refine Finset.mem_filter.2 ⟨Finset.mem_product.2
+          ⟨Finset.mem_image_of_mem _ ((hA _).2 (by linarith)),
+            Finset.mem_image_of_mem _ ((hA _).2 ?_)⟩, ?_⟩
+        · rw [Submodule.coe_add]
+          calc ‖(q.1 : E) + q.2 - t‖ = ‖((q.1 : E) - t) + q.2‖ := by congr 1; abel
+            _ ≤ ‖(q.1 : E) - t‖ + ‖(q.2 : E)‖ := norm_add_le _ _
+            _ ≤ R := by linarith
+        · show dist (π q.1) (π (q.1 + q.2)) = 1
+          rw [dist_eq_norm, map_add, sub_add_cancel_left, norm_neg, hS_proj q.2 hq.2]
+      · simp only [Prod.mk.injEq] at h
+        have h1 := hπ h.1
+        have h2 := hπ h.2
+        rw [h1] at h2
+        exact Prod.ext h1 (add_left_cancel h2)
+    have hP := card_ordered_unit_pairs_le (A.image π)
+    have hpairsR : (B.card : ℝ) * S.card ≤ 2 * (unitDistNum (A.image π) : ℝ) := by
+      exact_mod_cast hpairs.trans hP
+    rw [hUc]
+    rw [← hAc, ← hBc] at htα
+    have hS0 : (0 : ℝ) ≤ S.card := Nat.cast_nonneg _
+    nlinarith [mul_le_mul_of_nonneg_left htα hS0]
 
 example : type_of% @sawin_lattice_reduction = type_of% @Erdos90.sawin_lattice_reduction := rfl
 
