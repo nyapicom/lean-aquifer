@@ -26,7 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [9 回目](retro/2026-12-15.md)）。
 
-1. 次: 83 の次の主張から番号順に 1 問（改修の周 20 で候補は 5 件。[改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)）。ふりかえり 10 はその問題の後（83 AK は 2 セッション、[記録](../dogfood/log/2026-12-16-erdos83-ak.md)。先行の証明 joshlf/pnp があり投稿しない）
+1. 次: Erdős 89 `grid_upper_bound` の Work 節 1（`dogfood/Erdos89Grid.lean`、Plan 済み。88 KSSS・89 Guth–Katz は Plan で飛ばした。[記録](../dogfood/log/2026-12-16-erdos89-grid.md)）。ふりかえり 10 はこの問題の後（83 AK は 2 セッション、[記録](../dogfood/log/2026-12-16-erdos83-ak.md)。先行の証明 joshlf/pnp があり投稿しない）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
