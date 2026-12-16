@@ -870,6 +870,105 @@ async def explain_not_function(r: dict) -> None:
                                   f"(e.g. `{members[0]} …`, or `h.{members[0].rpartition('.')[2]} …`)")
 
 
+PROJ_ON_FUNCTION = re.compile(r"Projections cannot be used on functions, and\s+(.+?)\s+has function type\s+`?(.+?)`?\s*$",
+                              re.S)
+BINDER_OPEN = {"(": ")", "{": "}", "[": "]", "⦃": "⦄", "⟨": "⟩"}
+
+
+def split_top(text: str, sep: str) -> list[str]:
+    """`text` split at `sep` outside brackets."""
+    parts, depth, start, i = [], 0, 0, 0
+    while i < len(text):
+        ch = text[i]
+        if ch in "({[⦃⟨":
+            depth += 1
+        elif ch in ")}]⦄⟩":
+            depth -= 1
+        elif depth == 0 and text.startswith(sep, i):
+            parts.append(text[start:i])
+            start = i + len(sep)
+            i = start
+            continue
+        i += 1
+    parts.append(text[start:])
+    return [p.strip() for p in parts]
+
+
+def explicit_args(ty: str) -> tuple[list[str], str]:
+    """The explicit binders of a printed `∀ … , body` (and hypotheses `A → …`) and its conclusion."""
+    args: list[str] = []
+    ty = " ".join(ty.split())
+    while True:
+        if ty.startswith("∀"):
+            head, *rest = split_top(ty[1:], ",")
+            if not rest:
+                break
+            ty = ", ".join(rest).strip()
+            depth, word = 0, ""
+            for ch in head + " ":
+                if ch in BINDER_OPEN and depth == 0:
+                    group_start, depth = ch, 1
+                    word = ch
+                elif depth:
+                    word += ch
+                    depth += ch in BINDER_OPEN
+                    depth -= ch in BINDER_OPEN.values()
+                    if depth == 0:
+                        if group_start == "(":
+                            names, _, typ = word[1:-1].partition(":")
+                            args += [f"({n} :{typ})" for n in names.split()]
+                        word = ""
+                elif ch == " ":
+                    if word:
+                        args.append(word)
+                    word = ""
+                else:
+                    word += ch
+            continue
+        if len(split_top(ty, "↔")) > 1:
+            break
+        arrows = split_top(ty, "→")
+        if len(arrows) < 2:
+            break
+        args += [f"(_ : {a})" for a in arrows[:-1]]
+        ty = arrows[-1]
+        if ty.startswith("(") and ty.endswith(")") and len(split_top(ty[1:-1], "↔")) > 1:
+            ty = ty[1:-1]
+    return args, ty
+
+
+def explain_projection_on_function(r: dict, source: str) -> None:
+    """`isPrimePow_nat_iff.1 h` where the lemma takes `(n : ℕ)` explicitly, or `Int.cast_nonneg.2 h`
+    where the lemma is an implication: "Projections cannot be used on functions" with no hint
+    (dogfood/log/2026-12-16-erdos89-grid.md, Work 2a friction 2, Work 2b friction 1)."""
+    lines = source.split("\n")
+    for m in r.get("messages") or []:
+        if m.get("severity") != "error":
+            continue
+        mm = PROJ_ON_FUNCTION.search(m.get("text", ""))
+        if not mm:
+            continue
+        name, ty = mm.group(1).strip(), mm.group(2).strip()
+        line = lines[m["line"] - 1] if isinstance(m.get("line"), int) and 0 < m["line"] <= len(lines) else ""
+        fm = re.search(re.escape(name) + r"\.(1|2|mp|mpr)\b", line)
+        field = fm.group(1) if fm else "1"
+        args, concl = explicit_args(ty)
+        holes = " ".join("_" for _ in args)
+        shown = " ".join(f"`{a}`" for a in args)
+        if len(split_top(concl, "↔")) > 1:
+            if not args:
+                continue
+            m["explicit_args"] = args
+            m["note_projection"] = (f"`{name}` takes the explicit arguments {shown} before its `↔`, "
+                                    f"so `.{field}` is read on a function: give them, e.g. "
+                                    f"`({name} {holes}).{field}`")
+        elif args:
+            m["explicit_args"] = args
+            m["note_projection"] = (f"`{name}` is an implication or a function, not an `↔`: `.{field}` does not apply. "
+                                    f"Apply it to its arguments {shown} directly (`{name} {holes}`); "
+                                    "for the converse, look for the `_iff` lemma")
+
+
 def drop_self_fixes(r: dict) -> None:
     """`library_fixes` found by searching the environment after the file may use the file's own
     declarations that are not proved (the declaration being proved itself, with its error turned
@@ -1452,10 +1551,13 @@ async def note_ambiguous(r: dict, source: str) -> None:
     if not names or len(names) > 600:
         return
     found = await lean.request({"op": "decl_brief", "names": sorted(names)})
-    brief = {d["name"]: d for d in (found.get("decls") or [])
-             if isinstance(found, dict) and not d.get("protected")} if isinstance(found, dict) else {}
+    every = {d["name"]: d for d in (found.get("decls") or [])} if isinstance(found, dict) else {}
+    brief = {n: d for n, d in every.items() if not d.get("protected")}
+
+    def typed(c: str) -> dict:
+        return {"name": c, "type": " ".join(str(every[c].get("type", "")).split())[:160]}
     for k, (m, _) in enumerate(errors):
-        out, done = [], set()
+        out, done, hidden = [], set(), []
         for stem, cands in wanted[k]:
             root = stem.split(".")[0]
             if root in done:
@@ -1463,8 +1565,22 @@ async def note_ambiguous(r: dict, source: str) -> None:
             hits = [c for c in cands if c in brief]
             if len(hits) >= 2:
                 done.add(root)
-                out.append({"name": stem, "means": [
-                    {"name": c, "type": " ".join(str(brief[c].get("type", "")).split())[:160]} for c in hits]})
+                out.append({"name": stem, "means": [typed(c) for c in hits]})
+            elif len(hits) == 1 and len(hidden) < 3:
+                # `open ArithmeticFunction` with `rw [mul_apply]`: the protected
+                # `ArithmeticFunction.mul_apply` is not reached by `open`, the root `mul_apply`
+                # (`IsMulApply`) was taken and failed as an instance problem
+                # (dogfood/log/2026-12-16-erdos89-grid.md, Work 1 friction 3, Work 2a friction 1)
+                prot = [c for c in cands[1:] if c in every and every[c].get("protected")]
+                if prot:
+                    done.add(root)
+                    hidden.append({"name": stem, "means": typed(hits[0]), "protected": [typed(c) for c in prot]})
+        if hidden:
+            m["protected_in_open"] = hidden
+            h = hidden[0]
+            m["note_protected"] = (f"`{h['name']}` here means `{h['means']['name']}` (the one Lean tried): "
+                                   f"`{h['protected'][0]['name']}` is protected, so `open` does not make "
+                                   f"`{h['name']}` refer to it. If you meant it, write the full name")
         if out:
             m["ambiguous"] = out[:3]
             m["note_ambiguous"] = ("under the file's `open`s these names mean several constants; Lean "
@@ -1769,6 +1885,7 @@ arguments (and a `rw` whose pattern occurs in the target as printed) carries `no
     if isinstance(r, dict) and r.get("ok"):
         await suggest_names(r, file, own)
         await explain_not_function(r)
+        explain_projection_on_function(r, file)
     goals = r.pop("open_goals", None) if isinstance(r, dict) else None
     if by_meaning and goals and not r.get("passed"):
         # Natural-language suggestions (ADR 0014): stored results related in meaning to an open

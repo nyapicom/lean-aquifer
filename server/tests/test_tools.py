@@ -1049,6 +1049,41 @@ class MessageNoteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([v["name"] for v in m["ambiguous"][0]["variants"]], ["Finset.prod_le_prod₀"])
         self.assertIn("`…₀`", m["note_variants"])
 
+    async def test_protected_name_under_open_is_suggested(self):
+        # erdos89 Work 1 friction 3, 2a friction 1: `open ArithmeticFunction`, `rw [mul_apply]`
+        source = "import Mathlib\nopen Finset ArithmeticFunction\n  rw [mul_apply]\n"
+        briefs = [{"name": "mul_apply", "type": "[self : IsMulApply F] (f g : F) (x : α), (f * g) x = f x * g x"},
+                  {"name": "ArithmeticFunction.mul_apply", "type": "(f * g) n = ∑ x ∈ n.divisorsAntidiagonal, …",
+                   "protected": True}]
+        r = await self.run_check([{"severity": "error", "line": 3, "text":
+                                   "failed to synthesize instance of type class\n  IsMulApply (ArithmeticFunction ℤ)"}],
+                                 source, briefs)
+        m = r["messages"][0]
+        self.assertNotIn("ambiguous", m)
+        h = m["protected_in_open"][0]
+        self.assertEqual((h["name"], h["means"]["name"]), ("mul_apply", "mul_apply"))
+        self.assertEqual([c["name"] for c in h["protected"]], ["ArithmeticFunction.mul_apply"])
+        self.assertIn("`ArithmeticFunction.mul_apply` is protected", m["note_protected"])
+
+    async def test_projection_on_a_function_names_its_explicit_arguments(self):
+        # erdos89 Work 2b friction 1 (explicit `n` before an iff), 2a friction 2 (an implication)
+        source = ("import Mathlib\n  obtain ⟨p, k, hp, hk, rfl⟩ := isPrimePow_nat_iff.1 hq\n"
+                  "  exact Int.cast_nonneg.2 h\n  exact foo.mpr h\n")
+        r = await self.run_check([
+            {"severity": "error", "line": 2, "text": "Invalid projection: Projections cannot be used on functions, and\n"
+             "  isPrimePow_nat_iff\nhas function type\n  ∀ (n : ℕ), IsPrimePow n ↔ ∃ p k, Nat.Prime p ∧ 0 < k ∧ p ^ k = n"},
+            {"severity": "error", "line": 3, "text": "Invalid projection: Projections cannot be used on functions, and\n"
+             "  Int.cast_nonneg\nhas function type `0 ≤ ?m.14 → 0 ≤ ↑?m.14`"},
+            {"severity": "error", "line": 4, "text": "Invalid projection: Projections cannot be used on functions, and\n"
+             "  foo\nhas function type\n  ∀ {α : Type} (a b : α) [inst : Foo α], a = b → (P a ↔ P b)"}], source)
+        a, b, c = r["messages"]
+        self.assertEqual(a["explicit_args"], ["(n : ℕ)"])
+        self.assertIn("`(isPrimePow_nat_iff _).1`", a["note_projection"])
+        self.assertIn("not an `↔`", b["note_projection"])
+        self.assertIn("`Int.cast_nonneg _`", b["note_projection"])
+        self.assertEqual(c["explicit_args"], ["(a : α)", "(b : α)", "(_ : a = b)"])
+        self.assertIn("`(foo _ _ _).mpr`", c["note_projection"])
+
     async def test_ambiguity_error_keeps_only_listed_outside_constants(self):
         r = await self.run_check([{"severity": "error", "line": 3, "text":
             "Ambiguous term\n  mem_pi.mp h\nPossible interpretations:\n  Filter.mem_pi : …\n\n  Finset.mem_pi : …",
