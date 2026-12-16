@@ -123,6 +123,27 @@ open Lean Aquifer.Serve
         ((f.getObjValAs? String "by").toOption.getD "").endsWith " h") do
       throwError "no complete library fix: {m}"
 
+-- A type mismatch applying a constant carries its signature (argument order, explicitness, a
+-- curried function given a pair); library search no longer offers terms with `sorry` or values
+-- of a data type (`Finset.empty`) (dogfood/log/2026-12-16-erdos89-grid.md 2b-2 friction 2,
+-- 2026-12-16-erdos90-lattice.md friction 11).
+#guard_msgs in
+#eval show CoreM Unit from do
+  for (src, sig, data) in [
+      ("example (a b i : Nat) (h : a ≤ b) : a ^ i ≤ b ^ i := Nat.pow_le_pow_left i h\n", "Nat.pow_le_pow_left", false),
+      ("example (a b : Nat) : Nat := Nat.add (a, b)\n", "Nat.add", true),
+      ("example : List (Nat × Nat) → List Nat := List.map Nat.add\n", "Nat.add", true)] do
+    let .ok r ← checkFile (← getEnv) src (fixes := true) | throwError "check failed"
+    let some m := r.messages.find? (fun m => (m.getObjValAs? String "severity").toOption == some "error")
+      | throwError "no error: {src}"
+    let sigs := (m.getObjValAs? (Array String) "signatures").toOption.getD #[]
+    unless (sigs[0]?.getD "").startsWith (sig ++ " ") do
+      throwError "no signature of {sig} first: {m}"
+    for f in (m.getObjValAs? (Array Json) "library_fixes").toOption.getD #[] do
+      let by_ := (f.getObjValAs? String "by").toOption.getD ""
+      if (by_.splitOn "sorry").length > 1 || data && (f.getObjValAs? String "for").toOption == some "expected" then
+        throwError "useless library fix: {m}"
+
 -- Instances of modules outside the file's imports are not chosen (the resident environment holds
 -- every corpus; dogfood/log/2026-12-11-erdos79-minimal.md friction 2).
 #guard_msgs in

@@ -225,6 +225,11 @@ def libraryTerms (T : Expr) (arg? : Option Expr) (budget : Nat := 20000) :
     for (rem, mctx) in sols do
       let txt? ← withMCtx mctx do
         let v := (← instantiateMVars g).headBeta
+        -- a term with `sorry` or an implementation detail (`Nat.Internal.Linear.PolyCnstr`) is
+        -- no fix (dogfood/log/2026-12-16-erdos89-grid.md 2b-2 friction 2, erdos90-lattice.md 11)
+        if v.hasSorry || v.getUsedConstants.any fun c =>
+            c.isInternalDetail || c.components.contains `Internal || isPrivateName c then
+          return none
         match x?, arg? with
         | some x, some e =>
           unless v.containsFVar x.fvarId! do return none
@@ -271,6 +276,9 @@ def libraryFixes (trees : Array InfoTree) (src : String) (p : String.Pos.Raw) (m
     let terms ← try
         ctx.runMetaM ti.lctx do
           let some T := ti.expectedType? | return #[]
+          -- a search for a value of a data type finds any inhabitant (`Finset.empty` for a
+          -- `Finset`), not the intended term: only a proposition is searched for itself
+          unless x? || (← Meta.isProp (← instantiateMVars T)) do return #[]
           libraryTerms T (if x? then some ti.expr else none)
       catch _ => pure #[]
     let complete := terms.filter (·.2 == 0)
@@ -281,6 +289,71 @@ def libraryFixes (trees : Array InfoTree) (src : String) (p : String.Pos.Raw) (m
   let kept := if out.any (·.2.2.2 == 0) then out.filter (·.2.2.2 == 0) else out
   return kept.map fun (kind, old, new, left) => Json.mkObj [("for", kind), ("replace", old), ("by", new),
     ("goals_left", left)]
+
+/-- The identifier a term is written with as a function: `f` in `f a b`, `(f a) b`, `@f a`. -/
+partial def writtenHead (stx : Syntax) : Option Syntax :=
+  if stx.isIdent then some stx
+  else if stx.isOfKind ``Parser.Term.app || stx.isOfKind ``Parser.Term.explicit then writtenHead stx[0]
+  else if stx.isOfKind ``Parser.Term.paren then writtenHead stx[1]
+  else none
+
+/-- For a type mismatch at `p`: the signatures (binder names, order, explicitness) of the
+constants written as the function of the application around `p`, of the mismatched term, and
+of an argument written as a bare constant that the message names (`argument`). Library search
+had nothing for `Real.log_pow (m : ℝ) 2` (it offered `Real.log_pow 2 sorry`) nor for
+`Sym2.mk (a, b)` with a curried `Sym2.mk` (it offered `Nat.Internal.Linear.PolyCnstr`); the
+signature was the fix both times (dogfood/log/2026-12-16-erdos89-grid.md 2b-2 friction 2,
+2026-12-16-erdos90-lattice.md friction 11). -/
+def appliedSignatures (trees : Array InfoTree) (p : String.Pos.Raw) (argument : Option String) :
+    IO (Array String) := do
+  let mut nodes : Array (ContextInfo × TermInfo × String.Pos.Raw × String.Pos.Raw) := #[]
+  for t in trees do
+    nodes := t.foldInfo (init := nodes) fun ctx info acc => match info with
+      | .ofTermInfo ti => match ti.stx.getPos? (canonicalOnly := true),
+          ti.stx.getTailPos? (canonicalOnly := true) with
+        | some a, some b => if a ≤ p && p < b || a == p then acc.push (ctx, ti, a, b) else acc
+        | _, _ => acc
+      | _ => acc
+  -- the mismatched term (the widest node starting at `p`) and the smallest application around it
+  let mut heads : Array Syntax := #[]
+  let atP := nodes.filter (·.2.2.1 == p)
+  if let some (_, ti, _, _) := atP.foldl (init := none) fun best n =>
+      if best.all (fun b => b.2.2.2.byteIdx < n.2.2.2.byteIdx) then some n else best then
+    if let some h := writtenHead ti.stx then heads := heads.push h
+  let apps := nodes.filter fun (_, ti, a, _) => a ≤ p && ti.stx.isOfKind ``Parser.Term.app
+  if let some (_, ti, _, _) := apps.foldl (init := none) fun best n =>
+      if best.all (fun b => n.2.2.2.byteIdx - n.2.2.1.byteIdx < b.2.2.2.byteIdx - b.2.2.1.byteIdx)
+      then some n else best then
+    if let some h := writtenHead ti.stx then heads := heads.push h
+    -- `Finset.image Sym2.mk`: the argument the message names, when it is a written constant
+    if let some arg := argument then
+      for a in ti.stx[1].getArgs do
+        if let some h := writtenHead a then
+          if h.getId.toString == arg || h.getId.toString.endsWith ("." ++ arg) then
+            heads := #[h] ++ heads
+  let mut out : Array String := #[]
+  let mut seen : NameSet := {}
+  for h in heads do
+    let (some a, some b) := (h.getPos? (canonicalOnly := true), h.getTailPos? (canonicalOnly := true))
+      | continue
+    for t in trees do
+      let found := t.foldInfo (init := none) fun ctx info acc => match acc, info with
+        | none, .ofTermInfo ti =>
+          if ti.stx.getPos? (canonicalOnly := true) == some a &&
+              ti.stx.getTailPos? (canonicalOnly := true) == some b then some (ctx, ti) else none
+        | _, _ => acc
+      let some (ctx, ti) := found | continue
+      let sig? ← try
+          ctx.runMetaM ti.lctx do
+            let some c := (← instantiateMVars ti.expr).getAppFn.constName? | return none
+            if seen.contains c then return none
+            return some (c, toString (← PrettyPrinter.ppSignature c).fmt)
+        catch _ => pure none
+      if let some (c, sig) := sig? then
+        seen := seen.insert c
+        out := out.push (if sig.length > 400 then (sig.take 400).toString ++ " …" else sig)
+      break
+  return out.extract 0 2
 
 /-- Erase the instances and default `simp` lemmas of the modules outside `reach` from the
 resident environment. Constants stay (an unknown-import name is reported by `outsideImports`), but
@@ -381,6 +454,7 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
   let mut messages := #[]
   let mut ok := true
   let mut fixesLeft := if fixes then 3 else 0
+  let mut signaturesLeft := 3
   for (m, text) in diagnostics do
     if m.severity == .error then ok := false
     let pos := m.pos
@@ -459,7 +533,14 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
             ("goals_left", toJson goals)])
         catch _ => pure ()
     let mismatch := text.contains "mismatch"
-    if m.severity == .error && fixesLeft > 0 && (mismatch || text.startsWith "Unknown identifier " ||
+    if m.severity == .error && mismatch && signaturesLeft > 0 then
+      signaturesLeft := signaturesLeft - 1
+      let argument := match text.splitOn "The argument\n" with
+        | [_, rest] => some ((rest.splitOn "\n").headD "").trimAscii.toString
+        | _ => none
+      let sigs ← appliedSignatures cmd.infoState.trees.toArray (inputCtx.fileMap.ofPosition m.pos) argument
+      unless sigs.isEmpty do message := message.setObjVal! "signatures" (toJson sigs)
+    if m.severity == .error && fixesLeft > 0&& (mismatch || text.startsWith "Unknown identifier " ||
         text.startsWith "Unknown constant ") then
       fixesLeft := fixesLeft - 1
       let found ← libraryFixes cmd.infoState.trees.toArray src (inputCtx.fileMap.ofPosition m.pos) mismatch

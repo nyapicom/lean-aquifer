@@ -1846,8 +1846,10 @@ arguments (and a `rw` whose pattern occurs in the target as printed) carries `no
     `note_timeout_defeq` (`note_timeout_untyped` when a binder
     without a type is projected, `note_earlier_error` when an earlier error of the declaration
     likely caused the timeout); "`simp` made no progress" carries the `goal` and the `hypotheses` it rewrites. A type
-    mismatch or an unknown name (the first three errors) carries `library_fixes`: terms that library
-    search (as `exact?`, over Mathlib) found for the failed term's expected type (`for: "expected"`)
+    mismatch (the first three) carries `signatures`: the signatures of the constants it applies (binder
+    order, explicitness, curried or a pair). A type mismatch or an unknown name (the first three
+    errors) carries `library_fixes`: terms that library
+    search (as `exact?`, over Mathlib) found for the failed term's expected proposition (`for: "expected"`)
     or from the mismatched term to its expected type (`for: "from_given"`); write `by` in place of
     `replace`. `goals_left: 0` means it elaborated there with nothing left. A failed
     `omega` carries `note_omega` when its atoms explain it (atoms printed alike, a `?m`, a `set`/`let` name). A name clash or ambiguity with a constant of a module your file does
