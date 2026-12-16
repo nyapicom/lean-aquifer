@@ -21,8 +21,8 @@ Proof plan. `S` = positive sums of two squares, `B x = #(S ∩ [1, x])`.
 3. `2k² ≤ 8n` for `k = ⌈√n⌉`, and `8n / √(log 8n) ≤ C n / √(log n)` (`erdos_89_grid`).
 No paper reading: Erdős 1946 only cites Landau for step 2; the route above is ours.
 
-次: Work 節 2b: `sum_f_log_le` (log n = ∑_{p^k ∥ n} log p^k, n/p^k ∈ S, Chebyshev), then `landau_upper`
-(step 2d, from `sum_f_div_sq_le` and `sum_f_log_le`). Then section 3 (`minimal_le_B`, `erdos_89_grid`).
+次: Work 節 3: `minimal_le_B` (grid points, distances in `√(S ∩ [1, 2k²])`), then `erdos_89_grid`
+(step 3, from `landau_upper`, monotonicity of `B` and `2k² ≤ 8n`).
 -/
 import FormalConjectures.ErdosProblems.«89»
 
@@ -525,18 +525,276 @@ lemma sum_f_div_sq_le (x : ℕ) (hx : 1 ≤ x) :
   rw [hlog] at step2
   linarith
 
+/-- `(log y)² ≤ 16 √y` for `y ≥ 1`. -/
+lemma log_sq_le_sqrt (y : ℝ) (hy : 1 ≤ y) : Real.log y ^ 2 ≤ 16 * √y := by
+  have hy0 : 0 ≤ y := by linarith
+  have h1 := Real.log_le_rpow_div hy0 (show (0 : ℝ) < 1 / 4 by norm_num)
+  have h0 := Real.log_nonneg hy
+  have e : (y ^ (1 / 4 : ℝ)) ^ 2 = √y := by
+    rw [← Real.rpow_natCast, ← Real.rpow_mul hy0, Real.sqrt_eq_rpow]; norm_num
+  calc Real.log y ^ 2 ≤ (y ^ (1 / 4 : ℝ) / (1 / 4)) ^ 2 := pow_le_pow_left₀ h0 h1 2
+    _ = 16 * √y := by rw [← e]; ring
+
+/-- For a prime power `q = p^k ≤ y`: `log q ≤ Λ q + (log y / log 2) Λ q`, the second term only
+when `q` is not prime (then `k ≤ log y / log 2`). -/
+lemma log_primePow_le {q y : ℕ} (hq : IsPrimePow q) (hqy : q ≤ y) :
+    Real.log q ≤ vonMangoldt q +
+      Real.log y / Real.log 2 * (if ¬ q.Prime then vonMangoldt q else 0) := by
+  obtain ⟨p, k, hp, hk, rfl⟩ := (isPrimePow_nat_iff _).1 hq
+  rw [vonMangoldt_apply_pow hk.ne', vonMangoldt_apply_prime hp]
+  push_cast
+  rw [Real.log_pow]
+  have hlp : 0 ≤ Real.log p := Real.log_natCast_nonneg p
+  by_cases hk1 : k = 1
+  · subst hk1; simp [hp]
+  · have hnp : ¬ (p ^ k).Prime := Nat.Prime.not_prime_pow (by omega)
+    rw [if_pos hnp]
+    have hl2 : 0 < Real.log 2 := Real.log_pos one_lt_two
+    have hpk : ((2 : ℕ) : ℝ) ^ k ≤ (y : ℝ) := by
+      exact_mod_cast (Nat.pow_le_pow_left hp.two_le k).trans hqy
+    have hky : k * Real.log 2 ≤ Real.log y := by
+      have := Real.log_le_log (by positivity) hpk
+      rw [Real.log_pow] at this; simpa using this
+    have hk' : (k : ℝ) ≤ Real.log y / Real.log 2 := (le_div_iff₀ hl2).2 hky
+    nlinarith
+
+/-- `∑_{q ≤ y, q prime power} log q ≤ C y`, from Chebyshev's bounds on `ψ` and `ψ - θ`. -/
+lemma sum_primePow_log_le (y : ℕ) :
+    ∑ q ∈ Icc 1 y with IsPrimePow q, Real.log q ≤ (Real.log 4 + 4 + 32 / Real.log 2) * y := by
+  rcases Nat.eq_zero_or_pos y with rfl | hy
+  · simp
+  set c := Real.log y / Real.log 2 with hc_def
+  have hl2 : 0 < Real.log 2 := Real.log_pos one_lt_two
+  have hc : 0 ≤ c := div_nonneg (Real.log_natCast_nonneg y) hl2.le
+  have e : Icc 1 y = Ioc 0 y := by ext; simp; omega
+  have hpsi : ∑ q ∈ Icc 1 y, vonMangoldt q = Chebyshev.psi y := by
+    rw [Chebyshev.psi, Nat.floor_natCast, e]
+  have hdiff : ∑ q ∈ Icc 1 y, (if ¬ q.Prime then vonMangoldt q else 0) =
+      Chebyshev.psi y - Chebyshev.theta y := by
+    rw [Chebyshev.psi_sub_theta_eq_sum_not_prime, Nat.floor_natCast, sum_filter, e]
+  have hy1 : (1 : ℝ) ≤ y := by exact_mod_cast hy
+  calc ∑ q ∈ Icc 1 y with IsPrimePow q, Real.log q
+      ≤ ∑ q ∈ Icc 1 y with IsPrimePow q,
+          (vonMangoldt q + c * (if ¬ q.Prime then vonMangoldt q else 0)) := by
+        refine sum_le_sum fun q hq => ?_
+        simp only [mem_filter, mem_Icc] at hq
+        exact log_primePow_le hq.2 hq.1.2
+    _ ≤ ∑ q ∈ Icc 1 y, (vonMangoldt q + c * (if ¬ q.Prime then vonMangoldt q else 0)) :=
+        sum_le_sum_of_subset_of_nonneg (filter_subset _ _) fun q _ _ =>
+          add_nonneg vonMangoldt_nonneg
+            (mul_nonneg hc (by split_ifs <;> first | exact vonMangoldt_nonneg | exact le_rfl))
+    _ = Chebyshev.psi y + c * (Chebyshev.psi y - Chebyshev.theta y) := by
+        rw [sum_add_distrib, ← mul_sum, hpsi, hdiff]
+    _ ≤ (Real.log 4 + 4) * y + c * (2 * √y * Real.log y) :=
+        add_le_add (Chebyshev.psi_le_const_mul_self (Nat.cast_nonneg _))
+          (mul_le_mul_of_nonneg_left
+            ((le_abs_self _).trans (Chebyshev.abs_psi_sub_theta_le_sqrt_mul_log hy1)) hc)
+    _ ≤ _ := by
+        have hl := log_sq_le_sqrt (y : ℝ) hy1
+        have hs : √(y : ℝ) * √y = y := Real.mul_self_sqrt (Nat.cast_nonneg _)
+        have h1 : Real.log y ^ 2 * √y ≤ 16 * y :=
+          calc Real.log y ^ 2 * √y ≤ 16 * √y * √y :=
+                mul_le_mul_of_nonneg_right hl (Real.sqrt_nonneg _)
+            _ = 16 * y := by rw [mul_assoc, hs]
+        have h2 : c * (2 * √y * Real.log y) = 2 / Real.log 2 * (Real.log y ^ 2 * √y) := by
+          rw [hc_def]; ring
+        have h3 := mul_le_mul_of_nonneg_left h1 (by positivity : 0 ≤ 2 / Real.log 2)
+        have h4 : 2 / Real.log 2 * (16 * y) = 32 / Real.log 2 * y := by ring
+        rw [h2]; nlinarith
+
 /-- `∑_{n ≤ x} f(n) log n ≤ C x ∑_{m ≤ x} f(m)/m`, from `log n = ∑_{p^k ∥ n} log p^k`. -/
 lemma sum_f_log_le : ∃ C : ℝ, ∀ x : ℕ, 1 ≤ x →
     ∑ n ∈ Icc 1 x, (f n : ℝ) * Real.log n ≤ C * x * ∑ m ∈ Icc 1 x, (f m : ℝ) / m := by
-  sorry
+  classical
+  set C := Real.log 4 + 4 + 32 / Real.log 2 with hCdef
+  have hC : 0 ≤ C := by
+    have := Real.log_pos one_lt_two
+    have : 0 ≤ Real.log 4 := Real.log_nonneg (by norm_num)
+    positivity
+  refine ⟨C, fun x hx => ?_⟩
+  have fR : ∀ n, 0 ≤ (f n : ℝ) := fun n => Int.cast_nonneg (f_nonneg n)
+  have fle : ∀ n p, p.Prime → n ≠ 0 → (f n : ℝ) ≤ f (n / p ^ n.factorization p) := by
+    intro n p hp hn
+    have hcop : Nat.Coprime (p ^ n.factorization p) (n / p ^ n.factorization p) :=
+      (Nat.coprime_ordCompl hp hn).pow_left _
+    have hmul : f n = f (p ^ n.factorization p) * f (n / p ^ n.factorization p) := by
+      conv_lhs => rw [← Nat.ordProj_mul_ordCompl_eq_self n p]
+      exact f_isMultiplicative.map_mul_of_coprime hcop
+    rw [hmul]; push_cast
+    rcases f_zero_or_one (p ^ n.factorization p) with h0 | h0 <;> rw [h0] <;> simp [fR]
+  set S := (Icc 1 x ×ˢ Icc 1 x).filter (fun np : ℕ × ℕ => np.2 ∈ np.1.primeFactors) with hS
+  set T := (Icc 1 x ×ˢ Icc 1 x).filter
+    (fun mq : ℕ × ℕ => mq.2 ∈ (Icc 1 (x / mq.1)).filter IsPrimePow) with hT
+  set φ : ℕ × ℕ → ℕ × ℕ := fun np =>
+    (np.1 / np.2 ^ np.1.factorization np.2, np.2 ^ np.1.factorization np.2) with hφ
+  have hL : ∑ n ∈ Icc 1 x, (f n : ℝ) * Real.log n =
+      ∑ np ∈ S, (f np.1 : ℝ) * Real.log ((np.2 ^ np.1.factorization np.2 : ℕ) : ℝ) := by
+    rw [Finset.sum_finset_product S (Icc 1 x) (fun n => n.primeFactors)]
+    · refine sum_congr rfl fun n _ => ?_
+      dsimp only
+      rw [Real.log_nat_eq_sum_factorization, Finsupp.sum, Nat.support_factorization, mul_sum]
+      refine sum_congr rfl fun p _ => ?_
+      push_cast; rw [Real.log_pow]
+    · rintro ⟨n, p⟩
+      simp only [hS, mem_filter, mem_product, mem_Icc]
+      constructor
+      · tauto
+      · rintro ⟨h1, h2⟩
+        have hp := (Nat.prime_of_mem_primeFactors h2).one_le
+        have := Nat.le_of_mem_primeFactors h2
+        exact ⟨⟨h1, hp, by omega⟩, h2⟩
+  have hR : ∑ mq ∈ T, (f mq.1 : ℝ) * Real.log mq.2 =
+      ∑ m ∈ Icc 1 x, (f m : ℝ) * ∑ q ∈ Icc 1 (x / m) with IsPrimePow q, Real.log q := by
+    rw [Finset.sum_finset_product T (Icc 1 x) (fun m => (Icc 1 (x / m)).filter IsPrimePow)]
+    · exact sum_congr rfl fun m _ => by dsimp only; exact (mul_sum _ _ _).symm
+    · rintro ⟨m, q⟩
+      simp only [hT, mem_filter, mem_product, mem_Icc]
+      constructor
+      · tauto
+      · rintro ⟨h1, h2, h3⟩
+        have := Nat.div_le_self x m
+        exact ⟨⟨h1, h2.1, by omega⟩, h2, h3⟩
+  have hinj : Set.InjOn φ S := by
+    rintro ⟨n, p⟩ hnp ⟨n', p'⟩ hnp' he
+    simp only [hS, coe_filter, mem_product, mem_Icc, Set.mem_ofPred_eq] at hnp hnp'
+    simp only [hφ, Prod.mk.injEq] at he
+    obtain ⟨h1, h2⟩ := he
+    have hp := Nat.prime_of_mem_primeFactors hnp.2
+    have hp' := Nat.prime_of_mem_primeFactors hnp'.2
+    have hk : 0 < n.factorization p := hp.factorization_pos_of_dvd (by omega)
+      (Nat.dvd_of_mem_primeFactors hnp.2)
+    have hpp : p = p' := by
+      have : p ∣ p' ^ n'.factorization p' := h2 ▸ dvd_pow_self p hk.ne'
+      exact (Nat.prime_dvd_prime_iff_eq hp hp').1 (hp.dvd_of_dvd_pow this)
+    subst hpp
+    have : n = n' := by
+      calc n = p ^ n.factorization p * (n / p ^ n.factorization p) :=
+            (Nat.ordProj_mul_ordCompl_eq_self n p).symm
+        _ = p ^ n'.factorization p * (n' / p ^ n'.factorization p) := by rw [h1, h2]
+        _ = n' := Nat.ordProj_mul_ordCompl_eq_self n' p
+    rw [this]
+  have hmaps : ∀ np ∈ S, φ np ∈ T := by
+    rintro ⟨n, p⟩ hnp
+    simp only [hS, mem_filter, mem_product, mem_Icc] at hnp
+    have hn : n ≠ 0 := by omega
+    have hp := Nat.prime_of_mem_primeFactors hnp.2
+    have hk : 0 < n.factorization p := hp.factorization_pos_of_dvd hn
+      (Nat.dvd_of_mem_primeFactors hnp.2)
+    have hqm := Nat.ordProj_mul_ordCompl_eq_self n p
+    have hm1 : 0 < n / p ^ n.factorization p := Nat.ordCompl_pos p hn
+    have hq1 : 0 < p ^ n.factorization p := pow_pos hp.pos _
+    have hqn : p ^ n.factorization p ≤ n := Nat.ordProj_le p hn
+    have hmn : n / p ^ n.factorization p ≤ n := Nat.ordCompl_le n p
+    simp only [hT, hφ, mem_filter, mem_product, mem_Icc]
+    refine ⟨⟨⟨by omega, by omega⟩, by omega, by omega⟩, ⟨by omega, ?_⟩, hp.isPrimePow.pow hk.ne'⟩
+    rw [Nat.le_div_iff_mul_le hm1, hqm]; exact hnp.1.1.2
+  calc ∑ n ∈ Icc 1 x, (f n : ℝ) * Real.log n
+      = ∑ np ∈ S, (f np.1 : ℝ) * Real.log ((np.2 ^ np.1.factorization np.2 : ℕ) : ℝ) := hL
+    _ ≤ ∑ np ∈ S, (f (φ np).1 : ℝ) * Real.log (φ np).2 := by
+        refine sum_le_sum fun np hnp => ?_
+        simp only [hS, mem_filter, mem_product, mem_Icc] at hnp
+        exact mul_le_mul_of_nonneg_right
+          (fle np.1 np.2 (Nat.prime_of_mem_primeFactors hnp.2) (by omega))
+          (Real.log_natCast_nonneg _)
+    _ = ∑ mq ∈ S.image φ, (f mq.1 : ℝ) * Real.log mq.2 := by
+        rw [sum_image fun a ha b hb hab => hinj ha hb hab]
+    _ ≤ ∑ mq ∈ T, (f mq.1 : ℝ) * Real.log mq.2 :=
+        sum_le_sum_of_subset_of_nonneg (image_subset_iff.2 hmaps)
+          fun mq _ _ => mul_nonneg (fR _) (Real.log_natCast_nonneg _)
+    _ = ∑ m ∈ Icc 1 x, (f m : ℝ) * ∑ q ∈ Icc 1 (x / m) with IsPrimePow q, Real.log q := hR
+    _ ≤ ∑ m ∈ Icc 1 x, (f m : ℝ) * (C * ((x / m : ℕ) : ℝ)) :=
+        sum_le_sum fun m _ => mul_le_mul_of_nonneg_left (sum_primePow_log_le _) (fR m)
+    _ ≤ ∑ m ∈ Icc 1 x, C * x * ((f m : ℝ) / m) := by
+        refine sum_le_sum fun m _ => ?_
+        have : ((x / m : ℕ) : ℝ) ≤ (x : ℝ) / m := Nat.cast_div_le
+        calc (f m : ℝ) * (C * ((x / m : ℕ) : ℝ)) ≤ (f m : ℝ) * (C * ((x : ℝ) / m)) :=
+              mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left this hC) (fR m)
+          _ = C * x * ((f m : ℝ) / m) := by ring
+    _ = C * x * ∑ m ∈ Icc 1 x, (f m : ℝ) / m := (mul_sum _ _ _).symm
 
 /-- The number of sums of two squares in `[1, x]`. -/
 noncomputable def B (x : ℕ) : ℕ := by
   classical exact #{m ∈ Icc 1 x | ∃ a b, m = a ^ 2 + b ^ 2}
 
+/-- `B x = ∑_{m ≤ x} f(m)`. -/
+lemma B_eq_sum (x : ℕ) : (B x : ℝ) = ∑ m ∈ Icc 1 x, (f m : ℝ) := by
+  classical
+  simp only [B]
+  rw [card_filter]
+  push_cast
+  refine sum_congr rfl fun m hm => ?_
+  have : 0 < m := by simp only [mem_Icc] at hm; omega
+  rw [f_apply]
+  simp only [this, true_and]
+  split_ifs <;> simp
+
 /-- **Landau's upper bound**: `B x ≤ C x / √(log x)`. -/
 theorem landau_upper : ∃ C : ℝ, ∀ x : ℕ, 2 ≤ x → (B x : ℝ) ≤ C * x / √(Real.log x) := by
-  sorry
+  obtain ⟨C, hC⟩ := sum_f_log_le
+  refine ⟨1 + 8 * |C|, fun x hx => ?_⟩
+  have hx1 : 1 ≤ x := by omega
+  have hxR : (2 : ℝ) ≤ x := by exact_mod_cast hx
+  set L := Real.log x with hL
+  have hL2 : Real.log 2 ≤ L := Real.log_le_log (by norm_num) hxR
+  have hlog2 := Real.log_two_gt_d9
+  have hLpos : 0 < L := by linarith
+  have fR : ∀ n, 0 ≤ (f n : ℝ) := fun n => Int.cast_nonneg (f_nonneg n)
+  set A := ∑ m ∈ Icc 1 x, (f m : ℝ) / m with hA_def
+  have hA0 : 0 ≤ A := sum_nonneg fun m _ => div_nonneg (fR m) (Nat.cast_nonneg _)
+  have hA2 : A ^ 2 ≤ 16 * L := (sum_f_div_sq_le x hx1).trans (by nlinarith)
+  have hA : A ≤ 4 * √L := by
+    nlinarith [Real.sq_sqrt hLpos.le, Real.sqrt_nonneg L]
+  have hlogsum := hC x hx1
+  have hCA : C * x * A ≤ |C| * x * A :=
+    mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right (le_abs_self C) (Nat.cast_nonneg _)) hA0
+  have hpt : ∀ m ∈ Icc 1 x, (f m : ℝ) ≤
+      (if m * m ≤ x then 1 else 0) + 2 / L * ((f m : ℝ) * Real.log m) := by
+    intro m _
+    have hnn : 0 ≤ 2 / L * ((f m : ℝ) * Real.log m) :=
+      mul_nonneg (by positivity) (mul_nonneg (fR m) (Real.log_natCast_nonneg m))
+    split_ifs with hmm
+    · rcases f_zero_or_one m with h | h <;> rw [h] at hnn ⊢ <;> push_cast at hnn ⊢ <;> linarith
+    · push_neg at hmm
+      have hlm : L ≤ 2 * Real.log m := by
+        have e2 : Real.log ((m : ℝ) ^ 2) = 2 * Real.log m := by simp [Real.log_pow]
+        rw [← e2]
+        exact Real.log_le_log (by positivity) (by rw [← sq] at hmm; exact_mod_cast hmm.le)
+      have e : 2 / L * ((f m : ℝ) * Real.log m) = (f m : ℝ) * (2 * Real.log m / L) := by ring
+      rw [zero_add, e]
+      exact le_mul_of_one_le_right (fR m) ((one_le_div hLpos).2 hlm)
+  have hcount : ∑ m ∈ Icc 1 x, (if m * m ≤ x then (1 : ℝ) else 0) ≤ √(x : ℝ) := by
+    rw [← sum_filter, sum_const, nsmul_eq_mul, mul_one]
+    calc ((#{m ∈ Icc 1 x | m * m ≤ x} : ℕ) : ℝ) ≤ (Nat.sqrt x : ℝ) := by
+          have : {m ∈ Icc 1 x | m * m ≤ x} ⊆ Icc 1 (Nat.sqrt x) := by
+            intro m hm
+            simp only [mem_filter, mem_Icc] at hm ⊢
+            exact ⟨hm.1.1, Nat.le_sqrt.2 hm.2⟩
+          have := card_le_card this
+          rw [Nat.card_Icc, Nat.add_sub_cancel] at this
+          exact_mod_cast this
+      _ ≤ √(x : ℝ) := Real.nat_sqrt_le_real_sqrt
+  have hsL : √L * √L = L := Real.mul_self_sqrt hLpos.le
+  have hsLpos : 0 < √L := Real.sqrt_pos.2 hLpos
+  have hsqrt : √(x : ℝ) ≤ x / √L := by
+    rw [le_div_iff₀ hsLpos]
+    have : √L ≤ √(x : ℝ) := Real.sqrt_le_sqrt (Real.log_le_self (Nat.cast_nonneg _))
+    calc √(x : ℝ) * √L ≤ √(x : ℝ) * √x := mul_le_mul_of_nonneg_left this (Real.sqrt_nonneg _)
+      _ = x := Real.mul_self_sqrt (Nat.cast_nonneg _)
+  have hmain : 2 / L * (|C| * x * A) ≤ 8 * |C| * x / √L := by
+    calc 2 / L * (|C| * x * A) ≤ 2 / L * (|C| * x * (4 * √L)) := by gcongr
+      _ = 8 * |C| * x / √L := by
+          rw [div_mul_eq_mul_div, div_eq_div_iff hLpos.ne' hsLpos.ne']
+          linear_combination (8 * |C| * x) * hsL
+  calc (B x : ℝ) = ∑ m ∈ Icc 1 x, (f m : ℝ) := B_eq_sum x
+    _ ≤ ∑ m ∈ Icc 1 x, ((if m * m ≤ x then 1 else 0) + 2 / L * ((f m : ℝ) * Real.log m)) :=
+        sum_le_sum hpt
+    _ = ∑ m ∈ Icc 1 x, (if m * m ≤ x then (1 : ℝ) else 0) +
+          2 / L * ∑ m ∈ Icc 1 x, (f m : ℝ) * Real.log m := by
+        rw [sum_add_distrib, mul_sum]
+    _ ≤ √(x : ℝ) + 2 / L * (|C| * x * A) :=
+        add_le_add hcount (mul_le_mul_of_nonneg_left (hlogsum.trans hCA) (by positivity))
+    _ ≤ x / √L + 8 * |C| * x / √L := add_le_add hsqrt hmain
+    _ = (1 + 8 * |C|) * x / √L := by ring
 
 /-! #### Section 3: the grid -/
 
