@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-16（ふりかえり 10、ADR 0031）
+最終更新: 2026-12-16（改修の周 21）
 
 ## 目標と今の進め方
 
@@ -26,21 +26,14 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [10 回目](retro/2026-12-16.md)）。
 
-1. 次: 改修だけの周 21（ADR 0031 で候補ごとに subagent）。`[Try]` と回数 2 の 3 件と中核の 2 件を先に、5 件以下にする
-2. その後: 番号順で 89 の次の主張。3 問に 1 問は「仮説: 図書館」（ルール 2、ADR 0031）
+1. 次: 番号順で 89 の次の主張（新しいセッションでは aquifer の再接続 `/mcp` が要る）。3 問に 1 問は「仮説: 図書館」（ルール 2、ADR 0031）。ふりかえり 10 の判定（Plan の `search` 1 回 3 千字以下、改修の周の最大 15 万以下）を記録に残す
+2. 改修の周 21 は済み（[改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。候補 12 件 → 5 件）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
 番号は [82 の記録](../dogfood/log/2026-12-11-erdos82-upper.md)・[83 AK の記録](../dogfood/log/2026-12-16-erdos83-ak.md)（AK と書く）・[89 の記録](../dogfood/log/2026-12-16-erdos89-grid.md)（89 と書く。節ごとの番号は「節 2a-1」）の friction。周 19 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
 
-- `[Try]` `search(source=…)` の既定の応答を小さくする（行ごとの有無と件数だけ、詳細は明示したとき。89 の Plan で 1 回 1.1〜2.2 万字、`search` 26 回で 11.4 万字。[ふりかえり 10](retro/2026-12-16.md)）
-- `memo_sync.py` が 2〜5 分（「約 1 分」の想定。メモ 585 件）`[2|8]`（AK 12、89 Finish 17。待ちの分）
-- 先行調査が別名の公開の証明（google-deepmind/formal-papers の `Nat.exists_sumTwoSqCount_le`）と上流の開いた PR（#9504）を出さない。中核 B `[1|2]`（89 P1）
-- 骨組みの `ζ`（scoped の記法が開いていない）が auto-bound の変数になり主張の意味が変わったのを `check` が知らせない `[1|2]`（89 節 1-1）
-- `open ArithmeticFunction` の下の `mul_apply` が Pi の `mul_apply` に解決され「`IsMulApply`」だけ。`ArithmeticFunction.mul_apply` が出ない `[2|2]`（89 節 1-3・節 2a-1）
-- 明示引数の iff・含意への `.1`/`.2` が「関数に射影」で落ちるのに引数の示唆がない `[2|2]`（89 節 2a-2・節 2b-1）
-- `ℝ²`（scoped の記法）がどの `open` で使えるか分からず、`check` は「unexpected token '²'」だけ `[1|3]`（89 Plan 2）
-- 飛ばす判断に要る先行の証明の大きさ・重い道具（ファイル名）が `prior_art.repos` から分からない `[1|3]`（89 Plan 1）
+- 先行調査が、上流の PR・リンクのない別名の公開の証明（formal-papers の `Nat.exists_sumTwoSqCount_le` の形）を主張の中身から探さない。中核 B `[1|2]`（89 P1。周 21 で PR とリンクからたどる分は直した）
 - `Nat.factorization_def` が `multiplicity` を返し `padicValNat` とつなぐ補題を探した `[1|3]`（89 節 1-2）
 - `library_fixes` が `Real.log_pow 2 sorry` のような役に立たない候補だけ `[1|1]`（89 節 2b-2）
 - 射影 `(n, a).1` が簡約されず `rw` が失敗するのに `note_higher_order` が別の原因を示す `[1|1]`（89 節 2b-3）
