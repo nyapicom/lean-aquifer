@@ -48,9 +48,9 @@
 
 ### 投稿の進行
 
-- Erdős 82 `variants.F_upper_bound` は 2026-12-15 に申請（submission `6hzaodz88cu0`、[nyapicom/erdos82-regular-induced](https://github.com/nyapicom/erdos82-regular-induced) commit dbb06e4）。登録簿・上流に先行なし。審査（2026-12-15）は blocking なし・警告 1（README の概略の条件付き分布の書き方。[ふりかえり 10](retro/2026-12-16.md)）。登録か README を直して再申請かはユーザーの指示待ち。[記録](../dogfood/log/2026-12-11-erdos82-upper.md)
+- Erdős 82 `variants.F_upper_bound` は 2026-12-15 に申請（submission `6hzaodz88cu0`、[nyapicom/erdos82-regular-induced](https://github.com/nyapicom/erdos82-regular-induced) commit dbb06e4）。登録簿・上流に先行なし。初回の審査は blocking なし・警告 1（README の概略の条件付き分布）。2026-12-16 に直して再申請（`lx1fnzvgw3zt`、commit f7fbaf8、事前検査 pass）。審査はふりかえりのときに見る。[記録](../dogfood/log/2026-12-11-erdos82-upper.md)
 - Erdős 65 `parts.i`（[PALOMAR-…-000048](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-11-000048&version=1)）・70 `erdos_rado`（[…-000051](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-11-000051&version=1)）は登録済み。65 の上流 #10438 はマージ済み
-- Erdős 80 `parts.i` は 2026-12-15 に登録（再申請 `m6qx9sd11xvw`、審査は指摘なし）。[PALOMAR-2026-12-16-000003](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-16-000003&version=1)。上流へのリンクの PR はユーザーの指示を受けて。上流 [#8934](https://github.com/google-deepmind/formal-conjectures/pull/8934)（同じ定理の独立した証明）は開いたまま。[記録](../dogfood/log/2026-12-11-erdos80-books.md)
+- Erdős 80 `parts.i` は 2026-12-15 に登録（再申請 `m6qx9sd11xvw`、審査は指摘なし）。[PALOMAR-2026-12-16-000003](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-16-000003&version=1)。上流へのリンクの PR [#10665](https://github.com/google-deepmind/formal-conjectures/pull/10665)（2026-12-16、ユーザーの指示）。上流 [#8934](https://github.com/google-deepmind/formal-conjectures/pull/8934)（同じ定理の独立した証明）は開いたまま。[記録](../dogfood/log/2026-12-11-erdos80-books.md)
 
 ## 保留中（測定）
 
