@@ -24,7 +24,7 @@ Steps 1-3 are in the memo `AquiferMemo.Packing` (`N` → `ballCount`, `card_le_o
 `lintegral_N_ge/le` → `lintegral_ballCount_ge/le`, `exists_gap` → `exists_uniform_ratio_lt`,
 `exists_good_center` → `exists_ballCount_shrink_ge`; `Separated` is `Set.Pairwise`).
 
-次: Palomar への申請（ルール 6、記録の「親の Finish」。verify L1 済み）。
+Palomar に申請済み（2026-12-16、submission `exlpeeg5eoj0`、nyapicom/erdos90-lattice-reduction）。
 -/
 import FormalConjectures.ErdosProblems.«90»
 import AquiferMemo.Packing

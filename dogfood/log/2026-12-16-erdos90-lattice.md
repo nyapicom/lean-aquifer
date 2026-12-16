@@ -193,3 +193,30 @@ clears: 1
 friction: 18
 friction_cost: 25
 fixed_now: 0
+
+## 投稿（2026-12-16、ルール 6）
+
+- 上流 main の 90.lean は served の版と同じ（最終変更 2026-10-29）。開いた PR は #9069（別の定数）と GreensOpenProblems の #9166 だけ。
+- 公開リポジトリ https://github.com/nyapicom/erdos90-lattice-reduction（Lean・Mathlib v4.36.0）。82 のリポジトリから Lean 以外の
+  ファイルを写し、`.lake/packages` は `cp -c`。`Erdos90Lattice/Lemmas.lean` はメモ `Packing` の全体（名前空間
+  `Erdos90Lattice.Packing`）、`Proof.lean` は `card_ordered_unit_pairs_le`、`Solution.lean` は本体。上流の `unitDistNum` と
+  記法 `ℝ²` を `Basic.lean` と `Challenge.lean` にそのまま写し、Comparator の `definition_names` に `unitDistNum`。
+  Challenge の import は Mathlib の 2 モジュール。ビルドは 1 回目で通過、公理は propext・Classical.choice・Quot.sound。
+  `hd : 1 ≤ d` は証明で使わない（上流の主張のまま残し、README と yaml に書いた）
+- 主張の照合: served の環境で 90.lean を import し、写した `unitDistNum` が上流と `rfl`、写しを使った主張の型が
+  `type_of% @Erdos90.sawin_lattice_reduction` と `rfl`（`check` 1 回で通過）
+- 論文との関係: 証明の後に Sawin の論文（arXiv:2605.20579、HTML）の Lemma 2 を web-fetch で読んだ。`U`・詰め込み・対の数え方は
+  同じ、中心は論文が基本領域上の平均（共体積）、この証明は大きい球上の平均と幾何的増加の背理法（階数が満ちない部分群も含む）。
+  論文は任意のノルムと全ての短いベクトル。README の「Relation to the paper」と yaml の fidelity に書いた
+- 新しい subagent の突き合わせ（ADR 0029）: 実質の食い違いなし、言い回し 6 件（Challenge の docstring の「lattice」を部分群に、
+  `R > 1`・`ρ > 0`・`r ≥ 0` の明記、Lemmas の説明に節 3 の補題、指示関数の和の範囲、Lemmas の使用先）を直した
+- formalization.yaml は v0.4 のスキーマとテンプレートの検査を通過（`classification.arxiv` は `math.CO`・`math.MG`）
+- 申請の commit 0b35548。事前検査は 1 回目で `status: pass`、警告・エラーなし（7 分）。CI も通過（4 分）
+- 申請: submission `exlpeeg5eoj0`（トークンは `/Users/admin/g/erdos30-preflight/secret/access_token.exlpeeg5eoj0`、表示は伏せた）。
+  タグと gist は検証の後に消した。審査はふりかえりのときに見る
+- 準備から申請まで約 50 分
+- friction:
+  19. 上流の 90.lean と `unitDistNum` の定義を写すための読み取りが lookup_guard に止められ、`# aquifer-dev:` でやり直した
+      （82 の投稿の 19 と同じ。補題の検索ではない読み取りも止まる）（費用: Bash 1）
+  20. 雛形にした 82 のリポジトリの `lake-manifest.json` の `name` が 80 の `Erdos80Books` のままだった（82 から引き継いだ写し
+      の漏れ。自分の誤り。動作には影響なし）

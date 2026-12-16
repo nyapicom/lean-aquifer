@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-16（90 の Finish）
+最終更新: 2026-12-16（90 の申請）
 
 ## 目標と今の進め方
 
@@ -26,8 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [10 回目](retro/2026-12-16.md)）。
 
-1. 次: Erdős 90 `sawin_lattice_reduction` の Palomar への申請（ルール 6。先行なし: [記録](../dogfood/log/2026-12-16-erdos90-lattice.md)の「親の Finish」）。申請で 1 区切り
-2. その後: 改修の周 22（候補 8 件 → 5 件以下。回数 2 以上の 2 件を含む）。その後の 2 問のどちらかは「仮説: 図書館」（ルール 2、ADR 0031）
+1. 次: 改修の周 22（候補 8 件 → 5 件以下。回数 2 以上の 2 件を含む）。その後の 2 問のどちらかは「仮説: 図書館」（ルール 2、ADR 0031）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
@@ -38,12 +37,13 @@
 - `memo_sync.py` が 2 分半（周 21 の後も。README の目安より長い）`[1|3]`（90 Finish 17）
 - `library_fixes` が役に立たない候補だけ（`Real.log_pow 2 sorry`、`Sym2.mk` に対を渡した型の不一致）`[2|2]`（89 節 2b-2、90 の 11）。**次の問題の前に直す**
 - 射影 `(n, a).1` が簡約されず `rw` が失敗するのに `note_higher_order` が別の原因を示す `[1|1]`（89 節 2b-3）
-- lookup_guard が自分で書いたばかりのメモのファイルの `grep -c` も止める `[1|1]`（89 Finish 16）
+- lookup_guard が補題の検索ではない読み取り（自分で書いたばかりのメモの `grep -c`、投稿のための上流の主張の写し）も止める `[2|2]`（89 Finish 16、90 の投稿 19）
 - 言葉の検索「volume of closed ball … radius to the dimension」が `Measure.addHaar_closedBall` を出さない `[1|1]`（90 Plan 2）
 - `simp only` の中の補題のインスタンス（`Nontrivial E`）の合成失敗が「`simp` made no progress」としか出ない `[1|1]`（90 の 3）
 
 ### 投稿の進行
 
+- Erdős 90 `sawin_lattice_reduction` は 2026-12-16 に申請（submission `exlpeeg5eoj0`、[nyapicom/erdos90-lattice-reduction](https://github.com/nyapicom/erdos90-lattice-reduction) commit 0b35548、事前検査 pass）。審査はふりかえりのときに見る。[記録](../dogfood/log/2026-12-16-erdos90-lattice.md)
 - Erdős 82 `variants.F_upper_bound` は 2026-12-15 に申請（submission `6hzaodz88cu0`、[nyapicom/erdos82-regular-induced](https://github.com/nyapicom/erdos82-regular-induced) commit dbb06e4）。登録簿・上流に先行なし。初回の審査は blocking なし・警告 1（README の概略の条件付き分布）。2026-12-16 に直して再申請（`lx1fnzvgw3zt`、commit f7fbaf8、事前検査 pass）。審査はふりかえりのときに見る。[記録](../dogfood/log/2026-12-11-erdos82-upper.md)
 - Erdős 65 `parts.i`（[PALOMAR-…-000048](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-11-000048&version=1)）・70 `erdos_rado`（[…-000051](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-11-000051&version=1)）は登録済み。65 の上流 #10438 はマージ済み
 - Erdős 80 `parts.i` は 2026-12-15 に登録（再申請 `m6qx9sd11xvw`、審査は指摘なし）。[PALOMAR-2026-12-16-000003](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-16-000003&version=1)。上流へのリンクの PR [#10665](https://github.com/google-deepmind/formal-conjectures/pull/10665)（2026-12-16、ユーザーの指示）。上流 [#8934](https://github.com/google-deepmind/formal-conjectures/pull/8934)（同じ定理の独立した証明）は開いたまま。[記録](../dogfood/log/2026-12-11-erdos80-books.md)
