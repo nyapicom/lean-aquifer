@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-16（改修の周 21）
+最終更新: 2026-12-16（90 の Plan）
 
 ## 目標と今の進め方
 
@@ -26,7 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [10 回目](retro/2026-12-16.md)）。
 
-1. 次: 番号順で 89 の次の主張（新しいセッションでは aquifer の再接続 `/mcp` が要る）。3 問に 1 問は「仮説: 図書館」（ルール 2、ADR 0031）。ふりかえり 10 の判定（Plan の `search` 1 回 3 千字以下、改修の周の最大 15 万以下）を記録に残す
+1. 次: Erdős 90 `sawin_lattice_reduction` の Work（`dogfood/Erdos90Lattice.lean` の「次:」の行、節 1〜4 を subagent で順に）。[記録](../dogfood/log/2026-12-16-erdos90-lattice.md)。この後の 2 問のどちらかは「仮説: 図書館」（ルール 2、ADR 0031）
 2. 改修の周 21 は済み（[改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。候補 12 件 → 5 件）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）

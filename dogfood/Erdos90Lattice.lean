@@ -1,0 +1,126 @@
+/-
+Statement from formal-conjectures, FormalConjectures/ErdosProblems/90.lean (Apache-2.0):
+`Erdos90.sawin_lattice_reduction`, Sawin's Lemma 2 (arXiv:2605.20579): a lattice `Λ ⊆ ℝ^{2d}`
+with minimum `ρ`, an injective additive `π : Λ → ℝ²` and `S ⊆ Λ` of short vectors (`‖v‖ ≤ 1`)
+with `‖π v‖ = 1` give a finite `U ⊆ ℝ²` with `|U| ≤ (2R/ρ + 1)^{2d}` and
+`(1 - 1/R)^{2d} |S| |U| ≤ 2 u(U)` (`u` = unordered unit-distance pairs).
+
+Proof plan (ours; the paper is not read). Work in a finite-dimensional real inner product space
+`E` (dimension `n`) with a `ρ`-separated set `L ∋ 0`; `N t r = #{x ∈ L | ‖x - t‖ ≤ r}`.
+1. Packing: balls `B(x, ρ/2)`, `x ∈ L ∩ B(c, r)`, are disjoint inside `B(c, r + ρ/2)`, so
+   `N c r ≤ (2r/ρ + 1)^n` (`card_le_of_separated`, `N_le`); `L ∩ B(c, r)` is finite.
+2. Averaging over centres `t ∈ B(0, T)` (Haar measure `μ`, `μ B(r) = r^n μ B(1)`):
+   `N 0 (T - r) μB(r) ≤ ∫ N t r ≤ N 0 (T + r) μB(r)` (`lintegral_N_ge`, `lintegral_N_le`).
+3. If no `t` has `N t R ≥ 1` and `N t (R-1) ≥ α N t R` (`α = (1 - 1/R)^n`), the integer values
+   (bounded by step 1) give `β < α` with `N t (R-1) ≤ β N t R` for all `t` (`exists_gap`).
+   Integrating: `N 0 s ≤ (β/α) N 0 (s + 2R - 1)`, geometric growth against the polynomial bound
+   of step 1 (`not_geometric_growth`). So a good centre `t` exists (`exists_good_center`).
+4. `U = π(L ∩ B(t, R))`: `|U| = N t R`; each `(x, v)`, `x ∈ L ∩ B(t, R-1)`, `v ∈ S`, gives the
+   ordered unit pair `(π x, π (x + v))` in `U`, injectively; ordered pairs `≤ 2 u(U)`
+   (`card_ordered_unit_pairs_le`). Hence `|S| N t (R-1) ≤ 2 u(U)`.
+
+次: Work 節 1（`card_le_of_separated`・`finite_of_separated`・`N_le`）、節 2（`lintegral_N_ge`・
+`lintegral_N_le`）、節 3（`exists_gap`・`not_geometric_growth`・`exists_good_center`）、
+節 4（`card_ordered_unit_pairs_le`・`sawin_lattice_reduction`）。
+-/
+import FormalConjectures.ErdosProblems.«90»
+
+open MeasureTheory Metric Filter EuclideanGeometry
+open scoped ENNReal
+
+namespace Erdos90Lattice
+
+variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+
+/-- `L` is `ρ`-separated: distinct points of `L` are at distance at least `ρ`. -/
+def Separated (L : Set E) (ρ : ℝ) : Prop := ∀ x ∈ L, ∀ y ∈ L, x ≠ y → ρ ≤ ‖x - y‖
+
+/-! ### 1. Packing -/
+
+/-- Packing bound: a `ρ`-separated finite set inside the closed ball `B(c, r)` of an
+`n`-dimensional real inner product space has at most `(2r/ρ + 1)^n` points. -/
+theorem card_le_of_separated {s : Finset E} {ρ r : ℝ} (c : E) (hρ : 0 < ρ) (hr : 0 ≤ r)
+    (hsep : ∀ x ∈ s, ∀ y ∈ s, x ≠ y → ρ ≤ ‖x - y‖) (hs : ∀ x ∈ s, ‖x - c‖ ≤ r) :
+    (s.card : ℝ) ≤ (2 * r / ρ + 1) ^ Module.finrank ℝ E := by
+  sorry
+
+/-- A `ρ`-separated set meets every closed ball in a finite set. -/
+theorem finite_of_separated {L : Set E} {ρ : ℝ} (hρ : 0 < ρ) (hL : Separated L ρ) (c : E)
+    (r : ℝ) : {x ∈ L | ‖x - c‖ ≤ r}.Finite := by
+  sorry
+
+/-- The number of points of `L` in the closed ball `B(t, r)`. -/
+noncomputable def N (L : Set E) (t : E) (r : ℝ) : ℕ := Set.ncard {x ∈ L | ‖x - t‖ ≤ r}
+
+theorem N_le {L : Set E} {ρ : ℝ} (hρ : 0 < ρ) (hL : Separated L ρ) (t : E) {r : ℝ}
+    (hr : 0 ≤ r) : (N L t r : ℝ) ≤ (2 * r / ρ + 1) ^ Module.finrank ℝ E := by
+  sorry
+
+/-! ### 2. Averaging the count over centres -/
+
+variable [MeasurableSpace E] [BorelSpace E]
+
+/-- Lower bound for the average count: every `x ∈ L` with `‖x‖ ≤ T - r` contributes the whole
+ball `B(x, r) ⊆ B(0, T)`. -/
+theorem lintegral_N_ge (μ : Measure E) [μ.IsAddHaarMeasure] {L : Set E} {ρ : ℝ} (hρ : 0 < ρ)
+    (hL : Separated L ρ) {r T : ℝ} (hr : 0 ≤ r) :
+    (N L 0 (T - r) : ℝ≥0∞) * μ (closedBall 0 r) ≤
+      ∫⁻ t in closedBall (0 : E) T, (N L t r : ℝ≥0∞) ∂μ := by
+  sorry
+
+/-- Upper bound for the average count: only `x ∈ L` with `‖x‖ ≤ T + r` contribute, each at most
+`μ B(x, r)`. -/
+theorem lintegral_N_le (μ : Measure E) [μ.IsAddHaarMeasure] {L : Set E} {ρ : ℝ} (hρ : 0 < ρ)
+    (hL : Separated L ρ) {r T : ℝ} (hr : 0 ≤ r) :
+    ∫⁻ t in closedBall (0 : E) T, (N L t r : ℝ≥0∞) ∂μ ≤
+      (N L 0 (T + r) : ℝ≥0∞) * μ (closedBall 0 r) := by
+  sorry
+
+/-! ### 3. A good centre -/
+
+/-- Integer gap: if `f t < α g t` wherever `g t ≥ 1`, `f = 0` where `g = 0`, and `g` is bounded,
+then one `β < α` (with `0 ≤ β`) works for all `t`. -/
+theorem exists_gap {X : Type*} {α : ℝ} (hα : 0 < α) {M : ℕ} (f g : X → ℕ)
+    (hg : ∀ t, g t ≤ M) (h : ∀ t, 1 ≤ g t → (f t : ℝ) < α * g t)
+    (h0 : ∀ t, g t = 0 → f t = 0) :
+    ∃ β, 0 ≤ β ∧ β < α ∧ ∀ t, (f t : ℝ) ≤ β * g t := by
+  sorry
+
+/-- A function `ℕ`-valued on `[s₀, ∞)` that grows geometrically (`F s ≤ γ F (s + a)`, `γ < 1`),
+starts at `F s₀ ≥ 1` and is polynomially bounded is impossible. -/
+theorem not_geometric_growth (F : ℝ → ℕ) {s₀ a γ C K : ℝ} {n : ℕ} (hs₀ : 0 ≤ s₀) (ha : 0 < a)
+    (hγ0 : 0 ≤ γ) (hγ : γ < 1) (hF₀ : 1 ≤ F s₀)
+    (hstep : ∀ s, s₀ ≤ s → (F s : ℝ) ≤ γ * F (s + a))
+    (hpoly : ∀ s, 0 ≤ s → (F s : ℝ) ≤ (C * s + K) ^ n) : False := by
+  sorry
+
+/-- A centre `t` whose ball `B(t, R)` meets `L` and loses at most the volume ratio
+`(1 - 1/R)^n` of its points when shrunk to `B(t, R - 1)`. -/
+theorem exists_good_center {L : Set E} {ρ : ℝ} (hρ : 0 < ρ) (hL : Separated L ρ)
+    (h0 : (0 : E) ∈ L) {R : ℝ} (hR : 1 < R) :
+    ∃ t : E, 1 ≤ N L t R ∧
+      (1 - 1 / R) ^ Module.finrank ℝ E * (N L t R : ℝ) ≤ N L t (R - 1) := by
+  sorry
+
+/-! ### 4. Unit distances -/
+
+/-- Ordered pairs at distance `1` are at most twice the unordered ones. -/
+theorem card_ordered_unit_pairs_le {X : Type*} [MetricSpace X] (s : Finset X) :
+    (Finset.filter (fun p : X × X => dist p.1 p.2 = 1) (s ×ˢ s)).card ≤ 2 * unitDistNum s := by
+  sorry
+
+theorem sawin_lattice_reduction (d : ℕ) (hd : 1 ≤ d) (R : ℝ) (hR : 1 < R)
+    (Λ : Submodule ℤ (EuclideanSpace ℝ (Fin (2*d)))) (ρ : ℝ) (hρ : 0 < ρ)
+    (hΛ : ∀ v : Λ, v ≠ 0 → ρ ≤ ‖(v : EuclideanSpace ℝ (Fin (2*d)))‖)
+    (π : Λ →+ ℝ²) (hπ : Function.Injective π)
+    (S : Finset Λ)
+    (hS_norm : ∀ v ∈ S, ‖(v : EuclideanSpace ℝ (Fin (2*d)))‖ ≤ 1)
+    (hS_proj : ∀ v ∈ S, ‖π v‖ = 1) :
+    ∃ U : Finset ℝ², 0 < U.card ∧
+      (U.card : ℝ) ≤ (2 * R / ρ + 1) ^ (2*d) ∧
+      ((1 : ℝ) - 1/R) ^ (2*d) * (S.card : ℝ) * (U.card : ℝ) ≤ 2 * (unitDistNum U : ℝ) := by
+  sorry
+
+example : type_of% @sawin_lattice_reduction = type_of% @Erdos90.sawin_lattice_reduction := rfl
+
+end Erdos90Lattice
