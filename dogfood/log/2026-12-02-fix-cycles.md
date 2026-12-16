@@ -2,6 +2,9 @@
 
 開発計画の改修候補に溜まっていた「直したもの」を、ADR 0025 で開発計画から外したときにここへ移した（文面はそのまま。新しいものが上）。リンクはこのファイルからの相対に直した。
 
+- 2026-12-16 改修の周 21 回目（ADR 0031 で候補ごとに subagent）:
+  - `search(source=…)` の既定の応答を小さくする（ふりかえり 10 の [Try]、ADR 0031 の決定 2）: 既定の行は `name`・`status`・`trust`・`category`・`axioms` と先行の有無（`public_proofs`・`public_proofs_by_authors`・`palomar` は件数、`upstream_formal_proof`・`external_proof` は `true`、`work_proof` はファイル）だけ、`prior_art` はリポジトリ名と Palomar の件数だけ（`local_imports` は読みに行かない）、応答の `detail` に詳細の取り方を書く。詳細は `detail=True` か `name`（行の名前か末尾、例 `variants.split`。その行だけ）で従来どおり返る。MCP で既定の 1 回が erdos:83 5,598 → 972 字、89 8,973 → 1,817 字、90 14,438 → 1,859 字、92 9,344 → 768 字（いずれも 3 千字以下）。`detail=True` の 83 は 5,598 字で従来と同じ、`name="ahlswede_khachatrian"` は 1 行と `local_imports` 付きの `prior_art` で 3,438 字。`test_tools.py`・`test_prior_art.py`。Python の単体・統合テスト 128 件が通過。`search` の説明が変わったので、次のセッションでは aquifer の再接続（`/mcp`）が要る
+
 - 2026-12-16 改修の周 20 回目（2 セッション。候補 14 件 → 5 件。元の場面は [82 の記録](2026-12-11-erdos82-upper.md)・[83 AK の記録](2026-12-16-erdos83-ak.md)）:
   - 先行の証明を定理の通称で探さない（AK 1、`[1|7]`）: 原因は 2 つ。`gh search code --language lean` が joshlf/pnp の `.lean` を Lean と判定せず落としていた → 言語で絞らず `.lean` のパスだけ残す。主張の docstring の人名の組（"of Ahlswede and Khachatrian"、"Erdős–Ko–Rado"）を CamelCase（`AhlswedeKhachatrian`）でも検索し、行に `public_proofs_by_authors`。MCP で `erdos:83` の `ahlswede_khachatrian` の行に joshlf/pnp `AhlswedeKhachatrian97CompleteIntersect.lean` と formal-papers の 4 ファイルが出るのを確認。`test_prior_art.py`
   - 冒頭コメントの `/-` で閉じないコメント（82 の 2、`[1|6]`）: Lean 側でヘッダーの解析の誤りに行・列・本文を付け、Python 側で `unclosed_comments`（閉じていないコメントの開始行と、その中の入れ子の `/-`）と `note_unclosed_comment`。MCP で scratchpad のパスを書いたヘッダーの `check` が行 2 の入れ子を指すのを確認。`test_tools.py`

@@ -317,7 +317,7 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
                         "problem erdos_61.variants.a : True := sorry\nend Erdos61\n")
             with patch.object(main, "lean", server, create=True), \
                     patch.dict(main.source_roots, {"formal-conjectures": root}):
-                r = await main.search(source=source, limit=1)
+                r = await main.search(source=source, limit=1, detail=True)
         self.assertEqual(r["total"], 2)
         self.assertEqual(r["statements"][0]["name"], rows[1]["name"])
         self.assertIn("variants.z", r["statements"][0]["statement"])
@@ -360,11 +360,61 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
                 {"name": "E.c", "sources": ["erdos:30"], "axioms": sorry}]
         server = SimpleNamespace(request=AsyncMock(return_value={"ok": True, "statements": rows}))
         with patch.object(main, "lean", server, create=True):
-            r = await main.search(source="erdos:30")
+            r = await main.search(source="erdos:30", detail=True)
         self.assertEqual(r["axiom_sets"], [sorry, std])
         self.assertEqual([s["axioms"] for s in r["statements"]], [0, 1, 0])
         self.assertEqual([s.get("other_sources") for s in r["statements"]], [None, ["erdos:44"], None])
         self.assertNotIn("sources", r["statements"][0])
+
+    async def test_source_search_is_short_unless_detail_or_a_name_is_asked(self):
+        # ADR 0031 decision 2: `search(source="erdos:89")` took 11 to 22 thousand characters
+        std = ["propext", "Classical.choice"]
+        rows = [{"name": "E89.erdos_89", "sources": ["erdos:89"], "axioms": std, "status": "unproven",
+                 "trust": "rejected", "id": "v0:stmt:a", "module": "M", "corpus": "fc", "role": "problem",
+                 "doc": "long " * 50, "statement": "theorem erdos_89 : True"},
+                {"name": "E89.erdos_89.variants.grid", "sources": ["erdos:89", "erdos:90"], "axioms": std,
+                 "status": "unproven", "doc": "grid", "statement": "theorem grid : True"}]
+        server = SimpleNamespace(request=AsyncMock(side_effect=lambda _: {
+            "ok": True, "statements": [dict(x) for x in rows]}))
+
+        async def attach(r, source, detail=True):
+            for s in r["statements"]:
+                if s["name"] == "E89.erdos_89":
+                    s["public_proofs"] = {"a/b": ["X.lean", "Y.lean"], "c/d": ["Z.lean"]}
+                else:
+                    s["public_proofs_by_authors"] = {"Grid": {"e/f": ["G.lean"]}}
+                    s["upstream_formal_proof"] = [{"using": "lean4", "url": "u"}]
+                    s["palomar"] = [{"url": "p", "theorem": "erdos_89.variants.grid"}]
+            r["prior_art"] = {"repos": [{"repo": "a/b", "url": "https://github.com/a/b/blob/HEAD/E.lean"}
+                                        | ({"local_imports": [{"module": "E.L"}]} if detail else {})],
+                              "palomar": {"entries": [{"id": "P1", "title": "t"}, {"id": "P2"}], "searched": "s"},
+                              "upstream": "main", "code_search": "gh", "note": "links only"}
+            return r
+        with patch.object(main, "lean", server, create=True), \
+                patch.object(main, "attach_prior_art", side_effect=attach), \
+                patch.object(main.prior_art, "work_proof", side_effect=lambda n: (
+                    {"file": "dogfood/E89.lean", "sorry_free": False, "log": "l"} if n.endswith("grid") else None)):
+            short = await main.search(source="erdos:89")
+            full = await main.search(source="erdos:89", detail=True)
+            named = await main.search(source="erdos:89", name="variants.grid")
+            missing = await main.search(source="erdos:89", name="nope")
+        self.assertEqual(short["statements"], [
+            {"name": "E89.erdos_89", "status": "unproven", "trust": "rejected", "axioms": 0, "public_proofs": 2},
+            {"name": "E89.erdos_89.variants.grid", "status": "unproven", "axioms": 0, "palomar": 1,
+             "public_proofs_by_authors": 1, "upstream_formal_proof": True,
+             "work_proof": "dogfood/E89.lean (sorry)"}])
+        self.assertEqual(short["axiom_sets"], [std])  # axioms in every response (invariant 4)
+        self.assertEqual(short["prior_art"], {"repos": ["a/b"], "palomar": 2})
+        self.assertIn("detail=true", short["detail"])
+        self.assertNotIn("definitions", short)
+        self.assertIn("doc", full["statements"][0])
+        self.assertEqual(full["prior_art"]["repos"][0]["local_imports"], [{"module": "E.L"}])
+        self.assertEqual(full["statements"][1]["other_sources"], ["erdos:90"])
+        self.assertEqual([s["name"] for s in named["statements"]], ["E89.erdos_89.variants.grid"])
+        self.assertEqual(named["statements"][0]["statement"], "theorem grid : True")
+        self.assertIn("local_imports", named["prior_art"]["repos"][0])
+        self.assertFalse(missing["ok"])
+        self.assertIn("E89.erdos_89", missing["names"])
 
     async def test_memo_source_lists_topics_and_entries(self):
         import tempfile

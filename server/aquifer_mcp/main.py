@@ -170,7 +170,7 @@ async def resolve(statement: str, opens: list[str] | None = None) -> dict:
 async def search(goal: str | None = None, source: str | None = None, query: str | None = None,
                  opens: list[str] | None = None, limit: int = 10, mode: str = "auto",
                  proved_only: bool = False, name: str | None = None, module: str | None = None,
-                 offset: int = 0, imports: list[str] | None = None) -> dict:
+                 offset: int = 0, imports: list[str] | None = None, detail: bool = False) -> dict:
     """Find stored results that close or reduce a goal, match a description, or share a source.
 
     - `query`: plain English (or keywords) describing the fact, object or problem you need, e.g.
@@ -192,7 +192,13 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
     - `source`: a source ID such as "imo:2024:2", "putnam:1962:a5", "erdos:1135": every stored
       statement formalizing that problem (problem statements and their auxiliary lemmas), the
       problem's own file first, up to `limit` (`total` gives the count; `proved_only` applies).
-      Each row's `axioms` is an index into the response's `axiom_sets`; `other_sources` lists
+      By default each row is short: `name`, `status`, `trust`, `category`, `axioms` (an index
+      into the response's `axiom_sets`) and how many prior-art links it has (`public_proofs`,
+      `public_proofs_by_authors`, `palomar`: counts; `upstream_formal_proof`, `external_proof`:
+      true; `work_proof`: the file), and `prior_art` gives the repositories' names and the number
+      of Palomar entries. For the links themselves, the docstrings and the statements, pass
+      `detail=True`, or `name` (a statement's name or its tail, e.g. "variants.split") for those
+      rows only. With details: `other_sources` lists
       the sources besides the one asked for. The rows of the problem's own file carry `doc` (the
       statement's docstring: literature, what it claims) and `statement` (as written), and
       `definitions` gives that file's definitions they use (doc and source). Prior art comes with it: `work_proof` (a work file
@@ -230,7 +236,73 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
         return finish({"ok": False, "error": "offset must be nonnegative and is only used for memo topics"})
     if module:
         return finish(await module_listing(module, name))
+    if source and not (source == "memo" or source.startswith("memo:")):
+        r = finish(await source_search(source, limit, proved_only, name, detail or bool(name)))
+        return r if detail or name else compact_source(r)
     return finish(await search_inner(goal, source, query, opens, limit, mode, proved_only, name, offset, imports))
+
+
+async def source_search(source: str, limit: int, proved_only: bool, name: str | None, detail: bool) -> dict:
+    """`search(source=…)`, with `name`: only the rows whose name is it or ends with it (or, if
+    none does, contains it)."""
+    if not 1 <= limit <= 200:
+        return {"ok": False, "error": "limit between 1 and 200 for source search"}
+    r = await lean.request({"op": "source", "source": source})
+    if name and r.get("ok") and isinstance(r.get("statements"), list):
+        want = name.strip()
+        rows = r["statements"]
+        hit = [s for s in rows if s.get("name") == want or str(s.get("name", "")).endswith("." + want)]
+        hit = hit or [s for s in rows if want in str(s.get("name", ""))]
+        if not hit:
+            return {"ok": False, "error": f"no statement of {source} named like {want}",
+                    "names": [s.get("name") for s in rows][:50]}
+        r["statements"] = hit
+    r = limit_source(r, source, limit, proved_only)
+    add_source_context(r)
+    return await attach_prior_art(r, source, detail)
+
+
+# The rows of a source search by default (ADR 0031 decision 2: `search(source="erdos:89")` took
+# 11 to 22 thousand characters, 26 calls 114 thousand in one Plan, docs/retro/2026-12-16.md)
+SOURCE_ROW_KEEP = ("name", "status", "trust", "category", "axioms")
+SOURCE_DETAIL = ("rows: name, status, trust, category, axioms, and prior-art counts; "
+                 "detail=true (or name=<statement>) for links, docstrings, statements, definitions")
+
+
+def compact_source(r: dict) -> dict:
+    """The short form of a source search: each row's name, status and whether it has prior art
+    (a count or `true`), and `prior_art` as the repositories' names and the number of Palomar
+    entries. Axioms stay (invariant 4)."""
+    if not isinstance(r, dict) or not r.get("ok") or not isinstance(r.get("statements"), list):
+        return r
+    rows = []
+    for s in r["statements"]:
+        row = {k: s[k] for k in SOURCE_ROW_KEEP if k in s}
+        for k in ("public_proofs", "palomar"):
+            if s.get(k):
+                row[k] = len(s[k])
+        if s.get("public_proofs_by_authors"):
+            row["public_proofs_by_authors"] = sum(len(v) for v in s["public_proofs_by_authors"].values())
+        for k in ("upstream_formal_proof", "external_proof"):
+            if s.get(k):
+                row[k] = True
+        if isinstance(w := s.get("work_proof"), dict):
+            row["work_proof"] = w.get("file", True) if w.get("sorry_free") else f"{w.get('file')} (sorry)"
+        rows.append(row)
+    out = {k: v for k, v in r.items() if k not in ("statements", "definitions", "prior_art")}
+    out["statements"] = rows
+    pa = r.get("prior_art") or {}
+    short: dict = {}
+    if pa.get("repos"):
+        short["repos"] = [x.get("repo") for x in pa["repos"]]
+    if isinstance(pa.get("palomar"), dict):
+        short["palomar"] = len(pa["palomar"].get("entries") or [])
+    if pa.get("errors"):
+        short["errors"] = pa["errors"]
+    if short:
+        out["prior_art"] = short
+    out["detail"] = SOURCE_DETAIL
+    return out
 
 
 MODULE_LIMIT = 300
@@ -320,9 +392,7 @@ async def search_inner(goal, source, query, opens, limit, mode, proved_only, nam
             return {"ok": False, "error": "limit between 1 and 200 for source search"}
         if (source == "memo" or source.startswith("memo:")) and "memo" in source_roots:
             return await memo.listing(lean, source_roots["memo"], source, limit, proved_only, offset)
-        r = limit_source(await lean.request({"op": "source", "source": source}), source, limit, proved_only)
-        add_source_context(r)
-        return await attach_prior_art(r, source)
+        return await source_search(source, limit, proved_only, None, True)
     if query:
         if os.environ.get("AQUIFER_NL_SEARCH") == "off":
             return {"ok": False, "error": "natural-language search disabled"}

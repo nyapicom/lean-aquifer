@@ -41,7 +41,7 @@ In the order they paid off over 19 problems (ADR 0024, 0025):
 | A Mathlib name I half remember | `search(name="IsEquivalent tendsto_div")` (words separated by spaces) |
 | The API of one Mathlib file or namespace | `search(module="StieltjesFunction", name="measure")` (names only; instead of `grep` on the sources) |
 | What a memo topic holds; where to append to it | `search(source="memo:Sidon")` (topics: `source="memo"`); its `layout` gives the imports and the append point (`before_line` of the closing `end`, with the `open`/`variable` in scope there) |
-| Everything stored about a named problem | `search(source="erdos:50")` |
+| Everything stored about a named problem | `search(source="erdos:50")` (short; `detail=True` or `name=<statement>` for links and statements) |
 | Final standalone compile and axiom audit | `verify(file, declaration)` |
 | Earlier failed approaches for a statement | `attempt_list(stmt_id)`; record with `attempt_record` |
 | Rarely needed | `search(goal=...)` (unifies a closed goal), `resolve`, `get`, `expand` |
@@ -70,6 +70,8 @@ Work in one file per target (the *work file*) plus one memo file per topic (see 
   `upstream_formal_proof` (the same attribute on upstream main, newer than the served version),
   `work_proof` (a work file here), `public_proofs` (GitHub code search for the name) and
   `prior_art.repos` (repositories laid out by problem number); open the READMEs of the hits.
+  By default each row gives only counts or `true` for these; the links, docstrings and
+  statements come with `detail=True`, or with `name="variants.split"` for that row only.
   Each formal-conjectures row has its `category` ("research solved", "research open", …), and
   `status: "unproven"` means the body is `sorry`: choosing a problem needs no reading of sources. A public proof decides whether to post it, and its README may give
   the route (read the proof idea, not the Lean code).

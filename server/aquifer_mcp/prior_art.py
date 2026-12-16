@@ -472,7 +472,7 @@ def mark_work(obj):
     return obj
 
 
-async def attach(r: dict, source: str) -> dict:
+async def attach(r: dict, source: str, detail: bool = True) -> dict:
     """`search(source=…)`: each statement row gets `public_proofs` (code search hits: repository ->
     paths), and the
     response gets `prior_art` (indexed repositories for the problem, the search date)."""
@@ -504,7 +504,8 @@ async def attach(r: dict, source: str) -> dict:
     info: dict = {}
     repos = prior_art.repos(source)
     if repos:
-        errors += await prior_art.local_imports(repos)
+        if detail:  # the short form names the repositories only (ADR 0031 decision 2)
+            errors += await prior_art.local_imports(repos)
         info["repos"] = repos
     if up_date:
         info["upstream"] = (f"formal_proof attributes on {UPSTREAM_REPO} main, {up_date}; "

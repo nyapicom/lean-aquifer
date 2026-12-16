@@ -131,6 +131,24 @@ class PriorArtTests(unittest.IsolatedAsyncioTestCase):
             "doc": "# Dual layers Ahlswede–Khachatrian prefix invariance."}])
         self.assertEqual(len(fetched), 2)  # the second call used the cache
 
+    async def test_short_source_search_reads_no_local_imports(self):
+        """ADR 0031 decision 2: the short form names the repositories only."""
+        calls = []
+
+        async def local_imports(rows):
+            calls.append(rows)
+            return []
+
+        async def no_search(names):
+            return {}, [], None
+        with patch.object(pa, "prior_art", self.p), patch.object(self.p, "local_imports", local_imports), \
+                patch.object(self.p, "code_search", no_search):
+            short = await pa.attach({"ok": True, "statements": [{"name": "Erdos43.erdos_43"}]}, "erdos:43", False)
+            full = await pa.attach({"ok": True, "statements": [{"name": "Erdos43.erdos_43"}]}, "erdos:43")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(short["prior_art"]["repos"][0]["repo"], "plby/lean-proofs")
+        self.assertEqual(full["prior_art"]["repos"][0]["repo"], "plby/lean-proofs")
+
     async def test_code_search_by_authors(self):
         """2026-12-16-erdos83-ak.md friction 1: the proof was named after Ahlswede and Khachatrian."""
         calls = []
