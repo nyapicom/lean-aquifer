@@ -23,7 +23,7 @@ No paper reading: Erdős 1946 only cites Landau for step 2; the route above is o
 
 Steps 2a–2d (sums of two squares, Landau) are in the memo `AquiferMemo.SumsOfSquares`.
 
-次: Finish: log numbers (memo moved, `verify` L1 on 2026-12-16).
+次: done (verify L1 on 2026-12-16; prior proof exists upstream, not posted).
 -/
 import FormalConjectures.ErdosProblems.«89»
 import AquiferMemo.SumsOfSquares
