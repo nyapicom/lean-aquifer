@@ -77,3 +77,25 @@
      （`1` が関数の `1` で `indicator_apply` が当たらない等）は出なかった。`by_cases` と `Set.indicator_of_mem` に
      書き直した（費用: check 1）
 - 数: check 3、search_name 2、search_query 0、grep_outside 0、memo_reused 0。
+
+## Work 節 3
+
+- 対象: `exists_gap`・`not_geometric_growth`・`exists_good_center`。3 つとも証明（`check(only=…)` で通過、全体の `check` で
+  残る `sorry` は節 4 の 2 つだけ）。補助の補題は足さなかった。
+- `exists_gap`: `range (⌈αM⌉₊+1) ×ˢ range (M+1)` を `1 ≤ b ∧ a < α b` で絞った有限集合の `a/b` に `0` を足して `max'`。
+  1 回目の `check` で通過。
+- `not_geometric_growth`: 帰納法で `F s₀ ≤ γ^k F(s₀ + k a)`、`|C(s₀+ka)+K| ≤ 2Dk`（`D = |C|(s₀+a)+|K|`、`k ≥ 1`）から
+  `1 ≤ (2D)^n (k^n γ^k)`、`tendsto_pow_const_mul_const_pow_of_abs_lt_one` と `eventually_ge_atTop` で矛盾。1 回目で通過。
+  `γ = 0` の場合分けは要らなかった。
+- `exists_good_center`: 背理法。自明な空間の場合分けは要らなかった（`finrank = 0` でも同じ議論が通る）。
+  `μ = Measure.addHaar`（節 2 の `variable [MeasurableSpace E] [BorelSpace E]` がこの定理にも入るので局所の `borel E` は不要）。
+  `lintegral_N_ge`（`r = R-1`, `T = s+R-1`）・`lintegral_mono`＋`lintegral_const_mul'`・`lintegral_N_le`（`r = R`）を繋ぎ、
+  `Measure.addHaar_closedBall` で `μB(r) = ofReal(r^n) μ(ball 0 1)` にして `ENNReal.mul_le_mul_iff_left`・`ofReal_le_ofReal_iff` で実数へ。
+  最後に `not_geometric_growth`（`s₀ = 0`, `a = 2R-1`, `γ = β/α`, `C = 2/ρ`, `K = 1`）。
+- friction:
+  8. `push_neg` 後の `hcon` は `α * N` の形のままだったのに、`set` の展開と `mul_comm` を推して `rw` した。型の不一致の
+     `differs` で 1 回で分かった（費用: check 1。自分の誤り）
+  9. `mul_le_mul_left'` が `mul_le_mul_right` に改名されていた。`did_you_mean` の `renamed_from` で直った（費用: 上と同じ check）
+  10. `Measure.addHaar_closedBall` の右辺が `μ (closedBall 0 1)` でなく `μ (ball 0 1)` で、打ち消しの `rw` が失敗した。
+      エラーに目標の式が出ていたので 1 回で直った（費用: check 1）
+- 数: check 5（`only` 4、全体 1）、search_name 0、search_query 0、grep_outside 0、memo_reused 0。

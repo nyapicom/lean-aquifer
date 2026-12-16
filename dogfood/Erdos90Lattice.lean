@@ -19,9 +19,10 @@ Proof plan (ours; the paper is not read). Work in a finite-dimensional real inne
    ordered unit pair `(π x, π (x + v))` in `U`, injectively; ordered pairs `≤ 2 u(U)`
    (`card_ordered_unit_pairs_le`). Hence `|S| N t (R-1) ≤ 2 u(U)`.
 
-次: Work 節 3（`exists_gap`: 有界な整数値なので `f t / g t` の取りうる値は有限、その最大を `β`。
-`not_geometric_growth`: `F (s₀ + k a) ≥ γ^{-k}` と多項式の上界の比較。`exists_good_center`: 背理法で節 2 の積分の
-挟み込みと `exists_gap`・`not_geometric_growth` を使う。節 1・2 は済み）、節 4（`card_ordered_unit_pairs_le`・`sawin_lattice_reduction`）。
+次: Work 節 4（`card_ordered_unit_pairs_le`: 順序対の集合を `unitDistNum` の非順序対へ 2 対 1 で写す。
+`sawin_lattice_reduction`: `E = ℝ^{2d}`、`L = Λ` の像で `exists_good_center` の `t` を取り、`U = π(L ∩ B(t, R))`、
+`(x, v) ↦ (π x, π (x + v))` の単射と `card_ordered_unit_pairs_le`。節 1〜3 は済み。`exists_good_center` は節 2 の
+`[MeasurableSpace E] [BorelSpace E]` を引数に持つ（`EuclideanSpace` では自動で入る））。
 -/
 import FormalConjectures.ErdosProblems.«90»
 
@@ -214,7 +215,36 @@ theorem exists_gap {X : Type*} {α : ℝ} (hα : 0 < α) {M : ℕ} (f g : X → 
     (hg : ∀ t, g t ≤ M) (h : ∀ t, 1 ≤ g t → (f t : ℝ) < α * g t)
     (h0 : ∀ t, g t = 0 → f t = 0) :
     ∃ β, 0 ≤ β ∧ β < α ∧ ∀ t, (f t : ℝ) ≤ β * g t := by
-  sorry
+  classical
+  set S := ((Finset.range (⌈α * M⌉₊ + 1) ×ˢ Finset.range (M + 1)).filter
+    fun p : ℕ × ℕ => 1 ≤ p.2 ∧ (p.1 : ℝ) < α * p.2) with hS
+  set V : Finset ℝ := insert 0 (S.image fun p => (p.1 : ℝ) / p.2) with hV_def
+  have hV : V.Nonempty := Finset.insert_nonempty _ _
+  refine ⟨V.max' hV, V.le_max' 0 (Finset.mem_insert_self _ _), ?_, ?_⟩
+  · rcases Finset.mem_insert.1 (V.max'_mem hV) with h' | h'
+    · rw [h']; exact hα
+    · obtain ⟨p, hp, hpv⟩ := Finset.mem_image.1 h'
+      rw [← hpv]
+      have hp' := (Finset.mem_filter.1 hp).2
+      have hb : (0 : ℝ) < p.2 := by exact_mod_cast hp'.1
+      rw [div_lt_iff₀ hb]; exact hp'.2
+  · intro t
+    rcases Nat.eq_zero_or_pos (g t) with h' | h'
+    · rw [h0 t h', h']; simp
+    · have hlt := h t h'
+      have hgpos : (0 : ℝ) < g t := by exact_mod_cast h'
+      have hmemS : (f t, g t) ∈ S := by
+        rw [hS, Finset.mem_filter, Finset.mem_product, Finset.mem_range, Finset.mem_range]
+        refine ⟨⟨?_, Nat.lt_succ_of_le (hg t)⟩, h', hlt⟩
+        have h1 : (f t : ℝ) < α * M :=
+          hlt.trans_le (mul_le_mul_of_nonneg_left (by exact_mod_cast hg t) hα.le)
+        have h2 := Nat.le_ceil (α * M)
+        have h3 : (f t : ℝ) < ⌈α * M⌉₊ := by linarith
+        have h4 : f t < ⌈α * M⌉₊ := by exact_mod_cast h3
+        omega
+      have hle : (f t : ℝ) / g t ≤ V.max' hV :=
+        V.le_max' _ (Finset.mem_insert_of_mem (Finset.mem_image_of_mem _ hmemS))
+      rwa [div_le_iff₀ hgpos] at hle
 
 /-- A function `ℕ`-valued on `[s₀, ∞)` that grows geometrically (`F s ≤ γ F (s + a)`, `γ < 1`),
 starts at `F s₀ ≥ 1` and is polynomially bounded is impossible. -/
@@ -222,7 +252,49 @@ theorem not_geometric_growth (F : ℝ → ℕ) {s₀ a γ C K : ℝ} {n : ℕ} (
     (hγ0 : 0 ≤ γ) (hγ : γ < 1) (hF₀ : 1 ≤ F s₀)
     (hstep : ∀ s, s₀ ≤ s → (F s : ℝ) ≤ γ * F (s + a))
     (hpoly : ∀ s, 0 ≤ s → (F s : ℝ) ≤ (C * s + K) ^ n) : False := by
-  sorry
+  have hind : ∀ k : ℕ, (F s₀ : ℝ) ≤ γ ^ k * F (s₀ + k * a) := by
+    intro k
+    induction k with
+    | zero => simp
+    | succ k ih =>
+      have hs : s₀ ≤ s₀ + k * a := by
+        have : (0 : ℝ) ≤ k * a := by positivity
+        linarith
+      have h1 := hstep _ hs
+      have heq : s₀ + ((k + 1 : ℕ) : ℝ) * a = s₀ + k * a + a := by push_cast; ring
+      rw [heq, pow_succ]
+      calc (F s₀ : ℝ) ≤ γ ^ k * F (s₀ + k * a) := ih
+        _ ≤ γ ^ k * (γ * F (s₀ + k * a + a)) := mul_le_mul_of_nonneg_left h1 (by positivity)
+        _ = _ := by ring
+  set D := |C| * (s₀ + a) + |K| with hD
+  have hbound : ∀ k : ℕ, 1 ≤ k → 1 ≤ (2 * D) ^ n * ((k : ℝ) ^ n * γ ^ k) := by
+    intro k hk
+    have hk' : (1 : ℝ) ≤ k := by exact_mod_cast hk
+    have hx : 0 ≤ s₀ + k * a := by positivity
+    have h1 : (1 : ℝ) ≤ F s₀ := by exact_mod_cast hF₀
+    have e1 : s₀ + k * a ≤ (s₀ + a) * (2 * k) := by nlinarith
+    have e2 : |K| ≤ |K| * (2 * k) := by nlinarith [abs_nonneg K]
+    have habs : |C * (s₀ + k * a) + K| ≤ 2 * D * k := by
+      calc |C * (s₀ + k * a) + K| ≤ |C| * (s₀ + k * a) + |K| := by
+            refine (abs_add_le _ _).trans ?_
+            rw [abs_mul, abs_of_nonneg hx]
+        _ ≤ |C| * ((s₀ + a) * (2 * k)) + |K| * (2 * k) := by
+            linarith [mul_le_mul_of_nonneg_left e1 (abs_nonneg C)]
+        _ = 2 * D * k := by rw [hD]; ring
+    have hp : (C * (s₀ + k * a) + K) ^ n ≤ (2 * D * k) ^ n :=
+      (le_abs_self _).trans ((abs_pow _ n).trans_le (pow_le_pow_left₀ (abs_nonneg _) habs n))
+    calc (1 : ℝ) ≤ F s₀ := h1
+      _ ≤ γ ^ k * F (s₀ + k * a) := hind k
+      _ ≤ γ ^ k * (2 * D * k) ^ n :=
+          mul_le_mul_of_nonneg_left ((hpoly _ hx).trans hp) (by positivity)
+      _ = _ := by rw [mul_pow]; ring
+  have hlim : Tendsto (fun k : ℕ => (2 * D) ^ n * ((k : ℝ) ^ n * γ ^ k)) atTop (nhds 0) := by
+    have := (tendsto_pow_const_mul_const_pow_of_abs_lt_one n
+      (by rwa [abs_of_nonneg hγ0])).const_mul ((2 * D) ^ n)
+    rwa [mul_zero] at this
+  obtain ⟨k, hk1, hk2⟩ :=
+    ((hlim.eventually (gt_mem_nhds one_pos)).and (eventually_ge_atTop 1)).exists
+  exact absurd (hbound k hk2) (not_le.2 hk1)
 
 /-- A centre `t` whose ball `B(t, R)` meets `L` and loses at most the volume ratio
 `(1 - 1/R)^n` of its points when shrunk to `B(t, R - 1)`. -/
@@ -230,7 +302,61 @@ theorem exists_good_center {L : Set E} {ρ : ℝ} (hρ : 0 < ρ) (hL : Separated
     (h0 : (0 : E) ∈ L) {R : ℝ} (hR : 1 < R) :
     ∃ t : E, 1 ≤ N L t R ∧
       (1 - 1 / R) ^ Module.finrank ℝ E * (N L t R : ℝ) ≤ N L t (R - 1) := by
-  sorry
+  set n := Module.finrank ℝ E
+  set α : ℝ := (1 - 1 / R) ^ n with hα_def
+  have hR0 : 0 < R := by linarith
+  have hαpos : 0 < α := by
+    have : 0 < 1 - 1 / R := by rw [sub_pos, div_lt_one hR0]; exact hR
+    positivity
+  by_contra hcon
+  push Not at hcon
+  -- the counts in `B(t, R - 1)` and `B(t, R)`
+  have hfg : ∀ t, N L t (R - 1) ≤ N L t R := fun t =>
+    Set.ncard_le_ncard (fun x hx => ⟨hx.1, by linarith [hx.2]⟩) (finite_of_separated hρ hL t R)
+  obtain ⟨β, hβ0, hβα, hβ⟩ := exists_gap hαpos (M := ⌊(2 * R / ρ + 1) ^ n⌋₊)
+    (fun t => N L t (R - 1)) (fun t => N L t R)
+    (fun t => Nat.le_floor (N_le hρ hL t hR0.le))
+    (fun t ht => hcon t ht)
+    (fun t ht => Nat.eq_zero_of_le_zero (ht ▸ hfg t))
+  set μ : Measure E := Measure.addHaar with hμ
+  have hc0 : μ (ball (0 : E) 1) ≠ 0 := (measure_ball_pos μ _ one_pos).ne'
+  have hctop : μ (ball (0 : E) 1) ≠ ⊤ := measure_ball_lt_top.ne
+  have hstep : ∀ s : ℝ, 0 ≤ s → (N L 0 s : ℝ) ≤ β / α * N L 0 (s + (2 * R - 1)) := by
+    intro s hs
+    have hge := lintegral_N_ge μ hρ hL (r := R - 1) (T := s + (R - 1)) (by linarith)
+    have hle := lintegral_N_le μ hρ hL (r := R) (T := s + (R - 1)) hR0.le
+    rw [add_sub_cancel_right] at hge
+    rw [show s + (R - 1) + R = s + (2 * R - 1) by ring] at hle
+    have hmid : ∫⁻ t in closedBall (0 : E) (s + (R - 1)), (N L t (R - 1) : ℝ≥0∞) ∂μ ≤
+        ENNReal.ofReal β * ∫⁻ t in closedBall (0 : E) (s + (R - 1)), (N L t R : ℝ≥0∞) ∂μ := by
+      rw [← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
+      refine lintegral_mono fun t => ?_
+      rw [← ENNReal.ofReal_natCast, ← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul hβ0]
+      exact ENNReal.ofReal_le_ofReal (hβ t)
+    have key := hge.trans (hmid.trans (mul_le_mul_right hle _))
+    rw [Measure.addHaar_closedBall μ _ (by linarith : (0 : ℝ) ≤ R - 1),
+      Measure.addHaar_closedBall μ _ hR0.le, ← ENNReal.ofReal_natCast, ← ENNReal.ofReal_natCast,
+      ← mul_assoc, ← mul_assoc, ← mul_assoc, ← ENNReal.ofReal_mul (by positivity),
+      ← ENNReal.ofReal_mul hβ0, ← ENNReal.ofReal_mul (by positivity),
+      ENNReal.mul_le_mul_iff_left hc0 hctop,
+      ENNReal.ofReal_le_ofReal_iff (by positivity)] at key
+    have hαR : α * R ^ n = (R - 1) ^ n := by
+      rw [hα_def, ← mul_pow]; congr 1; field_simp
+    have hRn : 0 < R ^ n := by positivity
+    have h2 : (N L 0 s : ℝ) * α ≤ β * N L 0 (s + (2 * R - 1)) := by
+      refine le_of_mul_le_mul_right ?_ hRn
+      calc (N L 0 s : ℝ) * α * R ^ n = N L 0 s * (R - 1) ^ n := by rw [← hαR]; ring
+        _ ≤ β * N L 0 (s + (2 * R - 1)) * R ^ n := key
+    rw [div_mul_eq_mul_div, le_div_iff₀ hαpos]
+    exact h2
+  refine not_geometric_growth (N L 0) (s₀ := 0) (a := 2 * R - 1) (γ := β / α) (C := 2 / ρ)
+    (K := 1) (n := n) le_rfl (by linarith) (div_nonneg hβ0 hαpos.le)
+    ((div_lt_one hαpos).2 hβα) ?_ hstep ?_
+  · have hpos := (Set.ncard_pos (finite_of_separated hρ hL 0 0)).2 ⟨0, h0, by simp⟩
+    exact hpos
+  · intro s hs
+    have := N_le hρ hL (0 : E) hs
+    rwa [show 2 * s / ρ = 2 / ρ * s by ring] at this
 
 /-! ### 4. Unit distances -/
 
