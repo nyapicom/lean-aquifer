@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-16（90 の申請）
+最終更新: 2026-12-16（改修の周 22）
 
 ## 目標と今の進め方
 
@@ -26,18 +26,15 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [10 回目](retro/2026-12-16.md)）。
 
-1. 次: 改修の周 22（候補 8 件 → 5 件以下。回数 2 以上の 2 件を含む）。その後の 2 問のどちらかは「仮説: 図書館」（ルール 2、ADR 0031）
+1. 次: 次の 1 問。番号順（ルール 2）か「仮説: 図書館」（ADR 0031。直近の 2 問は番号順なので、今回が図書館の番）。周 22 で `search`・`check` の説明が変わったので、始める前に aquifer の再接続（`/mcp`）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
-番号は [82 の記録](../dogfood/log/2026-12-11-erdos82-upper.md)・[83 AK の記録](../dogfood/log/2026-12-16-erdos83-ak.md)（AK と書く）・[89 の記録](../dogfood/log/2026-12-16-erdos89-grid.md)（89 と書く。節ごとの番号は「節 2a-1」）・[90 の記録](../dogfood/log/2026-12-16-erdos90-lattice.md)（90 と書く）の friction。周 19 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
+番号は [82 の記録](../dogfood/log/2026-12-11-erdos82-upper.md)・[83 AK の記録](../dogfood/log/2026-12-16-erdos83-ak.md)（AK と書く）・[89 の記録](../dogfood/log/2026-12-16-erdos89-grid.md)（89 と書く。節ごとの番号は「節 2a-1」）・[90 の記録](../dogfood/log/2026-12-16-erdos90-lattice.md)（90 と書く）の friction。周 19〜22 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
 
-- 先行調査が、上流の PR・リンクのない別名の公開の証明（formal-papers の `Nat.exists_sumTwoSqCount_le` の形）を主張の中身（論文の arXiv 番号・著者）から探さず、`prior_art.repos` の証明がこの主張を別名で含むかも示さない。中核 B `[3|13]`（89 P1、90 Plan 1・P1。周 21 で PR とリンクからたどる分は直した）。**次の問題の前に直す**
 - `Nat.factorization_def` が `multiplicity` を返し `padicValNat` とつなぐ補題を探した `[1|3]`（89 節 1-2）
 - `memo_sync.py` が 2 分半（周 21 の後も。README の目安より長い）`[1|3]`（90 Finish 17）
-- `library_fixes` が役に立たない候補だけ（`Real.log_pow 2 sorry`、`Sym2.mk` に対を渡した型の不一致）`[2|2]`（89 節 2b-2、90 の 11）。**次の問題の前に直す**
 - 射影 `(n, a).1` が簡約されず `rw` が失敗するのに `note_higher_order` が別の原因を示す `[1|1]`（89 節 2b-3）
-- lookup_guard が補題の検索ではない読み取り（自分で書いたばかりのメモの `grep -c`、投稿のための上流の主張の写し）も止める `[2|2]`（89 Finish 16、90 の投稿 19）
 - 言葉の検索「volume of closed ball … radius to the dimension」が `Measure.addHaar_closedBall` を出さない `[1|1]`（90 Plan 2）
 - `simp only` の中の補題のインスタンス（`Nontrivial E`）の合成失敗が「`simp` made no progress」としか出ない `[1|1]`（90 の 3）
 
