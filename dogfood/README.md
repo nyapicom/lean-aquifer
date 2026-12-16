@@ -57,7 +57,7 @@
   friction_cost: 14
   fixed_now: 2
   ```
-- メモ: `Memo/<分野>.lean`（名前空間 `AquiferMemo`）。追加・変更したら `python3 dogfood/memo_sync.py`（served のプロジェクトにライブラリ `AquiferMemo` として載せてビルドし、コーパス `memo` のキーを `ingest/work/serve/memo-*.ndjson` に書く。約 1 分）。作業ファイルから `import AquiferMemo.<分野>` でき、`search` でも出る。起動中の MCP サーバーは次の呼び出しで読み込み直す。メモをコミットした後は `python3 dogfood/memo_sync.py --provenance`（来歴だけ、数秒。コミット前の同期では来歴が「not committed yet」になる）。`mcp_config.py` は同期済みのメモがあれば設定に加えるので、初回の同期の後に作り直す
+- メモ: `Memo/<分野>.lean`（名前空間 `AquiferMemo`）。追加・変更したら `python3 dogfood/memo_sync.py`（served のプロジェクトにライブラリ `AquiferMemo` として載せてビルドし、コーパス `memo` のキーを `ingest/work/serve/memo-*.ndjson` に書く。メモ 585 件で、変更のない同期が約 30〜50 秒、1 ファイルを変えた同期がそのファイルのビルドを含めて約 40 秒〜1 分半。大半は Mathlib の import で、メモリが逼迫していると伸びる。最後に段ごとの秒数を出す）。作業ファイルから `import AquiferMemo.<分野>` でき、`search` でも出る。起動中の MCP サーバーは次の呼び出しで読み込み直す。メモをコミットした後は `python3 dogfood/memo_sync.py --provenance`（来歴だけ、数秒。コミット前の同期では来歴が「not committed yet」になる）。`mcp_config.py` は同期済みのメモがあれば設定に加えるので、初回の同期の後に作り直す
 - 論文のスキャン: users.renyi.hu（Erdős の論文。番号は `Erdos.html` の索引で引く）や matwbn.icm.edu.pl の古い論文は文字のない画像の PDF。`swift dogfood/render_pdf.swift <pdf> <出力先> <最初> <最後>` でページを PNG にして読む
 - CLI から MCP を使うときは `server/.venv/bin/python dogfood/mcp_session.py` を作業中開いておく。標準入力に 1 行ずつ `["search", {"name": "IsComb", "limit": 5}]` のような `[tool, arguments]` を渡すと、標準出力に対応する MCP 応答が 1 行ずつ返る。複数行を一括で渡すこともできる。接続ごとに初回の Lean import・索引構築が走るので、候補の検索から `check`・`verify` まで同じ接続を使う。EOF で終了する。既定の設定は `dogfood/mcp.local.json`。
 - 検索の回帰テスト: 記録に出た問い合わせで答えが分かったものを `search_regressions.jsonl` に足し、検索を変えたら `server/.venv/bin/python dogfood/search_regress.py`（約 2 分）

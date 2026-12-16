@@ -18,7 +18,8 @@ import os
 import re
 import subprocess
 import sys
-import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -90,12 +91,9 @@ def commit_info(sha: str, cache: dict[str, dict]) -> dict:
     return cache[sha]
 
 
-def provenance(names: set[str]) -> dict[str, dict]:
-    """name -> where the memo declaration came from: the first commit whose diff has its declaring
-    line (git log -G over dogfood/Memo), and the last one if it changed since."""
-    out: dict[str, dict] = {}
-    cache: dict[str, dict] = {}
-    env = env_versions()
+def memo_decls() -> list[tuple[str, str, str]]:
+    """(name, short name, file) of each declaring line of the memo files, first occurrence only."""
+    out, seen = [], set()
     memo = os.path.join(HERE, "Memo")
     for fn in sorted(os.listdir(memo)):
         if not fn.endswith(".lean"):
@@ -106,28 +104,52 @@ def provenance(names: set[str]) -> dict[str, dict]:
                 continue
             short = m.group(1).removeprefix("AquiferMemo.")
             name = "AquiferMemo." + short
-            if name not in names or name in out:
-                continue
-            pat = r"(theorem|lemma|def|abbrev|instance|structure|inductive)[[:space:]]+" + re.escape(short) + r"([[:space:]]|$)"
-            shas = git("log", "--format=%H", "-G", pat, "--", "dogfood/Memo").split()
-            if not shas:
-                out[name] = {"commit": None, "note": "not committed yet", "file": f"Memo/{fn}", "env": env}
-                continue
-            prov = dict(commit_info(shas[-1], cache))
-            if len(shas) > 1:
-                last = commit_info(shas[0], cache)
-                prov["changed"] = f"{last['date']} {last['commit']}"
-            out[name] = {**prov, "file": f"Memo/{fn}", "env": env}
+            if name not in seen:
+                seen.add(name)
+                out.append((name, short, fn))
     return out
 
 
-def write_provenance() -> None:
+def provenance(names: set[str] | None) -> dict[str, dict]:
+    """name -> where the memo declaration came from: the first commit whose diff has its declaring
+    line (git log -G over dogfood/Memo), and the last one if it changed since. `names=None`: every
+    declaring line (filtered later, when the names come from the same run's key step)."""
+    decls = [d for d in memo_decls() if names is None or d[0] in names]
+
+    def shas(d: tuple[str, str, str]) -> list[str]:
+        pat = r"(theorem|lemma|def|abbrev|instance|structure|inductive)[[:space:]]+" + re.escape(d[1]) + r"([[:space:]]|$)"
+        return git("log", "--format=%H", "-G", pat, "--", "dogfood/Memo").split()
+
+    # one `git log -G` per declaration (585 of them took 20 s one after another; fix cycle 21)
+    with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 1)) as ex:
+        found = list(ex.map(shas, decls))
+    out: dict[str, dict] = {}
+    cache: dict[str, dict] = {}
+    env = env_versions()
+    for (name, _, fn), s in zip(decls, found):
+        if not s:
+            out[name] = {"commit": None, "note": "not committed yet", "file": f"Memo/{fn}", "env": env}
+            continue
+        prov = dict(commit_info(s[-1], cache))
+        if len(s) > 1:
+            last = commit_info(s[0], cache)
+            prov["changed"] = f"{last['date']} {last['commit']}"
+        out[name] = {**prov, "file": f"Memo/{fn}", "env": env}
+    return out
+
+
+def memo_names() -> set[str]:
     names = os.path.join(OUT, "memo-names.ndjson")
-    memo_names = {".".join(json.loads(l)["n"]) for l in open(names) if l.strip()}
+    return {".".join(json.loads(l)["n"]) for l in open(names) if l.strip()}
+
+
+def write_provenance(prov: dict[str, dict] | None = None) -> None:
+    names = memo_names()
+    prov = provenance(names) if prov is None else {n: p for n, p in prov.items() if n in names}
     tmp = os.path.join(OUT, "memo-provenance.ndjson.tmp")
     with open(tmp, "w") as f:
-        for n, prov in sorted(provenance(memo_names).items()):
-            f.write(json.dumps({"n": n, **prov}, ensure_ascii=False) + "\n")
+        for n, p in sorted(prov.items()):
+            f.write(json.dumps({"n": n, **p}, ensure_ascii=False) + "\n")
     os.replace(tmp, os.path.join(OUT, "memo-provenance.ndjson"))
 
 
@@ -147,21 +169,27 @@ def main() -> None:
     mods = sorted(f[:-5] for f in os.listdir(os.path.join(HERE, "Memo")) if f.endswith(".lean"))
     with open(os.path.join(SERVED, "AquiferMemo.lean"), "w") as f:
         f.write("".join(f"import AquiferMemo.{m}\n" for m in mods))
+    t0 = time.monotonic()
     build()
+    t1 = time.monotonic()
     names, local = os.path.join(OUT, "memo-names.ndjson"), os.path.join(OUT, "memo-local.ndjson")
-    run(["lake", "env", "lean", "--run", os.path.join(HERE, "memo_names.lean"), names, local])
     keys = os.path.join(OUT, "memo-keys.ndjson")
-    # provenance (git log, ~17 s) while aquifer-keys imports the memo (~30 s): the sync took
-    # 5 min in 2026-12-16-erdos83-ak.md friction 12
-    prov = threading.Thread(target=write_provenance)
-    prov.start()
-    run(["lake", "env", KEYS_BIN, "-", "AquiferMemo", names, keys + ".tmp", "--l2", "--local", local])
+    # provenance (git log) while aquifer-keys imports the memo; aquifer-keys also writes the
+    # names and the local constants (`--collect`): one import of Mathlib instead of two, the
+    # import being most of the time (5 min in 2026-12-16-erdos83-ak.md friction 12, 2 min 41 s in
+    # 2026-12-16-erdos89-grid.md Finish friction 17)
+    pool = ThreadPoolExecutor(max_workers=1)
+    prov = pool.submit(provenance, None)
+    run(["lake", "env", KEYS_BIN, "-", "AquiferMemo", names, keys + ".tmp", "--l2", "--collect", "--local", local])
     with open(os.path.join(OUT, "memo-sources.ndjson"), "w") as f:
         for line in open(names):
             if line.strip():
                 f.write(json.dumps({"n": json.loads(line)["n"], "role": "memo", "sources": []}) + "\n")
-    prov.join()
+    t2 = time.monotonic()
+    write_provenance(prov.result())
     os.replace(keys + ".tmp", keys)  # last: the server reloads when this file changes
+    print(f"memo_sync: build {t1 - t0:.0f} s, import and keys {t2 - t1:.0f} s, "
+          f"total {time.monotonic() - t0:.0f} s", file=sys.stderr)
     print(keys)
 
 

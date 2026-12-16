@@ -13,6 +13,11 @@ With `--local`, also the hybrid keys `"h0"` (and `"h1"` with `--l1`; ADR 0006): 
 corpus-local constants (one JSON component array per line); all others are library constants.
 With `--l2` (implies `--l1`, needs `--local`), also `"h2"` (ADR 0009), or `"h2err"`.
 
+With `--collect` (needs `--local`), <names.ndjson> and the `--local` file are first written from the
+imported modules under <Module> (the memo: dogfood/memo_sync.py): the theorems named under <Module>
+(not internal, not equation lemmas), one `{"n": [...], "mod": [...]}` per line, and every constant
+of those modules. One import instead of two: the import is most of the time (fix cycle 21).
+
 If <olean-dir> is `-`, the search path is taken from `LEAN_PATH` (run under `lake env` to use a
 project's own build, when it uses the normalizer's Lean version).
 -/
@@ -58,6 +63,32 @@ def l2Of (env : Environment) (heartbeats : Nat) (isLocal : Name → Bool) (t : E
   catch e =>
     return .error s!"exception: {e}"
 
+/-- The constants of the modules under `pre` (dogfood/memo_sync.py, was dogfood/memo_names.lean):
+the theorems to key (`{"n", "mod"}` lines) and all constants (the corpus-local set), each sorted. -/
+def collectModule (env : Environment) (pre : Name) : Array String × Array String := Id.run do
+  let mut names := #[]
+  let mut locals := #[]
+  -- only the modules' own constants, not all of `env.constants` (2026-12-16-erdos83-ak.md friction 12)
+  for mod in env.header.moduleNames, data in env.header.moduleData do
+    unless pre.isPrefixOf mod do continue
+    for n in data.constNames, ci in data.constants do
+      locals := locals.push (Json.arr (nameComponents n)).compress
+      -- not the equation lemmas Lean generates for a definition (`sidonWindow.eq_1`, `eq_def`):
+      -- they restate the definition and showed up in `search` with the section's docstring
+      let eqn := match n with
+        | .str _ s => s == "eq_def" || s == "eq_unfold" ||
+            (s.startsWith "eq_" && (s.drop 3).all Char.isDigit && s.length > 3)
+        | _ => false
+      if ci matches .thmInfo _ && !n.isInternal && !eqn && pre.isPrefixOf n then
+        names := names.push (Json.mkObj [("n", Json.arr (nameComponents n)),
+          ("mod", Json.arr (nameComponents mod))]).compress
+  return (names.qsort, locals.qsort)
+where
+  nameComponents (n : Name) : Array Json :=
+    n.components.toArray.map fun c => match c with
+      | .num _ i => toJson i
+      | c => toJson c.toString
+
 def a1Key (e : Expr) : Except String String := do
   let bytes ← Serialize.canonicalBytes "a1" Serialize.constRefByName (L0.normalize e)
   return s!"a1:stmt:{Base32.encode (Sha256.hash bytes)}"
@@ -65,6 +96,7 @@ def a1Key (e : Expr) : Except String String := do
 unsafe def main (args : List String) : IO UInt32 := do
   let l2 := args.contains "--l2"
   let l1 := args.contains "--l1" || l2
+  let collect := args.contains "--collect"
   let rec hb : List String → Nat
     | "--heartbeats" :: n :: _ => n.toNat?.getD 200000
     | _ :: r => hb r
@@ -87,6 +119,12 @@ unsafe def main (args : List String) : IO UInt32 := do
   if l1 then enableInitializersExecution
   let env ← importModules #[{ module := mod.toName }] {} (loadExts := l1)
   IO.eprintln s!"imported {mod} in {(← IO.monoMsNow) - t0} ms"
+  if collect then
+    let some localPath := local? | IO.eprintln "--collect needs --local"; return 1
+    let (names, locals) := collectModule env mod.toName
+    IO.FS.writeFile namesPath (String.intercalate "\n" names.toList ++ "\n")
+    IO.FS.writeFile localPath (String.intercalate "\n" locals.toList ++ "\n")
+    IO.eprintln s!"{names.size} theorems, {locals.size} constants"
   let localSet ← match local? with
     | none => pure (none : Option NameSet)
     | some p => do
