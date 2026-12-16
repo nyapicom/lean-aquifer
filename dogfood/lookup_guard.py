@@ -127,15 +127,17 @@ def is_lookup(cmd: str) -> bool:
             if name == "cd":
                 inside = bool(GUARDED.search(stage))
                 continue
-            if name == "xargs" and len(words) > 1:
-                name = words[1].rsplit("/", 1)[-1]
+            via_xargs = name == "xargs"
+            if via_xargs:  # the files come from the earlier stages: `ls <Mathlib> | xargs grep foo`
+                rest = [w for w in words[1:] if not w.startswith("-") and not w.isdigit()]
+                name = rest[0].rsplit("/", 1)[-1] if rest else "xargs"
             if name not in LOOKUP_CMDS or copies or (name == "sed" and "-i" in words):
                 continue
-            if not inside and name != "xargs" and not_a_search(name, words, stage, pipeline):
+            if not inside and not via_xargs and not_a_search(name, words, stage, pipeline):
                 continue
-            if own and not inside and MEMO.search(stage) and not GUARDED.search(MEMO.sub("", stage)):
+            if own and not inside and not via_xargs and MEMO.search(stage) and not GUARDED.search(MEMO.sub("", stage)):
                 continue  # reads back the memo it writes
-            if inside or GUARDED.search(stage) or (name == "xargs" and GUARDED.search(pipeline)):
+            if inside or GUARDED.search(stage) or (via_xargs and GUARDED.search(pipeline)):
                 return True
     return False
 

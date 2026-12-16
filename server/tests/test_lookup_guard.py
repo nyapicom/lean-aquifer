@@ -71,3 +71,11 @@ class LookupGuardTests(unittest.TestCase):
         s = "ingest/work/served/FormalConjectures/ErdosProblems/90.lean"
         self.assertTrue(guard.BYPASS.search(f"sed -n '/def unitDistNum/,/^$/p' {s} # aquifer-copy: Basic.lean"))
         self.assertIn("aquifer-copy", guard.MESSAGE)
+
+    def test_xargs_over_guarded_file_lists_is_a_lookup(self):
+        # fix cycle 22: the file list may come from a command that is not a lookup itself
+        m = ".lake/packages/mathlib/Mathlib"
+        for cmd in [f"ls {m}/Order/*.lean | xargs grep foo", f"echo {m}/X.lean | xargs -n 1 grep foo",
+                    "git ls-files dogfood/Memo | xargs grep foo", f"find {m} | xargs grep foo"]:
+            self.assertTrue(guard.is_lookup(cmd), cmd)
+        self.assertFalse(guard.is_lookup("git ls-files dogfood/Memo | xargs wc -l"))
