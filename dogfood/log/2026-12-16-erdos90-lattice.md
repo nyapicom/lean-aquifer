@@ -37,3 +37,22 @@
 - ふりかえり 10 の判定（Plan の `search` 1 回 3 千字以下）: 既定の `search(source="erdos:90")`・91・92 は 1.9 千・
   2.0 千・0.8 千字で満たす。`name=` で 1 行を引いた 4 回は 3.3〜3.9 千字（`prior_art` の詳細が付く。明示の要求なので
   既定の判定の外）。題材選びの出典検索は 7 回（89 の Plan は 9 回で 11.4 万字）
+
+## Work 節 1
+
+- 対象: `card_le_of_separated`・`finite_of_separated`・`N_le`。3 つとも証明（`check(only=…)` で通過）。補助の補題は足していない。
+- `search(query="number of ρ-separated points in a ball is at most (2r/ρ+1)^n packing …")`: Mathlib・メモに詰め込みの
+  評価はなく、IMO 2020 P6 の平面・区間の版だけ。自分で書いた。
+- `card_le_of_separated`: `borel E` と `Measure.addHaar` を局所に置き、開球 `B(x, ρ/2)` の互いに素
+  （`measure_biUnion_finset`）と `B(c, r + ρ/2)` への包含、`Measure.addHaar_ball`、`μ B(0,1)` を
+  `ENNReal.mul_le_mul_iff_left` で消して実数へ。`addHaar_ball` が `Nontrivial E` を要るので
+  `subsingleton_or_nontrivial` で自明な空間（`finrank = 0`、`card ≤ 1`）を分けた。
+- `finite_of_separated`: 無限なら `Set.Infinite.exists_subset_card_eq` で `⌊上界⌋₊ + 1` 個の部分集合を取り、半径
+  `max r 0` の詰め込みと矛盾。`N_le`: `Set.ncard_eq_toFinset_card` で詰め込みへ。
+- friction:
+  3. `Measure.addHaar_ball` の `Nontrivial E` の合成失敗が、エラーの位置（`simp only` の行）と「`simp` made no progress」
+     だけで出て、どの補題の引数かは自分で推した（費用: check 1）
+  4. 1 回目の `check` の unsolved goals に出た `hle` の形（`↑card * ofReal … * μ B` が左結合に見えた）を信じて
+     `← mul_assoc` を外したら、実際は右結合で `rw` が失敗した。表示ではなく、直前の失敗した `rw` の前の状態だった
+     （費用: check 1）
+  - 良かった点: `ENNReal.mul_le_mul_right` の改名が `did_you_mean` の `renamed_from` で 1 回で直った。

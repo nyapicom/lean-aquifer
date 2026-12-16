@@ -19,8 +19,8 @@ Proof plan (ours; the paper is not read). Work in a finite-dimensional real inne
    ordered unit pair `(π x, π (x + v))` in `U`, injectively; ordered pairs `≤ 2 u(U)`
    (`card_ordered_unit_pairs_le`). Hence `|S| N t (R-1) ≤ 2 u(U)`.
 
-次: Work 節 1（`card_le_of_separated`・`finite_of_separated`・`N_le`）、節 2（`lintegral_N_ge`・
-`lintegral_N_le`）、節 3（`exists_gap`・`not_geometric_growth`・`exists_good_center`）、
+次: Work 節 2（`lintegral_N_ge`・`lintegral_N_le`。`N t r` を `x ∈ L` の指示関数 `1_{‖x - t‖ ≤ r}` の和に
+書き、和と積分を入れ替えて各 `x` で `μ (B(0,T) ∩ B(x, r))` を評価。節 1 は済み）、節 3（`exists_gap`・`not_geometric_growth`・`exists_good_center`）、
 節 4（`card_ordered_unit_pairs_le`・`sawin_lattice_reduction`）。
 -/
 import FormalConjectures.ErdosProblems.«90»
@@ -42,19 +42,74 @@ def Separated (L : Set E) (ρ : ℝ) : Prop := ∀ x ∈ L, ∀ y ∈ L, x ≠ y
 theorem card_le_of_separated {s : Finset E} {ρ r : ℝ} (c : E) (hρ : 0 < ρ) (hr : 0 ≤ r)
     (hsep : ∀ x ∈ s, ∀ y ∈ s, x ≠ y → ρ ≤ ‖x - y‖) (hs : ∀ x ∈ s, ‖x - c‖ ≤ r) :
     (s.card : ℝ) ≤ (2 * r / ρ + 1) ^ Module.finrank ℝ E := by
-  sorry
+  rcases subsingleton_or_nontrivial E with hE | hE
+  · rw [Module.finrank_zero_of_subsingleton, pow_zero]
+    exact_mod_cast Finset.card_le_one_of_subsingleton s
+  let _ : MeasurableSpace E := borel E
+  have _ : BorelSpace E := ⟨rfl⟩
+  set μ : Measure E := Measure.addHaar
+  set n := Module.finrank ℝ E
+  set a := ρ / 2 with ha_def
+  have ha : 0 < a := by positivity
+  have hdisj : (s : Set E).PairwiseDisjoint (fun x => ball x a) := by
+    intro x hx y hy hxy
+    refine Set.disjoint_left.mpr fun z hzx hzy => ?_
+    have h1 := hsep x hx y hy hxy
+    rw [mem_ball, dist_eq_norm] at hzx hzy
+    have : ‖x - y‖ ≤ ‖z - x‖ + ‖z - y‖ := by
+      calc ‖x - y‖ = ‖(z - y) - (z - x)‖ := by congr 1; abel
+        _ ≤ ‖z - y‖ + ‖z - x‖ := norm_sub_le _ _
+        _ = _ := add_comm _ _
+    linarith
+  have hsub : (⋃ x ∈ s, ball x a) ⊆ ball c (r + a) := by
+    intro z hz
+    simp only [Set.mem_iUnion, mem_ball, dist_eq_norm] at hz ⊢
+    obtain ⟨x, hx, hzx⟩ := hz
+    have := hs x hx
+    calc ‖z - c‖ = ‖(z - x) + (x - c)‖ := by congr 1; abel
+      _ ≤ ‖z - x‖ + ‖x - c‖ := norm_add_le _ _
+      _ < r + a := by linarith
+  have hmeas : μ (⋃ x ∈ s, ball x a) = ∑ x ∈ s, μ (ball x a) :=
+    measure_biUnion_finset hdisj (fun x _ => measurableSet_ball)
+  have hle := measure_mono (μ := μ) hsub
+  rw [hmeas] at hle
+  simp only [Measure.addHaar_ball μ _ ha.le, Measure.addHaar_ball μ _ (by linarith : (0:ℝ) ≤ r + a),
+    Finset.sum_const, nsmul_eq_mul] at hle
+  have h0 : μ (ball (0 : E) 1) ≠ 0 := (measure_ball_pos μ _ one_pos).ne'
+  have htop : μ (ball (0 : E) 1) ≠ ⊤ := measure_ball_lt_top.ne
+  rw [← mul_assoc, ENNReal.mul_le_mul_iff_left h0 htop] at hle
+  rw [← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (by positivity),
+    ENNReal.ofReal_le_ofReal_iff (by positivity)] at hle
+  have hpow : 0 < a ^ n := by positivity
+  have key : (2 * r / ρ + 1) ^ n = (r + a) ^ n / a ^ n := by
+    rw [← div_pow]; congr 1; rw [ha_def]; field_simp
+  rw [key, le_div_iff₀ hpow]
+  exact hle
 
 /-- A `ρ`-separated set meets every closed ball in a finite set. -/
 theorem finite_of_separated {L : Set E} {ρ : ℝ} (hρ : 0 < ρ) (hL : Separated L ρ) (c : E)
     (r : ℝ) : {x ∈ L | ‖x - c‖ ≤ r}.Finite := by
-  sorry
+  by_contra h
+  obtain ⟨t, ht, hcard⟩ := Set.Infinite.exists_subset_card_eq h
+    (⌊(2 * max r 0 / ρ + 1) ^ Module.finrank ℝ E⌋₊ + 1)
+  have hb := card_le_of_separated (s := t) c hρ (le_max_right r 0)
+    (fun x hx y hy hxy => hL x (ht hx).1 y (ht hy).1 hxy)
+    (fun x hx => (ht hx).2.trans (le_max_left r 0))
+  rw [hcard] at hb
+  push_cast at hb
+  have := Nat.lt_floor_add_one ((2 * max r 0 / ρ + 1) ^ Module.finrank ℝ E)
+  linarith
 
 /-- The number of points of `L` in the closed ball `B(t, r)`. -/
 noncomputable def N (L : Set E) (t : E) (r : ℝ) : ℕ := Set.ncard {x ∈ L | ‖x - t‖ ≤ r}
 
 theorem N_le {L : Set E} {ρ : ℝ} (hρ : 0 < ρ) (hL : Separated L ρ) (t : E) {r : ℝ}
     (hr : 0 ≤ r) : (N L t r : ℝ) ≤ (2 * r / ρ + 1) ^ Module.finrank ℝ E := by
-  sorry
+  have hfin := finite_of_separated hρ hL t r
+  rw [N, Set.ncard_eq_toFinset_card _ hfin]
+  exact card_le_of_separated t hρ hr
+    (fun x hx y hy hxy => hL x ((hfin.mem_toFinset).1 hx).1 y ((hfin.mem_toFinset).1 hy).1 hxy)
+    (fun x hx => ((hfin.mem_toFinset).1 hx).2)
 
 /-! ### 2. Averaging the count over centres -/
 
