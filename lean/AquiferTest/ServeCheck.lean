@@ -139,3 +139,27 @@ open Lean Aquifer.Serve
   -- the environment itself is unchanged for the next request
   let .ok again ← checkFile env src | throwError "check could not elaborate the file again"
   unless again.ok do throwError "the restriction leaked into the next check"
+
+-- Scoped notation whose scope is not open (dogfood/log/2026-12-16-erdos89-grid.md): `ζ` without
+-- `open scoped ArithmeticFunction.zeta` became an auto-bound variable (`notation_binders`), and
+-- `ℝ²` without `open scoped EuclideanGeometry` failed to parse (`scoped_notation`).
+namespace AqScopeTest
+scoped notation "ϖ" => (0 : Nat)
+scoped notation "ℕ²" => Nat × Nat
+end AqScopeTest
+
+#guard_msgs in
+#eval show CoreM Unit from do
+  let env ← getEnv
+  let .ok r ← checkFile env "theorem t : ϖ + 0 = ϖ := Nat.add_zero _\n" | throwError "check failed"
+  let some d := r.decls.find? (fun d => (d.getObjValAs? String "name").toOption == some "t")
+    | throwError "missing declaration"
+  unless (d.getObjVal? "notation_binders").toOption.map toString == some "[{\"namespaces\": [\"AqScopeTest\"], \"name\": \"ϖ\"}]" do
+    throwError "auto-bound notation not reported: {d}"
+  let .ok opened ← checkFile env "open scoped AqScopeTest\ntheorem t : ϖ + 0 = ϖ := rfl\n"
+    | throwError "check failed"
+  if opened.decls.any (fun d => (d.getObjVal? "notation_binders").isOk) then
+    throwError "notation reported although open"
+  let .ok p ← checkFile env "def x : Option ℕ² := none\n" | throwError "check failed"
+  unless p.messages.any (fun m => (toString m).contains "\"token\": \"ℕ²\"") do
+    throwError "scoped token not named on the parse error: {p.messages}"

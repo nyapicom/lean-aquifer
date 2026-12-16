@@ -1065,6 +1065,40 @@ class MessageNoteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([c["name"] for c in h["protected"]], ["ArithmeticFunction.mul_apply"])
         self.assertIn("`ArithmeticFunction.mul_apply` is protected", m["note_protected"])
 
+    async def run_check_decls(self, decls, source, msgs=()):
+        async def answer(req):
+            return {"ok": True, "passed": False, "decls": [dict(d) for d in decls],
+                    "messages": [dict(m) for m in msgs]}
+        server = SimpleNamespace(request=AsyncMock(side_effect=answer))
+        with patch.object(main, "lean", server, create=True):
+            return await main.check(source, suggest=False)
+
+    async def test_auto_bound_scoped_notation_is_warned(self):
+        # erdos89 Work 1 friction 1: `ζ` without `open scoped ArithmeticFunction.zeta`
+        source = ("import Mathlib\nopen Finset ArithmeticFunction\n"
+                  "lemma zeta_mul_chi_nonneg (n : ℕ) : 0 ≤ ((ζ : ArithmeticFunction ℤ) * chi) n := by\n  sorry\n")
+        decl = {"name": "zeta_mul_chi_nonneg", "kind": "theorem", "trust": "rejected", "axioms": ["sorryAx"],
+                "line": 3, "notation_binders": [{"name": "ζ", "namespaces": ["ArithmeticFunction.zeta"]}]}
+        r = await self.run_check_decls([decl], source)
+        m = r["messages"][0]
+        self.assertEqual(m["auto_bound_notation"]["name"], "ζ")
+        self.assertIn("auto-bound", m["text"])
+        self.assertIn("`open scoped ArithmeticFunction.zeta`", m["note_auto_bound"])
+        # a variable the statement binds itself is intended
+        bound = source.replace("(n : ℕ) :", "(n : ℕ) (ζ : ArithmeticFunction ℤ) :")
+        r = await self.run_check_decls([decl], bound)
+        self.assertFalse(any("auto_bound_notation" in m for m in r.get("messages") or []))
+        bound = source.replace("0 ≤ ((ζ", "∀ ζ, 0 ≤ ((ζ")
+        r = await self.run_check_decls([decl], bound)
+        self.assertFalse(any("auto_bound_notation" in m for m in r.get("messages") or []))
+
+    async def test_parse_error_in_scoped_notation_names_the_scope(self):
+        # erdos89 Plan friction 2: `ℝ²` without `open scoped EuclideanGeometry`
+        r = await self.run_check_decls([], "x", [{"severity": "error", "line": 1, "column": 61,
+            "text": "unexpected token '²'; expected ')', ',' or ':'",
+            "scoped_notation": [{"token": "ℝ²", "namespaces": ["EuclideanGeometry"]}]}])
+        self.assertIn("`open scoped EuclideanGeometry`", r["messages"][0]["note_scoped_notation"])
+
     async def test_projection_on_a_function_names_its_explicit_arguments(self):
         # erdos89 Work 2b friction 1 (explicit `n` before an iff), 2a friction 2 (an implication)
         source = ("import Mathlib\n  obtain ⟨p, k, hp, hk, rfl⟩ := isPrimePow_nat_iff.1 hq\n"

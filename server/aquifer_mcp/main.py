@@ -1502,6 +1502,81 @@ OPEN_LINE = re.compile(r"^\s*open\s+(?:scoped\s+)?(.*)$")
 NAME_USE = re.compile(r"(?<![\w.'`@])([^\W\d][\w'!?₀-₉]*(?:\.[^\W\d][\w'!?₀-₉]*)*)")
 
 
+def scope_advice(namespaces: list[str]) -> str:
+    return " or ".join(f"`open scoped {ns}`" for ns in namespaces[:3])
+
+
+def note_scoped_notation(r: dict) -> None:
+    """A parse error inside a token of a scope the file did not open: `ℝ²` (formal-conjectures,
+    `scoped[EuclideanGeometry]`) failed as "unexpected token '²'" and which `open` provides it
+    was found by neither `search(name=…)` nor `#print` (dogfood/log/2026-12-16-erdos89-grid.md,
+    Plan friction 2). The Lean side lists the scoped tokens covering the error (`scoped_notation`)."""
+    for m in r.get("messages") or []:
+        hits = m.get("scoped_notation")
+        if not hits:
+            continue
+        h = hits[0]
+        m["note_scoped_notation"] = (f"`{h['token']}` is notation scoped to {', '.join(h['namespaces'][:3])}: "
+                                     f"it parses only after {scope_advice(h['namespaces'])} "
+                                     "(`open <namespace>` also opens it)")
+
+
+def split_signature(header: str) -> tuple[str, str]:
+    """A declaration's header split at its first colon at bracket depth 0 (binders, statement)."""
+    depth = 0
+    for i, c in enumerate(header):
+        if c in "([{⦃⟨":
+            depth += 1
+        elif c in ")]}⦄⟩":
+            depth = max(0, depth - 1)
+        elif c == ":" and depth == 0 and header[i + 1:i + 2] not in ("=", ":"):
+            return header[:i], header[i + 1:]
+    return header, ""
+
+
+def note_notation_binders(r: dict, source: str) -> None:
+    """A statement that uses scoped notation whose scope is not open: `ζ` without `open scoped
+    ArithmeticFunction.zeta` became an auto-bound implicit variable, the file compiled and
+    `zeta_mul_chi_nonneg` stated something false (dogfood/log/2026-12-16-erdos89-grid.md, Work 1
+    friction 1). The Lean side lists leading binders named like a scoped token
+    (`notation_binders`); here the ones the statement does not bind itself are reported."""
+    lines = source.split("\n")
+    variables = "\n".join(x for x in lines if re.match(r"\s*variable\b", x))
+    warnings = []
+    for d in r.get("decls") or []:
+        found = d.pop("notation_binders", None) if isinstance(d, dict) else None
+        if not found or not isinstance(d.get("line"), int) or not 0 < d["line"] <= len(lines):
+            continue
+        text = "\n".join(lines[d["line"] - 1:d["line"] + 40])
+        stop = partial.proof_start(text)
+        header = text[:stop - 2] if stop else text[:2000]
+        header = re.sub(r"--.*", "", header)
+        for b in found:
+            w = re.escape(b["name"])
+            if not re.search(rf"(?<![\w.']){w}(?![\w'])", header):
+                continue
+            # a binder group before the statement's colon, or a quantifier in the statement;
+            # `(ζ : ArithmeticFunction ℤ)` after the colon is an ascription, not a binder
+            group = rf"[(\{{⦃\[]\s*(?:[^\s:,()]+\s+)*{w}(?=[\s:)}}⦄\]])"
+            quant = rf"(?:∀|∃!?|fun|λ|∑|∏|⋃|⋂)\s*(?:[^\s:,()]+\s+)*\(?{w}(?=[\s,:)])"
+            binders, _ = split_signature(header)
+            if (re.search(group, binders) or re.search(quant, header)
+                    or re.search(group, variables)):
+                continue
+            warnings.append({
+                "severity": "warning", "line": d["line"],
+                "text": (f"`{b['name']}` in the statement of `{d.get('name')}` is an auto-bound implicit "
+                         f"variable, not the notation `{b['name']}`: the notation is scoped and its scope "
+                         "is not open here, so the statement means something else"),
+                "auto_bound_notation": {"name": b["name"], "namespaces": b["namespaces"][:5]},
+                "note_auto_bound": (f"add {scope_advice(b['namespaces'])} before the declaration "
+                                    "(`open <namespace>` also opens it), then check again"),
+            })
+    if warnings:
+        r.setdefault("messages", [])
+        r["messages"] = warnings + r["messages"]
+
+
 def file_opens(source: str) -> list[str]:
     """Namespaces opened by `open` lines of the file (`open A B in` included)."""
     out: list[str] = []
@@ -1783,6 +1858,10 @@ arguments (and a `rw` whose pattern occurs in the target as printed) carries `no
     A file that redeclares many served constants (a memo file already synced) is compiled
     with its own imports instead (`environment: "own_imports"`, no suggestions). An import of a memo
     file that is not synced yet carries `unserved_memo` and `note_memo_sync` (run memo_sync.py).
+    A statement using scoped notation whose scope is not open (`ζ` without `open scoped
+    ArithmeticFunction.zeta`) gets a warning with `auto_bound_notation`: the name became an
+    auto-bound variable. A parse error inside such a token (`ℝ²`) carries `scoped_notation` and
+    `note_scoped_notation` (the namespaces whose `open scoped` provides it).
     Failed checks can include stored results for open goals. `proof_checked` means the proof
     term was kernel checked in that local context; use its `hint` at the indicated line.
     `related_by_meaning` lists proved results related in meaning to a `sorry` goal and to your own
@@ -1850,6 +1929,8 @@ arguments (and a `rw` whose pattern occurs in the target as printed) carries `no
             compact_messages(r, file)
         return finish(r)
     if isinstance(r, dict):
+        note_notation_binders(r, file)
+        note_scoped_notation(r)
         not_elaborated(r, file)
         if skipped and r.get("not_elaborated"):
             names = set(skipped.values())

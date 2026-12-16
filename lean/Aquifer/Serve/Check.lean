@@ -301,6 +301,34 @@ def restrictToImports (env : Environment) (reach : NameSet) : Environment := Id.
     | _ => d
   Meta.simpExtension.modifyState env fun _ => simps
 
+/-- Tokens that only `open scoped <ns>` (or `open <ns>`) brings in, with those namespaces: the
+scoped entries of the parser extension whose token is not in the global token table. `ζ` without
+`open scoped ArithmeticFunction.zeta` became an auto-bound variable, and `ℝ²` without
+`open scoped EuclideanGeometry` failed as "unexpected token '²'" with no hint of the scope
+(dogfood/log/2026-12-16-erdos89-grid.md, Plan friction 2 and Work 1 friction 1). -/
+def scopedTokens (env : Environment) : Std.HashMap String (Array Name) :=
+  let global := Parser.getTokenTable env
+  let st := Parser.parserExtension.ext.getState env
+  st.scopedEntries.map.fold (init := {}) fun acc ns entries =>
+    entries.foldl (init := acc) fun acc e => match e with
+      | .token tk =>
+        if (global.find? tk).isSome then acc
+        else acc.alter tk fun o => let a := o.getD #[]; some (if a.contains ns then a else a.push ns)
+      | _ => acc
+
+/-- The scoped tokens (longest first) that cover column `col` (in code points) of `line`. -/
+def scopedTokensAt (table : Std.HashMap String (Array Name)) (line : String) (col : Nat) :
+    Array (String × Array Name) := Id.run do
+  let chars := line.toList
+  let mut out := #[]
+  for (tk, nss) in table.toList do
+    let t := tk.toList
+    if t.isEmpty || t.length > col + 1 + 8 then continue
+    let start := col + 1 - min (col + 1) t.length
+    if (List.range (col + 1 - start)).any (fun k => (chars.drop (start + k)).take t.length == t) then
+      out := out.push (tk, nss)
+  return out.qsort (fun a b => a.1.length > b.1.length) |>.extract 0 5
+
 def checkFile (env : Environment) (src : String) (opts : Options := {})
     (forbidden : NameSet := {}) (profileTimeouts := false) (fixes : Bool := false)
     (restrict : Option NameSet := none) :
@@ -324,6 +352,8 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
     return .error s!"imports outside the served environment: {missing.map (·.module) |>.toList}"
   let s ← IO.processCommands inputCtx parserState (Command.mkState env {} opts)
   let cmd := s.commandState
+  let scopedTable := scopedTokens env
+  let srcLines := (src.splitOn "\n").toArray
   let errorPos := cmd.messages.toList.toArray.filterMap fun m =>
     if m.severity == .error then some (inputCtx.fileMap.ofPosition m.pos) else none
   let sites := goalSites cmd.infoState.trees.toArray inputCtx.fileMap errorPos
@@ -364,6 +394,12 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
         if let some name := (text.splitOn "`")[1]? then
           if (binders[inputCtx.fileMap.ofPosition pos]?.getD #[]).contains name then
             message := message.setObjVal! "earlier_local" (toJson name)
+    -- a parse error inside a token of a scope the file did not open (`ℝ²`)
+    if m.severity == .error && (text.startsWith "unexpected " || text.startsWith "expected ") then
+      let hits := scopedTokensAt scopedTable (srcLines[pos.line - 1]?.getD "") pos.column
+      unless hits.isEmpty do
+        message := message.setObjVal! "scoped_notation" (Json.arr (hits.map fun (tk, nss) =>
+          Json.mkObj [("token", toJson tk), ("namespaces", toJson (nss.map toString))]))
     if m.severity == .error && text.contains "maxHeartbeats" then
       let enclosing := profile.filter fun trace =>
         let offset := inputCtx.fileMap.ofPosition pos
@@ -458,6 +494,22 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
     let line : List (String × Json) := match declRangeExt.find? cmd.env n with
       | some r => [("line", toJson r.selectionRange.pos.line)]
       | none => []
+    -- leading binders named like a scoped token: the notation was not open there, so the
+    -- name was a variable (auto-bound when the file does not bind it; Python checks the source)
+    let notationBinders := Id.run do
+      let mut out := #[]
+      let mut t := ci.type
+      while true do
+        match t with
+        | .forallE b _ body _ =>
+          if let some nss := scopedTable[b.toString]? then
+            if b.isAtomic && !out.any (·.1 == b.toString) then out := out.push (b.toString, nss)
+          t := body
+        | _ => break
+      return out
+    let line := line ++ (if notationBinders.isEmpty then [] else
+      [("notation_binders", Json.arr (notationBinders.map fun (b, nss) =>
+        Json.mkObj [("name", toJson b), ("namespaces", toJson (nss.map toString))]))])
     decls := decls.push <| Json.mkObj (extra ++ base ++ line)
   return .ok { ok, messages, decls, env := cmd.env, sites }
 
