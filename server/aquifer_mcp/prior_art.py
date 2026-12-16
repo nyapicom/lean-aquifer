@@ -25,6 +25,10 @@ Aquifer):
   (#9504) linking a bridge to google-deepmind/formal-papers' `Nat.exists_sumTwoSqCount_le`,
   stated under other names, and both were found by hand in Finish
   (dogfood/log/2026-12-16-erdos89-grid.md, friction P1).
+- GitHub code search for the papers a statement cites (arXiv number or title), keeping `.lean`
+  files and formal-papers' literature-links sidecars (which declarations prove or state the
+  paper's results), and, with details, which statements' names, authors or arXiv numbers the
+  indexed proofs' files mention (dogfood/log/2026-12-16-erdos90-lattice.md, friction P1).
 """
 import asyncio
 import json
@@ -33,6 +37,8 @@ import re
 import time
 import urllib.parse
 import urllib.request
+
+from .source_context import parse as parse_decls
 
 HEADER = re.compile(r"\A\s*/-(.*?)-/", re.S)
 TOKEN = re.compile(r"`([^`\s]+)`")
@@ -105,6 +111,168 @@ def aliases(doc: str | None) -> list[str]:
     return out[:MAX_ALIASES]
 
 
+# A proof of a statement may be named after the paper, not the statement: formal-papers states
+# Landau's bound as `Nat.exists_sumTwoSqCount_le`, and an Erdős 90 lemma was looked for in
+# formal-papers by Sawin's arXiv number by hand (dogfood/log/2026-12-16-erdos89-grid.md P1,
+# 2026-12-16-erdos90-lattice.md P1). The papers a statement cites (arXiv numbers, titles; the file's
+# references it cites by tag `[GuKa15]` or by its first author's name) are searched as phrases;
+# `.lean` files and literature-links sidecars (`annotations/…/<Module>.jsonl`, formal-papers: which
+# declarations state, prove or conjecture a cited result) are kept
+ARXIV = re.compile(r"(?:arxiv\.org/(?:abs|pdf)/|arXiv:\s*)(\d{4}\.\d{4,5})", re.I)
+MD_TITLE = re.compile(r"\[\*([^*\]]+)\*\]")
+REF_TAG = re.compile(r"^\[([^\]]+)\](?!\()\s*")
+MIN_TITLE_WORDS = 4
+MAX_PAPER_HITS = 5  # paths per repository
+MAX_ANN_NAMES = 3
+SCAN_FILES = 60  # files of an indexed proof's directory read for the statement's names
+SCAN_CONCURRENCY = 8
+SNIPPETS = 2
+
+
+def clean_title(t: str) -> str:
+    return " ".join(re.sub(r"[$\\*_{}]", "", t).split()).rstrip(".")
+
+
+def ascii_fold(s: str) -> str:
+    return s.translate(ASCII).casefold()
+
+
+def module_references(text: str) -> list[dict]:
+    """The reference list of a file's module docs: `- [Er46] Erdős, Paul. On sets of … . Amer. …`
+    -> {tag, author (first author's surname), title, arxiv}. Items without a title or arXiv number
+    (`[erdosproblems.com/89](…)`) are dropped."""
+    items: list[list[str]] = []
+    for block in re.findall(r"/-!(.*?)-/", text, re.S):
+        cur = None
+        for line in block.splitlines():
+            if (m := re.match(r"^\s*[-*]\s+(.*)$", line)):
+                cur = [m.group(1)]
+                items.append(cur)
+            elif cur is not None and line[:1] in (" ", "\t") and line.strip():
+                cur.append(line.strip())
+            else:
+                cur = None
+    out = []
+    for parts in items:
+        t = " ".join(parts)
+        tag = None
+        if (m := REF_TAG.match(t)):
+            tag, t = m.group(1), t[m.end():]
+        ref = paper_of(t)
+        if ref:
+            out.append(ref | ({"tag": tag} if tag else {}))
+    return out
+
+
+def paper_of(t: str) -> dict | None:
+    arxiv = ARXIV.findall(t)
+    title = None
+    if (m := MD_TITLE.search(t)):
+        title = clean_title(m.group(1))
+    else:  # `Surname, Given. Title. Journal`: split at a period after a lowercase letter (not `T. F.`)
+        seg = re.split(r"(?<=[a-zß-ÿ)\]])\.\s+", t)
+        if len(seg) >= 3 and len(clean_title(seg[1]).split()) >= MIN_TITLE_WORDS:
+            title = clean_title(seg[1])
+    if not arxiv and not title:
+        return None
+    head = re.split(r"[,\[]", t, 1)[0].strip()
+    words = re.findall(SURNAME, head)
+    out: dict = {"arxiv": arxiv[0]} if arxiv else {}
+    if title:
+        out["title"] = title
+    if words:
+        out["author"] = words[-1]
+    return out
+
+
+def statement_papers(doc: str | None, refs: list[dict]) -> list[dict]:
+    """The papers a statement's docstring cites: arXiv numbers and `[*titles*]` in it, and the
+    file's references it names by tag or by first author. Deduplicated by arXiv number or title."""
+    doc = doc or ""
+    found = []
+    for m in re.finditer(r"\[\*([^*\]]+)\*\](?:\(([^)]*)\))?", doc):  # `[*Title*](https://arxiv.org/abs/…)`
+        found.append({"title": clean_title(m.group(1))} | ({"arxiv": a[0]} if (a := ARXIV.findall(m.group(2) or "")) else {}))
+    found += [{"arxiv": a} for a in ARXIV.findall(doc)]
+    words = {ascii_fold(w) for w in re.findall(r"[^\W\d_]+", doc)}
+    for r in refs:
+        if (r.get("tag") and f"[{r['tag']}]" in doc) or (r.get("author") and ascii_fold(r["author"]) in words):
+            found.append({k: v for k, v in r.items() if k != "tag"})
+    out: list[dict] = []
+    for p in found:
+        same = next((q for q in out if (p.get("arxiv") and p.get("arxiv") == q.get("arxiv"))
+                     or (p.get("title") and ascii_fold(p["title"]) == ascii_fold(q.get("title") or ""))), None)
+        if same:
+            for k, v in p.items():
+                same.setdefault(k, v)
+        else:
+            out.append(dict(p))
+    return out
+
+
+def paper_query(p: dict) -> str:
+    return f'"{p["arxiv"]}"' if p.get("arxiv") else f'"{p["title"]}"'
+
+
+def paper_label(p: dict) -> str:
+    if p.get("arxiv"):
+        return f"arXiv:{p['arxiv']}"
+    t = p["title"]
+    return (p.get("author", "") + ", " if p.get("author") else "") + (t if len(t) <= 60 else t[:59] + "…")
+
+
+def annotation_matches(text: str, p: dict) -> dict | None:
+    """From a literature-links sidecar: the module and, by role, the declarations whose cited
+    subject is the paper (by arXiv number or title)."""
+    title = ascii_fold(p.get("title") or "")
+    module, roles = None, {}
+    for line in text.splitlines():
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        for s in d.get("subject") or []:
+            blob = json.dumps(s, ensure_ascii=False)
+            c = s.get("citation") or {}
+            if not ((p.get("arxiv") and p["arxiv"] in blob)
+                    or (title and ascii_fold(clean_title(c.get("title") or "")) == title)):
+                continue
+            for o in d.get("object") or []:
+                loc = o.get("location") or {}
+                module = module or loc.get("module")
+                if loc.get("declaration"):
+                    names = roles.setdefault(s.get("role") or "cites", [])
+                    if loc["declaration"] not in names:
+                        names.append(loc["declaration"])
+                else:
+                    roles.setdefault(s.get("role") or "cites", [])
+    return {"module": module, "roles": roles} if module else None
+
+
+def statement_terms(name: str, papers: list[dict]) -> list[str]:
+    """What a proof of the statement under another file's names may still carry: the statement's
+    last name component, its CamelCase form, the cited papers' first authors and arXiv numbers."""
+    tail = name.rsplit(".", 1)[-1]
+    out = [tail]
+    camel = "".join(w[:1].upper() + w[1:] for w in tail.split("_") if w)
+    if camel != tail:
+        out.append(camel)
+    for p in papers:
+        for t in (p.get("author"), p.get("arxiv")):
+            if t and t not in out:
+                out.append(t)
+    return out
+
+
+def term_pattern(t: str) -> re.Pattern:
+    if re.fullmatch(r"\d{4}\.\d{4,5}", t):
+        return re.compile(re.escape(t))
+    if "_" in t or t[:1].islower():
+        return re.compile(r"(?<![\w.'])" + re.escape(t) + r"(?![\w'])")
+    if t[:1].isupper() and not re.search(r"[A-Z]", t[1:]):  # a surname: any case, diacritics folded
+        return re.compile(re.escape(ascii_fold(t)), re.I)
+    return re.compile(re.escape(t))  # CamelCase: also a prefix (`SawinLatticeReductionAux`)
+
+
 def palomar_mentions(n: str) -> re.Pattern:
     return re.compile(r"(?i)(?:erd(?:o|ő|ö|ö)s[\s_#.-]*(?:problems?[\s#.]*)?(?:no\.?\s*)?#?|erdos_?)"
                       + n + r"(?!\d)")
@@ -169,6 +337,8 @@ class PriorArt:
         self.index_path: str | None = None
         self.cache_path: str | None = None
         self.live = False  # code search only with a cache (setup)
+        # (corpus, module) -> the module's file, for its references (set by the server)
+        self.module_file = None
         self._work: tuple[tuple, dict[str, dict]] = ((), {})
         self._index: tuple[float, list[dict]] = (0, [])
         self._dirty = False
@@ -227,11 +397,12 @@ class PriorArt:
                 if r.get("problem") == source]
 
     # -- the indexed proofs' own modules -----------------------------------------------------
-    async def local_imports(self, rows: list[dict]) -> list[str]:
+    async def local_imports(self, rows: list[dict], terms: dict[str, list[str]] | None = None) -> list[str]:
         """Add `local_imports` to indexed proof files: the modules of the same repository they
         import, with the first line of each one's module doc. plby's Erdős 83 proof imports
         `ErdosProblems.Erdos83.DualLayers`, the general Ahlswede–Khachatrian tools the
-        `ahlswede_khachatrian` statement needed (dogfood/log/2026-12-16-erdos83-ak.md friction 2)."""
+        `ahlswede_khachatrian` statement needed (dogfood/log/2026-12-16-erdos83-ak.md friction 2).
+        With `terms` (statement -> names to look for), add `mentions` (`scan`)."""
         if not self.live:
             return []
         cache, errors = self._cache(), []
@@ -240,10 +411,14 @@ class PriorArt:
             c = await self._file(cache, repo, path)
             return c["head"] if c else None
 
-        async def tree(r: dict, repo: str, path: str) -> None:
+        async def tree(r: dict, repo: str, path: str, main: str | None = None) -> None:
             t = await self._tree(cache, repo, path)
             if t:
                 r["tree"] = {"dir": path} | t
+            if terms:
+                files = ([main] if main else []) + [f"{path}/{p}" for p, _ in sorted(
+                    (cache.get(f"tree:{repo}:{path}") or {}).get("lean") or [], key=lambda x: -x[1])]
+                await self.scan(cache, r, repo, path, files, terms, errors)
 
         for r in rows:
             if (m := TREE_URL.match(r.get("url") or "")):
@@ -260,7 +435,7 @@ class PriorArt:
             f = cache[f"file:{repo}:{path}"]
             r["lines"], r["bytes"] = f["lines"], f["bytes"]
             # `Erdos88.lean` and its directory `Erdos88/`
-            await tree(r, repo, path[:-len(".lean")])
+            await tree(r, repo, path[:-len(".lean")], path)
             mods = [i for i in IMPORT.findall(head) if i.split(".")[0] not in LIBRARY_ROOTS]
             if not mods:
                 continue
@@ -284,6 +459,66 @@ class PriorArt:
             self._save(cache)
             self._dirty = False
         return errors
+
+    async def scan(self, cache: dict, r: dict, repo: str, dir_: str, files: list[str],
+                   terms: dict[str, list[str]], errors: list[str]) -> None:
+        """`mentions` on an indexed proof: for each statement, the lines of the proof's files (its
+        main file and directory, largest first, up to SCAN_FILES) naming it, its CamelCase form,
+        its papers' first authors or arXiv numbers. Whether plby's `Erdos90b` contained Sawin's
+        Lemma 2 under other names was settled by reading `GeometricCore` by hand
+        (dogfood/log/2026-12-16-erdos90-lattice.md P1). Terms in the directory's path (`Erdos`
+        in `ErdosProblems/Erdos90b`) say nothing and are dropped. Cached for CACHE_DAYS."""
+        here = ascii_fold(dir_)
+        want = {s: [t for t in ts if ascii_fold(t) not in here] for s, ts in terms.items()}
+        want = {s: ts for s, ts in want.items() if ts}
+        if not want:
+            return
+        all_terms = sorted({t for ts in want.values() for t in ts})
+        key = f"scan:{repo}:{dir_}:" + "|".join(all_terms)
+        c = cache.get(key)
+        if not c or time.time() - c["at"] > CACHE_DAYS * 86400:
+            todo = files[:SCAN_FILES]
+            sem = asyncio.Semaphore(SCAN_CONCURRENCY)
+
+            async def get(p: str) -> str | None:
+                async with sem:
+                    return await self._fetch(repo, p)
+
+            texts = await asyncio.gather(*(get(p) for p in todo))
+            pats = {t: term_pattern(t) for t in all_terms}
+            hits: dict[str, list[str]] = {t: [] for t in all_terms}
+            read = 0
+            for p, text in zip(todo, texts):
+                if text is None:
+                    continue
+                read += 1
+                short = p[len(dir_) + 1:] if p.startswith(dir_ + "/") else p.rsplit("/", 1)[-1]
+                for i, line in enumerate(text.splitlines(), 1):
+                    for t, pat in pats.items():
+                        if len(hits[t]) < SNIPPETS and (pat.search(line) or pat.search(ascii_fold(line))):
+                            hits[t].append(f"{short}:{i}: {' '.join(line.split())[:120]}")
+            if read < len(todo):
+                errors.append(f"could not read {len(todo) - read} files under {dir_} in {repo}")
+            c = cache[key] = {"at": time.time(), "hits": hits, "read": read, "files": len(files)}
+            self._dirty = True
+        files_note = f"{c['read']} of {c['files']} .lean files" if c["read"] < c["files"] else f"{c['read']} .lean files"
+        out: dict = {}
+        for s, ts in want.items():
+            found = {t: c["hits"][t] for t in ts if c["hits"].get(t)}
+            # no mention: the proof does not state this under its name, authors or paper (it may
+            # still prove it under other names: read `tree`)
+            out[s] = found or f"none of {', '.join(ts)} in {files_note}"
+        r["mentions"] = out
+
+    async def _on_default_branch(self, cache: dict, repo: str, path: str) -> bool:
+        key = f"head:{repo}:{path}"
+        c = cache.get(key)
+        if not c or time.time() - c["at"] > CACHE_DAYS * 86400:
+            if f"file:{repo}:{path}" in cache:
+                return True
+            c = cache[key] = {"at": time.time(), "exists": await self._fetch(repo, path) is not None}
+            self._dirty = True
+        return c["exists"]
 
     async def _file(self, cache: dict, repo: str, path: str, ref: str | None = None) -> dict | None:
         """A file's header (imports, module doc), lines and bytes, cached for CACHE_DAYS (a file at a
@@ -490,6 +725,11 @@ class PriorArt:
                         entry["lines"] = g["lines"]
                         if (d := MODULE_DOC.search(g["head"])):
                             entry["doc"] = " ".join(d.group(1).split())[:200]
+                        # formal-papers deleted `LandauSieve` from main after the bridge pinned it
+                        # (658b2fb, "Filter unused PaperLib modules"): code search, which reads the
+                        # default branch only, cannot find it, and a new proof must pin the old rev
+                        if prev != "HEAD" and not await self._on_default_branch(cache, prepo, mp):
+                            entry["on_default_branch"] = False
                 imports.append(entry)
             if imports:
                 info["imports"] = imports
@@ -638,6 +878,80 @@ class PriorArt:
         await asyncio.sleep(max(wait, 0))
         return True
 
+    async def _retrying(self, run, q: str):
+        r = await run(q)
+        if isinstance(r, str) and RATE_LIMITED.search(r) and await self._wait_reset():
+            r = await run(q)  # primary quota spent: waited for its reset
+        for wait in RETRY_WAITS:  # secondary limit
+            if not (isinstance(r, str) and RATE_LIMITED.search(r)):
+                break
+            await asyncio.sleep(wait)
+            r = await run(q)
+        return r
+
+    # -- papers a statement cites ------------------------------------------------------------
+    async def _gh_paper(self, q: str) -> list[list[str]] | str:
+        """[repository, path] of `.lean` files and literature-links sidecars quoting `q`."""
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                "gh", "search", "code", q, "--json", "repository,path", "--limit", "100",
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+            out, err = await asyncio.wait_for(proc.communicate(), 20)
+        except (OSError, asyncio.TimeoutError) as exc:
+            return f"gh search code failed: {exc}"
+        if proc.returncode != 0:
+            return "gh search code failed: " + err.decode(errors="replace").strip()[:200]
+        keep = []
+        for h in json.loads(out or b"[]"):
+            repo, path = h["repository"]["nameWithOwner"], h["path"]
+            # copies of formal-conjectures' statements quote its references too
+            if repo in STATEMENT_REPOS or "FormalConjectures" in path:
+                continue
+            if path.endswith(".lean") or (path.startswith("annotations/") and path.endswith(".jsonl")):
+                keep.append([repo, path])
+        return keep
+
+    async def papers(self, papers: list[dict]) -> tuple[dict[str, dict], list[str], str | None]:
+        """Paper label -> {"lean": {repository: paths}, "formal_papers": [{module, url, roles}]}
+        (GitHub code search for the arXiv number or the title; cached for CACHE_DAYS), errors,
+        the oldest search date used."""
+        if not self.live or not papers:
+            return {}, [], None
+        cache, errors, out, oldest, live = self._cache(), [], {}, None, 0
+        for p in papers:
+            q = paper_query(p)
+            key = "paper:" + q
+            c = cache.get(key)
+            if not c or time.time() - c["at"] > CACHE_DAYS * 86400:
+                if live >= MAX_LIVE:
+                    errors.append(f"{q} not searched (rate limit); ask again in a minute")
+                    continue
+                live += 1
+                r = await self._retrying(self._gh_paper, q)
+                if isinstance(r, str):
+                    errors.append(f"{q}: {r}")
+                    continue
+                lean: dict[str, list[str]] = {}
+                anns = []
+                for repo, path in r:
+                    if path.endswith(".jsonl"):
+                        text = await self._fetch(repo, path)
+                        m = annotation_matches(text or "", p)
+                        if m:
+                            mp = m["module"].replace(".", "/") + ".lean"
+                            anns.append({"module": m["module"], "url": f"https://github.com/{repo}/blob/HEAD/{mp}",
+                                         "repo": repo, "roles": m["roles"]})
+                    elif len(paths := lean.setdefault(repo, [])) < MAX_PAPER_HITS:
+                        paths.append(path)
+                c = cache[key] = {"at": time.time(), "lean": lean, "annotations": anns}
+                self._dirty = True
+            out[paper_label(p)] = {"query": q, "lean": c["lean"], "annotations": c["annotations"]}
+            oldest = c["at"] if oldest is None else min(oldest, c["at"])
+        if self._dirty:
+            self._save(cache)
+            self._dirty = False
+        return out, errors, (time.strftime("%Y-%m-%d", time.localtime(oldest)) if oldest else None)
+
     async def code_search(self, names: list[str]) -> tuple[dict[str, dict], list[str], str | None]:
         """Name -> {repository: up to 5 paths} (cached for CACHE_DAYS), errors, and the oldest search date used."""
         if not self.live:
@@ -654,14 +968,7 @@ class PriorArt:
         if todo:
             limited = 0
             for q in todo[:MAX_LIVE]:  # one at a time: concurrent searches hit the secondary limit
-                r = await self._gh(q)
-                if isinstance(r, str) and RATE_LIMITED.search(r) and await self._wait_reset():
-                    r = await self._gh(q)  # primary quota spent: waited for its reset
-                for wait in RETRY_WAITS:  # secondary limit
-                    if not (isinstance(r, str) and RATE_LIMITED.search(r)):
-                        break
-                    await asyncio.sleep(wait)
-                    r = await self._gh(q)
+                r = await self._retrying(self._gh, q)
                 if not isinstance(r, str):
                     cache[q] = {"at": now, "hits": r}
                 elif RATE_LIMITED.search(r):
@@ -686,6 +993,55 @@ class PriorArt:
 
 
 prior_art = PriorArt()
+
+
+def cited_papers(rows: list[dict]) -> dict[str, list[dict]]:
+    """Statement name -> the papers it cites, for the rows of the problem's own file (the first
+    row's module), with the full docstrings and the reference list of that file."""
+    if not rows or not prior_art.module_file:
+        return {}
+    first = rows[0]
+    path = prior_art.module_file(first.get("corpus"), first.get("module"))
+    if not path or not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    refs = module_references(text)
+    decls = parse_decls(text)
+    out = {}
+    for s in rows:
+        name = s.get("name")
+        if s.get("module") != first.get("module") or not isinstance(name, str):
+            continue
+        d = next((d for d in decls if name == d["name"] or name.endswith("." + d["name"])), None)
+        if (ps := statement_papers((d or {}).get("doc") or s.get("doc"), refs)):
+            out[name] = ps
+    return out
+
+
+def paper_entry(label: str, f: dict, statements: list[str], detail: bool) -> dict:
+    """A searched paper: what cites it. Briefly the number of files; with details the paths and,
+    from literature-links sidecars, the module and its declarations by role (the last ones of a
+    long list: a file's general lemmas come first)."""
+    e: dict = {"paper": label, "statements": statements}
+    n = sum(len(v) for v in f["lean"].values()) + len(f["annotations"])
+    if not detail:
+        return e | {"files": n}
+    e["lean"] = f["lean"]
+    anns = []
+    for a in f["annotations"]:
+        x: dict = {"module": a["module"], "url": a["url"]}
+        for role, names in a["roles"].items():
+            if role in ("proves", "states", "conjectures"):
+                x[role] = names if len(names) <= MAX_ANN_NAMES else {"count": len(names), "last": names[-MAX_ANN_NAMES:]}
+            else:  # `defines`, `exposition`: the count
+                x[role] = len(names)
+        anns.append(x)
+    if anns:
+        e["formal_papers"] = anns
+    if not n:
+        e["none"] = "no .lean file or literature-links sidecar quotes it"
+    return e
 
 
 def mark_work(obj):
@@ -716,8 +1072,24 @@ async def attach(r: dict, source: str, detail: bool = True) -> dict:
     links, up_date, up_errors = await prior_art.upstream(modules)
     palomar, pal_date, pal_errors = await prior_art.palomar(source)
     prs, pr_errors = await prior_art.upstream_prs(modules)
-    errors = errors + up_errors + pal_errors + pr_errors
+    cited = cited_papers(r["statements"])
+    uniq: list[dict] = []
+    for ps in cited.values():
+        uniq += [p for p in ps if paper_label(p) not in {paper_label(q) for q in uniq}]
+    found, paper_errors, paper_date = await prior_art.papers(uniq)
+    errors = errors + up_errors + pal_errors + pr_errors + paper_errors
     for s in r["statements"]:
+        by_paper = {}
+        for p in cited.get(s.get("name"), []):
+            f = found.get(paper_label(p)) or {}
+            files = {k: list(v) for k, v in f.get("lean", {}).items()}
+            for a in f.get("annotations", []):
+                files.setdefault(a["repo"], []).append(a["url"].split("/blob/HEAD/", 1)[-1])
+            if files:
+                by_paper[paper_label(p)] = files
+        if by_paper:
+            # files citing the statement's paper: a proof may be named after the paper's results
+            s["public_proofs_by_paper"] = by_paper
         if hits.get(s.get("name")):
             s["public_proofs"] = hits[s["name"]]
         if (by := {a: hits[a] for a in people.get(s.get("name"), []) if hits.get(a)}):
@@ -740,7 +1112,10 @@ async def attach(r: dict, source: str, detail: bool = True) -> dict:
     repos = prior_art.repos(source)
     if repos:
         if detail:  # the short form names the repositories only (ADR 0031 decision 2)
-            errors += await prior_art.local_imports(repos)
+            own = r["statements"][0].get("module")
+            terms = {s["name"].rsplit(".", 1)[-1]: statement_terms(s["name"], cited.get(s["name"], []))
+                     for s in r["statements"] if isinstance(s.get("name"), str) and s.get("module") == own}
+            errors += await prior_art.local_imports(repos, terms)
         info["repos"] = repos
     if prs:
         info["upstream_prs"] = [{k: pr[k] for k in ("number", "title", "url", "created")}
@@ -769,6 +1144,13 @@ async def attach(r: dict, source: str, detail: bool = True) -> dict:
                            "searched": f"Palomar registry entries naming the problem, {pal_date}; "
                                        "read the titles: a result can be registered under other "
                                        "theorem names"}
+    if paper_date:
+        info["papers"] = {"found": [paper_entry(label, f, [n.rsplit(".", 1)[-1] for n, ps in cited.items()
+                                                           if label in {paper_label(p) for p in ps}], detail)
+                                    for label, f in found.items()],
+                          "searched": f"gh search code \"<arXiv number or title>\" of the papers each statement "
+                                      f"cites (its docstring, and the file's references it names), .lean files "
+                                      f"and literature-links sidecars (formal-papers), {paper_date}"}
     if date:
         info["code_search"] = (f"gh search code <name without namespace> (and <the docstring's authors "
                                f"in CamelCase>), .lean files, {date}")

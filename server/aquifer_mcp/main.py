@@ -194,9 +194,10 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
       problem's own file first, up to `limit` (`total` gives the count; `proved_only` applies).
       By default each row is short: `name`, `status`, `trust`, `category`, `axioms` (an index
       into the response's `axiom_sets`) and how many prior-art links it has (`public_proofs`,
-      `public_proofs_by_authors`, `palomar`, `upstream_pr`: counts; `upstream_formal_proof`,
+      `public_proofs_by_authors`, `public_proofs_by_paper`, `palomar`, `upstream_pr`: counts; `upstream_formal_proof`,
       `external_proof`: true; `work_proof`: the file), and `prior_art` gives the repositories'
-      names, the number of Palomar entries and the open upstream PRs' numbers. For the links themselves, the docstrings and the statements, pass
+      names, the number of Palomar entries, the open upstream PRs' numbers and, for each paper the
+      statements cite, how many files quote it (`papers`; 0: searched, none). For the links themselves, the docstrings and the statements, pass
       `detail=True`, or `name` (a statement's name or its tail, e.g. "variants.split") for those
       rows only. With details: `other_sources` lists
       the sources besides the one asked for. The rows of the problem's own file carry `doc` (the
@@ -205,11 +206,18 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
       here that restates and proves the statement), `public_proofs` (GitHub code search for the
       statement's name: repository and path), `public_proofs_by_authors` (files naming the
       result after the people its docstring credits, `AhlswedeKhachatrian`: a proof may be stated
-      with other names and definitions; read it) and `prior_art.repos` (public repositories with a
+      with other names and definitions; read it), `public_proofs_by_paper` (`.lean` files and
+      formal-papers modules quoting the arXiv number or title of a paper the statement cites:
+      a proof named after the paper's results, e.g. `Nat.exists_sumTwoSqCount_le`;
+      `prior_art.papers` lists each paper searched, with the formal-papers declarations citing it
+      by role, `proves`/`states`/`conjectures`) and `prior_art.repos` (public repositories with a
       proof for this problem number; `lines`/`bytes` of the proof file, `tree`: its directory's
       `.lean` files, size, largest files and `name_groups` (`Gaussian`: 27), to judge what a
       proof needed; `local_imports`: the modules of that repository the proof
-      imports, with their module doc: general tools for the problem's other statements), and `upstream_formal_proof` (a `formal_proof` link the
+      imports, with their module doc: general tools for the problem's other statements;
+      `mentions`: for each statement, the proof's lines naming it, its CamelCase form, its papers'
+      authors or arXiv numbers, or "none of … in N .lean files": the proof does not state it
+      under those names), and `upstream_formal_proof` (a `formal_proof` link the
       statement has on formal-conjectures' main branch, which may be newer than the served
       version: a proof already exists), `upstream_pr` (a `formal_proof` link added by an open
       pull request on formal-conjectures; `prior_art.upstream_prs` lists the open PRs changing
@@ -287,8 +295,9 @@ def compact_source(r: dict) -> dict:
         for k in ("public_proofs", "palomar", "upstream_pr"):
             if s.get(k):
                 row[k] = len(s[k])
-        if s.get("public_proofs_by_authors"):
-            row["public_proofs_by_authors"] = sum(len(v) for v in s["public_proofs_by_authors"].values())
+        for k in ("public_proofs_by_authors", "public_proofs_by_paper"):
+            if s.get(k):
+                row[k] = sum(len(v) for v in s[k].values())
         for k in ("upstream_formal_proof", "external_proof"):
             if s.get(k):
                 row[k] = True
@@ -305,6 +314,8 @@ def compact_source(r: dict) -> dict:
         short["palomar"] = len(pa["palomar"].get("entries") or [])
     if pa.get("upstream_prs"):
         short["upstream_prs"] = [x.get("number") for x in pa["upstream_prs"]]
+    if isinstance(pa.get("papers"), dict):
+        short["papers"] = {x["paper"]: x.get("files", 0) for x in pa["papers"].get("found") or []}
     if pa.get("errors"):
         short["errors"] = pa["errors"]
     if short:
@@ -2157,6 +2168,8 @@ def setup(a: argparse.Namespace, keep=None) -> None:
     prior_art.index_path = os.path.abspath(a.prior_art) if getattr(a, "prior_art", None) else None
     prior_art.cache_path = os.path.abspath(a.prior_art_cache) if getattr(a, "prior_art_cache", None) else None
     prior_art.live = prior_art.cache_path is not None
+    prior_art.module_file = lambda corpus, module: (module_path(source_roots[corpus], module)
+                                                    if corpus in source_roots and module else None)
     renames.configure(os.path.dirname(prior_art.index_path) if prior_art.index_path else None)
     nl_index.denied = set(a.deny_source)
     nl_index.summaries = load_summaries(a.nl_summaries)

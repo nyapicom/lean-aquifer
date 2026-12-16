@@ -54,7 +54,13 @@ def parse(text: str) -> list[dict]:
             i = j + 1
             continue
         if s.startswith("@[") and not DECL.match(s):
-            i += 1  # an attribute line of its own keeps the comment
+            # an attribute of its own keeps the comment, also over several lines (Erdős 90's
+            # `@[category …,\n  formal_proof using lean4 at "…"]` lost the docstring citing the papers)
+            depth = s.count("[") - s.count("]")
+            while depth > 0 and i + 1 < len(lines) and not DECL.match(lines[i + 1].strip()):
+                i += 1
+                depth += lines[i].count("[") - lines[i].count("]")
+            i += 1
             continue
         m = DECL.match(s)
         if m and not line.startswith((" ", "\t")):

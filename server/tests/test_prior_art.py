@@ -32,6 +32,32 @@ theorem x : True := by sorry
 """
 
 
+FILE_89 = """/-!
+# Erdős Problem 89
+
+*References:*
+- [erdosproblems.com/89](https://www.erdosproblems.com/89)
+- [Er46] Erdős, Paul. On sets of distances of $n$ points. Amer. Math. Monthly
+  53 (1946), 248--250.
+- [GuKa15] Guth, Larry and Katz, Nets Hawk. On the Erdős distinct distances
+  problem in the plane. Ann. of Math. (2) 181 (2015), 155--190.
+- [Mo52] Moser, Leo. On the different distances determined by $n$ points.
+  Amer. Math. Monthly 59 (1952), 85--91.
+- W. Sawin, [*An explicit lower bound for the unit distance problem*](https://arxiv.org/abs/2605.20579)
+-/
+
+namespace Erdos89
+
+/--
+The square grid construction, going back to Erdős and Moser, shows that
+$\\frac{n}{\\sqrt{\\log n}}$ is the correct order.
+-/
+@[category research solved, AMS 52]
+theorem erdos_89.variants.grid_upper_bound : True := by
+  sorry
+"""
+
+
 class PriorArtTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -135,7 +161,7 @@ class PriorArtTests(unittest.IsolatedAsyncioTestCase):
         """ADR 0031 decision 2: the short form names the repositories only."""
         calls = []
 
-        async def local_imports(rows):
+        async def local_imports(rows, terms=None):
             calls.append(rows)
             return []
 
@@ -370,7 +396,8 @@ theorem erdos_81 : True := by
             await pa.attach({"ok": True, "statements": stmts()}, "erdos:89")
         self.assertEqual(searched, ["ErdosProblems/89"])  # cached for a day
         self.assertEqual(n, 0)  # the short form reads no proof files
-        self.assertEqual(len(fetched), 3)  # cached: a file at a commit does not change
+        # cached: a file at a commit does not change; LandauSieve is looked for on the default branch once
+        self.assertEqual(len(fetched), 4)
         s = r["statements"][0]
         self.assertEqual(s["upstream_pr"], [{"pr": 9504, "using": "lean4",
                                              "url": "https://github.com/s/B/blob/abc/proofs/E89/Bridge.lean#L186"}])
@@ -384,7 +411,7 @@ theorem erdos_81 : True := by
         self.assertEqual(f["imports"], [{
             "module": "PaperLib.NumberTheory.SumTwoSquares.LandauSieve",
             "url": "https://github.com/google-deepmind/formal-papers/blob/73c/PaperLib/NumberTheory/SumTwoSquares/LandauSieve.lean",
-            "lines": 1006, "doc": "# Landau Counting Bounds"}])
+            "lines": 1006, "doc": "# Landau Counting Bounds", "on_default_branch": False}])
         from aquifer_mcp.main import compact_source
         c = compact_source(r)
         self.assertEqual(c["statements"][0]["upstream_pr"], 1)
@@ -419,6 +446,136 @@ theorem erdos_81 : True := by
         self.assertEqual(t["lean_files"], 7)
         self.assertEqual(t["largest"][:2], ["Esseen 146k", "Gaussian3 3k"])
         self.assertEqual(t["name_groups"], {"Gaussian": 3, "AKS": 3})
+
+    def test_papers_a_statement_cites(self):
+        """The papers come from the docstring (arXiv number) and the file's references it names by
+        tag or by first author (Erdős 89 `grid_upper_bound`: "Erdős and Moser")."""
+        refs = pa.module_references(FILE_89)
+        self.assertEqual([(r.get("tag"), r.get("author"), r.get("title")) for r in refs], [
+            ("Er46", "Erdős", "On sets of distances of n points"),
+            ("GuKa15", "Guth", "On the Erdős distinct distances problem in the plane"),
+            ("Mo52", "Moser", "On the different distances determined by n points"),
+            (None, "Sawin", "An explicit lower bound for the unit distance problem")])
+        grid = pa.statement_papers("The square grid construction, going back to Erdős and Moser, …", refs)
+        self.assertEqual([pa.paper_label(p) for p in grid], ["Erdős, On sets of distances of n points",
+                                                             "Moser, On the different distances determined by n points"])
+        self.assertEqual([pa.paper_label(p) for p in pa.statement_papers("Guth and Katz [GuKa15] proved", refs)],
+                         ["Guth, On the Erdős distinct distances problem in the plane"])
+        sawin = pa.statement_papers("**Sawin's Lemma 2** (Sawin, [arXiv:2605.20579](https://arxiv.org/abs/2605.20579)).", refs)
+        self.assertEqual(sawin, [{"arxiv": "2605.20579", "title": "An explicit lower bound for the unit distance problem",
+                                  "author": "Sawin"}])
+        self.assertEqual(pa.paper_query(sawin[0]), '"2605.20579"')
+        # the docstring before a multi-line attribute (Erdős 90 `polynomial_lower_bound`)
+        d = pa.parse_decls('/-- cites [*Remarks on the disproof*](https://arxiv.org/abs/2605.20695) -/\n'
+                           '@[category research solved, AMS 52,\n  formal_proof using lean4 at "u"]\n'
+                           'theorem t : True := trivial\n')
+        self.assertEqual(pa.statement_papers(d[0]["doc"], []), [{"arxiv": "2605.20695", "title": "Remarks on the disproof"}])
+        self.assertEqual(pa.statement_terms("Erdos90.sawin_lattice_reduction", sawin),
+                         ["sawin_lattice_reduction", "SawinLatticeReduction", "Sawin", "2605.20579"])
+
+    async def test_paper_search_and_mentions_in_indexed_proofs(self):
+        """2026-12-16-erdos89-grid.md P1 and 2026-12-16-erdos90-lattice.md P1: formal-papers was
+        searched by the paper by hand, and whether plby's `Erdos90b` contained Sawin's Lemma 2 was
+        settled by reading `GeometricCore`."""
+        path = os.path.join(self.tmp.name, "89.lean")
+        with open(path, "w") as f:
+            f.write(FILE_89)
+        self.p.module_file = lambda corpus, module: path if module == "FormalConjectures.ErdosProblems.«89»" else None
+        ann = json.dumps({"subject": [{"role": "proves", "citation": {"title": "On Sets of Distances of $n$ Points"}}],
+                          "object": [{"location": {"module": "PaperLib.Geometry.Grid", "declaration": f"grid_{i}"}}
+                                     for i in range(7)]}) + "\n" + json.dumps(
+            {"subject": [{"role": "states", "citation": {"title": "Another paper"}}],
+             "object": [{"location": {"module": "PaperLib.Geometry.Grid", "declaration": "other"}}]})
+        searched = []
+
+        class Proc:
+            returncode = 0
+
+            def __init__(self, q):
+                self.q = q
+
+            async def communicate(self):
+                hits = {'"On sets of distances of n points"': [
+                    ("google-deepmind/formal-papers", "annotations/PaperLib/Geometry/Grid.jsonl"),
+                    ("a/copy", "FormalConjectures/ErdosProblems/89.lean"),  # a copy of the statement
+                    ("google-deepmind/formal-conjectures", "x.lean"),
+                    ("b/notes", "notes.md"),
+                    ("c/proofs", "Grid.lean")]}.get(self.q, [])
+                return json.dumps([{"repository": {"nameWithOwner": r}, "path": p} for r, p in hits]).encode(), b""
+
+        async def fake_exec(*args, **kw):
+            if args[:3] == ("gh", "search", "code"):
+                searched.append(args[3])
+            return Proc(args[3])
+
+        files = {"annotations/PaperLib/Geometry/Grid.jsonl": ann,
+                 "src/ErdosProblems/Erdos89.lean": "import Mathlib\ntheorem erdos_89_grid : True := trivial\n",
+                 "src/ErdosProblems/Erdos89/Core.lean": "/-- after Moser (1952) -/\ntheorem GridUpperBoundAux : True := trivial\n"}
+
+        async def fetch(repo, p, ref=None):
+            return files.get(p)
+
+        async def run(args, timeout=20):
+            return json.dumps({"tree": [{"type": "blob", "path": "Core.lean", "size": 10}]})
+
+        async def no_search(names):
+            return {}, [], None
+        with open(self.p.index_path, "w") as f:
+            f.write(json.dumps({"problem": "erdos:89", "repo": "plby/lean-proofs", "license": "none",
+                                "url": "https://github.com/plby/lean-proofs/blob/HEAD/src/ErdosProblems/Erdos89.lean"}) + "\n")
+        stmts = lambda: [{"name": "Erdos89.erdos_89.variants.grid_upper_bound", "corpus": "fc",  # noqa: E731
+                          "module": "FormalConjectures.ErdosProblems.«89»"},
+                         {"name": "Erdos90.sawin_lattice_reduction", "module": "FormalConjectures.ErdosProblems.«90»"}]
+        async def no_upstream(modules):
+            return {}, None, []
+
+        async def no_prs(modules):
+            return [], []
+        with patch.object(pa, "prior_art", self.p), patch.object(self.p, "code_search", no_search), \
+                patch.object(self.p, "upstream", no_upstream), patch.object(self.p, "upstream_prs", no_prs), \
+                patch.object(self.p, "_fetch", fetch), patch.object(self.p, "_run", run), \
+                patch("asyncio.create_subprocess_exec", fake_exec):
+            short = await pa.attach({"ok": True, "statements": stmts()}, "erdos:89", False)
+            r = await pa.attach({"ok": True, "statements": stmts()}, "erdos:89")
+        # Erdős and Moser; only the own file's statements; cached for the second call
+        self.assertEqual(searched, ['"On sets of distances of n points"', '"On the different distances determined by n points"'])
+        s = r["statements"][0]
+        self.assertEqual(s["public_proofs_by_paper"], {"Erdős, On sets of distances of n points": {
+            "c/proofs": ["Grid.lean"], "google-deepmind/formal-papers": ["PaperLib/Geometry/Grid.lean"]}})
+        self.assertNotIn("public_proofs_by_paper", r["statements"][1])
+        found = {e["paper"]: e for e in r["prior_art"]["papers"]["found"]}
+        fp = found["Erdős, On sets of distances of n points"]["formal_papers"][0]
+        self.assertEqual(fp["module"], "PaperLib.Geometry.Grid")
+        self.assertEqual(fp["proves"], {"count": 7, "last": ["grid_4", "grid_5", "grid_6"]})
+        self.assertNotIn("states", fp)  # another paper's
+        self.assertIn("none", found["Moser, On the different distances determined by n points"])
+        self.assertEqual({e["paper"]: e["files"] for e in short["prior_art"]["papers"]["found"]},
+                         {"Erdős, On sets of distances of n points": 2,
+                          "Moser, On the different distances determined by n points": 0})
+        from aquifer_mcp.main import compact_source
+        c = compact_source(short)
+        self.assertEqual(c["statements"][0]["public_proofs_by_paper"], 2)
+        self.assertEqual(c["prior_art"]["papers"]["Moser, On the different distances determined by n points"], 0)
+        # the indexed proof names the statement in CamelCase and its paper's author; `Erdős` is in its path
+        m = r["prior_art"]["repos"][0]["mentions"]["grid_upper_bound"]
+        self.assertEqual(m, {"GridUpperBound": ["Core.lean:2: theorem GridUpperBoundAux : True := trivial"],
+                             "Moser": ["Core.lean:1: /-- after Moser (1952) -/"]})
+
+    async def test_mentions_none(self):
+        """Erdős 90: no file of plby's `Erdos90b` names Sawin's Lemma 2, Sawin or the arXiv number."""
+        rows = [{"repo": "plby/lean-proofs",
+                 "url": "https://github.com/plby/lean-proofs/blob/HEAD/src/ErdosProblems/Erdos90b.lean"}]
+
+        async def fetch(repo, p, ref=None):
+            return "import Mathlib\ntheorem geometric_core : True := trivial\n"
+
+        async def run(args, timeout=20):
+            return json.dumps({"tree": [{"type": "blob", "path": "GeometricCore.lean", "size": 28000}]})
+        terms = {"sawin_lattice_reduction": ["sawin_lattice_reduction", "SawinLatticeReduction", "Sawin", "2605.20579"]}
+        with patch.object(self.p, "_fetch", fetch), patch.object(self.p, "_run", run):
+            await self.p.local_imports(rows, terms)
+        self.assertEqual(rows[0]["mentions"], {"sawin_lattice_reduction":
+                         "none of sawin_lattice_reduction, SawinLatticeReduction, Sawin, 2605.20579 in 2 .lean files"})
 
     def test_query_drops_the_namespace_only(self):
         self.assertEqual(pa.PriorArt.query_for("Erdos43.erdos_43.parts.ii"), "erdos_43.parts.ii")
