@@ -116,7 +116,7 @@ class PriorArtTests(unittest.IsolatedAsyncioTestCase):
                 "import Mathlib\n/-!\n# Dual layers\nAhlswede–Khachatrian prefix invariance.\n\nMore.\n-/\n"}
         fetched = []
 
-        async def fetch(repo, path):
+        async def fetch(repo, path, ref=None):
             fetched.append(path)
             return files.get(path)
 
@@ -311,6 +311,114 @@ theorem erdos_81 : True := by
                            "theorem": "Erdos81.erdos_81.variants.split"}])
         self.assertNotIn("palomar", r["statements"][1])
         self.assertEqual(len(queries), 2)  # cached
+
+    async def test_open_upstream_prs_and_linked_proof_files(self):
+        """2026-12-16-erdos89-grid.md friction P1: an open PR (#9504) linked a bridge to
+        formal-papers' `Nat.exists_sumTwoSqCount_le`, stated under other names; both were found
+        by hand in Finish."""
+        patch_text = """@@ -52,6 +52,8 @@ theorem erdos_89 :
+   sorry
+ 
+-@[category research solved, AMS 52]
++@[category research solved, AMS 52, formal_proof using lean4 at
++  "https://github.com/s/B/blob/abc/proofs/E89/Bridge.lean#L186"]
+ theorem erdos_89.variants.grid_upper_bound :
+"""
+        bridge = ("import PaperLib.NumberTheory.SumTwoSquares.LandauSieve\nimport Mathlib\n/-!\n# Bridge\n\n"
+                  "via `Nat.exists_sumTwoSqCount_le`\n-/\ntheorem t : True := trivial\n")
+        files = {("s/B", "proofs/E89/Bridge.lean", "abc"): bridge,
+                 ("s/B", "proofs/E89/lake-manifest.json", "abc"): json.dumps({"packages": [
+                     {"name": "PaperLib", "url": "https://github.com/google-deepmind/formal-papers.git",
+                      "rev": "73c", "inherited": False},
+                     {"name": "mathlib", "url": "https://github.com/leanprover-community/mathlib4",
+                      "inherited": True}]}),
+                 ("google-deepmind/formal-papers", "PaperLib/NumberTheory/SumTwoSquares/LandauSieve.lean", "73c"):
+                     "module\n/-!\n# Landau Counting Bounds\n\nMore.\n-/\n" + "x\n" * 1000}
+        searched, fetched = [], []
+
+        async def cands(q):
+            searched.append(q)
+            return [{"number": 9504, "title": "feat(ErdosProblems/89): link", "url": "u9504",
+                     "createdAt": "2026-12-07T04:53:30Z"},
+                    {"number": 9500, "title": "feat(ErdosProblems/441): link", "url": "u9500",
+                     "createdAt": "2026-12-07T00:00:00Z"}]
+
+        async def pr_files(n):
+            return [{"filename": "FormalConjectures/ErdosProblems/89.lean", "patch": patch_text}] if n == 9504 \
+                else [{"filename": "FormalConjectures/ErdosProblems/441.lean", "patch": ""}]
+
+        async def fetch(repo, path, ref=None):
+            fetched.append(path)
+            return files.get((repo, path, ref))
+
+        async def no_search(names):
+            return {}, [], None
+
+        async def no_upstream(modules):
+            return {}, None, []
+
+        stmts = lambda: [{"name": "Erdos89.erdos_89.variants.grid_upper_bound",  # noqa: E731
+                          "module": "FormalConjectures.ErdosProblems.«89»"},
+                         {"name": "Erdos89.erdos_89", "module": "FormalConjectures.ErdosProblems.«89»"}]
+        with patch.object(pa, "prior_art", self.p), patch.object(self.p, "code_search", no_search), \
+                patch.object(self.p, "upstream", no_upstream), patch.object(self.p, "_pr_candidates", cands), \
+                patch.object(self.p, "_pr_files", pr_files), patch.object(self.p, "_fetch", fetch):
+            short = await pa.attach({"ok": True, "statements": stmts()}, "erdos:89", False)
+            self.assertNotIn("proof_files", short["prior_art"])
+            n = len(fetched)
+            r = await pa.attach({"ok": True, "statements": stmts()}, "erdos:89")
+            await pa.attach({"ok": True, "statements": stmts()}, "erdos:89")
+        self.assertEqual(searched, ["ErdosProblems/89"])  # cached for a day
+        self.assertEqual(n, 0)  # the short form reads no proof files
+        self.assertEqual(len(fetched), 3)  # cached: a file at a commit does not change
+        s = r["statements"][0]
+        self.assertEqual(s["upstream_pr"], [{"pr": 9504, "using": "lean4",
+                                             "url": "https://github.com/s/B/blob/abc/proofs/E89/Bridge.lean#L186"}])
+        self.assertNotIn("upstream_pr", r["statements"][1])
+        self.assertEqual([p["number"] for p in r["prior_art"]["upstream_prs"]], [9504])
+        self.assertEqual(r["prior_art"]["upstream_prs"][0]["links"], ["erdos_89.variants.grid_upper_bound"])
+        f = r["prior_art"]["proof_files"]["https://github.com/s/B/blob/abc/proofs/E89/Bridge.lean"]
+        self.assertEqual(f["lines"], 8)
+        self.assertIn("Nat.exists_sumTwoSqCount_le", f["doc"])
+        self.assertEqual(f["packages"], ["https://github.com/google-deepmind/formal-papers.git"])
+        self.assertEqual(f["imports"], [{
+            "module": "PaperLib.NumberTheory.SumTwoSquares.LandauSieve",
+            "url": "https://github.com/google-deepmind/formal-papers/blob/73c/PaperLib/NumberTheory/SumTwoSquares/LandauSieve.lean",
+            "lines": 1006, "doc": "# Landau Counting Bounds"}])
+        from aquifer_mcp.main import compact_source
+        c = compact_source(r)
+        self.assertEqual(c["statements"][0]["upstream_pr"], 1)
+        self.assertEqual(c["prior_art"]["upstream_prs"], [9504])
+
+    async def test_indexed_proof_size_and_tree(self):
+        """2026-12-16-erdos89-grid.md Plan friction 1: whether to skip KSSS depended on how large
+        plby's proof of the weaker `erdos_88` was and on which tools (`Esseen`, `Gaussian*`)."""
+        runs = []
+
+        async def run(args, timeout=20):
+            runs.append(args[-1])
+            blobs = [{"type": "blob", "path": "Esseen.lean", "size": 149758},
+                     {"type": "blob", "path": "README.md", "size": 99999999}] + [
+                {"type": "blob", "path": f"sub/Gaussian{i}.lean", "size": 1000 * i} for i in range(1, 4)] + [
+                {"type": "blob", "path": f"AKS{x}.lean", "size": 10} for x in ("Graph", "Family", "Prescribed")]
+            return json.dumps({"tree": blobs + [{"type": "tree", "path": "sub"}]})
+
+        async def fetch(repo, path, ref=None):
+            return "import Mathlib\nimport ErdosProblems.Erdos88.Esseen\ntheorem x : True := trivial\n"
+
+        rows = [{"repo": "plby/lean-proofs",
+                 "url": "https://github.com/plby/lean-proofs/blob/HEAD/src/latest/ErdosProblems/Erdos88.lean"}]
+        with patch.object(self.p, "_run", run), patch.object(self.p, "_fetch", fetch):
+            await self.p.local_imports(rows)
+            await self.p.local_imports([dict(r) for r in rows])
+        self.assertEqual(runs, ["repos/plby/lean-proofs/git/trees/HEAD:src/latest/ErdosProblems/Erdos88?recursive=1"])
+        r = rows[0]
+        self.assertEqual((r["lines"], r["bytes"]), (3, 79))
+        t = r["tree"]
+        self.assertEqual(t["dir"], "src/latest/ErdosProblems/Erdos88")
+        self.assertEqual(t["lean_files"], 7)
+        self.assertEqual(t["largest"][:2], ["Esseen 146k", "Gaussian3 3k"])
+        self.assertEqual(t["name_groups"], {"Gaussian": 3, "AKS": 3})
 
     def test_query_drops_the_namespace_only(self):
         self.assertEqual(pa.PriorArt.query_for("Erdos43.erdos_43.parts.ii"), "erdos_43.parts.ii")

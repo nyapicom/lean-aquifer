@@ -194,9 +194,9 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
       problem's own file first, up to `limit` (`total` gives the count; `proved_only` applies).
       By default each row is short: `name`, `status`, `trust`, `category`, `axioms` (an index
       into the response's `axiom_sets`) and how many prior-art links it has (`public_proofs`,
-      `public_proofs_by_authors`, `palomar`: counts; `upstream_formal_proof`, `external_proof`:
-      true; `work_proof`: the file), and `prior_art` gives the repositories' names and the number
-      of Palomar entries. For the links themselves, the docstrings and the statements, pass
+      `public_proofs_by_authors`, `palomar`, `upstream_pr`: counts; `upstream_formal_proof`,
+      `external_proof`: true; `work_proof`: the file), and `prior_art` gives the repositories'
+      names, the number of Palomar entries and the open upstream PRs' numbers. For the links themselves, the docstrings and the statements, pass
       `detail=True`, or `name` (a statement's name or its tail, e.g. "variants.split") for those
       rows only. With details: `other_sources` lists
       the sources besides the one asked for. The rows of the problem's own file carry `doc` (the
@@ -206,10 +206,16 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
       statement's name: repository and path), `public_proofs_by_authors` (files naming the
       result after the people its docstring credits, `AhlswedeKhachatrian`: a proof may be stated
       with other names and definitions; read it) and `prior_art.repos` (public repositories with a
-      proof for this problem number; `local_imports`: the modules of that repository the proof
+      proof for this problem number; `lines`/`bytes` of the proof file, `tree`: its directory's
+      `.lean` files, size, largest files and `name_groups` (`Gaussian`: 27), to judge what a
+      proof needed; `local_imports`: the modules of that repository the proof
       imports, with their module doc: general tools for the problem's other statements), and `upstream_formal_proof` (a `formal_proof` link the
       statement has on formal-conjectures' main branch, which may be newer than the served
-      version: a proof already exists), and for "erdos:N" `prior_art.palomar` (Palomar registry
+      version: a proof already exists), `upstream_pr` (a `formal_proof` link added by an open
+      pull request on formal-conjectures; `prior_art.upstream_prs` lists the open PRs changing
+      the statement's file), `prior_art.proof_files` (each linked proof file's lines, module doc,
+      and the modules it imports from other packages, with their repository, lines and title:
+      a proof under other names, e.g. formal-papers' `LandauSieve`), and for "erdos:N" `prior_art.palomar` (Palomar registry
       entries naming the problem, with titles: a result may be registered under other theorem
       names, so read the titles) and a row's `palomar` (an entry registering that statement's own
       name). These are links, not checked by Aquifer.
@@ -278,7 +284,7 @@ def compact_source(r: dict) -> dict:
     rows = []
     for s in r["statements"]:
         row = {k: s[k] for k in SOURCE_ROW_KEEP if k in s}
-        for k in ("public_proofs", "palomar"):
+        for k in ("public_proofs", "palomar", "upstream_pr"):
             if s.get(k):
                 row[k] = len(s[k])
         if s.get("public_proofs_by_authors"):
@@ -297,6 +303,8 @@ def compact_source(r: dict) -> dict:
         short["repos"] = [x.get("repo") for x in pa["repos"]]
     if isinstance(pa.get("palomar"), dict):
         short["palomar"] = len(pa["palomar"].get("entries") or [])
+    if pa.get("upstream_prs"):
+        short["upstream_prs"] = [x.get("number") for x in pa["upstream_prs"]]
     if pa.get("errors"):
         short["errors"] = pa["errors"]
     if short:

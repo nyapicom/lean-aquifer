@@ -18,6 +18,13 @@ Aquifer):
   mention the Erdős problem), cached for a day. Erdős 81 `variants.split` was registered there
   under other names (`ErdosPaperIII.theorem_1_1`) and was missed until Finish, and the 82
   submission scanned 2143 entries by hand (dogfood/log/2026-12-11-erdos82-upper.md, 投稿).
+- open pull requests on formal-conjectures that change the statement's file (`gh search prs`,
+  then the PR's files), with the `formal_proof` links they add, cached for a day; and, with
+  details, what the linked proof files import (other repositories through their
+  `lake-manifest.json`) and how large they are. Erdős 89 `grid_upper_bound` had an open PR
+  (#9504) linking a bridge to google-deepmind/formal-papers' `Nat.exists_sumTwoSqCount_le`,
+  stated under other names, and both were found by hand in Finish
+  (dogfood/log/2026-12-16-erdos89-grid.md, friction P1).
 """
 import asyncio
 import json
@@ -61,6 +68,22 @@ MODULE_DOC = re.compile(r"/-!\s*(.*?)(?:\n\s*\n|-/)", re.S)
 LIBRARY_ROOTS = {"Mathlib", "Std", "Lean", "Batteries", "Init", "Aesop", "Qq", "Plausible", "ProofWidgets",
                  "FormalConjectures", "LeanSearchClient", "ImportGraph"}
 MAX_LOCAL_IMPORTS = 6
+# open PRs changing a statement's file: the search is loose (`ErdosProblems/89` also returned the
+# PRs for 441 and 449), so each candidate's files are read
+MAX_PR_CANDIDATES = 6
+# the size of an indexed proof's own directory and its largest files: whether to skip a statement
+# depends on what the proof of a weaker one needed (plby's Erdős 88: 106 files, 4.7 MB, `Esseen`,
+# 27 `Gaussian*` files; dogfood/log/2026-12-16-erdos89-grid.md, Plan friction 1)
+MAX_LARGEST = 10
+MIN_GROUP = 3
+MAX_PROOF_FILES = 4
+MAX_PROOF_IMPORTS = 4
+# packages every Mathlib project has: the others are what a linked proof brings
+COMMON_PACKAGES = {"mathlib", "plausible", "LeanSearchClient", "importGraph", "proofwidgets", "aesop", "Qq",
+                   "batteries", "Cli", "formal_conjectures", "FormalConjectures"}
+BLOB_REF_URL = re.compile(r"^https://github\.com/([^/]+/[^/]+)/blob/([^/]+)/([^#?]+\.lean)")
+TREE_URL = re.compile(r"^https://github\.com/([^/]+/[^/]+)/tree/[^/]+/(.+?)/?$")
+CAMEL = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z][a-z]*|[a-z]+")  # `AKSGraph` -> `AKS`
 # a statement named after a result (`ahlswede_khachatrian`) is proved elsewhere under the result's
 # name (joshlf/pnp `AhlswedeKhachatrian97CompleteIntersect.lean`, `ak97_complete_intersect`), not
 # the statement's (dogfood/log/2026-12-16-erdos83-ak.md friction 1): the docstring's names of
@@ -98,6 +121,38 @@ def upstream_path(module: str) -> str | None:
     return module.replace("«", "").replace("»", "").replace(".", "/") + ".lean"
 
 
+def patch_new_side(patch: str) -> str:
+    """The new side of a unified diff (context and added lines), hunks separated by a blank line."""
+    out = []
+    for line in (patch or "").splitlines():
+        if line.startswith("@@"):
+            out.append("")
+        elif line.startswith((" ", "+")) and not line.startswith("+++"):
+            out.append(line[1:])
+    return "\n".join(out)
+
+
+def kb(n: int) -> str:
+    return f"{round(n / 1024)}k"
+
+
+def tree_summary(blobs: list[dict]) -> dict:
+    """`.lean` files of a directory (path, size) -> their count, size, the largest files' names and
+    the groups of names sharing a first word (`Gaussian`: 27)."""
+    lean = [b for b in blobs if b.get("path", "").endswith(".lean")]
+    lean.sort(key=lambda b: -int(b.get("size") or 0))
+    out: dict = {"lean_files": len(lean), "size": kb(sum(int(b.get("size") or 0) for b in lean))}
+    out["largest"] = [f"{b['path'].rsplit('/', 1)[-1][:-5]} {kb(int(b.get('size') or 0))}" for b in lean[:MAX_LARGEST]]
+    groups: dict[str, int] = {}
+    for b in lean:
+        w = CAMEL.match(b["path"].rsplit("/", 1)[-1])
+        if w:
+            groups[w.group(0)] = groups.get(w.group(0), 0) + 1
+    if (g := {k: v for k, v in sorted(groups.items(), key=lambda x: -x[1]) if v >= MIN_GROUP}):
+        out["name_groups"] = g
+    return out
+
+
 def formal_proofs(text: str) -> dict[str, list[dict]]:
     """Declaration name -> its `formal_proof` links, from a formal-conjectures file."""
     out: dict[str, list[dict]] = {}
@@ -116,6 +171,7 @@ class PriorArt:
         self.live = False  # code search only with a cache (setup)
         self._work: tuple[tuple, dict[str, dict]] = ((), {})
         self._index: tuple[float, list[dict]] = (0, [])
+        self._dirty = False
 
     # -- work files -------------------------------------------------------------------------
     def work(self) -> dict[str, dict]:
@@ -178,22 +234,21 @@ class PriorArt:
         `ahlswede_khachatrian` statement needed (dogfood/log/2026-12-16-erdos83-ak.md friction 2)."""
         if not self.live:
             return []
-        cache, now, dirty, errors = self._cache(), time.time(), False, []
+        cache, errors = self._cache(), []
 
         async def text(repo: str, path: str) -> str | None:
-            nonlocal dirty
-            key = f"file:{repo}:{path}"
-            c = cache.get(key)
-            if not c or now - c["at"] > CACHE_DAYS * 86400:
-                t = await self._fetch(repo, path)
-                if t is None:
-                    return None
-                # keep the header only: imports and the module doc
-                c = cache[key] = {"at": now, "head": t[:6000]}
-                dirty = True
-            return c["head"]
+            c = await self._file(cache, repo, path)
+            return c["head"] if c else None
+
+        async def tree(r: dict, repo: str, path: str) -> None:
+            t = await self._tree(cache, repo, path)
+            if t:
+                r["tree"] = {"dir": path} | t
 
         for r in rows:
+            if (m := TREE_URL.match(r.get("url") or "")):
+                await tree(r, m.group(1), m.group(2))
+                continue
             m = BLOB_URL.match(r.get("url") or "")
             if not m:
                 continue
@@ -202,6 +257,10 @@ class PriorArt:
             if head is None:
                 errors.append(f"could not read {path} in {repo}")
                 continue
+            f = cache[f"file:{repo}:{path}"]
+            r["lines"], r["bytes"] = f["lines"], f["bytes"]
+            # `Erdos88.lean` and its directory `Erdos88/`
+            await tree(r, repo, path[:-len(".lean")])
             mods = [i for i in IMPORT.findall(head) if i.split(".")[0] not in LIBRARY_ROOTS]
             if not mods:
                 continue
@@ -219,14 +278,59 @@ class PriorArt:
                     entry["doc"] = " ".join(d.group(1).split())[:240]
                 out.append(entry)
             r["local_imports"] = out
-        if dirty:
+            if len(mods) > MAX_LOCAL_IMPORTS:
+                r["more_local_imports"] = len(mods) - MAX_LOCAL_IMPORTS
+        if self._dirty:
             self._save(cache)
+            self._dirty = False
         return errors
 
-    async def _fetch(self, repo: str, path: str) -> str | None:
+    async def _file(self, cache: dict, repo: str, path: str, ref: str | None = None) -> dict | None:
+        """A file's header (imports, module doc), lines and bytes, cached for CACHE_DAYS (a file at a
+        commit for good)."""
+        key = f"file:{repo}:{path}" + (f"@{ref}" if ref else "")
+        c = cache.get(key)
+        if not c or "lines" not in c or (not ref and time.time() - c["at"] > CACHE_DAYS * 86400):
+            t = await self._fetch(repo, path, ref)
+            if t is None:
+                return None
+            # keep the header only: imports and the module doc
+            c = cache[key] = {"at": time.time(), "head": t[:6000], "lines": t.count("\n") + (not t.endswith("\n")),
+                              "bytes": len(t.encode())}
+            self._dirty = True
+        return c
+
+    async def _tree(self, cache: dict, repo: str, path: str) -> dict | None:
+        """The `.lean` files under a directory (recursive): count, size, largest, name groups."""
+        key = f"tree:{repo}:{path}"
+        c = cache.get(key)
+        if not c or "lean" not in c or time.time() - c["at"] > CACHE_DAYS * 86400:
+            r = await self._run(["gh", "api", f"repos/{repo}/git/trees/HEAD:{path}?recursive=1"])
+            try:
+                d = json.loads(r) if r is not None else None
+            except ValueError:
+                d = None
+            blobs = [b for b in (d or {}).get("tree") or [] if b.get("type") == "blob"] if isinstance(d, dict) else []
+            c = cache[key] = {"at": time.time(), "lean": [[b["path"], int(b.get("size") or 0)] for b in blobs
+                                                          if b.get("path", "").endswith(".lean")]}
+            self._dirty = True
+        return tree_summary([{"path": p, "size": n} for p, n in c["lean"]]) if c["lean"] else None
+
+    @staticmethod
+    async def _run(args: list[str], timeout: float = 20) -> str | None:
         try:
             proc = await asyncio.create_subprocess_exec(
-                "gh", "api", "-H", "Accept: application/vnd.github.raw", f"repos/{repo}/contents/{path}",
+                *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+            out, _ = await asyncio.wait_for(proc.communicate(), timeout)
+        except (OSError, asyncio.TimeoutError):
+            return None
+        return out.decode(errors="replace") if proc.returncode == 0 else None
+
+    async def _fetch(self, repo: str, path: str, ref: str | None = None) -> str | None:
+        url = f"repos/{repo}/contents/{path}" + (f"?ref={ref}" if ref and ref != "HEAD" else "")
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                "gh", "api", "-H", "Accept: application/vnd.github.raw", url,
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
             out, _ = await asyncio.wait_for(proc.communicate(), 20)
         except (OSError, asyncio.TimeoutError):
@@ -270,6 +374,132 @@ class PriorArt:
             self._save(cache)
         date = time.strftime("%Y-%m-%d", time.localtime(oldest)) if oldest else None
         return out, date, errors
+
+    # -- open upstream pull requests ------------------------------------------------------------
+    async def _pr_candidates(self, q: str) -> list[dict] | None:
+        r = await self._run(["gh", "search", "prs", "--repo", UPSTREAM_REPO, "--state", "open", q,
+                             "--json", "number,title,url,createdAt", "--limit", str(MAX_PR_CANDIDATES)])
+        try:
+            return json.loads(r) if r is not None else None
+        except ValueError:
+            return None
+
+    async def _pr_files(self, number: int) -> list[dict] | None:
+        r = await self._run(["gh", "api", f"repos/{UPSTREAM_REPO}/pulls/{number}/files?per_page=100"])
+        try:
+            return json.loads(r) if r is not None else None
+        except ValueError:
+            return None
+
+    async def upstream_prs(self, modules: list[str]) -> tuple[list[dict], list[str]]:
+        """Open pull requests on formal-conjectures changing the statements' files, with the
+        `formal_proof` links they add (declaration -> links), cached for a day."""
+        if not self.live:
+            return [], []
+        cache, out, errors, dirty = self._cache(), [], [], False
+        for path in sorted({p for m in modules if (p := upstream_path(m))}):
+            key = "prs:" + path
+            c = cache.get(key)
+            if not c or time.time() - c["at"] > UPSTREAM_DAYS * 86400:
+                q = path.removeprefix("FormalConjectures/").removesuffix(".lean")  # `ErdosProblems/89`
+                cands = await self._pr_candidates(q)
+                if cands is None:
+                    errors.append(f"could not search open pull requests on {UPSTREAM_REPO} ({q})")
+                    continue
+                prs = []
+                for pr in cands:
+                    files = await self._pr_files(pr["number"])
+                    if files is None:
+                        errors.append(f"could not read the files of {UPSTREAM_REPO}#{pr['number']}")
+                        continue
+                    f = next((f for f in files if f.get("filename") == path), None)
+                    if f is None:
+                        continue
+                    prs.append({"number": pr["number"], "title": pr.get("title"), "url": pr.get("url"),
+                                "created": (pr.get("createdAt") or "")[:10], "file": path,
+                                "links": formal_proofs(patch_new_side(f.get("patch") or ""))})
+                if errors:
+                    continue
+                c = cache[key] = {"at": time.time(), "prs": prs}
+                dirty = True
+            out += c["prs"]
+        if dirty:
+            self._save(cache)
+        return out, errors
+
+    # -- linked proof files -----------------------------------------------------------------------
+    async def _manifest(self, cache: dict, repo: str, path: str, ref: str) -> list[dict]:
+        """The direct packages (not Mathlib's) of the `lake-manifest.json` nearest to a file."""
+        parts = path.split("/")[:-1]
+        for i in range(len(parts), -1, -1):
+            mp = "/".join(parts[:i] + ["lake-manifest.json"])
+            key = f"manifest:{repo}:{mp}@{ref}"
+            c = cache.get(key)
+            if not c or (ref == "HEAD" and time.time() - c["at"] > CACHE_DAYS * 86400):
+                t = await self._fetch(repo, mp, ref)
+                pk = None
+                if t is not None:
+                    try:
+                        pk = [{"name": x.get("name"), "url": x.get("url"), "rev": x.get("rev")}
+                              for x in json.loads(t).get("packages") or []
+                              if not x.get("inherited") and x.get("name") not in COMMON_PACKAGES]
+                    except (ValueError, AttributeError):
+                        pk = None
+                c = cache[key] = {"at": time.time(), "packages": pk}
+                self._dirty = True
+            if c["packages"] is not None:
+                return c["packages"]
+        return []
+
+    async def proof_files(self, urls: list[str]) -> tuple[dict[str, dict], list[str]]:
+        """Linked proof files (GitHub blob links): lines, bytes, the module doc, and the modules they
+        import from other packages, with those files' sizes and titles. A bridge may be short and
+        rest on a large library (formal-papers' `LandauSieve`, 1085 lines)."""
+        if not self.live:
+            return {}, []
+        cache, out, errors = self._cache(), {}, []
+        for url in urls:
+            m = BLOB_REF_URL.match(url)
+            if not m or len(out) >= MAX_PROOF_FILES:
+                continue
+            repo, ref, path = m.groups()
+            base = f"https://github.com/{repo}/blob/{ref}/{path}"
+            if base in out:
+                continue
+            f = await self._file(cache, repo, path, ref)
+            if f is None:
+                errors.append(f"could not read {path} in {repo} at {ref}")
+                continue
+            info: dict = {"lines": f["lines"], "bytes": f["bytes"]}
+            if (d := re.search(r"/-!\s*(.*?)-/", f["head"], re.S)):
+                info["doc"] = " ".join(d.group(1).split())[:700]
+            mods = [i for i in IMPORT.findall(f["head"]) if i.split(".")[0] not in LIBRARY_ROOTS]
+            packages = await self._manifest(cache, repo, path, ref) if mods else []
+            if packages:
+                info["packages"] = [p["url"] for p in packages]
+            imports = []
+            for mod in mods[:MAX_PROOF_IMPORTS]:
+                entry: dict = {"module": mod}
+                root = mod.split(".")[0]
+                pkg = next((p for p in packages if (p.get("name") or "").strip("«»").lower() == root.lower()), None)
+                pm = re.match(r"https://github\.com/([^/]+/[^/.]+)", (pkg or {}).get("url") or "")
+                if pm:
+                    prepo, prev, mp = pm.group(1), pkg.get("rev") or "HEAD", mod.replace(".", "/") + ".lean"
+                    entry["url"] = f"https://github.com/{prepo}/blob/{prev}/{mp}"
+                    if (g := await self._file(cache, prepo, mp, prev)):
+                        entry["lines"] = g["lines"]
+                        if (d := MODULE_DOC.search(g["head"])):
+                            entry["doc"] = " ".join(d.group(1).split())[:200]
+                imports.append(entry)
+            if imports:
+                info["imports"] = imports
+                if len(mods) > MAX_PROOF_IMPORTS:
+                    info["more_imports"] = len(mods) - MAX_PROOF_IMPORTS
+            out[base] = info
+        if self._dirty:
+            self._save(cache)
+            self._dirty = False
+        return out, errors
 
     # -- Palomar registry ------------------------------------------------------------------------
     @staticmethod
@@ -485,7 +715,8 @@ async def attach(r: dict, source: str, detail: bool = True) -> dict:
     modules = [s["module"] for s in r["statements"] if isinstance(s.get("module"), str)]
     links, up_date, up_errors = await prior_art.upstream(modules)
     palomar, pal_date, pal_errors = await prior_art.palomar(source)
-    errors = errors + up_errors + pal_errors
+    prs, pr_errors = await prior_art.upstream_prs(modules)
+    errors = errors + up_errors + pal_errors + pr_errors
     for s in r["statements"]:
         if hits.get(s.get("name")):
             s["public_proofs"] = hits[s["name"]]
@@ -497,6 +728,10 @@ async def attach(r: dict, source: str, detail: bool = True) -> dict:
                                                  if name == k or name.endswith("." + k)), None)):
             # attached upstream after the served version (or already in it)
             s["upstream_formal_proof"] = u
+        if isinstance(name, str) and (p := [{"pr": pr["number"]} | link for pr in prs
+                                            for k, v in pr["links"].items()
+                                            if name == k or name.endswith("." + k) for link in v]):
+            s["upstream_pr"] = p  # an open PR links a proof: one exists, maybe under other names
         if isinstance(name, str) and (p := [{"url": e["url"], "theorem": t} for e in palomar
                                             for t in e["theorem_names"]
                                             if prior_art.query_for(t) == prior_art.query_for(name)]):
@@ -507,8 +742,21 @@ async def attach(r: dict, source: str, detail: bool = True) -> dict:
         if detail:  # the short form names the repositories only (ADR 0031 decision 2)
             errors += await prior_art.local_imports(repos)
         info["repos"] = repos
+    if prs:
+        info["upstream_prs"] = [{k: pr[k] for k in ("number", "title", "url", "created")}
+                                | {"links": sorted(pr["links"])} for pr in prs]
+    if detail:
+        urls = [x["url"] for s in r["statements"]
+                for x in (s.get("upstream_pr") or []) + (s.get("upstream_formal_proof") or [])
+                if isinstance(x, dict) and isinstance(x.get("url"), str)]
+        files, f_errors = await prior_art.proof_files(urls)
+        errors += f_errors
+        if files:
+            # how large a linked proof is and what it rests on: link it, or skip the statement
+            info["proof_files"] = files
     if up_date:
-        info["upstream"] = (f"formal_proof attributes on {UPSTREAM_REPO} main, {up_date}; "
+        info["upstream"] = (f"formal_proof attributes on {UPSTREAM_REPO} main, {up_date}, and open pull "
+                            "requests changing the statement's file (upstream_prs, a row's upstream_pr); "
                             "a link there means a proof exists (do not post it again)")
     if pal_date:
         # entries registered under other names (a paper's `theorem_1_1`) are only found by reading
