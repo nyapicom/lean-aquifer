@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-16（Erdős 89 `grid_upper_bound` を終えた）
+最終更新: 2026-12-16（ふりかえり 10、ADR 0031）
 
 ## 目標と今の進め方
 
@@ -24,15 +24,16 @@
 
 ## 次の作業
 
-進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [9 回目](retro/2026-12-15.md)）。
+進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [10 回目](retro/2026-12-16.md)）。
 
-1. 次: [ふりかえり](retro/README.md) 10（83 extremal・83 AK・89 grid の 3 問）。89 は先行の証明（上流の開いた PR #9504 が google-deepmind/formal-papers の Landau の上界をつなぐ）を Finish で見つけ、投稿しない。[記録](../dogfood/log/2026-12-16-erdos89-grid.md)
-2. その後: 改修だけの周 21（候補が 5 件を超えた。回数 2 の 3 件と中核の 2 件を先に）
+1. 次: 改修だけの周 21（ADR 0031 で候補ごとに subagent）。`[Try]` と回数 2 の 3 件と中核の 2 件を先に、5 件以下にする
+2. その後: 番号順で 89 の次の主張。3 問に 1 問は「仮説: 図書館」（ルール 2、ADR 0031）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
 番号は [82 の記録](../dogfood/log/2026-12-11-erdos82-upper.md)・[83 AK の記録](../dogfood/log/2026-12-16-erdos83-ak.md)（AK と書く）・[89 の記録](../dogfood/log/2026-12-16-erdos89-grid.md)（89 と書く。節ごとの番号は「節 2a-1」）の friction。周 19 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
 
+- `[Try]` `search(source=…)` の既定の応答を小さくする（行ごとの有無と件数だけ、詳細は明示したとき。89 の Plan で 1 回 1.1〜2.2 万字、`search` 26 回で 11.4 万字。[ふりかえり 10](retro/2026-12-16.md)）
 - `memo_sync.py` が 2〜5 分（「約 1 分」の想定。メモ 585 件）`[2|8]`（AK 12、89 Finish 17。待ちの分）
 - 先行調査が別名の公開の証明（google-deepmind/formal-papers の `Nat.exists_sumTwoSqCount_le`）と上流の開いた PR（#9504）を出さない。中核 B `[1|2]`（89 P1）
 - 骨組みの `ζ`（scoped の記法が開いていない）が auto-bound の変数になり主張の意味が変わったのを `check` が知らせない `[1|2]`（89 節 1-1）
@@ -44,18 +45,12 @@
 - `library_fixes` が `Real.log_pow 2 sorry` のような役に立たない候補だけ `[1|1]`（89 節 2b-2）
 - 射影 `(n, a).1` が簡約されず `rw` が失敗するのに `note_higher_order` が別の原因を示す `[1|1]`（89 節 2b-3）
 - lookup_guard が自分で書いたばかりのメモのファイルの `grep -c` も止める `[1|1]`（89 Finish 16）
-- `apply` の単一化の失敗に `library_fixes`・変種が付かない `[1|1]`（AK 3）
-- 言葉の query で `Fin.card_filter_val_lt` が出ない（式なら出る）`[1|1]`（AK 5）
-- 「simp made no progress」の goal に `Fin.revPerm_symm` のような畳む補題の示唆がない `[1|1]`（AK 6）
-- 未知の名前 `coe_powersetCard` の `did_you_mean` が無関係な `Set.powersetCard.*` だけ `[1|1]`（AK 9）
-- メモへ移すと移動先の `open Filter` で名前が曖昧になる`[1|1]`（[83](../dogfood/log/2026-12-15-erdos83-extremal.md) Finish 1）
 
 ### 投稿の進行
 
-- Erdős 82 `variants.F_upper_bound` は 2026-12-15 に申請（submission `6hzaodz88cu0`、[nyapicom/erdos82-regular-induced](https://github.com/nyapicom/erdos82-regular-induced) commit dbb06e4）。登録簿・上流に先行なし。事前検査は警告・エラーなしで通過。ふりかえり 9（同日）の時点で審査なし。[記録](../dogfood/log/2026-12-11-erdos82-upper.md)
+- Erdős 82 `variants.F_upper_bound` は 2026-12-15 に申請（submission `6hzaodz88cu0`、[nyapicom/erdos82-regular-induced](https://github.com/nyapicom/erdos82-regular-induced) commit dbb06e4）。登録簿・上流に先行なし。審査（2026-12-15）は blocking なし・警告 1（README の概略の条件付き分布の書き方。[ふりかえり 10](retro/2026-12-16.md)）。登録か README を直して再申請かはユーザーの指示待ち。[記録](../dogfood/log/2026-12-11-erdos82-upper.md)
 - Erdős 65 `parts.i`（[PALOMAR-…-000048](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-11-000048&version=1)）・70 `erdos_rado`（[…-000051](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-11-000051&version=1)）は登録済み。65 の上流 #10438 はマージ済み
-- Erdős 80 `parts.i` は 2026-12-15 に登録（再申請 `m6qx9sd11xvw`、審査は指摘なし）。`registered_url` はまだ空。出たら開発計画に書き、上流へのリンクの PR はユーザーの指示を受けて。上流 [#8934](https://github.com/google-deepmind/formal-conjectures/pull/8934)（同じ定理の独立した証明）は開いたまま。[記録](../dogfood/log/2026-12-11-erdos80-books.md)
-- 投稿では formalization.yaml を `check-jsonschema` で確かめ、`classification.arxiv` を必ず書く
+- Erdős 80 `parts.i` は 2026-12-15 に登録（再申請 `m6qx9sd11xvw`、審査は指摘なし）。[PALOMAR-2026-12-16-000003](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-16-000003&version=1)。上流へのリンクの PR はユーザーの指示を受けて。上流 [#8934](https://github.com/google-deepmind/formal-conjectures/pull/8934)（同じ定理の独立した証明）は開いたまま。[記録](../dogfood/log/2026-12-11-erdos80-books.md)
 
 ## 保留中（測定）
 
