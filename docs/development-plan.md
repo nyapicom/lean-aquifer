@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-16（改修の周 22）
+最終更新: 2026-12-16（329 の Plan）
 
 ## 目標と今の進め方
 
@@ -26,7 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [10 回目](retro/2026-12-16.md)）。
 
-1. 次: 次の 1 問。番号順（ルール 2）か「仮説: 図書館」（ADR 0031。直近の 2 問は番号順なので、今回が図書館の番）。周 22 で `search`・`check` の説明が変わったので、始める前に aquifer の再接続（`/mcp`）
+1. 次: Erdős 329 `variants.lower_bound`（仮説: 図書館。Plan 済み、[記録](../dogfood/log/2026-12-16-erdos329-lower.md)）の Work 節 1。作業ファイル `dogfood/Erdos329Lower.lean` の「次:」の行から
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 

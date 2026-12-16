@@ -2,7 +2,8 @@
 Erdős 329 `variants.lower_bound`: there is a Sidon set `A ⊆ ℕ` with
 `limsup |A ∩ [1, N]| / √N ≥ 1/2`.
 
-次: 骨組み（Plan）。`sorry` を Work の節で埋める。
+次: Work 節 1（subagent）で `card_close_le`・`card_filter_lt_add_le`・`isSidon_union_far`・`sqrt_two_mul_le`、
+節 2 で `extend`・`sqrtPartialDensity_le`（メモ `sidon_card_le_sqrt_add`）・`exists_sidon_frequently`（`Nat.rec` で列を作る）。
 
 Proof sketch (blocks at growing scales, from the memo `AquiferMemo.Sidon`):
 1. Step. Given a finite Sidon set `A ⊆ [1, M]`, take a prime `p ≥ 7M + 7` and the Bose–Chowla set
