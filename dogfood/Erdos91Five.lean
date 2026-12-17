@@ -3,9 +3,8 @@ Statement from formal-conjectures, FormalConjectures/ErdosProblems/91.lean (Apac
 `Erdos91.erdos_91.variants.five : UniqueMinimizer 5` — for `n = 5`, all 5-point subsets
 of `ℝ²` minimizing the number of distinct distances are similar (the regular pentagon).
 
-次: Section 1 (`minimalDistinctDistances_five_le_two`), Section 2 (`k4_classify`),
-Section 3 (`five_point_two_dist_structure`), Section 4 (`exists_dilationEquiv_of_dist_mul`)
-の順に `lean-worker` で `sorry` を埋める。
+次: Section 2 (`k4_classify`), Section 3 (`five_point_two_dist_structure`),
+Section 4 (`exists_dilationEquiv_of_dist_mul`) の順に `lean-worker` で `sorry` を埋める。
 
 Proof plan (ours; no paper read):
 1. Upper bound (`minimalDistinctDistances ℝ² 5 ≤ 2`): the regular pentagon
@@ -58,22 +57,95 @@ noncomputable def pentPt (k : Fin 5) : Plane :=
 lemma dist_sq_pentPt (i j : Fin 5) :
     dist (pentPt i) (pentPt j) ^ 2 =
       2 - 2 * Real.cos (2 * Real.pi * ((i : ℝ) - (j : ℝ)) / 5) := by
-  sorry
+  rw [EuclideanSpace.dist_sq_eq, Fin.sum_univ_two]
+  simp only [pentPt, WithLp.ofLp_toLp, Matrix.cons_val_zero, Matrix.cons_val_one,
+    Real.dist_eq, sq_abs]
+  have hsub : 2 * Real.pi * (i : ℝ) / 5 - 2 * Real.pi * (j : ℝ) / 5 =
+      2 * Real.pi * ((i : ℝ) - (j : ℝ)) / 5 := by ring
+  rw [← hsub, Real.cos_sub]
+  have hi := Real.sin_sq_add_cos_sq (2 * Real.pi * (i : ℝ) / 5)
+  have hj := Real.sin_sq_add_cos_sq (2 * Real.pi * (j : ℝ) / 5)
+  nlinarith
 
 /-- Distinct vertices of the regular pentagon determine at most two distances. -/
 lemma pentPt_dist_mem (i j : Fin 5) (hij : i ≠ j) :
     dist (pentPt i) (pentPt j) = √(2 - 2 * Real.cos (2 * Real.pi / 5)) ∨
     dist (pentPt i) (pentPt j) = √(2 - 2 * Real.cos (4 * Real.pi / 5)) := by
-  sorry
+  have hcos : Real.cos (2 * Real.pi * ((i : ℝ) - (j : ℝ)) / 5) = Real.cos (2 * Real.pi / 5) ∨
+      Real.cos (2 * Real.pi * ((i : ℝ) - (j : ℝ)) / 5) = Real.cos (4 * Real.pi / 5) := by
+    have hd : (i : ℤ) - (j : ℤ) = 1 ∨ (i : ℤ) - (j : ℤ) = -1 ∨
+        (i : ℤ) - (j : ℤ) = 4 ∨ (i : ℤ) - (j : ℤ) = -4 ∨
+        (i : ℤ) - (j : ℤ) = 2 ∨ (i : ℤ) - (j : ℤ) = -2 ∨
+        (i : ℤ) - (j : ℤ) = 3 ∨ (i : ℤ) - (j : ℤ) = -3 := by
+      have : (i : ℕ) ≠ (j : ℕ) := fun h => hij (Fin.ext h)
+      omega
+    have hcast : (i : ℝ) - (j : ℝ) = (((i : ℤ) - (j : ℤ) : ℤ) : ℝ) := by push_cast; rfl
+    rcases hd with h | h | h | h | h | h | h | h <;> rw [hcast, h] <;> push_cast
+    · left; ring_nf
+    · left
+      have : 2 * Real.pi * -1 / 5 = -(2 * Real.pi / 5) := by ring
+      rw [this, Real.cos_neg]
+    · left
+      have : 2 * Real.pi * 4 / 5 = 2 * Real.pi - 2 * Real.pi / 5 := by ring
+      rw [this, Real.cos_two_pi_sub]
+    · left
+      have : 2 * Real.pi * -4 / 5 = 2 * Real.pi / 5 - 2 * Real.pi := by ring
+      rw [this, Real.cos_sub_two_pi]
+    · right; ring_nf
+    · right
+      have : 2 * Real.pi * -2 / 5 = -(4 * Real.pi / 5) := by ring
+      rw [this, Real.cos_neg]
+    · right
+      have : 2 * Real.pi * 3 / 5 = 2 * Real.pi - 4 * Real.pi / 5 := by ring
+      rw [this, Real.cos_two_pi_sub]
+    · right
+      have : 2 * Real.pi * -3 / 5 = 4 * Real.pi / 5 - 2 * Real.pi := by ring
+      rw [this, Real.cos_sub_two_pi]
+  rcases hcos with h | h
+  · left
+    rw [← Real.sqrt_sq dist_nonneg, dist_sq_pentPt, h]
+  · right
+    rw [← Real.sqrt_sq dist_nonneg, dist_sq_pentPt, h]
 
 /-- The five vertices of the regular pentagon are pairwise distinct. -/
 lemma pentPt_injective : Function.Injective pentPt := by
-  sorry
+  intro i j hij
+  have h0 : dist (pentPt i) (pentPt j) ^ 2 = 0 := by simp [hij]
+  rw [dist_sq_pentPt] at h0
+  have hcos : Real.cos (2 * Real.pi * ((i : ℝ) - (j : ℝ)) / 5) = 1 := by linarith
+  have hi : (i : ℝ) < 5 := by exact_mod_cast i.isLt
+  have hj : (j : ℝ) < 5 := by exact_mod_cast j.isLt
+  have hi0 : (0 : ℝ) ≤ i := Nat.cast_nonneg _
+  have hj0 : (0 : ℝ) ≤ j := Nat.cast_nonneg _
+  have hlo : -(2 * Real.pi) < 2 * Real.pi * ((i : ℝ) - (j : ℝ)) / 5 := by
+    nlinarith [Real.pi_pos]
+  have hhi : 2 * Real.pi * ((i : ℝ) - (j : ℝ)) / 5 < 2 * Real.pi := by
+    nlinarith [Real.pi_pos]
+  have hx0 : 2 * Real.pi * ((i : ℝ) - (j : ℝ)) / 5 = 0 :=
+    (Real.cos_eq_one_iff_of_lt_of_lt hlo hhi).mp hcos
+  have heq : (i : ℝ) = (j : ℝ) := by nlinarith [Real.pi_pos]
+  exact Fin.ext (Nat.cast_injective heq)
 
 /-- Five points in `ℝ²` can determine at most `2` distinct distances. -/
 lemma minimalDistinctDistances_five_le_two :
     minimalDistinctDistances Plane 5 ≤ 2 := by
-  sorry
+  let P : Finset Plane := Finset.univ.image pentPt
+  have hcard : P.card = 5 := by
+    rw [Finset.card_image_of_injective _ pentPt_injective, Finset.card_univ, Fintype.card_fin]
+  have hdist : distinctDistances P ≤ 2 := by
+    let D : Finset ℝ :=
+      {√(2 - 2 * Real.cos (2 * Real.pi / 5)), √(2 - 2 * Real.cos (4 * Real.pi / 5))}
+    have hsub : distanceSet P ⊆ D := by
+      intro r hr
+      simp only [distanceSet, Finset.mem_image, Finset.mem_offDiag, P, Finset.mem_univ,
+        true_and] at hr
+      rcases hr with ⟨⟨p, q⟩, ⟨⟨i, rfl⟩, ⟨j, rfl⟩, hpq⟩, rfl⟩
+      have hij : i ≠ j := fun h => hpq (congrArg pentPt h)
+      simpa [D] using pentPt_dist_mem i j hij
+    calc distinctDistances P = (distanceSet P).card := rfl
+      _ ≤ D.card := Finset.card_le_card hsub
+      _ ≤ 2 := Finset.card_le_two
+  exact le_trans (Nat.sInf_le ⟨P, hcard, rfl⟩) hdist
 
 -- ### Section 2: Cayley–Menger determinant and `K₄` classification
 
