@@ -662,6 +662,314 @@ instance : DecidableRel isC5Edge := fun i j => by
 noncomputable def pentPt (k : Fin 5) : Plane :=
   mkPt (Real.cos (2 * Real.pi * (k : ℝ) / 5)) (Real.sin (2 * Real.pi * (k : ℝ) / 5))
 
+/-- Linear polynomial `a + b * s` over `ℤ`. -/
+abbrev Poly1 := ℤ × ℤ
+
+/-- Quadratic polynomial `a + b * s + c * s²` over `ℤ`. -/
+abbrev Poly2 := ℤ × ℤ × ℤ
+
+/-- Cubic polynomial `a + b * s + c * s² + d * s³` over `ℤ`. -/
+abbrev Poly3 := ℤ × ℤ × ℤ × ℤ
+
+/-- Evaluate a `Poly1` at `s : ℝ`. -/
+def eval1 (p : Poly1) (s : ℝ) : ℝ := (p.1 : ℝ) + (p.2 : ℝ) * s
+
+/-- Evaluate a `Poly2` at `s : ℝ`. -/
+def eval2 (p : Poly2) (s : ℝ) : ℝ := (p.1 : ℝ) + (p.2.1 : ℝ) * s + (p.2.2 : ℝ) * s ^ 2
+
+/-- Evaluate a `Poly3` at `s : ℝ`. -/
+def eval3 (p : Poly3) (s : ℝ) : ℝ :=
+  (p.1 : ℝ) + (p.2.1 : ℝ) * s + (p.2.2.1 : ℝ) * s ^ 2 + (p.2.2.2 : ℝ) * s ^ 3
+
+/-- Encode a Boolean edge weight (`false ↦ 1`, `true ↦ s`) as a `Poly1`. -/
+def bitLin (b : Bool) : Poly1 := if b then (0, 1) else (1, 0)
+
+/-- Sum of two `Poly1`s. -/
+def add1 (p q : Poly1) : Poly1 := (p.1 + q.1, p.2 + q.2)
+
+/-- Difference of two `Poly1`s. -/
+def sub1 (p q : Poly1) : Poly1 := (p.1 - q.1, p.2 - q.2)
+
+/-- Double of a `Poly1`. -/
+def double1 (p : Poly1) : Poly1 := (2 * p.1, 2 * p.2)
+
+/-- Product of two `Poly1`s as a `Poly2`. -/
+def mul11 (p q : Poly1) : Poly2 := (p.1 * q.1, p.1 * q.2 + p.2 * q.1, p.2 * q.2)
+
+/-- Difference of two `Poly2`s. -/
+def sub2 (p q : Poly2) : Poly2 := (p.1 - q.1, p.2.1 - q.2.1, p.2.2 - q.2.2)
+
+/-- Product of a `Poly1` and a `Poly2` as a `Poly3`. -/
+def mul12 (p : Poly1) (q : Poly2) : Poly3 :=
+  (p.1 * q.1, p.1 * q.2.1 + p.2 * q.1, p.1 * q.2.2 + p.2 * q.2.1, p.2 * q.2.2)
+
+/-- Sum of two `Poly3`s. -/
+def add3 (p q : Poly3) : Poly3 :=
+  (p.1 + q.1, p.2.1 + q.2.1, p.2.2.1 + q.2.2.1, p.2.2.2 + q.2.2.2)
+
+/-- Difference of two `Poly3`s. -/
+def sub3 (p q : Poly3) : Poly3 :=
+  (p.1 - q.1, p.2.1 - q.2.1, p.2.2.1 - q.2.2.1, p.2.2.2 - q.2.2.2)
+
+/-- Exact cubic coefficients of `cayleyMengerPoly` for 6 Boolean edge weights (`false ↦ 1`, `true ↦ s`). -/
+def cmPoly4 (b01 b02 b03 b12 b13 b23 : Bool) : Poly3 :=
+  let d01 := bitLin b01
+  let d02 := bitLin b02
+  let d03 := bitLin b03
+  let d12 := bitLin b12
+  let d13 := bitLin b13
+  let d23 := bitLin b23
+  let g11 := double1 d01
+  let g22 := double1 d02
+  let g33 := double1 d03
+  let g12 := sub1 (add1 d01 d02) d12
+  let g13 := sub1 (add1 d01 d03) d13
+  let g23 := sub1 (add1 d02 d03) d23
+  let t1 := mul12 g11 (sub2 (mul11 g22 g33) (mul11 g23 g23))
+  let t2 := mul12 g12 (sub2 (mul11 g12 g33) (mul11 g23 g13))
+  let t3 := mul12 g13 (sub2 (mul11 g12 g23) (mul11 g22 g13))
+  add3 (sub3 t1 t2) t3
+
+/-- `eval3 (cmPoly4 ...)` matches `AquiferMemo.cayleyMengerPoly` at `{1, s}`. -/
+lemma eval3_cmPoly4 (s : ℝ) (b01 b02 b03 b12 b13 b23 : Bool) :
+    eval3 (cmPoly4 b01 b02 b03 b12 b13 b23) s =
+      AquiferMemo.cayleyMengerPoly
+        (if b01 then s else 1) (if b02 then s else 1) (if b03 then s else 1)
+        (if b12 then s else 1) (if b13 then s else 1) (if b23 then s else 1) := by
+  have hbit : ∀ b : Bool, eval1 (bitLin b) s = if b then s else 1 := fun b => by
+    cases b <;> simp [eval1, bitLin]
+  have hadd1 : ∀ p q, eval1 (add1 p q) s = eval1 p s + eval1 q s := fun p q => by
+    simp only [eval1, add1]; push_cast; ring
+  have hsub1 : ∀ p q, eval1 (sub1 p q) s = eval1 p s - eval1 q s := fun p q => by
+    simp only [eval1, sub1]; push_cast; ring
+  have hdouble1 : ∀ p, eval1 (double1 p) s = 2 * eval1 p s := fun p => by
+    simp only [eval1, double1]; push_cast; ring
+  have hmul11 : ∀ p q, eval2 (mul11 p q) s = eval1 p s * eval1 q s := fun p q => by
+    simp only [eval1, eval2, mul11]; push_cast; ring
+  have hsub2 : ∀ p q, eval2 (sub2 p q) s = eval2 p s - eval2 q s := fun p q => by
+    simp only [eval2, sub2]; push_cast; ring
+  have hmul12 : ∀ p q, eval3 (mul12 p q) s = eval1 p s * eval2 q s := fun p q => by
+    simp only [eval1, eval2, eval3, mul12]; push_cast; ring
+  have hadd3 : ∀ p q, eval3 (add3 p q) s = eval3 p s + eval3 q s := fun p q => by
+    simp only [eval3, add3]; push_cast; ring
+  have hsub3 : ∀ p q, eval3 (sub3 p q) s = eval3 p s - eval3 q s := fun p q => by
+    simp only [eval3, sub3]; push_cast; ring
+  simp only [cmPoly4, AquiferMemo.cayleyMengerPoly, hadd3, hsub3, hmul12, hsub2, hmul11,
+    hdouble1, hsub1, hadd1, hbit]
+
+/-- Root class of a 2-colored `K₄` Cayley-Menger polynomial for `s > 1`:
+`0` = no root `> 1`, `1` = `s = 2`, `2` = `s = 3`, `3` = `s² - 3s + 1 = 0`, `4` = `s² - 4s + 1 = 0`. -/
+def k4RootClass (b01 b02 b03 b12 b13 b23 : Bool) : Fin 5 :=
+  match cmPoly4 b01 b02 b03 b12 b13 b23 with
+  | (0, 0, 8, -4) => 1
+  | (0, 0, 6, -2) => 2
+  | (0, 6, -2, 0) => 2
+  | (-2, 4, 4, -2) => 3
+  | (-2, 8, -2, 0) => 4
+  | (0, -2, 8, -2) => 4
+  | _ => 0
+
+/-- All 64 Boolean 2-colorings of `K₄` produce one of 11 explicit cubic polynomials. -/
+lemma cmPoly4_cases (b01 b02 b03 b12 b13 b23 : Bool) :
+    cmPoly4 b01 b02 b03 b12 b13 b23 = (-4, 8, 0, 0) ∨
+    cmPoly4 b01 b02 b03 b12 b13 b23 = (-2, 6, 0, 0) ∨
+    cmPoly4 b01 b02 b03 b12 b13 b23 = (0, -2, 6, 0) ∨
+    cmPoly4 b01 b02 b03 b12 b13 b23 = (0, 0, 0, 4) ∨
+    cmPoly4 b01 b02 b03 b12 b13 b23 = (4, 0, 0, 0) ∨
+    cmPoly4 b01 b02 b03 b12 b13 b23 = (0, 0, 8, -4) ∨
+    cmPoly4 b01 b02 b03 b12 b13 b23 = (0, 0, 6, -2) ∨
+    cmPoly4 b01 b02 b03 b12 b13 b23 = (0, 6, -2, 0) ∨
+    cmPoly4 b01 b02 b03 b12 b13 b23 = (-2, 4, 4, -2) ∨
+    cmPoly4 b01 b02 b03 b12 b13 b23 = (-2, 8, -2, 0) ∨
+    cmPoly4 b01 b02 b03 b12 b13 b23 = (0, -2, 8, -2) := by
+  cases b01 <;> cases b02 <;> cases b03 <;> cases b12 <;> cases b13 <;> cases b23 <;> decide
+
+/-- If a 2-colored `K₄` has a vanishing Cayley-Menger polynomial at `s > 1`, then `s` satisfies
+the root equation corresponding to `k4RootClass`. -/
+lemma k4RootClass_spec {s : ℝ} (hs : 1 < s) (b01 b02 b03 b12 b13 b23 : Bool)
+    (h0 : eval3 (cmPoly4 b01 b02 b03 b12 b13 b23) s = 0) :
+    (k4RootClass b01 b02 b03 b12 b13 b23 = 1 ∧ s = 2) ∨
+    (k4RootClass b01 b02 b03 b12 b13 b23 = 2 ∧ s = 3) ∨
+    (k4RootClass b01 b02 b03 b12 b13 b23 = 3 ∧ s ^ 2 - 3 * s + 1 = 0) ∨
+    (k4RootClass b01 b02 b03 b12 b13 b23 = 4 ∧ s ^ 2 - 4 * s + 1 = 0) := by
+  rcases cmPoly4_cases b01 b02 b03 b12 b13 b23 with
+    h | h | h | h | h | h | h | h | h | h | h
+  · rw [h] at h0; simp only [eval3] at h0; push_cast at h0; nlinarith
+  · rw [h] at h0; simp only [eval3] at h0; push_cast at h0; nlinarith
+  · rw [h] at h0; simp only [eval3] at h0; push_cast at h0; nlinarith
+  · rw [h] at h0; simp only [eval3] at h0; push_cast at h0; nlinarith [sq_nonneg s]
+  · rw [h] at h0; simp only [eval3] at h0; push_cast at h0; linarith
+  · left
+    refine ⟨by simp [k4RootClass, h], ?_⟩
+    rw [h] at h0; simp only [eval3] at h0; push_cast at h0
+    have hfac : 4 * s ^ 2 * (2 - s) = 0 := by linarith
+    have hs2 : 0 < 4 * s ^ 2 := by positivity
+    nlinarith
+  · right; left
+    refine ⟨by simp [k4RootClass, h], ?_⟩
+    rw [h] at h0; simp only [eval3] at h0; push_cast at h0
+    have hfac : 2 * s ^ 2 * (3 - s) = 0 := by linarith
+    have hs2 : 0 < 2 * s ^ 2 := by positivity
+    nlinarith
+  · right; left
+    refine ⟨by simp [k4RootClass, h], ?_⟩
+    rw [h] at h0; simp only [eval3] at h0; push_cast at h0
+    have hfac : 2 * s * (3 - s) = 0 := by linarith
+    nlinarith
+  · right; right; left
+    refine ⟨by simp [k4RootClass, h], ?_⟩
+    rw [h] at h0; simp only [eval3] at h0; push_cast at h0
+    have hfac : (-2 * (s + 1)) * (s ^ 2 - 3 * s + 1) = 0 := by linarith
+    rcases mul_eq_zero.mp hfac with h1 | h2
+    · linarith
+    · exact h2
+  · right; right; right
+    refine ⟨by simp [k4RootClass, h], ?_⟩
+    rw [h] at h0; simp only [eval3] at h0; push_cast at h0
+    linarith
+  · right; right; right
+    refine ⟨by simp [k4RootClass, h], ?_⟩
+    rw [h] at h0; simp only [eval3] at h0; push_cast at h0
+    have hfac : (-2 * s) * (s ^ 2 - 4 * s + 1) = 0 := by linarith
+    rcases mul_eq_zero.mp hfac with h1 | h2
+    · linarith
+    · exact h2
+
+/-- Prepend a single least-significant bit `b` to `n`. -/
+def consBit (b : Bool) (n : ℕ) : ℕ := 2 * n + if b then 1 else 0
+
+/-- Bit `0` of `consBit b n` is `b`. -/
+lemma consBit_testBit_zero (b : Bool) (n : ℕ) : (consBit b n).testBit 0 = b := by
+  cases b <;> simp [consBit, Nat.testBit_zero]
+
+/-- Bit `k + 1` of `consBit b n` is bit `k` of `n`. -/
+lemma consBit_testBit_succ (b : Bool) (n k : ℕ) :
+    (consBit b n).testBit (k + 1) = n.testBit k := by
+  cases b <;> simp [consBit, Nat.testBit_succ]
+  have : (2 * n + 1) / 2 = n := by omega
+  rw [this]
+
+/-- Bit index (in `0..9`) for an unordered pair of distinct vertices in `Fin 5`. -/
+def k5EdgeBit (i j : Fin 5) : ℕ :=
+  match i.val, j.val with
+  | 0, 1 | 1, 0 => 0
+  | 0, 2 | 2, 0 => 1
+  | 0, 3 | 3, 0 => 2
+  | 0, 4 | 4, 0 => 3
+  | 1, 2 | 2, 1 => 4
+  | 1, 3 | 3, 1 => 5
+  | 1, 4 | 4, 1 => 6
+  | 2, 3 | 3, 2 => 7
+  | 2, 4 | 4, 2 => 8
+  | _, _ => 9
+
+/-- Read edge `(i, j)` of a 2-coloring of `K₅` encoded as `mask : Fin 1024`. -/
+def k5Edge (mask : Fin 1024) (i j : Fin 5) : Bool :=
+  mask.val.testBit (k5EdgeBit i j)
+
+/-- Combine two 5-bit indices `(hi, lo) : Fin 32 × Fin 32` into `Fin 1024`. -/
+def joinMask (hi lo : Fin 32) : Fin 1024 :=
+  ⟨hi.val * 32 + lo.val, by omega⟩
+
+/-- Encode a symmetric edge coloring `f : Fin 5 → Fin 5 → Bool` as a `Fin 1024` bitmask. -/
+def mkK5Mask (f : Fin 5 → Fin 5 → Bool) : Fin 1024 :=
+  ⟨consBit (f 0 1) (consBit (f 0 2) (consBit (f 0 3) (consBit (f 0 4)
+    (consBit (f 1 2) (consBit (f 1 3) (consBit (f 1 4)
+      (consBit (f 2 3) (consBit (f 2 4) (consBit (f 3 4) 0))))))))), by
+    have hlt : ∀ b n m, n < m → consBit b n < 2 * m := fun b n m h => by
+      cases b <;> simp [consBit] <;> omega
+    exact hlt _ _ 512 (hlt _ _ 256 (hlt _ _ 128 (hlt _ _ 64 (hlt _ _ 32
+      (hlt _ _ 16 (hlt _ _ 8 (hlt _ _ 4 (hlt _ _ 2 (hlt _ _ 1 (by omega))))))))))⟩
+
+/-- Reading back from `mkK5Mask f` recovers `f i j` for any symmetric `f` and `i ≠ j`. -/
+lemma k5Edge_mkK5Mask (f : Fin 5 → Fin 5 → Bool) (hsym : ∀ i j, f i j = f j i)
+    (i j : Fin 5) (hij : i ≠ j) :
+    k5Edge (mkK5Mask f) i j = f i j := by
+  fin_cases i <;> fin_cases j <;> try exact absurd rfl hij
+  all_goals
+    dsimp only [k5Edge, mkK5Mask, k5EdgeBit]
+    simp only [consBit_testBit_succ, consBit_testBit_zero]
+    first | rfl | exact hsym _ _
+
+/-- `K₄` root class of the 4-tuple `(a, b, c, d)` inside a `K₅` bitmask. -/
+def k5QuadClass (mask : Fin 1024) (a b c d : Fin 5) : Fin 5 :=
+  k4RootClass (k5Edge mask a b) (k5Edge mask a c) (k5Edge mask a d)
+    (k5Edge mask b c) (k5Edge mask b d) (k5Edge mask c d)
+
+/-- Whether all five `K₄` subsets of `K₅` encoded by `mask` have root class `r`. -/
+def k5AllClass (mask : Fin 1024) (r : Fin 5) : Bool :=
+  k5QuadClass mask 1 2 3 4 == r &&
+  k5QuadClass mask 0 2 3 4 == r &&
+  k5QuadClass mask 0 1 3 4 == r &&
+  k5QuadClass mask 0 1 2 4 == r &&
+  k5QuadClass mask 0 1 2 3 == r
+
+/-- No 2-coloring of `K₅` has all five `K₄` subsets in root class `1` (`s = 2`). -/
+lemma k5_no_class1 (mask : Fin 1024) : k5AllClass mask 1 = false := by
+  have h : ∀ hi lo : Fin 32, k5AllClass (joinMask hi lo) 1 = false := by decide
+  have heq : joinMask ⟨mask.val / 32, by omega⟩ ⟨mask.val % 32, by omega⟩ = mask := by
+    ext; simp [joinMask]; omega
+  rw [← heq]
+  exact h _ _
+
+/-- No 2-coloring of `K₅` has all five `K₄` subsets in root class `4` (`s² - 4s + 1 = 0`). -/
+lemma k5_no_class4 (mask : Fin 1024) : k5AllClass mask 4 = false := by
+  have h : ∀ hi lo : Fin 32, k5AllClass (joinMask hi lo) 4 = false := by decide
+  have heq : joinMask ⟨mask.val / 32, by omega⟩ ⟨mask.val % 32, by omega⟩ = mask := by
+    ext; simp [joinMask]; omega
+  rw [← heq]
+  exact h _ _
+
+/-- Every 2-coloring of `K₅` with all five `K₄` subsets in root class `2` (`s = 3`) contains an
+equilateral `true`-triangle `(a, b, c)` and two distinct vertices `u ≠ v` joined to `a, b, c` by
+`false`-edges. -/
+lemma k5_class2_dup (mask : Fin 1024) (hm : k5AllClass mask 2 = true) :
+    ∃ a b c u v : Fin 5,
+      a ≠ b ∧ a ≠ c ∧ b ≠ c ∧ u ≠ v ∧
+      u ≠ a ∧ u ≠ b ∧ u ≠ c ∧ v ≠ a ∧ v ≠ b ∧ v ≠ c ∧
+      k5Edge mask a b = true ∧ k5Edge mask a c = true ∧ k5Edge mask b c = true ∧
+      k5Edge mask u a = false ∧ k5Edge mask u b = false ∧ k5Edge mask u c = false ∧
+      k5Edge mask v a = false ∧ k5Edge mask v b = false ∧ k5Edge mask v c = false := by
+  have h : ∀ hi lo : Fin 32, k5AllClass (joinMask hi lo) 2 = true →
+      ∃ a b c u v : Fin 5,
+        a ≠ b ∧ a ≠ c ∧ b ≠ c ∧ u ≠ v ∧
+        u ≠ a ∧ u ≠ b ∧ u ≠ c ∧ v ≠ a ∧ v ≠ b ∧ v ≠ c ∧
+        k5Edge (joinMask hi lo) a b = true ∧ k5Edge (joinMask hi lo) a c = true ∧
+        k5Edge (joinMask hi lo) b c = true ∧
+        k5Edge (joinMask hi lo) u a = false ∧ k5Edge (joinMask hi lo) u b = false ∧
+        k5Edge (joinMask hi lo) u c = false ∧
+        k5Edge (joinMask hi lo) v a = false ∧ k5Edge (joinMask hi lo) v b = false ∧
+        k5Edge (joinMask hi lo) v c = false := by decide
+  have heq : joinMask ⟨mask.val / 32, by omega⟩ ⟨mask.val % 32, by omega⟩ = mask := by
+    ext; simp [joinMask]; omega
+  rw [← heq] at hm ⊢
+  exact h _ _ hm
+
+/-- Every 2-coloring of `K₅` with all five `K₄` subsets in root class `3` (`s² - 3s + 1 = 0`)
+admits a cyclic ordering `(0, b, c, d, e)` whose `C₅` edges are `false` and diagonals are `true`. -/
+lemma k5_class3_c5 (mask : Fin 1024) (hm : k5AllClass mask 3 = true) :
+    ∃ b c d e : Fin 5,
+      (0 : Fin 5) ≠ b ∧ (0 : Fin 5) ≠ c ∧ (0 : Fin 5) ≠ d ∧ (0 : Fin 5) ≠ e ∧
+      b ≠ c ∧ b ≠ d ∧ b ≠ e ∧ c ≠ d ∧ c ≠ e ∧ d ≠ e ∧
+      k5Edge mask 0 b = false ∧ k5Edge mask b c = false ∧ k5Edge mask c d = false ∧
+      k5Edge mask d e = false ∧ k5Edge mask e 0 = false ∧
+      k5Edge mask 0 c = true ∧ k5Edge mask 0 d = true ∧ k5Edge mask b d = true ∧
+      k5Edge mask b e = true ∧ k5Edge mask c e = true := by
+  have h : ∀ hi lo : Fin 32, k5AllClass (joinMask hi lo) 3 = true →
+      ∃ b c d e : Fin 5,
+        (0 : Fin 5) ≠ b ∧ (0 : Fin 5) ≠ c ∧ (0 : Fin 5) ≠ d ∧ (0 : Fin 5) ≠ e ∧
+        b ≠ c ∧ b ≠ d ∧ b ≠ e ∧ c ≠ d ∧ c ≠ e ∧ d ≠ e ∧
+        k5Edge (joinMask hi lo) 0 b = false ∧ k5Edge (joinMask hi lo) b c = false ∧
+        k5Edge (joinMask hi lo) c d = false ∧ k5Edge (joinMask hi lo) d e = false ∧
+        k5Edge (joinMask hi lo) e 0 = false ∧
+        k5Edge (joinMask hi lo) 0 c = true ∧ k5Edge (joinMask hi lo) 0 d = true ∧
+        k5Edge (joinMask hi lo) b d = true ∧ k5Edge (joinMask hi lo) b e = true ∧
+        k5Edge (joinMask hi lo) c e = true := by decide
+  have heq : joinMask ⟨mask.val / 32, by omega⟩ ⟨mask.val % 32, by omega⟩ = mask := by
+    ext; simp [joinMask]; omega
+  rw [← heq] at hm ⊢
+  exact h _ _ hm
+
 /-- Any 5 points in `ℝ²` with pairwise squared distances in `{1, s}` (`s > 1`) satisfy
 `s² - 3s + 1 = 0` and can be reordered so that edges of `C₅` have squared distance `1` and
 non-edges have squared distance `s`. -/
@@ -672,7 +980,557 @@ lemma five_pts_two_dists_pentagon {p : Fin 5 → Plane} {s : ℝ}
       ∃ σ : Equiv.Perm (Fin 5), ∀ i j : Fin 5, i ≠ j →
         (isC5Edge i j → dist (p (σ i)) (p (σ j)) ^ 2 = 1) ∧
         (¬ isC5Edge i j → dist (p (σ i)) (p (σ j)) ^ 2 = s) := by
-  sorry
+  classical
+  let f : Fin 5 → Fin 5 → Bool := fun i j => decide (dist (p i) (p j) ^ 2 = s)
+  have hfsym : ∀ i j, f i j = f j i := fun i j => by simp [f, dist_comm]
+  let mask : Fin 1024 := mkK5Mask f
+  have hdist_edge : ∀ i j : Fin 5, i ≠ j →
+      dist (p i) (p j) ^ 2 = if k5Edge mask i j then s else 1 := by
+    intro i j hij
+    rw [k5Edge_mkK5Mask f hfsym i j hij]
+    simp only [f]
+    rcases hdist i j hij with h1 | hs'
+    · simp [h1, hs.ne]
+    · simp [hs']
+  have hquad : ∀ a b c d : Fin 5,
+      a ≠ b → a ≠ c → a ≠ d → b ≠ c → b ≠ d → c ≠ d →
+      (k5QuadClass mask a b c d = 1 ∧ s = 2) ∨
+      (k5QuadClass mask a b c d = 2 ∧ s = 3) ∨
+      (k5QuadClass mask a b c d = 3 ∧ s ^ 2 - 3 * s + 1 = 0) ∨
+      (k5QuadClass mask a b c d = 4 ∧ s ^ 2 - 4 * s + 1 = 0) := by
+    intro a b c d hab hac had hbc hbd hcd
+    have hcm := AquiferMemo.cayleyMengerPoly_eq_zero (p a) (p b) (p c) (p d)
+    rw [hdist_edge a b hab, hdist_edge a c hac, hdist_edge a d had,
+      hdist_edge b c hbc, hdist_edge b d hbd, hdist_edge c d hcd,
+      ← eval3_cmPoly4] at hcm
+    exact k4RootClass_spec hs _ _ _ _ _ _ hcm
+  have hq0 := hquad 1 2 3 4 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+  have hq1 := hquad 0 2 3 4 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+  have hq2 := hquad 0 1 3 4 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+  have hq3 := hquad 0 1 2 4 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+  have hq4 := hquad 0 1 2 3 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+  have hdisj : ∀ r : Fin 5,
+      ((r = 1 ∧ s = 2) ∨ (r = 2 ∧ s = 3) ∨ (r = 3 ∧ s ^ 2 - 3 * s + 1 = 0) ∨
+        (r = 4 ∧ s ^ 2 - 4 * s + 1 = 0)) →
+      (s = 2 → r = 1) ∧ (s = 3 → r = 2) ∧ (s ^ 2 - 3 * s + 1 = 0 → r = 3) ∧
+        (s ^ 2 - 4 * s + 1 = 0 → r = 4) := by
+    intro r hr
+    rcases hr with ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ | ⟨rfl, h⟩ <;>
+      refine ⟨fun _ => ?_, fun _ => ?_, fun _ => ?_, fun _ => ?_⟩ <;>
+      first | rfl | nlinarith
+  rcases hq0 with ⟨hc0, hs2⟩ | ⟨hc0, hs3⟩ | ⟨hc0, hs_phi⟩ | ⟨hc0, hs4⟩
+  · -- `s = 2`: impossible by `k5_no_class1`
+    have hall : k5AllClass mask 1 = true := by
+      simp only [k5AllClass, hc0, (hdisj _ hq1).1 hs2, (hdisj _ hq2).1 hs2,
+        (hdisj _ hq3).1 hs2, (hdisj _ hq4).1 hs2, beq_self_eq_true, Bool.and_self]
+    exact absurd hall (by simp [k5_no_class1 mask])
+  · -- `s = 3`: impossible by `eq_of_dist_sq_eq_three`
+    have hall : k5AllClass mask 2 = true := by
+      simp only [k5AllClass, hc0, (hdisj _ hq1).2.1 hs3, (hdisj _ hq2).2.1 hs3,
+        (hdisj _ hq3).2.1 hs3, (hdisj _ hq4).2.1 hs3, beq_self_eq_true, Bool.and_self]
+    obtain ⟨a, b, c, u, v, hab, hac, hbc, huv, hua, hub, huc, hva, hvb, hvc,
+      eab, eac, ebc, eua, eub, euc, eva, evb, evc⟩ := k5_class2_dup mask hall
+    have hdet :
+        ((p b).ofLp 0 - (p a).ofLp 0) * ((p c).ofLp 1 - (p a).ofLp 1) -
+          ((p b).ofLp 1 - (p a).ofLp 1) * ((p c).ofLp 0 - (p a).ofLp 0) ≠ 0 := by
+      intro h0
+      have hsq := AquiferMemo.four_mul_plane_det_sq (p a) (p b) (p c)
+      rw [h0, hdist_edge a b hab, hdist_edge a c hac, hdist_edge b c hbc,
+        eab, eac, ebc, hs3] at hsq
+      norm_num at hsq
+    have hpu_pv : p u = p v :=
+      AquiferMemo.eq_of_dist_sq_eq_three hdet
+        (by rw [hdist_edge u a hua, hdist_edge v a hva, eua, eva])
+        (by rw [hdist_edge u b hub, hdist_edge v b hvb, eub, evb])
+        (by rw [hdist_edge u c huc, hdist_edge v c hvc, euc, evc])
+    have h0 : dist (p u) (p v) ^ 2 = 0 := by simp [hpu_pv]
+    rcases hdist u v huv with h1 | h2 <;> linarith
+  · -- `s² - 3s + 1 = 0`: `C₅` ordering
+    have hall : k5AllClass mask 3 = true := by
+      simp only [k5AllClass, hc0, (hdisj _ hq1).2.2.1 hs_phi, (hdisj _ hq2).2.2.1 hs_phi,
+        (hdisj _ hq3).2.2.1 hs_phi, (hdisj _ hq4).2.2.1 hs_phi, beq_self_eq_true, Bool.and_self]
+    obtain ⟨b, c, d, e, h0b, h0c, h0d, h0e, hbc, hbd, hbe, hcd, hce, hde,
+      e0b, ebc, ecd, ede, ee0, e0c, e0d, ebd, ebe, ece⟩ := k5_class3_c5 mask hall
+    let g : Fin 5 → Fin 5 := ![0, b, c, d, e]
+    have hginj : Function.Injective g := by
+      intro i j hij
+      fin_cases i <;> fin_cases j <;> simp only [g] at hij ⊢ <;>
+        first | exact absurd hij h0b | exact absurd hij h0c | exact absurd hij h0d |
+          exact absurd hij h0e | exact absurd hij hbc | exact absurd hij hbd |
+          exact absurd hij hbe | exact absurd hij hcd | exact absurd hij hce |
+          exact absurd hij hde | exact absurd hij.symm h0b | exact absurd hij.symm h0c |
+          exact absurd hij.symm h0d | exact absurd hij.symm h0e | exact absurd hij.symm hbc |
+          exact absurd hij.symm hbd | exact absurd hij.symm hbe | exact absurd hij.symm hcd |
+          exact absurd hij.symm hce | exact absurd hij.symm hde
+    let σ : Equiv.Perm (Fin 5) := Equiv.ofBijective g (Finite.injective_iff_bijective.mp hginj)
+    have hsym_e : ∀ x y : Fin 5, k5Edge mask x y = k5Edge mask y x := fun x y => by
+      fin_cases x <;> fin_cases y <;> rfl
+    have hfalse : ∀ i j : Fin 5, isC5Edge i j → k5Edge mask (g i) (g j) = false := by
+      intro i j hij
+      fin_cases i <;> fin_cases j <;> simp only [isC5Edge] at hij <;>
+        try (exfalso; revert hij; decide)
+      all_goals
+        simp only [g]
+        first
+          | exact e0b | exact ebc | exact ecd | exact ede | exact ee0
+          | (rw [hsym_e]; exact e0b) | (rw [hsym_e]; exact ebc) | (rw [hsym_e]; exact ecd)
+          | (rw [hsym_e]; exact ede) | (rw [hsym_e]; exact ee0)
+    have htrue : ∀ i j : Fin 5, i ≠ j → ¬ isC5Edge i j → k5Edge mask (g i) (g j) = true := by
+      intro i j hij hnc
+      fin_cases i <;> fin_cases j <;>
+        first
+          | exact absurd rfl hij
+          | exact absurd (by decide) hnc
+          | (simp only [g]
+             first
+               | exact e0c | exact e0d | exact ebd | exact ebe | exact ece
+               | (rw [hsym_e]; exact e0c) | (rw [hsym_e]; exact e0d) | (rw [hsym_e]; exact ebd)
+               | (rw [hsym_e]; exact ebe) | (rw [hsym_e]; exact ece))
+    refine ⟨hs_phi, σ, fun i j hij => ?_⟩
+    have hne : σ i ≠ σ j := fun h => hij (σ.injective h)
+    rw [hdist_edge (σ i) (σ j) hne]
+    exact ⟨fun hc => by simp [σ, hfalse i j hc], fun hnc => by simp [σ, htrue i j hij hnc]⟩
+  · -- `s² - 4s + 1 = 0`: impossible by `k5_no_class4`
+    have hall : k5AllClass mask 4 = true := by
+      simp only [k5AllClass, hc0, (hdisj _ hq1).2.2.2 hs4, (hdisj _ hq2).2.2.2 hs4,
+        (hdisj _ hq3).2.2.2 hs4, (hdisj _ hq4).2.2.2 hs4, beq_self_eq_true, Bool.and_self]
+    exact absurd hall (by simp [k5_no_class4 mask])
+
+/-- The golden ratio `φ = (1 + √5) / 2`. -/
+noncomputable def phi : ℝ := (1 + Real.sqrt 5) / 2
+
+/-- Defining quadratic identity `φ² = φ + 1`. -/
+lemma phi_sq : phi ^ 2 = phi + 1 := by
+  have h5 : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
+  simp only [phi]
+  nlinarith
+
+/-- Lower and upper bounds `1 < φ < 2`. -/
+lemma phi_bounds : 1 < phi ∧ phi < 2 := by
+  have h5 : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
+  have h5pos : 0 < Real.sqrt 5 := Real.sqrt_pos.mpr (by norm_num)
+  simp only [phi]
+  constructor <;> nlinarith
+
+/-- Exact value `cos (2π / 5) = (φ - 1) / 2`. -/
+lemma cos_two_pi_div_five : Real.cos (2 * Real.pi / 5) = (phi - 1) / 2 := by
+  have h : 2 * Real.pi / 5 = 2 * (Real.pi / 5) := by ring
+  rw [h, Real.cos_two_mul, Real.cos_pi_div_five]
+  have h5 : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
+  simp only [phi]
+  nlinarith
+
+/-- Exact value `cos (4π / 5) = -φ / 2`. -/
+lemma cos_four_pi_div_five : Real.cos (4 * Real.pi / 5) = -phi / 2 := by
+  have h : 4 * Real.pi / 5 = Real.pi - Real.pi / 5 := by ring
+  rw [h, Real.cos_pi_sub, Real.cos_pi_div_five]
+  simp only [phi]
+  ring
+
+/-- `pentPt ⟨n % 5, _⟩` agrees with `(cos (2πn/5), sin (2πn/5))` for every `n : ℕ`. -/
+lemma pentPt_natCast (n : ℕ) :
+    pentPt ⟨n % 5, Nat.mod_lt n (by omega)⟩ =
+      mkPt (Real.cos (2 * Real.pi * (n : ℝ) / 5)) (Real.sin (2 * Real.pi * (n : ℝ) / 5)) := by
+  have hdiv : (n : ℝ) = ((n % 5 : ℕ) : ℝ) + 5 * ((n / 5 : ℕ) : ℝ) := by
+    exact_mod_cast (Nat.mod_add_div n 5).symm.trans (by ring)
+  have hang : 2 * Real.pi * (n : ℝ) / 5 =
+      2 * Real.pi * ((n % 5 : ℕ) : ℝ) / 5 + ((n / 5 : ℕ) : ℝ) * (2 * Real.pi) := by
+    rw [hdiv]; ring
+  simp only [pentPt, hang, Real.cos_add_nat_mul_two_pi, Real.sin_add_nat_mul_two_pi]
+
+/-- Every vertex of the unit regular pentagon lies on the unit circle. -/
+lemma norm_sq_pentPt (k : Fin 5) : ‖pentPt k‖ ^ 2 = 1 := by
+  rw [pentPt, norm_sq_mkPt, Real.cos_sq_add_sin_sq]
+
+/-- Linear relation `pentPt (k + 2) + pentPt (k + 3) + φ • pentPt k = 0` for all `k : Fin 5`. -/
+lemma pentPt_linear_rel (k : Fin 5) :
+    pentPt (k + 2) + pentPt (k + 3) + phi • pentPt k = 0 := by
+  have hk2 : k + 2 = ⟨(k.val + 2) % 5, Nat.mod_lt _ (by omega)⟩ := by ext; simp [Fin.val_add]
+  have hk3 : k + 3 = ⟨(k.val + 3) % 5, Nat.mod_lt _ (by omega)⟩ := by ext; simp [Fin.val_add]
+  rw [hk2, hk3, pentPt_natCast, pentPt_natCast]
+  set θ : ℝ := 2 * Real.pi * (k : ℝ) / 5
+  have h2 : 2 * Real.pi * ((k.val + 2 : ℕ) : ℝ) / 5 = θ + 4 * Real.pi / 5 := by
+    push_cast; simp only [θ]; ring
+  have h3 : 2 * Real.pi * ((k.val + 3 : ℕ) : ℝ) / 5 = (θ - 4 * Real.pi / 5) + 2 * Real.pi := by
+    push_cast; simp only [θ]; ring
+  rw [h2, h3, Real.cos_add_two_pi, Real.sin_add_two_pi]
+  ext i
+  fin_cases i
+  · simp [pentPt, mkPt, θ]
+    rw [Real.cos_add, Real.cos_sub, cos_four_pi_div_five]
+    ring
+  · simp [pentPt, mkPt, θ]
+    rw [Real.sin_add, Real.sin_sub, cos_four_pi_div_five]
+    ring
+
+/-- Expansion of `dist x (pentPt k) ^ 2` via the inner product with `pentPt k`. -/
+lemma dist_sq_pentPt_expand (x : Plane) (k : Fin 5) :
+    dist x (pentPt k) ^ 2 = ‖x‖ ^ 2 + 1 - 2 * inner ℝ x (pentPt k) := by
+  rw [dist_eq_norm, norm_sub_sq_real, norm_sq_pentPt]
+  ring
+
+/-- Linear invariant `d(k+2) + d(k+3) + φ d(k) = (2 + φ)(‖x‖² + 1)` for `d(k) = dist x (pentPt k) ^ 2`. -/
+lemma pentPt_dist_sq_rel (x : Plane) (k : Fin 5) :
+    dist x (pentPt (k + 2)) ^ 2 + dist x (pentPt (k + 3)) ^ 2 + phi * dist x (pentPt k) ^ 2 =
+      (2 + phi) * (‖x‖ ^ 2 + 1) := by
+  rw [dist_sq_pentPt_expand, dist_sq_pentPt_expand, dist_sq_pentPt_expand]
+  have h0 : inner ℝ x (pentPt (k + 2)) + inner ℝ x (pentPt (k + 3)) +
+      phi * inner ℝ x (pentPt k) = 0 := by
+    calc inner ℝ x (pentPt (k + 2)) + inner ℝ x (pentPt (k + 3)) +
+          phi * inner ℝ x (pentPt k)
+        = inner ℝ x (pentPt (k + 2) + pentPt (k + 3) + phi • pentPt k) := by
+          rw [inner_add_right, inner_add_right, inner_smul_right]
+      _ = inner ℝ x 0 := by rw [pentPt_linear_rel]
+      _ = 0 := inner_zero_right x
+  linarith
+
+/-- Rotation of `ℝ²` by angle `-2π k₀ / 5`, mapping `pentPt (k + k₀)` to `pentPt k`. -/
+noncomputable def rotPent (k₀ : Fin 5) (x : Plane) : Plane :=
+  let c := Real.cos (2 * Real.pi * (k₀ : ℝ) / 5)
+  let s := Real.sin (2 * Real.pi * (k₀ : ℝ) / 5)
+  mkPt (c * x.ofLp 0 + s * x.ofLp 1) (-s * x.ofLp 0 + c * x.ofLp 1)
+
+/-- `rotPent k₀` preserves squared Euclidean distances. -/
+lemma dist_sq_rotPent (k₀ : Fin 5) (x y : Plane) :
+    dist (rotPent k₀ x) (rotPent k₀ y) ^ 2 = dist x y ^ 2 := by
+  rw [EuclideanSpace.dist_sq_eq, EuclideanSpace.dist_sq_eq, Fin.sum_univ_two, Fin.sum_univ_two]
+  simp only [rotPent, mkPt, Real.dist_eq, sq_abs, Matrix.cons_val_zero, Matrix.cons_val_one]
+  set c := Real.cos (2 * Real.pi * (k₀ : ℝ) / 5)
+  set s := Real.sin (2 * Real.pi * (k₀ : ℝ) / 5)
+  have hcs : c ^ 2 + s ^ 2 = 1 := Real.cos_sq_add_sin_sq _
+  calc (c * x.ofLp 0 + s * x.ofLp 1 - (c * y.ofLp 0 + s * y.ofLp 1)) ^ 2 +
+        (-s * x.ofLp 0 + c * x.ofLp 1 - (-s * y.ofLp 0 + c * y.ofLp 1)) ^ 2
+      = (c ^ 2 + s ^ 2) * ((x.ofLp 0 - y.ofLp 0) ^ 2 + (x.ofLp 1 - y.ofLp 1) ^ 2) := by ring
+    _ = (x.ofLp 0 - y.ofLp 0) ^ 2 + (x.ofLp 1 - y.ofLp 1) ^ 2 := by rw [hcs, one_mul]
+
+/-- `rotPent k₀` sends `pentPt (k + k₀)` to `pentPt k`. -/
+lemma rotPent_pentPt (k₀ k : Fin 5) : rotPent k₀ (pentPt (k + k₀)) = pentPt k := by
+  have hk : k + k₀ = ⟨(k.val + k₀.val) % 5, Nat.mod_lt _ (by omega)⟩ := by ext; simp [Fin.val_add]
+  rw [hk, pentPt_natCast]
+  set α : ℝ := 2 * Real.pi * (k : ℝ) / 5
+  set β : ℝ := 2 * Real.pi * (k₀ : ℝ) / 5
+  have hab : 2 * Real.pi * ((k.val + k₀.val : ℕ) : ℝ) / 5 = α + β := by
+    push_cast; simp only [α, β]; ring
+  rw [hab]
+  ext i
+  fin_cases i
+  · simp [rotPent, pentPt, mkPt, α, β]
+    have := Real.cos_sub (α + β) β
+    rw [show α + β - β = α by ring] at this
+    simp only [α, β] at this
+    linarith
+  · simp [rotPent, pentPt, mkPt, α, β]
+    have := Real.sin_sub (α + β) β
+    rw [show α + β - β = α by ring] at this
+    simp only [α, β] at this
+    linarith
+
+/-- Squared distances from `rotPent k₀ x` to `pentPt k` equal those from `x` to `pentPt (k + k₀)`. -/
+lemma dist_sq_rotPent_pentPt (k₀ k : Fin 5) (x : Plane) :
+    dist (rotPent k₀ x) (pentPt k) ^ 2 = dist x (pentPt (k + k₀)) ^ 2 := by
+  rw [← rotPent_pentPt k₀ k, dist_sq_rotPent]
+
+/-- Equal distances to `pentPt 1` and `pentPt 4` force `x` onto the `x`-axis (`x.ofLp 1 = 0`). -/
+lemma pentPt_y_eq_zero_of_dist_one_eq_four {x : Plane}
+    (h : dist x (pentPt 1) ^ 2 = dist x (pentPt 4) ^ 2) : x.ofLp 1 = 0 := by
+  rw [dist_sq_pentPt_expand, dist_sq_pentPt_expand] at h
+  have hinner : inner ℝ x (pentPt 1) = inner ℝ x (pentPt 4) := by linarith
+  rw [PiLp.inner_apply, PiLp.inner_apply, Fin.sum_univ_two, Fin.sum_univ_two] at hinner
+  simp only [Real.inner_apply, pentPt, mkPt, Matrix.cons_val_zero, Matrix.cons_val_one] at hinner
+  have hv1 : ((1 : Fin 5) : ℝ) = 1 := by norm_num
+  have hv4 : ((4 : Fin 5) : ℝ) = 4 := by norm_num
+  rw [hv1, hv4] at hinner
+  have h1 : 2 * Real.pi * 1 / 5 = 2 * Real.pi / 5 := by ring
+  have h4 : 2 * Real.pi * 4 / 5 = 2 * Real.pi - 2 * Real.pi / 5 := by ring
+  rw [h1, h4, Real.cos_two_pi_sub, Real.sin_two_pi_sub] at hinner
+  have hsin : 0 < Real.sin (2 * Real.pi / 5) :=
+    Real.sin_pos_of_pos_of_lt_pi (by positivity) (by linarith [Real.pi_pos])
+  have hmul : 2 * x.ofLp 1 * Real.sin (2 * Real.pi / 5) = 0 := by linarith
+  rcases mul_eq_zero.mp hmul with h2x | hsin0
+  · linarith
+  · linarith
+
+/-- Equal distances to `pentPt 0`, `pentPt 1`, and `pentPt 4` force `x = 0`. -/
+lemma pentPt_eq_zero_of_dist_eq {x : Plane}
+    (h1 : dist x (pentPt 1) ^ 2 = dist x (pentPt 0) ^ 2)
+    (h4 : dist x (pentPt 4) ^ 2 = dist x (pentPt 0) ^ 2) : x = 0 := by
+  have hy : x.ofLp 1 = 0 := pentPt_y_eq_zero_of_dist_one_eq_four (h1.trans h4.symm)
+  rw [dist_sq_pentPt_expand, dist_sq_pentPt_expand] at h1
+  have hinner : inner ℝ x (pentPt 1) = inner ℝ x (pentPt 0) := by linarith
+  rw [PiLp.inner_apply, PiLp.inner_apply, Fin.sum_univ_two, Fin.sum_univ_two] at hinner
+  simp only [Real.inner_apply, pentPt, mkPt, Matrix.cons_val_zero, Matrix.cons_val_one,
+    hy, zero_mul, add_zero] at hinner
+  have hv0 : ((0 : Fin 5) : ℝ) = 0 := by norm_num
+  have hv1 : ((1 : Fin 5) : ℝ) = 1 := by norm_num
+  rw [hv0, hv1] at hinner
+  have h0 : 2 * Real.pi * 0 / 5 = 0 := by ring
+  have h1' : 2 * Real.pi * 1 / 5 = 2 * Real.pi / 5 := by ring
+  rw [h0, h1', Real.cos_zero, cos_two_pi_div_five] at hinner
+  have hphi := phi_bounds
+  have hx : x.ofLp 0 = 0 := by nlinarith
+  ext i
+  fin_cases i <;> simp [hx, hy]
+
+/-- Elements of `ℤ[φ]`, where `(p, q)` represents `p + q * φ`. -/
+abbrev ZPhi := ℤ × ℤ
+
+/-- Real evaluation of `z : ZPhi`. -/
+noncomputable def evalZPhi (z : ZPhi) : ℝ := (z.1 : ℝ) + (z.2 : ℝ) * phi
+
+/-- Addition in `ℤ[φ]`. -/
+def zphiAdd (x y : ZPhi) : ZPhi := (x.1 + y.1, x.2 + y.2)
+
+/-- Subtraction in `ℤ[φ]`. -/
+def zphiSub (x y : ZPhi) : ZPhi := (x.1 - y.1, x.2 - y.2)
+
+/-- Negation in `ℤ[φ]`. -/
+def zphiNeg (x : ZPhi) : ZPhi := (-x.1, -x.2)
+
+/-- Multiplication in `ℤ[φ]` using `φ² = φ + 1`. -/
+def zphiMul (x y : ZPhi) : ZPhi :=
+  (x.1 * y.1 + x.2 * y.2, x.1 * y.2 + x.2 * y.1 + x.2 * y.2)
+
+/-- Exact decidable positivity test for `p + q * φ > 0`. -/
+def zphiPos (z : ZPhi) : Bool :=
+  let A := 2 * z.1 + z.2
+  let B := z.2
+  if A ≥ 0 ∧ B ≥ 0 then decide (A > 0 ∨ B > 0)
+  else if A ≤ 0 ∧ B ≤ 0 then false
+  else if A > 0 then decide (A * A > 5 * B * B)
+  else decide (5 * B * B > A * A)
+
+/-- Decidable zero test in `ℤ[φ]` derived from `zphiPos`. -/
+def zphiIsZero (z : ZPhi) : Bool := !zphiPos z && !zphiPos (zphiNeg z)
+
+/-- Homomorphism laws for `evalZPhi`. -/
+lemma evalZPhi_add (x y : ZPhi) : evalZPhi (zphiAdd x y) = evalZPhi x + evalZPhi y := by
+  simp only [evalZPhi, zphiAdd]; push_cast; ring
+
+/-- `evalZPhi` preserves subtraction. -/
+lemma evalZPhi_sub (x y : ZPhi) : evalZPhi (zphiSub x y) = evalZPhi x - evalZPhi y := by
+  simp only [evalZPhi, zphiSub]; push_cast; ring
+
+/-- `evalZPhi` preserves negation. -/
+lemma evalZPhi_neg (x : ZPhi) : evalZPhi (zphiNeg x) = -evalZPhi x := by
+  simp only [evalZPhi, zphiNeg]; push_cast; ring
+
+/-- `evalZPhi` preserves multiplication. -/
+lemma evalZPhi_mul (x y : ZPhi) : evalZPhi (zphiMul x y) = evalZPhi x * evalZPhi y := by
+  simp only [evalZPhi, zphiMul]; push_cast
+  calc (x.1 : ℝ) * y.1 + x.2 * y.2 + (x.1 * y.2 + x.2 * y.1 + x.2 * y.2) * phi
+      = x.1 * y.1 + (x.1 * y.2 + x.2 * y.1) * phi + x.2 * y.2 * (phi + 1) := by ring
+    _ = x.1 * y.1 + (x.1 * y.2 + x.2 * y.1) * phi + x.2 * y.2 * phi ^ 2 := by rw [phi_sq]
+    _ = (x.1 + x.2 * phi) * (y.1 + y.2 * phi) := by ring
+
+/-- Soundness of `zphiPos = true`: `evalZPhi z > 0`. -/
+lemma zphiPos_pos {z : ZPhi} (h : zphiPos z = true) : 0 < evalZPhi z := by
+  have h5 : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
+  have h5pos : 0 < Real.sqrt 5 := Real.sqrt_pos.mpr (by norm_num)
+  set A : ℤ := 2 * z.1 + z.2
+  set B : ℤ := z.2
+  have heval : 2 * evalZPhi z = (A : ℝ) + (B : ℝ) * Real.sqrt 5 := by
+    simp only [evalZPhi, phi, A, B]; push_cast; ring
+  dsimp only [zphiPos] at h
+  change (if A ≥ 0 ∧ B ≥ 0 then decide (A > 0 ∨ B > 0)
+    else if A ≤ 0 ∧ B ≤ 0 then false
+    else if A > 0 then decide (A * A > 5 * B * B)
+    else decide (5 * B * B > A * A)) = true at h
+  split_ifs at h with h1 h2 h3
+  · have h1' : 0 < A ∨ 0 < B := of_decide_eq_true h
+    have hA : (0 : ℝ) ≤ (A : ℝ) := by exact_mod_cast h1.1
+    have hB : (0 : ℝ) ≤ (B : ℝ) := by exact_mod_cast h1.2
+    rcases h1' with hA' | hB'
+    · have : (0 : ℝ) < (A : ℝ) := by exact_mod_cast hA'
+      nlinarith
+    · have : (0 : ℝ) < (B : ℝ) := by exact_mod_cast hB'
+      nlinarith
+  · have hsq : 5 * B * B < A * A := of_decide_eq_true h
+    have hsqR : 5 * (B : ℝ) ^ 2 < (A : ℝ) ^ 2 := by
+      have : (5 : ℝ) * (B : ℝ) * (B : ℝ) < (A : ℝ) * (A : ℝ) := by exact_mod_cast hsq
+      nlinarith
+    have hA : (0 : ℝ) < (A : ℝ) := by exact_mod_cast h3
+    have hB : (B : ℝ) < 0 := by
+      have : B < 0 := by omega
+      exact_mod_cast this
+    have hdiff : 0 < (A : ℝ) - (B : ℝ) * Real.sqrt 5 := by nlinarith
+    have hprod :
+        ((A : ℝ) + (B : ℝ) * Real.sqrt 5) * ((A : ℝ) - (B : ℝ) * Real.sqrt 5) =
+          (A : ℝ) ^ 2 - 5 * (B : ℝ) ^ 2 := by nlinarith
+    nlinarith
+  · have hsq : A * A < 5 * B * B := of_decide_eq_true h
+    have hsqR : (A : ℝ) ^ 2 < 5 * (B : ℝ) ^ 2 := by
+      have : (A : ℝ) * (A : ℝ) < (5 : ℝ) * (B : ℝ) * (B : ℝ) := by exact_mod_cast hsq
+      nlinarith
+    have hA : (A : ℝ) < 0 := by
+      have : A < 0 := by omega
+      exact_mod_cast this
+    have hB : (0 : ℝ) < (B : ℝ) := by
+      have : 0 < B := by omega
+      exact_mod_cast this
+    have hdiff : 0 < (B : ℝ) * Real.sqrt 5 - (A : ℝ) := by nlinarith
+    have hprod :
+        ((A : ℝ) + (B : ℝ) * Real.sqrt 5) * ((B : ℝ) * Real.sqrt 5 - (A : ℝ)) =
+          5 * (B : ℝ) ^ 2 - (A : ℝ) ^ 2 := by nlinarith
+    nlinarith
+
+/-- Soundness of `zphiPos = false`: `evalZPhi z ≤ 0`. -/
+lemma zphiPos_nonpos {z : ZPhi} (h : zphiPos z = false) : evalZPhi z ≤ 0 := by
+  have h5 : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
+  have h5pos : 0 < Real.sqrt 5 := Real.sqrt_pos.mpr (by norm_num)
+  set A : ℤ := 2 * z.1 + z.2
+  set B : ℤ := z.2
+  have heval : 2 * evalZPhi z = (A : ℝ) + (B : ℝ) * Real.sqrt 5 := by
+    simp only [evalZPhi, phi, A, B]; push_cast; ring
+  dsimp only [zphiPos] at h
+  change (if A ≥ 0 ∧ B ≥ 0 then decide (A > 0 ∨ B > 0)
+    else if A ≤ 0 ∧ B ≤ 0 then false
+    else if A > 0 then decide (A * A > 5 * B * B)
+    else decide (5 * B * B > A * A)) = false at h
+  split_ifs at h with h1 h2 h3
+  · have h1' : ¬ (0 < A ∨ 0 < B) := of_decide_eq_false h
+    have hA0 : (A : ℝ) = 0 := by
+      have : A = 0 := by omega
+      exact_mod_cast this
+    have hB0 : (B : ℝ) = 0 := by
+      have : B = 0 := by omega
+      exact_mod_cast this
+    rw [hA0, hB0] at heval
+    linarith
+  · have hA : (A : ℝ) ≤ 0 := by exact_mod_cast h2.1
+    have hB : (B : ℝ) ≤ 0 := by exact_mod_cast h2.2
+    nlinarith
+  · have hsq : ¬ (5 * B * B < A * A) := of_decide_eq_false h
+    have hsqR : (A : ℝ) ^ 2 ≤ 5 * (B : ℝ) ^ 2 := by
+      have : (A : ℝ) * (A : ℝ) ≤ (5 : ℝ) * (B : ℝ) * (B : ℝ) := by
+        exact_mod_cast (show A * A ≤ 5 * B * B by omega)
+      nlinarith
+    have hA : (0 : ℝ) < (A : ℝ) := by exact_mod_cast h3
+    have hB : (B : ℝ) < 0 := by
+      have : B < 0 := by omega
+      exact_mod_cast this
+    have hdiff : 0 < (A : ℝ) - (B : ℝ) * Real.sqrt 5 := by nlinarith
+    have hprod :
+        ((A : ℝ) + (B : ℝ) * Real.sqrt 5) * ((A : ℝ) - (B : ℝ) * Real.sqrt 5) =
+          (A : ℝ) ^ 2 - 5 * (B : ℝ) ^ 2 := by nlinarith
+    nlinarith
+  · have hsq : ¬ (A * A < 5 * B * B) := of_decide_eq_false h
+    have hsqR : 5 * (B : ℝ) ^ 2 ≤ (A : ℝ) ^ 2 := by
+      have : (5 : ℝ) * (B : ℝ) * (B : ℝ) ≤ (A : ℝ) * (A : ℝ) := by
+        exact_mod_cast (show 5 * B * B ≤ A * A by omega)
+      nlinarith
+    have hA : (A : ℝ) < 0 := by
+      have : A < 0 := by omega
+      exact_mod_cast this
+    have hB : (0 : ℝ) < (B : ℝ) := by
+      have : 0 < B := by omega
+      exact_mod_cast this
+    have hdiff : 0 < (B : ℝ) * Real.sqrt 5 - (A : ℝ) := by nlinarith
+    have hprod :
+        ((A : ℝ) + (B : ℝ) * Real.sqrt 5) * ((B : ℝ) * Real.sqrt 5 - (A : ℝ)) =
+          5 * (B : ℝ) ^ 2 - (A : ℝ) ^ 2 := by nlinarith
+    nlinarith
+
+/-- If `evalZPhi z > 0` then `zphiPos z = true`. -/
+lemma zphiPos_of_pos {z : ZPhi} (h : 0 < evalZPhi z) : zphiPos z = true := by
+  cases hz : zphiPos z
+  · linarith [zphiPos_nonpos hz]
+  · rfl
+
+/-- If `evalZPhi z = 0` then `zphiIsZero z = true`. -/
+lemma zphiIsZero_of_eq_zero {z : ZPhi} (h : evalZPhi z = 0) : zphiIsZero z = true := by
+  have h1 : zphiPos z = false := by
+    cases hz : zphiPos z
+    · rfl
+    · linarith [zphiPos_pos hz]
+  have h2 : zphiPos (zphiNeg z) = false := by
+    cases hz : zphiPos (zphiNeg z)
+    · rfl
+    · have := zphiPos_pos hz
+      rw [evalZPhi_neg] at this
+      linarith
+  simp [zphiIsZero, h1, h2]
+
+/-- Coefficient of `T` in `{3 - φ, 2 + φ, T}` indexed by `Fin 3`. -/
+def pentValCoef (v : Fin 3) : ZPhi := if v = 2 then (1, 0) else (0, 0)
+
+/-- Constant `ℤ[φ]` part of `{3 - φ, 2 + φ, T}` indexed by `Fin 3`. -/
+def pentValConst (v : Fin 3) : ZPhi :=
+  if v = 0 then (3, -1) else if v = 1 then (2, 1) else (0, 0)
+
+/-- Coefficient of `T` in `d(k+2) + d(k+3) + φ d(k)` for choice tuple `c : Fin 5 → Fin 3`. -/
+def pentLinCoef (c : Fin 5 → Fin 3) (k : Fin 5) : ZPhi :=
+  zphiAdd (zphiAdd (pentValCoef (c (k + 2))) (pentValCoef (c (k + 3))))
+    (zphiMul (0, 1) (pentValCoef (c k)))
+
+/-- Constant `ℤ[φ]` part of `d(k+2) + d(k+3) + φ d(k)` for choice tuple `c : Fin 5 → Fin 3`. -/
+def pentLinConst (c : Fin 5 → Fin 3) (k : Fin 5) : ZPhi :=
+  zphiAdd (zphiAdd (pentValConst (c (k + 2))) (pentValConst (c (k + 3))))
+    (zphiMul (0, 1) (pentValConst (c k)))
+
+/-- Compatibility of a single linear constraint `P * T = Q` with `T > 2 + φ`. -/
+def pentPairCompat (P Q : ZPhi) : Bool :=
+  if zphiPos P then zphiPos (zphiSub Q (zphiMul P (2, 1)))
+  else if zphiPos (zphiNeg P) then zphiPos (zphiSub (zphiMul P (2, 1)) Q)
+  else zphiIsZero Q
+
+/-- Compatibility filter for a 5-tuple `(c0, c1, c2, c3, c4) : Fin 3` against the four equations
+`L(0) = L(j)` (`j = 1, 2, 3, 4`) and their six cross-consistency relations. -/
+def pentTupleCompat (c0 c1 c2 c3 c4 : Fin 3) : Bool :=
+  let c : Fin 5 → Fin 3 := ![c0, c1, c2, c3, c4]
+  let P1 := zphiSub (pentLinCoef c 0) (pentLinCoef c 1)
+  let Q1 := zphiSub (pentLinConst c 1) (pentLinConst c 0)
+  let P2 := zphiSub (pentLinCoef c 0) (pentLinCoef c 2)
+  let Q2 := zphiSub (pentLinConst c 2) (pentLinConst c 0)
+  let P3 := zphiSub (pentLinCoef c 0) (pentLinCoef c 3)
+  let Q3 := zphiSub (pentLinConst c 3) (pentLinConst c 0)
+  let P4 := zphiSub (pentLinCoef c 0) (pentLinCoef c 4)
+  let Q4 := zphiSub (pentLinConst c 4) (pentLinConst c 0)
+  pentPairCompat P1 Q1 && pentPairCompat P2 Q2 &&
+  pentPairCompat P3 Q3 && pentPairCompat P4 Q4 &&
+  zphiIsZero (zphiSub (zphiMul P1 Q2) (zphiMul P2 Q1)) &&
+  zphiIsZero (zphiSub (zphiMul P1 Q3) (zphiMul P3 Q1)) &&
+  zphiIsZero (zphiSub (zphiMul P1 Q4) (zphiMul P4 Q1)) &&
+  zphiIsZero (zphiSub (zphiMul P2 Q3) (zphiMul P3 Q2)) &&
+  zphiIsZero (zphiSub (zphiMul P2 Q4) (zphiMul P4 Q2)) &&
+  zphiIsZero (zphiSub (zphiMul P3 Q4) (zphiMul P4 Q3))
+
+/-- Every compatible 5-tuple over `Fin 3` is either constant or a cyclic shift of
+`![2, 1, 0, 0, 1]` or `![0, 1, 2, 2, 1]`. -/
+lemma pentTupleCompat_classify (c0 c1 c2 c3 c4 : Fin 3)
+    (h : pentTupleCompat c0 c1 c2 c3 c4 = true) :
+    (c1 = c0 ∧ c4 = c0) ∨
+    (∃ k₀ : Fin 5, ∀ k : Fin 5, ![c0, c1, c2, c3, c4] (k + k₀) = ![2, 1, 0, 0, 1] k) ∨
+    (∃ k₀ : Fin 5, ∀ k : Fin 5, ![c0, c1, c2, c3, c4] (k + k₀) = ![0, 1, 2, 2, 1] k) := by
+  revert c0 c1 c2 c3 c4 h
+  decide
+
+/-- Soundness of `pentPairCompat`: if `evalZPhi P * T = evalZPhi Q` with `2 + φ < T`, then
+`pentPairCompat P Q = true`. -/
+lemma pentPairCompat_of_eq {P Q : ZPhi} {T : ℝ}
+    (hT : 2 + phi < T) (heq : evalZPhi P * T = evalZPhi Q) :
+    pentPairCompat P Q = true := by
+  have hb : evalZPhi (2, 1) = 2 + phi := by simp [evalZPhi]
+  unfold pentPairCompat
+  split_ifs with hpos hneg
+  · have hP : 0 < evalZPhi P := zphiPos_pos hpos
+    apply zphiPos_of_pos
+    rw [evalZPhi_sub, evalZPhi_mul, hb]
+    nlinarith
+  · have hP : evalZPhi P < 0 := by
+      have := zphiPos_pos hneg
+      rw [evalZPhi_neg] at this
+      linarith
+    apply zphiPos_of_pos
+    rw [evalZPhi_sub, evalZPhi_mul, hb]
+    nlinarith
+  · have hP1 : evalZPhi P ≤ 0 := zphiPos_nonpos (Bool.eq_false_iff.mpr hpos)
+    have hP2 : 0 ≤ evalZPhi P := by
+      have := zphiPos_nonpos (Bool.eq_false_iff.mpr hneg)
+      rw [evalZPhi_neg] at this
+      linarith
+    have hP0 : evalZPhi P = 0 := le_antisymm hP1 hP2
+    apply zphiIsZero_of_eq_zero
+    rw [← heq, hP0, zero_mul]
 
 /-- No point in `ℝ²` has squared distances to all five vertices of the unit-circle regular
 pentagon lying in `{3 - φ, 2 + φ, T}` for any `T > 2 + φ` (where `φ = (1 + √5) / 2`). -/
@@ -682,7 +1540,241 @@ lemma no_ext_of_unit_pentagon {T : ℝ}
         dist x (pentPt k) ^ 2 = 3 - (1 + Real.sqrt 5) / 2 ∨
         dist x (pentPt k) ^ 2 = 2 + (1 + Real.sqrt 5) / 2 ∨
         dist x (pentPt k) ^ 2 = T) := by
-  sorry
+  intro hall
+  have hT' : 2 + phi < T := hT
+  let c : Fin 5 → Fin 3 := fun k =>
+    if dist x (pentPt k) ^ 2 = 3 - phi then 0
+    else if dist x (pentPt k) ^ 2 = 2 + phi then 1
+    else 2
+  have hc_eq : ∀ k : Fin 5,
+      dist x (pentPt k) ^ 2 =
+        evalZPhi (pentValCoef (c k)) * T + evalZPhi (pentValConst (c k)) := by
+    intro k
+    have hk := hall k
+    dsimp only [c]
+    split_ifs with h0 h1
+    · rw [h0]; simp [pentValCoef, pentValConst, evalZPhi]; ring
+    · rw [h1]; simp [pentValCoef, pentValConst, evalZPhi]
+    · rcases hk with h | h | h
+      · exact absurd h h0
+      · exact absurd h h1
+      · rw [h]; simp [pentValCoef, pentValConst, evalZPhi]
+  have hL : ∀ k : Fin 5,
+      evalZPhi (pentLinCoef c k) * T + evalZPhi (pentLinConst c k) =
+        (2 + phi) * (‖x‖ ^ 2 + 1) := by
+    intro k
+    have hrel := pentPt_dist_sq_rel x k
+    rw [hc_eq (k + 2), hc_eq (k + 3), hc_eq k] at hrel
+    have hphi_z : evalZPhi (0, 1) = phi := by simp [evalZPhi]
+    simp only [pentLinCoef, pentLinConst, evalZPhi_add, evalZPhi_mul, hphi_z]
+    linarith
+  have hpair : ∀ j : Fin 5,
+      evalZPhi (zphiSub (pentLinCoef c 0) (pentLinCoef c j)) * T =
+        evalZPhi (zphiSub (pentLinConst c j) (pentLinConst c 0)) := by
+    intro j
+    rw [evalZPhi_sub, evalZPhi_sub]
+    linarith [hL 0, hL j]
+  have hcross : ∀ i j : Fin 5,
+      zphiIsZero (zphiSub
+        (zphiMul (zphiSub (pentLinCoef c 0) (pentLinCoef c i))
+          (zphiSub (pentLinConst c j) (pentLinConst c 0)))
+        (zphiMul (zphiSub (pentLinCoef c 0) (pentLinCoef c j))
+          (zphiSub (pentLinConst c i) (pentLinConst c 0)))) = true := by
+    intro i j
+    apply zphiIsZero_of_eq_zero
+    rw [evalZPhi_sub, evalZPhi_mul, evalZPhi_mul, ← hpair i, ← hpair j]
+    ring
+  have hc_vec : c = ![c 0, c 1, c 2, c 3, c 4] := by
+    ext k; fin_cases k <;> rfl
+  have hcompat : pentTupleCompat (c 0) (c 1) (c 2) (c 3) (c 4) = true := by
+    simp only [pentTupleCompat, ← hc_vec]
+    simp only [Bool.and_eq_true]
+    refine ⟨⟨⟨⟨⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩
+    · exact pentPairCompat_of_eq hT' (hpair 1)
+    · exact pentPairCompat_of_eq hT' (hpair 2)
+    · exact pentPairCompat_of_eq hT' (hpair 3)
+    · exact pentPairCompat_of_eq hT' (hpair 4)
+    · exact hcross 1 2
+    · exact hcross 1 3
+    · exact hcross 1 4
+    · exact hcross 2 3
+    · exact hcross 2 4
+    · exact hcross 3 4
+  have hphi := phi_bounds
+  have hpsq := phi_sq
+  rcases pentTupleCompat_classify (c 0) (c 1) (c 2) (c 3) (c 4) hcompat with
+    ⟨h1, h4⟩ | ⟨k₀, hshift⟩ | ⟨k₀, hshift⟩
+  · -- Constant case (`c 1 = c 0` and `c 4 = c 0`) → `x = 0`, contradicting `dist 0 (pentPt 0)² = 1`
+    have hd1 : dist x (pentPt 1) ^ 2 = dist x (pentPt 0) ^ 2 := by
+      rw [hc_eq 1, hc_eq 0, h1]
+    have hd4 : dist x (pentPt 4) ^ 2 = dist x (pentPt 0) ^ 2 := by
+      rw [hc_eq 4, hc_eq 0, h4]
+    have hx0 : x = 0 := pentPt_eq_zero_of_dist_eq hd1 hd4
+    have h0 : dist x (pentPt 0) ^ 2 = 1 := by
+      rw [hx0, dist_zero_left, norm_sq_pentPt]
+    rcases hall 0 with h | h | h
+    · change dist x (pentPt 0) ^ 2 = 3 - phi at h; linarith
+    · change dist x (pentPt 0) ^ 2 = 2 + phi at h; linarith
+    · linarith
+  · -- Orbit of `![2, 1, 0, 0, 1]`: rotate by `-2π k₀ / 5`
+    let y : Plane := rotPent k₀ x
+    have hy : ∀ k : Fin 5, dist y (pentPt k) ^ 2 =
+        evalZPhi (pentValCoef (![2, 1, 0, 0, 1] k)) * T +
+          evalZPhi (pentValConst (![2, 1, 0, 0, 1] k)) := by
+      intro k
+      rw [dist_sq_rotPent_pentPt, hc_eq (k + k₀)]
+      have hck : c (k + k₀) = ![2, 1, 0, 0, 1] k := by
+        simpa [← hc_vec] using hshift k
+      rw [hck]
+    have hd0 : dist y (pentPt 0) ^ 2 = T := by
+      simpa [pentValCoef, pentValConst, evalZPhi] using hy 0
+    have hd1 : dist y (pentPt 1) ^ 2 = 2 + phi := by
+      simpa [pentValCoef, pentValConst, evalZPhi] using hy 1
+    have hd2 : dist y (pentPt 2) ^ 2 = 3 - phi := by
+      have h := hy 2; simp [pentValCoef, pentValConst, evalZPhi] at h; linarith
+    have hd3 : dist y (pentPt 3) ^ 2 = 3 - phi := by
+      have h := hy 3; simp [pentValCoef, pentValConst, evalZPhi] at h; linarith
+    have hd4 : dist y (pentPt 4) ^ 2 = 2 + phi := by
+      simpa [pentValCoef, pentValConst, evalZPhi] using hy 4
+    have hy1 : y.ofLp 1 = 0 := pentPt_y_eq_zero_of_dist_one_eq_four (hd1.trans hd4.symm)
+    have hnorm_y : ‖y‖ ^ 2 = (y.ofLp 0) ^ 2 := by
+      rw [EuclideanSpace.norm_sq_eq, Fin.sum_univ_two]
+      simp [hy1]
+    have hd0_coord : dist y (pentPt 0) ^ 2 = (y.ofLp 0 - 1) ^ 2 := by
+      rw [EuclideanSpace.dist_sq_eq, Fin.sum_univ_two]
+      simp [pentPt, mkPt, Real.dist_eq, hy1]
+    have hrel0 := pentPt_dist_sq_rel y 0
+    have hrel1 := pentPt_dist_sq_rel y 1
+    rw [show (0 : Fin 5) + 2 = 2 by decide, show (0 : Fin 5) + 3 = 3 by decide,
+      hd2, hd3, hd0, hnorm_y] at hrel0
+    rw [show (1 : Fin 5) + 2 = 3 by decide, show (1 : Fin 5) + 3 = 4 by decide,
+      hd3, hd4, hd1, hnorm_y] at hrel1
+    have hy0_sq : (y.ofLp 0) ^ 2 = 2 := by
+      have hfac : (2 + phi) * ((y.ofLp 0) ^ 2 - 2) = 0 := by
+        calc (2 + phi) * ((y.ofLp 0) ^ 2 - 2)
+            = (2 + phi) * ((y.ofLp 0) ^ 2 + 1) - 3 * (2 + phi) := by ring
+          _ = (3 - phi) + (2 + phi) + phi * (2 + phi) - 3 * (2 + phi) := by rw [← hrel1]
+          _ = phi ^ 2 - phi - 1 := by ring
+          _ = 0 := by linarith
+      rcases mul_eq_zero.mp hfac with h | h <;> linarith
+    have hT5 : T = 5 := by
+      rw [hy0_sq] at hrel0
+      have hfac : phi * (T - 5) = 0 := by linarith
+      rcases mul_eq_zero.mp hfac with h | h <;> linarith
+    have hy0_eq : y.ofLp 0 = -1 := by
+      have hexp : (y.ofLp 0 - 1) ^ 2 = (y.ofLp 0) ^ 2 - 2 * y.ofLp 0 + 1 := by ring
+      linarith [hd0, hd0_coord, hy0_sq, hT5, hexp]
+    rw [hy0_eq] at hy0_sq
+    norm_num at hy0_sq
+  · -- Orbit of `![0, 1, 2, 2, 1]`: rotate by `-2π k₀ / 5`
+    let y : Plane := rotPent k₀ x
+    have hy : ∀ k : Fin 5, dist y (pentPt k) ^ 2 =
+        evalZPhi (pentValCoef (![0, 1, 2, 2, 1] k)) * T +
+          evalZPhi (pentValConst (![0, 1, 2, 2, 1] k)) := by
+      intro k
+      rw [dist_sq_rotPent_pentPt, hc_eq (k + k₀)]
+      have hck : c (k + k₀) = ![0, 1, 2, 2, 1] k := by
+        simpa [← hc_vec] using hshift k
+      rw [hck]
+    have hd0 : dist y (pentPt 0) ^ 2 = 3 - phi := by
+      have h := hy 0; simp [pentValCoef, pentValConst, evalZPhi] at h; linarith
+    have hd1 : dist y (pentPt 1) ^ 2 = 2 + phi := by
+      simpa [pentValCoef, pentValConst, evalZPhi] using hy 1
+    have hd2 : dist y (pentPt 2) ^ 2 = T := by
+      simpa [pentValCoef, pentValConst, evalZPhi] using hy 2
+    have hd3 : dist y (pentPt 3) ^ 2 = T := by
+      simpa [pentValCoef, pentValConst, evalZPhi] using hy 3
+    have hd4 : dist y (pentPt 4) ^ 2 = 2 + phi := by
+      simpa [pentValCoef, pentValConst, evalZPhi] using hy 4
+    have hy1 : y.ofLp 1 = 0 := pentPt_y_eq_zero_of_dist_one_eq_four (hd1.trans hd4.symm)
+    have hnorm_y : ‖y‖ ^ 2 = (y.ofLp 0) ^ 2 := by
+      rw [EuclideanSpace.norm_sq_eq, Fin.sum_univ_two]
+      simp [hy1]
+    have hd0_coord : dist y (pentPt 0) ^ 2 = (y.ofLp 0 - 1) ^ 2 := by
+      rw [EuclideanSpace.dist_sq_eq, Fin.sum_univ_two]
+      simp [pentPt, mkPt, Real.dist_eq, hy1]
+    have hrel1 := pentPt_dist_sq_rel y 1
+    have hrel3 := pentPt_dist_sq_rel y 3
+    rw [show (1 : Fin 5) + 2 = 3 by decide, show (1 : Fin 5) + 3 = 4 by decide,
+      hd3, hd4, hd1, hnorm_y] at hrel1
+    rw [show (3 : Fin 5) + 2 = 0 by decide, show (3 : Fin 5) + 3 = 1 by decide,
+      hd0, hd1, hd3, hnorm_y] at hrel3
+    have hTval : T = 4 + 2 * phi := by
+      have hfac : (phi - 1) * (T - (4 + 2 * phi)) = 0 := by
+        have hdiff : (3 - phi) + (2 + phi) + phi * T - (T + (2 + phi) + phi * (2 + phi)) = 0 := by
+          linarith
+        calc (phi - 1) * (T - (4 + 2 * phi))
+            = ((3 - phi) + (2 + phi) + phi * T - (T + (2 + phi) + phi * (2 + phi))) -
+                (phi ^ 2 - phi - 1) := by ring
+          _ = 0 := by linarith
+      rcases mul_eq_zero.mp hfac with h | h <;> linarith
+    have hy0_sq : (y.ofLp 0) ^ 2 = 2 + phi := by
+      rw [hTval] at hrel3
+      have hfac : (2 + phi) * ((y.ofLp 0) ^ 2 - (2 + phi)) = 0 := by
+        calc (2 + phi) * ((y.ofLp 0) ^ 2 - (2 + phi))
+            = (2 + phi) * ((y.ofLp 0) ^ 2 + 1) - (2 + phi) * (3 + phi) := by ring
+          _ = (3 - phi) + (2 + phi) + phi * (4 + 2 * phi) - (2 + phi) * (3 + phi) := by
+              rw [← hrel3]
+          _ = phi ^ 2 - phi - 1 := by ring
+          _ = 0 := by linarith
+      rcases mul_eq_zero.mp hfac with h | h <;> linarith
+    have hy0_eq : y.ofLp 0 = phi := by
+      have hexp : (y.ofLp 0 - 1) ^ 2 = (y.ofLp 0) ^ 2 - 2 * y.ofLp 0 + 1 := by ring
+      linarith [hd0, hd0_coord, hy0_sq, hexp]
+    rw [hy0_eq] at hy0_sq
+    linarith [hpsq, hy0_sq]
+
+/-- Pairwise squared distances of the unit-circle regular pentagon `pentPt`: `3 - φ` along edges
+of `C₅` and `2 + φ` along diagonals. -/
+lemma dist_sq_pentPt (i j : Fin 5) (hij : i ≠ j) :
+    (isC5Edge i j → dist (pentPt i) (pentPt j) ^ 2 = 3 - phi) ∧
+    (¬ isC5Edge i j → dist (pentPt i) (pentPt j) ^ 2 = 2 + phi) := by
+  have hv0 : ((0 : Fin 5) : ℝ) = 0 := by norm_num
+  have hv1 : ((1 : Fin 5) : ℝ) = 1 := by norm_num
+  have hv2 : ((2 : Fin 5) : ℝ) = 2 := by norm_num
+  have h01 : dist (pentPt 0) (pentPt 1) ^ 2 = 3 - phi := by
+    rw [dist_sq_pentPt_expand, norm_sq_pentPt, PiLp.inner_apply, Fin.sum_univ_two]
+    simp only [Real.inner_apply, pentPt, mkPt, Matrix.cons_val_zero, Matrix.cons_val_one]
+    rw [hv0, hv1]
+    have h0 : 2 * Real.pi * 0 / 5 = 0 := by ring
+    have h1 : 2 * Real.pi * 1 / 5 = 2 * Real.pi / 5 := by ring
+    rw [h0, h1, Real.cos_zero, Real.sin_zero, cos_two_pi_div_five]
+    ring
+  have h02 : dist (pentPt 0) (pentPt 2) ^ 2 = 2 + phi := by
+    rw [dist_sq_pentPt_expand, norm_sq_pentPt, PiLp.inner_apply, Fin.sum_univ_two]
+    simp only [Real.inner_apply, pentPt, mkPt, Matrix.cons_val_zero, Matrix.cons_val_one]
+    rw [hv0, hv2]
+    have h0 : 2 * Real.pi * 0 / 5 = 0 := by ring
+    have h2 : 2 * Real.pi * 2 / 5 = 4 * Real.pi / 5 := by ring
+    rw [h0, h2, Real.cos_zero, Real.sin_zero, cos_four_pi_div_five]
+    ring
+  have hstep1 : ∀ k : Fin 5, dist (pentPt k) (pentPt (k + 1)) ^ 2 = 3 - phi := fun k => by
+    have h0k : (0 : Fin 5) + k = k := zero_add k
+    have h1k : (1 : Fin 5) + k = k + 1 := add_comm 1 k
+    calc dist (pentPt k) (pentPt (k + 1)) ^ 2
+        = dist (rotPent k (pentPt (0 + k))) (rotPent k (pentPt (1 + k))) ^ 2 := by
+          rw [h0k, h1k, dist_sq_rotPent]
+      _ = dist (pentPt 0) (pentPt 1) ^ 2 := by rw [rotPent_pentPt, rotPent_pentPt]
+      _ = 3 - phi := h01
+  have hstep2 : ∀ k : Fin 5, dist (pentPt k) (pentPt (k + 2)) ^ 2 = 2 + phi := fun k => by
+    have h0k : (0 : Fin 5) + k = k := zero_add k
+    have h2k : (2 : Fin 5) + k = k + 2 := add_comm 2 k
+    calc dist (pentPt k) (pentPt (k + 2)) ^ 2
+        = dist (rotPent k (pentPt (0 + k))) (rotPent k (pentPt (2 + k))) ^ 2 := by
+          rw [h0k, h2k, dist_sq_rotPent]
+      _ = dist (pentPt 0) (pentPt 2) ^ 2 := by rw [rotPent_pentPt, rotPent_pentPt]
+      _ = 2 + phi := h02
+  constructor
+  · rintro (rfl | rfl)
+    · exact hstep1 i
+    · rw [dist_comm]; exact hstep1 j
+  · intro hnc
+    have h2 : j = i + 2 ∨ i = j + 2 := by
+      revert i j hij hnc
+      decide
+    rcases h2 with rfl | rfl
+    · exact hstep2 i
+    · rw [dist_comm]; exact hstep2 j
 
 /-- A planar point set of size `≥ 6` with pairwise distances in `{d₁, d₂, D}` (`0 < d₁ < d₂ < D`)
 cannot contain a 5-point subset `Q` with all pairwise distances `< D`. -/
@@ -691,7 +1783,136 @@ lemma no_six_pts_with_indep_five {A Q : Finset Plane} {d₁ d₂ D : ℝ}
     (hd₁ : 0 < d₁) (hd₁₂ : d₁ < d₂) (hd₂D : d₂ < D)
     (hdist : ∀ x ∈ A, ∀ y ∈ A, x ≠ y → dist x y = d₁ ∨ dist x y = d₂ ∨ dist x y = D)
     (hQindep : ∀ x ∈ Q, ∀ y ∈ Q, dist x y < D) : False := by
-  sorry
+  have hAQ_pos : 0 < (A \ Q).card := by
+    have := Finset.card_sdiff_add_card_eq_card hQA
+    omega
+  obtain ⟨y, hyAQ⟩ := Finset.card_pos.mp hAQ_pos
+  have hyA : y ∈ A := (Finset.mem_sdiff.mp hyAQ).1
+  have hyQ : y ∉ Q := (Finset.mem_sdiff.mp hyAQ).2
+  let e : ↥Q ≃ Fin 5 := Q.equivFinOfCardEq hQcard
+  let q : Fin 5 → Plane := fun i => (e.symm i).1
+  have hqQ : ∀ i, q i ∈ Q := fun i => (e.symm i).2
+  have hqA : ∀ i, q i ∈ A := fun i => hQA (hqQ i)
+  have hqinj : Function.Injective q := fun i j hij => e.symm.injective (Subtype.ext hij)
+  have hqdist : ∀ i j : Fin 5, i ≠ j → dist (q i) (q j) = d₁ ∨ dist (q i) (q j) = d₂ := by
+    intro i j hij
+    rcases hdist (q i) (hqA i) (q j) (hqA j) (fun h => hij (hqinj h)) with h1 | h2 | hD
+    · exact Or.inl h1
+    · exact Or.inr h2
+    · linarith [hQindep (q i) (hqQ i) (q j) (hqQ j)]
+  let p : Fin 5 → Plane := fun i => d₁⁻¹ • q i
+  let s : ℝ := (d₂ / d₁) ^ 2
+  have hs : 1 < s := by
+    have h1 : 1 < d₂ / d₁ := (one_lt_div hd₁).mpr hd₁₂
+    nlinarith
+  have hpdist_eq : ∀ i j : Fin 5, dist (p i) (p j) = d₁⁻¹ * dist (q i) (q j) := fun i j => by
+    simp only [p, dist_eq_norm, ← smul_sub, norm_smul, Real.norm_of_nonneg (inv_nonneg.mpr hd₁.le)]
+  have hpdist : ∀ i j : Fin 5, i ≠ j → dist (p i) (p j) ^ 2 = 1 ∨ dist (p i) (p j) ^ 2 = s := by
+    intro i j hij
+    rw [hpdist_eq]
+    rcases hqdist i j hij with h1 | h2
+    · left; rw [h1, inv_mul_cancel₀ hd₁.ne', one_pow]
+    · right; rw [h2]; simp only [s, div_eq_inv_mul]
+  obtain ⟨hs_quad, σ, hσ⟩ := five_pts_two_dists_pentagon hs hpdist
+  have hphi := phi_bounds
+  have hpsq := phi_sq
+  have hs_val : s = phi + 1 := by
+    have hfac : (s - (phi + 1)) * (s - (2 - phi)) = 0 := by nlinarith
+    rcases mul_eq_zero.mp hfac with h1 | h2
+    · linarith
+    · linarith
+  have hqσ : ∀ i j : Fin 5, i ≠ j →
+      (isC5Edge i j → dist (q (σ i)) (q (σ j)) = d₁) ∧
+      (¬ isC5Edge i j → dist (q (σ i)) (q (σ j)) = d₂) := by
+    intro i j hij
+    obtain ⟨h1, h2⟩ := hσ i j hij
+    have hd_nn : 0 ≤ dist (q (σ i)) (q (σ j)) := dist_nonneg
+    have hprod_nn : 0 ≤ d₁⁻¹ * dist (q (σ i)) (q (σ j)) :=
+      mul_nonneg (inv_nonneg.mpr hd₁.le) hd_nn
+    constructor
+    · intro hc
+      have hsq := h1 hc
+      rw [hpdist_eq] at hsq
+      have : d₁⁻¹ * dist (q (σ i)) (q (σ j)) = 1 := by nlinarith
+      calc dist (q (σ i)) (q (σ j)) = d₁ * (d₁⁻¹ * dist (q (σ i)) (q (σ j))) := by
+            field_simp [hd₁.ne']
+        _ = d₁ := by rw [this, mul_one]
+    · intro hnc
+      have hsq := h2 hnc
+      rw [hpdist_eq] at hsq
+      have hpos : 0 < d₂ / d₁ := div_pos (by linarith) hd₁
+      have : d₁⁻¹ * dist (q (σ i)) (q (σ j)) = d₂ / d₁ := by nlinarith
+      calc dist (q (σ i)) (q (σ j)) = d₁ * (d₁⁻¹ * dist (q (σ i)) (q (σ j))) := by
+            field_simp [hd₁.ne']
+        _ = d₂ := by rw [this]; field_simp [hd₁.ne']
+  have h3phi_pos : 0 < 3 - phi := by linarith
+  have h2phi_eq : (3 - phi) * s = 2 + phi := by rw [hs_val]; nlinarith
+  let c : ℝ := Real.sqrt (3 - phi) / d₁
+  have hc_pos : 0 < c := div_pos (Real.sqrt_pos.mpr h3phi_pos) hd₁
+  have hc_d1 : (c * d₁) ^ 2 = 3 - phi := by
+    have : c * d₁ = Real.sqrt (3 - phi) := by simp only [c]; field_simp [hd₁.ne']
+    rw [this, Real.sq_sqrt h3phi_pos.le]
+  have hc_d2 : (c * d₂) ^ 2 = 2 + phi := by
+    have : c * d₂ = Real.sqrt (3 - phi) * (d₂ / d₁) := by simp only [c]; ring
+    rw [this, mul_pow, Real.sq_sqrt h3phi_pos.le]
+    exact h2phi_eq
+  have hd₂ : 0 < d₂ := by linarith
+  have hdist_mul : ∀ i j : Fin 5, dist (pentPt i) (pentPt j) = c * dist (q (σ i)) (q (σ j)) := by
+    intro i j
+    by_cases hij : i = j
+    · subst hij; simp
+    · have hnn1 : 0 ≤ dist (pentPt i) (pentPt j) := dist_nonneg
+      by_cases hedge : isC5Edge i j
+      · have hsq1 := (dist_sq_pentPt i j hij).1 hedge
+        have hq1 := (hqσ i j hij).1 hedge
+        rw [hq1]
+        have hnn2 : 0 ≤ c * d₁ := mul_nonneg hc_pos.le hd₁.le
+        nlinarith [hc_d1]
+      · have hsq2 := (dist_sq_pentPt i j hij).2 hedge
+        have hq2 := (hqσ i j hij).2 hedge
+        rw [hq2]
+        have hnn2 : 0 ≤ c * d₂ := mul_nonneg hc_pos.le hd₂.le
+        nlinarith [hc_d2]
+  have hdet :
+      ((q (σ 1)).ofLp 0 - (q (σ 0)).ofLp 0) * ((q (σ 2)).ofLp 1 - (q (σ 0)).ofLp 1) -
+        ((q (σ 1)).ofLp 1 - (q (σ 0)).ofLp 1) * ((q (σ 2)).ofLp 0 - (q (σ 0)).ofLp 0) ≠ 0 := by
+    intro h0
+    have hsq := AquiferMemo.four_mul_plane_det_sq (q (σ 0)) (q (σ 1)) (q (σ 2))
+    have hd01 : dist (q (σ 0)) (q (σ 1)) = d₁ := (hqσ 0 1 (by decide)).1 (by decide)
+    have hd12 : dist (q (σ 1)) (q (σ 2)) = d₁ := (hqσ 1 2 (by decide)).1 (by decide)
+    have hd02 : dist (q (σ 0)) (q (σ 2)) = d₂ := (hqσ 0 2 (by decide)).2 (by decide)
+    rw [h0, hd01, hd02, hd12] at hsq
+    have hs_eq : d₂ ^ 2 = s * d₁ ^ 2 := by
+      simp only [s]; field_simp [hd₁.ne']
+    have h4s : 4 - s > 0 := by linarith
+    have hpos : 0 < d₂ ^ 2 * d₁ ^ 2 * (4 - s) := by positivity
+    nlinarith
+  obtain ⟨f, hf⟩ := AquiferMemo.exists_dilationEquiv_of_dist_mul (fun i => q (σ i)) pentPt
+    hc_pos hdist_mul hdet
+  have hratio : (Dilation.ratio f : ℝ) = c := by
+    have h1 := Dilation.dist_eq f (q (σ 0)) (q (σ 1))
+    rw [hf 0, hf 1, hdist_mul 0 1] at h1
+    have hd01 : dist (q (σ 0)) (q (σ 1)) = d₁ := (hqσ 0 1 (by decide)).1 (by decide)
+    rw [hd01] at h1
+    have : ((Dilation.ratio f : ℝ) - c) * d₁ = 0 := by linarith
+    rcases mul_eq_zero.mp this with h | h
+    · linarith
+    · linarith
+  let T : ℝ := (c * D) ^ 2
+  have hT : 2 + (1 + Real.sqrt 5) / 2 < T := by
+    change 2 + phi < (c * D) ^ 2
+    rw [← hc_d2]
+    have hlt : c * d₂ < c * D := mul_lt_mul_of_pos_left hd₂D hc_pos
+    have hpos : 0 < c * d₂ := mul_pos hc_pos hd₂
+    nlinarith
+  refine no_ext_of_unit_pentagon hT (f y) (fun k => ?_)
+  have hyk : y ≠ q (σ k) := fun h => hyQ (h ▸ hqQ (σ k))
+  have hfy : dist (f y) (pentPt k) = c * dist y (q (σ k)) := by
+    rw [← hf k, Dilation.dist_eq, hratio]
+  rcases hdist y hyA (q (σ k)) (hqA (σ k)) hyk with h1 | h2 | hD
+  · left; rw [hfy, h1]; exact hc_d1
+  · right; left; rw [hfy, h2]; exact hc_d2
+  · right; right; rw [hfy, hD]
 
 -- ### Section 4: Ruling out a diameter 9-cycle with ≤ 3 distances
 
