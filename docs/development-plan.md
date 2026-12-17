@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-17（329 の Finish、改修の周 23 待ち）
+最終更新: 2026-12-17（改修の周 23 完了）
 
 ## 目標と今の進め方
 
@@ -26,17 +26,13 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [10 回目](retro/2026-12-16.md)）。
 
-1. 次: 改修の周 23（候補 8 件 → 5 件以下。費用 ≥ 10 の 1 件・回数 ≥ 2 の 2 件を含む上位 4 件を直す）。完了後、番号順（Erdős 91 以降）の次の未解決・解決済み主張の Plan へ
+1. 次: 番号順（Erdős 91 以降）の未証明 `research solved` 主張を `search(source="erdos:unproven:91")` で引き、次の 1 問を選んで Plan（329 で図書館仮説を実施済み、次は番号順。3 問ごとのふりかえり 11 回目はあと 2 問終えてから）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
-番号は [82 の記録](../dogfood/log/2026-12-11-erdos82-upper.md)・[83 AK の記録](../dogfood/log/2026-12-16-erdos83-ak.md)（AK と書く）・[89 の記録](../dogfood/log/2026-12-16-erdos89-grid.md)（89 と書く。節ごとの番号は「節 2a-1」）・[90 の記録](../dogfood/log/2026-12-16-erdos90-lattice.md)（90 と書く）・[329 の記録](../dogfood/log/2026-12-16-erdos329-lower.md)（329 と書く）の friction。周 19〜22 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
+番号は [82 の記録](../dogfood/log/2026-12-11-erdos82-upper.md)・[83 AK の記録](../dogfood/log/2026-12-16-erdos83-ak.md)（AK と書く）・[89 の記録](../dogfood/log/2026-12-16-erdos89-grid.md)（89 と書く。節ごとの番号は「節 2a-1」）・[90 の記録](../dogfood/log/2026-12-16-erdos90-lattice.md)（90 と書く）・[329 の記録](../dogfood/log/2026-12-16-erdos329-lower.md)（329 と書く）の friction。周 19〜23 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
 
-- 図書館の題材（メモの各分野が当たる未証明の `research solved` 主張）を番号順・分野別に探す手段がない `[1|17]`（329 Plan 1）
-- `memo_sync.py` が 2 分半（周 21 の後も。90 で 145 秒、329 で 156 秒: build 92 s・import/keys 65 s）`[2|6]`（90 Finish 17、329 Finish 2）
-- `search(source="memo:...")` と `search(module=..., name=...)` が型を返さず（`memo:` は 10 件ページング）、型確認に `search(name=...)` をやり直した `[1|4]`（329 節 2-1）
 - `Nat.factorization_def` が `multiplicity` を返し `padicValNat` とつなぐ補題を探した `[1|3]`（89 節 1-2）
-- `search(name=...)` が `def` の定義本体を返さず（型のみ）、定義を見るために `get` や `unfold; trace_state` の `check` が余分にかかった `[2|2]`（90 Finish 15、329 節 2-2）
 - 射影 `(n, a).1` が簡約されず `rw` が失敗するのに `note_higher_order` が別の原因を示す `[1|1]`（89 節 2b-3）
 - 言葉の検索「volume of closed ball … radius to the dimension」が `Measure.addHaar_closedBall` を出さない `[1|1]`（90 Plan 2）
 - `simp only` の中の補題のインスタンス（`Nontrivial E`）の合成失敗が「`simp` made no progress」としか出ない `[1|1]`（90 の 3）
