@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-17（Erdős 91 `variants.five` 完了）
+最終更新: 2026-12-17（改修の周 24 完了）
 
 ## 目標と今の進め方
 
@@ -26,19 +26,13 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)（役割別 subagent とモデル階層、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。起動・同期・テストは同「道具と場所」。3 問ごとに [ふりかえり](retro/README.md)（最新: [10 回目](retro/2026-12-16.md)）。
 
-1. 次: 改修候補が 7 件（5 件超過）のため、**改修の周 24**（`aquifer-fixer` バッチで 5 件以下へ削減）を実施する。その後、番号順（Erdős 91 以降の残り未証明 `research solved` 主張）を `search(source="erdos:unproven:91")` で引き次の 1 問を選んで Plan（3 問ごとのふりかえり 11 回目はあと 1 問終えてから）
+1. 次: 改修候補は 0 件（周 24 完了）。番号順（Erdős 91 以降の残り未証明 `research solved` 主張）を `search(source="erdos:unproven:91")` で引き次の 1 問を選んで Plan（3 問ごとのふりかえり 11 回目はあと 1 問終えてから）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
-番号は [82 の記録](../dogfood/log/2026-12-11-erdos82-upper.md)・[83 AK の記録](../dogfood/log/2026-12-16-erdos83-ak.md)（AK と書く）・[89 の記録](../dogfood/log/2026-12-16-erdos89-grid.md)（89 と書く。節ごとの番号は「節 2a-1」）・[90 の記録](../dogfood/log/2026-12-16-erdos90-lattice.md)（90 と書く）・[329 の記録](../dogfood/log/2026-12-16-erdos329-lower.md)（329 と書く）・[91 five の記録](../dogfood/log/2026-12-17-erdos91-five.md)（91 と書く）の friction。周 19〜23 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
+周 19〜24 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
 
-- `Nat.factorization_def` が `multiplicity` を返し `padicValNat` とつなぐ補題を探した `[1|3]`（89 節 1-2）
-- `search(name="decidableForall")` が `Bool.decidableForallBool` 等の `Decidable` インスタンスを返さず無関係な 10 件を返す `[1|2]`（91 節 2-3）
-- 射影 `(n, a).1` が簡約されず `rw` が失敗するのに `note_higher_order` が別の原因を示す `[1|1]`（89 節 2b-3）
-- 言葉の検索「volume of closed ball … radius to the dimension」が `Measure.addHaar_closedBall` を出さない `[1|1]`（90 Plan 2）
-- `simp only` の中の補題のインスタンス（`Nontrivial E`）の合成失敗が「`simp` made no progress」としか出ない `[1|1]`（90 の 3）
-- `search(source="erdos:91")` が既定 `limit=10` で切り、`offset=10` を渡すとエラーになる `[1|1]`（91 Plan 1）
-- `search(source="erdos:unproven:91")` が同一ファイル内の主張をファイル順・数値順でなくアルファベット順で返す `[1|1]`（91 Plan 2）
+（現在なし）
 
 ### 投稿の進行
 
