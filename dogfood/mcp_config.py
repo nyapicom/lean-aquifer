@@ -67,3 +67,22 @@ if sys.argv[1:2] == ["--codex"]:
 out = os.path.join(HERE, "mcp.local.json")
 json.dump(cfg, open(out, "w"), indent=1)
 print(out)
+
+# Also write the Antigravity workspace plugin MCP config so plain `agy` auto-connects.
+agy_dir = os.path.join(os.path.dirname(HERE), ".agents", "plugins", "aquifer")
+if os.path.isdir(agy_dir):
+    server_dir = os.path.join(os.path.dirname(HERE), "server")
+    venv_py = os.path.join(server_dir, ".venv", "bin", "python")
+    if os.path.isfile(venv_py):
+        agy_env = dict(server["env"])
+        agy_env["PYTHONPATH"] = server_dir
+        agy_server = {
+            "command": venv_py,
+            "args": args[args.index("python") + 1:],
+            "env": agy_env,
+        }
+    else:
+        agy_server = server
+    agy_out = os.path.join(agy_dir, "mcp_config.json")
+    json.dump({"mcpServers": {"aquifer": agy_server}}, open(agy_out, "w"), indent=2)
+    print(agy_out)

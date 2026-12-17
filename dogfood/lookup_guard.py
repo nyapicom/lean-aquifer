@@ -12,6 +12,7 @@ Reads that are not lemma searches pass without a marker (fix cycle 22): a count 
 files (`grep -c`, `... | wc`), a line count of any file (`cat|head|tail ... | wc`), and reads
 of non-Lean files under the guarded paths (`lean-toolchain`, `*.json`, `*.md`, ...).
 """
+from __future__ import annotations
 import json
 import re
 import sys
@@ -142,8 +143,27 @@ def is_lookup(cmd: str) -> bool:
     return False
 
 
-def main() -> None:
-    data = json.load(sys.stdin)
+def evaluate(data: dict) -> dict | None:
+    """Evaluate a PreToolUse hook payload from either Claude Code or Antigravity CLI."""
+    if "toolCall" in data:
+        # Antigravity CLI format: {"toolCall": {"name": ..., "args": {...}}}
+        tc = data.get("toolCall") or {}
+        tool = tc.get("name", "")
+        inp = tc.get("args") or {}
+        if tool == "run_command":
+            cmd = inp.get("CommandLine", "")
+            blocked = is_lookup(cmd) and not BYPASS.search(cmd)
+            reason = MESSAGE + (MEMO_EDIT if memo_only(cmd) else "")
+        elif tool in {"read_file", "view_file"}:
+            path = inp.get("Path") or inp.get("AbsolutePath") or ""
+            blocked = bool(re.search(r"\.lake/packages|ingest/work/served", path))
+            reason = MESSAGE
+        else:
+            blocked = False
+            reason = MESSAGE
+        return {"decision": "deny", "reason": reason} if blocked else {}
+
+    # Claude Code format: {"tool_name": ..., "tool_input": {...}}
     tool = data.get("tool_name")
     inp = data.get("tool_input") or {}
     if tool == "Bash":
@@ -155,11 +175,18 @@ def main() -> None:
     else:
         blocked = False
     if blocked:
-        print(json.dumps({"hookSpecificOutput": {
+        return {"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",
             "permissionDecisionReason": MESSAGE + (MEMO_EDIT if tool == "Bash" and memo_only(cmd) else ""),
-        }}))
+        }}
+    return None
+
+
+def main() -> None:
+    res = evaluate(json.load(sys.stdin))
+    if res is not None:
+        print(json.dumps(res))
 
 
 if __name__ == "__main__":

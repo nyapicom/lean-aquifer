@@ -79,3 +79,15 @@ class LookupGuardTests(unittest.TestCase):
                     "git ls-files dogfood/Memo | xargs grep foo", f"find {m} | xargs grep foo"]:
             self.assertTrue(guard.is_lookup(cmd), cmd)
         self.assertFalse(guard.is_lookup("git ls-files dogfood/Memo | xargs wc -l"))
+
+    def test_antigravity_hook_contract(self):
+        # Blocked run_command and read_file return {"decision": "deny", "reason": ...}
+        res = guard.evaluate({"toolCall": {"name": "run_command", "args": {"CommandLine": "grep -rn foo dogfood/Memo/Sidon.lean"}}})
+        self.assertEqual(res["decision"], "deny")
+        self.assertIn("Read", res["reason"])
+        res_ok = guard.evaluate({"toolCall": {"name": "run_command", "args": {"CommandLine": "git status -sb"}}})
+        self.assertEqual(res_ok, {})
+        res_rd = guard.evaluate({"toolCall": {"name": "read_file", "args": {"Path": "/repo/.lake/packages/mathlib/Mathlib/X.lean"}}})
+        self.assertEqual(res_rd["decision"], "deny")
+        res_rd_ok = guard.evaluate({"toolCall": {"name": "read_file", "args": {"Path": "/repo/dogfood/Memo/Sidon.lean"}}})
+        self.assertEqual(res_rd_ok, {})

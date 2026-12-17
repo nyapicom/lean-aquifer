@@ -45,6 +45,7 @@
 ## 道具と場所
 
 - **起動**:
+  - Antigravity CLI: 初回 `server/.venv/bin/python dogfood/mcp_config.py`（`.agents/plugins/aquifer/mcp_config.json` を自動生成）→ 以後は `agy` のみで Aquifer MCP・`lookup_guard`・スキルが自動読み込み
   - Claude: `server/.venv/bin/python dogfood/mcp_config.py` → `claude --mcp-config dogfood/mcp.local.json`
   - Codex: `server/.venv/bin/python dogfood/mcp_config.py --codex [args...]`
   - CLI から直接: `server/.venv/bin/python dogfood/mcp_session.py`（標準入力に `[tool, args]` を 1 行ずつ）

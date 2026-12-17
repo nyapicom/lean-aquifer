@@ -1,0 +1,15 @@
+{
+  "aquifer-lookup-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|read_file|view_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ../../../dogfood/lookup_guard.py"
+          }
+        ]
+      }
+    ]
+  }
+}
