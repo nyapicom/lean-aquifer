@@ -102,21 +102,255 @@ noncomputable def oct8 : Fin 8 → Plane
 noncomputable def oct8Set : Finset Plane :=
   Finset.univ.image oct8
 
+/-- Squared Euclidean distance between two `mkPt` points in `ℝ²`. -/
+private lemma dist_mkPt_sq (x₁ y₁ x₂ y₂ : ℝ) :
+    dist (mkPt x₁ y₁) (mkPt x₂ y₂) ^ 2 = (x₁ - x₂) ^ 2 + (y₁ - y₂) ^ 2 := by
+  rw [EuclideanSpace.dist_sq_eq, Fin.sum_univ_two]
+  simp [mkPt, Real.dist_eq]
+
+/-- Integer lattice coordinates `(a, b)` representing `mkPt (a / 2) (b * √3 / 2)` for `triGrid8`. -/
+private def triCoords : Fin 8 → ℤ × ℤ
+  | ⟨0, _⟩ => (0, 0)
+  | ⟨1, _⟩ => (2, 0)
+  | ⟨2, _⟩ => (-2, 0)
+  | ⟨3, _⟩ => (1, 1)
+  | ⟨4, _⟩ => (-1, 1)
+  | ⟨5, _⟩ => (1, -1)
+  | ⟨6, _⟩ => (-1, -1)
+  | ⟨7, _⟩ => (3, 1)
+
+/-- `triGrid8` equals its integer lattice representation. -/
+private lemma triGrid8_eq (i : Fin 8) :
+    triGrid8 i = mkPt (((triCoords i).1 : ℝ) / 2) (((triCoords i).2 : ℝ) * Real.sqrt 3 / 2) := by
+  fin_cases i <;> simp [triGrid8, triCoords] <;> norm_num
+
+/-- Four times the squared distance between `triGrid8 i` and `triGrid8 j`, as an integer. -/
+private def triDistSqInt (i j : Fin 8) : ℤ :=
+  ((triCoords i).1 - (triCoords j).1) ^ 2 + 3 * ((triCoords i).2 - (triCoords j).2) ^ 2
+
+/-- Squared distance formula for `triGrid8`. -/
+private lemma triGrid8_dist_sq (i j : Fin 8) :
+    dist (triGrid8 i) (triGrid8 j) ^ 2 = (triDistSqInt i j : ℝ) / 4 := by
+  rw [triGrid8_eq i, triGrid8_eq j, dist_mkPt_sq]
+  have h3 : Real.sqrt 3 ^ 2 = 3 := Real.sq_sqrt (by norm_num)
+  simp only [triDistSqInt]
+  push_cast
+  linear_combination (((((triCoords i).2 - (triCoords j).2 : ℤ) : ℝ) ^ 2) / 4) * h3
+
+/-- All distinct pairs in `triGrid8` have `4 * dist² ∈ {4, 12, 16, 28}`. -/
+private lemma triDistSqInt_mem :
+    ∀ i j : Fin 8, i ≠ j →
+      triDistSqInt i j = 4 ∨ triDistSqInt i j = 12 ∨
+        triDistSqInt i j = 16 ∨ triDistSqInt i j = 28 := by
+  decide
+
+/-- `triGrid8` is injective. -/
+private lemma triGrid8_injective : Function.Injective triGrid8 := by
+  intro i j hij
+  by_contra hne
+  have hpos : (0 : ℝ) < dist (triGrid8 i) (triGrid8 j) ^ 2 := by
+    rw [triGrid8_dist_sq]
+    rcases triDistSqInt_mem i j hne with h | h | h | h <;> rw [h] <;> norm_num
+  rw [hij, dist_self] at hpos
+  norm_num at hpos
+
 /-- `triGrid8Set` has cardinality 8 and at most 4 distinct distances (`{1, √3, 2, √7}`). -/
 lemma triGrid8Set_card_and_dists :
     triGrid8Set.card = 8 ∧ distinctDistances triGrid8Set ≤ 4 := by
-  sorry
+  refine ⟨?_, ?_⟩
+  · rw [triGrid8Set, Finset.card_image_of_injective _ triGrid8_injective, Finset.card_fin]
+  · let S : Finset ℝ := {Real.sqrt 1, Real.sqrt 3, Real.sqrt 4, Real.sqrt 7}
+    have hsub : distanceSet triGrid8Set ⊆ S := by
+      intro d hd
+      rw [distanceSet, Finset.mem_image] at hd
+      rcases hd with ⟨⟨x, y⟩, hxy, rfl⟩
+      rw [Finset.mem_offDiag] at hxy
+      rcases hxy with ⟨hx, hy, hne⟩
+      rw [triGrid8Set, Finset.mem_image] at hx hy
+      rcases hx with ⟨i, _, rfl⟩
+      rcases hy with ⟨j, _, rfl⟩
+      have hij : i ≠ j := fun h => hne (by rw [h])
+      have hsq : dist (triGrid8 i) (triGrid8 j) ^ 2 = 1 ∨
+          dist (triGrid8 i) (triGrid8 j) ^ 2 = 3 ∨
+          dist (triGrid8 i) (triGrid8 j) ^ 2 = 4 ∨
+          dist (triGrid8 i) (triGrid8 j) ^ 2 = 7 := by
+        rw [triGrid8_dist_sq]
+        rcases triDistSqInt_mem i j hij with h | h | h | h <;> rw [h] <;> norm_num
+      have hrt : dist (triGrid8 i) (triGrid8 j) = Real.sqrt (dist (triGrid8 i) (triGrid8 j) ^ 2) :=
+        (Real.sqrt_sq dist_nonneg).symm
+      rw [hrt]
+      rcases hsq with h | h | h | h <;> simp [S, h]
+    have hcard : S.card ≤ 4 := by
+      refine le_trans (Finset.card_insert_le _ _) (Nat.succ_le_succ ?_)
+      refine le_trans (Finset.card_insert_le _ _) (Nat.succ_le_succ ?_)
+      refine le_trans (Finset.card_insert_le _ _) (Nat.succ_le_succ ?_)
+      simp
+    exact le_trans (Finset.card_le_card hsub) hcard
+
+/-- Exact `ℤ[√2]`-like coordinates `((x₁, x₂), (y₁, y₂))` representing
+`(x₁ + x₂ * √2 / 2, y₁ + y₂ * √2 / 2)` for `oct8`. -/
+private def octCoords : Fin 8 → (ℤ × ℤ) × (ℤ × ℤ)
+  | ⟨0, _⟩ => ((1, 0), (0, 0))
+  | ⟨1, _⟩ => ((0, 1), (0, 1))
+  | ⟨2, _⟩ => ((0, 0), (1, 0))
+  | ⟨3, _⟩ => ((0, -1), (0, 1))
+  | ⟨4, _⟩ => ((-1, 0), (0, 0))
+  | ⟨5, _⟩ => ((0, -1), (0, -1))
+  | ⟨6, _⟩ => ((0, 0), (-1, 0))
+  | ⟨7, _⟩ => ((0, 1), (0, -1))
+
+/-- `oct8` equals its `octCoords` representation. -/
+private lemma oct8_eq (i : Fin 8) :
+    oct8 i = mkPt ((octCoords i).1.1 + (octCoords i).1.2 * (Real.sqrt 2 / 2))
+      ((octCoords i).2.1 + (octCoords i).2.2 * (Real.sqrt 2 / 2)) := by
+  fin_cases i <;> simp [oct8, octCoords] <;> norm_num
+
+/-- Twice the squared distance between `oct8 i` and `oct8 j` as `(a, b)` meaning `a + b√2`. -/
+private def octDistSqZ2 (i j : Fin 8) : ℤ × ℤ :=
+  let dx1 := (octCoords i).1.1 - (octCoords j).1.1
+  let dx2 := (octCoords i).1.2 - (octCoords j).1.2
+  let dy1 := (octCoords i).2.1 - (octCoords j).2.1
+  let dy2 := (octCoords i).2.2 - (octCoords j).2.2
+  (2 * (dx1 ^ 2 + dy1 ^ 2) + dx2 ^ 2 + dy2 ^ 2, 2 * (dx1 * dx2 + dy1 * dy2))
+
+/-- Squared distance formula for `oct8`. -/
+private lemma oct8_dist_sq (i j : Fin 8) :
+    dist (oct8 i) (oct8 j) ^ 2 = ((octDistSqZ2 i j).1 + (octDistSqZ2 i j).2 * Real.sqrt 2) / 2 := by
+  rw [oct8_eq i, oct8_eq j, dist_mkPt_sq]
+  have h2 : Real.sqrt 2 ^ 2 = 2 := Real.sq_sqrt (by norm_num)
+  simp only [octDistSqZ2]
+  push_cast
+  linear_combination (((((octCoords i).1.2 - (octCoords j).1.2 : ℤ) : ℝ) ^ 2 +
+    (((octCoords i).2.2 - (octCoords j).2.2 : ℤ) : ℝ) ^ 2) / 2) * h2
+
+/-- All distinct pairs in `oct8` have `2 * dist²` equal to `(4,-2), (4,0), (4,2),` or `(8,0)`. -/
+private lemma octDistSqZ2_mem :
+    ∀ i j : Fin 8, i ≠ j →
+      octDistSqZ2 i j = (4, -2) ∨ octDistSqZ2 i j = (4, 0) ∨
+        octDistSqZ2 i j = (4, 2) ∨ octDistSqZ2 i j = (8, 0) := by
+  decide
+
+/-- Bounds `0 < √2 < 2` used to separate the four octagon distance values. -/
+private lemma sqrt_two_bounds : 0 < Real.sqrt 2 ∧ Real.sqrt 2 < 2 := by
+  refine ⟨Real.sqrt_pos.mpr (by norm_num), ?_⟩
+  nlinarith [Real.sq_sqrt (by norm_num : (0 : ℝ) ≤ 2)]
+
+/-- `oct8` is injective. -/
+private lemma oct8_injective : Function.Injective oct8 := by
+  intro i j hij
+  by_contra hne
+  obtain ⟨hs0, hs2⟩ := sqrt_two_bounds
+  have hpos : (0 : ℝ) < dist (oct8 i) (oct8 j) ^ 2 := by
+    rw [oct8_dist_sq]
+    rcases octDistSqZ2_mem i j hne with h | h | h | h <;> rw [h] <;> norm_num <;> nlinarith
+  rw [hij, dist_self] at hpos
+  norm_num at hpos
 
 /-- `oct8Set` has cardinality 8 and at most 4 distinct distances (`{√(2-√2), √2, √(2+√2), 2}`). -/
 lemma oct8Set_card_and_dists :
     oct8Set.card = 8 ∧ distinctDistances oct8Set ≤ 4 := by
-  sorry
+  refine ⟨?_, ?_⟩
+  · rw [oct8Set, Finset.card_image_of_injective _ oct8_injective, Finset.card_fin]
+  · let S : Finset ℝ :=
+      {Real.sqrt (2 - Real.sqrt 2), Real.sqrt 2, Real.sqrt (2 + Real.sqrt 2), Real.sqrt 4}
+    have hsub : distanceSet oct8Set ⊆ S := by
+      intro d hd
+      rw [distanceSet, Finset.mem_image] at hd
+      rcases hd with ⟨⟨x, y⟩, hxy, rfl⟩
+      rw [Finset.mem_offDiag] at hxy
+      rcases hxy with ⟨hx, hy, hne⟩
+      rw [oct8Set, Finset.mem_image] at hx hy
+      rcases hx with ⟨i, _, rfl⟩
+      rcases hy with ⟨j, _, rfl⟩
+      have hij : i ≠ j := fun h => hne (by rw [h])
+      have hsq : dist (oct8 i) (oct8 j) ^ 2 = 2 - Real.sqrt 2 ∨
+          dist (oct8 i) (oct8 j) ^ 2 = 2 ∨
+          dist (oct8 i) (oct8 j) ^ 2 = 2 + Real.sqrt 2 ∨
+          dist (oct8 i) (oct8 j) ^ 2 = 4 := by
+        rw [oct8_dist_sq]
+        rcases octDistSqZ2_mem i j hij with h | h | h | h <;> rw [h]
+        · left; push_cast; ring
+        · right; left; push_cast; ring
+        · right; right; left; push_cast; ring
+        · right; right; right; push_cast; ring
+      have hrt : dist (oct8 i) (oct8 j) = Real.sqrt (dist (oct8 i) (oct8 j) ^ 2) :=
+        (Real.sqrt_sq dist_nonneg).symm
+      rw [hrt]
+      rcases hsq with h | h | h | h <;> simp [S, h]
+    have hcard : S.card ≤ 4 := by
+      refine le_trans (Finset.card_insert_le _ _) (Nat.succ_le_succ ?_)
+      refine le_trans (Finset.card_insert_le _ _) (Nat.succ_le_succ ?_)
+      refine le_trans (Finset.card_insert_le _ _) (Nat.succ_le_succ ?_)
+      simp
+    exact le_trans (Finset.card_le_card hsub) hcard
+
+/-- No three distinct vertices of `oct8` have equal `octDistSqZ2` values. -/
+private lemma octDistSqZ2_no_equilateral :
+    ∀ i j k : Fin 8, i ≠ j → j ≠ k → i ≠ k →
+      ¬ (octDistSqZ2 i j = octDistSqZ2 j k ∧ octDistSqZ2 i j = octDistSqZ2 i k) := by
+  decide
+
+/-- Equality of squared distances for two distinct pairs of `oct8` vertices forces equality of
+their `octDistSqZ2` pairs. -/
+private lemma octDistSqZ2_eq_of_dist_sq_eq {i₁ j₁ i₂ j₂ : Fin 8} (h₁ : i₁ ≠ j₁) (h₂ : i₂ ≠ j₂)
+    (heq : dist (oct8 i₁) (oct8 j₁) ^ 2 = dist (oct8 i₂) (oct8 j₂) ^ 2) :
+    octDistSqZ2 i₁ j₁ = octDistSqZ2 i₂ j₂ := by
+  rw [oct8_dist_sq, oct8_dist_sq] at heq
+  obtain ⟨hs0, hs2⟩ := sqrt_two_bounds
+  rcases octDistSqZ2_mem i₁ j₁ h₁ with a | a | a | a <;>
+    rcases octDistSqZ2_mem i₂ j₂ h₂ with b | b | b | b <;>
+    rw [a, b] at heq ⊢ <;>
+    first | rfl | (exfalso; push_cast at heq; linarith)
 
 /-- `triGrid8Set` and `oct8Set` are not similar: `triGrid8Set` contains an equilateral triangle
 while `oct8Set` does not. -/
 lemma not_dilationEquivSimilar_triGrid8_oct8 :
     ¬ Erdos91.DilationEquivSimilar triGrid8Set oct8Set := by
-  sorry
+  rintro ⟨f, hf⟩
+  have hmem (k : Fin 8) : ∃ i : Fin 8, f (triGrid8 k) = oct8 i := by
+    have hk : f (triGrid8 k) ∈ (oct8Set : Set Plane) := by
+      rw [← hf]
+      exact Set.mem_image_of_mem _ (Finset.mem_coe.mpr (Finset.mem_image_of_mem _ (Finset.mem_univ k)))
+    simpa [oct8Set, eq_comm] using hk
+  obtain ⟨i₀, hi₀⟩ := hmem 0
+  obtain ⟨i₁, hi₁⟩ := hmem 1
+  obtain ⟨i₃, hi₃⟩ := hmem 3
+  have hinj : Function.Injective (fun k => f (triGrid8 k)) := f.injective.comp triGrid8_injective
+  have h01 : i₀ ≠ i₁ := fun h => by
+    have : (0 : Fin 8) = 1 := hinj (by dsimp only; rw [hi₀, hi₁, h])
+    cases this
+  have h13 : i₁ ≠ i₃ := fun h => by
+    have : (1 : Fin 8) = 3 := hinj (by dsimp only; rw [hi₁, hi₃, h])
+    cases this
+  have h03 : i₀ ≠ i₃ := fun h => by
+    have : (0 : Fin 8) = 3 := hinj (by dsimp only; rw [hi₀, hi₃, h])
+    cases this
+  have ht01 : dist (triGrid8 0) (triGrid8 1) = 1 := by
+    have h4 : triDistSqInt 0 1 = 4 := by decide
+    have h : dist (triGrid8 0) (triGrid8 1) ^ 2 = 1 := by
+      rw [triGrid8_dist_sq, h4]; norm_num
+    nlinarith [dist_nonneg (x := triGrid8 0) (y := triGrid8 1)]
+  have ht13 : dist (triGrid8 1) (triGrid8 3) = 1 := by
+    have h4 : triDistSqInt 1 3 = 4 := by decide
+    have h : dist (triGrid8 1) (triGrid8 3) ^ 2 = 1 := by
+      rw [triGrid8_dist_sq, h4]; norm_num
+    nlinarith [dist_nonneg (x := triGrid8 1) (y := triGrid8 3)]
+  have ht03 : dist (triGrid8 0) (triGrid8 3) = 1 := by
+    have h4 : triDistSqInt 0 3 = 4 := by decide
+    have h : dist (triGrid8 0) (triGrid8 3) ^ 2 = 1 := by
+      rw [triGrid8_dist_sq, h4]; norm_num
+    nlinarith [dist_nonneg (x := triGrid8 0) (y := triGrid8 3)]
+  have hd01 : dist (oct8 i₀) (oct8 i₁) = ↑(Dilation.ratio f) := by
+    rw [← hi₀, ← hi₁, Dilation.dist_eq, ht01, mul_one]
+  have hd13 : dist (oct8 i₁) (oct8 i₃) = ↑(Dilation.ratio f) := by
+    rw [← hi₁, ← hi₃, Dilation.dist_eq, ht13, mul_one]
+  have hd03 : dist (oct8 i₀) (oct8 i₃) = ↑(Dilation.ratio f) := by
+    rw [← hi₀, ← hi₃, Dilation.dist_eq, ht03, mul_one]
+  have hz0113 : octDistSqZ2 i₀ i₁ = octDistSqZ2 i₁ i₃ :=
+    octDistSqZ2_eq_of_dist_sq_eq h01 h13 (by rw [hd01, hd13])
+  have hz0103 : octDistSqZ2 i₀ i₁ = octDistSqZ2 i₀ i₃ :=
+    octDistSqZ2_eq_of_dist_sq_eq h01 h03 (by rw [hd01, hd03])
+  exact octDistSqZ2_no_equilateral i₀ i₁ i₃ h01 h13 h03 ⟨hz0113, hz0103⟩
 
 /-- Upper bound `minimalDistinctDistances ℝ² 8 ≤ 4`. -/
 lemma minimalDistinctDistances_eight_le_four :
