@@ -44,19 +44,11 @@ Use `get` (with `fields: ["proof_body"]`) to read a proof, `expand` to see the d
 uses, and `check` to verify your file. Results are only as good as their verification: prefer \
 "proved" statements."""
 
-INSTRUCTIONS = """Aquifer helps connect existing Lean results to the proof you are working on.
-Use `check` for feedback on your current file. At a `sorry` or a failed tactic it can suggest
-stored results in the actual local context, including the import and a `hint` to use there.
-`proof_checked: true` means the proposed proof term was checked by the kernel; other candidates
-may leave obligations. Add the required import and check the edited file. Avoid treating an
-unproved or unverified statement as a usable result.
-Use `search` for goals or known sources, `resolve` for equivalent statements, and `get`/`expand`
-when you need a proof or its definitions. `search` with `query` takes plain English: describe the
-fact or concept you need (e.g. "product of homogeneous polynomials in two variables", "integer
-solutions of a^2 + b^2 + c^2 = a^2 b^2"). It finds results stated with other definitions than
-yours, which goal search cannot match. You do not need to call every tool before each step.
-Before delivering a complete file, call `verify` with its target theorem name: it compiles the
-file with its own imports and audits that theorem's axioms."""
+INSTRUCTIONS = """Aquifer connects Lean 4 + Mathlib results, your memo library, and prior art to the proof you are working on.
+- `check(file, only=…, imports=…)`: fast resident elaboration; errors carry actionable notes (`did_you_mean`, `differs`, `signatures`, `library_fixes`, `note_*`), open goals carry `suggestions` and `related_by_meaning`.
+- `search`: find by `query=` (plain English/formula), `name=`, `module=`, or `source=` (`erdos:N`, `erdos:unproven:N`, `memo`, `memo:<Topic>`, `memo:targets`). Prefer compact calls (`name=` over `detail=True`).
+- `get(name)`: full type, axioms, and definition/proof source (`fields=["proof_body"]`).
+- `verify(file, declaration)`: fresh standalone compile and axiom audit before finishing."""
 
 # Historical benchmarks keep their instructions and explicitly disable automatic suggestions.
 instruction_mode = os.environ.get("AQUIFER_MCP_INSTRUCTIONS", "on")
@@ -172,92 +164,18 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
                  proved_only: bool = False, name: str | None = None, module: str | None = None,
                  offset: int = 0, imports: list[str] | None = None, detail: bool = False,
                  category: str | None = None, unproven_only: bool = False) -> dict:
-    """Find stored results that close or reduce a goal, match a description, or share a source.
+    """Search stored corpora, memo library, Mathlib, and prior art. Give one of `query`, `name`, `module`, `source`, or `goal`.
 
-    - `query`: plain English (or keywords) describing the fact, object or problem you need, e.g.
-      "least value of f(1998) for f(n^2 f(m)) = m f(n)^2", "homogeneous polynomial evaluation is
-      multiplicative". Matches names, docstrings, the docstrings of the definitions a statement
-      uses, and problem texts. Use it when your statement uses your own definitions, or when goal
-      search finds nothing. Results are not applied to your goal: read the `type`, then `get` it.
-      `proved_only` keeps proved statements only. `unproven_only` keeps unproven statements without
-      a served `external_proof`, and `category` filters formal-conjectures statements (e.g.
-      "research solved", "research open"). With `imports`, relevant memo entries
-      from the named modules (e.g. "AquiferMemo.InducedDensity") receive priority.
-
-    - `goal`: a closed Lean proposition. Leading `∀`/`→` are taken as hypotheses. Returns
-      candidates whose conclusion unifies with the goal's conclusion, with `hint` ("exact X" or
-      "apply X"), `new_goals` (hypotheses left after using the goal's own hypotheses), and the
-      module to import. Commutativity etc. are not taken into account (like `exact?`).
-    - `mode`: auto adds up to three text matches if no checked exact candidate was found.
-      type returns type matches only; lexical ranks by name and statement text only. Related
-      results have not been applied. remaining_conditions describes unmatched parameters
-      after matching local assumptions (not the literal goals of running the bare apply hint).
-    - `source`: a source ID such as "imo:2024:2", "putnam:1962:a5", "erdos:1135": every stored
-      statement formalizing that problem (problem statements and their auxiliary lemmas), the
-      problem's own file first, up to `limit` (`total` gives the count; `proved_only` applies).
-      By default each row is short: `name`, `status`, `trust`, `category`, `axioms` (an index
-      into the response's `axiom_sets`) and how many prior-art links it has (`public_proofs`,
-      `public_proofs_by_authors`, `public_proofs_by_paper`, `palomar`, `upstream_pr`: counts; `upstream_formal_proof`,
-      `external_proof`: true; `work_proof`: the file), and `prior_art` gives the repositories'
-      names, the number of Palomar entries, the open upstream PRs' numbers and, for each paper the
-      statements cite, how many files quote it (`papers`; 0: searched, none). For the links themselves, the docstrings and the statements, pass
-      `detail=True`, or `name` (a statement's name or its tail, e.g. "variants.split") for those
-      rows only. With details: `other_sources` lists
-      the sources besides the one asked for. The rows of the problem's own file carry `doc` (the
-      statement's docstring: literature, what it claims) and `statement` (as written), and
-      `definitions` gives that file's definitions they use (doc and source). Prior art comes with it: `work_proof` (a work file
-      here that restates and proves the statement), `public_proofs` (GitHub code search for the
-      statement's name: repository and path), `public_proofs_by_authors` (files naming the
-      result after the people its docstring credits, `AhlswedeKhachatrian`: a proof may be stated
-      with other names and definitions; read it), `public_proofs_by_paper` (`.lean` files and
-      formal-papers modules quoting the arXiv number or title of a paper the statement cites:
-      a proof named after the paper's results, e.g. `Nat.exists_sumTwoSqCount_le`;
-      `prior_art.papers` lists each paper searched, with the formal-papers declarations citing it
-      by role, `proves`/`states`/`conjectures`) and `prior_art.repos` (public repositories with a
-      proof for this problem number; `lines`/`bytes` of the proof file, `tree`: its directory's
-      `.lean` files, size, largest files and `name_groups` (`Gaussian`: 27), to judge what a
-      proof needed; `local_imports`: the modules of that repository the proof
-      imports, with their module doc: general tools for the problem's other statements;
-      `mentions`: for each statement, the proof's lines naming it, its CamelCase form, its papers'
-      authors or arXiv numbers, or "none of … in N .lean files": the proof does not state it
-      under those names), and `upstream_formal_proof` (a `formal_proof` link the
-      statement has on formal-conjectures' main branch, which may be newer than the served
-      version: a proof already exists), `upstream_pr` (a `formal_proof` link added by an open
-      pull request on formal-conjectures; `prior_art.upstream_prs` lists the open PRs changing
-      the statement's file), `prior_art.proof_files` (each linked proof file's lines, module doc,
-      and the modules it imports from other packages, with their repository, lines and title:
-      a proof under other names, e.g. formal-papers' `LandauSieve`), and for "erdos:N" `prior_art.palomar` (Palomar registry
-      entries naming the problem, with titles: a result may be registered under other theorem
-      names, so read the titles) and a row's `palomar` (an entry registering that statement's own
-      name). These are links, not checked by Aquifer.
-      With the memo served, `source="memo"` lists the memo topics and `source="memo:Sidon"` the
-      entries of `AquiferMemo.Sidon` (name, kind, first sentence of the docstring, type, and
-      definition `value` for `def`/`abbrev`, status, axioms). Pass `name` to filter by words,
-      `limit` (up to 200) for more entries, `detail=True` for untruncated types/values, or the
-      response's `next_offset` as `offset` to continue a memo topic listing.
-      For target exploration (unproven `research solved` statements without served `external_proof`
-      or sorry-free `work_proof`; pass `detail=True` to include work_proofs and types, `category`
-      to override the category, `limit`/`offset` to page, `name` to filter):
-      `source="erdos:unproven"` / `source="erdos:unproven:<N>"` (or `<N>..<M>`) lists Erdős targets
-      in problem-number order; `source="memo:targets"` / `source="memo:targets:<Topic>"` lists
-      targets matching the memo library (by relevance, or append `:<N>` / `:<N>..<M>` for Erdős
-      problem-number order from N), with matched `memo_topics` and candidate `memo_lemmas`.
-    - `name`: a name or fragment such as "Nat.Coprime.mul" or "ordCompl_mul": constants of the whole
-      environment (Mathlib included, docstring or not) whose name contains its words, with types,
-      and for `def`/`abbrev`, `kind` and definition body `value` (`detail=True` for longer types
-      and values). Deprecated names are left out, except one named exactly: it comes first with
-      `deprecated` (`use`: the replacement); a name Mathlib renamed and deleted brings the current
-      name first, with `renamed_from`.
-    - `module`: a module ("Mathlib.Order.LeftRightLim") or a namespace ("StieltjesFunction"): the
-      names it declares, sorted (a namespace's grouped by module, relative to it; up to 300).
-      Without `name` or `detail`, names only; with `name` (only names containing all of its words,
-      with types and `def`/`abbrev` values up to 50 matches) or `detail=True` (with types/values up
-      to 100 entries). An unknown module returns `modules_like`.
-    A result with `external_proof` is not proved here, but a proof of it is linked elsewhere
-    (formal-conjectures' `formal_proof`: kind and link; not checked by Aquifer). A
-    formal-conjectures statement carries its `category` ("research open", "research solved",
-    "textbook", "test", "API"); `status: "unproven"` means its body is `sorry`.
-    A memo result's `provenance` is an index into the response's `provenance_sets`.
+    - `query`: plain English or Lean formula matching names, docstrings, types, and problem texts.
+      Filters: `proved_only`, `unproven_only` (no served `external_proof`), `category` (e.g. "research solved"), `imports` (prioritize memo modules).
+    - `name`: space-separated words matching constants across the environment (Mathlib included) with types and `def`/`abbrev` `value`s; surfaces `deprecated`/`renamed_from`.
+    - `module`: module ("Mathlib.Order.LeftRightLim") or namespace ("StieltjesFunction") listing; add `name` (≤50 matches) or `detail=True` (≤100) to include types/values.
+    - `source`:
+      - Problem ID ("erdos:90", "imo:2024:2"): compact summary by default (counts/flags for `prior_art`, `palomar`, `upstream_pr`, `upstream_formal_proof`, `public_proofs*`, `work_proof`). Pass `name="<tail>"` for one row's full details (doc, statement, definitions, links) instead of `detail=True`.
+      - Memo: `"memo"` (topics), `"memo:<Topic>"` (entries with types/values + `layout`; filter with `name`, page with `limit`/`offset`).
+      - Targets (unproven `research solved`): `"erdos:unproven[:N[..M]]"`, `"memo:targets[:Topic][:N[..M]]"`.
+    - `goal`: closed Lean proposition (`opens`, `mode`: auto/type/lexical); unifies conclusion (`hint`, `new_goals`).
+    - `limit` (default 10), `offset`, `detail` (full text/links; keep False by default).
     Mathlib itself is not indexed; use `exact?` / Loogle for Mathlib lemmas."""
     if proved_only and unproven_only:
         return finish({"ok": False, "error": "cannot set both proved_only and unproven_only"})
@@ -1935,69 +1853,14 @@ def unclosed_comments(src: str) -> dict | None:
 @mcp.tool(structured_output=False)
 async def check(file: str, suggest: bool = True, details: bool = False,
                 only: list[str] | None = None, imports: list[str] | None = None) -> dict:
-    """Elaborate a Lean file against the served Mathlib (in seconds). `file` is the file's text
-    or the absolute path of a `.lean` file (line numbers refer to that file). Imports must be modules of
-    the served environment (e.g. `import Mathlib`). Returns `passed`, the messages (errors with
-    line/column), and the new declarations that are not "L1" (standard axioms only) with their
-    axioms and trust level ("unverified": native-shaped or legacy native axioms whose
-    computation has not been authenticated, "rejected": other axioms). Declarations using `sorry`
-    are listed by name in `sorry_decls` (their "declaration uses `sorry`" warnings by line in
-    `sorry_lines`), those that only use such a declaration in `sorry_dependents`; L1 declarations are only counted in `decl_counts`, and style warnings (linters, deprecated
-    names) in `style_warnings` (their first lines in `style`); set `details=True` to list them all.
-    Declarations written in the file but missing from the result (dropped by a syntax error) are
-    listed in `not_elaborated`.
-    A heartbeat timeout may include `heartbeat_profile` from a profiling rerun, with the
-    enclosing command's raw heartbeats (1000 per `maxHeartbeats` unit) and up to five tactic
-    invocations ranked by inclusive consumption. Only the original error has a tactic location.
-    An error about an unknown identifier carries `did_you_mean`: existing constants with close
-    names and their types (a name Mathlib renamed and then deleted: the current name first, with
-    `renamed_from`; a declaration of your file ending alike first, with `in_this_file`; one in a module
-    the file does not import with `import`); an error applying a constant carries its variants (`c₀`, `c'`) there,
-    a structure applied as a function its `api`, and an error on the
-    line of a deprecated name carries the deprecation (it names the replacement) in `deprecated`. A type
-mismatch carries the differing parts in `differs`; one that differs only in implicit or instance
-arguments (and a `rw` whose pattern occurs in the target as printed) carries `note_hidden_args`, one
-    from `h ▸ e` `note_subst`. One-idiom fixes come as `note_decidable`, `note_subset_binder`,
-    `note_timeout_defeq` (`note_timeout_untyped` when a binder
-    without a type is projected, `note_earlier_error` when an earlier error of the declaration
-    likely caused the timeout); "`simp` made no progress" carries the `goal` and the `hypotheses` it rewrites. A type
-    mismatch (the first three) carries `signatures`: the signatures of the constants it applies (binder
-    order, explicitness, curried or a pair). A type mismatch or an unknown name (the first three
-    errors) carries `library_fixes`: terms that library
-    search (as `exact?`, over Mathlib) found for the failed term's expected proposition (`for: "expected"`)
-    or from the mismatched term to its expected type (`for: "from_given"`); write `by` in place of
-    `replace`. `goals_left: 0` means it elaborated there with nothing left. A failed
-    `omega` carries `note_omega` when its atoms explain it (atoms printed alike, a `?m`, a `set`/`let` name). A name clash or ambiguity with a constant of a module your file does
-    not import carries `outside_imports` (that constant and its module): the resident
-    environment loads every corpus, `verify` would not see it; rename or qualify yours.
-    Declarations that use a constant of such a module are listed in `uses_outside_imports`:
-    `verify` may fail on them. Instances and `simp` lemmas of those modules are not used.
-    A file that redeclares many served constants (a memo file already synced) is compiled
-    with its own imports instead (`environment: "own_imports"`, no suggestions). An import of a memo
-    file that is not synced yet carries `unserved_memo` and `note_memo_sync` (run memo_sync.py).
-    A statement using scoped notation whose scope is not open (`ζ` without `open scoped
-    ArithmeticFunction.zeta`) gets a warning with `auto_bound_notation`: the name became an
-    auto-bound variable. A parse error inside such a token (`ℝ²`) carries `scoped_notation` and
-    `note_scoped_notation` (the namespaces whose `open scoped` provides it).
-    Failed checks can include stored results for open goals. `proof_checked` means the proof
-    term was kernel checked in that local context; use its `hint` at the indicated line.
-    `related_by_meaning` lists proved results related in meaning to a `sorry` goal and to your own
-    definitions (natural-language search); they are not applied: read the type before using one.
-    A `sorry` goal answered in an earlier check is not answered again (its line in `related_repeated`).
-    Set `suggest=False` to skip retrieval. This is a resident-environment check: final files
-    should also be compiled with their declared imports.
-    `only`: names of theorems/lemmas whose proofs to elaborate; every other theorem's proof is
-    taken as `sorry` (statements, definitions and instances are still elaborated, line numbers
-    are unchanged). For a long file (one request has a time limit, about 60 s): pass the
-    declarations you changed; their `sorry` warnings and dependents are not reported for the
-    skipped ones (`skipped_proofs` counts them). Run a full `check` or `verify` at the end.
-    `imports`: the modules the declarations will be compiled with instead of the file's own
-    imports, e.g. a memo file's (`search(source="memo:<Topic>")` gives them in `layout`). Before
-    moving lemmas from a draft under `import Mathlib`, pass these (and `only` with the lemmas):
-    `missing_imports` lists, by module, the constants those modules do not reach, and
-    `opens_in_effect` the file's `open` lines those declarations are elaborated under (a memo
-    file needs them too, e.g. `open scoped Classical in`), and `local_definitions` the file's own
-    definitions they use (to move with them)."""
+    """Elaborate a Lean file (`file`: source text or absolute `.lean` path) against the resident served environment.
+
+    Returns `passed`, `messages` (errors/warnings enriched with actionable diagnostics such as `did_you_mean`, `deprecated`, `differs`, `signatures`, `library_fixes`, `heartbeat_profile`, `note_*`), `sorry_decls`, `decl_counts`, and `style_warnings`.
+    - `only`: declaration names whose proofs to elaborate (other theorems' proofs are skipped as `sorry`; keeps line numbers; use on long files to stay under the ~60s timeout).
+    - `imports`: override file imports (e.g. a memo file's `layout.imports`) to report `missing_imports`, `opens_in_effect`, and `local_definitions` before moving lemmas.
+    - `suggest`: attach goal `suggestions` (`proof_checked` kernel hints) and `related_by_meaning` for open `sorry`s (default True; set False when not needed to keep output smaller).
+    - `details`: list all L1 declarations and full warnings (default False).
+    Run `verify` at the end for a standalone compile and axiom audit."""
     enabled = suggest and os.environ.get("AQUIFER_CHECK_SUGGESTIONS", "on") != "off"
     by_meaning = enabled and os.environ.get("AQUIFER_NL_SEARCH") != "off" and \
         os.environ.get("AQUIFER_CHECK_NL_SUGGESTIONS", "on") != "off"
@@ -2134,15 +1997,7 @@ def remember_related(g: dict) -> None:
 
 @mcp.tool(structured_output=False)
 async def verify(file: str, declaration: str = "task") -> dict:
-    """Verify a final Lean file using only its declared imports, then audit the compiled theorem.
-
-    `file` is the file's text or the absolute path of a `.lean` file.
-    Use `check` while developing; use this before delivering a standalone file. `declaration`
-    is the fully qualified theorem name (default `task`). Reports compilation errors (as
-`messages`, with the notes `check` adds: `differs`, `note_hidden_args`, …), axioms,
-    trust and `passed`. Unauthenticated native axioms are not accepted.
-    This runs ordinary Lean in a fresh process, not an independent kernel or an OS sandbox.
-    """
+    """Standalone compile of `file` (text or absolute `.lean` path) with only its declared imports, auditing axioms of `declaration` (fully qualified name). Returns `passed`, `trust`, `axioms`, and enriched `messages`."""
     file, error = lean_source(file)
     if error:
         return error
@@ -2197,12 +2052,14 @@ for _tool in mcp._tool_manager._tools.values():
 def strip_nl() -> None:
     """Without the natural-language search, its description must not appear either (ADR 0014)."""
     if mcp._mcp_server.instructions:
+        mcp._mcp_server.instructions = re.sub(r"`query=` \(plain English/formula\), ", "",
+                                              mcp._mcp_server.instructions)
         mcp._mcp_server.instructions = re.sub(r" `search` with `query`.*?cannot match\.", "",
                                               mcp._mcp_server.instructions, flags=re.S)
     tool = mcp._tool_manager._tools.get("search")
     if tool:
-        tool.description = re.sub(r"\n- `query`:.*?\n(?=\n?- `goal`)", "\n", tool.description, flags=re.S)
-        tool.description = tool.description.replace(", match a description,", ",")
+        tool.description = re.sub(r"\n- `query`:.*?(?=\n- `(?:name|goal)`:)", "", tool.description, flags=re.S)
+        tool.description = tool.description.replace("`query`, ", "")
         for p in ("query", "proved_only"):  # nor in the input schema
             tool.parameters.get("properties", {}).pop(p, None)
 
@@ -2212,13 +2069,9 @@ def describe_nl_mathlib() -> None:
     tool = mcp._tool_manager._tools.get("search")
     if tool:
         tool.description = tool.description.replace(
-            "`proved_only` keeps proved statements only.",
-            "`proved_only` keeps proved statements only. Mathlib theorems and definitions are\n"
-            "      matched too (`corpus: \"mathlib\"`): by docstring, name, and the constants and\n"
-            "      formula of the type, so a formula in the query (\"f (i + 1) - f i\",\n"
-            "      \"(∑ i ∈ s, f i) ^ 2 ≤ #s * ∑ i ∈ s, f i ^ 2\") finds lemmas without a docstring.").replace(
             "Mathlib itself is not indexed; use `exact?` / Loogle for Mathlib lemmas.",
-            "`goal` search does not cover Mathlib; use `exact?` / Loogle for Mathlib lemmas by type.")
+            "Mathlib lemmas are also matched by `query` (`corpus: \"mathlib\"`, including formulas); "
+            "`goal` does not cover Mathlib.")
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:

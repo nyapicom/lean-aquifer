@@ -2,16 +2,15 @@
 
 Usage: python3 docs/retro/metrics.py [--sessions N]
 
-Repo part: size of what every session reads, size of the current-rule documents,
-ADR count, open fix candidates, logs since the last retro.
+Repo part: size of always-read files, current-rule documents, custom agents, ADR count, open fix
+candidates, logs since the last retro.
 Problem part: the `## 数字` block of each dogfood log (ADR 0025) as one row per problem; a `?` for
 `check`, `verify` or a search count is filled (marked `*`) from the server's call log
-`dogfood/calls.ndjson` (the calls around the log's work file), so that a stretch done by another
-agent is counted too.
-Claude part (when the local transcript directory exists): per session, assistant
-turns, context read per turn (cache reads / turns, a proxy for the context size),
-and output tokens; for the longest of them and the newest, tool-result characters per tool
-(Bash split by its first word), so that the newest session can be compared with the longest. Codex sessions are not covered.
+`dogfood/calls.ndjson` (the calls around the log's work file).
+Claude part (when the local transcript directory is readable): per session (parent + all subagents,
+ADR 0032), turns, parent max context, total equivalent input tokens (`eff = in + 1.25*cc + 0.1*cr + 5*out`),
+subagent share, output tokens, model mix, tool parallelism (1-tool/turn ratio), cache recreation spikes,
+and non-image tool-result breakdown. Codex sessions are not covered.
 """
 
 from __future__ import annotations
@@ -34,7 +33,8 @@ WORK_FILE = re.compile(r"dogfood/([A-Z]\w*\.lean)")
 # calls before a problem's first `check` of its work file count for it (its Plan) when they are
 # this close to it and no other file was checked in between
 PLAN_WINDOW = datetime.timedelta(hours=2)
-CURRENT_RULES = ["docs/development-plan.md", "dogfood/README.md", "docs/retro/README.md", "docs/spec.md"]
+CURRENT_RULES = ["docs/development-plan.md", "dogfood/README.md", "dogfood/PUBLISH.md",
+                 "skills/aquifer-prove/SKILL.md", "docs/retro/README.md", "docs/spec.md"]
 
 
 def size(rel: str) -> int:
@@ -47,7 +47,13 @@ def repo_part() -> None:
     total = sum(size(f) for f in ALWAYS_READ)
     print(f"always read every session: {total} bytes ({', '.join(f'{f} {size(f)}' for f in ALWAYS_READ)})")
     for f in CURRENT_RULES:
-        print(f"current rules: {f} {size(f)} bytes")
+        if (ROOT / f).exists():
+            print(f"current rules: {f} {size(f)} bytes")
+    agents_dir = ROOT / ".claude/agents"
+    if agents_dir.is_dir():
+        agents = sorted(agents_dir.glob("*.md"))
+        asz = sum(a.stat().st_size for a in agents)
+        print(f"custom agents (.claude/agents): {len(agents)} files, {asz} bytes")
     adrs = sorted((ROOT / "docs/decisions").glob("[0-9][0-9][0-9][0-9]-*.md"))
     addenda = sum(len(re.findall(r"^## 追記", a.read_text(), re.M)) for a in adrs)
     print(f"ADRs: {len(adrs)} (sections titled 追記: {addenda})")
@@ -59,11 +65,10 @@ def repo_part() -> None:
     # 2026-12-02.md, then 2026-12-02-2.md (a plain name sort puts "-2" first)
     retros = sorted((ROOT / "docs/retro").glob("20*.md"),
                     key=lambda p: (p.stem[:10], int(p.stem[11:] or 1)))
-    last = retros[-1].name[:10] if retros else "0000-00-00"
     last_mtime = retros[-1].stat().st_mtime if retros else 0
     logs = [p for p in (ROOT / "dogfood/log").glob("20*.md") if p.stat().st_mtime > last_mtime]
     print(f"last retro: {retros[-1].name if retros else '-'}; dogfood logs changed since: {len(logs)}")
-    catches = (ROOT / "docs/retro/catches.md")
+    catches = ROOT / "docs/retro/catches.md"
     if catches.exists():
         rows = [l for l in catches.read_text().splitlines() if re.match(r"\| 20\d\d-", l)]
         print(f"user catches: {len(rows)} total, {len(rows) - catches_at(retros[-1]) if retros else len(rows)}"
@@ -214,65 +219,161 @@ def catches_at(retro: Path) -> int:
     return len([l for l in text.splitlines() if re.match(r"\| 20\d\d-", l)])
 
 
-def tool_breakdown(f: Path) -> None:
+def parse_jsonl_metrics(f: Path) -> dict:
+    """Collect token, model, tool-result (text vs image), parallelism and cache-spike metrics."""
+    seen: set[str] = set()
     names: dict[str, str] = {}
     chars: dict[str, list[int]] = {}
-    for line in f.open():
+    models: Counter[str] = Counter()
+    turns = inp = cc = cr = out = peak = spikes = spike_cc = 0
+    tool_turns = serial_turns = images = 0
+    for line in f.open(errors="replace"):
         try:
             m = json.loads(line).get("message")
         except json.JSONDecodeError:
             continue
-        content = m.get("content") if isinstance(m, dict) else None
-        if not isinstance(content, list):
+        if not isinstance(m, dict):
             continue
-        for b in content:
-            if b.get("type") == "tool_use":
-                n = b["name"]
-                if n == "Bash" and b["input"].get("command"):
-                    n = "Bash:" + b["input"]["command"].split()[0][:12]
-                names[b["id"]] = n
-            elif b.get("type") == "tool_result":
-                c = b.get("content")
-                k = names.get(b.get("tool_use_id"), "?")
-                v = chars.setdefault(k, [0, 0])
-                v[0] += len(c if isinstance(c, str) else json.dumps(c, ensure_ascii=False))
-                v[1] += 1
-    total = sum(v[0] for v in chars.values())
-    print(f"tool results of {f.stem[:8]}: {total} chars")
-    for k, (c, n) in sorted(chars.items(), key=lambda kv: -kv[1][0])[:6]:
+        content = m.get("content")
+        role = m.get("role")
+        if isinstance(content, list):
+            if role == "assistant":
+                tcnt = sum(1 for b in content if isinstance(b, dict) and b.get("type") == "tool_use")
+                if tcnt:
+                    tool_turns += 1
+                    if tcnt == 1:
+                        serial_turns += 1
+            for b in content:
+                if not isinstance(b, dict):
+                    continue
+                if b.get("type") == "tool_use":
+                    n = b.get("name", "?")
+                    if n == "Bash" and (b.get("input") or {}).get("command"):
+                        n = "Bash:" + b["input"]["command"].split()[0][:12]
+                    elif n.startswith("mcp__aquifer__"):
+                        n = "aq:" + n[len("mcp__aquifer__"):]
+                    names[b["id"]] = n
+                elif b.get("type") == "tool_result":
+                    c = b.get("content")
+                    k = names.get(b.get("tool_use_id"), "?")
+                    is_img = isinstance(c, list) and any(
+                        isinstance(x, dict) and x.get("type") == "image" for x in c)
+                    if is_img:
+                        images += 1
+                        continue
+                    clen = len(c) if isinstance(c, str) else len(json.dumps(c, ensure_ascii=False))
+                    v = chars.setdefault(k, [0, 0])
+                    v[0] += clen
+                    v[1] += 1
+        u = m.get("usage")
+        mid = m.get("id")
+        if u and (not mid or mid not in seen):
+            if mid:
+                seen.add(mid)
+            turns += 1
+            i_t = u.get("input_tokens", 0)
+            c_c = u.get("cache_creation_input_tokens", 0)
+            c_r = u.get("cache_read_input_tokens", 0)
+            o_t = u.get("output_tokens", 0)
+            inp += i_t
+            cc += c_c
+            cr += c_r
+            out += o_t
+            peak = max(peak, i_t + c_c + c_r)
+            if turns > 1 and c_c >= 15000:
+                spikes += 1
+                spike_cc += c_c
+            models[m.get("model", "unknown")] += 1
+    eff = inp + 1.25 * cc + 0.1 * cr + 5.0 * out
+    return {
+        "turns": turns, "in": inp, "cc": cc, "cr": cr, "out": out, "peak": peak, "eff": eff,
+        "models": models, "chars": chars, "images": images,
+        "tool_turns": tool_turns, "serial_turns": serial_turns,
+        "spikes": spikes, "spike_cc": spike_cc,
+    }
+
+
+def merge_metrics(items: list[dict]) -> dict:
+    merged: dict = {
+        "turns": 0, "in": 0, "cc": 0, "cr": 0, "out": 0, "peak": 0, "eff": 0.0,
+        "models": Counter(), "chars": {}, "images": 0,
+        "tool_turns": 0, "serial_turns": 0, "spikes": 0, "spike_cc": 0,
+    }
+    for it in items:
+        for k in ("turns", "in", "cc", "cr", "out", "eff", "images",
+                  "tool_turns", "serial_turns", "spikes", "spike_cc"):
+            merged[k] += it[k]
+        merged["peak"] = max(merged["peak"], it["peak"])
+        merged["models"].update(it["models"])
+        for tk, (ch, cnt) in it["chars"].items():
+            v = merged["chars"].setdefault(tk, [0, 0])
+            v[0] += ch
+            v[1] += cnt
+    return merged
+
+
+def print_tool_breakdown(label: str, m: dict) -> None:
+    total = sum(v[0] for v in m["chars"].values())
+    img_note = f" (+ {m['images']} images)" if m["images"] else ""
+    print(f"text tool results of {label}: {total} chars{img_note}")
+    for k, (c, n) in sorted(m["chars"].items(), key=lambda kv: -kv[1][0])[:6]:
         print(f"  {k:28} {c:7d} chars  {n:3d} calls  {c // n:6d}/call")
 
 
 def claude_part(n: int) -> None:
     proj = Path.home() / ".claude/projects" / ("-" + str(ROOT).strip("/").replace("/", "-"))
-    if not proj.is_dir():
+    try:
+        if not proj.is_dir():
+            return
+        files = sorted(proj.glob("*.jsonl"), key=lambda p: p.stat().st_mtime)[-n:]
+    except PermissionError as e:
+        print(f"## claude sessions (skipped: {e})")
         return
-    print("## claude sessions (newest last)")
-    files = sorted(proj.glob("*.jsonl"), key=lambda p: p.stat().st_mtime)[-n:]
-    longest, most = None, 0
+    print("## claude sessions (newest last; parent + subagents, ADR 0032)")
+    print(f"{'session':8} {'subs':>4} {'turns':>6} {'p_max':>7} {'eff_M':>6} {'sub%':>5} {'out':>7} {'nonOp%':>6}")
+    all_parent: list[dict] = []
+    all_sub: list[dict] = []
+    heaviest_lbl, heaviest_eff, heaviest_m = "", 0.0, None
+    newest_lbl, newest_m = "", None
     for f in files:
-        turns = cache_read = out = peak = 0
-        for line in f.open():
-            try:
-                m = json.loads(line).get("message")
-            except json.JSONDecodeError:
-                continue
-            u = m.get("usage") if isinstance(m, dict) else None
-            if u:
-                turns += 1
-                cache_read += u.get("cache_read_input_tokens", 0) + u.get("input_tokens", 0)
-                peak = max(peak, u.get("cache_read_input_tokens", 0) + u.get("input_tokens", 0)
-                           + u.get("cache_creation_input_tokens", 0))
-                out += u.get("output_tokens", 0)
-        if turns:
-            print(f"{f.stem[:8]} turns {turns:4d}  context/turn {cache_read // turns:7d}  max {peak:7d}"
-                  f"  output {out:7d}")
-        if turns > most:
-            longest, most = f, turns
-    if longest:
-        tool_breakdown(longest)
-    if files and files[-1] != longest:
-        tool_breakdown(files[-1])
+        pm = parse_jsonl_metrics(f)
+        if not pm["turns"]:
+            continue
+        d = proj / f.stem
+        sub_ms = [parse_jsonl_metrics(sf) for sf in sorted(d.rglob("*.jsonl"))] if d.is_dir() else []
+        sub_ms = [s for s in sub_ms if s["turns"]]
+        sm = merge_metrics(sub_ms)
+        tot = merge_metrics([pm, sm])
+        all_parent.append(pm)
+        all_sub.extend(sub_ms)
+        sub_pct = 100.0 * sm["eff"] / tot["eff"] if tot["eff"] else 0.0
+        opus_t = sum(cnt for mdl, cnt in tot["models"].items() if "opus" in mdl.lower())
+        non_opus_pct = 100.0 * (tot["turns"] - opus_t) / tot["turns"] if tot["turns"] else 0.0
+        print(f"{f.stem[:8]} {len(sub_ms):4d} {tot['turns']:6d} {pm['peak']:7d} "
+              f"{tot['eff'] / 1e6:6.2f} {sub_pct:4.0f}% {tot['out']:7d} {non_opus_pct:5.0f}%")
+        if tot["eff"] > heaviest_eff:
+            heaviest_lbl, heaviest_eff, heaviest_m = f.stem[:8], tot["eff"], tot
+        newest_lbl, newest_m = f.stem[:8], tot
+    if all_parent:
+        gp = merge_metrics(all_parent)
+        gs = merge_metrics(all_sub)
+        gt = merge_metrics([gp, gs])
+        ge = gt["eff"] or 1.0
+        serial_pct = 100.0 * gt["serial_turns"] / gt["tool_turns"] if gt["tool_turns"] else 0.0
+        opus_t = sum(cnt for mdl, cnt in gt["models"].items() if "opus" in mdl.lower())
+        non_opus_pct = 100.0 * (gt["turns"] - opus_t) / gt["turns"] if gt["turns"] else 0.0
+        print(f"summary ({len(all_parent)} sessions): eff={gt['eff'] / 1e6:.2f}M "
+              f"(parent {gp['eff'] / 1e6:.2f}M, subs {gs['eff'] / 1e6:.2f}M / {100 * gs['eff'] / ge:.0f}%)")
+        print(f"  cost mix: cache_create {100 * 1.25 * gt['cc'] / ge:.0f}%, "
+              f"cache_read {100 * 0.1 * gt['cr'] / ge:.0f}%, "
+              f"output {100 * 5.0 * gt['out'] / ge:.0f}%")
+        print(f"  efficiency: non-Opus turns {non_opus_pct:.1f}%, "
+              f"1-tool/turn serial {serial_pct:.1f}%, "
+              f"cache spikes {gt['spikes']} ({gt['spike_cc']:,} cc)")
+    if heaviest_m:
+        print_tool_breakdown(f"{heaviest_lbl} (heaviest)", heaviest_m)
+    if newest_m and newest_lbl != heaviest_lbl:
+        print_tool_breakdown(f"{newest_lbl} (newest)", newest_m)
 
 
 def main() -> None:

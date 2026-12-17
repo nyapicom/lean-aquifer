@@ -47,7 +47,8 @@
 | [0028](0028-lookups-through-aquifer.md) | 調べ物は Aquifer を通す: served のソースとメモへの grep をフックで止める | Accepted |
 | [0029](0029-paper-reading-and-outline-subagents.md) | 論文を読む段と投稿の証明の概略を subagent に任せる | Accepted |
 | [0030](0030-finish-memo-subagent-size-normalized-metrics.md) | Finish のメモの移動を subagent に任せ、問題ごとの数を証明の大きさで割る | Accepted |
-| [0031](0031-fix-cycle-subagents-compact-source-search-library-topic.md) | 改修の周を subagent に任せ、出典検索を既定で小さくし、3 問に 1 問は図書館を試す題材にする | Accepted |
+| [0031](0031-fix-cycle-subagents-compact-source-search-library-topic.md) | 改修の周を subagent に任せ、出典検索を既定で小さくし、3 問に 1 問は図書館を試す題材にする | Accepted（決定 1 は 0032 で置き換え） |
+| [0032](0032-token-efficient-workflow.md) | パフォーマンスを保ちつつ総トークン消費を抑えるワークフロー再設計（総トークン計測、役割別 subagent とモデル階層、改修バッチ化、MCP スキーマ・文書圧縮、PDF テキスト優先） | Accepted |
 
 ## 雛形
 

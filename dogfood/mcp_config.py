@@ -19,7 +19,9 @@ from run import mcp_config  # noqa: E402
 
 cfg = mcp_config("current_nl")
 server = cfg["mcpServers"]["aquifer"]
-server["env"]["AQUIFER_MCP_TOOLS"] = "resolve,search,get,expand,check,verify,attempt_record,attempt_list"
+# Core tools only by default (ADR 0024, 0032): `resolve` and `expand` had 0-1 uses across 37
+# problems and are kept opt-in via AQUIFER_MCP_TOOLS to save schema tokens every session.
+server["env"]["AQUIFER_MCP_TOOLS"] = "search,get,check,verify,attempt_record,attempt_list"
 # Mathlib's docstrings in the natural-language search (off in the recorded benchmark conditions)
 server["env"]["AQUIFER_NL_MATHLIB"] = "on"
 args = server["args"]

@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-17（改修の周 23 完了）
+最終更新: 2026-12-17（ワークフローの省トークン再設計 ADR 0032 完了）
 
 ## 目標と今の進め方
 
@@ -20,11 +20,11 @@
 
 - 動いているもの: MCP の `search`（goal・出典・名前・言葉。言葉の検索は `AQUIFER_NL_MATHLIB=on` で Mathlib も対象。ADR 0023）、`check`（候補・`did_you_mean`・`deprecated`）、`verify`、`get`・`expand`・`resolve`、試行の記録
 - 証明済み: `dogfood/*.lean`（作業ファイル 35 個）。メモは `dogfood/Memo/*.lean` の 20 分野・計 599 件（memo_sync の数）（一覧は `search(source="memo")`）
-- 起動・メモの同期・回帰テストは [dogfood/README.md](../dogfood/README.md) の「道具と場所」
+- 進め方（ADR 0032）: 役割別カスタム subagent（`.claude/agents/`）とモデル階層（難所は Opus、定型作業・メモ移動・論文読み・改修バッチ・投稿レビューは Sonnet）、並列呼び出し・`Edit` 差分編集、MCP アクティブツール 6 個＋スキーマ圧縮（20.1k → 7.3k 字）、文書スリム化・`dogfood/PUBLISH.md` 分離、`metrics.py` で親+subagent 総実効トークンを監視。既存の MCP セッションは `/mcp` で再接続すると圧縮後のスキーマが反映される
 
 ## 次の作業
 
-進め方は [dogfood/README.md](../dogfood/README.md)（Work は subagent、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。3 問ごとに [ふりかえり](retro/README.md)（最新: [10 回目](retro/2026-12-16.md)）。
+進め方は [dogfood/README.md](../dogfood/README.md)（役割別 subagent とモデル階層、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。起動・同期・テストは同「道具と場所」。3 問ごとに [ふりかえり](retro/README.md)（最新: [10 回目](retro/2026-12-16.md)）。
 
 1. 次: 番号順（Erdős 91 以降）の未証明 `research solved` 主張を `search(source="erdos:unproven:91")` で引き、次の 1 問を選んで Plan（329 で図書館仮説を実施済み、次は番号順。3 問ごとのふりかえり 11 回目はあと 2 問終えてから）
 
