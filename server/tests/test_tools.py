@@ -1096,6 +1096,32 @@ class MessageNoteTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("note_hidden_args", m)
         self.assertIn("`?m.43`", m["note_higher_order"])
 
+    async def test_rewrite_blocked_by_unreduced_pair_projection(self):
+        # 89 2b-3: `Finset.sum_finset_product` left `(n, a).1` unreduced, so `rw [← mul_sum]`
+        # failed and `note_higher_order` blamed `?f` instead of suggesting `dsimp only`.
+        r = await self.run_check([
+            {"severity": "error", "line": 3, "text": "Tactic `rewrite` failed: Did not find an occurrence of the "
+             "pattern\n  ∑ i ∈ ?s, ?a * ?f i\nin the target expression\n"
+             "  ∑ a ∈ t n, g (n, a).1 * h (n, a).2 = g n * ∑ a ∈ t n, h a\n\n⊢ False"},
+            {"severity": "error", "line": 4, "text": "Tactic `rewrite` failed: Did not find an occurrence of the "
+             "pattern\n  g n\nin the target expression\n  g (Prod.fst (n, a)) = 0\n\n⊢ False"},
+            {"severity": "error", "line": 5, "text": "Tactic `rewrite` failed: Did not find an occurrence of the "
+             "pattern\n  f ?x * g ?x\nin the target expression\n  f (n, a).1 * g n = 0\n\n⊢ False"},
+            {"severity": "error", "line": 6, "text": "Tactic `rewrite` failed: Did not find an occurrence of the "
+             "pattern\n  ∑ i ∈ range 3, ?m.43 (i + 1)\nin the target expression\n"
+             "  ∑ i ∈ range 3, g (i + 1) * 2 + (a, b).1 = 0\n\n⊢ False"}])
+        sum_m, direct_m, dup_m, ho_m = r["messages"]
+        self.assertNotIn("note_higher_order", sum_m)
+        self.assertIn("dsimp only", sum_m["note_unreduced_proj"])
+        self.assertIn("(n, a).1 → n", sum_m["unreduced_projections"])
+        self.assertIn("dsimp only", direct_m["note_unreduced_proj"])
+        self.assertIn("Prod.fst (n, a) → n", direct_m["unreduced_projections"])
+        self.assertNotIn("note_hidden_args", dup_m)
+        self.assertIn("dsimp only", dup_m["note_unreduced_proj"])
+        # An unrelated pair projection must not suppress a genuine higher-order hole note.
+        self.assertNotIn("note_unreduced_proj", ho_m)
+        self.assertIn("`?m.43`", ho_m["note_higher_order"])
+
     async def test_timeout_of_a_long_declaration_is_cumulative(self):
         # 82 friction 15: light `nlinarith` lines timed out one after another
         source = "import Mathlib\ntheorem arith : True := by\n" + "  have : True := trivial\n" * 45 + "  trivial\n"
@@ -1264,6 +1290,20 @@ class MessageNoteTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("convert", timeout["note_timeout_defeq"])
         self.assertEqual(at_h["hypotheses"], [{"name": "hS", "type": "S ∈ {x ∈ s | x < 3}"}])
         self.assertNotIn("hypotheses", target)
+
+    async def test_simp_no_progress_notes_missing_instances(self):
+        # 90 friction 3: `simp only [Measure.addHaar_ball]` silently skipped `addHaar_ball` when
+        # `[Nontrivial E]` was missing from the context.
+        source = "theorem t : True := by\n  simp only [Measure.addHaar_ball, hr]\n"
+        r = await self.run_check([
+            {"severity": "error", "line": 2, "text": "`simp` made no progress",
+             "goal": "μ (ball x r) = ENNReal.ofReal (r ^ Module.finrank ℝ E) * μ (ball 0 1)",
+             "simp_missing_instances": [
+                 {"lemma": "MeasureTheory.Measure.addHaar_ball", "missing_instances": ["Nontrivial E"]}]}],
+            source)
+        m = r["messages"][0]
+        self.assertIn("MeasureTheory.Measure.addHaar_ball", m["note_simp_instances"])
+        self.assertIn("Nontrivial E", m["note_simp_instances"])
 
     async def test_notes_for_quotient_and_obtain_hole(self):
         # Erdős 81 Work 2 friction 2 and Work 3 friction 1 (texts from the record and from Lean)

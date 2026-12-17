@@ -137,13 +137,19 @@ def _match_holes(pat: list[str], tgt: list[str], i: int) -> int | None:
     """The end of a match of `pat` at `tgt[i:]`, a `?m` of the pattern standing for one token or
     bracketed group of the target; None if it does not match."""
     j = i
+    bound: dict[str, list[str]] = {}
     for t in pat:
         if j >= len(tgt):
             return None
         if t.startswith("?") and len(t) > 1:
             if tgt[j] in CLOSERS:
                 return None
-            j = _group_end(tgt, j)
+            end = _group_end(tgt, j)
+            val = tgt[j:end]
+            if t in bound and bound[t] != val:
+                return None
+            bound[t] = val
+            j = end
         elif tgt[j] == t:
             j += 1
         else:
@@ -224,3 +230,323 @@ def same_head(pattern: str, target: str, limit: int = 3) -> list[str]:
         if n == nargs and tgt[i:j] != pat and s not in out:
             out.append(s)
     return out[:limit]
+
+
+PROJ_CHAIN = re.compile(r"^((?:\.(?:1|2|fst|snd))+)(.*)$")
+
+
+def _split_tuple(inner: list[str]) -> list[list[str]]:
+    """Split the tokens inside `(...)` or `⟨...⟩` at depth-0 tuple commas (skipping commas that
+    close a binder header like `∑ i ∈ s, ...`)."""
+    parts: list[list[str]] = []
+    cur: list[str] = []
+    depth = 0
+    in_binder = 0
+    for t in inner:
+        if t in OPENERS:
+            depth += 1
+            cur.append(t)
+        elif t in CLOSERS:
+            depth -= 1
+            cur.append(t)
+        elif depth == 0 and t in BINDERS and t not in ("fun", "λ"):
+            in_binder += 1
+            cur.append(t)
+        elif depth == 0 and t == ",":
+            if in_binder > 0:
+                in_binder -= 1
+                cur.append(t)
+            else:
+                parts.append(cur)
+                cur = []
+        else:
+            cur.append(t)
+    parts.append(cur)
+    return parts if len(parts) >= 2 and all(parts) else []
+
+
+def _apply_proj_steps(parts: list[list[str]], steps: list[str]) -> tuple[list[str], list[str]]:
+    """Apply projection steps (`1`/`fst`, `2`/`snd`) to a tuple's components; returns
+    `(result_tokens, leftover_steps)`."""
+    cur_parts: list[list[str]] | None = parts
+    cur_toks: list[str] = []
+    for k, step in enumerate(steps):
+        if cur_parts is None:
+            return cur_toks, steps[k:]
+        if step in ("1", "fst"):
+            cur_toks = cur_parts[0]
+            cur_parts = None
+        else:
+            if len(cur_parts) == 2:
+                cur_toks = cur_parts[1]
+                cur_parts = None
+            else:
+                cur_parts = cur_parts[1:]
+                cur_toks = ["("]
+                for idx, p in enumerate(cur_parts):
+                    if idx:
+                        cur_toks.append(",")
+                    cur_toks.extend(p)
+                cur_toks.append(")")
+        if cur_parts is None and k + 1 < len(steps):
+            if len(cur_toks) >= 2 and cur_toks[0] in ("(", "⟨") and _group_end(cur_toks, 0) == len(cur_toks):
+                sub = _split_tuple(cur_toks[1:-1])
+                if sub:
+                    cur_parts = sub
+    return cur_toks, []
+
+
+def _wrap_if_needed(toks: list[str], prev: str | None, nxt: str | None, has_suffix: bool) -> list[str]:
+    if len(toks) <= 1 or (toks[0] in OPENERS and _group_end(toks, 0) == len(toks)):
+        return toks
+    if has_suffix:
+        return ["("] + toks + [")"]
+    if prev is not None and prev not in OPENERS and is_operand(prev):
+        return ["("] + toks + [")"]
+    if nxt is not None and nxt not in CLOSERS and (nxt in PREC or is_operand(nxt)):
+        p, _ = top_prec(toks)
+        if nxt not in PREC or PREC[nxt] >= p:
+            return ["("] + toks + [")"]
+    return toks
+
+
+def _reduce_projs_once(toks: list[str]) -> tuple[list[str], list[str]]:
+    out: list[str] = []
+    projs: list[str] = []
+    i = 0
+    while i < len(toks):
+        # `Prod.fst (a, b)` / `Prod.snd (a, b)`
+        if toks[i] in ("Prod.fst", "Prod.snd") and i + 1 < len(toks) and toks[i + 1] in ("(", "⟨"):
+            end = _group_end(toks, i + 1)
+            parts = _split_tuple(toks[i + 2:end - 1])
+            if parts:
+                step = "fst" if toks[i] == "Prod.fst" else "snd"
+                res, _ = _apply_proj_steps(parts, [step])
+                orig = untokens(toks[i:end])
+                red = untokens(res)
+                desc = f"{orig} → {red}"
+                if desc not in projs:
+                    projs.append(desc)
+                prev = out[-1] if out else None
+                nxt = toks[end] if end < len(toks) else None
+                if len(res) == 1 and prev == "(" and nxt == ")" and not (
+                        end + 1 < len(toks) and toks[end + 1].startswith(".")):
+                    out.pop()
+                    out.extend(res)
+                    i = end + 1
+                    continue
+                out.extend(_wrap_if_needed(res, prev, nxt, False))
+                i = end
+                continue
+        # `(a, b).1` / `(a, b).2` / `(a, b).fst` / `(a, b).snd` / `⟨a, b⟩.1`
+        if toks[i] in ("(", "⟨"):
+            end = _group_end(toks, i)
+            if end < len(toks) and (pm := PROJ_CHAIN.match(toks[end])):
+                parts = _split_tuple(toks[i + 1:end - 1])
+                if parts:
+                    steps = [s for s in pm.group(1).split(".") if s]
+                    tail = pm.group(2)
+                    res, leftover = _apply_proj_steps(parts, steps)
+                    suffix = "".join(f".{s}" for s in leftover) + tail
+                    orig = untokens(toks[i:end]) + pm.group(1)
+                    red = untokens(res) + "".join(f".{s}" for s in leftover)
+                    desc = f"{orig} → {red}"
+                    if desc not in projs:
+                        projs.append(desc)
+                    prev = out[-1] if out else None
+                    nxt = toks[end + 1] if end + 1 < len(toks) else None
+                    if not suffix and len(res) == 1 and prev == "(" and nxt == ")" and not (
+                            end + 2 < len(toks) and toks[end + 2].startswith(".")):
+                        out.pop()
+                        out.extend(res)
+                        i = end + 2
+                        continue
+                    wrapped = _wrap_if_needed(res, prev, nxt, bool(suffix))
+                    if suffix:
+                        if len(wrapped) == 1:
+                            out.append(wrapped[0] + suffix)
+                        else:
+                            out.extend(wrapped)
+                            out.append(suffix)
+                    else:
+                        out.extend(wrapped)
+                    i = end + 1
+                    continue
+        out.append(toks[i])
+        i += 1
+    return out, projs
+
+
+def reduce_pair_projections(s: str) -> tuple[str, list[str]]:
+    """Reduce unreduced pair projections (`(a, b).1`, `(a, b).2`, `Prod.fst (a, b)`, ...) in a
+    printed Lean term. Returns `(reduced_term, descriptions)`."""
+    toks = tokens(s)
+    all_projs: list[str] = []
+    for _ in range(6):
+        nxt, projs = _reduce_projs_once(toks)
+        if not projs:
+            break
+        for p in projs:
+            if p not in all_projs:
+                all_projs.append(p)
+        toks = nxt
+    return (untokens(toks) if all_projs else s), all_projs
+
+
+def _strip_parens(toks: list[str]) -> list[str]:
+    while len(toks) >= 2 and toks[0] == "(" and _group_end(toks, 0) == len(toks):
+        toks = toks[1:-1]
+    return toks
+
+
+def _find_depth0(toks: list[str], target: str, start: int = 0) -> int | None:
+    depth = 0
+    for i in range(start, len(toks)):
+        if toks[i] in OPENERS:
+            depth += 1
+        elif toks[i] in CLOSERS:
+            depth -= 1
+            if depth < 0:
+                return None
+        elif depth == 0 and toks[i] == target:
+            return i
+    return None
+
+
+def _split_depth0_op(toks: list[str], op: str) -> list[tuple[list[str], list[str]]]:
+    """All ways to split `toks` at a depth-0 occurrence of `op`."""
+    out: list[tuple[list[str], list[str]]] = []
+    depth = 0
+    for i, t in enumerate(toks):
+        if t in OPENERS:
+            depth += 1
+        elif t in CLOSERS:
+            depth -= 1
+        elif depth == 0 and t == op and 0 < i < len(toks) - 1:
+            out.append((_strip_parens(toks[:i]), _strip_parens(toks[i + 1:])))
+    return out
+
+
+def _expr_hole_match_at(pat: list[str], tgt: list[str], i: int) -> int | None:
+    """Match `pat` at `tgt[i:]` allowing `?m` to match a multi-token application (e.g. `g n` or
+    `h a`) up to the next delimiter/operator, with consistent bindings for repeated holes."""
+    def go(pi: int, j: int, bound: dict[str, list[str]]) -> int | None:
+        if pi == len(pat):
+            return j
+        t = pat[pi]
+        if t.startswith("?") and len(t) > 1:
+            if j >= len(tgt) or tgt[j] in CLOSERS or tgt[j] in PREC or tgt[j] in {",", "=>", "|", ":="}:
+                return None
+            if t in bound:
+                val = bound[t]
+                if tgt[j:j + len(val)] == val:
+                    return go(pi + 1, j + len(val), bound)
+                return None
+            # Try consuming 1..k juxtaposed operand atoms/groups
+            k = j
+            ends: list[int] = []
+            while k < len(tgt) and tgt[k] not in CLOSERS and tgt[k] not in PREC and \
+                    tgt[k] not in {",", "=>", "|", ":="}:
+                k = _group_end(tgt, k)
+                ends.append(k)
+                if len(ends) >= 6:
+                    break
+            for end in ends:
+                b2 = dict(bound)
+                b2[t] = tgt[j:end]
+                r = go(pi + 1, end, b2)
+                if r is not None:
+                    return r
+            return None
+        if j < len(tgt) and tgt[j] == t:
+            return go(pi + 1, j + 1, bound)
+        return None
+    return go(0, i, {})
+
+
+def _expr_hole_occurs(pat: list[str], tgt: list[str]) -> bool:
+    if not pat or not any(t.startswith("?") and len(t) > 1 for t in pat):
+        return False
+    for i in range(len(tgt)):
+        e = _expr_hole_match_at(pat, tgt, i)
+        if e is not None and _ends_subterm(pat, tgt[e] if e < len(tgt) else None):
+            return True
+    return False
+
+
+def _binder_body_end(toks: list[str], start: int, binder_op: str) -> int:
+    min_prec = BINDER_BODY.get(binder_op, 0)
+    depth = 0
+    for i in range(start, len(toks)):
+        t = toks[i]
+        if t in OPENERS:
+            depth += 1
+        elif t in CLOSERS:
+            if depth == 0:
+                return i
+            depth -= 1
+        elif depth == 0 and (t == "," or (t in PREC and PREC[t] < min_prec)):
+            return i
+    return len(toks)
+
+
+def _binder_proj_match(binder_op: str, pat_var: str, pat_body: list[str], tgt_toks: list[str]) -> list[str]:
+    _, p_op = top_prec(pat_body)
+    for i, t in enumerate(tgt_toks):
+        if t != binder_op or i + 1 >= len(tgt_toks) or not IDENT.match(tgt_toks[i + 1]):
+            continue
+        tgt_var = tgt_toks[i + 1]
+        tc = _find_depth0(tgt_toks, ",", i + 2)
+        if tc is None or tc + 1 >= len(tgt_toks):
+            continue
+        end = _binder_body_end(tgt_toks, tc + 1, binder_op)
+        body_raw = _strip_parens(tgt_toks[tc + 1:end])
+        body_red_str, body_projs = reduce_pair_projections(untokens(body_raw))
+        if not body_projs:
+            continue
+        body_red = _strip_parens(tokens(body_red_str))
+        if p_op is not None:
+            p_splits = _split_depth0_op(pat_body, p_op)
+            raw_splits = _split_depth0_op(body_raw, p_op)
+            red_splits = _split_depth0_op(body_red, p_op)
+            for p_lhs, p_rhs in p_splits:
+                for (r_lhs, r_rhs), (d_lhs, d_rhs) in zip(raw_splits, red_splits):
+                    # A side that must not mention the bound variable only mentioned it through
+                    # an unreduced projection (e.g. `g (n, a).1` -> `g n` in `∑ a ∈ t n, g (n, a).1 * h (n, a).2`).
+                    if pat_var not in p_lhs and tgt_var in r_lhs and tgt_var not in d_lhs:
+                        return body_projs
+                    if pat_var not in p_rhs and tgt_var in r_rhs and tgt_var not in d_rhs:
+                        return body_projs
+        else:
+            if pat_var not in pat_body and tgt_var in body_raw and tgt_var not in body_red:
+                return body_projs
+            renamed = [tgt_var if tok == pat_var else tok for tok in pat_body]
+            if (subterm_occurrences(untokens(renamed), untokens(body_red))[1] > 0 or
+                    _expr_hole_occurs(renamed, body_red)) and not (
+                    subterm_occurrences(untokens(renamed), untokens(body_raw))[1] > 0 or
+                    _expr_hole_occurs(renamed, body_raw)):
+                return body_projs
+    return []
+
+
+def unreduced_proj_match(pattern: str, target: str) -> list[str]:
+    """Unreduced pair projections (`(n, a).1`, `(n, a).2`, `Prod.fst (n, a)`) in `target` whose
+    reduction allows `pattern` to match (dogfood/log/2026-12-16-erdos89-grid.md 2b-3):
+    `Finset.sum_finset_product` left `g (n, a).1 * h (n, a).2`, so `rw [← mul_sum]` failed because
+    `g (n, a).1` syntactically mentioned `a`, and `note_higher_order` blamed `?f`."""
+    reduced, projs = reduce_pair_projections(target)
+    if not projs:
+        return []
+    if subterm_occurrences(pattern, reduced)[1] > 0 or hole_matches(pattern, reduced):
+        return projs
+    pat_toks = tokens(pattern)
+    if len(pat_toks) >= 4 and pat_toks[0] in BINDER_BODY and IDENT.match(pat_toks[1]):
+        comma = _find_depth0(pat_toks, ",", 2)
+        if comma is not None and comma + 1 < len(pat_toks):
+            matched = _binder_proj_match(pat_toks[0], pat_toks[1], _strip_parens(pat_toks[comma + 1:]),
+                                         tokens(target))
+            if matched:
+                return matched
+    if _expr_hole_occurs(pat_toks, tokens(reduced)) and not _expr_hole_occurs(pat_toks, tokens(target)):
+        return projs
+    return []

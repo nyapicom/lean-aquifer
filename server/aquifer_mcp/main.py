@@ -1183,6 +1183,14 @@ def explain_hidden_args(m: dict) -> None:
                 "the pattern matches `" + holes[0][:120] + "` in the target as printed, its `?…` "
                 "standing for the arguments there: " + HIDDEN_ARGS
                 + "; `set_option pp.explicit true in` before the declaration shows them")
+        elif (projs := terms.unreduced_proj_match(pat, target)):
+            # `(n, a).1` after `Finset.sum_finset_product` kept `a` syntactically in `g (n, a).1`,
+            # blocking `rw [← mul_sum]` while `note_higher_order` blamed `?f` (89 2b-3)
+            m["unreduced_projections"] = projs[:4]
+            m["note_unreduced_proj"] = (
+                "the pattern matches after reducing pair projection(s) in the target ("
+                + ", ".join(f"`{p}`" for p in projs[:3])
+                + "); run `dsimp only` before `rw`")
         elif (ho := terms.higher_order_holes(pat)):
             # `rw [L _]` with `L : ∀ h, … h (x i) …`: the function is not found by matching (82 friction 4)
             m["note_higher_order"] = (
@@ -1309,6 +1317,15 @@ def explain_small(m: dict, file: str | None = None) -> None:
             m["note_obtain_hole"] = (f"line {hole}: a `?_` in the term of `obtain`/`rcases`/`rintro` does not "
                                      "become a goal to fill later. Prove the argument first "
                                      "(`have hx : … := by …`) and pass it, or use `refine`/`apply` instead")
+    if "made no progress" in text and (smi := m.get("simp_missing_instances")):
+        parts = [f"`{e['lemma']}` needs " + ", ".join(f"`{i}`" for i in e.get("missing_instances", []))
+                 for e in smi[:3] if e.get("missing_instances")]
+        if parts:
+            m["note_simp_instances"] = (
+                "a lemma in `simp` matched the target but failed to synthesize typeclass instance(s): "
+                + "; ".join(parts)
+                + ". Add the missing instance(s) to the context (e.g. `haveI` / `[...]` / "
+                "`subsingleton_or_nontrivial`)")
     if "made no progress" in text and m.get("hypotheses") and file and isinstance(m.get("line"), int):
         lines = file.split("\n")
         src = lines[m["line"] - 1] if 0 < m["line"] <= len(lines) else ""

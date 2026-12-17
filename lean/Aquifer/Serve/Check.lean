@@ -51,6 +51,7 @@ structure GoalSite where
   errorPos : Option String.Pos.Raw := none
   /-- "sorry" or "error". -/
   kind : String
+  stx : Syntax := .missing
 
 /-- The open goals of a file, from its info trees: `sorry` terms with their expected type, and for
 each error position the goal before the innermost tactic containing it. -/
@@ -78,7 +79,8 @@ def goalSites (trees : Array InfoTree) (fileMap : FileMap) (errorPos : Array Str
             let pos := fileMap.toPosition a
             let site : GoalSite := {
               ctx := { ctx with mctx := ti.mctxBefore }, lctx := d.lctx
-              type := d.type, line := pos.line, column := pos.column, kind := "error" }
+              type := d.type, line := pos.line, column := pos.column, kind := "error",
+              stx := ti.stx }
             (ss, ts.push (a, b, site))
           | none => (ss, ts)
         | _, _, _ => (ss, ts)
@@ -355,6 +357,170 @@ def appliedSignatures (trees : Array InfoTree) (p : String.Pos.Raw) (argument : 
       break
   return out.extract 0 2
 
+private def hasInstBinder : Expr → Bool
+  | .forallE _ _ b bi => bi.isInstImplicit || hasInstBinder b
+  | _ => false
+
+private partial def collectSimpLemmaStxs (stx : Syntax) : Array (Syntax × Bool) := Id.run do
+  if stx.isOfKind ``Lean.Parser.Tactic.simpLemma then
+    let isSymm := (stx.find? fun s => s.isToken "←" || s.isToken "<-").isSome
+    return #[(stx, isSymm)]
+  let mut out := #[]
+  for arg in stx.getArgs do
+    out := out ++ collectSimpLemmaStxs arg
+  return out
+
+private partial def collectIdents (stx : Syntax) : Array Name := Id.run do
+  if stx.isIdent then return #[stx.getId.eraseMacroScopes]
+  let mut out := #[]
+  for arg in stx.getArgs do
+    out := out ++ collectIdents arg
+  return out
+
+/-- Parse an optional `at ...` clause on a `simp` tactic: `none` means the goal only,
+`some (includeGoal, hypNames, wildcard)` specifies hypotheses and/or the goal. -/
+private partial def findSimpLocation (stx : Syntax) : Option (Bool × Array Name × Bool) := Id.run do
+  if stx.isOfKind ``Lean.Parser.Tactic.location then
+    let wildcard := (stx.find? fun s => s.isOfKind ``Lean.Parser.Tactic.locationWildcard).isSome
+    if wildcard then return some (true, #[], true)
+    let includeGoal := (stx.find? fun s => s.isToken "⊢" || s.isToken "|-").isSome
+    return some (includeGoal, collectIdents stx, false)
+  for arg in stx.getArgs do
+    if let some loc := findSimpLocation arg then return some loc
+  return none
+
+private partial def findMissingInExpr (pat : Expr) (mvars : Array Expr) (bis : Array BinderInfo)
+    (e : Expr) (fuel : IO.Ref Nat) : MetaM (Option (Array String)) := do
+  let n ← fuel.get
+  if n == 0 then return none
+  fuel.set (n - 1)
+  let tryHere : MetaM (Option (Array String)) := do
+    let headOk := match pat.getAppFn.constName? with
+      | some pc => e.getAppFn.constName? == some pc && e.getAppNumArgs == pat.getAppNumArgs
+      | none => e.isApp && e.getAppNumArgs ≥ pat.getAppNumArgs
+    unless headOk do return none
+    let s ← Meta.saveState
+    try
+      if ← Meta.isDefEq pat e then
+        let mut missing : Array String := #[]
+        for i in [:mvars.size] do
+          if bis[i]! == .instImplicit then
+            unless ← mvars[i]!.mvarId!.isAssigned do
+              let instTy ← instantiateMVars (← Meta.inferType mvars[i]!)
+              unless instTy.hasExprMVar do
+                match ← Meta.trySynthInstance instTy with
+                | .some val => mvars[i]!.mvarId!.assign val
+                | .none =>
+                  let pp := toString (← Meta.ppExpr instTy)
+                  let pp := if pp.length > 200 then (pp.take 200).toString ++ " …" else pp
+                  unless missing.contains pp do missing := missing.push pp
+                | .undef => pure ()
+        s.restore
+        if !missing.isEmpty then return some missing
+        return none
+      s.restore
+      return none
+    catch _ =>
+      s.restore
+      return none
+  if let some res ← tryHere then return some res
+  match e with
+  | .app f a =>
+    if let some res ← findMissingInExpr pat mvars bis f fuel then return some res
+    findMissingInExpr pat mvars bis a fuel
+  | .lam n ty body bi =>
+    if let some res ← findMissingInExpr pat mvars bis ty fuel then return some res
+    Meta.withLocalDecl n bi ty fun x =>
+      findMissingInExpr pat mvars bis (body.instantiate1 x) fuel
+  | .forallE n ty body bi =>
+    if let some res ← findMissingInExpr pat mvars bis ty fuel then return some res
+    Meta.withLocalDecl n bi ty fun x =>
+      findMissingInExpr pat mvars bis (body.instantiate1 x) fuel
+  | .letE n ty val body _ =>
+    if let some res ← findMissingInExpr pat mvars bis ty fuel then return some res
+    if let some res ← findMissingInExpr pat mvars bis val fuel then return some res
+    Meta.withLetDecl n ty val fun x =>
+      findMissingInExpr pat mvars bis (body.instantiate1 x) fuel
+  | .mdata _ b => findMissingInExpr pat mvars bis b fuel
+  | .proj _ _ b => findMissingInExpr pat mvars bis b fuel
+  | _ => return none
+
+/-- When `simp` made no progress, check each constant lemma listed in `simp [...]` / `simp only [...]`
+whose pattern matches a subterm of the target (or `at` hypotheses) for `[...]` typeclass instances
+that failed to synthesize: `simp only [Measure.addHaar_ball]` silently skipped `addHaar_ball` when
+`[Nontrivial E]` was missing (dogfood/log/2026-12-16-erdos90-lattice.md friction 3). -/
+def simpMissingInstances (trees : Array InfoTree) (site : GoalSite) : IO (Array Json) := do
+  let lemmaStxs := collectSimpLemmaStxs site.stx
+  if lemmaStxs.isEmpty then return #[]
+  -- Resolve each simp lemma syntax node to its constant name from the InfoTree
+  let mut lemmas : Array (Name × Bool) := #[]
+  for (lstx, isSymm) in lemmaStxs do
+    let (some la, some lb) := (lstx.getPos?, lstx.getTailPos?) | continue
+    let mut best : Option (Name × Nat) := none
+    for t in trees do
+      best := t.foldInfo (init := best) fun _ info acc => match info with
+        | .ofTermInfo ti =>
+          match ti.stx.getPos?, ti.stx.getTailPos?, ti.expr.constName? with
+          | some a, some b, some c =>
+            if la ≤ a && b ≤ lb then
+              let w := b.byteIdx - a.byteIdx
+              if acc.all (w > ·.2) then some (c, w) else acc
+            else acc
+          | _, _, _ => acc
+        | _ => acc
+    if let some (c, _) := best then
+      unless lemmas.any (fun p => p.1 == c && p.2 == isSymm) do
+        lemmas := lemmas.push (c, isSymm)
+  if lemmas.isEmpty then return #[]
+  -- Collect the target expressions (goal and/or `at` hypotheses)
+  let targets : Array Expr := match findSimpLocation site.stx with
+    | none => #[site.type]
+    | some (includeGoal, names, wildcard) => Id.run do
+      let mut ts := if includeGoal then #[site.type] else #[]
+      let mut hyps := #[]
+      for d in site.lctx do
+        if d.isImplementationDetail then continue
+        if wildcard || names.contains d.userName then
+          hyps := hyps.push d.type
+      return ts ++ hyps.extract (hyps.size - min hyps.size 20) hyps.size
+  let mut out : Array Json := #[]
+  for (c, isSymm) in lemmas.extract 0 12 do
+    let missing? ← try
+      site.ctx.runMetaM site.lctx do
+        let some ci := (← getEnv).find? c | return none
+        unless hasInstBinder ci.type do return none
+        let localInsts ← site.lctx.foldlM (init := #[]) fun acc d => do
+          if d.isImplementationDetail then return acc
+          match ← Meta.isClass? (← instantiateMVars d.type) with
+          | some cls => return acc.push { className := cls, fvar := d.toExpr }
+          | none => return acc
+        Meta.withLCtx site.lctx localInsts do
+          withTheReader Core.Context (fun ctx => { ctx with maxHeartbeats := 15000 * 1000 }) <|
+            withCurrHeartbeats do
+              let e ← Meta.mkConstWithFreshMVarLevels c
+              let ty ← Meta.inferType e
+              let (mvars, bis, body) ← Meta.forallMetaTelescopeReducing ty
+              let pat? : Option Expr :=
+                if body.isAppOfArity ``Eq 3 then
+                  some (if isSymm then body.appArg! else body.appFn!.appArg!)
+                else if body.isAppOfArity ``Iff 2 then
+                  some (if isSymm then body.appArg! else body.appFn!.appArg!)
+                else if !isSymm then
+                  some (if body.isAppOfArity ``Not 1 then body.appArg! else body)
+                else none
+              let some pat := pat? | return none
+              if pat.isMVar then return none
+              for tgt in targets do
+                let tgt ← instantiateMVars tgt
+                let fuel ← IO.mkRef 500
+                if let some missing ← findMissingInExpr pat mvars bis tgt fuel then
+                  return some missing
+              return none
+      catch _ => pure none
+    if let some missing := missing? then
+      out := out.push <| Json.mkObj [("lemma", toJson c.toString), ("missing_instances", toJson missing)]
+  return out
+
 /-- Erase the instances and default `simp` lemmas of the modules outside `reach` from the
 resident environment. Constants stay (an unknown-import name is reported by `outsideImports`), but
 instance search and `simp` see only what `verify` would: the resident `check` chose Compfiles'
@@ -517,6 +683,9 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
               return out
             message := message.setObjVal! "hypotheses" (Json.arr (hyps.extract (hyps.size - min hyps.size 30) hyps.size))
           catch _ => pure ()
+          let missingInsts ← simpMissingInstances cmd.infoState.trees.toArray site
+          unless missingInsts.isEmpty do
+            message := message.setObjVal! "simp_missing_instances" (Json.arr missingInsts)
     -- the nearest `gcongr` at most 12 lines above: the goals it left
     if m.severity != .information then
       let above := gcongrs.filter fun g => g.endLine ≤ pos.line && pos.line ≤ g.endLine + 12

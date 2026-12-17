@@ -184,3 +184,30 @@ end AqScopeTest
   let .ok p ← checkFile env "def x : Option ℕ² := none\n" | throwError "check failed"
   unless p.messages.any (fun m => (toString m).contains "\"token\": \"ℕ²\"") do
     throwError "scoped token not named on the parse error: {p.messages}"
+
+-- `simp only [lemma]` failing with "`simp` made no progress" because a `[...]` typeclass instance
+-- of `lemma` failed to synthesize (dogfood/log/2026-12-16-erdos90-lattice.md friction 3).
+#guard_msgs in
+#eval show CoreM Unit from do
+  let hdr := "class AqNeed (α : Type) : Prop where\n  ok : True\n" ++
+    "def aqF {α : Type} (x : α) : α := x\n" ++
+    "theorem aqRule {α : Type} [AqNeed α] (x : α) : aqF x = x := rfl\n" ++
+    "theorem aqCond {α : Type} [AqNeed α] (x : α) (_ : False) : aqF x = x := rfl\n"
+  let srcMissing := hdr ++
+    "example {α : Type} (x : α) : aqF x = x := by\n  simp only [aqRule]\n" ++
+    "example {α : Type} (x : α) (h : aqF x = x) : True := by\n  simp only [aqRule] at h\n  trivial\n"
+  let .ok r ← checkFile (← getEnv) srcMissing | throwError "check failed"
+  let errs := r.messages.filter fun m => (m.getObjValAs? String "severity").toOption == some "error"
+  unless errs.size == 2 do throwError "expected 2 simp errors, got: {errs}"
+  for m in errs do
+    let smi := (m.getObjValAs? (Array Json) "simp_missing_instances").toOption.getD #[]
+    unless smi.any (fun e =>
+        (e.getObjValAs? String "lemma").toOption == some "aqRule" &&
+        (e.getObjValAs? (Array String) "missing_instances").toOption == some #["AqNeed α"]) do
+      throwError "missing simp_missing_instances for aqRule: {m}"
+  -- When the instance IS present and only a side condition fails, do not report missing instances.
+  let srcSide := hdr ++
+    "example {α : Type} [AqNeed α] (x : α) : aqF x = x := by\n  simp only [aqCond]\n"
+  let .ok r2 ← checkFile (← getEnv) srcSide | throwError "check failed"
+  if r2.messages.any (fun m => (m.getObjVal? "simp_missing_instances").isOk) then
+    throwError "spurious simp_missing_instances when instance was present: {r2.messages}"
