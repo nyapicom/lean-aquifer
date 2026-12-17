@@ -2753,22 +2753,804 @@ lemma no_eight_of_triCenter {A : Finset Plane} {t : ℝ} (hcard : A.card = 8) (h
 
 -- ### Section 6: Ruling out 8 points for `seedPent4`, `seedKite`, `seedCompP3` and main theorem
 
+/-- Linear polynomial `a + b * u` with coefficients in `ℤ[φ]`. -/
+private abbrev LinPhi := ZPhi × ZPhi
+/-- Quadratic polynomial `a + b * u + c * u^2` with coefficients in `ℤ[φ]`. -/
+private abbrev QuadPhi := ZPhi × ZPhi × ZPhi
+
+private def linPhiAdd (x y : LinPhi) : LinPhi := (ZPhi.add x.1 y.1, ZPhi.add x.2 y.2)
+private def linPhiSub (x y : LinPhi) : LinPhi := (ZPhi.sub x.1 y.1, ZPhi.sub x.2 y.2)
+private def linPhiScale (c : ZPhi) (x : LinPhi) : LinPhi := (ZPhi.mul c x.1, ZPhi.mul c x.2)
+private def linPhiMul (x y : LinPhi) : QuadPhi :=
+  (ZPhi.mul x.1 y.1, ZPhi.add (ZPhi.mul x.1 y.2) (ZPhi.mul x.2 y.1), ZPhi.mul x.2 y.2)
+private def quadPhiAdd (x y : QuadPhi) : QuadPhi :=
+  (ZPhi.add x.1 y.1, ZPhi.add x.2.1 y.2.1, ZPhi.add x.2.2 y.2.2)
+private def quadPhiSub (x y : QuadPhi) : QuadPhi :=
+  (ZPhi.sub x.1 y.1, ZPhi.sub x.2.1 y.2.1, ZPhi.sub x.2.2 y.2.2)
+private def quadPhiScale (c : ZPhi) (x : QuadPhi) : QuadPhi :=
+  (ZPhi.mul c x.1, ZPhi.mul c x.2.1, ZPhi.mul c x.2.2)
+private def linPhiToQuad (x : LinPhi) : QuadPhi := (x.1, x.2, (0, 0))
+
+private noncomputable def linPhiEval (x : LinPhi) (u : ℝ) : ℝ :=
+  x.1.eval + x.2.eval * u
+private noncomputable def quadPhiEval (x : QuadPhi) (u : ℝ) : ℝ :=
+  x.1.eval + x.2.1.eval * u + x.2.2.eval * u ^ 2
+
+private lemma linPhiEval_add (x y : LinPhi) (u : ℝ) :
+    linPhiEval (linPhiAdd x y) u = linPhiEval x u + linPhiEval y u := by
+  simp only [linPhiEval, linPhiAdd, ZPhi.eval_add]; ring
+
+private lemma linPhiEval_sub (x y : LinPhi) (u : ℝ) :
+    linPhiEval (linPhiSub x y) u = linPhiEval x u - linPhiEval y u := by
+  simp only [linPhiEval, linPhiSub, ZPhi.eval_sub]; ring
+
+private lemma linPhiEval_scale (c : ZPhi) (x : LinPhi) (u : ℝ) :
+    linPhiEval (linPhiScale c x) u = c.eval * linPhiEval x u := by
+  simp only [linPhiEval, linPhiScale, ZPhi.eval_mul]; ring
+
+private lemma quadPhiEval_mul (x y : LinPhi) (u : ℝ) :
+    quadPhiEval (linPhiMul x y) u = linPhiEval x u * linPhiEval y u := by
+  simp only [quadPhiEval, linPhiEval, linPhiMul, ZPhi.eval_add, ZPhi.eval_mul]; ring
+
+private lemma quadPhiEval_add (x y : QuadPhi) (u : ℝ) :
+    quadPhiEval (quadPhiAdd x y) u = quadPhiEval x u + quadPhiEval y u := by
+  simp only [quadPhiEval, quadPhiAdd, ZPhi.eval_add]; ring
+
+private lemma quadPhiEval_sub (x y : QuadPhi) (u : ℝ) :
+    quadPhiEval (quadPhiSub x y) u = quadPhiEval x u - quadPhiEval y u := by
+  simp only [quadPhiEval, quadPhiSub, ZPhi.eval_sub]; ring
+
+private lemma quadPhiEval_scale (c : ZPhi) (x : QuadPhi) (u : ℝ) :
+    quadPhiEval (quadPhiScale c x) u = c.eval * quadPhiEval x u := by
+  simp only [quadPhiEval, quadPhiScale, ZPhi.eval_mul]; ring
+
+private lemma quadPhiEval_linToQuad (x : LinPhi) (u : ℝ) :
+    quadPhiEval (linPhiToQuad x) u = linPhiEval x u := by
+  simp only [quadPhiEval, linPhiEval, linPhiToQuad, ZPhi.eval]; push_cast; ring
+
+/-- Distance-squared code `0 ↦ 1`, `1 ↦ φ² = 1 + φ`, `2 ↦ 1 + φ + u` over `ℤ[φ]`. -/
+private def distLinPhi (k : Fin 3) : LinPhi :=
+  match k.1 with
+  | 0 => ((1, 0), (0, 0))
+  | 1 => ((1, 1), (0, 0))
+  | _ => ((1, 1), (1, 0))
+
+/-- Represent a distance squared in `{1, φ², t}` by a `Fin 3` code into `distLinPhi`. -/
+private lemma exists_distCode_phi {t d : ℝ}
+    (hd : d = 1 ∨ d = phi ^ 2 ∨ d = t) :
+    ∃ k : Fin 3, d = linPhiEval (distLinPhi k) (t - phi ^ 2) := by
+  have hphi : phi ^ 2 = 1 + phi := by
+    have h5 : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
+    simp only [phi]; linear_combination h5 / 4
+  rcases hd with rfl | rfl | rfl
+  · exact ⟨0, by simp [distLinPhi, linPhiEval, ZPhi.eval]⟩
+  · exact ⟨1, by simp [distLinPhi, linPhiEval, ZPhi.eval, hphi]⟩
+  · exact ⟨2, by simp [distLinPhi, linPhiEval, ZPhi.eval, hphi]⟩
+
+/-- Extract `Fin 3` distance codes over `ℤ[φ]` for `p ∈ A \ image seed` against all 4 seed points. -/
+private lemma exists_four_distCodes_phi {A : Finset Plane} {seed : Fin 4 → Plane} {t : ℝ}
+    (hdist : HasThreeSqDists A (phi ^ 2) t) (hseed : ∀ i, seed i ∈ A)
+    {p : Plane} (hp : p ∈ A \ Finset.univ.image seed) :
+    ∃ k0 k1 k2 k3 : Fin 3,
+      dist p (seed 0) ^ 2 = linPhiEval (distLinPhi k0) (t - phi ^ 2) ∧
+      dist p (seed 1) ^ 2 = linPhiEval (distLinPhi k1) (t - phi ^ 2) ∧
+      dist p (seed 2) ^ 2 = linPhiEval (distLinPhi k2) (t - phi ^ 2) ∧
+      dist p (seed 3) ^ 2 = linPhiEval (distLinPhi k3) (t - phi ^ 2) := by
+  have hpA : p ∈ A := (Finset.mem_sdiff.mp hp).1
+  have hpne : ∀ i : Fin 4, p ≠ seed i := fun i h =>
+    (Finset.mem_sdiff.mp hp).2 (Finset.mem_image.mpr ⟨i, Finset.mem_univ _, h.symm⟩)
+  obtain ⟨k0, h0⟩ := exists_distCode_phi (hdist p hpA (seed 0) (hseed 0) (hpne 0))
+  obtain ⟨k1, h1⟩ := exists_distCode_phi (hdist p hpA (seed 1) (hseed 1) (hpne 1))
+  obtain ⟨k2, h2⟩ := exists_distCode_phi (hdist p hpA (seed 2) (hseed 2) (hpne 2))
+  obtain ⟨k3, h3⟩ := exists_distCode_phi (hdist p hpA (seed 3) (hseed 3) (hpne 3))
+  exact ⟨k0, k1, k2, k3, h0, h1, h2, h3⟩
+
+/-- Nonnegativity certificate in `ℤ[φ]`: `x = 0` or `x.isPos`. -/
+private def zphiNonneg (x : ZPhi) : Bool :=
+  decide (x = (0, 0)) || x.isPos
+
+/-- Soundness of `zphiNonneg`. -/
+private lemma zphi_eval_nonneg_of_nonneg {x : ZPhi} (h : zphiNonneg x = true) : 0 ≤ x.eval := by
+  simp only [zphiNonneg, Bool.or_eq_true, decide_eq_true_eq] at h
+  rcases h with rfl | hpos
+  · simp [ZPhi.eval]
+  · exact (ZPhi.eval_pos_of_isPos hpos).le
+
+/-- Sufficient `ℤ[φ]` sign certificate that a quadratic has no positive root `u > 0`. -/
+private def quadPhiNoPosRoot (q : QuadPhi) : Bool :=
+  (zphiNonneg q.1 && zphiNonneg q.2.1 && zphiNonneg q.2.2 &&
+    (q.1.isPos || q.2.1.isPos || q.2.2.isPos)) ||
+  (zphiNonneg (ZPhi.neg q.1) && zphiNonneg (ZPhi.neg q.2.1) && zphiNonneg (ZPhi.neg q.2.2) &&
+    ((ZPhi.neg q.1).isPos || (ZPhi.neg q.2.1).isPos || (ZPhi.neg q.2.2).isPos))
+
+/-- Sufficient `ℤ[φ]` certificate that `linPhiEval l u = 0` and `quadPhiEval q u = 0` have no
+common positive root `u > 0`. -/
+private def linQuadPhiNoPosRoot (l : LinPhi) (q : QuadPhi) : Bool :=
+  if l.2 = (0, 0) then
+    decide (l.1 ≠ (0, 0)) || quadPhiNoPosRoot q
+  else
+    zphiNonneg (ZPhi.mul l.1 l.2) ||
+      decide (ZPhi.add (ZPhi.sub (ZPhi.mul q.1 (ZPhi.mul l.2 l.2))
+        (ZPhi.mul q.2.1 (ZPhi.mul l.1 l.2)))
+        (ZPhi.mul q.2.2 (ZPhi.mul l.1 l.1)) ≠ (0, 0))
+
+/-- Soundness of `linQuadPhiNoPosRoot`. -/
+private lemma linQuadPhiNoPosRoot_false {l : LinPhi} {q : QuadPhi} {u : ℝ} (hu : 0 < u)
+    (hl : linPhiEval l u = 0) (hq : quadPhiEval q u = 0)
+    (hcert : linQuadPhiNoPosRoot l q = true) : False := by
+  unfold linQuadPhiNoPosRoot at hcert
+  split_ifs at hcert with hl2
+  · simp only [Bool.or_eq_true, decide_eq_true_eq, quadPhiNoPosRoot, Bool.and_eq_true] at hcert
+    rcases hcert with hl1 | (⟨⟨⟨h0, h1⟩, h2⟩, hpos⟩ | ⟨⟨⟨h0, h1⟩, h2⟩, hneg⟩)
+    · have hl1' : l.1.eval ≠ 0 := mt (ZPhi.eval_eq_zero_iff l.1).mp hl1
+      have hl2' : l.2.eval = 0 := (ZPhi.eval_eq_zero_iff l.2).mpr hl2
+      simp only [linPhiEval, hl2', zero_mul, add_zero] at hl
+      exact hl1' hl
+    · have h0' : 0 ≤ q.1.eval := zphi_eval_nonneg_of_nonneg h0
+      have h1' : 0 ≤ q.2.1.eval := zphi_eval_nonneg_of_nonneg h1
+      have h2' : 0 ≤ q.2.2.eval := zphi_eval_nonneg_of_nonneg h2
+      have hu2 : 0 < u ^ 2 := sq_pos_of_pos hu
+      simp only [quadPhiEval] at hq
+      rcases hpos with (h | h) | h
+      · have := ZPhi.eval_pos_of_isPos h; nlinarith only [h0', h1', h2', hu, hu2, hq, this]
+      · have := ZPhi.eval_pos_of_isPos h; nlinarith only [h0', h1', h2', hu, hu2, hq, this]
+      · have := ZPhi.eval_pos_of_isPos h; nlinarith only [h0', h1', h2', hu, hu2, hq, this]
+    · have h0' : q.1.eval ≤ 0 := by
+        have := zphi_eval_nonneg_of_nonneg h0; rw [ZPhi.eval_neg] at this; linarith
+      have h1' : q.2.1.eval ≤ 0 := by
+        have := zphi_eval_nonneg_of_nonneg h1; rw [ZPhi.eval_neg] at this; linarith
+      have h2' : q.2.2.eval ≤ 0 := by
+        have := zphi_eval_nonneg_of_nonneg h2; rw [ZPhi.eval_neg] at this; linarith
+      have hu2 : 0 < u ^ 2 := sq_pos_of_pos hu
+      simp only [quadPhiEval] at hq
+      rcases hneg with (h | h) | h
+      · have := ZPhi.eval_pos_of_isPos h; rw [ZPhi.eval_neg] at this
+        nlinarith only [h0', h1', h2', hu, hu2, hq, this]
+      · have := ZPhi.eval_pos_of_isPos h; rw [ZPhi.eval_neg] at this
+        nlinarith only [h0', h1', h2', hu, hu2, hq, this]
+      · have := ZPhi.eval_pos_of_isPos h; rw [ZPhi.eval_neg] at this
+        nlinarith only [h0', h1', h2', hu, hu2, hq, this]
+  · simp only [Bool.or_eq_true, decide_eq_true_eq] at hcert
+    have hl2' : l.2.eval ≠ 0 := mt (ZPhi.eval_eq_zero_iff l.2).mp hl2
+    rcases hcert with hprod | hres
+    · have hprod' : 0 ≤ l.1.eval * l.2.eval := by
+        simpa [ZPhi.eval_mul] using zphi_eval_nonneg_of_nonneg hprod
+      have hl2sq : 0 < l.2.eval ^ 2 := sq_pos_of_ne_zero hl2'
+      simp only [linPhiEval] at hl
+      have heq : l.1.eval * l.2.eval = -l.2.eval ^ 2 * u := by linear_combination l.2.eval * hl
+      nlinarith only [hprod', hl2sq, hu, heq]
+    · have hres' := mt (ZPhi.eval_eq_zero_iff _).mp hres
+      have hzero : (ZPhi.add (ZPhi.sub (ZPhi.mul q.1 (ZPhi.mul l.2 l.2))
+          (ZPhi.mul q.2.1 (ZPhi.mul l.1 l.2)))
+          (ZPhi.mul q.2.2 (ZPhi.mul l.1 l.1))).eval = 0 := by
+        simp only [ZPhi.eval_add, ZPhi.eval_sub, ZPhi.eval_mul]
+        simp only [linPhiEval] at hl
+        simp only [quadPhiEval] at hq
+        linear_combination l.2.eval ^ 2 * hq +
+          (q.2.2.eval * (l.1.eval - l.2.eval * u) - q.2.1.eval * l.2.eval) * hl
+      exact hres' hzero
+
+/-- Exact x-coordinate recovery and `ℤ[φ]` linear/quadratic relations relative to `seedPent4`. -/
+private lemma seedPent4_relations (p : Plane) :
+    let d0 := dist p (seedPent4 0) ^ 2
+    let d1 := dist p (seedPent4 1) ^ 2
+    let d2 := dist p (seedPent4 2) ^ 2
+    let d3 := dist p (seedPent4 3) ^ 2
+    2 * p.ofLp 0 - 1 = d1 - d2 ∧
+    (d3 - d0) - phi * (d2 - d1) = 0 ∧
+    (d1 + d2 - d0 - d3 + 1 + phi) ^ 2 + (2 + phi) * ((d1 - d2) ^ 2 + 1) -
+      2 * (2 + phi) * (d1 + d2) = 0 := by
+  have h5 : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
+  have hphi : phi ^ 2 = phi + 1 := by simp only [phi]; linear_combination h5 / 4
+  have hpent : pentH ^ 2 = (2 + phi) / 4 := by
+    rw [pentH, Real.sq_sqrt (by positivity)]; simp only [phi]; ring
+  dsimp only [seedPent4]
+  rw [dist_sq_mkPt_right, dist_sq_mkPt_right, dist_sq_mkPt_right, dist_sq_mkPt_right]
+  refine ⟨by ring, by ring, ?_⟩
+  have hsum :
+      ((p.ofLp 0 - 0) ^ 2 + (p.ofLp 1 - 0) ^ 2) + ((p.ofLp 0 - 1) ^ 2 + (p.ofLp 1 - 0) ^ 2) -
+        ((p.ofLp 0 - (1 - phi) / 2) ^ 2 + (p.ofLp 1 - pentH) ^ 2) -
+        ((p.ofLp 0 - (1 + phi) / 2) ^ 2 + (p.ofLp 1 - pentH) ^ 2) + 1 + phi =
+      4 * p.ofLp 1 * pentH := by
+    linear_combination -(1 / 2 : ℝ) * hphi - 2 * hpent
+  rw [hsum]
+  linear_combination 16 * (p.ofLp 1) ^ 2 * hpent
+
+private def pent4Lin (k0 k1 k2 k3 : Fin 3) : LinPhi :=
+  linPhiSub (linPhiSub (distLinPhi k3) (distLinPhi k0))
+    (linPhiScale (0, 1) (linPhiSub (distLinPhi k2) (distLinPhi k1)))
+
+private def pent4Quad (k0 k1 k2 k3 : Fin 3) : QuadPhi :=
+  let d0 := distLinPhi k0
+  let d1 := distLinPhi k1
+  let d2 := distLinPhi k2
+  let d3 := distLinPhi k3
+  let t1 := linPhiAdd (linPhiSub (linPhiSub (linPhiAdd d1 d2) d0) d3) ((1, 1), (0, 0))
+  let d12 := linPhiSub d1 d2
+  let qPart := quadPhiAdd (linPhiMul d12 d12) ((1, 0), (0, 0), (0, 0))
+  quadPhiSub (quadPhiAdd (linPhiMul t1 t1) (quadPhiScale (2, 1) qPart))
+    (quadPhiScale (4, 2) (linPhiToQuad (linPhiAdd d1 d2)))
+
+/-- Exhaustive 81-tuple filter for `seedPent4` over `ℤ[φ]`: every tuple with `k1 ≠ k2` is ruled
+out for `u = t - φ² > 0`. -/
+private lemma pent4Filter_decide :
+    ∀ k0 k1 k2 k3 : Fin 3,
+      linQuadPhiNoPosRoot (pent4Lin k0 k1 k2 k3) (pent4Quad k0 k1 k2 k3) = true ∨ k1 = k2 := by
+  decide
+
 /-- No 8-point set with squared distances in `{1, φ², t}` (`t > φ²`) contains `seedPent4`. -/
 lemma no_eight_of_pent4 {A : Finset Plane} {t : ℝ} (hcard : A.card = 8) (ht : phi ^ 2 < t)
     (hdist : HasThreeSqDists A (phi ^ 2) t) (hseed : ∀ i, seedPent4 i ∈ A) : False := by
-  sorry
+  classical
+  have h5 : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
+  have h5_pos : 0 < Real.sqrt 5 := Real.sqrt_pos.mpr (by norm_num)
+  have hphi_gt : 1 < phi ^ 2 := by
+    have hphi_eq : phi ^ 2 = (3 + Real.sqrt 5) / 2 := by simp only [phi]; linear_combination h5 / 4
+    linarith only [hphi_eq, h5_pos]
+  have hinj : Function.Injective seedPent4 :=
+    seed_injective_of_dist_sq_pos fun i j hij => by
+      rw [seedPent4_dist_sq i j hij]; split_ifs <;> linarith only [hphi_gt]
+  set u : ℝ := t - phi ^ 2
+  have hu : 0 < u := by linarith only [ht]
+  let Q : Finset Plane := Finset.univ.image seedPent4
+  have hQsub : Q ⊆ A := by
+    intro x hx
+    rcases Finset.mem_image.mp hx with ⟨i, _, rfl⟩
+    exact hseed i
+  have hQcard : Q.card = 4 := by
+    rw [Finset.card_image_of_injective _ hinj, Finset.card_fin]
+  have hsdiff_card : (A \ Q).card = 4 := by
+    rw [Finset.card_sdiff_of_subset hQsub, hcard, hQcard]
+  have hx_half : ∀ p ∈ A \ Q, p.ofLp 0 = 1 / 2 := by
+    intro p hp
+    obtain ⟨k0, k1, k2, k3, h0, h1, h2, h3⟩ := exists_four_distCodes_phi hdist hseed hp
+    obtain ⟨hx, hlin, hquad⟩ := seedPent4_relations p
+    have hlin_eval : linPhiEval (pent4Lin k0 k1 k2 k3) u = 0 := by
+      simp only [pent4Lin, linPhiEval_sub, linPhiEval_scale]
+      rw [← h0, ← h1, ← h2, ← h3]
+      simpa [ZPhi.eval] using hlin
+    have hquad_eval : quadPhiEval (pent4Quad k0 k1 k2 k3) u = 0 := by
+      simp only [pent4Quad, quadPhiEval_sub, quadPhiEval_add, quadPhiEval_scale,
+        quadPhiEval_linToQuad, quadPhiEval_mul, linPhiEval_add, linPhiEval_sub]
+      rw [← h0, ← h1, ← h2, ← h3]
+      have h10 : ZPhi.eval (1, 0) = 1 := by simp [ZPhi.eval]
+      have h00 : ZPhi.eval (0, 0) = 0 := by simp [ZPhi.eval]
+      have h11 : ZPhi.eval (1, 1) = 1 + phi := by simp [ZPhi.eval]
+      have h21 : ZPhi.eval (2, 1) = 2 + phi := by simp [ZPhi.eval]
+      have h42 : ZPhi.eval (4, 2) = 2 * (2 + phi) := by simp [ZPhi.eval]; ring
+      have he1 : linPhiEval ((1, 1), (0, 0)) u = 1 + phi := by
+        simp only [linPhiEval, h11, h00]; ring
+      have he2 : quadPhiEval ((1, 0), (0, 0), (0, 0)) u = 1 := by
+        simp only [quadPhiEval, h10, h00]; ring
+      rw [he1, he2, h21, h42]
+      linear_combination hquad
+    rcases pent4Filter_decide k0 k1 k2 k3 with hno | hk12
+    · exact absurd (linQuadPhiNoPosRoot_false hu hlin_eval hquad_eval hno) False.elim
+    · subst hk12
+      have h12 : dist p (seedPent4 1) ^ 2 = dist p (seedPent4 2) ^ 2 := h1.trans h2.symm
+      linarith only [hx, h12]
+  let R : Finset Plane := A \ Q
+  let e : R ≃ Fin 4 := R.equivFinOfCardEq hsdiff_card
+  let f : Fin 4 → Plane := fun i => (e.symm i).1
+  have hf_mem : ∀ i, f i ∈ A \ Q := fun i => (e.symm i).2
+  have hf_inj : Function.Injective f := fun i j hij => e.symm.injective (Subtype.ext hij)
+  have hf_x : ∀ i, (f i).ofLp 0 = 1 / 2 := fun i => hx_half (f i) (hf_mem i)
+  have hf_dist : ∀ i j, i ≠ j →
+      dist (f i) (f j) ^ 2 = 1 ∨ dist (f i) (f j) ^ 2 = phi ^ 2 ∨ dist (f i) (f j) ^ 2 = t := by
+    intro i j hij
+    exact hdist (f i) (Finset.mem_sdiff.mp (hf_mem i)).1 (f j)
+      (Finset.mem_sdiff.mp (hf_mem j)).1 (fun h => hij (hf_inj h))
+  have hphi4 : phi ^ 2 = 4 := four_collinear_sq_ratio hphi_gt ht hf_inj hf_x hf_dist
+  have hphi_eq : phi ^ 2 = (3 + Real.sqrt 5) / 2 := by simp only [phi]; linear_combination h5 / 4
+  nlinarith only [hphi4, hphi_eq, h5]
+
+/-- Linear polynomial `a + b * u` with coefficients in `ℤ[√3]`. -/
+private abbrev LinZ3 := Z3 × Z3
+/-- Quadratic polynomial `a + b * u + c * u^2` with coefficients in `ℤ[√3]`. -/
+private abbrev QuadZ3 := Z3 × Z3 × Z3
+
+private def linZ3Add (x y : LinZ3) : LinZ3 := (Z3.add x.1 y.1, Z3.add x.2 y.2)
+private def linZ3Sub (x y : LinZ3) : LinZ3 := (Z3.sub x.1 y.1, Z3.sub x.2 y.2)
+private def linZ3Scale (c : Z3) (x : LinZ3) : LinZ3 := (Z3.mul c x.1, Z3.mul c x.2)
+private def linZ3Mul (x y : LinZ3) : QuadZ3 :=
+  (Z3.mul x.1 y.1, Z3.add (Z3.mul x.1 y.2) (Z3.mul x.2 y.1), Z3.mul x.2 y.2)
+private def quadZ3Add (x y : QuadZ3) : QuadZ3 :=
+  (Z3.add x.1 y.1, Z3.add x.2.1 y.2.1, Z3.add x.2.2 y.2.2)
+private def quadZ3Sub (x y : QuadZ3) : QuadZ3 :=
+  (Z3.sub x.1 y.1, Z3.sub x.2.1 y.2.1, Z3.sub x.2.2 y.2.2)
+private def quadZ3Scale (c : Z3) (x : QuadZ3) : QuadZ3 :=
+  (Z3.mul c x.1, Z3.mul c x.2.1, Z3.mul c x.2.2)
+private def linZ3ToQuad (x : LinZ3) : QuadZ3 := (x.1, x.2, (0, 0))
+
+private noncomputable def linZ3Eval (x : LinZ3) (u : ℝ) : ℝ :=
+  x.1.eval + x.2.eval * u
+private noncomputable def quadZ3Eval (x : QuadZ3) (u : ℝ) : ℝ :=
+  x.1.eval + x.2.1.eval * u + x.2.2.eval * u ^ 2
+
+private lemma linZ3Eval_add (x y : LinZ3) (u : ℝ) :
+    linZ3Eval (linZ3Add x y) u = linZ3Eval x u + linZ3Eval y u := by
+  simp only [linZ3Eval, linZ3Add, Z3.eval_add]; ring
+
+private lemma linZ3Eval_sub (x y : LinZ3) (u : ℝ) :
+    linZ3Eval (linZ3Sub x y) u = linZ3Eval x u - linZ3Eval y u := by
+  simp only [linZ3Eval, linZ3Sub, Z3.eval_sub]; ring
+
+private lemma linZ3Eval_scale (c : Z3) (x : LinZ3) (u : ℝ) :
+    linZ3Eval (linZ3Scale c x) u = c.eval * linZ3Eval x u := by
+  simp only [linZ3Eval, linZ3Scale, Z3.eval_mul]; ring
+
+private lemma quadZ3Eval_mul (x y : LinZ3) (u : ℝ) :
+    quadZ3Eval (linZ3Mul x y) u = linZ3Eval x u * linZ3Eval y u := by
+  simp only [quadZ3Eval, linZ3Eval, linZ3Mul, Z3.eval_add, Z3.eval_mul]; ring
+
+private lemma quadZ3Eval_add (x y : QuadZ3) (u : ℝ) :
+    quadZ3Eval (quadZ3Add x y) u = quadZ3Eval x u + quadZ3Eval y u := by
+  simp only [quadZ3Eval, quadZ3Add, Z3.eval_add]; ring
+
+private lemma quadZ3Eval_sub (x y : QuadZ3) (u : ℝ) :
+    quadZ3Eval (quadZ3Sub x y) u = quadZ3Eval x u - quadZ3Eval y u := by
+  simp only [quadZ3Eval, quadZ3Sub, Z3.eval_sub]; ring
+
+private lemma quadZ3Eval_scale (c : Z3) (x : QuadZ3) (u : ℝ) :
+    quadZ3Eval (quadZ3Scale c x) u = c.eval * quadZ3Eval x u := by
+  simp only [quadZ3Eval, quadZ3Scale, Z3.eval_mul]; ring
+
+private lemma quadZ3Eval_linToQuad (x : LinZ3) (u : ℝ) :
+    quadZ3Eval (linZ3ToQuad x) u = linZ3Eval x u := by
+  simp only [quadZ3Eval, linZ3Eval, linZ3ToQuad, Z3.eval]; push_cast; ring
+
+/-- Distance-squared code `0 ↦ 1`, `1 ↦ 2 + √3`, `2 ↦ 2 + √3 + u` over `ℤ[√3]`. -/
+private def distLinZ3 (k : Fin 3) : LinZ3 :=
+  match k.1 with
+  | 0 => ((1, 0), (0, 0))
+  | 1 => ((2, 1), (0, 0))
+  | _ => ((2, 1), (1, 0))
+
+private lemma eval_distLinZ3_0 (u : ℝ) : linZ3Eval (distLinZ3 0) u = 1 := by
+  simp [distLinZ3, linZ3Eval, Z3.eval]
+
+private lemma eval_distLinZ3_1 (u : ℝ) : linZ3Eval (distLinZ3 1) u = 2 + Real.sqrt 3 := by
+  simp [distLinZ3, linZ3Eval, Z3.eval]
+
+private lemma eval_distLinZ3_2 (u : ℝ) : linZ3Eval (distLinZ3 2) u = 2 + Real.sqrt 3 + u := by
+  simp [distLinZ3, linZ3Eval, Z3.eval]
+
+/-- Represent a distance squared in `{1, 2 + √3, t}` by a `Fin 3` code into `distLinZ3`. -/
+private lemma exists_distCode_z3 {t d : ℝ}
+    (hd : d = 1 ∨ d = 2 + Real.sqrt 3 ∨ d = t) :
+    ∃ k : Fin 3, d = linZ3Eval (distLinZ3 k) (t - (2 + Real.sqrt 3)) := by
+  rcases hd with rfl | rfl | rfl
+  · exact ⟨0, by simp [eval_distLinZ3_0]⟩
+  · exact ⟨1, by simp [eval_distLinZ3_1]⟩
+  · exact ⟨2, by rw [eval_distLinZ3_2]; ring⟩
+
+/-- Extract `Fin 3` distance codes over `ℤ[√3]` for `p ∈ A \ image seed` against all 4 seed points. -/
+private lemma exists_four_distCodes_z3 {A : Finset Plane} {seed : Fin 4 → Plane} {t : ℝ}
+    (hdist : HasThreeSqDists A (2 + Real.sqrt 3) t) (hseed : ∀ i, seed i ∈ A)
+    {p : Plane} (hp : p ∈ A \ Finset.univ.image seed) :
+    ∃ k0 k1 k2 k3 : Fin 3,
+      dist p (seed 0) ^ 2 = linZ3Eval (distLinZ3 k0) (t - (2 + Real.sqrt 3)) ∧
+      dist p (seed 1) ^ 2 = linZ3Eval (distLinZ3 k1) (t - (2 + Real.sqrt 3)) ∧
+      dist p (seed 2) ^ 2 = linZ3Eval (distLinZ3 k2) (t - (2 + Real.sqrt 3)) ∧
+      dist p (seed 3) ^ 2 = linZ3Eval (distLinZ3 k3) (t - (2 + Real.sqrt 3)) := by
+  have hpA : p ∈ A := (Finset.mem_sdiff.mp hp).1
+  have hpne : ∀ i : Fin 4, p ≠ seed i := fun i h =>
+    (Finset.mem_sdiff.mp hp).2 (Finset.mem_image.mpr ⟨i, Finset.mem_univ _, h.symm⟩)
+  obtain ⟨k0, h0⟩ := exists_distCode_z3 (hdist p hpA (seed 0) (hseed 0) (hpne 0))
+  obtain ⟨k1, h1⟩ := exists_distCode_z3 (hdist p hpA (seed 1) (hseed 1) (hpne 1))
+  obtain ⟨k2, h2⟩ := exists_distCode_z3 (hdist p hpA (seed 2) (hseed 2) (hpne 2))
+  obtain ⟨k3, h3⟩ := exists_distCode_z3 (hdist p hpA (seed 3) (hseed 3) (hpne 3))
+  exact ⟨k0, k1, k2, k3, h0, h1, h2, h3⟩
+
+/-- Nonnegativity certificate in `ℤ[√3]`: `x = 0` or `x.isPos`. -/
+private def z3Nonneg (x : Z3) : Bool :=
+  decide (x = (0, 0)) || x.isPos
+
+/-- Soundness of `z3Nonneg`. -/
+private lemma z3_eval_nonneg_of_nonneg {x : Z3} (h : z3Nonneg x = true) : 0 ≤ x.eval := by
+  simp only [z3Nonneg, Bool.or_eq_true, decide_eq_true_eq] at h
+  rcases h with rfl | hpos
+  · simp [Z3.eval]
+  · exact (Z3.eval_pos_of_isPos hpos).le
+
+/-- Sufficient `ℤ[√3]` sign certificate that a quadratic has no positive root `u > 0`. -/
+private def quadZ3NoPosRoot (q : QuadZ3) : Bool :=
+  (z3Nonneg q.1 && z3Nonneg q.2.1 && z3Nonneg q.2.2 &&
+    (q.1.isPos || q.2.1.isPos || q.2.2.isPos)) ||
+  (z3Nonneg (Z3.neg q.1) && z3Nonneg (Z3.neg q.2.1) && z3Nonneg (Z3.neg q.2.2) &&
+    ((Z3.neg q.1).isPos || (Z3.neg q.2.1).isPos || (Z3.neg q.2.2).isPos))
+
+/-- Sufficient `ℤ[√3]` certificate that `linZ3Eval l u = 0` and `quadZ3Eval q u = 0` have no
+common positive root `u > 0`. -/
+private def linQuadZ3NoPosRoot (l : LinZ3) (q : QuadZ3) : Bool :=
+  if l.2 = (0, 0) then
+    decide (l.1 ≠ (0, 0)) || quadZ3NoPosRoot q
+  else
+    z3Nonneg (Z3.mul l.1 l.2) ||
+      decide (Z3.add (Z3.sub (Z3.mul q.1 (Z3.mul l.2 l.2))
+        (Z3.mul q.2.1 (Z3.mul l.1 l.2)))
+        (Z3.mul q.2.2 (Z3.mul l.1 l.1)) ≠ (0, 0))
+
+/-- Soundness of `linQuadZ3NoPosRoot`. -/
+private lemma linQuadZ3NoPosRoot_false {l : LinZ3} {q : QuadZ3} {u : ℝ} (hu : 0 < u)
+    (hl : linZ3Eval l u = 0) (hq : quadZ3Eval q u = 0)
+    (hcert : linQuadZ3NoPosRoot l q = true) : False := by
+  unfold linQuadZ3NoPosRoot at hcert
+  split_ifs at hcert with hl2
+  · simp only [Bool.or_eq_true, decide_eq_true_eq, quadZ3NoPosRoot, Bool.and_eq_true] at hcert
+    rcases hcert with hl1 | (⟨⟨⟨h0, h1⟩, h2⟩, hpos⟩ | ⟨⟨⟨h0, h1⟩, h2⟩, hneg⟩)
+    · have hl1' : l.1.eval ≠ 0 := mt (Z3.eval_eq_zero_iff l.1).mp hl1
+      have hl2' : l.2.eval = 0 := (Z3.eval_eq_zero_iff l.2).mpr hl2
+      simp only [linZ3Eval, hl2', zero_mul, add_zero] at hl
+      exact hl1' hl
+    · have h0' : 0 ≤ q.1.eval := z3_eval_nonneg_of_nonneg h0
+      have h1' : 0 ≤ q.2.1.eval := z3_eval_nonneg_of_nonneg h1
+      have h2' : 0 ≤ q.2.2.eval := z3_eval_nonneg_of_nonneg h2
+      have hu2 : 0 < u ^ 2 := sq_pos_of_pos hu
+      simp only [quadZ3Eval] at hq
+      rcases hpos with (h | h) | h
+      · have := Z3.eval_pos_of_isPos h; nlinarith only [h0', h1', h2', hu, hu2, hq, this]
+      · have := Z3.eval_pos_of_isPos h; nlinarith only [h0', h1', h2', hu, hu2, hq, this]
+      · have := Z3.eval_pos_of_isPos h; nlinarith only [h0', h1', h2', hu, hu2, hq, this]
+    · have h0' : q.1.eval ≤ 0 := by
+        have := z3_eval_nonneg_of_nonneg h0; rw [Z3.eval_neg] at this; linarith
+      have h1' : q.2.1.eval ≤ 0 := by
+        have := z3_eval_nonneg_of_nonneg h1; rw [Z3.eval_neg] at this; linarith
+      have h2' : q.2.2.eval ≤ 0 := by
+        have := z3_eval_nonneg_of_nonneg h2; rw [Z3.eval_neg] at this; linarith
+      have hu2 : 0 < u ^ 2 := sq_pos_of_pos hu
+      simp only [quadZ3Eval] at hq
+      rcases hneg with (h | h) | h
+      · have := Z3.eval_pos_of_isPos h; rw [Z3.eval_neg] at this
+        nlinarith only [h0', h1', h2', hu, hu2, hq, this]
+      · have := Z3.eval_pos_of_isPos h; rw [Z3.eval_neg] at this
+        nlinarith only [h0', h1', h2', hu, hu2, hq, this]
+      · have := Z3.eval_pos_of_isPos h; rw [Z3.eval_neg] at this
+        nlinarith only [h0', h1', h2', hu, hu2, hq, this]
+  · simp only [Bool.or_eq_true, decide_eq_true_eq] at hcert
+    have hl2' : l.2.eval ≠ 0 := mt (Z3.eval_eq_zero_iff l.2).mp hl2
+    rcases hcert with hprod | hres
+    · have hprod' : 0 ≤ l.1.eval * l.2.eval := by
+        simpa [Z3.eval_mul] using z3_eval_nonneg_of_nonneg hprod
+      have hl2sq : 0 < l.2.eval ^ 2 := sq_pos_of_ne_zero hl2'
+      simp only [linZ3Eval] at hl
+      have heq : l.1.eval * l.2.eval = -l.2.eval ^ 2 * u := by linear_combination l.2.eval * hl
+      nlinarith only [hprod', hl2sq, hu, heq]
+    · have hres' := mt (Z3.eval_eq_zero_iff _).mp hres
+      have hzero : (Z3.add (Z3.sub (Z3.mul q.1 (Z3.mul l.2 l.2))
+          (Z3.mul q.2.1 (Z3.mul l.1 l.2)))
+          (Z3.mul q.2.2 (Z3.mul l.1 l.1))).eval = 0 := by
+        simp only [Z3.eval_add, Z3.eval_sub, Z3.eval_mul]
+        simp only [linZ3Eval] at hl
+        simp only [quadZ3Eval] at hq
+        linear_combination l.2.eval ^ 2 * hq +
+          (q.2.2.eval * (l.1.eval - l.2.eval * u) - q.2.1.eval * l.2.eval) * hl
+      exact hres' hzero
+
+/-- Solve `2 * √3 * y = 3 * a + b * √3` for `y = (b + a * √3) / 2`. -/
+private lemma eq_of_two_sqrt3_mul {y a b : ℝ}
+    (h : 2 * Real.sqrt 3 * y = 3 * a + b * Real.sqrt 3) :
+    y = (b + a * Real.sqrt 3) / 2 := by
+  have hs : (2 * Real.sqrt 3 : ℝ) ≠ 0 := by positivity
+  have h3 : Real.sqrt 3 ^ 2 = 3 := Real.sq_sqrt (by norm_num)
+  apply mul_left_cancel₀ hs
+  linear_combination h - a * h3
+
+/-- Exact coordinate recovery and `ℤ[√3]` linear/quadratic relations relative to `seedKite`. -/
+private lemma seedKite_relations (p : Plane) :
+    let d0 := dist p (seedKite 0) ^ 2
+    let d1 := dist p (seedKite 1) ^ 2
+    let d2 := dist p (seedKite 2) ^ 2
+    let d3 := dist p (seedKite 3) ^ 2
+    2 * p.ofLp 0 = d0 - d1 + 1 ∧
+    2 * Real.sqrt 3 * p.ofLp 1 = d0 + d1 - 2 * d2 + 1 ∧
+    Real.sqrt 3 * d3 - ((2 + Real.sqrt 3) * d0 - d1 - d2 + (2 + Real.sqrt 3)) = 0 ∧
+    3 * (d0 - d1 + 1) ^ 2 + (d0 + d1 - 2 * d2 + 1) ^ 2 - 12 * d0 = 0 := by
+  have h3 : Real.sqrt 3 ^ 2 = 3 := Real.sq_sqrt (by norm_num)
+  dsimp only [seedKite]
+  rw [dist_sq_mkPt_right, dist_sq_mkPt_right, dist_sq_mkPt_right, dist_sq_mkPt_right]
+  have hx : 2 * p.ofLp 0 =
+      ((p.ofLp 0 - 0) ^ 2 + (p.ofLp 1 - 0) ^ 2) -
+        ((p.ofLp 0 - 1) ^ 2 + (p.ofLp 1 - 0) ^ 2) + 1 := by ring
+  have hy : 2 * Real.sqrt 3 * p.ofLp 1 =
+      ((p.ofLp 0 - 0) ^ 2 + (p.ofLp 1 - 0) ^ 2) +
+        ((p.ofLp 0 - 1) ^ 2 + (p.ofLp 1 - 0) ^ 2) -
+        2 * ((p.ofLp 0 - 1 / 2) ^ 2 + (p.ofLp 1 - Real.sqrt 3 / 2) ^ 2) + 1 := by
+    linear_combination (1 / 2 : ℝ) * h3
+  refine ⟨hx, hy, ?_, ?_⟩
+  · linear_combination (p.ofLp 0 + (1 + Real.sqrt 3) / 4) * h3
+  · rw [← hx, ← hy]
+    linear_combination 4 * (p.ofLp 1) ^ 2 * h3
+
+private def kiteLin (k0 k1 k2 k3 : Fin 3) : LinZ3 :=
+  let d0 := distLinZ3 k0
+  let d1 := distLinZ3 k1
+  let d2 := distLinZ3 k2
+  let d3 := distLinZ3 k3
+  linZ3Sub (linZ3Scale (0, 1) d3)
+    (linZ3Add (linZ3Sub (linZ3Sub (linZ3Scale (2, 1) d0) d1) d2) ((2, 1), (0, 0)))
+
+private def kiteQuad (k0 k1 k2 : Fin 3) : QuadZ3 :=
+  let d0 := distLinZ3 k0
+  let d1 := distLinZ3 k1
+  let d2 := distLinZ3 k2
+  let x2 := linZ3Add (linZ3Sub d0 d1) ((1, 0), (0, 0))
+  let y2s3 := linZ3Add (linZ3Sub (linZ3Add d0 d1) (linZ3Scale (2, 0) d2)) ((1, 0), (0, 0))
+  quadZ3Sub (quadZ3Add (quadZ3Scale (3, 0) (linZ3Mul x2 x2)) (linZ3Mul y2s3 y2s3))
+    (quadZ3Scale (12, 0) (linZ3ToQuad d0))
+
+private def kiteSurvive (k0 k1 k2 k3 : Fin 3) : Bool :=
+  decide (
+    (k0 = 1 ∧ k1 = 0 ∧ k2 = 1 ∧ k3 = 2) ∨
+    (k0 = 1 ∧ k1 = 1 ∧ k2 = 0 ∧ k3 = 2) ∨
+    (k0 = 1 ∧ k1 = 1 ∧ k2 = 2 ∧ k3 = 1) ∨
+    (k0 = 1 ∧ k1 = 2 ∧ k2 = 1 ∧ k3 = 1))
+
+/-- Exhaustive 81-tuple filter for `seedKite` over `ℤ[√3]`: only 4 tuples survive for
+`u = t - (2 + √3) > 0`. -/
+private lemma kiteFilter_decide :
+    ∀ k0 k1 k2 k3 : Fin 3,
+      linQuadZ3NoPosRoot (kiteLin k0 k1 k2 k3) (kiteQuad k0 k1 k2) = true ∨
+        kiteSurvive k0 k1 k2 k3 = true := by
+  decide
 
 /-- No 8-point set with squared distances in `{1, 2+√3, t}` (`t > 2+√3`) contains `seedKite`. -/
 lemma no_eight_of_kite {A : Finset Plane} {t : ℝ} (hcard : A.card = 8)
     (ht : 2 + Real.sqrt 3 < t) (hdist : HasThreeSqDists A (2 + Real.sqrt 3) t)
     (hseed : ∀ i, seedKite i ∈ A) : False := by
-  sorry
+  have h3 : Real.sqrt 3 ^ 2 = 3 := Real.sq_sqrt (by norm_num)
+  have hs3 : (0 : ℝ) < Real.sqrt 3 := Real.sqrt_pos.mpr (by norm_num)
+  have hs_gt : 1 < 2 + Real.sqrt 3 := by linarith only [hs3]
+  have hinj : Function.Injective seedKite :=
+    seed_injective_of_dist_sq_pos fun i j hij => by
+      rw [seedKite_dist_sq i j hij]; split_ifs <;> linarith only [hs3]
+  set u : ℝ := t - (2 + Real.sqrt 3)
+  have hu : 0 < u := by linarith only [ht]
+  let pA : Plane := mkPt ((2 + Real.sqrt 3) / 2) (-1 / 2)
+  let pB : Plane := mkPt (1 / 2) ((2 + Real.sqrt 3) / 2)
+  let pC : Plane := mkPt (1 / 2) (-(2 + Real.sqrt 3) / 2)
+  let pD : Plane := mkPt (-(1 + Real.sqrt 3) / 2) ((1 + Real.sqrt 3) / 2)
+  let P : Plane → Fin 3 → Prop := fun p b =>
+    match b.1 with
+    | 0 => p = pA
+    | 1 => p = pB
+    | _ => t = 4 + 2 * Real.sqrt 3 ∧ (p = pC ∨ p = pD)
+  refine false_of_three_buckets hcard hinj hseed P ?_ ?_
+  · intro p hp
+    obtain ⟨k0, k1, k2, k3, h0, h1, h2, h3d⟩ := exists_four_distCodes_z3 hdist hseed hp
+    obtain ⟨hx, hy, hlin, hquad⟩ := seedKite_relations p
+    have hlin_eval : linZ3Eval (kiteLin k0 k1 k2 k3) u = 0 := by
+      simp only [kiteLin, linZ3Eval_sub, linZ3Eval_add, linZ3Eval_scale]
+      rw [← h0, ← h1, ← h2, ← h3d]
+      have h01 : Z3.eval (0, 1) = Real.sqrt 3 := by simp [Z3.eval]
+      have h21 : Z3.eval (2, 1) = 2 + Real.sqrt 3 := by simp [Z3.eval]
+      have h00 : Z3.eval (0, 0) = 0 := by simp [Z3.eval]
+      have he21 : linZ3Eval ((2, 1), (0, 0)) u = 2 + Real.sqrt 3 := by
+        simp only [linZ3Eval, h21, h00]; ring
+      rw [h01, h21, he21]
+      exact hlin
+    have hquad_eval : quadZ3Eval (kiteQuad k0 k1 k2) u = 0 := by
+      simp only [kiteQuad, quadZ3Eval_sub, quadZ3Eval_add, quadZ3Eval_scale,
+        quadZ3Eval_linToQuad, quadZ3Eval_mul, linZ3Eval_add, linZ3Eval_sub, linZ3Eval_scale]
+      rw [← h0, ← h1, ← h2]
+      have h10 : Z3.eval (1, 0) = 1 := by simp [Z3.eval]
+      have h20 : Z3.eval (2, 0) = 2 := by simp [Z3.eval]
+      have h30 : Z3.eval (3, 0) = 3 := by simp [Z3.eval]
+      have h120 : Z3.eval (12, 0) = 12 := by simp [Z3.eval]
+      have h00 : Z3.eval (0, 0) = 0 := by simp [Z3.eval]
+      have he10 : linZ3Eval ((1, 0), (0, 0)) u = 1 := by simp only [linZ3Eval, h10, h00]; ring
+      rw [h20, h30, h120, he10]
+      linear_combination hquad
+    rcases kiteFilter_decide k0 k1 k2 k3 with hno | hsurv
+    · exact absurd (linQuadZ3NoPosRoot_false hu hlin_eval hquad_eval hno) False.elim
+    · simp only [kiteSurvive, decide_eq_true_eq] at hsurv
+      rcases hsurv with
+        ⟨rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl⟩ |
+        ⟨rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl⟩
+      · refine ⟨0, plane_eq_mkPt ?_ ?_⟩
+        · rw [eval_distLinZ3_1] at h0; rw [eval_distLinZ3_0] at h1; linarith only [hx, h0, h1]
+        · rw [eval_distLinZ3_1] at h0 h2; rw [eval_distLinZ3_0] at h1
+          have hy' : 2 * Real.sqrt 3 * p.ofLp 1 = 3 * 0 + (-1) * Real.sqrt 3 := by
+            linarith only [hy, h0, h1, h2]
+          have := eq_of_two_sqrt3_mul hy'
+          linarith only [this]
+      · refine ⟨1, plane_eq_mkPt ?_ ?_⟩
+        · rw [eval_distLinZ3_1] at h0 h1; linarith only [hx, h0, h1]
+        · rw [eval_distLinZ3_1] at h0 h1; rw [eval_distLinZ3_0] at h2
+          have hy' : 2 * Real.sqrt 3 * p.ofLp 1 = 3 * 1 + 2 * Real.sqrt 3 := by
+            linarith only [hy, h0, h1, h2]
+          have := eq_of_two_sqrt3_mul hy'
+          linarith only [this]
+      · have ht_eq : t = 4 + 2 * Real.sqrt 3 := by
+          change linZ3Eval ((-2, -1), (1, 0)) u = 0 at hlin_eval
+          simp only [linZ3Eval, Z3.eval] at hlin_eval; push_cast at hlin_eval
+          linarith only [hlin_eval]
+        refine ⟨2, ht_eq, Or.inl (plane_eq_mkPt ?_ ?_)⟩
+        · rw [eval_distLinZ3_1] at h0 h1; linarith only [hx, h0, h1]
+        · rw [eval_distLinZ3_1] at h0 h1; rw [eval_distLinZ3_2] at h2
+          have hy' : 2 * Real.sqrt 3 * p.ofLp 1 = 3 * (-1) + (-2) * Real.sqrt 3 := by
+            linarith only [hy, h0, h1, h2, ht_eq]
+          have := eq_of_two_sqrt3_mul hy'
+          linarith only [this]
+      · have ht_eq : t = 4 + 2 * Real.sqrt 3 := by
+          change linZ3Eval ((-2, -1), (1, 0)) u = 0 at hlin_eval
+          simp only [linZ3Eval, Z3.eval] at hlin_eval; push_cast at hlin_eval
+          linarith only [hlin_eval]
+        refine ⟨2, ht_eq, Or.inr (plane_eq_mkPt ?_ ?_)⟩
+        · rw [eval_distLinZ3_1] at h0; rw [eval_distLinZ3_2] at h1
+          linarith only [hx, h0, h1, ht_eq]
+        · rw [eval_distLinZ3_1] at h0 h2; rw [eval_distLinZ3_2] at h1
+          have hy' : 2 * Real.sqrt 3 * p.ofLp 1 = 3 * 1 + 1 * Real.sqrt 3 := by
+            linarith only [hy, h0, h1, h2, ht_eq]
+          have := eq_of_two_sqrt3_mul hy'
+          linarith only [this]
+  · intro p hp q hq b hpP hqP
+    have hpA : p ∈ A := (Finset.mem_sdiff.mp hp).1
+    have hqA : q ∈ A := (Finset.mem_sdiff.mp hq).1
+    fin_cases b
+    · exact hpP.trans hqP.symm
+    · exact hpP.trans hqP.symm
+    · rcases hpP with ⟨ht_eq, hp1⟩; rcases hqP with ⟨_, hq1⟩
+      exact eq_of_mem_pair_gt hs_gt ht hdist hpA hqA hp1 hq1 (by
+        dsimp only [pC, pD]
+        rw [dist_mkPt_sq, ht_eq]
+        nlinarith only [h3, hs3])
+
+/-- Exact coordinate recovery and `ℤ[√3]` linear/quadratic relations relative to `seedCompP3`. -/
+private lemma seedCompP3_relations (p : Plane) :
+    let d0 := dist p (seedCompP3 0) ^ 2
+    let d1 := dist p (seedCompP3 1) ^ 2
+    let d2 := dist p (seedCompP3 2) ^ 2
+    let d3 := dist p (seedCompP3 3) ^ 2
+    2 * p.ofLp 0 = d0 - d1 + 1 ∧
+    2 * p.ofLp 1 = (2 + Real.sqrt 3) * d0 - Real.sqrt 3 * d1 - 2 * d2 + (2 + Real.sqrt 3) ∧
+    d3 - ((-3 - 2 * Real.sqrt 3) * d0 + (2 + Real.sqrt 3) * d1 +
+      (2 + Real.sqrt 3) * d2 - (2 + Real.sqrt 3)) = 0 ∧
+    (d0 - d1 + 1) ^ 2 +
+      ((2 + Real.sqrt 3) * d0 - Real.sqrt 3 * d1 - 2 * d2 + (2 + Real.sqrt 3)) ^ 2 -
+      4 * d0 = 0 := by
+  have h3 : Real.sqrt 3 ^ 2 = 3 := Real.sq_sqrt (by norm_num)
+  dsimp only [seedCompP3]
+  rw [dist_sq_mkPt_right, dist_sq_mkPt_right, dist_sq_mkPt_right, dist_sq_mkPt_right]
+  have hx : 2 * p.ofLp 0 =
+      ((p.ofLp 0 - 0) ^ 2 + (p.ofLp 1 - 0) ^ 2) -
+        ((p.ofLp 0 - 1) ^ 2 + (p.ofLp 1 - 0) ^ 2) + 1 := by ring
+  have hy : 2 * p.ofLp 1 =
+      (2 + Real.sqrt 3) * ((p.ofLp 0 - 0) ^ 2 + (p.ofLp 1 - 0) ^ 2) -
+        Real.sqrt 3 * ((p.ofLp 0 - 1) ^ 2 + (p.ofLp 1 - 0) ^ 2) -
+        2 * ((p.ofLp 0 - -Real.sqrt 3 / 2) ^ 2 + (p.ofLp 1 - 1 / 2) ^ 2) +
+        (2 + Real.sqrt 3) := by
+    linear_combination (1 / 2 : ℝ) * h3
+  refine ⟨hx, hy, ?_, ?_⟩
+  · linear_combination (-p.ofLp 0 - (1 + Real.sqrt 3) / 4) * h3
+  · rw [← hx, ← hy]; ring
+
+private def compP3Lin (k0 k1 k2 k3 : Fin 3) : LinZ3 :=
+  let d0 := distLinZ3 k0
+  let d1 := distLinZ3 k1
+  let d2 := distLinZ3 k2
+  let d3 := distLinZ3 k3
+  linZ3Sub d3
+    (linZ3Sub (linZ3Add (linZ3Add (linZ3Scale (-3, -2) d0) (linZ3Scale (2, 1) d1))
+      (linZ3Scale (2, 1) d2)) ((2, 1), (0, 0)))
+
+private def compP3Quad (k0 k1 k2 : Fin 3) : QuadZ3 :=
+  let d0 := distLinZ3 k0
+  let d1 := distLinZ3 k1
+  let d2 := distLinZ3 k2
+  let x2 := linZ3Add (linZ3Sub d0 d1) ((1, 0), (0, 0))
+  let y2 := linZ3Add (linZ3Sub (linZ3Sub (linZ3Scale (2, 1) d0) (linZ3Scale (0, 1) d1))
+    (linZ3Scale (2, 0) d2)) ((2, 1), (0, 0))
+  quadZ3Sub (quadZ3Add (linZ3Mul x2 x2) (linZ3Mul y2 y2))
+    (quadZ3Scale (4, 0) (linZ3ToQuad d0))
+
+private def compP3Survive (k0 k1 k2 k3 : Fin 3) : Bool :=
+  decide (
+    (k0 = 0 ∧ k1 = 0 ∧ k2 = 1 ∧ k3 = 2) ∨
+    (k0 = 0 ∧ k1 = 1 ∧ k2 = 0 ∧ k3 = 2) ∨
+    (k0 = 1 ∧ k1 = 0 ∧ k2 = 2 ∧ k3 = 1) ∨
+    (k0 = 1 ∧ k1 = 2 ∧ k2 = 0 ∧ k3 = 1))
+
+/-- Exhaustive 81-tuple filter for `seedCompP3` over `ℤ[√3]`: only 4 tuples survive for
+`u = t - (2 + √3) > 0`. -/
+private lemma compP3Filter_decide :
+    ∀ k0 k1 k2 k3 : Fin 3,
+      linQuadZ3NoPosRoot (compP3Lin k0 k1 k2 k3) (compP3Quad k0 k1 k2) = true ∨
+        compP3Survive k0 k1 k2 k3 = true := by
+  decide
 
 /-- No 8-point set with squared distances in `{1, 2+√3, t}` (`t > 2+√3`) contains `seedCompP3`. -/
 lemma no_eight_of_compP3 {A : Finset Plane} {t : ℝ} (hcard : A.card = 8)
     (ht : 2 + Real.sqrt 3 < t) (hdist : HasThreeSqDists A (2 + Real.sqrt 3) t)
     (hseed : ∀ i, seedCompP3 i ∈ A) : False := by
-  sorry
+  have h3 : Real.sqrt 3 ^ 2 = 3 := Real.sq_sqrt (by norm_num)
+  have hs3 : (0 : ℝ) < Real.sqrt 3 := Real.sqrt_pos.mpr (by norm_num)
+  have hs_gt : 1 < 2 + Real.sqrt 3 := by linarith only [hs3]
+  have hinj : Function.Injective seedCompP3 :=
+    seed_injective_of_dist_sq_pos fun i j hij => by
+      rw [seedCompP3_dist_sq i j hij]; split_ifs <;> linarith only [hs3]
+  set u : ℝ := t - (2 + Real.sqrt 3)
+  have hu : 0 < u := by linarith only [ht]
+  let pA : Plane := mkPt (1 / 2) (-Real.sqrt 3 / 2)
+  let pB : Plane := mkPt (-Real.sqrt 3 / 2) (-1 / 2)
+  let pC : Plane := mkPt ((2 + Real.sqrt 3) / 2) (1 / 2)
+  let pD : Plane := mkPt (-(1 + Real.sqrt 3) / 2) ((1 + Real.sqrt 3) / 2)
+  let P : Plane → Fin 3 → Prop := fun p b =>
+    match b.1 with
+    | 0 => p = pA
+    | 1 => p = pB
+    | _ => t = 4 + 2 * Real.sqrt 3 ∧ (p = pC ∨ p = pD)
+  refine false_of_three_buckets hcard hinj hseed P ?_ ?_
+  · intro p hp
+    obtain ⟨k0, k1, k2, k3, h0, h1, h2, h3d⟩ := exists_four_distCodes_z3 hdist hseed hp
+    obtain ⟨hx, hy, hlin, hquad⟩ := seedCompP3_relations p
+    have hlin_eval : linZ3Eval (compP3Lin k0 k1 k2 k3) u = 0 := by
+      simp only [compP3Lin, linZ3Eval_sub, linZ3Eval_add, linZ3Eval_scale]
+      rw [← h0, ← h1, ← h2, ← h3d]
+      have hm32 : Z3.eval (-3, -2) = -3 - 2 * Real.sqrt 3 := by simp [Z3.eval]; ring
+      have h21 : Z3.eval (2, 1) = 2 + Real.sqrt 3 := by simp [Z3.eval]
+      have h00 : Z3.eval (0, 0) = 0 := by simp [Z3.eval]
+      have he21 : linZ3Eval ((2, 1), (0, 0)) u = 2 + Real.sqrt 3 := by
+        simp only [linZ3Eval, h21, h00]; ring
+      rw [hm32, h21, he21]
+      exact hlin
+    have hquad_eval : quadZ3Eval (compP3Quad k0 k1 k2) u = 0 := by
+      simp only [compP3Quad, quadZ3Eval_sub, quadZ3Eval_add, quadZ3Eval_scale,
+        quadZ3Eval_linToQuad, quadZ3Eval_mul, linZ3Eval_add, linZ3Eval_sub, linZ3Eval_scale]
+      rw [← h0, ← h1, ← h2]
+      have h10 : Z3.eval (1, 0) = 1 := by simp [Z3.eval]
+      have h20 : Z3.eval (2, 0) = 2 := by simp [Z3.eval]
+      have h40 : Z3.eval (4, 0) = 4 := by simp [Z3.eval]
+      have h01 : Z3.eval (0, 1) = Real.sqrt 3 := by simp [Z3.eval]
+      have h21 : Z3.eval (2, 1) = 2 + Real.sqrt 3 := by simp [Z3.eval]
+      have h00 : Z3.eval (0, 0) = 0 := by simp [Z3.eval]
+      have he10 : linZ3Eval ((1, 0), (0, 0)) u = 1 := by simp only [linZ3Eval, h10, h00]; ring
+      have he21 : linZ3Eval ((2, 1), (0, 0)) u = 2 + Real.sqrt 3 := by
+        simp only [linZ3Eval, h21, h00]; ring
+      rw [h20, h40, h01, h21, he10, he21]
+      linear_combination hquad
+    rcases compP3Filter_decide k0 k1 k2 k3 with hno | hsurv
+    · exact absurd (linQuadZ3NoPosRoot_false hu hlin_eval hquad_eval hno) False.elim
+    · simp only [compP3Survive, decide_eq_true_eq] at hsurv
+      rcases hsurv with
+        ⟨rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl⟩ |
+        ⟨rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl⟩
+      · refine ⟨0, plane_eq_mkPt ?_ ?_⟩
+        · rw [eval_distLinZ3_0] at h0 h1; linarith only [hx, h0, h1]
+        · rw [eval_distLinZ3_0] at h0 h1; rw [eval_distLinZ3_1] at h2
+          rw [h0, h1, h2] at hy; linarith only [hy]
+      · refine ⟨1, plane_eq_mkPt ?_ ?_⟩
+        · rw [eval_distLinZ3_0] at h0; rw [eval_distLinZ3_1] at h1; linarith only [hx, h0, h1]
+        · rw [eval_distLinZ3_0] at h0 h2; rw [eval_distLinZ3_1] at h1
+          rw [h0, h1, h2] at hy; nlinarith only [hy, h3]
+      · have ht_eq : t = 4 + 2 * Real.sqrt 3 := by
+          change linZ3Eval ((7, 4), (-2, -1)) u = 0 at hlin_eval
+          simp only [linZ3Eval, Z3.eval] at hlin_eval; push_cast at hlin_eval
+          nlinarith only [hlin_eval, h3, hs3]
+        refine ⟨2, ht_eq, Or.inl (plane_eq_mkPt ?_ ?_)⟩
+        · rw [eval_distLinZ3_1] at h0; rw [eval_distLinZ3_0] at h1; linarith only [hx, h0, h1]
+        · rw [eval_distLinZ3_1] at h0; rw [eval_distLinZ3_0] at h1; rw [eval_distLinZ3_2] at h2
+          rw [h0, h1, h2] at hy; nlinarith only [hy, h3, ht_eq]
+      · have ht_eq : t = 4 + 2 * Real.sqrt 3 := by
+          change linZ3Eval ((7, 4), (-2, -1)) u = 0 at hlin_eval
+          simp only [linZ3Eval, Z3.eval] at hlin_eval; push_cast at hlin_eval
+          nlinarith only [hlin_eval, h3, hs3]
+        refine ⟨2, ht_eq, Or.inr (plane_eq_mkPt ?_ ?_)⟩
+        · rw [eval_distLinZ3_1] at h0; rw [eval_distLinZ3_2] at h1
+          linarith only [hx, h0, h1, ht_eq]
+        · rw [eval_distLinZ3_1] at h0; rw [eval_distLinZ3_2] at h1; rw [eval_distLinZ3_0] at h2
+          rw [h0, h1, h2] at hy; nlinarith only [hy, h3, ht_eq]
+  · intro p hp q hq b hpP hqP
+    have hpA : p ∈ A := (Finset.mem_sdiff.mp hp).1
+    have hqA : q ∈ A := (Finset.mem_sdiff.mp hq).1
+    fin_cases b
+    · exact hpP.trans hqP.symm
+    · exact hpP.trans hqP.symm
+    · rcases hpP with ⟨ht_eq, hp1⟩; rcases hqP with ⟨_, hq1⟩
+      exact eq_of_mem_pair_gt hs_gt ht hdist hpA hqA hp1 hq1 (by
+        dsimp only [pC, pD]
+        rw [dist_mkPt_sq, ht_eq]
+        nlinarith only [h3, hs3])
 
 /-- Every 8-point set in `ℝ²` determines at least 4 distinct distances. -/
 theorem four_le_distinctDistances_of_card_eight {A : Finset Plane} (hcard : A.card = 8) :
