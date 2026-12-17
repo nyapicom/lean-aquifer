@@ -2047,6 +2047,68 @@ lemma affine_sq_dist_identity {a b c : ℝ} (habc : a + b + c = 1) (q0 q1 q2 q3 
   rw [h1]
   ring
 
+/-- Positivity criterion for `a + b * √k` from integer-square branch checks. -/
+private lemma add_mul_sqrt_pos_of_branches {k : ℕ} (hk : 0 < k) {a b : ℤ}
+    (h : (if 0 ≤ a && 0 ≤ b then (0 < a || 0 < b)
+      else if a ≤ 0 && b ≤ 0 then false
+      else if 0 < a && b < 0 then (k : ℤ) * b * b < a * a
+      else a * a < (k : ℤ) * b * b) = true) :
+    0 < (a : ℝ) + (b : ℝ) * Real.sqrt k := by
+  have hk_pos : (0 : ℝ) < (k : ℝ) := Nat.cast_pos.mpr hk
+  have hs_pos : 0 < Real.sqrt k := Real.sqrt_pos.mpr hk_pos
+  have hs_sq : Real.sqrt k ^ 2 = (k : ℝ) := Real.sq_sqrt hk_pos.le
+  split_ifs at h with h1 h2 h3
+  · simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true] at h1 h
+    have ha : (0 : ℝ) ≤ (a : ℝ) := by exact_mod_cast h1.1
+    have hb : (0 : ℝ) ≤ (b : ℝ) := by exact_mod_cast h1.2
+    rcases h with ha' | hb'
+    · have : (0 : ℝ) < (a : ℝ) := by exact_mod_cast ha'
+      nlinarith
+    · have : (0 : ℝ) < (b : ℝ) := by exact_mod_cast hb'
+      nlinarith
+  · simp only [Bool.and_eq_true, decide_eq_true_eq] at h3 h
+    have ha : (0 : ℝ) < (a : ℝ) := by exact_mod_cast h3.1
+    have hb : (b : ℝ) < 0 := by exact_mod_cast h3.2
+    have hsq : (k : ℝ) * (b : ℝ) * (b : ℝ) < (a : ℝ) * (a : ℝ) := by exact_mod_cast h
+    have hsub : (0 : ℝ) < (a : ℝ) - (b : ℝ) * Real.sqrt k := by nlinarith
+    have hmul : ((a : ℝ) - (b : ℝ) * Real.sqrt k) * ((a : ℝ) + (b : ℝ) * Real.sqrt k) =
+        (a : ℝ) * (a : ℝ) - (k : ℝ) * (b : ℝ) * (b : ℝ) := by
+      linear_combination -(b : ℝ) ^ 2 * hs_sq
+    nlinarith
+  · simp only [Bool.and_eq_true, decide_eq_true_eq, not_and, not_le, not_lt] at h1 h2 h3
+    simp only [decide_eq_true_eq] at h
+    have ha : (a : ℝ) < 0 := by
+      have ha_neg : a < 0 := by omega
+      exact_mod_cast ha_neg
+    have hb : (0 : ℝ) < (b : ℝ) := by
+      have hb_pos : 0 < b := by omega
+      exact_mod_cast hb_pos
+    have hsq : (a : ℝ) * (a : ℝ) < (k : ℝ) * (b : ℝ) * (b : ℝ) := by exact_mod_cast h
+    have hsub : (0 : ℝ) < (b : ℝ) * Real.sqrt k - (a : ℝ) := by nlinarith
+    have hmul : ((b : ℝ) * Real.sqrt k - (a : ℝ)) * ((a : ℝ) + (b : ℝ) * Real.sqrt k) =
+        (k : ℝ) * (b : ℝ) * (b : ℝ) - (a : ℝ) * (a : ℝ) := by
+      linear_combination (b : ℝ) ^ 2 * hs_sq
+    nlinarith
+
+/-- Linear independence of `1` and `√p` over `ℤ` for prime `p`. -/
+private lemma add_mul_sqrt_eq_zero_iff {p : ℕ} (hp : Nat.Prime p) (a b : ℤ) :
+    (a : ℝ) + (b : ℝ) * Real.sqrt p = 0 ↔ a = 0 ∧ b = 0 := by
+  constructor
+  · intro h
+    by_cases hb : b = 0
+    · subst hb
+      simp only [Int.cast_zero, zero_mul, add_zero, Int.cast_eq_zero] at h
+      exact ⟨h, rfl⟩
+    · exfalso
+      have hb_real : (b : ℝ) ≠ 0 := Int.cast_ne_zero.mpr hb
+      have hdiv : Real.sqrt p = ((-a : ℤ) : ℝ) / ((b : ℤ) : ℝ) := by
+        apply eq_div_of_mul_eq hb_real
+        push_cast
+        linarith
+      exact (Nat.Prime.irrational_sqrt hp).ne_rational (-a) b hdiv
+  · rintro ⟨rfl, rfl⟩
+    simp
+
 /-- Exact element `a + b√3 ∈ ℤ[√3]`. -/
 abbrev Z3 := ℤ × ℤ
 
@@ -2065,11 +2127,30 @@ noncomputable def Z3.eval (x : Z3) : ℝ := (x.1 : ℝ) + (x.2 : ℝ) * Real.sqr
 
 /-- `Z3.isPos` certifies strict positivity in `ℝ`. -/
 lemma Z3.eval_pos_of_isPos {x : Z3} (h : x.isPos = true) : 0 < x.eval := by
-  sorry
+  simpa [Z3.eval] using add_mul_sqrt_pos_of_branches (k := 3) (by decide) (by simpa [Z3.isPos] using h)
 
 /-- `Z3.eval x = 0` iff `x = (0, 0)`. -/
 lemma Z3.eval_eq_zero_iff (x : Z3) : x.eval = 0 ↔ x = (0, 0) := by
-  sorry
+  have hp : Nat.Prime 3 := by decide
+  simpa [Z3.eval, Prod.ext_iff] using add_mul_sqrt_eq_zero_iff hp x.1 x.2
+
+/-- `Z3.eval` preserves addition. -/
+lemma Z3.eval_add (x y : Z3) : (Z3.add x y).eval = x.eval + y.eval := by
+  simp only [Z3.eval, Z3.add]; push_cast; ring
+
+/-- `Z3.eval` preserves subtraction. -/
+lemma Z3.eval_sub (x y : Z3) : (Z3.sub x y).eval = x.eval - y.eval := by
+  simp only [Z3.eval, Z3.sub]; push_cast; ring
+
+/-- `Z3.eval` preserves negation. -/
+lemma Z3.eval_neg (x : Z3) : (Z3.neg x).eval = -x.eval := by
+  simp only [Z3.eval, Z3.neg]; push_cast; ring
+
+/-- `Z3.eval` preserves multiplication. -/
+lemma Z3.eval_mul (x y : Z3) : (Z3.mul x y).eval = x.eval * y.eval := by
+  have h3 : Real.sqrt 3 ^ 2 = 3 := Real.sq_sqrt (by norm_num)
+  simp only [Z3.eval, Z3.mul]; push_cast
+  linear_combination -(x.2 : ℝ) * (y.2 : ℝ) * h3
 
 /-- Exact element `a + bφ ∈ ℤ[φ]`, where `φ = (1 + √5) / 2` satisfies `φ² = φ + 1`. -/
 abbrev ZPhi := ℤ × ℤ
@@ -2091,11 +2172,40 @@ noncomputable def ZPhi.eval (x : ZPhi) : ℝ := (x.1 : ℝ) + (x.2 : ℝ) * phi
 
 /-- `ZPhi.isPos` certifies strict positivity in `ℝ`. -/
 lemma ZPhi.eval_pos_of_isPos {x : ZPhi} (h : x.isPos = true) : 0 < x.eval := by
-  sorry
+  have hpos : 0 < ((2 * x.1 + x.2 : ℤ) : ℝ) + (x.2 : ℝ) * Real.sqrt 5 :=
+    add_mul_sqrt_pos_of_branches (k := 5) (by decide) (by simpa [ZPhi.isPos] using h)
+  have heq : 2 * x.eval = ((2 * x.1 + x.2 : ℤ) : ℝ) + (x.2 : ℝ) * Real.sqrt 5 := by
+    simp only [ZPhi.eval, phi]; push_cast; ring
+  linarith
 
 /-- `ZPhi.eval x = 0` iff `x = (0, 0)`. -/
 lemma ZPhi.eval_eq_zero_iff (x : ZPhi) : x.eval = 0 ↔ x = (0, 0) := by
-  sorry
+  have heq : 2 * x.eval = ((2 * x.1 + x.2 : ℤ) : ℝ) + (x.2 : ℝ) * Real.sqrt ((5 : ℕ) : ℝ) := by
+    simp only [ZPhi.eval, phi, Nat.cast_ofNat]; push_cast; ring
+  have hiff : x.eval = 0 ↔ 2 * x.eval = 0 := ⟨fun h => by linarith, fun h => by linarith⟩
+  rw [hiff, heq, add_mul_sqrt_eq_zero_iff (by decide : Nat.Prime 5), Prod.ext_iff]
+  omega
+
+/-- `ZPhi.eval` preserves addition. -/
+lemma ZPhi.eval_add (x y : ZPhi) : (ZPhi.add x y).eval = x.eval + y.eval := by
+  simp only [ZPhi.eval, ZPhi.add]; push_cast; ring
+
+/-- `ZPhi.eval` preserves subtraction. -/
+lemma ZPhi.eval_sub (x y : ZPhi) : (ZPhi.sub x y).eval = x.eval - y.eval := by
+  simp only [ZPhi.eval, ZPhi.sub]; push_cast; ring
+
+/-- `ZPhi.eval` preserves negation. -/
+lemma ZPhi.eval_neg (x : ZPhi) : (ZPhi.neg x).eval = -x.eval := by
+  simp only [ZPhi.eval, ZPhi.neg]; push_cast; ring
+
+/-- `ZPhi.eval` preserves multiplication. -/
+lemma ZPhi.eval_mul (x y : ZPhi) : (ZPhi.mul x y).eval = x.eval * y.eval := by
+  have hphi : phi ^ 2 = phi + 1 := by
+    have h5 : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
+    simp only [phi]
+    linear_combination h5 / 4
+  simp only [ZPhi.eval, ZPhi.mul]; push_cast
+  linear_combination -(x.2 : ℝ) * (y.2 : ℝ) * hphi
 
 -- ### Section 5: Ruling out 8 points for `seedSquare`, `seedRhombus`, `seedTriCenter`
 
