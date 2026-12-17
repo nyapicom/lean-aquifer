@@ -26,35 +26,6 @@ open Filter
 
 namespace Erdos329Lower
 
-/-- In a Sidon set of naturals, the elements `b` that have another element `b'` with
-`b < b' ≤ b + M` are at most `M` (each gives a different difference `b' - b ∈ [1, M]`). -/
-lemma card_close_le (B : Finset ℕ) (hB : IsSidon (B : Set ℕ)) (M : ℕ) :
-    (B.filter fun b => ∃ b' ∈ B, b < b' ∧ b' ≤ b + M).card ≤ M := by
-  let S := B.filter fun b => ∃ b' ∈ B, b < b' ∧ b' ≤ b + M
-  let f : ℕ → ℕ := fun b =>
-    if h : ∃ b' ∈ B, b < b' ∧ b' ≤ b + M then Classical.choose h - b else 0
-  calc S.card ≤ (Finset.Icc 1 M).card := by
-        refine Finset.card_le_card_of_injOn f ?_ ?_
-        · intro b hb
-          simp only [S, Finset.mem_coe, Finset.mem_filter] at hb
-          have hspec := Classical.choose_spec hb.2
-          simp only [f, dite_eq_left hb.2, Finset.mem_coe, Finset.mem_Icc]
-          omega
-        · intro b₁ hb₁ b₂ hb₂ heq
-          simp only [S, Finset.mem_coe, Finset.mem_filter] at hb₁ hb₂
-          obtain ⟨h₁'B, h₁lt, _⟩ := Classical.choose_spec hb₁.2
-          obtain ⟨h₂'B, h₂lt, _⟩ := Classical.choose_spec hb₂.2
-          simp only [f, dite_eq_left hb₁.2, dite_eq_left hb₂.2] at heq
-          have hsum : Classical.choose hb₁.2 + b₂ = Classical.choose hb₂.2 + b₁ := by omega
-          have hsid := (Set.isSidon_iff_le (B : Set ℕ)).mp hB
-          rcases le_total (Classical.choose hb₁.2) b₂ with hle₁ | hle₁ <;>
-            rcases le_total (Classical.choose hb₂.2) b₁ with hle₂ | hle₂
-          · exact (hsid _ h₁'B _ hb₂.1 _ h₂'B _ hb₁.1 hle₁ hle₂ hsum).2.symm
-          · have := (hsid _ h₁'B _ hb₂.1 _ hb₁.1 _ h₂'B hle₁ hle₂ (by omega)).1; omega
-          · have := (hsid _ hb₂.1 _ h₁'B _ h₂'B _ hb₁.1 hle₁ hle₂ (by omega)).1; omega
-          · exact (hsid _ hb₂.1 _ h₁'B _ hb₁.1 _ h₂'B hle₁ hle₂ (by omega)).1.symm
-    _ = M := by simp
-
 /-- A finite set of naturals inside `[c, c + M)` has at most `M` elements. -/
 lemma card_filter_lt_add_le (B : Finset ℕ) (c M : ℕ) (hB : ∀ b ∈ B, c ≤ b) :
     (B.filter fun b => b < c + M).card ≤ M := by
@@ -64,39 +35,6 @@ lemma card_filter_lt_add_le (B : Finset ℕ) (c M : ℕ) (hB : ∀ b ∈ B, c �
         simp only [Finset.mem_filter, Finset.mem_Ico] at hb ⊢
         exact ⟨hB b hb.1, hb.2⟩
     _ = M := by simp
-
-/-- The union of a Sidon set `A ⊆ [1, M]` with a Sidon set `B'` whose elements are at least
-`m + M` (`m > 2M`), below `2m`, and pairwise more than `M` apart, is Sidon. -/
-lemma isSidon_union_far (A B : Finset ℕ) (M m : ℕ) (hA : IsSidon (A : Set ℕ))
-    (hAM : ∀ a ∈ A, 1 ≤ a ∧ a ≤ M) (hB : IsSidon (B : Set ℕ)) (hm : 2 * M < m)
-    (hBlo : ∀ b ∈ B, m + M ≤ b) (hBhi : ∀ b ∈ B, b < 2 * m)
-    (hBsep : ∀ b ∈ B, ∀ b' ∈ B, b < b' → b + M < b') :
-    IsSidon ((A ∪ B : Finset ℕ) : Set ℕ) := by
-  rw [Set.isSidon_iff_le] at hA hB ⊢
-  intro a₁ ha₁ b₁ hb₁ a₂ ha₂ b₂ hb₂ hle₁ hle₂ hsum
-  simp only [Finset.coe_union, Set.mem_union, Finset.mem_coe] at ha₁ hb₁ ha₂ hb₂
-  rcases ha₁ with ha₁ | ha₁
-  · rcases hb₁ with hb₁ | hb₁
-    · rcases ha₂ with ha₂ | ha₂ <;> rcases hb₂ with hb₂ | hb₂
-      · exact hA a₁ ha₁ b₁ hb₁ a₂ ha₂ b₂ hb₂ hle₁ hle₂ hsum
-      · have := hAM a₁ ha₁; have := hAM b₁ hb₁; have := hBlo b₂ hb₂; omega
-      · have := hAM b₂ hb₂; have := hBlo a₂ ha₂; omega
-      · have := hAM a₁ ha₁; have := hAM b₁ hb₁; have := hBlo a₂ ha₂; have := hBlo b₂ hb₂; omega
-    · rcases ha₂ with ha₂ | ha₂ <;> rcases hb₂ with hb₂ | hb₂
-      · have := hBlo b₁ hb₁; have := hAM a₂ ha₂; have := hAM b₂ hb₂; omega
-      · rcases lt_trichotomy b₁ b₂ with hlt | rfl | hlt
-        · have := hBsep b₁ hb₁ b₂ hb₂ hlt; have := hAM a₁ ha₁; omega
-        · exact ⟨by omega, rfl⟩
-        · have := hBsep b₂ hb₂ b₁ hb₁ hlt; have := hAM a₂ ha₂; omega
-      · have := hAM b₂ hb₂; have := hBlo a₂ ha₂; omega
-      · have := hAM a₁ ha₁; have := hBhi b₁ hb₁; have := hBlo a₂ ha₂; have := hBlo b₂ hb₂; omega
-  · rcases hb₁ with hb₁ | hb₁
-    · have := hAM b₁ hb₁; have := hBlo a₁ ha₁; omega
-    · rcases ha₂ with ha₂ | ha₂ <;> rcases hb₂ with hb₂ | hb₂
-      · have := hBlo a₁ ha₁; have := hBlo b₁ hb₁; have := hAM a₂ ha₂; have := hAM b₂ hb₂; omega
-      · have := hBlo a₁ ha₁; have := hBlo b₁ hb₁; have := hAM a₂ ha₂; have := hBhi b₂ hb₂; omega
-      · have := hAM b₂ hb₂; have := hBlo a₂ ha₂; omega
-      · exact hB a₁ ha₁ b₁ hb₁ a₂ ha₂ b₂ hb₂ hle₁ hle₂ hsum
 
 /-- The arithmetic of the step: for `p ≥ 7M`, `√(2(p² - 1)) / 2 ≤ p - 2M`. -/
 lemma sqrt_two_mul_le (p M : ℕ) (hp : 7 * M ≤ p) :
@@ -163,7 +101,7 @@ lemma extend (A : Finset ℕ) (M : ℕ) (hA : IsSidon (A : Set ℕ)) (hAM : ∀ 
     exact hnotcl b' (Finset.sdiff_subset hb') hlt
   have hB'_card : p - 2 * M ≤ B'.card := by
     have h1 : B_lo.card ≤ M := card_filter_lt_add_le B m M hB_lo
-    have h2 : B_cl.card ≤ M := card_close_le B hB_sidon M
+    have h2 : B_cl.card ≤ M := AquiferMemo.sidon_card_close_le B hB_sidon M
     have hsub : B ⊆ B' ∪ (B_lo ∪ B_cl) := by
       intro x hx
       by_cases h : x ∈ B_lo ∪ B_cl
@@ -173,8 +111,10 @@ lemma extend (A : Finset ℕ) (M : ℕ) (hA : IsSidon (A : Set ℕ)) (hAM : ∀ 
       (Finset.card_le_card hsub).trans (Finset.card_union_le _ _)
     have h4 : (B_lo ∪ B_cl).card ≤ B_lo.card + B_cl.card := Finset.card_union_le _ _
     omega
-  refine ⟨A ∪ B', 2 * m, Finset.subset_union_left, by omega,
-    isSidon_union_far A B' M m hA hAM hB'_sidon hm hB'_lo hB'_hi hB'_sep, ?_, ?_⟩
+  refine ⟨A ∪ B', 2 * m, Finset.subset_union_left, by omega, ?_, ?_, ?_⟩
+  · rw [Finset.coe_union]
+    exact AquiferMemo.isSidon_union_far hA (fun a ha => (hAM a ha).2) hB'_sidon
+      hB'_lo hB'_hi hB'_sep (by omega) (by omega)
   · intro a ha
     rcases Finset.mem_union.mp ha with ha | ha
     · have := hAM a ha; omega
@@ -245,20 +185,8 @@ lemma exists_sidon_frequently :
     simpa [M_k, seq, Function.iterate_succ_apply'] using hstep_lt (seq k)
   let A : Set ℕ := ⋃ k : ℕ, (A_k k : Set ℕ)
   refine ⟨A, ?_, ?_⟩
-  · rw [Set.isSidon_iff_le]
-    intro a₁ ha₁ b₁ hb₁ a₂ ha₂ b₂ hb₂ hle₁ hle₂ hsum
-    simp only [A, Set.mem_iUnion, Finset.mem_coe] at ha₁ hb₁ ha₂ hb₂
-    obtain ⟨k₁, hk₁⟩ := ha₁
-    obtain ⟨k₂, hk₂⟩ := hb₁
-    obtain ⟨k₃, hk₃⟩ := ha₂
-    obtain ⟨k₄, hk₄⟩ := hb₂
-    let K := max (max k₁ k₂) (max k₃ k₄)
-    have hK := (Set.isSidon_iff_le (A_k K : Set ℕ)).mp (seq K).2.1
-    exact hK a₁ (hA_mono (le_trans (le_max_left _ _) (le_max_left _ _)) hk₁)
-      b₁ (hA_mono (le_trans (le_max_right _ _) (le_max_left _ _)) hk₂)
-      a₂ (hA_mono (le_trans (le_max_left _ _) (le_max_right _ _)) hk₃)
-      b₂ (hA_mono (le_trans (le_max_right _ _) (le_max_right _ _)) hk₄)
-      hle₁ hle₂ hsum
+  · exact AquiferMemo.isSidon_iUnion (fun _ _ h => Finset.coe_subset.mpr (hA_mono h))
+      (fun k => (seq k).2.1)
   · intro N₀
     let k := N₀ + 1
     refine ⟨M_k k, ?_, ?_⟩

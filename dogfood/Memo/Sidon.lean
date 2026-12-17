@@ -3,8 +3,8 @@ Memo entries on Sidon sets (Aquifer dogfooding, 2026-12).
 From the proofs of Erdős 30 `variants.erdos_turan` (dogfood/Erdos30ErdosTuran.lean),
 `variants.lindstrom` (dogfood/Erdos30Lindstrom.lean) and `variants.balogh_furedi_roy`
 (dogfood/Erdos30BFR.lean), the lower bound of `variants.singer` (dogfood/Erdos30Singer.lean), and
-Erdős 41 `variants.pairwise` (dogfood/Erdos41Pairwise.lean), and Erdős 43 `parts.ii`
-(dogfood/Erdos43PartsII.lean).
+Erdős 41 `variants.pairwise` (dogfood/Erdos41Pairwise.lean), Erdős 43 `parts.ii`
+(dogfood/Erdos43PartsII.lean), and Erdős 329 `variants.lower_bound` (dogfood/Erdos329Lower.lean).
 Apache-2.0.
 `IsSidon` is formal-conjectures' definition (FormalConjecturesForMathlib).
 -/
@@ -1688,5 +1688,97 @@ lemma eventually_maxSidonSubsetCard_Icc_le {δ : ℝ} (hδ : 0 < δ) :
   exact hN.le
 
 end DisjointDifferences
+
+/-! ### Building infinite Sidon sets by separated blocks
+
+From the proof of Erdős 329 `variants.lower_bound` (dogfood/Erdos329Lower.lean): pruning close
+neighbors in a Sidon set, taking the union of two well-separated Sidon sets, and taking a monotone
+union of Sidon sets. -/
+
+/-- **Few elements of a Sidon set have a close neighbor above.** In a finite Sidon set `B ⊆ ℕ`, at
+most `M` elements `b ∈ B` have another element `b' ∈ B` with `b < b' ≤ b + M` (each gives a
+distinct positive difference `b' - b ∈ [1, M]`). Use it to prune elements of a Sidon set that lie
+within distance `M` of another element while losing at most `M` elements (e.g., before taking a
+union with a smaller Sidon set). -/
+lemma sidon_card_close_le (B : Finset ℕ) (hB : IsSidon (B : Set ℕ)) (M : ℕ) :
+    (B.filter fun b => ∃ b' ∈ B, b < b' ∧ b' ≤ b + M).card ≤ M := by
+  let S := B.filter fun b => ∃ b' ∈ B, b < b' ∧ b' ≤ b + M
+  let f : ℕ → ℕ := fun b =>
+    if h : ∃ b' ∈ B, b < b' ∧ b' ≤ b + M then Classical.choose h - b else 0
+  calc S.card ≤ (Finset.Icc 1 M).card := by
+        refine Finset.card_le_card_of_injOn f ?_ ?_
+        · intro b hb
+          simp only [S, Finset.mem_coe, Finset.mem_filter] at hb
+          have hspec := Classical.choose_spec hb.2
+          simp only [f, dite_eq_left hb.2, Finset.mem_coe, Finset.mem_Icc]
+          omega
+        · intro b₁ hb₁ b₂ hb₂ heq
+          simp only [S, Finset.mem_coe, Finset.mem_filter] at hb₁ hb₂
+          obtain ⟨h₁'B, h₁lt, _⟩ := Classical.choose_spec hb₁.2
+          obtain ⟨h₂'B, h₂lt, _⟩ := Classical.choose_spec hb₂.2
+          simp only [f, dite_eq_left hb₁.2, dite_eq_left hb₂.2] at heq
+          have hsum : Classical.choose hb₁.2 + b₂ = Classical.choose hb₂.2 + b₁ := by omega
+          have hsid := (Set.isSidon_iff_le (B : Set ℕ)).mp hB
+          rcases le_total (Classical.choose hb₁.2) b₂ with hle₁ | hle₁ <;>
+            rcases le_total (Classical.choose hb₂.2) b₁ with hle₂ | hle₂
+          · exact (hsid _ h₁'B _ hb₂.1 _ h₂'B _ hb₁.1 hle₁ hle₂ hsum).2.symm
+          · have := (hsid _ h₁'B _ hb₂.1 _ hb₁.1 _ h₂'B hle₁ hle₂ (by omega)).1; omega
+          · have := (hsid _ hb₂.1 _ h₁'B _ h₂'B _ hb₁.1 hle₁ hle₂ (by omega)).1; omega
+          · exact (hsid _ hb₂.1 _ h₁'B _ hb₁.1 _ h₂'B hle₁ hle₂ (by omega)).1.symm
+    _ = M := by simp
+
+/-- **Union of two well-separated Sidon sets.** If `A ⊆ [0, M]` and `B ⊆ [L, U)` are Sidon sets of
+naturals with `2 * M < L`, `M + U ≤ 2 * L`, and every two distinct elements of `B` more than `M`
+apart (`b < b' → b + M < b'`), then `A ∪ B` is Sidon. Use it to glue a new Sidon block `B` at a
+larger scale onto an existing bounded Sidon set `A` (e.g., when building an infinite Sidon set
+inductively). -/
+lemma isSidon_union_far {A B : Set ℕ} {M L U : ℕ}
+    (hA : IsSidon A) (hAM : ∀ a ∈ A, a ≤ M)
+    (hB : IsSidon B) (hBlo : ∀ b ∈ B, L ≤ b) (hBhi : ∀ b ∈ B, b < U)
+    (hBsep : ∀ b ∈ B, ∀ b' ∈ B, b < b' → b + M < b')
+    (hL : 2 * M < L) (hU : M + U ≤ 2 * L) :
+    IsSidon (A ∪ B) := by
+  rw [Set.isSidon_iff_le] at hA hB ⊢
+  intro a₁ ha₁ b₁ hb₁ a₂ ha₂ b₂ hb₂ hle₁ hle₂ hsum
+  rcases ha₁ with ha₁ | ha₁
+  · rcases hb₁ with hb₁ | hb₁
+    · rcases ha₂ with ha₂ | ha₂ <;> rcases hb₂ with hb₂ | hb₂
+      · exact hA a₁ ha₁ b₁ hb₁ a₂ ha₂ b₂ hb₂ hle₁ hle₂ hsum
+      · have := hAM a₁ ha₁; have := hAM b₁ hb₁; have := hBlo b₂ hb₂; omega
+      · have := hAM b₂ hb₂; have := hBlo a₂ ha₂; omega
+      · have := hAM a₁ ha₁; have := hAM b₁ hb₁; have := hBlo a₂ ha₂; have := hBlo b₂ hb₂; omega
+    · rcases ha₂ with ha₂ | ha₂ <;> rcases hb₂ with hb₂ | hb₂
+      · have := hBlo b₁ hb₁; have := hAM a₂ ha₂; have := hAM b₂ hb₂; omega
+      · rcases lt_trichotomy b₁ b₂ with hlt | rfl | hlt
+        · have := hBsep b₁ hb₁ b₂ hb₂ hlt; have := hAM a₁ ha₁; omega
+        · exact ⟨by omega, rfl⟩
+        · have := hBsep b₂ hb₂ b₁ hb₁ hlt; have := hAM a₂ ha₂; omega
+      · have := hAM b₂ hb₂; have := hBlo a₂ ha₂; omega
+      · have := hAM a₁ ha₁; have := hBhi b₁ hb₁; have := hBlo a₂ ha₂; have := hBlo b₂ hb₂; omega
+  · rcases hb₁ with hb₁ | hb₁
+    · have := hAM b₁ hb₁; have := hBlo a₁ ha₁; omega
+    · rcases ha₂ with ha₂ | ha₂ <;> rcases hb₂ with hb₂ | hb₂
+      · have := hBlo a₁ ha₁; have := hBlo b₁ hb₁; have := hAM a₂ ha₂; have := hAM b₂ hb₂; omega
+      · have := hBlo a₁ ha₁; have := hBlo b₁ hb₁; have := hAM a₂ ha₂; have := hBhi b₂ hb₂; omega
+      · have := hAM b₂ hb₂; have := hBlo a₂ ha₂; omega
+      · exact hB a₁ ha₁ b₁ hb₁ a₂ ha₂ b₂ hb₂ hle₁ hle₂ hsum
+
+/-- **Increasing union of Sidon sets is Sidon.** If `A : ι → Set α` is a monotone family of Sidon
+sets indexed by a semilattice (for instance `ℕ → Set ℕ`), then `⋃ i, A i` is Sidon: any four
+elements lie in a common `A K`. Use it when building an infinite Sidon set as the union of an
+increasing chain of finite Sidon sets. -/
+lemma isSidon_iUnion {ι α : Type*} [SemilatticeSup ι] [AddCommMonoid α]
+    {A : ι → Set α} (hmono : Monotone A) (hS : ∀ i, IsSidon (A i)) :
+    IsSidon (⋃ i, A i) := by
+  intro a₁ ha₁ a₂ ha₂ b₁ hb₁ b₂ hb₂ hsum
+  obtain ⟨k₁, hk₁⟩ := Set.mem_iUnion.mp ha₁
+  obtain ⟨k₂, hk₂⟩ := Set.mem_iUnion.mp ha₂
+  obtain ⟨k₃, hk₃⟩ := Set.mem_iUnion.mp hb₁
+  obtain ⟨k₄, hk₄⟩ := Set.mem_iUnion.mp hb₂
+  let K := (k₁ ⊔ k₂) ⊔ (k₃ ⊔ k₄)
+  exact hS K a₁ (hmono (le_trans le_sup_left le_sup_left) hk₁)
+    a₂ (hmono (le_trans le_sup_right le_sup_left) hk₂)
+    b₁ (hmono (le_trans le_sup_left le_sup_right) hk₃)
+    b₂ (hmono (le_trans le_sup_right le_sup_right) hk₄) hsum
 
 end AquiferMemo
