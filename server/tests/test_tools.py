@@ -324,6 +324,14 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_module_listing_guesses_the_path_filters_and_drops_generated(self):
         def answer(req):
+            if req["op"] == "decl_brief":
+                self.assertTrue(req.get("values"))
+                briefs = {
+                    "Function.rightLim": {"name": "Function.rightLim", "type": "(ℝ → ℝ) → ℝ → ℝ",
+                                          "value": "fun f x => limUnder (𝓝[>] x) f"},
+                    "Monotone.le_rightLim": {"name": "Monotone.le_rightLim", "type": "Monotone f → f x ≤ rightLim f x"},
+                }
+                return {"ok": True, "decls": [briefs[n] for n in req["names"] if n in briefs]}
             m = req["module"]
             if m == "Mathlib.Order.LeftRightLim":
                 return {"ok": False, "error": "no module", "modules_like": []}
@@ -335,11 +343,45 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         server = SimpleNamespace(request=AsyncMock(side_effect=answer))
         with patch.object(main, "lean", server, create=True):
             r = await main.search(module="Mathlib.Order.LeftRightLim", name="right lim")
+            unfiltered = await main.search(module="Mathlib.Order.LeftRightLim")
         self.assertEqual(r["module"], "Mathlib.Topology.Order.LeftRightLim")
         self.assertIn("note_module", r)
-        self.assertEqual(r["modules"], {"Mathlib.Topology.Order.LeftRightLim":
-                                        ["Function.rightLim", "Monotone.le_rightLim"]})
+        self.assertEqual(r["modules"], {"Mathlib.Topology.Order.LeftRightLim": [
+            {"name": "Function.rightLim", "type": "(ℝ → ℝ) → ℝ → ℝ",
+             "value": "fun f x => limUnder (𝓝[>] x) f"},
+            {"name": "Monotone.le_rightLim", "type": "Monotone f → f x ≤ rightLim f x"}]})
         self.assertEqual(r["total"], 2)
+        # Without `name` or `detail`, module listing stays names-only to keep large listings small.
+        self.assertEqual(unfiltered["modules"], {"Mathlib.Topology.Order.LeftRightLim": [
+            "Function.rightLim", "Monotone.le_rightLim", "Monotone.leftLim_le"]})
+        self.assertIn("detail=True", unfiltered["hint"])
+
+    async def test_module_listing_namespace_types_and_large_filter_cap(self):
+        # Namespace listings resolve full names (`<ns>.<name>`) for `decl_brief`, and large
+        # filtered listings (> MODULE_TYPE_LIMIT) stay compact unless `detail=True` is asked.
+        many = [f"sidon_{i:02d}" for i in range(60)]
+        seen_brief_names = []
+
+        def answer(req):
+            if req["op"] == "module_decls":
+                if req["module"] == "StieltjesFunction":
+                    return {"ok": True, "kind": "namespace", "modules": {"M.Stieltjes": ["measure", "measure_Ioc"]}}
+                return {"ok": True, "kind": "module", "modules": {req["module"]: many}}
+            seen_brief_names.append(req["names"])
+            return {"ok": True, "decls": [{"name": n, "type": f"T({n})"} for n in req["names"]]}
+        server = SimpleNamespace(request=AsyncMock(side_effect=answer))
+        with patch.object(main, "lean", server, create=True):
+            ns = await main.search(module="StieltjesFunction", name="measure")
+            big = await main.search(module="AquiferMemo.Big", name="sidon")
+            big_detail = await main.search(module="AquiferMemo.Big", name="sidon", detail=True)
+        self.assertEqual(seen_brief_names[0], ["StieltjesFunction.measure", "StieltjesFunction.measure_Ioc"])
+        self.assertEqual(ns["modules"]["M.Stieltjes"], [
+            {"name": "measure", "type": "T(StieltjesFunction.measure)"},
+            {"name": "measure_Ioc", "type": "T(StieltjesFunction.measure_Ioc)"}])
+        self.assertEqual(big["modules"]["AquiferMemo.Big"][0], "sidon_00")
+        self.assertIn("note_types", big)
+        self.assertEqual(big_detail["modules"]["AquiferMemo.Big"][0], {"name": "sidon_00", "type": "T(sidon_00)"})
+        self.assertEqual(len(big_detail["modules"]["AquiferMemo.Big"]), 60)
 
     def test_sorry_decls_keep_their_own_sorry_and_list_dependents_apart(self):
         sx = ["propext", "sorryAx"]
@@ -418,6 +460,7 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_memo_source_lists_topics_and_entries(self):
         import tempfile
+        long_type = "∀ (n : ℕ), " + " + ".join(f"x{i}" for i in range(80)) + " = 0"
         with tempfile.TemporaryDirectory() as root:
             os.mkdir(os.path.join(root, "AquiferMemo"))
             with open(os.path.join(root, "AquiferMemo", "Foo.lean"), "w") as f:
@@ -425,9 +468,12 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
                         "/-- **Foo bound.** Every foo is small. Second sentence. -/\n"
                         "theorem foo_le (n : ℕ) : n ≤ n := le_rfl\n\n"
                         "private lemma hidden : True := trivial\n\n"
+                        "def fooDef (n : ℕ) : ℕ := n + 1\n\n"
                         "lemma bar : True := trivial\n\nend AquiferMemo\n")
-            briefs = {"AquiferMemo.foo_le": {"name": "AquiferMemo.foo_le", "type": "∀ n, n ≤ n",
+            briefs = {"AquiferMemo.foo_le": {"name": "AquiferMemo.foo_le", "type": long_type,
                                              "axioms": [], "status": "proved"},
+                      "AquiferMemo.fooDef": {"name": "AquiferMemo.fooDef", "type": "ℕ → ℕ",
+                                             "value": "fun n => n + 1"},
                       "AquiferMemo.bar": {"name": "AquiferMemo.bar", "type": "True",
                                           "axioms": [], "status": "proved"}}
             server = SimpleNamespace(request=AsyncMock(side_effect=lambda req: {
@@ -436,25 +482,63 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
                     patch.dict(main.source_roots, {"memo": root}):
                 topics = await main.search(source="memo")
                 self.assertEqual(topics["topics"], [{"topic": "Foo", "module": "AquiferMemo.Foo",
-                                                     "count": 2, "about": "Memo entries on foo."}])
+                                                     "count": 3, "about": "Memo entries on foo."}])
                 r = await main.search(source="memo:Foo")
                 self.assertEqual(r["module"], "AquiferMemo.Foo")
-                self.assertEqual(r["entries"], [
-                    {"name": "AquiferMemo.foo_le", "kind": "theorem", "line": 9,
-                     "about": "Foo bound. Every foo is small.", "status": "proved", "axioms": 0},
-                    {"name": "AquiferMemo.bar", "kind": "theorem", "line": 13, "type": "True",
-                     "status": "proved", "axioms": 0}])
+                # Entries carry types even when a docstring (`about`) is present, and `value` for defs.
+                self.assertTrue(r["entries"][0]["type"].endswith("…"))
+                self.assertEqual(r["entries"][0]["about"], "Foo bound. Every foo is small.")
+                self.assertEqual(r["entries"][1]["value"], "fun n => n + 1")
+                self.assertEqual(r["entries"][2], {"name": "AquiferMemo.bar", "kind": "theorem",
+                                                   "line": 15, "type": "True", "status": "proved", "axioms": 0})
+                self.assertIn("detail=True", r["hint"])
                 self.assertEqual(r["axiom_sets"], [[]])
+                # `detail=True` returns untruncated types.
+                detailed = await main.search(source="memo:Foo", detail=True)
+                self.assertEqual(detailed["entries"][0]["type"], long_type)
+                # `name` filters inside the memo topic (and implies full types).
+                filtered = await main.search(source="memo:Foo", name="foo")
+                self.assertEqual([e["name"] for e in filtered["entries"]],
+                                 ["AquiferMemo.foo_le", "AquiferMemo.fooDef"])
+                self.assertEqual(filtered["entries"][0]["type"], long_type)
+                self.assertEqual(filtered["total"], 2)
+                self.assertEqual(filtered["total_in_topic"], 3)
+                # Pagination includes `next_offset` and a clear `hint` with `limit`/`offset`/`name`.
                 first = await main.search(source="memo:Foo", limit=1, proved_only=True)
                 self.assertEqual(first["entries"], r["entries"][:1])
                 self.assertEqual(first["next_offset"], 1)
-                last = await main.search(source="memo:Foo", limit=1, offset=first["next_offset"],
+                self.assertIn("limit=3", first["hint"])
+                self.assertIn("offset=1", first["hint"])
+                last = await main.search(source="memo:Foo", limit=2, offset=first["next_offset"],
                                          proved_only=True)
                 self.assertEqual(last["entries"], r["entries"][1:])
                 self.assertNotIn("next_offset", last)
                 missing = await main.search(source="memo:Nope")
                 self.assertFalse(missing["ok"])
                 self.assertEqual(missing["topics"], ["Foo"])
+
+    async def test_name_search_passes_values_and_detail_length(self):
+        # Erdős 90 Finish 15, 329 Work 2-2: `search(name=…)` asks `aquifer-serve` for `def`/`abbrev`
+        # bodies and returns them alongside types.
+        seen = []
+
+        async def request(req):
+            seen.append(req)
+            if req["op"] == "names":
+                return {"ok": True, "results": [{"query": q, "candidates": [
+                    {"name": "Erdos329.sqrtPartialDensity", "module": "FC.329", "type": "Set ℕ → ℕ → ℝ",
+                     "kind": "def", "value": "fun A N => ↑(A ∩ Set.Icc 1 N).ncard / √↑N"}] if i == 0 else []}
+                    for i, q in enumerate(req["queries"])]}
+            return {"ok": True, "decls": []}
+        server = SimpleNamespace(request=AsyncMock(side_effect=request))
+        with patch.object(main, "lean", server, create=True):
+            r = await main.search(name="sqrtPartialDensity")
+            await main.search(name="sqrtPartialDensity", detail=True)
+        self.assertTrue(seen[0].get("values"))
+        self.assertNotIn("max_len", seen[0])
+        self.assertEqual(r["results"][0]["kind"], "def")
+        self.assertIn("ncard", r["results"][0]["value"])
+        self.assertEqual(seen[2].get("max_len"), 1000)
 
     async def test_changed_server_code_asks_for_a_reconnect_without_the_reloader(self):
         server = SimpleNamespace(request=AsyncMock(return_value={"ok": True}))

@@ -70,6 +70,14 @@ def Server.ppType (s : Server) (n : Name) : IO String := do
     | .ok t => return t
     | .error e => return s!"<pp failed: {e}>"
 
+def Server.ppDefValue? (s : Server) (n : Name) (maxLen : Nat := 300) : IO (Option (String × String)) := do
+  if s.env.isProjectionFn n then return none
+  let some (.defnInfo _) := s.env.find? n | return none
+  let budget := if s.heartbeats == 0 then 50000 else min s.heartbeats 50000
+  match ← runMeta s.env budget (defValue? n maxLen) with
+  | .ok v => return v
+  | .error _ => return none
+
 def Server.resolve (s : Server) (req : Json) : IO Json := do
   let some src := (req.getObjValAs? String "stmt").toOption | return err "missing \"stmt\""
   let opens := ((req.getObjValAs? (Array String) "opens").toOption.getD #[]).toList.map String.toName
@@ -622,6 +630,8 @@ def Server.mathlibDocPage (s : Server) (decls : Array (Name × Name)) (req : Jso
 statements): the results of the natural-language search that come from Mathlib. -/
 def Server.declBrief (s : Server) (req : Json) : IO Json := do
   let .ok names := req.getObjValAs? (Array String) "names" | return err "missing names"
+  let includeValues := (req.getObjValAs? Bool "values").toOption.getD false
+  let maxLen := (req.getObjValAs? Nat "max_len").toOption.getD 1000
   let mut out := #[]
   for name in names do
     let n := name.toName
@@ -629,6 +639,9 @@ def Server.declBrief (s : Server) (req : Json) : IO Json := do
     let module := (s.env.getModuleIdxFor? n).map fun i => toString s.env.header.moduleNames[i.toNat]!
     let mut b := Json.mkObj [("name", name), ("type", ← s.ppType n), ("module", toJson module),
       ("kind", if ci matches .thmInfo _ then "theorem" else "definition")]
+    if includeValues then
+      if let some (_, val) ← s.ppDefValue? n maxLen then
+        b := b.setObjVal! "value" (Json.str val)
     -- a protected name is not reached by `open` (the MCP layer's ambiguity note needs this)
     if isProtected s.env n then b := b.setObjVal! "protected" true
     -- a deprecated name and its replacement, before it is used (the name search leaves deprecated
@@ -654,6 +667,8 @@ def Server.declBrief (s : Server) (req : Json) : IO Json := do
 def Server.names (s : Server) (table : Array (Name × Array String)) (req : Json) : IO Json := do
   let .ok qs := req.getObjValAs? (Array String) "queries" | return err "missing queries"
   let limit := min 20 ((req.getObjValAs? Nat "limit").toOption.getD 5)
+  let includeValues := (req.getObjValAs? Bool "values").toOption.getD false
+  let maxLen := (req.getObjValAs? Nat "max_len").toOption.getD 300
   -- "file": mark the candidates of modules its imports do not reach (a memo lemma offered by
   -- `did_you_mean` needed an import the answer did not mention,
   -- dogfood/log/2026-12-11-erdos79-minimal.md friction 4)
@@ -670,8 +685,14 @@ def Server.names (s : Server) (table : Array (Name × Array String)) (req : Json
       let outside := match reach?, mod? with
         | some reach, some m => !reach.contains m
         | _, _ => false
+      let defFields ← if includeValues then
+          match ← s.ppDefValue? c maxLen with
+          | some (k, v) => pure [("kind", Json.str k), ("value", Json.str v)]
+          | none => pure []
+        else pure []
       cs := cs.push <| Json.mkObj ([("name", Json.str (toString c)), ("module", toJson module),
-        ("type", Json.str (if t.length > 300 then (t.take 300).toString ++ " …" else t))] ++
+        ("type", Json.str (if maxLen > 0 && t.length > maxLen then (t.take maxLen).toString ++ " …" else t))] ++
+        defFields ++
         (if outside then [("outside_imports", Json.bool true)] else []))
     out := out.push <| Json.mkObj [("query", q), ("candidates", Json.arr cs)]
   return Json.mkObj [("ok", true), ("results", Json.arr out)]

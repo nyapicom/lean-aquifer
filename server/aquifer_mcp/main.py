@@ -228,17 +228,21 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
       names, so read the titles) and a row's `palomar` (an entry registering that statement's own
       name). These are links, not checked by Aquifer.
       With the memo served, `source="memo"` lists the memo topics and `source="memo:Sidon"` the
-      entries of `AquiferMemo.Sidon` (name, kind, first sentence of the docstring, status, axioms).
-      Pass the response's `next_offset` as `offset` to continue a memo topic listing.
+      entries of `AquiferMemo.Sidon` (name, kind, first sentence of the docstring, type, and
+      definition `value` for `def`/`abbrev`, status, axioms). Pass `name` to filter by words,
+      `limit` (up to 200) for more entries, `detail=True` for untruncated types/values, or the
+      response's `next_offset` as `offset` to continue a memo topic listing.
     - `name`: a name or fragment such as "Nat.Coprime.mul" or "ordCompl_mul": constants of the whole
-      environment (Mathlib included, docstring or not) whose name contains its words, with types.
-      Deprecated names are left out, except one named exactly: it comes first with `deprecated`
-      (`use`: the replacement); a name Mathlib renamed and deleted brings the current
+      environment (Mathlib included, docstring or not) whose name contains its words, with types,
+      and for `def`/`abbrev`, `kind` and definition body `value` (`detail=True` for longer types
+      and values). Deprecated names are left out, except one named exactly: it comes first with
+      `deprecated` (`use`: the replacement); a name Mathlib renamed and deleted brings the current
       name first, with `renamed_from`.
     - `module`: a module ("Mathlib.Order.LeftRightLim") or a namespace ("StieltjesFunction"): the
-      names it declares, without types, sorted (a namespace's grouped by module, relative to
-      it; up to 300). With `name`, only names containing all of its words. An unknown module
-      returns `modules_like`.
+      names it declares, sorted (a namespace's grouped by module, relative to it; up to 300).
+      Without `name` or `detail`, names only; with `name` (only names containing all of its words,
+      with types and `def`/`abbrev` values up to 50 matches) or `detail=True` (with types/values up
+      to 100 entries). An unknown module returns `modules_like`.
     A result with `external_proof` is not proved here, but a proof of it is linked elsewhere
     (formal-conjectures' `formal_proof`: kind and link; not checked by Aquifer). A
     formal-conjectures statement carries its `category` ("research open", "research solved",
@@ -246,14 +250,20 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
     A memo result's `provenance` is an index into the response's `provenance_sets`.
     Mathlib itself is not indexed; use `exact?` / Loogle for Mathlib lemmas."""
     if offset < 0 or (offset and (not source or not source.startswith("memo:")
-                                 or "memo" not in source_roots or module or name)):
+                                 or "memo" not in source_roots or module)):
         return finish({"ok": False, "error": "offset must be nonnegative and is only used for memo topics"})
     if module:
-        return finish(await module_listing(module, name))
+        return finish(await module_listing(module, name, detail))
+    if source and (source == "memo" or source.startswith("memo:")) and "memo" in source_roots:
+        if not 1 <= limit <= 200:
+            return finish({"ok": False, "error": "limit between 1 and 200 for source search"})
+        return finish(await memo.listing(lean, source_roots["memo"], source, limit, proved_only, offset,
+                                         name=name, detail=detail))
     if source and not (source == "memo" or source.startswith("memo:")):
         r = finish(await source_search(source, limit, proved_only, name, detail or bool(name)))
         return r if detail or name else compact_source(r)
-    return finish(await search_inner(goal, source, query, opens, limit, mode, proved_only, name, offset, imports))
+    return finish(await search_inner(goal, source, query, opens, limit, mode, proved_only, name, offset, imports,
+                                     detail))
 
 
 async def source_search(source: str, limit: int, proved_only: bool, name: str | None, detail: bool) -> dict:
@@ -325,6 +335,8 @@ def compact_source(r: dict) -> dict:
 
 
 MODULE_LIMIT = 300
+MODULE_TYPE_LIMIT = 50
+MODULE_DETAIL_TYPE_LIMIT = 100
 # equation lemmas and `congr_simp` lemmas generated for a definition
 GENERATED = re.compile(r"\.(?:congr_simp|eq_def|eq_\d+|sizeOf_spec)$")
 
@@ -333,9 +345,12 @@ def name_words(s: str) -> list[str]:
     return [w for w in re.split(r"[._\s]+", s.lower()) if w]
 
 
-async def module_listing(module: str, words: str | None) -> dict:
+async def module_listing(module: str, words: str | None, detail: bool = False) -> dict:
     """`search(module=…)`: a module's or namespace's names (dogfood/log/2026-12-03-erdos50-singular.md
-    friction 5: the API of `StieltjesFunction` and `LeftRightLim` was read with `grep` 12 times)."""
+    friction 5: the API of `StieltjesFunction` and `LeftRightLim` was read with `grep` 12 times).
+    With `name` (up to `MODULE_TYPE_LIMIT` matches) or `detail=True` (up to `MODULE_DETAIL_TYPE_LIMIT`),
+    each entry also carries its `type` (and `value` for `def`/`abbrev`) so callers do not have to
+    re-run `search(name=…)` for every declaration (Erdős 329 Work 2-1)."""
     r = await lean.request({"op": "module_decls", "module": module})
     if not r.get("ok") and "modules_like" in r:
         # a guessed path (`Mathlib.Order.LeftRightLim` for `Mathlib.Topology.Order.LeftRightLim`):
@@ -352,22 +367,65 @@ async def module_listing(module: str, words: str | None) -> dict:
     if not r.get("ok"):
         return r
     want = name_words(words or "")
+    cap = MODULE_DETAIL_TYPE_LIMIT if detail else MODULE_LIMIT
     total, shown, out = 0, 0, {}
     for m, names in r["modules"].items():
         keep = sorted(n for n in names if all(w in n.lower() for w in want) and not GENERATED.search(n))
         total += len(keep)
-        if keep and shown < MODULE_LIMIT:
-            out[m] = keep[:MODULE_LIMIT - shown]
+        if keep and shown < cap:
+            out[m] = keep[:cap - shown]
             shown += len(out[m])
-    res = {"ok": True, r["kind"]: r.get("guessed", module), "total": total, "modules": out}
+    target_name = r.get("guessed", module)
+    with_types = False
+    truncated_any = False
+    want_types = shown > 0 and (detail or (bool(want) and shown <= MODULE_TYPE_LIMIT))
+    if want_types:
+        is_ns = r["kind"] == "namespace"
+        full_names = [f"{target_name}.{n}" if is_ns else n for ns in out.values() for n in ns]
+        brief = await lean.request({"op": "decl_brief", "names": full_names, "values": True})
+        if isinstance(brief, dict) and brief.get("ok") and isinstance(brief.get("decls"), list):
+            info = {b["name"]: b for b in brief["decls"]}
+            typed_out = {}
+            for m, ns in out.items():
+                rows = []
+                for n in ns:
+                    fn = f"{target_name}.{n}" if is_ns else n
+                    b = info.get(fn)
+                    row = {"name": n}
+                    if b and b.get("type"):
+                        t = " ".join(b["type"].split())
+                        if not detail and len(t) > 300:
+                            t = t[:299].rstrip() + "…"
+                            truncated_any = True
+                        row["type"] = t
+                    if b and b.get("value"):
+                        v = " ".join(b["value"].split())
+                        if not detail and len(v) > 300:
+                            v = v[:299].rstrip() + "…"
+                            truncated_any = True
+                        row["value"] = v
+                    rows.append(row)
+                typed_out[m] = rows
+            out = typed_out
+            with_types = True
+    res = {"ok": True, r["kind"]: target_name, "total": total, "modules": out}
     if "guessed" in r:
         res["note_module"] = f"no module {module}; listed {r['guessed']}"
     if total > shown:
-        res["note"] = f"first {shown} of {total}; give `name` words to narrow"
+        res["note"] = (f"first {shown} of {total}" + (" (with types)" if with_types else "")
+                       + "; give `name` words to narrow")
+    elif want and shown > MODULE_TYPE_LIMIT and not detail:
+        res["note_types"] = (f"{total} matches (>{MODULE_TYPE_LIMIT}); narrow `name` to ≤{MODULE_TYPE_LIMIT} "
+                             "or pass `detail=True` for types")
+    elif not want and not detail and total > 0:
+        res["hint"] = "pass `name` or `detail=True` for types"
+    elif truncated_any:
+        res["hint"] = "pass `detail=True` for full types/values"
     return res
 
 
-async def search_inner(goal, source, query, opens, limit, mode, proved_only, name, offset=0, imports=None) -> dict:
+async def search_inner(goal, source, query, opens, limit, mode, proved_only, name, offset=0, imports=None,
+                       detail=False) -> dict:
     if name:
         if limit < 1:
             return {"ok": False, "error": "limit at least 1 for name search"}
@@ -377,7 +435,10 @@ async def search_inner(goal, source, query, opens, limit, mode, proved_only, nam
         # `Measure.finsetSum_apply`, dogfood/log/2026-12-03-erdos50-singular.md friction 3): a
         # candidate ending in a joined word comes first
         joins = camel_joins(name.strip().replace(" ", "."))
-        r = await lean.request({"op": "names", "queries": [name] + joins, "limit": min(limit, 20)})
+        names_req = {"op": "names", "queries": [name] + joins, "limit": min(limit, 20), "values": True}
+        if detail:
+            names_req["max_len"] = 1000
+        r = await lean.request(names_req)
         if not r.get("ok"):
             return r
         first, rest = [], []
@@ -392,15 +453,15 @@ async def search_inner(goal, source, query, opens, limit, mode, proved_only, nam
         # `renamed_from` (dogfood/log/2026-12-03-erdos61-erha89.md friction 8)
         moved = renames.lookup(name.strip().replace(" ", "."))
         new = [n for t in moved for n in t["new"]][:12]
-        brief = await lean.request({"op": "decl_brief", "names": [name.strip()] + joins + new})
+        brief = await lean.request({"op": "decl_brief", "names": [name.strip()] + joins + new, "values": True})
         decls = {c.get("name"): c for c in brief.get("decls", [])}
-        old = [{k: c[k] for k in ("name", "module", "type", "deprecated") if k in c}
+        old = [{k: c[k] for k in ("name", "module", "type", "value", "deprecated") if k in c}
                for c in brief.get("decls", []) if c.get("deprecated")]
         for t in moved:
             for n in t["new"]:
                 c = decls.get(n)
                 if c and not c.get("deprecated") and all(o["name"] != n for o in old):
-                    old.append(dict({k: c[k] for k in ("name", "module", "type") if k in c},
+                    old.append(dict({k: c[k] for k in ("name", "module", "type", "value") if k in c},
                                     renamed_from=t["old"], since=t["since"]))
         names = {o["name"] for o in old}
         first = [c for c in first if c["name"] not in names]

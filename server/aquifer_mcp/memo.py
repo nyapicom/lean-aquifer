@@ -2,8 +2,10 @@
 looked up with `grep '^lemma'` instead of Aquifer, since no tool listed what a memo file holds).
 
 `search(source="memo")` lists the topics (one per memo file); `search(source="memo:Sidon")` lists
-the declarations of `AquiferMemo.Sidon` in file order: name, kind and the first sentence of the
-docstring (the type, cut at 200 chars, when there is none). Statuses and axioms come from the resident environment (`decl_brief`).
+the declarations of `AquiferMemo.Sidon` in file order: name, kind, the first sentence of the
+docstring, and the type (and definition body for `def`/`abbrev`). Statuses, types and axioms come
+from the resident environment (`decl_brief`). `name` filters by words; `detail=True` returns
+untruncated types and values.
 
 The topic listing also gives the file's `layout` (Erdős 65 friction, 8 times: before appending to a memo
 its imports and its end were read with `head`/`tail`): the imports, and where to append — the line of
@@ -204,12 +206,20 @@ def local_definitions(text: str, names: list[str]) -> list[dict]:
             if d["name"] in seen and d["name"] not in want]
 
 
-async def listing(lean, root: str, source: str, limit: int, proved_only: bool, offset: int = 0) -> dict:
+def _name_words(s: str) -> list[str]:
+    return [w for w in re.split(r"[._\s]+", s.lower()) if w]
+
+
+async def listing(lean, root: str, source: str, limit: int, proved_only: bool, offset: int = 0,
+                  name: str | None = None, detail: bool = False) -> dict:
     """`memo` → the topics; `memo:<Topic>` → that file's declarations (see the module docstring)."""
     if source == "memo":
         ts = topics(root)
+        if name:
+            want = _name_words(name)
+            ts = [t for t in ts if all(w in (t["topic"] + " " + t["about"]).lower() for w in want)]
         return {"ok": True, "topics": ts,
-                "hint": 'search(source="memo:<topic>") lists a topic\'s entries; import its module',
+                "hint": 'search(source="memo:<topic>") lists a topic\'s entries (with types; use name/limit/detail as needed); import its module',
                 "new_topic": {"file": os.path.join(os.path.realpath(os.path.join(root, "AquiferMemo")), "<Topic>.lean"),
                               "skeleton": NEW_TOPIC,
                               "note": "`import Mathlib` works; narrower imports build faster (check(imports=[…]) lists missing ones); "
@@ -219,18 +229,33 @@ async def listing(lean, root: str, source: str, limit: int, proved_only: bool, o
     if "/" in topic or not os.path.exists(path):
         return {"ok": False, "error": f"no memo topic {topic!r}",
                 "topics": [t["topic"] for t in topics(root)]}
-    decls = [d for d in declarations(read(path)) if not d.pop("private", False)]
-    brief = await lean.request({"op": "decl_brief", "names": [d["name"] for d in decls]})
+    text = read(path)
+    all_decls = [d for d in declarations(text) if not d.pop("private", False)]
+    want = _name_words(name or "")
+    decls = [d for d in all_decls if all(w in d["name"].lower() for w in want)] if want else all_decls
+    brief = (await lean.request({"op": "decl_brief", "names": [d["name"] for d in decls], "values": True})
+             if decls else {"ok": True, "decls": []})
     info = {b["name"]: b for b in brief.get("decls", [])} if brief.get("ok") else {}
+    full = detail or bool(want)
     rows, sets = [], []
+    truncated: set[str] = set()
     for d in decls:
         b = info.get(d["name"])
         if b is None:
             d["status"] = "not_synced"  # in the file but not in the served environment yet
         else:
-            if "about" not in d and b.get("type"):  # no docstring: the statement says what it is
+            if b.get("type"):
                 t = " ".join(b["type"].split())
-                d["type"] = t if len(t) <= 200 else t[:199] + "…"
+                if not full and len(t) > 300:
+                    t = t[:299].rstrip() + "…"
+                    truncated.add(d["name"])
+                d["type"] = t
+            if b.get("value"):
+                v = " ".join(b["value"].split())
+                if not full and len(v) > 300:
+                    v = v[:299].rstrip() + "…"
+                    truncated.add(d["name"])
+                d["value"] = v
             if "status" in b:
                 d["status"] = b["status"]
             if "axioms" in b:
@@ -241,10 +266,22 @@ async def listing(lean, root: str, source: str, limit: int, proved_only: bool, o
             continue
         rows.append(d)
     end = offset + limit
-    r = {"ok": True, "module": f"AquiferMemo.{topic}", "file": os.path.realpath(path), "layout": layout(read(path)),
-         "total": len(rows), "entries": rows[offset:end]}
+    page = rows[offset:end]
+    r = {"ok": True, "module": f"AquiferMemo.{topic}", "file": os.path.realpath(path), "layout": layout(text),
+         "total": len(rows), "entries": page}
+    if want:
+        r["total_in_topic"] = len(all_decls)
+    hints = []
     if end < len(rows):
         r["next_offset"] = end
+        hints.append(
+            f"showing {offset + 1}..{end} of {len(rows)}; pass limit={min(len(rows), 200)} for all, "
+            f"offset={end} for next page, or name=<words> to filter"
+        )
+    if any(d["name"] in truncated for d in page):
+        hints.append("pass detail=True for full types/values")
+    if hints:
+        r["hint"] = "; ".join(hints)
     if sets:
         r["axiom_sets"] = sets
     if any(d.get("status") == "not_synced" for d in rows):

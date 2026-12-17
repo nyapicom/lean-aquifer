@@ -34,3 +34,23 @@ open Lean Aquifer.Serve
     throwError "wrong instances with the same conclusion: {r}"
   unless (instancesLike env (fun _ => false) #[`Alternative.toApplicative])[0]!.2.isEmpty do
     throwError "instances outside the reachable modules were listed"
+
+-- `defValue?` returns kind and pretty-printed body for `def` and `abbrev`, skipping theorems,
+-- inductives, and structure projections, and truncating long bodies (Erdős 90 Finish 15, 329 Work 2-2).
+private def sampleDef (n : Nat) : Nat := n + 1
+private abbrev sampleAbbrev (n : Nat) : Prop := n < n + 1
+private theorem sampleThm (n : Nat) : n = n := rfl
+private structure SampleStruct where
+  field : Nat
+
+#guard_msgs in
+#eval show MetaM Unit from do
+  let some ("def", v) ← defValue? ``sampleDef | throwError "expected def value"
+  unless v == "fun n => n + 1" do throwError "unexpected def value: {v}"
+  let some ("abbrev", va) ← defValue? ``sampleAbbrev | throwError "expected abbrev value"
+  unless va == "fun n => n < n + 1" do throwError "unexpected abbrev value: {va}"
+  let some ("def", vt) ← defValue? ``sampleDef 5 | throwError "expected truncated def value"
+  unless vt == "fun n …" do throwError "unexpected truncated def value: {vt}"
+  if (← defValue? ``sampleThm).isSome then throwError "theorem should not have a def value"
+  if (← defValue? ``SampleStruct).isSome then throwError "structure should not have a def value"
+  if (← defValue? ``SampleStruct.field).isSome then throwError "projection should not have a def value"

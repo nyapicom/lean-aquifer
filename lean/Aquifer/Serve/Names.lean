@@ -104,4 +104,19 @@ def instancesLike (env : Environment) (reach : Name → Bool) (insts : Array Nam
           found := found.modify j (·.push c)
   return (keys.zip found).map fun ((c, _), f) => (c, f)
 
+/-- For a `def` or `abbrev` (not a theorem, inductive, or structure projection), its kind
+(`"abbrev"` / `"def"`) and pretty-printed body, cut at `maxLen` characters when `maxLen > 0`.
+Used by `search(name=…)` and `decl_brief` so definitions do not need a second `get` or `unfold`
+call (Erdős 90 Finish 15, Erdős 329 Work 2-2). -/
+def defValue? (n : Name) (maxLen : Nat := 300) : MetaM (Option (String × String)) := do
+  let env ← getEnv
+  if env.isProjectionFn n then return none
+  match env.find? n with
+  | some (.defnInfo v) =>
+    let kind := if v.hints matches .abbrev then "abbrev" else "def"
+    let val := toString (← ppExpr v.value)
+    let val := if maxLen > 0 && val.length > maxLen then (val.take maxLen).toString ++ " …" else val
+    return some (kind, val)
+  | _ => return none
+
 end Aquifer.Serve
