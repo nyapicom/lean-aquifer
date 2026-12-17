@@ -3,7 +3,7 @@ Statement from formal-conjectures, FormalConjectures/ErdosProblems/91.lean (Apac
 `Erdos91.erdos_91.variants.five : UniqueMinimizer 5` — for `n = 5`, all 5-point subsets
 of `ℝ²` minimizing the number of distinct distances are similar (the regular pentagon).
 
-次: Section 2 (`k4_classify`), Section 3 (`five_point_two_dist_structure`),
+次: Section 3 (`five_point_two_dist_structure`),
 Section 4 (`exists_dilationEquiv_of_dist_mul`) の順に `lean-worker` で `sorry` を埋める。
 
 Proof plan (ours; no paper read):
@@ -164,7 +164,29 @@ def cmPoly (d01 d02 d03 d12 d13 d23 : ℝ) : ℝ :=
 lemma cmPoly_eq_zero (p0 p1 p2 p3 : Plane) :
     cmPoly (dist p0 p1 ^ 2) (dist p0 p2 ^ 2) (dist p0 p3 ^ 2)
       (dist p1 p2 ^ 2) (dist p1 p3 ^ 2) (dist p2 p3 ^ 2) = 0 := by
-  sorry
+  have hdist : ∀ a b : Plane, dist a b ^ 2 = (a 0 - b 0) ^ 2 + (a 1 - b 1) ^ 2 := by
+    intro a b
+    rw [EuclideanSpace.dist_sq_eq, Fin.sum_univ_two]
+    simp only [Real.dist_eq, sq_abs]
+  dsimp only [cmPoly]
+  rw [hdist, hdist, hdist, hdist, hdist, hdist]
+  set x1 := p1 0 - p0 0
+  set y1 := p1 1 - p0 1
+  set x2 := p2 0 - p0 0
+  set y2 := p2 1 - p0 1
+  set x3 := p3 0 - p0 0
+  set y3 := p3 1 - p0 1
+  have h11 : 2 * ((p0 0 - p1 0) ^ 2 + (p0 1 - p1 1) ^ 2) = 2 * (x1 * x1 + y1 * y1) := by ring
+  have h22 : 2 * ((p0 0 - p2 0) ^ 2 + (p0 1 - p2 1) ^ 2) = 2 * (x2 * x2 + y2 * y2) := by ring
+  have h33 : 2 * ((p0 0 - p3 0) ^ 2 + (p0 1 - p3 1) ^ 2) = 2 * (x3 * x3 + y3 * y3) := by ring
+  have h12 : (p0 0 - p1 0) ^ 2 + (p0 1 - p1 1) ^ 2 + ((p0 0 - p2 0) ^ 2 + (p0 1 - p2 1) ^ 2) -
+      ((p1 0 - p2 0) ^ 2 + (p1 1 - p2 1) ^ 2) = 2 * (x1 * x2 + y1 * y2) := by ring
+  have h13 : (p0 0 - p1 0) ^ 2 + (p0 1 - p1 1) ^ 2 + ((p0 0 - p3 0) ^ 2 + (p0 1 - p3 1) ^ 2) -
+      ((p1 0 - p3 0) ^ 2 + (p1 1 - p3 1) ^ 2) = 2 * (x1 * x3 + y1 * y3) := by ring
+  have h23 : (p0 0 - p2 0) ^ 2 + (p0 1 - p2 1) ^ 2 + ((p0 0 - p3 0) ^ 2 + (p0 1 - p3 1) ^ 2) -
+      ((p2 0 - p3 0) ^ 2 + (p2 1 - p3 1) ^ 2) = 2 * (x2 * x3 + y2 * y3) := by ring
+  rw [h11, h22, h33, h12, h13, h23]
+  ring
 
 /-- Integer polynomial arithmetic up to degree 3 for evaluating `cmPoly` on `{1, s}`. -/
 def poly4Add (a b : ℤ × ℤ × ℤ × ℤ) : ℤ × ℤ × ℤ × ℤ :=
@@ -182,6 +204,23 @@ def poly4Mul (a b : ℤ × ℤ × ℤ × ℤ) : ℤ × ℤ × ℤ × ℤ :=
 /-- Evaluate a degree-≤3 integer polynomial at `s : ℝ`. -/
 def eval4 (a : ℤ × ℤ × ℤ × ℤ) (s : ℝ) : ℝ :=
   (a.1 : ℝ) + (a.2.1 : ℝ) * s + (a.2.2.1 : ℝ) * s ^ 2 + (a.2.2.2 : ℝ) * s ^ 3
+
+/-- `eval4` respects `poly4Add`. -/
+lemma eval4_poly4Add (a b : ℤ × ℤ × ℤ × ℤ) (s : ℝ) :
+    eval4 (poly4Add a b) s = eval4 a s + eval4 b s := by
+  simp only [eval4, poly4Add, Int.cast_add]; ring
+
+/-- `eval4` respects `poly4Sub`. -/
+lemma eval4_poly4Sub (a b : ℤ × ℤ × ℤ × ℤ) (s : ℝ) :
+    eval4 (poly4Sub a b) s = eval4 a s - eval4 b s := by
+  simp only [eval4, poly4Sub, Int.cast_sub]; ring
+
+/-- `eval4` respects `poly4Mul` when the first factor has degree ≤ 1 and the second has degree ≤ 2. -/
+lemma eval4_poly4Mul (a b : ℤ × ℤ × ℤ × ℤ) (s : ℝ)
+    (ha2 : a.2.2.1 = 0) (ha3 : a.2.2.2 = 0) (hb3 : b.2.2.2 = 0) :
+    eval4 (poly4Mul a b) s = eval4 a s * eval4 b s := by
+  simp only [eval4, poly4Mul, ha2, ha3, hb3, Int.cast_add, Int.cast_mul, Int.cast_zero]
+  ring
 
 /-- Coefficient tuple of `cmPoly` when edge `ij` has squared length `s` (`true`) or `1` (`false`). -/
 def cmCoeffs (b01 b02 b03 b12 b13 b23 : Bool) : ℤ × ℤ × ℤ × ℤ :=
@@ -205,11 +244,113 @@ lemma eval4_cmCoeffs (b01 b02 b03 b12 b13 b23 : Bool) (s : ℝ) :
     eval4 (cmCoeffs b01 b02 b03 b12 b13 b23) s =
       cmPoly (if b01 then s else 1) (if b02 then s else 1) (if b03 then s else 1)
         (if b12 then s else 1) (if b13 then s else 1) (if b23 then s else 1) := by
-  sorry
+  have he : ∀ b : Bool,
+      eval4 (if b then (0, 1, 0, 0) else (1, 0, 0, 0)) s = if b then s else 1 := by
+    intro b; cases b <;> simp [eval4]
+  have he2 : ∀ b : Bool,
+      (if b then (0, 1, 0, 0) else (1, 0, 0, 0) : ℤ × ℤ × ℤ × ℤ).2.2.1 = 0 := by
+    intro b; cases b <;> rfl
+  have he3 : ∀ b : Bool,
+      (if b then (0, 1, 0, 0) else (1, 0, 0, 0) : ℤ × ℤ × ℤ × ℤ).2.2.2 = 0 := by
+    intro b; cases b <;> rfl
+  dsimp only [cmCoeffs, cmPoly]
+  rw [eval4_poly4Add, eval4_poly4Sub]
+  repeat' rw [eval4_poly4Mul _ _ _ (by simp [poly4Add, poly4Sub, he2])
+    (by simp [poly4Add, poly4Sub, he3]) (by simp [poly4Add, poly4Sub, poly4Mul, he2, he3])]
+  repeat' rw [eval4_poly4Sub]
+  repeat' rw [eval4_poly4Mul _ _ _ (by simp [poly4Add, poly4Sub, he2])
+    (by simp [poly4Add, poly4Sub, he3]) (by simp [poly4Add, poly4Sub, he3])]
+  simp only [eval4_poly4Add, eval4_poly4Sub, he]
+  ring
 
 /-- Degree of vertex `i` in the graph of squared-distance-`s` edges on `Fin n`. -/
 noncomputable def sDeg {n : ℕ} (p : Fin n → Plane) (s : ℝ) (i : Fin n) : ℕ :=
   (Finset.univ.filter fun j => j ≠ i ∧ dist (p i) (p j) ^ 2 = s).card
+
+/-- Boolean checker for the 11 isomorphism types of 2-colored `K₄`. -/
+private def cmCaseBool (c : ℤ × ℤ × ℤ × ℤ) (d0 d1 d2 d3 : ℕ) : Bool :=
+  (c == (0, 0, 8, -4) && d0 == 1 && d1 == 1 && d2 == 1 && d3 == 1) ||
+  (c == (0, 6, -2, 0) && d0 + d1 + d2 + d3 == 2) ||
+  (c == (0, 0, 6, -2) && d0 + d1 + d2 + d3 == 6 &&
+    (d0 == 0 || d1 == 0 || d2 == 0 || d3 == 0)) ||
+  (c == (-2, 4, 4, -2) && d0 + d1 + d2 + d3 == 6 &&
+    (d0 == 1 || d0 == 2) && (d1 == 1 || d1 == 2) && (d2 == 1 || d2 == 2) && (d3 == 1 || d3 == 2)) ||
+  (c == (-2, 8, -2, 0) && d0 + d1 + d2 + d3 == 4 &&
+    (d0 == 0 || d1 == 0 || d2 == 0 || d3 == 0)) ||
+  (c == (0, -2, 8, -2) && d0 + d1 + d2 + d3 == 8 &&
+    (d0 == 3 || d1 == 3 || d2 == 3 || d3 == 3)) ||
+  c == (4, 0, 0, 0) || c == (0, 0, 0, 4) || c == (-4, 8, 0, 0) ||
+  c == (-2, 6, 0, 0) || c == (0, -2, 6, 0)
+
+/-- Predicate classifying `(cmCoeffs, d0, d1, d2, d3)` into the 11 isomorphism types of
+2-colored `K₄`. -/
+private abbrev cmCase (c : ℤ × ℤ × ℤ × ℤ) (d0 d1 d2 d3 : ℕ) : Prop :=
+  (c = (0, 0, 8, -4) ∧ d0 = 1 ∧ d1 = 1 ∧ d2 = 1 ∧ d3 = 1) ∨
+  (c = (0, 6, -2, 0) ∧ d0 + d1 + d2 + d3 = 2) ∨
+  (c = (0, 0, 6, -2) ∧ d0 + d1 + d2 + d3 = 6 ∧ (d0 = 0 ∨ d1 = 0 ∨ d2 = 0 ∨ d3 = 0)) ∨
+  (c = (-2, 4, 4, -2) ∧ d0 + d1 + d2 + d3 = 6 ∧
+    (d0 = 1 ∨ d0 = 2) ∧ (d1 = 1 ∨ d1 = 2) ∧ (d2 = 1 ∨ d2 = 2) ∧ (d3 = 1 ∨ d3 = 2)) ∨
+  (c = (-2, 8, -2, 0) ∧ d0 + d1 + d2 + d3 = 4 ∧ (d0 = 0 ∨ d1 = 0 ∨ d2 = 0 ∨ d3 = 0)) ∨
+  (c = (0, -2, 8, -2) ∧ d0 + d1 + d2 + d3 = 8 ∧ (d0 = 3 ∨ d1 = 3 ∨ d2 = 3 ∨ d3 = 3)) ∨
+  c = (4, 0, 0, 0) ∨ c = (0, 0, 0, 4) ∨ c = (-4, 8, 0, 0) ∨
+  c = (-2, 6, 0, 0) ∨ c = (0, -2, 6, 0)
+
+/-- Soundness of the boolean classifier `cmCaseBool`. -/
+private lemma cmCase_of_bool {c : ℤ × ℤ × ℤ × ℤ} {d0 d1 d2 d3 : ℕ}
+    (h : cmCaseBool c d0 d1 d2 d3 = true) : cmCase c d0 d1 d2 d3 := by
+  simp only [cmCaseBool, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, or_assoc, and_assoc,
+    cmCase] at h ⊢
+  exact h
+
+/-- Exhaustive boolean classification of the 64 two-colorings of `K₄` by their Cayley–Menger
+polynomial `cmCoeffs` and vertex degrees. -/
+private lemma cmCoeffs_classify (b01 b02 b03 b12 b13 b23 : Bool) :
+    cmCase (cmCoeffs b01 b02 b03 b12 b13 b23)
+      (b01.toNat + b02.toNat + b03.toNat)
+      (b01.toNat + b12.toNat + b13.toNat)
+      (b02.toNat + b12.toNat + b23.toNat)
+      (b03.toNat + b13.toNat + b23.toNat) := by
+  apply cmCase_of_bool
+  revert b01 b02 b03 b12 b13 b23
+  decide
+
+/-- For `s > 1`, `eval4 c s = 0` pins down the root equation for the 6 realizable
+Cayley–Menger polynomials and rules out the 5 unrealizable ones. -/
+private lemma eval4_k4_elim {s : ℝ} (hs : 1 < s) {c : ℤ × ℤ × ℤ × ℤ} (h0 : eval4 c s = 0) :
+    (c = (0, 0, 8, -4) → s = 2) ∧
+    (c = (0, 6, -2, 0) → s = 3) ∧
+    (c = (0, 0, 6, -2) → s = 3) ∧
+    (c = (-2, 4, 4, -2) → s ^ 2 - 3 * s + 1 = 0) ∧
+    (c = (-2, 8, -2, 0) → s ^ 2 - 4 * s + 1 = 0) ∧
+    (c = (0, -2, 8, -2) → s ^ 2 - 4 * s + 1 = 0) ∧
+    c ≠ (4, 0, 0, 0) ∧ c ≠ (0, 0, 0, 4) ∧ c ≠ (-4, 8, 0, 0) ∧
+    c ≠ (-2, 6, 0, 0) ∧ c ≠ (0, -2, 6, 0) := by
+  have hs0 : 0 < s := by linarith
+  have hs2 : 0 < s ^ 2 := by positivity
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rintro rfl; simp only [eval4, Int.cast_zero, Int.cast_ofNat, Int.cast_neg] at h0
+    have hfac : s ^ 2 * (2 - s) = 0 := by linarith
+    rcases mul_eq_zero.mp hfac with h | h <;> linarith
+  · rintro rfl; simp only [eval4, Int.cast_zero, Int.cast_ofNat, Int.cast_neg] at h0
+    nlinarith
+  · rintro rfl; simp only [eval4, Int.cast_zero, Int.cast_ofNat, Int.cast_neg] at h0
+    have hfac : s ^ 2 * (3 - s) = 0 := by linarith
+    rcases mul_eq_zero.mp hfac with h | h <;> linarith
+  · rintro rfl; simp only [eval4, Int.cast_ofNat, Int.cast_neg] at h0
+    have hfac : (s + 1) * (s ^ 2 - 3 * s + 1) = 0 := by linarith
+    rcases mul_eq_zero.mp hfac with h | h <;> linarith
+  · rintro rfl; simp only [eval4, Int.cast_zero, Int.cast_ofNat, Int.cast_neg] at h0
+    linarith
+  · rintro rfl; simp only [eval4, Int.cast_zero, Int.cast_ofNat, Int.cast_neg] at h0
+    have hfac : s * (s ^ 2 - 4 * s + 1) = 0 := by linarith
+    rcases mul_eq_zero.mp hfac with h | h <;> linarith
+  · rintro rfl; simp only [eval4, Int.cast_zero, Int.cast_ofNat] at h0; linarith
+  · rintro rfl; simp only [eval4, Int.cast_zero, Int.cast_ofNat] at h0
+    have : 0 < 4 * s ^ 3 := by positivity
+    linarith
+  · rintro rfl; simp only [eval4, Int.cast_zero, Int.cast_ofNat, Int.cast_neg] at h0; linarith
+  · rintro rfl; simp only [eval4, Int.cast_zero, Int.cast_ofNat, Int.cast_neg] at h0; linarith
+  · rintro rfl; simp only [eval4, Int.cast_zero, Int.cast_ofNat, Int.cast_neg] at h0; nlinarith
 
 /-- Classification of four points in `ℝ²` whose pairwise squared distances lie in `{1, s}`
 with `s > 1`: only four values of `s` are realizable, each with a rigid degree structure. -/
@@ -223,7 +364,101 @@ lemma k4_classify {p : Fin 4 → Plane} {s : ℝ} (hs : 1 < s)
     (s ^ 2 - 4 * s + 1 = 0 ∧
       (((∑ i : Fin 4, sDeg p s i) = 4 ∧ ∃ i, sDeg p s i = 0) ∨
        ((∑ i : Fin 4, sDeg p s i) = 8 ∧ ∃ i, sDeg p s i = 3))) := by
-  sorry
+  classical
+  let b01 : Bool := decide (dist (p 0) (p 1) ^ 2 = s)
+  let b02 : Bool := decide (dist (p 0) (p 2) ^ 2 = s)
+  let b03 : Bool := decide (dist (p 0) (p 3) ^ 2 = s)
+  let b12 : Bool := decide (dist (p 1) (p 2) ^ 2 = s)
+  let b13 : Bool := decide (dist (p 1) (p 3) ^ 2 = s)
+  let b23 : Bool := decide (dist (p 2) (p 3) ^ 2 = s)
+  have hval : ∀ i j : Fin 4, i ≠ j →
+      dist (p i) (p j) ^ 2 = if decide (dist (p i) (p j) ^ 2 = s) then s else 1 := by
+    intro i j hij
+    rcases hdist i j hij with h | h
+    · have hne : (1 : ℝ) ≠ s := by linarith
+      simp [h, hne]
+    · simp [h]
+  have heval0 : eval4 (cmCoeffs b01 b02 b03 b12 b13 b23) s = 0 := by
+    rw [eval4_cmCoeffs,
+      ← hval 0 1 (by decide), ← hval 0 2 (by decide), ← hval 0 3 (by decide),
+      ← hval 1 2 (by decide), ← hval 1 3 (by decide), ← hval 2 3 (by decide)]
+    exact cmPoly_eq_zero (p 0) (p 1) (p 2) (p 3)
+  have hif : ∀ {P : Prop} [Decidable P] {b : Bool}, (b = true ↔ P) →
+      (if P then 1 else 0) = b.toNat := by
+    intro P _ b hb
+    cases b <;> simp [← hb]
+  have hb01 : b01 = true ↔ dist (p 0) (p 1) ^ 2 = s := by simp [b01]
+  have hb02 : b02 = true ↔ dist (p 0) (p 2) ^ 2 = s := by simp [b02]
+  have hb03 : b03 = true ↔ dist (p 0) (p 3) ^ 2 = s := by simp [b03]
+  have hb12 : b12 = true ↔ dist (p 1) (p 2) ^ 2 = s := by simp [b12]
+  have hb13 : b13 = true ↔ dist (p 1) (p 3) ^ 2 = s := by simp [b13]
+  have hb23 : b23 = true ↔ dist (p 2) (p 3) ^ 2 = s := by simp [b23]
+  have hb10 : b01 = true ↔ dist (p 1) (p 0) ^ 2 = s := by rw [dist_comm]; exact hb01
+  have hb20 : b02 = true ↔ dist (p 2) (p 0) ^ 2 = s := by rw [dist_comm]; exact hb02
+  have hb30 : b03 = true ↔ dist (p 3) (p 0) ^ 2 = s := by rw [dist_comm]; exact hb03
+  have hb21 : b12 = true ↔ dist (p 2) (p 1) ^ 2 = s := by rw [dist_comm]; exact hb12
+  have hb31 : b13 = true ↔ dist (p 3) (p 1) ^ 2 = s := by rw [dist_comm]; exact hb13
+  have hb32 : b23 = true ↔ dist (p 3) (p 2) ^ 2 = s := by rw [dist_comm]; exact hb23
+  have hd0 : sDeg p s 0 = b01.toNat + b02.toNat + b03.toNat := by
+    rw [sDeg, Finset.card_filter, Fin.sum_univ_four]
+    simp only [ne_eq, not_true_eq_false, false_and, ↓reduceIte, zero_add,
+      Fin.isValue, Fin.reduceEq, not_false_eq_true, true_and]
+    rw [hif hb01, hif hb02, hif hb03]
+  have hd1 : sDeg p s 1 = b01.toNat + b12.toNat + b13.toNat := by
+    rw [sDeg, Finset.card_filter, Fin.sum_univ_four]
+    simp only [ne_eq, not_true_eq_false, false_and, ↓reduceIte, add_zero,
+      Fin.isValue, Fin.reduceEq, not_false_eq_true, true_and]
+    rw [hif hb10, hif hb12, hif hb13]
+  have hd2 : sDeg p s 2 = b02.toNat + b12.toNat + b23.toNat := by
+    rw [sDeg, Finset.card_filter, Fin.sum_univ_four]
+    simp only [ne_eq, not_true_eq_false, false_and, ↓reduceIte, add_zero,
+      Fin.isValue, Fin.reduceEq, not_false_eq_true, true_and]
+    rw [hif hb20, hif hb21, hif hb23]
+  have hd3 : sDeg p s 3 = b03.toNat + b13.toNat + b23.toNat := by
+    rw [sDeg, Finset.card_filter, Fin.sum_univ_four]
+    simp only [ne_eq, not_true_eq_false, false_and, ↓reduceIte, add_zero,
+      Fin.isValue, Fin.reduceEq, not_false_eq_true, true_and]
+    rw [hif hb30, hif hb31, hif hb32]
+  have hsum : (∑ i : Fin 4, sDeg p s i) =
+      sDeg p s 0 + sDeg p s 1 + sDeg p s 2 + sDeg p s 3 := by
+    rw [Fin.sum_univ_four]
+  obtain ⟨hr1, hr2, hr3, hr4, hr5, hr6, hn1, hn2, hn3, hn4, hn5⟩ := eval4_k4_elim hs heval0
+  have hcls := cmCoeffs_classify b01 b02 b03 b12 b13 b23
+  rw [← hd0, ← hd1, ← hd2, ← hd3] at hcls
+  rcases hcls with
+    ⟨hc, h0, h1, h2, h3⟩ |
+    ⟨hc, hs2⟩ |
+    ⟨hc, hs6, hz⟩ |
+    ⟨hc, hs6, h0, h1, h2, h3⟩ |
+    ⟨hc, hs4, hz⟩ |
+    ⟨hc, hs8, h3⟩ |
+    hc | hc | hc | hc | hc
+  · exact Or.inl ⟨hr1 hc, by omega, fun i => by fin_cases i <;> assumption⟩
+  · exact Or.inr (Or.inl ⟨hr2 hc, Or.inl (by omega)⟩)
+  · refine Or.inr (Or.inl ⟨hr3 hc, Or.inr ⟨by omega, ?_⟩⟩)
+    rcases hz with h | h | h | h
+    · exact ⟨0, h⟩
+    · exact ⟨1, h⟩
+    · exact ⟨2, h⟩
+    · exact ⟨3, h⟩
+  · exact Or.inr (Or.inr (Or.inl ⟨hr4 hc, by omega, fun i => by fin_cases i <;> assumption⟩))
+  · refine Or.inr (Or.inr (Or.inr ⟨hr5 hc, Or.inl ⟨by omega, ?_⟩⟩))
+    rcases hz with h | h | h | h
+    · exact ⟨0, h⟩
+    · exact ⟨1, h⟩
+    · exact ⟨2, h⟩
+    · exact ⟨3, h⟩
+  · refine Or.inr (Or.inr (Or.inr ⟨hr6 hc, Or.inr ⟨by omega, ?_⟩⟩))
+    rcases h3 with h | h | h | h
+    · exact ⟨0, h⟩
+    · exact ⟨1, h⟩
+    · exact ⟨2, h⟩
+    · exact ⟨3, h⟩
+  · exact absurd hc hn1
+  · exact absurd hc hn2
+  · exact absurd hc hn3
+  · exact absurd hc hn4
+  · exact absurd hc hn5
 
 -- ### Section 3: Five-point classification by degree counting
 
