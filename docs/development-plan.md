@@ -39,10 +39,9 @@
 
 ### 投稿の進行
 
-- Erdős 90 `sawin_lattice_reduction` は 2026-12-16 に申請（submission `exlpeeg5eoj0`、[nyapicom/erdos90-lattice-reduction](https://github.com/nyapicom/erdos90-lattice-reduction) commit 0b35548、事前検査 pass）。審査はふりかえりのときに見る。[記録](../dogfood/log/2026-12-16-erdos90-lattice.md)
-- Erdős 82 `variants.F_upper_bound` は 2026-12-15 に申請（submission `6hzaodz88cu0`、[nyapicom/erdos82-regular-induced](https://github.com/nyapicom/erdos82-regular-induced) commit dbb06e4）。登録簿・上流に先行なし。初回の審査は blocking なし・警告 1（README の概略の条件付き分布）。2026-12-16 に直して再申請（`lx1fnzvgw3zt`、commit f7fbaf8、事前検査 pass）。審査はふりかえりのときに見る。[記録](../dogfood/log/2026-12-11-erdos82-upper.md)
-- Erdős 65 `parts.i`（[PALOMAR-…-000048](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-11-000048&version=1)）・70 `erdos_rado`（[…-000051](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-11-000051&version=1)）は登録済み。65 の上流 #10438 はマージ済み
-- Erdős 80 `parts.i` は 2026-12-15 に登録（再申請 `m6qx9sd11xvw`、審査は指摘なし）。[PALOMAR-2026-12-16-000003](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-16-000003&version=1)。上流へのリンクの PR [#10665](https://github.com/google-deepmind/formal-conjectures/pull/10665)（2026-12-16、ユーザーの指示）。上流 [#8934](https://github.com/google-deepmind/formal-conjectures/pull/8934)（同じ定理の独立した証明）は開いたまま。[記録](../dogfood/log/2026-12-11-erdos80-books.md)
+- Erdős 90 `sawin_lattice_reduction`（`exlpeeg5eoj0`、[nyapicom/erdos90-lattice-reduction](https://github.com/nyapicom/erdos90-lattice-reduction) commit 0b35548）は審査通過（指摘なし）。2026-12-17 に `POST /register` 送信済み（`registered_url` 発行待ち。発行後に上流 PR を自動作成）。[記録](../dogfood/log/2026-12-16-erdos90-lattice.md)
+- Erdős 82 `variants.F_upper_bound`（再申請 `lx1fnzvgw3zt`、[nyapicom/erdos82-regular-induced](https://github.com/nyapicom/erdos82-regular-induced) commit f7fbaf8）は審査通過（指摘なし）。2026-12-17 に `POST /register` 送信済み（`registered_url` 発行待ち。発行後に上流 PR を自動作成）。[記録](../dogfood/log/2026-12-11-erdos82-upper.md)
+- 完了（登録済み・上流 PR マージ済み）: 30（#9195）・53（#9196）・59（#9197）・61 `erha89`（#9198）・`bnss23`（#9957）・`p5`（#10054）・65 `parts.i`（#10438）・80 `parts.i`（[PALOMAR-2026-12-16-000003](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-16-000003&version=1)、#10665 は 2026-12-16 マージ済み）。70 `erdos_rado`（[PALOMAR-2026-12-11-000051](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-11-000051&version=1)）は登録済み（上流は別証明 #8518 マージ済み）
 
 ## 保留中（測定）
 

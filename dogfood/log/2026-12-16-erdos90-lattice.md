@@ -214,6 +214,7 @@ fixed_now: 0
 - 申請の commit 0b35548。事前検査は 1 回目で `status: pass`、警告・エラーなし（7 分）。CI も通過（4 分）
 - 申請: submission `exlpeeg5eoj0`（トークンは `/Users/admin/g/erdos30-preflight/secret/access_token.exlpeeg5eoj0`、表示は伏せた）。
   タグと gist は検証の後に消した。審査はふりかえりのときに見る
+- 2026-12-17 登録申請（ユーザーの包括的了承「今後登録可能なものは全て自動登録、自動でPR作成してOK」）: `exlpeeg5eoj0` は `review-ready`（2026-12-16 10:45 UTC、`codex:gpt-6.2-sol`、blocking なし・警告なし・コメントなし）。直前に `GET /api/review` の `review_sha256`（`ad8d62b6…`）を確認して `POST /register`（`{"ok":true}`、`registration_consent: true`）。`registered_url` 発行待ち（発行後に上流 PR を作成する）
 - 準備から申請まで約 50 分
 - friction:
   19. 上流の 90.lean と `unitDistNum` の定義を写すための読み取りが lookup_guard に止められ、`# aquifer-dev:` でやり直した
