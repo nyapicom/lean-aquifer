@@ -26,15 +26,14 @@ async def _run(cmd: list[str], project: str, env: dict[str, str], timeout: float
         # Also stop children left behind by Lean, on success, cancellation or timeout.
         try:
             os.killpg(proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):
             pass
         await proc.wait()
 
 
-# Compilation and the audit each load the file's imports from disk again (the resident
-# environment is a separate process). With Mathlib, formal-conjectures and the memo on a 16 GB
-# machine one load took 100–160 s and the whole verify about 270 s (dogfood/log/2026-12-02-erdos36-mrs.md).
-VERIFY_TIMEOUT = float(os.environ.get("AQUIFER_VERIFY_TIMEOUT", "600"))
+# Bounded below MCP's 3-minute client timeout so `verify` terminates Lean cleanly and returns a
+# structured timeout error instead of hanging the MCP client (dogfood/log/2026-12-17-erdos91-eight.md).
+VERIFY_TIMEOUT = float(os.environ.get("AQUIFER_VERIFY_TIMEOUT", "150"))
 
 
 async def verify_file(project: str, serve_bin: str, source: str, declaration: str = "task",
@@ -91,7 +90,10 @@ async def verify_file(project: str, serve_bin: str, source: str, declaration: st
             return result
         except asyncio.TimeoutError:
             return {"ok": False, "passed": False, "compiled": phase == "audit", "phase": phase,
-                    "error": f"verification timed out after {timeout:g} seconds"}
+                    "timed_out": True,
+                    "error": f"verification timed out after {timeout:g} seconds (phase: {phase}); "
+                             "split heavy proofs or move reusable lemmas to memo modules, or raise "
+                             "AQUIFER_VERIFY_TIMEOUT"}
 
 
 

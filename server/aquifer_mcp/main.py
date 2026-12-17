@@ -1893,10 +1893,10 @@ async def check(file: str, suggest: bool = True, details: bool = False,
     file, error = lean_source(file)
     if error:
         return error
-    skipped, unknown = {}, []
+    skipped, unknown, included_private = {}, [], []
     sent = file
     if only:
-        sent, skipped, unknown = partial.skip_proofs(file, only)
+        sent, skipped, unknown, included_private = partial.skip_proofs_with_private(file, only)
     req = {"op": "check", "file": sent, "suggest": enabled, "goal_text": by_meaning}
     if imports is not None:
         req["reach_imports"] = list(imports)
@@ -1918,6 +1918,8 @@ async def check(file: str, suggest: bool = True, details: bool = False,
     if isinstance(r, dict) and only:
         partial.drop_skipped(r, skipped, sent)
         r["skipped_proofs"] = len(skipped)
+        if included_private:
+            r["included_private"] = included_private
         if unknown:
             r["only_unknown"] = unknown  # no theorem or lemma of the file has these names
     if isinstance(r, dict) and redeclares_served(r):
@@ -2027,10 +2029,10 @@ async def verify(file: str, declaration: str = "task") -> dict:
     file, error = lean_source(file)
     if error:
         return error
-    # Do not keep a large resident corpus in memory while compiling a final artifact.
-    async with lean.lock:
-        await lean.stop()
-        r = await verify_file(lean.project, lean.serve_bin, file, declaration)
+    # Run standalone compilation without holding `lean.lock` or stopping the resident
+    # `aquifer-serve`, so `check` and `search` stay responsive concurrently and afterwards
+    # (dogfood/log/2026-12-17-erdos91-eight.md Finish #6).
+    r = await verify_file(lean.project, lean.serve_bin, file, declaration)
     compact_messages(r, file)
     return finish(r)
 

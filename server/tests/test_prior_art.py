@@ -98,6 +98,15 @@ class PriorArtTests(unittest.IsolatedAsyncioTestCase):
                     "example : type_of% @Erdos329.erdos_329.variants.lower_bound := erdos_329_lower_bound\n")
         self.assertEqual(self.p.work_proof("Erdos329.erdos_329.variants.lower_bound"),
                          {"file": "dogfood/Erdos329Lower.lean", "sorry_free": True})
+        # Typed signature backticks (`Erdos91.erdos_91.variants.five : UniqueMinimizer 5`) in the header
+        with open(os.path.join(self.work, "Erdos91Five.lean"), "w") as f:
+            f.write("/-\nStatement from formal-conjectures, FormalConjectures/ErdosProblems/91.lean:\n"
+                    "`Erdos91.erdos_91.variants.five : UniqueMinimizer 5` — for `n = 5`, achieving\n"
+                    "`minimalDistinctDistances ℝ² 5 = 2` and `some_helper x = 1`.\n-/\n"
+                    "theorem erdos_91_five : True := trivial\n")
+        self.assertEqual(self.p.work_proof("Erdos91.erdos_91.variants.five"),
+                         {"file": "dogfood/Erdos91Five.lean", "sorry_free": True})
+        self.assertIsNone(self.p.work_proof("Foo.some_helper"))
 
     def test_proof_plan_names_are_not_statements(self):
         # AK friction 10: `Vector.exists_push` got this work file as its `work_proof`

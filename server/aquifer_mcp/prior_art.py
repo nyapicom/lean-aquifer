@@ -41,7 +41,8 @@ import urllib.request
 from .source_context import parse as parse_decls
 
 HEADER = re.compile(r"\A\s*/-(.*?)-/", re.S)
-TOKEN = re.compile(r"`([^`\s]+)`")
+# `` `Erdos50.erdos_50_singular` `` or `` `Erdos91.erdos_91.variants.five : UniqueMinimizer 5` ``
+TOKEN = re.compile(r"`(?:(?:theorem|lemma|problem)\s+)?([A-Za-z_][\w.']*)(?:\s*:[^`]*)?`")
 TYPE_OF_REF = re.compile(r"\btype_of%\s+@?([A-Za-z_][\w.']*)")
 SORRY = re.compile(r"\bsorry\b")
 LOG = re.compile(r"(dogfood/log/[\w.-]+\.md)")

@@ -625,18 +625,31 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
                 for k in [k for k in sys.modules if k.startswith("aqhotcopy")]:
                     del sys.modules[k]
 
-    async def test_verify_releases_resident_environment(self):
+    async def test_verify_does_not_block_or_stop_resident_server(self):
+        # dogfood/log/2026-12-17-erdos91-eight.md Finish #6: verify must not hold `lean.lock`
+        # or stop the resident `aquifer-serve`, so `check` runs concurrently without waiting.
+        started = asyncio.Event()
+        release = asyncio.Event()
         server = SimpleNamespace(lock=asyncio.Lock(), stop=AsyncMock(),
+                                 request=AsyncMock(return_value={"ok": True, "passed": True, "decls": [], "messages": []}),
                                  project="project", serve_bin="binary")
 
         async def audited(*args):
-            server.stop.assert_awaited_once()
-            self.assertTrue(server.lock.locked())
+            server.stop.assert_not_awaited()
+            self.assertFalse(server.lock.locked())
             self.assertEqual(args, ("project", "binary", "source", "Example.task"))
+            started.set()
+            await release.wait()
             return {"passed": True}
 
         with patch.object(main, "lean", server, create=True), patch.object(main, "verify_file", side_effect=audited):
-            self.assertEqual(await main.verify("source", "Example.task"), {"passed": True})
+            verify_task = asyncio.create_task(main.verify("source", "Example.task"))
+            await started.wait()
+            checked = await asyncio.wait_for(main.check("theorem ok : True := trivial", suggest=False), 1.0)
+            self.assertTrue(checked["passed"])
+            release.set()
+            self.assertEqual(await verify_task, {"passed": True})
+        server.stop.assert_not_awaited()
         self.assertFalse(server.lock.locked())
 
     async def test_verify_explains_compile_errors_like_check(self):
@@ -960,6 +973,47 @@ class PartialCheckTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("not_elaborated", r)
         self.assertIn("note_only", r)
 
+    async def test_only_keeps_transitively_referenced_private_lemmas(self):
+        # dogfood/log/2026-12-17-erdos91-eight.md §1-2 #2: `check(only=[pub])` must not sorry out
+        # same-file `private` helpers transitively used by `only` targets.
+        from aquifer_mcp.partial import skip_proofs_with_private
+        src = (
+            "import Mathlib\n\n"
+            "private lemma priv_a : 1 = 1 := by\n  rfl\n\n"
+            "private lemma priv_b : 1 = 1 := by\n  exact priv_a\n\n"
+            "private lemma priv_via_def : 2 = 2 := by\n  rfl\n\n"
+            "private def helper_def : 2 = 2 := priv_via_def\n\n"
+            "private lemma priv_unused : 3 = 4 := by\n  omega\n\n"
+            "theorem other_pub : 3 = 4 := by\n  exact priv_unused\n\n"
+            "theorem pub : 1 = 1 := by\n"
+            "  -- comment mentioning priv_unused must not pull it in\n"
+            "  have _ := helper_def\n"
+            "  exact priv_b\n"
+        )
+        new, skipped, unknown, inc = skip_proofs_with_private(src, ["pub"])
+        self.assertEqual(unknown, [])
+        self.assertEqual(inc, ["priv_a", "priv_b", "priv_via_def"])
+        self.assertEqual(set(skipped.values()), {"priv_unused", "other_pub"})
+        self.assertIn("exact priv_a", new)
+        self.assertIn("exact priv_b", new)
+        self.assertIn("private lemma priv_unused : 3 = 4 := sorry", new)
+        self.assertIn("theorem other_pub : 3 = 4 := sorry", new)
+        self.assertEqual(len(new.split("\n")), len(src.split("\n")))
+
+        sent = {}
+
+        def answer(req):
+            sent.update(req)
+            return {"ok": True, "passed": True, "decls": [], "messages": []}
+
+        server = SimpleNamespace(request=AsyncMock(side_effect=answer))
+        with patch.object(main, "lean", server, create=True):
+            r = await main.check(src, suggest=False, only=["pub"])
+        self.assertEqual(r["included_private"], ["priv_a", "priv_b", "priv_via_def"])
+        self.assertEqual(r["skipped_proofs"], 2)
+        self.assertIn("exact priv_a", sent["file"])
+        self.assertIn("private lemma priv_unused : 3 = 4 := sorry", sent["file"])
+
 
 class MissingImportsTests(unittest.IsolatedAsyncioTestCase):
     async def test_imports_are_sent_and_outside_uses_become_missing_imports(self):
@@ -1021,6 +1075,78 @@ class LeanProcessTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((await lean.request({"op": "fast"}))["op"], "fast")
                 self.assertEqual(lean.owed, 0)
             finally:
+                await lean.stop()
+
+    async def test_timeout_restart_bounds_wait_and_recovers_cleanly(self):
+        # dogfood/log/2026-12-17-erdos91-eight.md §5 #4: a timed-out request triggers one
+        # background restart; queued callers wait boundedly and never kill an in-progress warm.
+        from aquifer_mcp import lean as lean_mod
+        with tempfile.TemporaryDirectory() as d:
+            starts_file = os.path.join(d, "starts.txt")
+            script = os.path.join(d, "echo.py")
+            with open(script, "w", encoding="utf-8") as f:
+                f.write(
+                    "import json, os, sys, time\n"
+                    f"with open({starts_file!r}, 'a') as sf: sf.write('1\\n')\n"
+                    "first = True\n"
+                    "for line in sys.stdin:\n"
+                    "    req = json.loads(line)\n"
+                    "    if first:\n"
+                    "        first = False\n"
+                    "        time.sleep(float(os.environ.get('FAKE_BOOT', '0')))\n"
+                    "    time.sleep(req.get('sleep', 0))\n"
+                    "    print(json.dumps({'ok': True, 'op': req['op']}), flush=True)\n"
+                )
+            lean = lean_mod.LeanServer(d, "serve", [])
+            lean.cmd = [sys.executable, script]
+            lean.autowarm = True
+            try:
+                with patch.object(lean_mod, "TIMEOUT", 0.15), \
+                        patch.object(lean_mod, "WARM_TIMEOUT", 2.0), \
+                        patch.object(lean_mod, "LOCK_TIMEOUT", 0.6), \
+                        patch.object(lean_mod, "CALL_TIMEOUT", 1.0), \
+                        patch.dict("os.environ", {"FAKE_BOOT": "0.25"}):
+                    # Initial warm + fast call
+                    self.assertEqual((await lean.request({"op": "ping"}))["op"], "ping")
+                    # Timed-out request triggers background restart; next request waits and succeeds
+                    timed = await lean.request({"op": "slow", "sleep": 0.5})
+                    self.assertFalse(timed["ok"])
+                    self.assertTrue(timed.get("timed_out"))
+                    recovered = await lean.request({"op": "after_timeout"})
+                    self.assertTrue(recovered["ok"], recovered)
+                    self.assertEqual(recovered["op"], "after_timeout")
+                    # Exactly 2 process starts (initial + 1 background restart, no redundant restart)
+                    with open(starts_file, encoding="utf-8") as sf:
+                        self.assertEqual(len(sf.readlines()), 2)
+
+                # When background warm exceeds LOCK_TIMEOUT, caller fails fast with retryable error
+                # without killing `_warm()`, and a retry after warm finishes succeeds immediately.
+                with patch.object(lean_mod, "TIMEOUT", 0.15), \
+                        patch.object(lean_mod, "WARM_TIMEOUT", 2.0), \
+                        patch.object(lean_mod, "LOCK_TIMEOUT", 0.12), \
+                        patch.object(lean_mod, "CALL_TIMEOUT", 1.0), \
+                        patch.dict("os.environ", {"FAKE_BOOT": "0.35"}):
+                    timed2 = await lean.request({"op": "slow2", "sleep": 0.5})
+                    self.assertTrue(timed2.get("timed_out"))
+                    busy = await lean.request({"op": "too_early"})
+                    self.assertFalse(busy["ok"])
+                    self.assertTrue(busy.get("restarting"))
+                    self.assertTrue(busy.get("retryable"))
+                    # `_warm()` must still be running, not cancelled by caller's lock timeout
+                    self.assertIsNotNone(lean.warming)
+                    await asyncio.sleep(0.35)
+                    ok = await lean.request({"op": "retry_ok"})
+                    self.assertTrue(ok["ok"], ok)
+                    self.assertEqual(ok["op"], "retry_ok")
+                    with open(starts_file, encoding="utf-8") as sf:
+                        self.assertEqual(len(sf.readlines()), 3)
+            finally:
+                if lean.warming and not lean.warming.done():
+                    lean.warming.cancel()
+                    try:
+                        await lean.warming
+                    except asyncio.CancelledError:
+                        pass
                 await lean.stop()
 
 

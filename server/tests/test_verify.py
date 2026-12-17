@@ -63,8 +63,11 @@ class VerifyFileTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(result["compiled"])
 
     async def test_timeout_is_not_success(self):
+        from aquifer_mcp.verify import VERIFY_TIMEOUT
+        self.assertLess(VERIFY_TIMEOUT, 180)
         result = await self.verify("theorem task : True := True.intro\n", timeout=0.001)
         self.assertFalse(result["passed"], result)
+        self.assertTrue(result.get("timed_out"), result)
         self.assertIn("timed out", result["error"])
 
 
