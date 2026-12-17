@@ -98,22 +98,311 @@ noncomputable def nona9 (k : Fin 9) : Plane :=
 noncomputable def nona9Set : Finset Plane :=
   Finset.univ.image nona9
 
+/-- Squared distance between two points constructed by `mkPt`. -/
+lemma dist_sq_mkPt (x₁ y₁ x₂ y₂ : ℝ) :
+    dist (mkPt x₁ y₁) (mkPt x₂ y₂) ^ 2 = (x₁ - x₂) ^ 2 + (y₁ - y₂) ^ 2 := by
+  rw [EuclideanSpace.dist_sq_eq, Fin.sum_univ_two]
+  simp [mkPt, Real.dist_eq]
+
+/-- Squared Euclidean norm of `mkPt x y`. -/
+lemma norm_sq_mkPt (x y : ℝ) :
+    ‖mkPt x y‖ ^ 2 = x ^ 2 + y ^ 2 := by
+  rw [← dist_zero_right]
+  have h0 : (0 : Plane) = mkPt 0 0 := by
+    ext i; fin_cases i <;> simp [mkPt]
+  rw [h0, dist_sq_mkPt]
+  ring
+
+/-- Integer lattice coordinates `(x_i, y_i)` representing `triGrid9 i` as `(x_i / 2, y_i * √3 / 2)`. -/
+def triCoords : Fin 9 → ℤ × ℤ
+  | ⟨0, _⟩ => (0, 0)
+  | ⟨1, _⟩ => (2, 0)
+  | ⟨2, _⟩ => (-2, 0)
+  | ⟨3, _⟩ => (1, 1)
+  | ⟨4, _⟩ => (-1, 1)
+  | ⟨5, _⟩ => (1, -1)
+  | ⟨6, _⟩ => (-1, -1)
+  | ⟨7, _⟩ => (3, 1)
+  | ⟨8, _⟩ => (0, 2)
+
+/-- Coordinate representation of `triGrid9 i` via `triCoords`. -/
+lemma triGrid9_eq_mkPt (i : Fin 9) :
+    triGrid9 i = mkPt ((triCoords i).1 / 2 : ℝ) ((triCoords i).2 * Real.sqrt 3 / 2) := by
+  fin_cases i <;> ext k <;> fin_cases k <;> simp [triGrid9, triCoords, mkPt]
+
+/-- Exact integer `4 * dist²` between `triGrid9 i` and `triGrid9 j`. -/
+def triDistSq (i j : Fin 9) : ℤ :=
+  ((triCoords i).1 - (triCoords j).1) ^ 2 + 3 * ((triCoords i).2 - (triCoords j).2) ^ 2
+
+/-- Identity `4 * dist (triGrid9 i) (triGrid9 j) ^ 2 = triDistSq i j`. -/
+lemma four_mul_dist_sq_triGrid9 (i j : Fin 9) :
+    4 * dist (triGrid9 i) (triGrid9 j) ^ 2 = (triDistSq i j : ℝ) := by
+  rw [triGrid9_eq_mkPt i, triGrid9_eq_mkPt j, dist_sq_mkPt]
+  have h3 : Real.sqrt 3 ^ 2 = 3 := Real.sq_sqrt (by norm_num)
+  calc 4 * (((triCoords i).1 / 2 - (triCoords j).1 / 2) ^ 2 +
+        ((triCoords i).2 * Real.sqrt 3 / 2 - (triCoords j).2 * Real.sqrt 3 / 2) ^ 2)
+      = ((triCoords i).1 - (triCoords j).1 : ℝ) ^ 2 +
+          Real.sqrt 3 ^ 2 * ((triCoords i).2 - (triCoords j).2 : ℝ) ^ 2 := by ring
+    _ = (triDistSq i j : ℝ) := by
+      rw [h3]
+      simp only [triDistSq]
+      push_cast
+      ring
+
 /-- `triGrid9Set` has 9 distinct points and determines at most 4 distinct distances. -/
 lemma triGrid9Set_card_and_dists :
     triGrid9Set.card = 9 ∧ distinctDistances triGrid9Set ≤ 4 := by
-  sorry
+  have hne : ∀ i j : Fin 9, i ≠ j → triDistSq i j ≠ 0 := by decide
+  have hvals : ∀ i j : Fin 9, i ≠ j →
+      triDistSq i j = 4 ∨ triDistSq i j = 12 ∨ triDistSq i j = 16 ∨ triDistSq i j = 28 := by
+    decide
+  have hinj : Function.Injective triGrid9 := by
+    intro i j hij
+    by_contra hne_ij
+    have h0 : 4 * dist (triGrid9 i) (triGrid9 j) ^ 2 = 0 := by simp [hij]
+    rw [four_mul_dist_sq_triGrid9] at h0
+    exact hne i j hne_ij (Int.cast_eq_zero.mp h0)
+  constructor
+  · rw [triGrid9Set, Finset.card_image_of_injective Finset.univ hinj, Finset.card_fin]
+  · unfold distinctDistances
+    have hsub : distanceSet triGrid9Set ⊆ ({1, Real.sqrt 3, 2, Real.sqrt 7} : Finset ℝ) := by
+      intro r hr
+      simp only [distanceSet, triGrid9Set, Finset.mem_image, Finset.mem_offDiag] at hr
+      rcases hr with ⟨⟨x, y⟩, ⟨⟨i, _, rfl⟩, ⟨j, _, rfl⟩, hxy⟩, rfl⟩
+      have hij : i ≠ j := fun h => hxy (congrArg triGrid9 h)
+      have h4 := four_mul_dist_sq_triGrid9 i j
+      have hd_nn : 0 ≤ dist (triGrid9 i) (triGrid9 j) := dist_nonneg
+      rcases hvals i j hij with h | h | h | h
+      · rw [h] at h4
+        push_cast at h4
+        have : dist (triGrid9 i) (triGrid9 j) = 1 := by nlinarith
+        simp [this]
+      · rw [h] at h4
+        push_cast at h4
+        have hsq : dist (triGrid9 i) (triGrid9 j) ^ 2 = 3 := by linarith
+        have : dist (triGrid9 i) (triGrid9 j) = Real.sqrt 3 := by
+          rw [← hsq, Real.sqrt_sq hd_nn]
+        simp [this]
+      · rw [h] at h4
+        push_cast at h4
+        have : dist (triGrid9 i) (triGrid9 j) = 2 := by nlinarith
+        simp [this]
+      · rw [h] at h4
+        push_cast at h4
+        have hsq : dist (triGrid9 i) (triGrid9 j) ^ 2 = 7 := by linarith
+        have : dist (triGrid9 i) (triGrid9 j) = Real.sqrt 7 := by
+          rw [← hsq, Real.sqrt_sq hd_nn]
+        simp [this]
+    calc (distanceSet triGrid9Set).card
+        ≤ ({1, Real.sqrt 3, 2, Real.sqrt 7} : Finset ℝ).card := Finset.card_le_card hsub
+      _ ≤ 4 := by
+        refine (Finset.card_insert_le _ _).trans ?_
+        refine Nat.succ_le_succ ((Finset.card_insert_le _ _).trans ?_)
+        refine Nat.succ_le_succ ((Finset.card_insert_le _ _).trans ?_)
+        simp
+
+/-- Squared distance formula between vertices of the unit regular nonagon. -/
+lemma dist_sq_nona9 (i j : Fin 9) :
+    dist (nona9 i) (nona9 j) ^ 2 = 2 - 2 * Real.cos (2 * Real.pi * ((i : ℝ) - (j : ℝ)) / 9) := by
+  rw [nona9, nona9, dist_sq_mkPt]
+  have h1 := Real.cos_sq_add_sin_sq (2 * Real.pi * (i : ℝ) / 9)
+  have h2 := Real.cos_sq_add_sin_sq (2 * Real.pi * (j : ℝ) / 9)
+  have hsub : 2 * Real.pi * ((i : ℝ) - (j : ℝ)) / 9 =
+      2 * Real.pi * (i : ℝ) / 9 - 2 * Real.pi * (j : ℝ) / 9 := by ring
+  rw [hsub, Real.cos_sub]
+  linarith
+
+/-- For distinct indices `i ≠ j` in `Fin 9`, the nonagon chord squared distance matches step
+`m ∈ {1, 2, 3, 4}`. -/
+lemma dist_sq_nona9_mem (i j : Fin 9) (hij : i ≠ j) :
+    ∃ m ∈ ({1, 2, 3, 4} : Finset ℕ),
+      dist (nona9 i) (nona9 j) ^ 2 = 2 - 2 * Real.cos (2 * Real.pi * (m : ℝ) / 9) := by
+  have hstep : ∀ d : ℕ, 1 ≤ d → d ≤ 8 →
+      ∃ m ∈ ({1, 2, 3, 4} : Finset ℕ),
+        Real.cos (2 * Real.pi * (d : ℝ) / 9) = Real.cos (2 * Real.pi * (m : ℝ) / 9) := by
+    intro d hd1 hd8
+    by_cases hd4 : d ≤ 4
+    · refine ⟨d, ?_, rfl⟩
+      interval_cases d <;> simp
+    · refine ⟨9 - d, ?_, ?_⟩
+      · have : 5 ≤ d := by omega
+        interval_cases d <;> simp
+      · have hm : ((9 - d : ℕ) : ℝ) = 9 - (d : ℝ) := by
+          rw [Nat.cast_sub (by omega)]; norm_num
+        have hangle : 2 * Real.pi * (d : ℝ) / 9 =
+            2 * Real.pi - 2 * Real.pi * ((9 - d : ℕ) : ℝ) / 9 := by
+          rw [hm]; ring
+        rw [hangle, Real.cos_two_pi_sub]
+  rw [dist_sq_nona9]
+  rcases lt_trichotomy (i : ℕ) (j : ℕ) with hlt | heq | hgt
+  · have hd1 : 1 ≤ (j : ℕ) - (i : ℕ) := by omega
+    have hd8 : (j : ℕ) - (i : ℕ) ≤ 8 := by omega
+    obtain ⟨m, hm, hcos⟩ := hstep ((j : ℕ) - (i : ℕ)) hd1 hd8
+    refine ⟨m, hm, ?_⟩
+    have hdiff : ((i : ℝ) - (j : ℝ)) = -(((j : ℕ) - (i : ℕ) : ℕ) : ℝ) := by
+      rw [Nat.cast_sub hlt.le]; ring
+    have hneg : 2 * Real.pi * ((i : ℝ) - (j : ℝ)) / 9 =
+        -(2 * Real.pi * (((j : ℕ) - (i : ℕ) : ℕ) : ℝ) / 9) := by
+      rw [hdiff]; ring
+    rw [hneg, Real.cos_neg, hcos]
+  · exact absurd (Fin.ext heq) hij
+  · have hd1 : 1 ≤ (i : ℕ) - (j : ℕ) := by omega
+    have hd8 : (i : ℕ) - (j : ℕ) ≤ 8 := by omega
+    obtain ⟨m, hm, hcos⟩ := hstep ((i : ℕ) - (j : ℕ)) hd1 hd8
+    refine ⟨m, hm, ?_⟩
+    have hdiff : ((i : ℝ) - (j : ℝ)) = (((i : ℕ) - (j : ℕ) : ℕ) : ℝ) := by
+      rw [Nat.cast_sub hgt.le]
+    rw [hdiff, hcos]
 
 /-- `nona9Set` has 9 distinct points and determines at most 4 distinct distances. -/
 lemma nona9Set_card_and_dists :
     nona9Set.card = 9 ∧ distinctDistances nona9Set ≤ 4 := by
-  sorry
+  have hcos_lt : ∀ m ∈ ({1, 2, 3, 4} : Finset ℕ),
+      Real.cos (2 * Real.pi * (m : ℝ) / 9) < 1 := by
+    intro m hm
+    have hm_bounds : 1 ≤ (m : ℝ) ∧ (m : ℝ) ≤ 4 := by
+      simp only [Finset.mem_insert, Finset.mem_singleton] at hm
+      rcases hm with rfl | rfl | rfl | rfl <;> norm_num
+    have hpi : 0 < Real.pi := Real.pi_pos
+    have hx_pos : 0 < 2 * Real.pi * (m : ℝ) / 9 := by nlinarith
+    have hx_lt : 2 * Real.pi * (m : ℝ) / 9 < 2 * Real.pi := by nlinarith
+    have hle : Real.cos (2 * Real.pi * (m : ℝ) / 9) ≤ 1 := Real.cos_le_one _
+    have hne1 : Real.cos (2 * Real.pi * (m : ℝ) / 9) ≠ 1 := by
+      intro hcos
+      rw [Real.cos_eq_one_iff_of_lt_of_lt (by linarith) hx_lt] at hcos
+      linarith
+    exact lt_of_le_of_ne hle hne1
+  have hinj : Function.Injective nona9 := by
+    intro i j hij
+    by_contra hij_ne
+    obtain ⟨m, hm, hsq⟩ := dist_sq_nona9_mem i j hij_ne
+    have h0 : dist (nona9 i) (nona9 j) ^ 2 = 0 := by simp [hij]
+    rw [hsq] at h0
+    linarith [hcos_lt m hm]
+  constructor
+  · rw [nona9Set, Finset.card_image_of_injective Finset.univ hinj, Finset.card_fin]
+  · unfold distinctDistances
+    let S4 : Finset ℝ := ({1, 2, 3, 4} : Finset ℕ).image
+      (fun m : ℕ => Real.sqrt (2 - 2 * Real.cos (2 * Real.pi * (m : ℝ) / 9)))
+    have hsub : distanceSet nona9Set ⊆ S4 := by
+      intro r hr
+      simp only [distanceSet, nona9Set, Finset.mem_image, Finset.mem_offDiag] at hr
+      rcases hr with ⟨⟨x, y⟩, ⟨⟨i, _, rfl⟩, ⟨j, _, rfl⟩, hxy⟩, rfl⟩
+      have hij : i ≠ j := fun h => hxy (congrArg nona9 h)
+      obtain ⟨m, hm, hsq⟩ := dist_sq_nona9_mem i j hij
+      refine Finset.mem_image.mpr ⟨m, hm, ?_⟩
+      rw [← hsq, Real.sqrt_sq dist_nonneg]
+    calc (distanceSet nona9Set).card
+        ≤ S4.card := Finset.card_le_card hsub
+      _ ≤ ({1, 2, 3, 4} : Finset ℕ).card := Finset.card_image_le
+      _ = 4 := by decide
+
+/-- No three distinct points on the unit circle satisfy `dist a b + dist b c = dist a c`. -/
+lemma not_dist_add_dist_eq_of_norm_eq_one {a b c : Plane}
+    (ha : ‖a‖ = 1) (hb : ‖b‖ = 1) (hc : ‖c‖ = 1)
+    (hab : a ≠ b) (hbc : b ≠ c)
+    (h : dist a b + dist b c = dist a c) : False := by
+  let u : ℝ := dist b c
+  let v : ℝ := dist a b
+  have hu : 0 < u := dist_pos.mpr hbc
+  have hv : 0 < v := dist_pos.mpr hab
+  have hba : ‖b - a‖ = v := by rw [← dist_eq_norm, dist_comm]
+  have hcb : ‖c - b‖ = u := by rw [← dist_eq_norm, dist_comm]
+  have hinner : inner ℝ (b - a) (c - b) = v * u := by
+    have h1 : ‖(b - a) + (c - b)‖ ^ 2 = (v + u) ^ 2 := by
+      have : (b - a) + (c - b) = c - a := by abel
+      rw [this, ← dist_eq_norm, dist_comm, ← h]
+    rw [norm_add_sq_real, hba, hcb] at h1
+    linarith
+  have hcol : u • (b - a) - v • (c - b) = 0 := by
+    rw [← norm_eq_zero]
+    have h2 : ‖u • (b - a) - v • (c - b)‖ ^ 2 = 0 := by
+      rw [norm_sub_sq_real, norm_smul, norm_smul, inner_smul_left, inner_smul_right,
+        Real.norm_of_nonneg hu.le, Real.norm_of_nonneg hv.le, hba, hcb, hinner]
+      simp only [conj_trivial]
+      ring
+    nlinarith [norm_nonneg (u • (b - a) - v • (c - b))]
+  have hcomb : (u + v) • b = u • a + v • c := by
+    apply eq_of_sub_eq_zero
+    calc (u + v) • b - (u • a + v • c)
+        = u • (b - a) - v • (c - b) := by rw [add_smul, smul_sub, smul_sub]; abel
+      _ = 0 := hcol
+  have hnorm : ‖(u + v) • b‖ ^ 2 = ‖u • a + v • c‖ ^ 2 := by rw [hcomb]
+  rw [norm_smul, Real.norm_of_nonneg (by linarith), mul_pow, hb, one_pow, mul_one,
+    norm_add_sq_real, norm_smul, norm_smul, Real.norm_of_nonneg hu.le,
+    Real.norm_of_nonneg hv.le, ha, hc, mul_one, mul_one,
+    inner_smul_left, inner_smul_right] at hnorm
+  simp only [conj_trivial] at hnorm
+  have hic : inner ℝ a c = 1 := by
+    have hmul : u * v * (1 - inner ℝ a c) = 0 := by linarith
+    rcases mul_eq_zero.mp hmul with huv | h1
+    · exact absurd huv (mul_pos hu hv).ne'
+    · linarith
+  have hac0 : ‖a - c‖ ^ 2 = 0 := by
+    rw [norm_sub_sq_real, ha, hc, hic]; norm_num
+  have hac : a = c := sub_eq_zero.mp (norm_eq_zero.mp (by nlinarith [norm_nonneg (a - c)]))
+  have h0 : dist a c = 0 := by rw [hac, dist_self]
+  linarith [hu, hv, h, h0]
 
 /-- `triGrid9Set` and `nona9Set` are not similar: `triGrid9Set` contains three distinct
 metrically collinear points `(-1, 0), (0, 0), (1, 0)`, whereas all points of `nona9Set`
 lie on the unit circle. -/
 lemma not_dilationEquivSimilar_triGrid9_nona9 :
     ¬ Erdos91.DilationEquivSimilar triGrid9Set nona9Set := by
-  sorry
+  rintro ⟨f, hf⟩
+  have hmem_tri : ∀ i : Fin 9, triGrid9 i ∈ triGrid9Set := fun i =>
+    Finset.mem_image_of_mem triGrid9 (Finset.mem_univ i)
+  have hmem_nona : ∀ x ∈ triGrid9Set, f x ∈ nona9Set := by
+    intro x hx
+    have : f x ∈ (nona9Set : Set Plane) := by
+      rw [← hf]
+      exact Set.mem_image_of_mem f hx
+    exact this
+  let a := triGrid9 2
+  let b := triGrid9 0
+  let c := triGrid9 1
+  have hab : a ≠ b := by
+    intro h
+    have h4 := four_mul_dist_sq_triGrid9 2 0
+    have h0 : 4 * dist a b ^ 2 = 0 := by simp [h]
+    rw [h4] at h0
+    norm_num [triDistSq, triCoords] at h0
+  have hbc : b ≠ c := by
+    intro h
+    have h4 := four_mul_dist_sq_triGrid9 0 1
+    have h0 : 4 * dist b c ^ 2 = 0 := by simp [h]
+    rw [h4] at h0
+    norm_num [triDistSq, triCoords] at h0
+  have htri_col : dist a b + dist b c = dist a c := by
+    have h1 : dist a b = 1 := by
+      have h4 : 4 * dist a b ^ 2 = 4 := by
+        simpa [a, b, triDistSq, triCoords] using four_mul_dist_sq_triGrid9 2 0
+      nlinarith [dist_nonneg (x := a) (y := b)]
+    have h2 : dist b c = 1 := by
+      have h4 : 4 * dist b c ^ 2 = 4 := by
+        simpa [b, c, triDistSq, triCoords] using four_mul_dist_sq_triGrid9 0 1
+      nlinarith [dist_nonneg (x := b) (y := c)]
+    have h3 : dist a c = 2 := by
+      have h4 : 4 * dist a c ^ 2 = 16 := by
+        simpa [a, c, triDistSq, triCoords] using four_mul_dist_sq_triGrid9 2 1
+      nlinarith [dist_nonneg (x := a) (y := c)]
+    linarith
+  have hcol_img : dist (f a) (f b) + dist (f b) (f c) = dist (f a) (f c) := by
+    rw [Dilation.dist_eq, Dilation.dist_eq, Dilation.dist_eq, ← mul_add, htri_col]
+  have hnorm_nona : ∀ x ∈ nona9Set, ‖x‖ = 1 := by
+    intro x hx
+    simp only [nona9Set, Finset.mem_image, Finset.mem_univ, true_and] at hx
+    rcases hx with ⟨k, rfl⟩
+    have hsq : ‖nona9 k‖ ^ 2 = 1 := by
+      rw [nona9, norm_sq_mkPt, Real.cos_sq_add_sin_sq]
+    nlinarith [norm_nonneg (nona9 k)]
+  exact not_dist_add_dist_eq_of_norm_eq_one
+    (hnorm_nona (f a) (hmem_nona a (hmem_tri 2)))
+    (hnorm_nona (f b) (hmem_nona b (hmem_tri 0)))
+    (hnorm_nona (f c) (hmem_nona c (hmem_tri 1)))
+    (fun h => hab (f.injective h))
+    (fun h => hbc (f.injective h))
+    hcol_img
 
 /-- Upper bound `minimalDistinctDistances ℝ² 9 ≤ 4`. -/
 lemma minimalDistinctDistances_nine_le_four :
