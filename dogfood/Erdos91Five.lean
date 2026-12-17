@@ -3,8 +3,7 @@ Statement from formal-conjectures, FormalConjectures/ErdosProblems/91.lean (Apac
 `Erdos91.erdos_91.variants.five : UniqueMinimizer 5` — for `n = 5`, all 5-point subsets
 of `ℝ²` minimizing the number of distinct distances are similar (the regular pentagon).
 
-次: Section 3 (`five_point_two_dist_structure`),
-Section 4 (`exists_dilationEquiv_of_dist_mul`) の順に `lean-worker` で `sorry` を埋める。
+次: Section 4 (`exists_dilationEquiv_of_dist_mul`) の `sorry` を `lean-worker` で埋める。
 
 Proof plan (ours; no paper read):
 1. Upper bound (`minimalDistinctDistances ℝ² 5 ≤ 2`): the regular pentagon
@@ -473,14 +472,381 @@ lemma eq_of_equidistant_from_equilateral {a b c u v : Plane} {r d : ℝ} (hr : 0
     (hua : dist u a ^ 2 = d) (hub : dist u b ^ 2 = d) (huc : dist u c ^ 2 = d)
     (hva : dist v a ^ 2 = d) (hvb : dist v b ^ 2 = d) (hvc : dist v c ^ 2 = d) :
     u = v := by
-  sorry
+  have hsq : ∀ x y : Plane, dist x y ^ 2 = (x 0 - y 0) ^ 2 + (x 1 - y 1) ^ 2 := by
+    intro x y
+    rw [EuclideanSpace.dist_sq_eq, Fin.sum_univ_two]
+    simp only [Real.dist_eq, sq_abs]
+  rw [hsq] at hab hbc hca hua hub huc hva hvb hvc
+  have hlin1 : (a 0 - b 0) * (u 0 - v 0) + (a 1 - b 1) * (u 1 - v 1) = 0 := by
+    have h1 : 2 * ((a 0 - b 0) * (u 0 - v 0) + (a 1 - b 1) * (u 1 - v 1)) =
+        ((u 0 - b 0) ^ 2 + (u 1 - b 1) ^ 2) - ((u 0 - a 0) ^ 2 + (u 1 - a 1) ^ 2) -
+        ((v 0 - b 0) ^ 2 + (v 1 - b 1) ^ 2) + ((v 0 - a 0) ^ 2 + (v 1 - a 1) ^ 2) := by ring
+    linarith
+  have hlin2 : (a 0 - c 0) * (u 0 - v 0) + (a 1 - c 1) * (u 1 - v 1) = 0 := by
+    have h2 : 2 * ((a 0 - c 0) * (u 0 - v 0) + (a 1 - c 1) * (u 1 - v 1)) =
+        ((u 0 - c 0) ^ 2 + (u 1 - c 1) ^ 2) - ((u 0 - a 0) ^ 2 + (u 1 - a 1) ^ 2) -
+        ((v 0 - c 0) ^ 2 + (v 1 - c 1) ^ 2) + ((v 0 - a 0) ^ 2 + (v 1 - a 1) ^ 2) := by ring
+    linarith
+  have hdet : (a 0 - b 0) * (a 1 - c 1) - (a 1 - b 1) * (a 0 - c 0) ≠ 0 := by
+    intro h0
+    have hdot : 2 * ((a 0 - b 0) * (a 0 - c 0) + (a 1 - b 1) * (a 1 - c 1)) = r := by
+      have hid : 2 * ((a 0 - b 0) * (a 0 - c 0) + (a 1 - b 1) * (a 1 - c 1)) =
+          ((a 0 - b 0) ^ 2 + (a 1 - b 1) ^ 2) + ((c 0 - a 0) ^ 2 + (c 1 - a 1) ^ 2) -
+          ((b 0 - c 0) ^ 2 + (b 1 - c 1) ^ 2) := by ring
+      linarith
+    have hac : (a 0 - c 0) ^ 2 + (a 1 - c 1) ^ 2 = r := by
+      have hid : (a 0 - c 0) ^ 2 + (a 1 - c 1) ^ 2 = (c 0 - a 0) ^ 2 + (c 1 - a 1) ^ 2 := by ring
+      linarith
+    have hlag :
+        4 * ((a 0 - b 0) * (a 1 - c 1) - (a 1 - b 1) * (a 0 - c 0)) ^ 2 =
+          4 * (((a 0 - b 0) ^ 2 + (a 1 - b 1) ^ 2) * ((a 0 - c 0) ^ 2 + (a 1 - c 1) ^ 2)) -
+          (2 * ((a 0 - b 0) * (a 0 - c 0) + (a 1 - b 1) * (a 1 - c 1))) ^ 2 := by ring
+    rw [h0, hab, hac, hdot] at hlag
+    nlinarith only [hr, hlag]
+  have ⟨hx, hy⟩ := AquiferMemo.eq_zero_of_two_linear hlin1 hlin2 hdet
+  ext i
+  fin_cases i
+  · exact sub_eq_zero.mp hx
+  · exact sub_eq_zero.mp hy
 
 /-- Every symmetric irreflexive 2-regular graph on `Fin 5` is isomorphic to the 5-cycle `C₅`. -/
 lemma exists_c5_perm_of_two_regular (adj : Fin 5 → Fin 5 → Prop) [DecidableRel adj]
     (hirr : ∀ i, ¬ adj i i) (hsym : ∀ i j, adj i j → adj j i)
     (hdeg : ∀ i, (Finset.univ.filter fun j => adj i j).card = 2) :
     ∃ σ : Equiv.Perm (Fin 5), ∀ i j : Fin 5, adj (σ i) (σ j) ↔ isC5Edge i j := by
-  sorry
+  have hnb : ∀ x : Fin 5, ∃ y z : Fin 5, y ≠ z ∧ ∀ j, adj x j ↔ j = y ∨ j = z := by
+    intro x
+    obtain ⟨y, z, hyz, hset⟩ := Finset.card_eq_two.mp (hdeg x)
+    refine ⟨y, z, hyz, fun j => ?_⟩
+    have := Finset.ext_iff.mp hset j
+    simpa using this
+  have hnb_other : ∀ {x u : Fin 5}, adj x u → ∃ w, w ≠ u ∧ ∀ j, adj x j ↔ j = u ∨ j = w := by
+    intro x u hxu
+    obtain ⟨a, b, hab, h⟩ := hnb x
+    rcases (h u).mp hxu with rfl | rfl
+    · exact ⟨b, hab.symm, h⟩
+    · exact ⟨a, hab, fun j => (h j).trans or_comm⟩
+  have hnb_pair : ∀ {x u v : Fin 5}, u ≠ v → adj x u → adj x v →
+      ∀ j, adj x j ↔ j = u ∨ j = v := by
+    intro x u v huv hxu hxv
+    obtain ⟨w, hwu, hw⟩ := hnb_other hxu
+    have hvw : v = w := by
+      rcases (hw v).mp hxv with rfl | rfl
+      · exact absurd rfl huv
+      · rfl
+    subst hvw
+    exact hw
+  obtain ⟨v1, v4, hv14, h0⟩ := hnb 0
+  have h01 : adj 0 v1 := (h0 v1).mpr (Or.inl rfl)
+  have h04 : adj 0 v4 := (h0 v4).mpr (Or.inr rfl)
+  have hv1_0 : v1 ≠ 0 := fun h => hirr 0 (h ▸ h01)
+  have hv4_0 : v4 ≠ 0 := fun h => hirr 0 (h ▸ h04)
+  obtain ⟨v2, hv2_0, h1⟩ := hnb_other (hsym 0 v1 h01)
+  have h12 : adj v1 v2 := (h1 v2).mpr (Or.inr rfl)
+  have hv2_1 : v2 ≠ v1 := fun h => hirr v1 (h ▸ h12)
+  obtain ⟨v3, hv3_0, h4⟩ := hnb_other (hsym 0 v4 h04)
+  have h43 : adj v4 v3 := (h4 v3).mpr (Or.inr rfl)
+  have hv3_4 : v3 ≠ v4 := fun h => hirr v4 (h ▸ h43)
+  have hv2_4 : v2 ≠ v4 := by
+    intro heq
+    subst v2
+    have h41 : adj v4 v1 := hsym v1 v4 h12
+    have h4' : ∀ j, adj v4 j ↔ j = 0 ∨ j = v1 := hnb_pair hv1_0.symm (hsym 0 v4 h04) h41
+    let S : Finset (Fin 5) := {0, v1, v4}
+    have hScard : S.card = 3 := by
+      simp [S, hv1_0.symm, hv4_0.symm, hv14]
+    have hex : ∃ w : Fin 5, w ∉ S := by
+      by_contra hall
+      push Not at hall
+      have hsub : (Finset.univ : Finset (Fin 5)) ⊆ S := fun w _ => hall w
+      have := Finset.card_le_card hsub
+      rw [Finset.card_univ, Fintype.card_fin, hScard] at this
+      omega
+    obtain ⟨w, hw⟩ := hex
+    obtain ⟨x, y, hxy, hwnb⟩ := hnb w
+    have hwx : adj w x := (hwnb x).mpr (Or.inl rfl)
+    have hwy : adj w y := (hwnb y).mpr (Or.inr rfl)
+    have hw_not_nb : ∀ z ∈ S, ¬ adj w z := by
+      intro z hz hwz
+      have hzw : adj z w := hsym w z hwz
+      simp only [S, Finset.mem_insert, Finset.mem_singleton] at hz
+      rcases hz with rfl | rfl | rfl
+      · rcases (h0 w).mp hzw with rfl | rfl <;> simp [S] at hw
+      · rcases (h1 w).mp hzw with rfl | rfl <;> simp [S] at hw
+      · rcases (h4' w).mp hzw with rfl | rfl <;> simp [S] at hw
+    have hxS : x ∉ S := fun hx => hw_not_nb x hx hwx
+    have hyS : y ∉ S := fun hy => hw_not_nb y hy hwy
+    have hxw : x ≠ w := fun h => hirr w (h ▸ hwx)
+    have hyw : y ≠ w := fun h => hirr w (h ▸ hwy)
+    let T : Finset (Fin 5) := {w, x, y}
+    have hTcard : T.card = 3 := by simp [T, hxw.symm, hyw.symm, hxy]
+    have hdisj : Disjoint S T := by
+      rw [Finset.disjoint_right]
+      intro z hz
+      simp only [T, Finset.mem_insert, Finset.mem_singleton] at hz
+      rcases hz with rfl | rfl | rfl <;> assumption
+    have hle : (S ∪ T).card ≤ 5 := by
+      simpa using Finset.card_le_univ (S ∪ T)
+    rw [Finset.card_union_of_disjoint hdisj, hScard, hTcard] at hle
+    omega
+  have hv3_1 : v3 ≠ v1 := by
+    intro heq
+    subst v3
+    have h14 : adj v1 v4 := hsym v4 v1 h43
+    rcases (h1 v4).mp h14 with h | h
+    · exact hv4_0 h
+    · exact hv2_4 h.symm
+  have hv3_2 : v3 ≠ v2 := by
+    intro heq
+    subst v3
+    have h2' : ∀ j, adj v2 j ↔ j = v1 ∨ j = v4 :=
+      hnb_pair hv14 (hsym v1 v2 h12) (hsym v4 v2 h43)
+    let S : Finset (Fin 5) := {0, v1, v2, v4}
+    have hScard : S.card = 4 := by
+      simp [S, hv1_0.symm, hv2_0.symm, hv4_0.symm, hv2_1.symm, hv14, hv2_4]
+    have hex : ∃ w : Fin 5, w ∉ S := by
+      by_contra hall
+      push Not at hall
+      have hsub : (Finset.univ : Finset (Fin 5)) ⊆ S := fun w _ => hall w
+      have := Finset.card_le_card hsub
+      rw [Finset.card_univ, Fintype.card_fin, hScard] at this
+      omega
+    obtain ⟨w, hw⟩ := hex
+    obtain ⟨x, _, _, hwnb⟩ := hnb w
+    have hwx : adj w x := (hwnb x).mpr (Or.inl rfl)
+    have hxw : adj x w := hsym w x hwx
+    have hne : x ≠ w := fun h => hirr w (h ▸ hwx)
+    have hxS : x ∈ S := by
+      by_contra hx
+      have hcard5 : (insert w S).card = 5 := by rw [Finset.card_insert_of_notMem hw, hScard]
+      have hall : insert w S = Finset.univ :=
+        Finset.eq_univ_of_card _ (by rw [hcard5, Fintype.card_fin])
+      have : x ∈ insert w S := hall ▸ Finset.mem_univ x
+      simp only [Finset.mem_insert] at this
+      rcases this with rfl | hmem
+      · exact hne rfl
+      · exact hx hmem
+    simp only [S, Finset.mem_insert, Finset.mem_singleton] at hxS
+    rcases hxS with rfl | rfl | rfl | rfl
+    · rcases (h0 w).mp hxw with rfl | rfl <;> simp [S] at hw
+    · rcases (h1 w).mp hxw with rfl | rfl <;> simp [S] at hw
+    · rcases (h2' w).mp hxw with rfl | rfl <;> simp [S] at hw
+    · rcases (h4 w).mp hxw with rfl | rfl <;> simp [S] at hw
+  let f : Fin 5 → Fin 5 := ![0, v1, v2, v3, v4]
+  have hf_inj : Function.Injective f := by
+    intro i j hij
+    fin_cases i <;> fin_cases j <;>
+      dsimp [f] at hij <;>
+      first | rfl | exact absurd hij hv1_0.symm | exact absurd hij hv2_0.symm |
+              exact absurd hij hv3_0.symm | exact absurd hij hv4_0.symm |
+              exact absurd hij hv1_0 | exact absurd hij hv2_0 |
+              exact absurd hij hv3_0 | exact absurd hij hv4_0 |
+              exact absurd hij hv2_1.symm | exact absurd hij hv3_1.symm |
+              exact absurd hij hv14 | exact absurd hij hv2_1 |
+              exact absurd hij hv3_2.symm | exact absurd hij hv2_4 |
+              exact absurd hij hv3_1 | exact absurd hij hv3_2 |
+              exact absurd hij hv3_4 | exact absurd hij hv14.symm |
+              exact absurd hij hv2_4.symm | exact absurd hij hv3_4.symm
+  let σ : Equiv.Perm (Fin 5) := Equiv.ofBijective f (Finite.injective_iff_bijective.mp hf_inj)
+  obtain ⟨w, hw1, h2w⟩ := hnb_other (hsym v1 v2 h12)
+  have hw_eq : w = v3 := by
+    have h2w' : adj v2 w := (h2w w).mpr (Or.inr rfl)
+    obtain ⟨k, hk⟩ := σ.surjective w
+    have hk' : f k = w := hk
+    fin_cases k <;> dsimp [f] at hk'
+    · subst hk'
+      rcases (h0 v2).mp (hsym v2 0 h2w') with h | h
+      · exact absurd h hv2_1
+      · exact absurd h hv2_4
+    · exact absurd hk'.symm hw1
+    · exact absurd (hk' ▸ h2w') (hirr v2)
+    · exact hk'.symm
+    · subst hk'
+      rcases (h4 v2).mp (hsym v2 v4 h2w') with h | h
+      · exact absurd h hv2_0
+      · exact absurd h hv3_2.symm
+  subst w
+  have h23 : adj v2 v3 := (h2w v3).mpr (Or.inr rfl)
+  have h3 : ∀ j, adj v3 j ↔ j = v2 ∨ j = v4 :=
+    hnb_pair hv2_4 (hsym v2 v3 h23) (hsym v4 v3 h43)
+  refine ⟨σ, fun i j => ?_⟩
+  fin_cases i <;> fin_cases j <;>
+    simp [σ, f, isC5Edge, h0, h1, h2w, h3, h4,
+      hv1_0, hv2_0, hv3_0, hv4_0, hv1_0.symm, hv2_0.symm, hv3_0.symm, hv4_0.symm,
+      hv2_1, hv2_1.symm, hv3_1, hv3_1.symm, hv14, hv14.symm,
+      hv3_2, hv3_2.symm, hv2_4, hv2_4.symm, hv3_4, hv3_4.symm]
+
+/-- Helper expressing the four `sDeg` values of a 4-point configuration in terms of
+6 edge booleans. -/
+private lemma sDeg_four_eq {q : Fin 4 → Plane} {s : ℝ}
+    {e01 e02 e03 e12 e13 e23 : Bool}
+    (h01 : e01 = true ↔ dist (q 0) (q 1) ^ 2 = s)
+    (h02 : e02 = true ↔ dist (q 0) (q 2) ^ 2 = s)
+    (h03 : e03 = true ↔ dist (q 0) (q 3) ^ 2 = s)
+    (h12 : e12 = true ↔ dist (q 1) (q 2) ^ 2 = s)
+    (h13 : e13 = true ↔ dist (q 1) (q 3) ^ 2 = s)
+    (h23 : e23 = true ↔ dist (q 2) (q 3) ^ 2 = s) :
+    sDeg q s 0 = e01.toNat + e02.toNat + e03.toNat ∧
+    sDeg q s 1 = e01.toNat + e12.toNat + e13.toNat ∧
+    sDeg q s 2 = e02.toNat + e12.toNat + e23.toNat ∧
+    sDeg q s 3 = e03.toNat + e13.toNat + e23.toNat := by
+  classical
+  have hif : ∀ {P : Prop} [Decidable P] {b : Bool}, (b = true ↔ P) →
+      (if P then 1 else 0) = b.toNat := by
+    intro P _ b hb
+    cases b <;> simp [← hb]
+  have h10 : e01 = true ↔ dist (q 1) (q 0) ^ 2 = s := by rw [dist_comm]; exact h01
+  have h20 : e02 = true ↔ dist (q 2) (q 0) ^ 2 = s := by rw [dist_comm]; exact h02
+  have h30 : e03 = true ↔ dist (q 3) (q 0) ^ 2 = s := by rw [dist_comm]; exact h03
+  have h21 : e12 = true ↔ dist (q 2) (q 1) ^ 2 = s := by rw [dist_comm]; exact h12
+  have h31 : e13 = true ↔ dist (q 3) (q 1) ^ 2 = s := by rw [dist_comm]; exact h13
+  have h32 : e23 = true ↔ dist (q 3) (q 2) ^ 2 = s := by rw [dist_comm]; exact h23
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · rw [sDeg, Finset.card_filter, Fin.sum_univ_four]
+    simp only [ne_eq, not_true_eq_false, false_and, ↓reduceIte, zero_add,
+      Fin.isValue, Fin.reduceEq, not_false_eq_true, true_and]
+    rw [hif h01, hif h02, hif h03]
+  · rw [sDeg, Finset.card_filter, Fin.sum_univ_four]
+    simp only [ne_eq, not_true_eq_false, false_and, ↓reduceIte, add_zero,
+      Fin.isValue, Fin.reduceEq, not_false_eq_true, true_and]
+    rw [hif h10, hif h12, hif h13]
+  · rw [sDeg, Finset.card_filter, Fin.sum_univ_four]
+    simp only [ne_eq, not_true_eq_false, false_and, ↓reduceIte, add_zero,
+      Fin.isValue, Fin.reduceEq, not_false_eq_true, true_and]
+    rw [hif h20, hif h21, hif h23]
+  · rw [sDeg, Finset.card_filter, Fin.sum_univ_four]
+    simp only [ne_eq, not_true_eq_false, false_and, ↓reduceIte, add_zero,
+      Fin.isValue, Fin.reduceEq, not_false_eq_true, true_and]
+    rw [hif h30, hif h31, hif h32]
+
+/-- Boolean checker for the `s = 3` degree condition on a `K₄`. -/
+private def k4Case2Bool (e01 e02 e03 e12 e13 e23 : Bool) : Bool :=
+  let d0 := e01.toNat + e02.toNat + e03.toNat
+  let d1 := e01.toNat + e12.toNat + e13.toNat
+  let d2 := e02.toNat + e12.toNat + e23.toNat
+  let d3 := e03.toNat + e13.toNat + e23.toNat
+  let sum := d0 + d1 + d2 + d3
+  (sum == 2) || (sum == 6 && (d0 == 0 || d1 == 0 || d2 == 0 || d3 == 0))
+
+/-- Boolean checker for the `s² - 4s + 1 = 0` degree condition on a `K₄`. -/
+private def k4Case4Bool (e01 e02 e03 e12 e13 e23 : Bool) : Bool :=
+  let d0 := e01.toNat + e02.toNat + e03.toNat
+  let d1 := e01.toNat + e12.toNat + e13.toNat
+  let d2 := e02.toNat + e12.toNat + e23.toNat
+  let d3 := e03.toNat + e13.toNat + e23.toNat
+  let sum := d0 + d1 + d2 + d3
+  (sum == 4 && (d0 == 0 || d1 == 0 || d2 == 0 || d3 == 0)) ||
+  (sum == 8 && (d0 == 3 || d1 == 3 || d2 == 3 || d3 == 3))
+
+/-- Boolean checker asserting that a 2-coloring of `K₅` contains a `true`-triangle
+whose complementary pair of vertices are both `false`-adjacent to all three triangle vertices. -/
+private def k5HasK3PairBool (b01 b02 b03 b04 b12 b13 b14 b23 b24 b34 : Bool) : Bool :=
+  (b23 && b24 && b34 && !b02 && !b03 && !b04 && !b12 && !b13 && !b14) ||
+  (b13 && b14 && b34 && !b01 && !b03 && !b04 && !b12 && !b23 && !b24) ||
+  (b12 && b14 && b24 && !b01 && !b02 && !b04 && !b13 && !b23 && !b34) ||
+  (b12 && b13 && b23 && !b01 && !b02 && !b03 && !b14 && !b24 && !b34) ||
+  (b03 && b04 && b34 && !b01 && !b13 && !b14 && !b02 && !b23 && !b24) ||
+  (b02 && b04 && b24 && !b01 && !b12 && !b14 && !b03 && !b23 && !b34) ||
+  (b02 && b03 && b23 && !b01 && !b12 && !b13 && !b04 && !b24 && !b34) ||
+  (b01 && b04 && b14 && !b02 && !b12 && !b24 && !b03 && !b13 && !b34) ||
+  (b01 && b03 && b13 && !b02 && !b12 && !b23 && !b04 && !b14 && !b34) ||
+  (b01 && b02 && b12 && !b03 && !b13 && !b23 && !b04 && !b14 && !b24)
+
+/-- No 2-coloring of `K₅` satisfies the `s² - 4s + 1 = 0` condition on all five `K₄` subgraphs. -/
+private lemma k5_case4_impossible (b01 b02 b03 b04 b12 b13 b14 b23 b24 b34 : Bool) :
+    (k4Case4Bool b12 b13 b14 b23 b24 b34 &&
+     k4Case4Bool b02 b03 b04 b23 b24 b34 &&
+     k4Case4Bool b01 b03 b04 b13 b14 b34 &&
+     k4Case4Bool b01 b02 b04 b12 b14 b24 &&
+     k4Case4Bool b01 b02 b03 b12 b13 b23) = false := by
+  revert b01 b02 b03 b04 b12 b13 b14 b23 b24 b34
+  decide
+
+/-- Every 2-coloring of `K₅` satisfying the `s = 3` condition on all five `K₄` subgraphs
+contains a `true`-triangle whose two remaining vertices have only `false`-edges to it. -/
+private lemma k5_case2_has_k3_pair (b01 b02 b03 b04 b12 b13 b14 b23 b24 b34 : Bool) :
+    (!(k4Case2Bool b12 b13 b14 b23 b24 b34 &&
+       k4Case2Bool b02 b03 b04 b23 b24 b34 &&
+       k4Case2Bool b01 b03 b04 b13 b14 b34 &&
+       k4Case2Bool b01 b02 b04 b12 b14 b24 &&
+       k4Case2Bool b01 b02 b03 b12 b13 b23) ||
+      k5HasK3PairBool b01 b02 b03 b04 b12 b13 b14 b23 b24 b34) = true := by
+  revert b01 b02 b03 b04 b12 b13 b14 b23 b24 b34
+  decide
+
+/-- Convert the `s = 3` degree condition on a `K₄` to `k4Case2Bool = true`. -/
+private lemma k4Case2Bool_of_sDeg {q : Fin 4 → Plane} {s : ℝ}
+    {e01 e02 e03 e12 e13 e23 : Bool}
+    (hd : sDeg q s 0 = e01.toNat + e02.toNat + e03.toNat ∧
+          sDeg q s 1 = e01.toNat + e12.toNat + e13.toNat ∧
+          sDeg q s 2 = e02.toNat + e12.toNat + e23.toNat ∧
+          sDeg q s 3 = e03.toNat + e13.toNat + e23.toNat)
+    (hc : (∑ i : Fin 4, sDeg q s i) = 2 ∨
+          ((∑ i : Fin 4, sDeg q s i) = 6 ∧ ∃ i, sDeg q s i = 0)) :
+    k4Case2Bool e01 e02 e03 e12 e13 e23 = true := by
+  obtain ⟨h0, h1, h2, h3⟩ := hd
+  rw [Fin.sum_univ_four] at hc
+  simp only [k4Case2Bool, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq]
+  rcases hc with h2' | ⟨h6', ⟨i, hi⟩⟩
+  · left; omega
+  · right
+    refine ⟨by omega, ?_⟩
+    fin_cases i
+    · left; left; left; change sDeg q s 0 = 0 at hi; omega
+    · left; left; right; change sDeg q s 1 = 0 at hi; omega
+    · left; right; change sDeg q s 2 = 0 at hi; omega
+    · right; change sDeg q s 3 = 0 at hi; omega
+
+/-- Convert the `s² - 4s + 1 = 0` degree condition on a `K₄` to `k4Case4Bool = true`. -/
+private lemma k4Case4Bool_of_sDeg {q : Fin 4 → Plane} {s : ℝ}
+    {e01 e02 e03 e12 e13 e23 : Bool}
+    (hd : sDeg q s 0 = e01.toNat + e02.toNat + e03.toNat ∧
+          sDeg q s 1 = e01.toNat + e12.toNat + e13.toNat ∧
+          sDeg q s 2 = e02.toNat + e12.toNat + e23.toNat ∧
+          sDeg q s 3 = e03.toNat + e13.toNat + e23.toNat)
+    (hc : ((∑ i : Fin 4, sDeg q s i) = 4 ∧ ∃ i, sDeg q s i = 0) ∨
+          ((∑ i : Fin 4, sDeg q s i) = 8 ∧ ∃ i, sDeg q s i = 3)) :
+    k4Case4Bool e01 e02 e03 e12 e13 e23 = true := by
+  obtain ⟨h0, h1, h2, h3⟩ := hd
+  rw [Fin.sum_univ_four] at hc
+  simp only [k4Case4Bool, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq]
+  rcases hc with ⟨h4', ⟨i, hi⟩⟩ | ⟨h8', ⟨i, hi⟩⟩
+  · left
+    refine ⟨by omega, ?_⟩
+    fin_cases i
+    · left; left; left; change sDeg q s 0 = 0 at hi; omega
+    · left; left; right; change sDeg q s 1 = 0 at hi; omega
+    · left; right; change sDeg q s 2 = 0 at hi; omega
+    · right; change sDeg q s 3 = 0 at hi; omega
+  · right
+    refine ⟨by omega, ?_⟩
+    fin_cases i
+    · left; left; left; change sDeg q s 0 = 3 at hi; omega
+    · left; left; right; change sDeg q s 1 = 3 at hi; omega
+    · left; right; change sDeg q s 2 = 3 at hi; omega
+    · right; change sDeg q s 3 = 3 at hi; omega
+
+/-- Five `K₄` subgraphs of `K₅` cannot all have degree sum `4` (`6 E = 20`). -/
+private lemma no_k5_sum4 (a01 a02 a03 a04 a12 a13 a14 a23 a24 a34 : ℕ)
+    (h0 : (a12 + a13 + a14) + (a12 + a23 + a24) + (a13 + a23 + a34) + (a14 + a24 + a34) = 4)
+    (h1 : (a02 + a03 + a04) + (a02 + a23 + a24) + (a03 + a23 + a34) + (a04 + a24 + a34) = 4)
+    (h2 : (a01 + a03 + a04) + (a01 + a13 + a14) + (a03 + a13 + a34) + (a04 + a14 + a34) = 4)
+    (h3 : (a01 + a02 + a04) + (a01 + a12 + a14) + (a02 + a12 + a24) + (a04 + a14 + a24) = 4)
+    (h4 : (a01 + a02 + a03) + (a01 + a12 + a13) + (a02 + a12 + a23) + (a03 + a13 + a23) = 4) :
+    False := by omega
+
+/-- If all five `K₄` subgraphs of `K₅` have degree sum `6`, every vertex of `K₅` has degree `2`. -/
+private lemma k5_two_reg_of_sum6 (a01 a02 a03 a04 a12 a13 a14 a23 a24 a34 : ℕ)
+    (h0 : (a12 + a13 + a14) + (a12 + a23 + a24) + (a13 + a23 + a34) + (a14 + a24 + a34) = 6)
+    (h1 : (a02 + a03 + a04) + (a02 + a23 + a24) + (a03 + a23 + a34) + (a04 + a24 + a34) = 6)
+    (h2 : (a01 + a03 + a04) + (a01 + a13 + a14) + (a03 + a13 + a34) + (a04 + a14 + a34) = 6)
+    (h3 : (a01 + a02 + a04) + (a01 + a12 + a14) + (a02 + a12 + a24) + (a04 + a14 + a24) = 6)
+    (h4 : (a01 + a02 + a03) + (a01 + a12 + a13) + (a02 + a12 + a23) + (a03 + a13 + a23) = 6) :
+    a01 + a02 + a03 + a04 = 2 ∧
+    a01 + a12 + a13 + a14 = 2 ∧
+    a02 + a12 + a23 + a24 = 2 ∧
+    a03 + a13 + a23 + a34 = 2 ∧
+    a04 + a14 + a24 + a34 = 2 := by omega
 
 /-- If five points in `ℝ²` have pairwise squared distances in `{1, s}` with `s > 1`, then
 `s² - 3s + 1 = 0` and up to permutation the `s`-edges form the 5-cycle `C₅`. -/
@@ -490,7 +856,240 @@ lemma rescaled_two_dist_structure {p : Fin 5 → Plane} {s : ℝ} (hs : 1 < s)
     ∃ σ : Equiv.Perm (Fin 5), ∀ i j : Fin 5, i ≠ j →
       (isC5Edge i j → dist (p (σ i)) (p (σ j)) ^ 2 = s) ∧
       (¬ isC5Edge i j → dist (p (σ i)) (p (σ j)) ^ 2 = 1) := by
-  sorry
+  classical
+  let b01 : Bool := decide (dist (p 0) (p 1) ^ 2 = s)
+  let b02 : Bool := decide (dist (p 0) (p 2) ^ 2 = s)
+  let b03 : Bool := decide (dist (p 0) (p 3) ^ 2 = s)
+  let b04 : Bool := decide (dist (p 0) (p 4) ^ 2 = s)
+  let b12 : Bool := decide (dist (p 1) (p 2) ^ 2 = s)
+  let b13 : Bool := decide (dist (p 1) (p 3) ^ 2 = s)
+  let b14 : Bool := decide (dist (p 1) (p 4) ^ 2 = s)
+  let b23 : Bool := decide (dist (p 2) (p 3) ^ 2 = s)
+  let b24 : Bool := decide (dist (p 2) (p 4) ^ 2 = s)
+  let b34 : Bool := decide (dist (p 3) (p 4) ^ 2 = s)
+  have hb01 : b01 = true ↔ dist (p 0) (p 1) ^ 2 = s := by simp [b01]
+  have hb02 : b02 = true ↔ dist (p 0) (p 2) ^ 2 = s := by simp [b02]
+  have hb03 : b03 = true ↔ dist (p 0) (p 3) ^ 2 = s := by simp [b03]
+  have hb04 : b04 = true ↔ dist (p 0) (p 4) ^ 2 = s := by simp [b04]
+  have hb12 : b12 = true ↔ dist (p 1) (p 2) ^ 2 = s := by simp [b12]
+  have hb13 : b13 = true ↔ dist (p 1) (p 3) ^ 2 = s := by simp [b13]
+  have hb14 : b14 = true ↔ dist (p 1) (p 4) ^ 2 = s := by simp [b14]
+  have hb23 : b23 = true ↔ dist (p 2) (p 3) ^ 2 = s := by simp [b23]
+  have hb24 : b24 = true ↔ dist (p 2) (p 4) ^ 2 = s := by simp [b24]
+  have hb34 : b34 = true ↔ dist (p 3) (p 4) ^ 2 = s := by simp [b34]
+  have hfalse : ∀ {i j : Fin 5}, i ≠ j → decide (dist (p i) (p j) ^ 2 = s) = false →
+      dist (p i) (p j) ^ 2 = 1 := by
+    intro i j hij hf
+    rcases hdist i j hij with h | h
+    · exact h
+    · simp [h] at hf
+  have hsub_dist : ∀ (f : Fin 4 → Fin 5), Function.Injective f →
+      ∀ i j : Fin 4, i ≠ j →
+        dist ((p ∘ f) i) ((p ∘ f) j) ^ 2 = 1 ∨ dist ((p ∘ f) i) ((p ∘ f) j) ^ 2 = s :=
+    fun f hf i j hij => hdist (f i) (f j) (hf.ne hij)
+  let f0 : Fin 4 → Fin 5 := ![1, 2, 3, 4]
+  let f1 : Fin 4 → Fin 5 := ![0, 2, 3, 4]
+  let f2 : Fin 4 → Fin 5 := ![0, 1, 3, 4]
+  let f3 : Fin 4 → Fin 5 := ![0, 1, 2, 4]
+  let f4 : Fin 4 → Fin 5 := ![0, 1, 2, 3]
+  have hk0 := k4_classify hs (hsub_dist f0 (by decide))
+  have hk1 := k4_classify hs (hsub_dist f1 (by decide))
+  have hk2 := k4_classify hs (hsub_dist f2 (by decide))
+  have hk3 := k4_classify hs (hsub_dist f3 (by decide))
+  have hk4 := k4_classify hs (hsub_dist f4 (by decide))
+  have hd0 := sDeg_four_eq (q := p ∘ f0) hb12 hb13 hb14 hb23 hb24 hb34
+  have hd1 := sDeg_four_eq (q := p ∘ f1) hb02 hb03 hb04 hb23 hb24 hb34
+  have hd2 := sDeg_four_eq (q := p ∘ f2) hb01 hb03 hb04 hb13 hb14 hb34
+  have hd3 := sDeg_four_eq (q := p ∘ f3) hb01 hb02 hb04 hb12 hb14 hb24
+  have hd4 := sDeg_four_eq (q := p ∘ f4) hb01 hb02 hb03 hb12 hb13 hb23
+  have hsum4 : ∀ q : Fin 4 → Plane,
+      (∑ i : Fin 4, sDeg q s i) = sDeg q s 0 + sDeg q s 1 + sDeg q s 2 + sDeg q s 3 :=
+    fun q => Fin.sum_univ_four _
+  rcases hk0 with ⟨hs2, hs0, _⟩ | ⟨hs3, hc0⟩ | ⟨hpoly, hs0, _⟩ | ⟨hpoly4, hc0⟩
+  · -- Case `s = 2`: sum of the five `K₄` degree sums is `20 = 6 * E`, impossible.
+    have hs1 : (∑ i : Fin 4, sDeg (p ∘ f1) s i) = 4 := by
+      rcases hk1 with ⟨_, h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ <;> first | exact h | nlinarith only [hs, hs2, h]
+    have hs2' : (∑ i : Fin 4, sDeg (p ∘ f2) s i) = 4 := by
+      rcases hk2 with ⟨_, h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ <;> first | exact h | nlinarith only [hs, hs2, h]
+    have hs3' : (∑ i : Fin 4, sDeg (p ∘ f3) s i) = 4 := by
+      rcases hk3 with ⟨_, h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ <;> first | exact h | nlinarith only [hs, hs2, h]
+    have hs4' : (∑ i : Fin 4, sDeg (p ∘ f4) s i) = 4 := by
+      rcases hk4 with ⟨_, h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ <;> first | exact h | nlinarith only [hs, hs2, h]
+    rw [hsum4, hd0.1, hd0.2.1, hd0.2.2.1, hd0.2.2.2] at hs0
+    rw [hsum4, hd1.1, hd1.2.1, hd1.2.2.1, hd1.2.2.2] at hs1
+    rw [hsum4, hd2.1, hd2.2.1, hd2.2.2.1, hd2.2.2.2] at hs2'
+    rw [hsum4, hd3.1, hd3.2.1, hd3.2.2.1, hd3.2.2.2] at hs3'
+    rw [hsum4, hd4.1, hd4.2.1, hd4.2.2.1, hd4.2.2.2] at hs4'
+    exact absurd (no_k5_sum4 _ _ _ _ _ _ _ _ _ _ hs0 hs1 hs2' hs3' hs4') id
+  · -- Case `s = 3`: must contain a `K₃` with two vertices equidistant (`1`) from all three.
+    have hc1 : (∑ i : Fin 4, sDeg (p ∘ f1) s i) = 2 ∨
+        ((∑ i : Fin 4, sDeg (p ∘ f1) s i) = 6 ∧ ∃ i, sDeg (p ∘ f1) s i = 0) := by
+      rcases hk1 with ⟨h, _⟩ | ⟨_, h⟩ | ⟨h, _⟩ | ⟨h, _⟩ <;> first | exact h | nlinarith only [hs, hs3, h]
+    have hc2 : (∑ i : Fin 4, sDeg (p ∘ f2) s i) = 2 ∨
+        ((∑ i : Fin 4, sDeg (p ∘ f2) s i) = 6 ∧ ∃ i, sDeg (p ∘ f2) s i = 0) := by
+      rcases hk2 with ⟨h, _⟩ | ⟨_, h⟩ | ⟨h, _⟩ | ⟨h, _⟩ <;> first | exact h | nlinarith only [hs, hs3, h]
+    have hc3 : (∑ i : Fin 4, sDeg (p ∘ f3) s i) = 2 ∨
+        ((∑ i : Fin 4, sDeg (p ∘ f3) s i) = 6 ∧ ∃ i, sDeg (p ∘ f3) s i = 0) := by
+      rcases hk3 with ⟨h, _⟩ | ⟨_, h⟩ | ⟨h, _⟩ | ⟨h, _⟩ <;> first | exact h | nlinarith only [hs, hs3, h]
+    have hc4 : (∑ i : Fin 4, sDeg (p ∘ f4) s i) = 2 ∨
+        ((∑ i : Fin 4, sDeg (p ∘ f4) s i) = 6 ∧ ∃ i, sDeg (p ∘ f4) s i = 0) := by
+      rcases hk4 with ⟨h, _⟩ | ⟨_, h⟩ | ⟨h, _⟩ | ⟨h, _⟩ <;> first | exact h | nlinarith only [hs, hs3, h]
+    have hb := k5_case2_has_k3_pair b01 b02 b03 b04 b12 b13 b14 b23 b24 b34
+    rw [k4Case2Bool_of_sDeg hd0 hc0, k4Case2Bool_of_sDeg hd1 hc1, k4Case2Bool_of_sDeg hd2 hc2,
+      k4Case2Bool_of_sDeg hd3 hc3, k4Case2Bool_of_sDeg hd4 hc4] at hb
+    simp only [Bool.and_self, Bool.not_true, Bool.false_or] at hb
+    have hcontra : ∀ a b c u v : Fin 5, u ≠ v →
+        dist (p a) (p b) ^ 2 = s → dist (p b) (p c) ^ 2 = s → dist (p c) (p a) ^ 2 = s →
+        dist (p u) (p a) ^ 2 = 1 → dist (p u) (p b) ^ 2 = 1 → dist (p u) (p c) ^ 2 = 1 →
+        dist (p v) (p a) ^ 2 = 1 → dist (p v) (p b) ^ 2 = 1 → dist (p v) (p c) ^ 2 = 1 →
+        False := by
+      intro a b c u v huv hab hbc hca hua hub huc hva hvb hvc
+      have heq : p u = p v :=
+        eq_of_equidistant_from_equilateral (by linarith) hab hbc hca hua hub huc hva hvb hvc
+      have h0 : dist (p u) (p v) ^ 2 = 0 := by simp [heq]
+      rcases hdist u v huv with h | h <;> linarith
+    have hsym_sq : ∀ x y : Plane, dist x y ^ 2 = dist y x ^ 2 := fun x y => by rw [dist_comm]
+    simp only [k5HasK3PairBool, Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true',
+      or_assoc] at hb
+    exfalso
+    rcases hb with
+      ⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩ |
+      ⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩ |
+      ⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩ |
+      ⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩ |
+      ⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩ |
+      ⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩ |
+      ⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩ |
+      ⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩ |
+      ⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩ |
+      ⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩
+    · exact hcontra 2 3 4 0 1 (by decide) (hb23.mp h1) (hb34.mp h3)
+        (hsym_sq _ _ ▸ hb24.mp h2) (hfalse (by decide) h4) (hfalse (by decide) h5)
+        (hfalse (by decide) h6) (hfalse (by decide) h7) (hfalse (by decide) h8)
+        (hfalse (by decide) h9)
+    · exact hcontra 1 3 4 0 2 (by decide) (hb13.mp h1) (hb34.mp h3)
+        (hsym_sq _ _ ▸ hb14.mp h2) (hfalse (by decide) h4) (hfalse (by decide) h5)
+        (hfalse (by decide) h6) (hsym_sq _ _ ▸ hfalse (by decide) h7)
+        (hfalse (by decide) h8) (hfalse (by decide) h9)
+    · exact hcontra 1 2 4 0 3 (by decide) (hb12.mp h1) (hb24.mp h3)
+        (hsym_sq _ _ ▸ hb14.mp h2) (hfalse (by decide) h4) (hfalse (by decide) h5)
+        (hfalse (by decide) h6) (hsym_sq _ _ ▸ hfalse (by decide) h7)
+        (hsym_sq _ _ ▸ hfalse (by decide) h8) (hfalse (by decide) h9)
+    · exact hcontra 1 2 3 0 4 (by decide) (hb12.mp h1) (hb23.mp h3)
+        (hsym_sq _ _ ▸ hb13.mp h2) (hfalse (by decide) h4) (hfalse (by decide) h5)
+        (hfalse (by decide) h6) (hsym_sq _ _ ▸ hfalse (by decide) h7)
+        (hsym_sq _ _ ▸ hfalse (by decide) h8) (hsym_sq _ _ ▸ hfalse (by decide) h9)
+    · exact hcontra 0 3 4 1 2 (by decide) (hb03.mp h1) (hb34.mp h3)
+        (hsym_sq _ _ ▸ hb04.mp h2) (hsym_sq _ _ ▸ hfalse (by decide) h4)
+        (hfalse (by decide) h5) (hfalse (by decide) h6) (hsym_sq _ _ ▸ hfalse (by decide) h7)
+        (hfalse (by decide) h8) (hfalse (by decide) h9)
+    · exact hcontra 0 2 4 1 3 (by decide) (hb02.mp h1) (hb24.mp h3)
+        (hsym_sq _ _ ▸ hb04.mp h2) (hsym_sq _ _ ▸ hfalse (by decide) h4)
+        (hfalse (by decide) h5) (hfalse (by decide) h6) (hsym_sq _ _ ▸ hfalse (by decide) h7)
+        (hsym_sq _ _ ▸ hfalse (by decide) h8) (hfalse (by decide) h9)
+    · exact hcontra 0 2 3 1 4 (by decide) (hb02.mp h1) (hb23.mp h3)
+        (hsym_sq _ _ ▸ hb03.mp h2) (hsym_sq _ _ ▸ hfalse (by decide) h4)
+        (hfalse (by decide) h5) (hfalse (by decide) h6) (hsym_sq _ _ ▸ hfalse (by decide) h7)
+        (hsym_sq _ _ ▸ hfalse (by decide) h8) (hsym_sq _ _ ▸ hfalse (by decide) h9)
+    · exact hcontra 0 1 4 2 3 (by decide) (hb01.mp h1) (hb14.mp h3)
+        (hsym_sq _ _ ▸ hb04.mp h2) (hsym_sq _ _ ▸ hfalse (by decide) h4)
+        (hsym_sq _ _ ▸ hfalse (by decide) h5) (hfalse (by decide) h6)
+        (hsym_sq _ _ ▸ hfalse (by decide) h7) (hsym_sq _ _ ▸ hfalse (by decide) h8)
+        (hfalse (by decide) h9)
+    · exact hcontra 0 1 3 2 4 (by decide) (hb01.mp h1) (hb13.mp h3)
+        (hsym_sq _ _ ▸ hb03.mp h2) (hsym_sq _ _ ▸ hfalse (by decide) h4)
+        (hsym_sq _ _ ▸ hfalse (by decide) h5) (hfalse (by decide) h6)
+        (hsym_sq _ _ ▸ hfalse (by decide) h7) (hsym_sq _ _ ▸ hfalse (by decide) h8)
+        (hsym_sq _ _ ▸ hfalse (by decide) h9)
+    · exact hcontra 0 1 2 3 4 (by decide) (hb01.mp h1) (hb12.mp h3)
+        (hsym_sq _ _ ▸ hb02.mp h2) (hsym_sq _ _ ▸ hfalse (by decide) h4)
+        (hsym_sq _ _ ▸ hfalse (by decide) h5) (hsym_sq _ _ ▸ hfalse (by decide) h6)
+        (hsym_sq _ _ ▸ hfalse (by decide) h7) (hsym_sq _ _ ▸ hfalse (by decide) h8)
+        (hsym_sq _ _ ▸ hfalse (by decide) h9)
+  · -- Case `s² - 3s + 1 = 0`: every `K₄` has degree sum 6, so the `s`-graph is 2-regular.
+    have hs1 : (∑ i : Fin 4, sDeg (p ∘ f1) s i) = 6 := by
+      rcases hk1 with ⟨h, _⟩ | ⟨h, _⟩ | ⟨_, h, _⟩ | ⟨h, _⟩ <;> first | exact h | nlinarith only [hs, hpoly, h]
+    have hs2' : (∑ i : Fin 4, sDeg (p ∘ f2) s i) = 6 := by
+      rcases hk2 with ⟨h, _⟩ | ⟨h, _⟩ | ⟨_, h, _⟩ | ⟨h, _⟩ <;> first | exact h | nlinarith only [hs, hpoly, h]
+    have hs3' : (∑ i : Fin 4, sDeg (p ∘ f3) s i) = 6 := by
+      rcases hk3 with ⟨h, _⟩ | ⟨h, _⟩ | ⟨_, h, _⟩ | ⟨h, _⟩ <;> first | exact h | nlinarith only [hs, hpoly, h]
+    have hs4' : (∑ i : Fin 4, sDeg (p ∘ f4) s i) = 6 := by
+      rcases hk4 with ⟨h, _⟩ | ⟨h, _⟩ | ⟨_, h, _⟩ | ⟨h, _⟩ <;> first | exact h | nlinarith only [hs, hpoly, h]
+    rw [hsum4, hd0.1, hd0.2.1, hd0.2.2.1, hd0.2.2.2] at hs0
+    rw [hsum4, hd1.1, hd1.2.1, hd1.2.2.1, hd1.2.2.2] at hs1
+    rw [hsum4, hd2.1, hd2.2.1, hd2.2.2.1, hd2.2.2.2] at hs2'
+    rw [hsum4, hd3.1, hd3.2.1, hd3.2.2.1, hd3.2.2.2] at hs3'
+    rw [hsum4, hd4.1, hd4.2.1, hd4.2.2.1, hd4.2.2.2] at hs4'
+    obtain ⟨hdeg0, hdeg1, hdeg2, hdeg3, hdeg4⟩ :=
+      k5_two_reg_of_sum6 _ _ _ _ _ _ _ _ _ _ hs0 hs1 hs2' hs3' hs4'
+    let adj : Fin 5 → Fin 5 → Prop := fun i j => i ≠ j ∧ dist (p i) (p j) ^ 2 = s
+    have hif : ∀ {P : Prop} [Decidable P] {b : Bool}, (b = true ↔ P) →
+        (if P then 1 else 0) = b.toNat := by
+      intro P _ b hb
+      cases b <;> simp [← hb]
+    have hdeg : ∀ i : Fin 5, (Finset.univ.filter fun j => adj i j).card = 2 := by
+      have hb10 : b01 = true ↔ dist (p 1) (p 0) ^ 2 = s := by rw [dist_comm]; exact hb01
+      have hb20 : b02 = true ↔ dist (p 2) (p 0) ^ 2 = s := by rw [dist_comm]; exact hb02
+      have hb30 : b03 = true ↔ dist (p 3) (p 0) ^ 2 = s := by rw [dist_comm]; exact hb03
+      have hb40 : b04 = true ↔ dist (p 4) (p 0) ^ 2 = s := by rw [dist_comm]; exact hb04
+      have hb21 : b12 = true ↔ dist (p 2) (p 1) ^ 2 = s := by rw [dist_comm]; exact hb12
+      have hb31 : b13 = true ↔ dist (p 3) (p 1) ^ 2 = s := by rw [dist_comm]; exact hb13
+      have hb41 : b14 = true ↔ dist (p 4) (p 1) ^ 2 = s := by rw [dist_comm]; exact hb14
+      have hb32 : b23 = true ↔ dist (p 3) (p 2) ^ 2 = s := by rw [dist_comm]; exact hb23
+      have hb42 : b24 = true ↔ dist (p 4) (p 2) ^ 2 = s := by rw [dist_comm]; exact hb24
+      have hb43 : b34 = true ↔ dist (p 4) (p 3) ^ 2 = s := by rw [dist_comm]; exact hb34
+      intro i
+      fin_cases i
+      · change (Finset.univ.filter fun j => adj 0 j).card = 2
+        rw [Finset.card_filter, Fin.sum_univ_five]
+        simp only [adj, ne_eq, not_true_eq_false, false_and, ↓reduceIte, zero_add,
+          Fin.isValue, Fin.reduceEq, not_false_eq_true, true_and]
+        rw [hif hb01, hif hb02, hif hb03, hif hb04]; exact hdeg0
+      · change (Finset.univ.filter fun j => adj 1 j).card = 2
+        rw [Finset.card_filter, Fin.sum_univ_five]
+        simp only [adj, ne_eq, not_true_eq_false, false_and, ↓reduceIte, add_zero,
+          Fin.isValue, Fin.reduceEq, not_false_eq_true, true_and]
+        rw [hif hb10, hif hb12, hif hb13, hif hb14]; exact hdeg1
+      · change (Finset.univ.filter fun j => adj 2 j).card = 2
+        rw [Finset.card_filter, Fin.sum_univ_five]
+        simp only [adj, ne_eq, not_true_eq_false, false_and, ↓reduceIte, add_zero,
+          Fin.isValue, Fin.reduceEq, not_false_eq_true, true_and]
+        rw [hif hb20, hif hb21, hif hb23, hif hb24]; exact hdeg2
+      · change (Finset.univ.filter fun j => adj 3 j).card = 2
+        rw [Finset.card_filter, Fin.sum_univ_five]
+        simp only [adj, ne_eq, not_true_eq_false, false_and, ↓reduceIte, add_zero,
+          Fin.isValue, Fin.reduceEq, not_false_eq_true, true_and]
+        rw [hif hb30, hif hb31, hif hb32, hif hb34]; exact hdeg3
+      · change (Finset.univ.filter fun j => adj 4 j).card = 2
+        rw [Finset.card_filter, Fin.sum_univ_five]
+        simp only [adj, ne_eq, not_true_eq_false, false_and, ↓reduceIte, add_zero,
+          Fin.isValue, Fin.reduceEq, not_false_eq_true, true_and]
+        rw [hif hb40, hif hb41, hif hb42, hif hb43]; exact hdeg4
+    obtain ⟨σ, hσ⟩ := exists_c5_perm_of_two_regular adj
+      (fun i h => h.1 rfl)
+      (fun i j h => ⟨h.1.symm, by rw [dist_comm]; exact h.2⟩)
+      hdeg
+    refine ⟨hpoly, σ, fun i j hij => ⟨fun hc5 => ((hσ i j).mpr hc5).2, fun hnc5 => ?_⟩⟩
+    rcases hdist (σ i) (σ j) (σ.injective.ne hij) with h | h
+    · exact h
+    · exact absurd ((hσ i j).mp ⟨σ.injective.ne hij, h⟩) hnc5
+  · -- Case `s² - 4s + 1 = 0`: impossible on 5 vertices.
+    have hc1 : ((∑ i : Fin 4, sDeg (p ∘ f1) s i) = 4 ∧ ∃ i, sDeg (p ∘ f1) s i = 0) ∨
+        ((∑ i : Fin 4, sDeg (p ∘ f1) s i) = 8 ∧ ∃ i, sDeg (p ∘ f1) s i = 3) := by
+      rcases hk1 with ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ | ⟨_, h⟩ <;> first | exact h | nlinarith only [hs, hpoly4, h]
+    have hc2 : ((∑ i : Fin 4, sDeg (p ∘ f2) s i) = 4 ∧ ∃ i, sDeg (p ∘ f2) s i = 0) ∨
+        ((∑ i : Fin 4, sDeg (p ∘ f2) s i) = 8 ∧ ∃ i, sDeg (p ∘ f2) s i = 3) := by
+      rcases hk2 with ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ | ⟨_, h⟩ <;> first | exact h | nlinarith only [hs, hpoly4, h]
+    have hc3 : ((∑ i : Fin 4, sDeg (p ∘ f3) s i) = 4 ∧ ∃ i, sDeg (p ∘ f3) s i = 0) ∨
+        ((∑ i : Fin 4, sDeg (p ∘ f3) s i) = 8 ∧ ∃ i, sDeg (p ∘ f3) s i = 3) := by
+      rcases hk3 with ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ | ⟨_, h⟩ <;> first | exact h | nlinarith only [hs, hpoly4, h]
+    have hc4 : ((∑ i : Fin 4, sDeg (p ∘ f4) s i) = 4 ∧ ∃ i, sDeg (p ∘ f4) s i = 0) ∨
+        ((∑ i : Fin 4, sDeg (p ∘ f4) s i) = 8 ∧ ∃ i, sDeg (p ∘ f4) s i = 3) := by
+      rcases hk4 with ⟨h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ | ⟨_, h⟩ <;> first | exact h | nlinarith only [hs, hpoly4, h]
+    have hbot := k5_case4_impossible b01 b02 b03 b04 b12 b13 b14 b23 b24 b34
+    rw [k4Case4Bool_of_sDeg hd0 hc0, k4Case4Bool_of_sDeg hd1 hc1, k4Case4Bool_of_sDeg hd2 hc2,
+      k4Case4Bool_of_sDeg hd3 hc3, k4Case4Bool_of_sDeg hd4 hc4] at hbot
+    simp at hbot
 
 /-- Every 5-point subset of `ℝ²` with at most 2 distinct distances admits a `Fin 5`
 enumeration whose squared distances are `a² * s` on `C₅` and `a²` off `C₅`, where
@@ -503,7 +1102,96 @@ lemma five_point_two_dist_structure {A : Finset Plane}
       ∀ i j : Fin 5, i ≠ j →
         (isC5Edge i j → dist (p i) (p j) ^ 2 = a ^ 2 * s) ∧
         (¬ isC5Edge i j → dist (p i) (p j) ^ 2 = a ^ 2) := by
-  sorry
+  let e : A ≃ Fin 5 := Finset.equivFinOfCardEq hcard
+  let p₀ : Fin 5 → Plane := fun i => (e.symm i : Plane)
+  have hp₀_inj : Function.Injective p₀ := fun i j h => e.symm.injective (Subtype.ext h)
+  have hp₀_mem : ∀ i, p₀ i ∈ A := fun i => (e.symm i).2
+  have hp₀_img : Finset.univ.image p₀ = A := by
+    ext x
+    simp only [Finset.mem_image, Finset.mem_univ, true_and]
+    constructor
+    · rintro ⟨i, rfl⟩; exact hp₀_mem i
+    · intro hx; exact ⟨e ⟨x, hx⟩, by simp [p₀]⟩
+  let D : Finset ℝ := distanceSet A
+  have hD_card : D.card ≤ 2 := hdist
+  have hD_mem : ∀ i j : Fin 5, i ≠ j → dist (p₀ i) (p₀ j) ∈ D := by
+    intro i j hij
+    simp only [D, distanceSet, Finset.mem_image, Finset.mem_offDiag]
+    exact ⟨(p₀ i, p₀ j), ⟨hp₀_mem i, hp₀_mem j, hp₀_inj.ne hij⟩, rfl⟩
+  have hD_pos : ∀ r ∈ D, 0 < r := by
+    intro r hr
+    simp only [D, distanceSet, Finset.mem_image, Finset.mem_offDiag] at hr
+    rcases hr with ⟨⟨x, y⟩, ⟨_, _, hxy⟩, rfl⟩
+    exact dist_pos.mpr hxy
+  have hD_ne : D.Nonempty := ⟨dist (p₀ 0) (p₀ 1), hD_mem 0 1 (by decide)⟩
+  let a : ℝ := D.min' hD_ne
+  have ha : 0 < a := hD_pos a (Finset.min'_mem D hD_ne)
+  have hs_ex : ∃ s : ℝ, 1 < s ∧ ∀ r ∈ D, r ^ 2 = a ^ 2 ∨ r ^ 2 = a ^ 2 * s := by
+    have h1le : 1 ≤ D.card := Finset.Nonempty.card_pos hD_ne
+    rcases (by omega : D.card = 1 ∨ D.card = 2) with h1 | h2
+    · refine ⟨2, by norm_num, fun r hr => Or.inl ?_⟩
+      obtain ⟨x, hx⟩ := Finset.card_eq_one.mp h1
+      have ha_mem : a ∈ D := Finset.min'_mem D hD_ne
+      rw [hx, Finset.mem_singleton] at ha_mem hr
+      rw [hr, ha_mem]
+    · let b : ℝ := D.max' hD_ne
+      have ha_mem : a ∈ D := Finset.min'_mem D hD_ne
+      have hb_mem : b ∈ D := Finset.max'_mem D hD_ne
+      have hab : a < b := by
+        rcases lt_or_eq_of_le (Finset.min'_le D b hb_mem) with hlt | heq
+        · exact hlt
+        · exfalso
+          have hsub : D ⊆ {a} := by
+            intro r hr
+            have h1' : a ≤ r := Finset.min'_le D r hr
+            have h2' : r ≤ b := Finset.le_max' D r hr
+            have heq' : a = b := heq
+            rw [Finset.mem_singleton]
+            exact le_antisymm (h2'.trans heq'.symm.le) h1'
+          have hle := Finset.card_le_card hsub
+          simp at hle
+          omega
+      have hD_eq : ({a, b} : Finset ℝ) = D := by
+        apply Finset.eq_of_subset_of_card_le
+        · intro r hr
+          simp only [Finset.mem_insert, Finset.mem_singleton] at hr
+          rcases hr with rfl | rfl <;> assumption
+        · rw [Finset.card_pair hab.ne, h2]
+      refine ⟨(b / a) ^ 2, ?_, fun r hr => ?_⟩
+      · have h1lt : 1 < b / a := (one_lt_div ha).mpr hab
+        nlinarith
+      · rw [← hD_eq, Finset.mem_insert, Finset.mem_singleton] at hr
+        rcases hr with rfl | rfl
+        · exact Or.inl rfl
+        · right; field_simp
+  obtain ⟨s, hs, hD_sq⟩ := hs_ex
+  let q : Fin 5 → Plane := fun i => a⁻¹ • p₀ i
+  have hq_dist : ∀ i j : Fin 5, dist (q i) (q j) ^ 2 = a⁻¹ ^ 2 * dist (p₀ i) (p₀ j) ^ 2 := by
+    intro i j
+    simp only [q, dist_smul₀, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr ha), mul_pow]
+  have hq_two : ∀ i j : Fin 5, i ≠ j →
+      dist (q i) (q j) ^ 2 = 1 ∨ dist (q i) (q j) ^ 2 = s := by
+    intro i j hij
+    rw [hq_dist]
+    rcases hD_sq (dist (p₀ i) (p₀ j)) (hD_mem i j hij) with h | h
+    · left; rw [h]; field_simp
+    · right; rw [h]; field_simp
+  obtain ⟨hpoly, σ, hσ⟩ := rescaled_two_dist_structure hs hq_two
+  refine ⟨p₀ ∘ σ, a, s, ha, hs, hpoly, ?_, fun i j hij => ⟨fun hc5 => ?_, fun hnc5 => ?_⟩⟩
+  · rw [← hp₀_img]
+    ext x
+    simp only [Finset.mem_image, Finset.mem_univ, true_and, Function.comp_apply]
+    constructor
+    · rintro ⟨i, rfl⟩; exact ⟨σ i, rfl⟩
+    · rintro ⟨i, rfl⟩; exact ⟨σ.symm i, by simp⟩
+  · have h := (hσ i j hij).1 hc5
+    rw [hq_dist] at h
+    field_simp at h
+    exact h
+  · have h := (hσ i j hij).2 hnc5
+    rw [hq_dist] at h
+    field_simp at h
+    exact h
 
 -- ### Section 4: Planar similarity extension and main theorem
 
