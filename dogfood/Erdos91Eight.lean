@@ -2209,20 +2209,547 @@ lemma ZPhi.eval_mul (x y : ZPhi) : (ZPhi.mul x y).eval = x.eval * y.eval := by
 
 -- ### Section 5: Ruling out 8 points for `seedSquare`, `seedRhombus`, `seedTriCenter`
 
+/-- Construct equality `p = mkPt x y` from the two coordinates of `p`. -/
+private lemma plane_eq_mkPt {p : Plane} {x y : ℝ}
+    (hx : p.ofLp 0 = x) (hy : p.ofLp 1 = y) : p = mkPt x y := by
+  ext i
+  fin_cases i
+  · simpa [mkPt] using hx
+  · simpa [mkPt] using hy
+
+/-- Squared distance from `p : Plane` to `mkPt a b`. -/
+private lemma dist_sq_mkPt_right (p : Plane) (a b : ℝ) :
+    dist p (mkPt a b) ^ 2 = (p.ofLp 0 - a) ^ 2 + (p.ofLp 1 - b) ^ 2 := by
+  rw [EuclideanSpace.dist_sq_eq, Fin.sum_univ_two]
+  simp [mkPt, Real.dist_eq]
+
+/-- Injectivity of a 4-point seed from positivity of off-diagonal squared distances. -/
+private lemma seed_injective_of_dist_sq_pos {seed : Fin 4 → Plane}
+    (h : ∀ i j : Fin 4, i ≠ j → 0 < dist (seed i) (seed j) ^ 2) :
+    Function.Injective seed := by
+  intro i j hij
+  by_contra hne
+  have hpos := h i j hne
+  rw [hij, dist_self] at hpos
+  norm_num at hpos
+
+/-- If every point of `A \ Q` (for an injective 4-point seed `Q ⊆ A`, `|A| = 8`) falls into one of
+3 buckets with at most one point of `A \ Q` per bucket, we obtain a contradiction. -/
+private lemma false_of_three_buckets {A : Finset Plane} {seed : Fin 4 → Plane}
+    (hcard : A.card = 8) (hinj : Function.Injective seed) (hseed : ∀ i, seed i ∈ A)
+    (P : Plane → Fin 3 → Prop)
+    (hex : ∀ p ∈ A \ Finset.univ.image seed, ∃ b : Fin 3, P p b)
+    (huniq : ∀ p ∈ A \ Finset.univ.image seed, ∀ q ∈ A \ Finset.univ.image seed,
+      ∀ b : Fin 3, P p b → P q b → p = q) : False := by
+  classical
+  let Q : Finset Plane := Finset.univ.image seed
+  have hQsub : Q ⊆ A := by
+    intro x hx
+    rcases Finset.mem_image.mp hx with ⟨i, _, rfl⟩
+    exact hseed i
+  have hQcard : Q.card = 4 := by
+    rw [Finset.card_image_of_injective _ hinj, Finset.card_fin]
+  have hsdiff_card : (A \ Q).card = 4 := by
+    rw [Finset.card_sdiff_of_subset hQsub, hcard, hQcard]
+  let f : Plane → Fin 3 := fun p =>
+    if h : p ∈ A \ Q then Classical.choose (hex p h) else 0
+  have hmaps : Set.MapsTo f ↑(A \ Q) ↑(Finset.univ : Finset (Fin 3)) :=
+    fun _ _ => Finset.mem_coe.mpr (Finset.mem_univ _)
+  have hinjOn : Set.InjOn f ↑(A \ Q) := by
+    intro p hp q hq hfpq
+    simp only [Finset.mem_coe] at hp hq
+    have hpP : P p (f p) := by
+      simp only [f, hp, ↓reduceDIte]; exact Classical.choose_spec (hex p hp)
+    have hqP : P q (f q) := by
+      simp only [f, hq, ↓reduceDIte]; exact Classical.choose_spec (hex q hq)
+    rw [hfpq] at hpP
+    exact huniq p hp q hq (f q) hpP hqP
+  have hle : (A \ Q).card ≤ (Finset.univ : Finset (Fin 3)).card :=
+    Finset.card_le_card_of_injOn f hmaps hinjOn
+  rw [hsdiff_card, Finset.card_fin] at hle
+  omega
+
+/-- If two points of `A` both lie in a pair `{a, b}` with `dist a b ^ 2 > t`, then under
+`HasThreeSqDists A s t` (`1 < s < t`) they must be equal. -/
+private lemma eq_of_mem_pair_gt {A : Finset Plane} {s t : ℝ} (hs : 1 < s) (ht : s < t)
+    (hdist : HasThreeSqDists A s t) {p q a b : Plane} (hpA : p ∈ A) (hqA : q ∈ A)
+    (hp : p = a ∨ p = b) (hq : q = a ∨ q = b) (hab : t < dist a b ^ 2) : p = q := by
+  by_contra hpq
+  have hle : dist p q ^ 2 ≤ t := by
+    rcases hdist p hpA q hqA hpq with h | h | h <;> linarith
+  rcases hp with rfl | rfl <;> rcases hq with rfl | rfl
+  · exact hpq rfl
+  · linarith
+  · rw [dist_comm] at hle; linarith
+  · exact hpq rfl
+
+private def linScale (c : ℤ) (x : LinZ) : LinZ := (c * x.1, c * x.2)
+private def quadScale (c : ℤ) (x : QuadZ) : QuadZ := (c * x.1, c * x.2.1, c * x.2.2)
+private def linToQuad (x : LinZ) : QuadZ := (x.1, x.2, 0)
+
+private lemma linEval_scale (c : ℤ) (x : LinZ) (u : ℝ) :
+    linEval (linScale c x) u = (c : ℝ) * linEval x u := by
+  simp only [linEval, linScale]; push_cast; ring
+
+private lemma quadEval_scale (c : ℤ) (x : QuadZ) (u : ℝ) :
+    quadEval (quadScale c x) u = (c : ℝ) * quadEval x u := by
+  simp only [quadEval, quadScale]; push_cast; ring
+
+private lemma quadEval_linToQuad (x : LinZ) (u : ℝ) :
+    quadEval (linToQuad x) u = linEval x u := by
+  simp only [quadEval, linEval, linToQuad]; push_cast; ring
+
+/-- Distance-squared code `0 ↦ 1`, `1 ↦ s`, `2 ↦ s + u` as a linear polynomial in `u = t - s`. -/
+private def distLin (sz : ℤ) (k : Fin 3) : LinZ :=
+  match k.1 with
+  | 0 => (1, 0)
+  | 1 => (sz, 0)
+  | _ => (sz, 1)
+
+private lemma eval_distLin_0 (sz : ℤ) (u : ℝ) : linEval (distLin sz 0) u = 1 := by
+  simp [distLin, linEval]
+
+private lemma eval_distLin_1 (sz : ℤ) (u : ℝ) : linEval (distLin sz 1) u = (sz : ℝ) := by
+  simp [distLin, linEval]
+
+private lemma eval_distLin_2 (sz : ℤ) (u : ℝ) : linEval (distLin sz 2) u = (sz : ℝ) + u := by
+  simp [distLin, linEval]
+
+/-- Represent a distance squared in `{1, s, t}` by a `Fin 3` code into `distLin sz`. -/
+private lemma exists_distCode {s t d : ℝ} {sz : ℤ} (hsz : (sz : ℝ) = s)
+    (hd : d = 1 ∨ d = s ∨ d = t) :
+    ∃ k : Fin 3, d = linEval (distLin sz k) (t - s) := by
+  rcases hd with rfl | rfl | rfl
+  · exact ⟨0, by simp [distLin, linEval]⟩
+  · exact ⟨1, by simp [distLin, linEval, hsz]⟩
+  · exact ⟨2, by simp [distLin, linEval, hsz]⟩
+
+/-- Extract `Fin 3` distance codes for a point `p ∈ A \ image seed` against all 4 seed points. -/
+private lemma exists_four_distCodes {A : Finset Plane} {seed : Fin 4 → Plane} {s t : ℝ} {sz : ℤ}
+    (hsz : (sz : ℝ) = s) (hdist : HasThreeSqDists A s t) (hseed : ∀ i, seed i ∈ A)
+    {p : Plane} (hp : p ∈ A \ Finset.univ.image seed) :
+    ∃ k0 k1 k2 k3 : Fin 3,
+      dist p (seed 0) ^ 2 = linEval (distLin sz k0) (t - s) ∧
+      dist p (seed 1) ^ 2 = linEval (distLin sz k1) (t - s) ∧
+      dist p (seed 2) ^ 2 = linEval (distLin sz k2) (t - s) ∧
+      dist p (seed 3) ^ 2 = linEval (distLin sz k3) (t - s) := by
+  have hpA : p ∈ A := (Finset.mem_sdiff.mp hp).1
+  have hpne : ∀ i : Fin 4, p ≠ seed i := fun i h =>
+    (Finset.mem_sdiff.mp hp).2 (Finset.mem_image.mpr ⟨i, Finset.mem_univ _, h.symm⟩)
+  obtain ⟨k0, h0⟩ := exists_distCode hsz (hdist p hpA (seed 0) (hseed 0) (hpne 0))
+  obtain ⟨k1, h1⟩ := exists_distCode hsz (hdist p hpA (seed 1) (hseed 1) (hpne 1))
+  obtain ⟨k2, h2⟩ := exists_distCode hsz (hdist p hpA (seed 2) (hseed 2) (hpne 2))
+  obtain ⟨k3, h3⟩ := exists_distCode hsz (hdist p hpA (seed 3) (hseed 3) (hpne 3))
+  exact ⟨k0, k1, k2, k3, h0, h1, h2, h3⟩
+
+/-- Sufficient integer-sign certificate that a quadratic has no positive root `u > 0`. -/
+private def quadNoPosRoot (q : QuadZ) : Bool :=
+  decide ((0 ≤ q.1 ∧ 0 ≤ q.2.1 ∧ 0 ≤ q.2.2 ∧ (0 < q.1 ∨ 0 < q.2.1 ∨ 0 < q.2.2)) ∨
+          (q.1 ≤ 0 ∧ q.2.1 ≤ 0 ∧ q.2.2 ≤ 0 ∧ (q.1 < 0 ∨ q.2.1 < 0 ∨ q.2.2 < 0)))
+
+/-- Sufficient integer certificate that `linEval l u = 0` and `quadEval q u = 0` have no common
+positive root `u > 0`. -/
+private def linQuadNoPosRoot (l : LinZ) (q : QuadZ) : Bool :=
+  if l.2 = 0 then
+    decide (l.1 ≠ 0) || quadNoPosRoot q
+  else
+    decide (0 ≤ l.1 * l.2 ∨ q.1 * l.2 * l.2 - q.2.1 * l.1 * l.2 + q.2.2 * l.1 * l.1 ≠ 0)
+
+/-- Soundness of `linQuadNoPosRoot`: a certified `(l, q)` has no common root `u > 0`. -/
+private lemma linQuadNoPosRoot_false {l : LinZ} {q : QuadZ} {u : ℝ} (hu : 0 < u)
+    (hl : linEval l u = 0) (hq : quadEval q u = 0)
+    (hcert : linQuadNoPosRoot l q = true) : False := by
+  unfold linQuadNoPosRoot at hcert
+  split_ifs at hcert with hl2
+  · simp only [Bool.or_eq_true, decide_eq_true_eq, quadNoPosRoot] at hcert
+    rcases hcert with hl1 | (⟨h0, h1, h2, hpos⟩ | ⟨h0, h1, h2, hneg⟩)
+    · have hl1' : (l.1 : ℝ) ≠ 0 := Int.cast_ne_zero.mpr hl1
+      simp only [linEval, hl2, Int.cast_zero, zero_mul, add_zero] at hl
+      exact hl1' hl
+    · have h0' : (0 : ℝ) ≤ (q.1 : ℝ) := by exact_mod_cast h0
+      have h1' : (0 : ℝ) ≤ (q.2.1 : ℝ) := by exact_mod_cast h1
+      have h2' : (0 : ℝ) ≤ (q.2.2 : ℝ) := by exact_mod_cast h2
+      have hu2 : 0 < u ^ 2 := sq_pos_of_pos hu
+      simp only [quadEval] at hq
+      rcases hpos with h | h | h
+      · have : (0 : ℝ) < (q.1 : ℝ) := by exact_mod_cast h
+        nlinarith
+      · have : (0 : ℝ) < (q.2.1 : ℝ) := by exact_mod_cast h
+        nlinarith
+      · have : (0 : ℝ) < (q.2.2 : ℝ) := by exact_mod_cast h
+        nlinarith
+    · have h0' : (q.1 : ℝ) ≤ 0 := by exact_mod_cast h0
+      have h1' : (q.2.1 : ℝ) ≤ 0 := by exact_mod_cast h1
+      have h2' : (q.2.2 : ℝ) ≤ 0 := by exact_mod_cast h2
+      have hu2 : 0 < u ^ 2 := sq_pos_of_pos hu
+      simp only [quadEval] at hq
+      rcases hneg with h | h | h
+      · have : (q.1 : ℝ) < 0 := by exact_mod_cast h
+        nlinarith
+      · have : (q.2.1 : ℝ) < 0 := by exact_mod_cast h
+        nlinarith
+      · have : (q.2.2 : ℝ) < 0 := by exact_mod_cast h
+        nlinarith
+  · simp only [decide_eq_true_eq] at hcert
+    have hl2' : (l.2 : ℝ) ≠ 0 := Int.cast_ne_zero.mpr hl2
+    rcases hcert with hprod | hres
+    · have hprod' : (0 : ℝ) ≤ (l.1 : ℝ) * (l.2 : ℝ) := by exact_mod_cast hprod
+      have hl2sq : (0 : ℝ) < (l.2 : ℝ) ^ 2 := sq_pos_of_ne_zero hl2'
+      simp only [linEval] at hl
+      have heq : (l.1 : ℝ) * (l.2 : ℝ) = -(l.2 : ℝ) ^ 2 * u := by linear_combination (l.2 : ℝ) * hl
+      nlinarith
+    · have hres' : ((q.1 * l.2 * l.2 - q.2.1 * l.1 * l.2 + q.2.2 * l.1 * l.1 : ℤ) : ℝ) ≠ 0 :=
+        Int.cast_ne_zero.mpr hres
+      have hzero : ((q.1 * l.2 * l.2 - q.2.1 * l.1 * l.2 + q.2.2 * l.1 * l.1 : ℤ) : ℝ) = 0 := by
+        simp only [linEval] at hl
+        simp only [quadEval] at hq
+        push_cast
+        linear_combination (l.2 : ℝ) ^ 2 * hq +
+          ((q.2.2 : ℝ) * ((l.1 : ℝ) - (l.2 : ℝ) * u) - (q.2.1 : ℝ) * (l.2 : ℝ)) * hl
+      exact hres' hzero
+
+/-- Exact coordinate recovery and linear/quadratic relations relative to `seedSquare`. -/
+private lemma seedSquare_relations (p : Plane) :
+    let d0 := dist p (seedSquare 0) ^ 2
+    let d1 := dist p (seedSquare 1) ^ 2
+    let d2 := dist p (seedSquare 2) ^ 2
+    let d3 := dist p (seedSquare 3) ^ 2
+    p.ofLp 0 = (d0 - d1 + 1) / 2 ∧
+    p.ofLp 1 = (d0 - d2 + 1) / 2 ∧
+    (d0 + d3) - (d1 + d2) = 0 ∧
+    4 * d0 - (d0 - d1 + 1) ^ 2 - (d0 - d2 + 1) ^ 2 = 0 := by
+  dsimp only [seedSquare]
+  rw [dist_sq_mkPt_right, dist_sq_mkPt_right, dist_sq_mkPt_right, dist_sq_mkPt_right]
+  refine ⟨by ring, by ring, by ring, by ring⟩
+
+private def sqLin (k0 k1 k2 k3 : Fin 3) : LinZ :=
+  linSub (linAdd (distLin 2 k0) (distLin 2 k3)) (linAdd (distLin 2 k1) (distLin 2 k2))
+
+private def sqQuad (k0 k1 k2 : Fin 3) : QuadZ :=
+  let d0 := distLin 2 k0
+  let dx := linAdd (linSub d0 (distLin 2 k1)) (1, 0)
+  let dy := linAdd (linSub d0 (distLin 2 k2)) (1, 0)
+  quadSub (quadSub (linToQuad (linScale 4 d0)) (linMul dx dx)) (linMul dy dy)
+
+private def sqSurvive (k0 k1 k2 k3 : Fin 3) : Bool :=
+  decide (
+    (k0 = 0 ∧ k1 = 0 ∧ k2 = 2 ∧ k3 = 2) ∨ (k0 = 2 ∧ k1 = 2 ∧ k2 = 0 ∧ k3 = 0) ∨
+    (k0 = 0 ∧ k1 = 2 ∧ k2 = 0 ∧ k3 = 2) ∨ (k0 = 2 ∧ k1 = 0 ∧ k2 = 2 ∧ k3 = 0) ∨
+    (k0 = 1 ∧ k1 = 1 ∧ k2 = 2 ∧ k3 = 2) ∨ (k0 = 2 ∧ k1 = 2 ∧ k2 = 1 ∧ k3 = 1) ∨
+    (k0 = 1 ∧ k1 = 2 ∧ k2 = 1 ∧ k3 = 2) ∨ (k0 = 2 ∧ k1 = 1 ∧ k2 = 2 ∧ k3 = 1))
+
+/-- Exhaustive 81-tuple filter for `seedSquare` over `ℤ`: only 8 tuples survive for `u = t - 2 > 0`. -/
+private lemma sqFilter_decide :
+    ∀ k0 k1 k2 k3 : Fin 3,
+      linQuadNoPosRoot (sqLin k0 k1 k2 k3) (sqQuad k0 k1 k2) = true ∨
+        sqSurvive k0 k1 k2 k3 = true := by
+  decide
+
 /-- No 8-point set with squared distances in `{1, 2, t}` (`t > 2`) contains `seedSquare`. -/
 lemma no_eight_of_square {A : Finset Plane} {t : ℝ} (hcard : A.card = 8) (ht : 2 < t)
     (hdist : HasThreeSqDists A 2 t) (hseed : ∀ i, seedSquare i ∈ A) : False := by
-  sorry
+  have hinj : Function.Injective seedSquare :=
+    seed_injective_of_dist_sq_pos fun i j hij => by
+      rw [seedSquare_dist_sq i j hij]; split_ifs <;> norm_num
+  set u : ℝ := t - 2
+  have hu : 0 < u := by linarith
+  let P : Plane → Fin 3 → Prop := fun p b =>
+    match b.1 with
+    | 0 => (u ^ 2 = 3 ∧ (p = mkPt (1 / 2) ((2 - t) / 2) ∨ p = mkPt (1 / 2) (t / 2))) ∨
+           (u ^ 2 = 2 * u + 6 ∧ (p = mkPt (1 / 2) ((3 - t) / 2) ∨ p = mkPt (1 / 2) ((t - 1) / 2)))
+    | 1 => (u ^ 2 = 3 ∧ (p = mkPt ((2 - t) / 2) (1 / 2) ∨ p = mkPt (t / 2) (1 / 2))) ∨
+           (u ^ 2 = 2 * u + 6 ∧ (p = mkPt ((3 - t) / 2) (1 / 2) ∨ p = mkPt ((t - 1) / 2) (1 / 2)))
+    | _ => False
+  refine false_of_three_buckets hcard hinj hseed P ?_ ?_
+  · intro p hp
+    obtain ⟨k0, k1, k2, k3, h0, h1, h2, h3⟩ :=
+      exists_four_distCodes (sz := 2) (by norm_num) hdist hseed hp
+    obtain ⟨hx, hy, hlin, hquad⟩ := seedSquare_relations p
+    have hlin_eval : linEval (sqLin k0 k1 k2 k3) u = 0 := by
+      simp only [sqLin, linEval_sub, linEval_add]
+      rw [← h0, ← h1, ← h2, ← h3]; exact hlin
+    have hquad_eval : quadEval (sqQuad k0 k1 k2) u = 0 := by
+      simp only [sqQuad, quadEval_sub, quadEval_linToQuad, linEval_scale, quadEval_mul,
+        linEval_add, linEval_sub]
+      rw [← h0, ← h1, ← h2]
+      simpa [linEval, sq] using hquad
+    rcases sqFilter_decide k0 k1 k2 k3 with hno | hsurv
+    · exact absurd (linQuadNoPosRoot_false hu hlin_eval hquad_eval hno) False.elim
+    · simp only [sqSurvive, decide_eq_true_eq] at hsurv
+      rcases hsurv with
+        ⟨rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl⟩ |
+        ⟨rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl⟩ |
+        ⟨rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl⟩ |
+        ⟨rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl⟩
+      · refine ⟨0, Or.inl ⟨?_, Or.inl (plane_eq_mkPt ?_ ?_)⟩⟩
+        · change quadEval (3, 0, -1) u = 0 at hquad_eval; dsimp only [quadEval] at hquad_eval; push_cast at hquad_eval; linarith
+        · rw [eval_distLin_0] at h0 h1; linarith
+        · rw [eval_distLin_0] at h0; rw [eval_distLin_2] at h2; push_cast at h2; linarith
+      · refine ⟨0, Or.inl ⟨?_, Or.inr (plane_eq_mkPt ?_ ?_)⟩⟩
+        · change quadEval (3, 0, -1) u = 0 at hquad_eval; dsimp only [quadEval] at hquad_eval; push_cast at hquad_eval; linarith
+        · rw [eval_distLin_2] at h0 h1; push_cast at h0 h1; linarith
+        · rw [eval_distLin_2] at h0; rw [eval_distLin_0] at h2; push_cast at h0; linarith
+      · refine ⟨1, Or.inl ⟨?_, Or.inl (plane_eq_mkPt ?_ ?_)⟩⟩
+        · change quadEval (3, 0, -1) u = 0 at hquad_eval; dsimp only [quadEval] at hquad_eval; push_cast at hquad_eval; linarith
+        · rw [eval_distLin_0] at h0; rw [eval_distLin_2] at h1; push_cast at h1; linarith
+        · rw [eval_distLin_0] at h0 h2; linarith
+      · refine ⟨1, Or.inl ⟨?_, Or.inr (plane_eq_mkPt ?_ ?_)⟩⟩
+        · change quadEval (3, 0, -1) u = 0 at hquad_eval; dsimp only [quadEval] at hquad_eval; push_cast at hquad_eval; linarith
+        · rw [eval_distLin_2] at h0; rw [eval_distLin_0] at h1; push_cast at h0; linarith
+        · rw [eval_distLin_2] at h0 h2; push_cast at h0 h2; linarith
+      · refine ⟨0, Or.inr ⟨?_, Or.inl (plane_eq_mkPt ?_ ?_)⟩⟩
+        · change quadEval (6, 2, -1) u = 0 at hquad_eval; dsimp only [quadEval] at hquad_eval; push_cast at hquad_eval; linarith
+        · rw [eval_distLin_1] at h0 h1; push_cast at h0 h1; linarith
+        · rw [eval_distLin_1] at h0; rw [eval_distLin_2] at h2; push_cast at h0 h2; linarith
+      · refine ⟨0, Or.inr ⟨?_, Or.inr (plane_eq_mkPt ?_ ?_)⟩⟩
+        · change quadEval (6, 2, -1) u = 0 at hquad_eval; dsimp only [quadEval] at hquad_eval; push_cast at hquad_eval; linarith
+        · rw [eval_distLin_2] at h0 h1; push_cast at h0 h1; linarith
+        · rw [eval_distLin_2] at h0; rw [eval_distLin_1] at h2; push_cast at h0 h2; linarith
+      · refine ⟨1, Or.inr ⟨?_, Or.inl (plane_eq_mkPt ?_ ?_)⟩⟩
+        · change quadEval (6, 2, -1) u = 0 at hquad_eval; dsimp only [quadEval] at hquad_eval; push_cast at hquad_eval; linarith
+        · rw [eval_distLin_1] at h0; rw [eval_distLin_2] at h1; push_cast at h0 h1; linarith
+        · rw [eval_distLin_1] at h0 h2; push_cast at h0 h2; linarith
+      · refine ⟨1, Or.inr ⟨?_, Or.inr (plane_eq_mkPt ?_ ?_)⟩⟩
+        · change quadEval (6, 2, -1) u = 0 at hquad_eval; dsimp only [quadEval] at hquad_eval; push_cast at hquad_eval; linarith
+        · rw [eval_distLin_2] at h0; rw [eval_distLin_1] at h1; push_cast at h0 h1; linarith
+        · rw [eval_distLin_2] at h0 h2; push_cast at h0 h2; linarith
+  · intro p hp q hq b hpP hqP
+    have hpA : p ∈ A := (Finset.mem_sdiff.mp hp).1
+    have hqA : q ∈ A := (Finset.mem_sdiff.mp hq).1
+    fin_cases b
+    · rcases hpP with ⟨hu1, hp1⟩ | ⟨hu1, hp1⟩ <;> rcases hqP with ⟨hu2, hq2⟩ | ⟨hu2, hq2⟩
+      · exact eq_of_mem_pair_gt (by norm_num) ht hdist hpA hqA hp1 hq2 (by
+          rw [dist_mkPt_sq]; nlinarith only [hu1, ht])
+      · linarith only [hu1, hu2, hu]
+      · linarith only [hu1, hu2, hu]
+      · exact eq_of_mem_pair_gt (by norm_num) ht hdist hpA hqA hp1 hq2 (by
+          rw [dist_mkPt_sq]; nlinarith only [hu1, ht])
+    · rcases hpP with ⟨hu1, hp1⟩ | ⟨hu1, hp1⟩ <;> rcases hqP with ⟨hu2, hq2⟩ | ⟨hu2, hq2⟩
+      · exact eq_of_mem_pair_gt (by norm_num) ht hdist hpA hqA hp1 hq2 (by
+          rw [dist_mkPt_sq]; nlinarith only [hu1, ht])
+      · linarith only [hu1, hu2, hu]
+      · linarith only [hu1, hu2, hu]
+      · exact eq_of_mem_pair_gt (by norm_num) ht hdist hpA hqA hp1 hq2 (by
+          rw [dist_mkPt_sq]; nlinarith only [hu1, ht])
+    · exact False.elim hpP
+
+/-- Exact coordinate recovery and linear/quadratic relations relative to `seedRhombus`. -/
+private lemma seedRhombus_relations (p : Plane) :
+    let d0 := dist p (seedRhombus 0) ^ 2
+    let d1 := dist p (seedRhombus 1) ^ 2
+    let d2 := dist p (seedRhombus 2) ^ 2
+    let d3 := dist p (seedRhombus 3) ^ 2
+    p.ofLp 0 = (d0 - d1 + 1) / 2 ∧
+    2 * Real.sqrt 3 * p.ofLp 1 = d3 - d2 ∧
+    (d2 + d3) - (d0 + d1) - 1 = 0 ∧
+    12 * d0 - 3 * (d0 - d1 + 1) ^ 2 - (d3 - d2) ^ 2 = 0 := by
+  have h3 : Real.sqrt 3 ^ 2 = 3 := Real.sq_sqrt (by norm_num)
+  dsimp only [seedRhombus]
+  rw [dist_sq_mkPt_right, dist_sq_mkPt_right, dist_sq_mkPt_right, dist_sq_mkPt_right]
+  refine ⟨by ring, by ring, by linear_combination h3 / 2, by
+    linear_combination -4 * (p.ofLp 1) ^ 2 * h3⟩
+
+private def rhombLin (k0 k1 k2 k3 : Fin 3) : LinZ :=
+  linSub (linSub (linAdd (distLin 3 k2) (distLin 3 k3))
+    (linAdd (distLin 3 k0) (distLin 3 k1))) (1, 0)
+
+private def rhombQuad (k0 k1 k2 k3 : Fin 3) : QuadZ :=
+  let d0 := distLin 3 k0
+  let dx := linAdd (linSub d0 (distLin 3 k1)) (1, 0)
+  let dy := linSub (distLin 3 k3) (distLin 3 k2)
+  quadSub (quadSub (linToQuad (linScale 12 d0)) (quadScale 3 (linMul dx dx))) (linMul dy dy)
+
+private def rhombSurvive (k0 k1 k2 k3 : Fin 3) : Bool :=
+  decide (
+    (k0 = 0 ∧ k1 = 2 ∧ k2 = 1 ∧ k3 = 1) ∨ (k0 = 2 ∧ k1 = 0 ∧ k2 = 1 ∧ k3 = 1) ∨
+    (k0 = 0 ∧ k1 = 1 ∧ k2 = 0 ∧ k3 = 2) ∨ (k0 = 1 ∧ k1 = 0 ∧ k2 = 2 ∧ k3 = 0) ∨
+    (k0 = 0 ∧ k1 = 1 ∧ k2 = 2 ∧ k3 = 0) ∨ (k0 = 1 ∧ k1 = 0 ∧ k2 = 0 ∧ k3 = 2))
+
+/-- Exhaustive 81-tuple filter for `seedRhombus` over `ℤ`: only 6 tuples survive for `u = t - 3 > 0`. -/
+private lemma rhombFilter_decide :
+    ∀ k0 k1 k2 k3 : Fin 3,
+      linQuadNoPosRoot (rhombLin k0 k1 k2 k3) (rhombQuad k0 k1 k2 k3) = true ∨
+        rhombSurvive k0 k1 k2 k3 = true := by
+  decide
+
+/-- Solve `2 * √3 * y = 0` for `y`. -/
+private lemma eq_zero_of_sqrt3_mul {y : ℝ} (h : 2 * Real.sqrt 3 * y = 0) : y = 0 := by
+  have hs : (0 : ℝ) < Real.sqrt 3 := Real.sqrt_pos.mpr (by norm_num)
+  nlinarith only [h, hs]
+
+/-- Solve `2 * √3 * y = 3` for `y`. -/
+private lemma eq_half_sqrt3_of_mul {y : ℝ} (h : 2 * Real.sqrt 3 * y = 3) :
+    y = Real.sqrt 3 / 2 := by
+  have hs : (0 : ℝ) < Real.sqrt 3 := Real.sqrt_pos.mpr (by norm_num)
+  have h3 : Real.sqrt 3 ^ 2 = 3 := Real.sq_sqrt (by norm_num)
+  nlinarith only [h, hs, h3]
+
+/-- Solve `2 * √3 * y = -3` for `y`. -/
+private lemma eq_neg_half_sqrt3_of_mul {y : ℝ} (h : 2 * Real.sqrt 3 * y = -3) :
+    y = -Real.sqrt 3 / 2 := by
+  have hs : (0 : ℝ) < Real.sqrt 3 := Real.sqrt_pos.mpr (by norm_num)
+  have h3 : Real.sqrt 3 ^ 2 = 3 := Real.sq_sqrt (by norm_num)
+  nlinarith only [h, hs, h3]
 
 /-- No 8-point set with squared distances in `{1, 3, t}` (`t > 3`) contains `seedRhombus`. -/
 lemma no_eight_of_rhombus {A : Finset Plane} {t : ℝ} (hcard : A.card = 8) (ht : 3 < t)
     (hdist : HasThreeSqDists A 3 t) (hseed : ∀ i, seedRhombus i ∈ A) : False := by
-  sorry
+  have hinj : Function.Injective seedRhombus :=
+    seed_injective_of_dist_sq_pos fun i j hij => by
+      rw [seedRhombus_dist_sq i j hij]; split_ifs <;> norm_num
+  have h3 : Real.sqrt 3 ^ 2 = 3 := Real.sq_sqrt (by norm_num)
+  set u : ℝ := t - 3
+  have hu : 0 < u := by linarith
+  let P : Plane → Fin 3 → Prop := fun p b =>
+    match b.1 with
+    | 0 => t = 4 ∧ (p = mkPt (-1) 0 ∨ p = mkPt 2 0)
+    | 1 => t = 4 ∧ (p = mkPt (-1 / 2) (Real.sqrt 3 / 2) ∨ p = mkPt (3 / 2) (-Real.sqrt 3 / 2))
+    | _ => t = 4 ∧ (p = mkPt (-1 / 2) (-Real.sqrt 3 / 2) ∨ p = mkPt (3 / 2) (Real.sqrt 3 / 2))
+  refine false_of_three_buckets hcard hinj hseed P ?_ ?_
+  · intro p hp
+    obtain ⟨k0, k1, k2, k3, h0, h1, h2, h3d⟩ :=
+      exists_four_distCodes (sz := 3) (by norm_num) hdist hseed hp
+    obtain ⟨hx, hy, hlin, hquad⟩ := seedRhombus_relations p
+    have hlin_eval : linEval (rhombLin k0 k1 k2 k3) u = 0 := by
+      simp only [rhombLin, linEval_sub, linEval_add]
+      rw [← h0, ← h1, ← h2, ← h3d]; simpa [linEval] using hlin
+    have hquad_eval : quadEval (rhombQuad k0 k1 k2 k3) u = 0 := by
+      simp only [rhombQuad, quadEval_sub, quadEval_linToQuad, linEval_scale, quadEval_scale,
+        quadEval_mul, linEval_add, linEval_sub]
+      rw [← h0, ← h1, ← h2, ← h3d]
+      simpa [linEval, sq] using hquad
+    rcases rhombFilter_decide k0 k1 k2 k3 with hno | hsurv
+    · exact absurd (linQuadNoPosRoot_false hu hlin_eval hquad_eval hno) False.elim
+    · simp only [rhombSurvive, decide_eq_true_eq] at hsurv
+      rcases hsurv with
+        ⟨rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl⟩ |
+        ⟨rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl⟩ |
+        ⟨rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl⟩
+      · have ht4 : t = 4 := by
+          change linEval (1, -1) u = 0 at hlin_eval; dsimp only [linEval] at hlin_eval; push_cast at hlin_eval; linarith
+        refine ⟨0, ht4, Or.inl (plane_eq_mkPt ?_ (eq_zero_of_sqrt3_mul ?_))⟩
+        · rw [eval_distLin_0] at h0; rw [eval_distLin_2] at h1; push_cast at h1; linarith only [hx, h0, h1, ht4]
+        · rw [eval_distLin_1] at h2 h3d; push_cast at h2 h3d; linarith only [hy, h2, h3d]
+      · have ht4 : t = 4 := by
+          change linEval (1, -1) u = 0 at hlin_eval; dsimp only [linEval] at hlin_eval; push_cast at hlin_eval; linarith
+        refine ⟨0, ht4, Or.inr (plane_eq_mkPt ?_ (eq_zero_of_sqrt3_mul ?_))⟩
+        · rw [eval_distLin_2] at h0; rw [eval_distLin_0] at h1; push_cast at h0; linarith only [hx, h0, h1, ht4]
+        · rw [eval_distLin_1] at h2 h3d; push_cast at h2 h3d; linarith only [hy, h2, h3d]
+      · have ht4 : t = 4 := by
+          change linEval (-1, 1) u = 0 at hlin_eval; dsimp only [linEval] at hlin_eval; push_cast at hlin_eval; linarith
+        refine ⟨1, ht4, Or.inl (plane_eq_mkPt ?_ (eq_half_sqrt3_of_mul ?_))⟩
+        · rw [eval_distLin_0] at h0; rw [eval_distLin_1] at h1; push_cast at h1; linarith only [hx, h0, h1]
+        · rw [eval_distLin_0] at h2; rw [eval_distLin_2] at h3d; push_cast at h3d; linarith only [hy, h2, h3d, ht4]
+      · have ht4 : t = 4 := by
+          change linEval (-1, 1) u = 0 at hlin_eval; dsimp only [linEval] at hlin_eval; push_cast at hlin_eval; linarith
+        refine ⟨1, ht4, Or.inr (plane_eq_mkPt ?_ (eq_neg_half_sqrt3_of_mul ?_))⟩
+        · rw [eval_distLin_1] at h0; rw [eval_distLin_0] at h1; push_cast at h0; linarith only [hx, h0, h1]
+        · rw [eval_distLin_2] at h2; rw [eval_distLin_0] at h3d; push_cast at h2; linarith only [hy, h2, h3d, ht4]
+      · have ht4 : t = 4 := by
+          change linEval (-1, 1) u = 0 at hlin_eval; dsimp only [linEval] at hlin_eval; push_cast at hlin_eval; linarith
+        refine ⟨2, ht4, Or.inl (plane_eq_mkPt ?_ (eq_neg_half_sqrt3_of_mul ?_))⟩
+        · rw [eval_distLin_0] at h0; rw [eval_distLin_1] at h1; push_cast at h1; linarith only [hx, h0, h1]
+        · rw [eval_distLin_2] at h2; rw [eval_distLin_0] at h3d; push_cast at h2; linarith only [hy, h2, h3d, ht4]
+      · have ht4 : t = 4 := by
+          change linEval (-1, 1) u = 0 at hlin_eval; dsimp only [linEval] at hlin_eval; push_cast at hlin_eval; linarith
+        refine ⟨2, ht4, Or.inr (plane_eq_mkPt ?_ (eq_half_sqrt3_of_mul ?_))⟩
+        · rw [eval_distLin_1] at h0; rw [eval_distLin_0] at h1; push_cast at h0; linarith only [hx, h0, h1]
+        · rw [eval_distLin_0] at h2; rw [eval_distLin_2] at h3d; push_cast at h3d; linarith only [hy, h2, h3d, ht4]
+  · intro p hp q hq b hpP hqP
+    have hpA : p ∈ A := (Finset.mem_sdiff.mp hp).1
+    have hqA : q ∈ A := (Finset.mem_sdiff.mp hq).1
+    fin_cases b
+    · rcases hpP with ⟨ht4, hp1⟩; rcases hqP with ⟨_, hq1⟩
+      exact eq_of_mem_pair_gt (by norm_num) ht hdist hpA hqA hp1 hq1 (by
+        rw [dist_mkPt_sq, ht4]; norm_num)
+    · rcases hpP with ⟨ht4, hp1⟩; rcases hqP with ⟨_, hq1⟩
+      exact eq_of_mem_pair_gt (by norm_num) ht hdist hpA hqA hp1 hq1 (by
+        rw [dist_mkPt_sq, ht4]; nlinarith only [h3])
+    · rcases hpP with ⟨ht4, hp1⟩; rcases hqP with ⟨_, hq1⟩
+      exact eq_of_mem_pair_gt (by norm_num) ht hdist hpA hqA hp1 hq1 (by
+        rw [dist_mkPt_sq, ht4]; nlinarith only [h3])
+
+/-- Exact coordinate recovery and linear/quadratic relations relative to `seedTriCenter`. -/
+private lemma seedTriCenter_relations (p : Plane) :
+    let d0 := dist p (seedTriCenter 0) ^ 2
+    let d1 := dist p (seedTriCenter 1) ^ 2
+    let d2 := dist p (seedTriCenter 2) ^ 2
+    let d3 := dist p (seedTriCenter 3) ^ 2
+    p.ofLp 0 = (d0 - d1 + 1) / 2 ∧
+    2 * Real.sqrt 3 * p.ofLp 1 = d3 - d2 ∧
+    (d1 + d2 + d3) - 3 * d0 - 3 = 0 ∧
+    12 * d0 - 3 * (d0 - d1 + 1) ^ 2 - (d3 - d2) ^ 2 = 0 := by
+  have h3 : Real.sqrt 3 ^ 2 = 3 := Real.sq_sqrt (by norm_num)
+  dsimp only [seedTriCenter]
+  rw [dist_sq_mkPt_right, dist_sq_mkPt_right, dist_sq_mkPt_right, dist_sq_mkPt_right]
+  refine ⟨by ring, by ring, by linear_combination h3 / 2, by
+    linear_combination -4 * (p.ofLp 1) ^ 2 * h3⟩
+
+private def triCLin (k0 k1 k2 k3 : Fin 3) : LinZ :=
+  linSub (linSub (linAdd (linAdd (distLin 3 k1) (distLin 3 k2)) (distLin 3 k3))
+    (linScale 3 (distLin 3 k0))) (3, 0)
+
+private def triCSurvive (k0 k1 k2 k3 : Fin 3) : Bool :=
+  decide (
+    (k0 = 0 ∧ k1 = 0 ∧ k2 = 0 ∧ k3 = 2) ∨
+    (k0 = 0 ∧ k1 = 0 ∧ k2 = 2 ∧ k3 = 0) ∨
+    (k0 = 0 ∧ k1 = 2 ∧ k2 = 0 ∧ k3 = 0))
+
+/-- Exhaustive 81-tuple filter for `seedTriCenter` over `ℤ`: only 3 tuples survive for `u = t - 3 > 0`. -/
+private lemma triCFilter_decide :
+    ∀ k0 k1 k2 k3 : Fin 3,
+      linQuadNoPosRoot (triCLin k0 k1 k2 k3) (rhombQuad k0 k1 k2 k3) = true ∨
+        triCSurvive k0 k1 k2 k3 = true := by
+  decide
 
 /-- No 8-point set with squared distances in `{1, 3, t}` (`t > 3`) contains `seedTriCenter`. -/
 lemma no_eight_of_triCenter {A : Finset Plane} {t : ℝ} (hcard : A.card = 8) (ht : 3 < t)
     (hdist : HasThreeSqDists A 3 t) (hseed : ∀ i, seedTriCenter i ∈ A) : False := by
-  sorry
+  have hinj : Function.Injective seedTriCenter :=
+    seed_injective_of_dist_sq_pos fun i j hij => by
+      rw [seedTriCenter_dist_sq i j hij]; split_ifs <;> norm_num
+  set u : ℝ := t - 3
+  have hu : 0 < u := by linarith
+  let P : Plane → Fin 3 → Prop := fun p b =>
+    match b.1 with
+    | 0 => p = mkPt (1 / 2) (Real.sqrt 3 / 2)
+    | 1 => p = mkPt (1 / 2) (-Real.sqrt 3 / 2)
+    | _ => p = mkPt (-1) 0
+  refine false_of_three_buckets hcard hinj hseed P ?_ ?_
+  · intro p hp
+    obtain ⟨k0, k1, k2, k3, h0, h1, h2, h3d⟩ :=
+      exists_four_distCodes (sz := 3) (by norm_num) hdist hseed hp
+    obtain ⟨hx, hy, hlin, hquad⟩ := seedTriCenter_relations p
+    have hlin_eval : linEval (triCLin k0 k1 k2 k3) u = 0 := by
+      simp only [triCLin, linEval_sub, linEval_add, linEval_scale]
+      rw [← h0, ← h1, ← h2, ← h3d]; simpa [linEval] using hlin
+    have hquad_eval : quadEval (rhombQuad k0 k1 k2 k3) u = 0 := by
+      simp only [rhombQuad, quadEval_sub, quadEval_linToQuad, linEval_scale, quadEval_scale,
+        quadEval_mul, linEval_add, linEval_sub]
+      rw [← h0, ← h1, ← h2, ← h3d]
+      simpa [linEval, sq] using hquad
+    rcases triCFilter_decide k0 k1 k2 k3 with hno | hsurv
+    · exact absurd (linQuadNoPosRoot_false hu hlin_eval hquad_eval hno) False.elim
+    · simp only [triCSurvive, decide_eq_true_eq] at hsurv
+      rcases hsurv with
+        ⟨rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl⟩
+      · have ht4 : t = 4 := by
+          change linEval (-1, 1) u = 0 at hlin_eval; dsimp only [linEval] at hlin_eval; push_cast at hlin_eval; linarith
+        refine ⟨0, plane_eq_mkPt ?_ (eq_half_sqrt3_of_mul ?_)⟩
+        · rw [eval_distLin_0] at h0 h1; linarith only [hx, h0, h1]
+        · rw [eval_distLin_0] at h2; rw [eval_distLin_2] at h3d; push_cast at h3d; linarith only [hy, h2, h3d, ht4]
+      · have ht4 : t = 4 := by
+          change linEval (-1, 1) u = 0 at hlin_eval; dsimp only [linEval] at hlin_eval; push_cast at hlin_eval; linarith
+        refine ⟨1, plane_eq_mkPt ?_ (eq_neg_half_sqrt3_of_mul ?_)⟩
+        · rw [eval_distLin_0] at h0 h1; linarith only [hx, h0, h1]
+        · rw [eval_distLin_2] at h2; rw [eval_distLin_0] at h3d; push_cast at h2; linarith only [hy, h2, h3d, ht4]
+      · have ht4 : t = 4 := by
+          change linEval (-1, 1) u = 0 at hlin_eval; dsimp only [linEval] at hlin_eval; push_cast at hlin_eval; linarith
+        refine ⟨2, plane_eq_mkPt ?_ (eq_zero_of_sqrt3_mul ?_)⟩
+        · rw [eval_distLin_0] at h0; rw [eval_distLin_2] at h1; push_cast at h1; linarith only [hx, h0, h1, ht4]
+        · rw [eval_distLin_0] at h2 h3d; linarith only [hy, h2, h3d]
+  · intro p _ q _ b hpP hqP
+    fin_cases b <;> exact hpP.trans hqP.symm
 
 -- ### Section 6: Ruling out 8 points for `seedPent4`, `seedKite`, `seedCompP3` and main theorem
 
