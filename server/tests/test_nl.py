@@ -41,6 +41,12 @@ class NLTests(unittest.IsolatedAsyncioTestCase):
         # accented names are words, without their diacritics as in the index (`remove_diacritics`)
         self.assertEqual(fts_query("Füredi, Erdős and Lindström"), '"furedi" OR "erdos" OR "lindstrom"')
         self.assertEqual(phrase_query("Balogh–Füredi–Roy"), '"balogh furedi" OR "furedi roy"')
+        # camelCase Lean identifiers in queries split like `name_words` while keeping the whole token
+        self.assertEqual(fts_query("padicValNat and Nat.factorization"),
+                         '"padicvalnat" OR "padic" OR "val" OR "nat" OR "factorization"')
+        self.assertIn("volume", name_gloss("add haar closed ball"))
+        self.assertIn("dimension", name_gloss("finrank"))
+        self.assertIn("valuation", name_gloss("padic val nat"))
 
     async def test_definition_docstrings_bridge_own_definitions(self):
         lean = SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(return_value=page(DOCS)))
@@ -149,6 +155,45 @@ class TypeTokenTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(res[0]["name"], "Finset.sum_range_sub")
         res = await index.search(lean, "totient times product over prime factors", 3)
         self.assertEqual(res[0]["name"], "Nat.totient_mul_prod_primeFactors")
+
+    async def test_undocumented_nm_uses_type_words_and_name_phrases(self):
+        haar = {"name": "MeasureTheory.Measure.addHaar_closedBall",
+                "module": "Mathlib.MeasureTheory.Measure.Lebesgue.EqHaar", "kind": "theorem",
+                "tokens": "E NormedAddCommGroup E FiniteDimensional ℝ E μ MeasureTheory.Measure E "
+                          "MeasureTheory.Measure.IsAddHaarMeasure μ x r 0 ≤ r "
+                          "μ Metric.closedBall x r = ENNReal.ofReal r ^ Module.finrank ℝ E * μ Metric.ball 0 1"}
+        center = {"name": "MeasureTheory.Measure.addHaar_closedBall_center",
+                  "module": "Mathlib.MeasureTheory.Measure.Lebesgue.EqHaar", "kind": "theorem",
+                  "tokens": "E NormedAddCommGroup E μ MeasureTheory.Measure E "
+                            "MeasureTheory.Measure.IsAddHaarMeasure μ x r "
+                            "μ Metric.closedBall x r = μ Metric.closedBall 0 r"}
+        distractors = [
+            {"name": f"Metric.closedBall_prop_{i}", "module": "M", "kind": "theorem",
+             "doc": f"Closed ball property {i} with radius r and scaling.",
+             "tokens": "x r Metric.closedBall x r"} for i in range(6)
+        ]
+        padic = {"name": "Nat.padicValNat_def", "module": "Mathlib.Data.Nat.PadicValNat",
+                 "kind": "theorem", "tokens": "p n padicValNat p n = multiplicity p n"}
+
+        async def request(req):
+            if req["op"] == "nl_page":
+                return page([])
+            if req["op"] == "mathlib_doc_page":
+                return page([haar, center, padic] + distractors)
+            if req["op"] == "decl_brief":
+                return {"ok": True, "decls": [{"name": n, "type": "…", "kind": "theorem", "status": "proved",
+                                               "axioms": [], "trust": "L1"} for n in req["names"]]}
+            raise AssertionError(req)
+        lean = SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(side_effect=request))
+        index = NLIndex(mathlib=True)
+        res = [r["name"] for r in await index.search(
+            lean, "volume of closed ball scales by radius to the dimension", 5)]
+        self.assertIn("MeasureTheory.Measure.addHaar_closedBall", res)
+        self.assertLess(res.index("MeasureTheory.Measure.addHaar_closedBall"),
+                        res.index("MeasureTheory.Measure.addHaar_closedBall_center")
+                        if "MeasureTheory.Measure.addHaar_closedBall_center" in res else 99)
+        res2 = [r["name"] for r in await index.search(lean, "padicValNat multiplicity", 3)]
+        self.assertEqual(res2[0], "Nat.padicValNat_def")
 
 
 class MathlibDocTests(unittest.IsolatedAsyncioTestCase):

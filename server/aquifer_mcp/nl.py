@@ -107,6 +107,10 @@ NAME_GLOSS = {
     # `Sym2.card_subtype_not_diag` was not found by "number of off-diagonal elements of Sym2"
     # (dogfood/log/2026-12-11-erdos79-minimal.md friction 6)
     "diag": "diagonal", "sym2": "unordered pairs edges", "powerset": "subsets",
+    # `Measure.addHaar_closedBall` was not found by "volume of closed ball ... radius to the
+    # dimension" (dogfood/log/2026-12-16-erdos90-lattice.md Plan friction 2);
+    # `Nat.padicValNat_def` for p-adic valuation (dogfood/log/2026-12-16-erdos89-grid.md 1-2)
+    "haar": "volume", "finrank": "dimension", "padic": "adic valuation",
 }
 # glosses of word pairs of a name (`atTop` is "at top")
 PAIR_GLOSS = {"at top": "infinity tends large", "little o": "negligible asymptotically smaller",
@@ -142,8 +146,26 @@ def fold(text: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c))
 
 
+def strip_diacritics(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+
+
 def fts_query(text: str) -> str:
-    words = [w for w in re.findall(r"[A-Za-z]+|\d+", fold(spell_greek(text))) if w not in STOP and len(w) > 1]
+    # Split camelCase identifiers (`padicValNat` → `padicvalnat`, `padic`, `val`, `nat`) so queries
+    # naming Lean constants match `name_words` in `nl` and `nm` as well as literal docstrings.
+    words: list[str] = []
+    for raw in re.findall(r"[A-Za-z]+|\d+", strip_diacritics(spell_greek(text))):
+        low = raw.lower()
+        if low not in STOP and len(low) > 1:
+            words.append(low)
+        parts = re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+", raw)
+        if len(parts) > 1:
+            parts += [a + b for a, b in zip(parts, parts[1:])
+                      if len(a) == 1 and a.isupper() and b[:1].isupper()]
+            for p in parts:
+                pl = p.lower()
+                if pl not in STOP and len(pl) > 1:
+                    words.append(pl)
     return " OR ".join(f'"{w}"' for w in dict.fromkeys(words))
 
 
@@ -237,12 +259,13 @@ def mathlib_doc(d: dict) -> dict:
     is printed only when it is shown (`decl_brief`): printing all of Mathlib takes too long."""
     theorem = d.get("kind") == "theorem"
     extra = {}
+    cw = const_words(d.get("tokens") or "")
     if not d.get("doc"):
         # the name goes with the type, at the type's low weight: 230k undocumented names in the
         # word column pushed the memo entries out of the word ranking (search regression)
         name = name_words(d["name"])
-        words = f"{name} {const_words(d.get('tokens') or '')}"
-        extra = {"words": "", "type_words": f"{words} {name_gloss(words)}"}
+        words = f"{name} {cw}".strip()
+        extra = {"words": "", "type_words": f"{words} {name_gloss(words)}".strip()}
     return {"name": d["name"], "module": d.get("module"), "corpus": "mathlib",
             "role": "mathlib_theorem" if theorem else "mathlib_definition",
             # checked when shown (`decl_brief`); a definition is never "proved"
@@ -287,7 +310,7 @@ class NLIndex:
                    "dep_docs, module_doc, type, tokenize='porter unicode61 remove_diacritics 2')")
         # identifiers, numbers and symbols of the name and type (formulas in a query)
         db.execute("CREATE VIRTUAL TABLE sym USING fts5(name UNINDEXED, tokens)")
-        db.execute("CREATE VIRTUAL TABLE nm USING fts5(name UNINDEXED, words, "
+        db.execute("CREATE VIRTUAL TABLE nm USING fts5(name UNINDEXED, words, type_words, "
                    "tokenize='porter unicode61 remove_diacritics 2')")
         for d in docs:
             desc = self.summaries.get(d["name"], "")
@@ -307,9 +330,10 @@ class NLIndex:
                         words, summary, uses, spell_greek(d.get("doc") or ""),
                         spell_greek("\n".join(d.get("dep_docs") or [])), spell_greek(d.get("module_doc") or ""),
                         d.get("type") or d.get("type_words") or ""))
-            if d.get("type_words"):
+            if d.get("type_words") and not d.get("doc"):
                 nw = name_words(d["name"])
-                db.execute("INSERT INTO nm VALUES (?,?)", (d["name"], f"{nw} {name_gloss(nw)}"))
+                db.execute("INSERT INTO nm VALUES (?,?,?)",
+                           (d["name"], f"{nw} {name_gloss(nw)}", d["type_words"]))
             db.execute("INSERT INTO sym VALUES (?,?)", (d["name"], sym_terms(
                 d.get("sym_name", d["name"]) + " " + (d.get("type") or d.get("sym_type") or ""))))
         db.commit()
@@ -438,9 +462,12 @@ class NLIndex:
                             f"ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?",
                             (f"{MEMO_COLUMNS} : ({q})", *matches, MEMO_DEPTH))):
                         scores[name] = scores.get(name, 0) + MEMO_WEIGHT / (RRF_K + r + 1)
+        nm_ranked: list[str] = []
         if q and NAME_WEIGHT and not scoped:
-            for r, (name,) in enumerate(db.execute(
-                    "SELECT name FROM nm WHERE nm MATCH ? ORDER BY rank, name LIMIT ?", (q, depth))):
+            nm_ranked = [name for (name,) in db.execute(
+                "SELECT name FROM nm WHERE nm MATCH ? ORDER BY bm25(nm, 0, 2.0, 2.0), name LIMIT ?",
+                (q, max(depth, PHRASE_AMONG)))]
+            for r, name in enumerate(nm_ranked[:depth]):
                 scores[name] = scores.get(name, 0) + NAME_WEIGHT / (RRF_K + r + 1)
         pq = phrase_query(query) if "phrases" in parts else ""
         if pq and (q == "" or word_ranked):
@@ -452,6 +479,16 @@ class NLIndex:
             for r, (name,) in enumerate(db.execute(
                     f"SELECT name FROM nl WHERE nl MATCH ?{among} ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?",
                     (f"{MEMO_COLUMNS} : ({pq})", *words, depth))):
+                scores[name] = scores.get(name, 0) + PHRASE_WEIGHT / (RRF_K + r + 1)
+        if pq and nm_ranked and not scoped:
+            # undocumented Mathlib theorems get the same phrase boost among their own top matches,
+            # keeping `nm_ranked` order so full-query matches stay ahead of short partial names
+            top_nm = nm_ranked[:PHRASE_AMONG]
+            marks = ", ".join("?" * len(top_nm))
+            matched = {name for (name,) in db.execute(
+                f"SELECT name FROM nm WHERE nm MATCH ? AND name IN ({marks})",
+                (f"words : ({pq})", *top_nm))}
+            for r, name in enumerate([n for n in top_nm if n in matched][:depth]):
                 scores[name] = scores.get(name, 0) + PHRASE_WEIGHT / (RRF_K + r + 1)
         sq = " OR ".join(sorted(set(sym_terms(query).split()))) if "symbols" in parts else ""
         if sq:

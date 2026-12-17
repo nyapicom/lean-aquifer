@@ -27,3 +27,5 @@
 {"query": "log is little o of a power at infinity", "expect": ["isLittleO_log_rpow_atTop"], "within": 5, "origin": "dogfood/log/2026-12-06-erdos65-cycle-lengths.md friction 67"}
 {"query": "number of off-diagonal elements of Sym2 equals n choose 2", "expect": ["Sym2.card_subtype_not_diag"], "within": 5, "origin": "dogfood/log/2026-12-11-erdos79-minimal.md friction 6"}
 {"query": "weighted sum over subsets of a finset with weight p^|S| (1-p)^(|U|-|S|)", "expect": ["AquiferMemo.sum_wt"], "within": 5, "origin": "dogfood/log/2026-12-11-erdos79-minimal.md friction 1 (the Plan query was not logged; this is its subject)"}
+{"query": "volume of closed ball scales by radius to the dimension", "expect": ["MeasureTheory.Measure.addHaar_closedBall", "MeasureTheory.Measure.addHaar_closedBall'"], "within": 10, "origin": "dogfood/log/2026-12-16-erdos90-lattice.md Plan friction 2"}
+{"query": "padicValNat and Nat.factorization", "expect": ["Nat.padicValNat_def"], "within": 5, "origin": "dogfood/log/2026-12-16-erdos89-grid.md 1-2 (camelCase identifier in NL query)"}
