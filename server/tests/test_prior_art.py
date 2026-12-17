@@ -91,6 +91,13 @@ class PriorArtTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(self.p.work_proof("Erdos50.erdos_50"))
         self.assertIsNone(self.p.work_proof("AquiferMemo.Overlap"))
         self.assertIsNone(self.p.work_proof("Foo.theorem"))  # not a formal-conjectures header
+        # Files with `import` before `/-! ... -/` register their target via `type_of%`
+        with open(os.path.join(self.work, "Erdos329Lower.lean"), "w") as f:
+            f.write("import FormalConjectures.ErdosProblems.«329»\n/-! Erdős 329 -/\n"
+                    "theorem erdos_329_lower_bound : True := trivial\n"
+                    "example : type_of% @Erdos329.erdos_329.variants.lower_bound := erdos_329_lower_bound\n")
+        self.assertEqual(self.p.work_proof("Erdos329.erdos_329.variants.lower_bound"),
+                         {"file": "dogfood/Erdos329Lower.lean", "sorry_free": True})
 
     def test_proof_plan_names_are_not_statements(self):
         # AK friction 10: `Vector.exists_push` got this work file as its `work_proof`

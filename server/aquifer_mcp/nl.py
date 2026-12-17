@@ -261,6 +261,9 @@ class NLIndex:
         # "uses" and "names" (retrieval aids, not verified; ADR 0014)
         self.summaries = dict(summaries or {})
         self.db = None
+        self.served_db = None
+        self.served_docs: list[dict] | None = None
+        self.served_version = None
         self.memo_modules: dict[str, str] = {}
         self.version = None  # the corpus version (`LeanServer.refresh`) the index was built from
         self.lock = asyncio.Lock()
@@ -278,7 +281,7 @@ class NLIndex:
                 return docs
             start = page["next"]
 
-    def load(self, docs: list[dict]) -> None:
+    def _build_db(self, docs: list[dict]) -> sqlite3.Connection:
         db = sqlite3.connect(":memory:")
         db.execute("CREATE VIRTUAL TABLE nl USING fts5(name UNINDEXED, raw UNINDEXED, words, summary, uses, doc, "
                    "dep_docs, module_doc, type, tokenize='porter unicode61 remove_diacritics 2')")
@@ -310,96 +313,164 @@ class NLIndex:
             db.execute("INSERT INTO sym VALUES (?,?)", (d["name"], sym_terms(
                 d.get("sym_name", d["name"]) + " " + (d.get("type") or d.get("sym_type") or ""))))
         db.commit()
+        return db
+
+    def load(self, docs: list[dict]) -> None:
+        db = self._build_db(docs)
+        served = [d for d in docs if d.get("corpus") != "mathlib"]
         self.memo_modules = {d["name"]: d.get("module") or "" for d in docs if d.get("corpus") == "memo"}
+        if self.served_db is not None and self.served_db is not self.db:
+            self.served_db.close()
         if self.db is not None:
             self.db.close()
         self.db = db
+        self.served_docs = served
+        self.served_db = self._build_db(served) if len(served) < len(docs) else db
 
-    async def build(self, lean) -> None:
-        docs = hide_denied(await self.fetch(lean), self.denied)
+    async def ensure_served(self, lean) -> tuple[list[dict], sqlite3.Connection]:
+        """Load the served-statements catalog (`nl_page`, without Mathlib's 230k declarations) for
+        target exploration and category-scoped search. Reuses the full index when already built."""
+        async with self.lock:
+            version = self.served_version if lean is None else await lean.refresh()
+            if self.served_docs is None or self.served_db is None or (lean is not None and self.served_version != version):
+                docs = hide_denied(await self.fetch(lean), self.denied)
+                db = self._build_db(docs)
+                if self.served_db is not None and self.served_db is not self.db:
+                    self.served_db.close()
+                self.served_docs = docs
+                self.served_db = db
+                self.served_version = version
+                self.memo_modules = {d["name"]: d.get("module") or "" for d in docs if d.get("corpus") == "memo"}
+            return self.served_docs, self.served_db
+
+    async def build(self, lean, version=None) -> None:
+        if self.served_docs is not None and version is not None and self.served_version == version:
+            served_docs = list(self.served_docs)
+            reuse_served_db = self.served_db
+        else:
+            served_docs = hide_denied(await self.fetch(lean), self.denied)
+            reuse_served_db = None
+        docs = list(served_docs)
         if self.mathlib:
-            served = {d["name"] for d in docs}
+            served_names = {d["name"] for d in served_docs}
             docs += [mathlib_doc(d) for d in await self.fetch(lean, "mathlib_doc_page", undocumented=True)
-                     if d["name"] not in served and not is_alias(d)]
-        self.load(docs)
+                     if d["name"] not in served_names and not is_alias(d)]
+        if not self.mathlib and reuse_served_db is not None:
+            if self.db is not None and self.db is not reuse_served_db:
+                self.db.close()
+            self.db = reuse_served_db
+            self.served_docs = served_docs
+            self.served_version = version
+            self.memo_modules = {d["name"]: d.get("module") or "" for d in served_docs if d.get("corpus") == "memo"}
+            return
+        db = self._build_db(docs)
+        if self.db is not None and self.db is not self.served_db:
+            self.db.close()
+        self.db = db
+        self.served_docs = served_docs
+        if reuse_served_db is not None:
+            self.served_db = reuse_served_db
+        else:
+            if self.served_db is not None and self.served_db is not db:
+                self.served_db.close()
+            self.served_db = self._build_db(served_docs) if len(served_docs) < len(docs) else db
+        self.served_version = version
+        self.memo_modules = {d["name"]: d.get("module") or "" for d in served_docs if d.get("corpus") == "memo"}
 
-    def memo_matches(self, memo: list[str], q: str) -> list[str]:
+    def memo_matches(self, memo: list[str], q: str, db=None) -> list[str]:
         """The memo entries among `memo` whose own text (`MEMO_COLUMNS`) matches at least
         `MEMO_MIN_TERMS` distinct terms of the word query `q`."""
         if not memo:
             return []
+        conn = self.db if db is None else db
         marks = ", ".join("?" * len(memo))
         count = dict.fromkeys(memo, 0)
         for term in q.split(" OR "):
-            for (name,) in self.db.execute(f"SELECT name FROM nl WHERE nl MATCH ? AND name IN ({marks})",
-                                           (f"{MEMO_COLUMNS} : {term}", *memo)):
+            for (name,) in conn.execute(f"SELECT name FROM nl WHERE nl MATCH ? AND name IN ({marks})",
+                                        (f"{MEMO_COLUMNS} : {term}", *memo)):
                 count[name] += 1
         return [m for m in memo if count[m] >= MEMO_MIN_TERMS]
 
     async def search(self, lean, query: str, limit: int, proved_only: bool = False,
                      parts: tuple[str, ...] = ("words", "symbols", "phrases"),
-                     imports: list[str] | None = None) -> list[dict]:
-        async with self.lock:
-            # an index loaded directly (`load`, benchmarks) has no server to compare with
-            version = self.version if lean is None else await lean.refresh()
-            if self.db is None or self.version != version:
-                await self.build(lean)
-                self.version = version
+                     imports: list[str] | None = None,
+                     category: str | None = None, unproven_only: bool = False,
+                     categories: dict[str, str] | None = None,
+                     external_proofs: dict | None = None) -> list[dict]:
+        scoped = bool(category or unproven_only)
+        if scoped:
+            _, db = await self.ensure_served(lean)
+        else:
+            async with self.lock:
+                # an index loaded directly (`load`, benchmarks) has no server to compare with
+                version = self.version if lean is None else await lean.refresh()
+                if self.db is None or self.version != version:
+                    await self.build(lean, version=version)
+                    self.version = version
+            db = self.db
         # Reciprocal rank fusion of the word ranking and the symbol ranking: a description in
         # words and a formula in the same query both count.
-        depth = max(DEPTH, limit * 4)
+        depth = max(DEPTH, limit * 4) if not scoped else max(DEPTH * 3, limit * 10)
         scores: dict[str, float] = {}
         q = fts_query(query) if "words" in parts else ""
         word_ranked: list[str] = []
         if q:
             w = ", ".join(str(x) for x in WEIGHTS)
-            word_ranked = [name for (name,) in self.db.execute(
+            word_ranked = [name for (name,) in db.execute(
                 f"SELECT name FROM nl WHERE nl MATCH ? ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?",
                 (q, max(depth, PHRASE_AMONG, MEMO_POOL)))]
             for r, name in enumerate(word_ranked[:depth]):
                 scores[name] = scores.get(name, 0) + WORD_WEIGHT / (RRF_K + r + 1)
-            pool = set(word_ranked[:MEMO_POOL])
-            preferred = set(imports or [])
-            imported = {name for name, module in self.memo_modules.items() if module in preferred}
-            eligible = self.memo_matches(
-                [name for name in self.memo_modules if name in pool or name in imported], q)
-            # An explicitly imported memo can score even outside the global word ranking.
-            for scope in (pool, imported):
-                matches = [name for name in eligible if name in scope]
-                if not matches:
-                    continue
-                marks = ", ".join("?" * len(matches))
-                for r, (name,) in enumerate(self.db.execute(
-                        f"SELECT name FROM nl WHERE nl MATCH ? AND name IN ({marks}) "
-                        f"ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?",
-                        (f"{MEMO_COLUMNS} : ({q})", *matches, MEMO_DEPTH))):
-                    scores[name] = scores.get(name, 0) + MEMO_WEIGHT / (RRF_K + r + 1)
-        if q and NAME_WEIGHT:
-            for r, (name,) in enumerate(self.db.execute(
+            if not scoped:
+                pool = set(word_ranked[:MEMO_POOL])
+                preferred = set(imports or [])
+                imported = {name for name, module in self.memo_modules.items() if module in preferred}
+                eligible = self.memo_matches(
+                    [name for name in self.memo_modules if name in pool or name in imported], q, db=db)
+                # An explicitly imported memo can score even outside the global word ranking.
+                for scope in (pool, imported):
+                    matches = [name for name in eligible if name in scope]
+                    if not matches:
+                        continue
+                    marks = ", ".join("?" * len(matches))
+                    for r, (name,) in enumerate(db.execute(
+                            f"SELECT name FROM nl WHERE nl MATCH ? AND name IN ({marks}) "
+                            f"ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?",
+                            (f"{MEMO_COLUMNS} : ({q})", *matches, MEMO_DEPTH))):
+                        scores[name] = scores.get(name, 0) + MEMO_WEIGHT / (RRF_K + r + 1)
+        if q and NAME_WEIGHT and not scoped:
+            for r, (name,) in enumerate(db.execute(
                     "SELECT name FROM nm WHERE nm MATCH ? ORDER BY rank, name LIMIT ?", (q, depth))):
                 scores[name] = scores.get(name, 0) + NAME_WEIGHT / (RRF_K + r + 1)
         pq = phrase_query(query) if "phrases" in parts else ""
         if pq and (q == "" or word_ranked):
             # among the word matches only: a document that matches one phrase of the query and
             # little else ("prime factors" in an `induct_unfolding`) is not a result (Q-NL-1)
-            words = word_ranked[:PHRASE_AMONG]
+            words = word_ranked[:max(PHRASE_AMONG, depth if scoped else PHRASE_AMONG)]
             w = ", ".join(str(x) for x in WEIGHTS)
             among = f" AND name IN ({', '.join('?' * len(words))})" if words else ""
-            for r, (name,) in enumerate(self.db.execute(
+            for r, (name,) in enumerate(db.execute(
                     f"SELECT name FROM nl WHERE nl MATCH ?{among} ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?",
                     (f"{MEMO_COLUMNS} : ({pq})", *words, depth))):
                 scores[name] = scores.get(name, 0) + PHRASE_WEIGHT / (RRF_K + r + 1)
         sq = " OR ".join(sorted(set(sym_terms(query).split()))) if "symbols" in parts else ""
         if sq:
             weight = SYM_WEIGHT * (1 + FORMULA_BOOST * formula_share(query))
-            for r, (name,) in enumerate(self.db.execute(
+            for r, (name,) in enumerate(db.execute(
                     "SELECT name FROM sym WHERE sym MATCH ? ORDER BY rank, name LIMIT ?", (sq, depth))):
                 scores[name] = scores.get(name, 0) + weight / (RRF_K + r + 1)
         out = []
+        cats = categories or {}
+        ext = external_proofs or {}
+        want_cat = None if not category or category == "all" else category
         for name in sorted(scores, key=lambda n: (-scores[n], n)):
-            (raw,) = self.db.execute("SELECT raw FROM nl WHERE name = ?", (name,)).fetchone()
+            (raw,) = db.execute("SELECT raw FROM nl WHERE name = ?", (name,)).fetchone()
             d = json.loads(raw)
             if proved_only and d.get("status") != "proved":
+                continue
+            if unproven_only and (d.get("status") != "unproven" or ext.get(name)):
+                continue
+            if want_cat and cats.get(name) != want_cat:
                 continue
             out.append({"name": d["name"], "id": d.get("id"), "type": d.get("type"), "status": d.get("status"),
                         "trust": d.get("trust"), "corpus": d.get("corpus"), "role": d.get("role"),

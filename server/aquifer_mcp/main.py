@@ -23,7 +23,7 @@ from mcp.types import TextContent
 
 from .attempts import Attempts
 from . import calls, hot
-from . import memo, partial, terms
+from . import memo, partial, targets, terms
 from .prior_art import attach as attach_prior_art, mark_work, prior_art
 from .renames import renames
 from . import source_context
@@ -170,7 +170,8 @@ async def resolve(statement: str, opens: list[str] | None = None) -> dict:
 async def search(goal: str | None = None, source: str | None = None, query: str | None = None,
                  opens: list[str] | None = None, limit: int = 10, mode: str = "auto",
                  proved_only: bool = False, name: str | None = None, module: str | None = None,
-                 offset: int = 0, imports: list[str] | None = None, detail: bool = False) -> dict:
+                 offset: int = 0, imports: list[str] | None = None, detail: bool = False,
+                 category: str | None = None, unproven_only: bool = False) -> dict:
     """Find stored results that close or reduce a goal, match a description, or share a source.
 
     - `query`: plain English (or keywords) describing the fact, object or problem you need, e.g.
@@ -178,7 +179,9 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
       multiplicative". Matches names, docstrings, the docstrings of the definitions a statement
       uses, and problem texts. Use it when your statement uses your own definitions, or when goal
       search finds nothing. Results are not applied to your goal: read the `type`, then `get` it.
-      `proved_only` keeps proved statements only. With `imports`, relevant memo entries
+      `proved_only` keeps proved statements only. `unproven_only` keeps unproven statements without
+      a served `external_proof`, and `category` filters formal-conjectures statements (e.g.
+      "research solved", "research open"). With `imports`, relevant memo entries
       from the named modules (e.g. "AquiferMemo.InducedDensity") receive priority.
 
     - `goal`: a closed Lean proposition. Leading `∀`/`→` are taken as hypotheses. Returns
@@ -232,6 +235,13 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
       definition `value` for `def`/`abbrev`, status, axioms). Pass `name` to filter by words,
       `limit` (up to 200) for more entries, `detail=True` for untruncated types/values, or the
       response's `next_offset` as `offset` to continue a memo topic listing.
+      For target exploration (unproven `research solved` statements without served `external_proof`
+      or sorry-free `work_proof`; pass `detail=True` to include work_proofs and types, `category`
+      to override the category, `limit`/`offset` to page, `name` to filter):
+      `source="erdos:unproven"` / `source="erdos:unproven:<N>"` (or `<N>..<M>`) lists Erdős targets
+      in problem-number order; `source="memo:targets"` / `source="memo:targets:<Topic>"` lists
+      targets matching the memo library (by relevance, or append `:<N>` / `:<N>..<M>` for Erdős
+      problem-number order from N), with matched `memo_topics` and candidate `memo_lemmas`.
     - `name`: a name or fragment such as "Nat.Coprime.mul" or "ordCompl_mul": constants of the whole
       environment (Mathlib included, docstring or not) whose name contains its words, with types,
       and for `def`/`abbrev`, `kind` and definition body `value` (`detail=True` for longer types
@@ -249,11 +259,36 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
     "textbook", "test", "API"); `status: "unproven"` means its body is `sorry`.
     A memo result's `provenance` is an index into the response's `provenance_sets`.
     Mathlib itself is not indexed; use `exact?` / Loogle for Mathlib lemmas."""
-    if offset < 0 or (offset and (not source or not source.startswith("memo:")
-                                 or "memo" not in source_roots or module)):
-        return finish({"ok": False, "error": "offset must be nonnegative and is only used for memo topics"})
+    if proved_only and unproven_only:
+        return finish({"ok": False, "error": "cannot set both proved_only and unproven_only"})
+    unproven_spec = targets.parse_unproven_source(source) if source else None
+    memo_target_spec = targets.parse_memo_targets_source(source) if source else None
+    paged_source = bool(source and not module and (
+        unproven_spec is not None or memo_target_spec is not None or
+        (source.startswith("memo:") and "memo" in source_roots)
+    ))
+    if offset < 0 or (offset and not paged_source):
+        return finish({"ok": False, "error": "offset must be nonnegative and is only used for paged source listings"})
     if module:
         return finish(await module_listing(module, name, detail))
+    if unproven_spec is not None:
+        if proved_only:
+            return finish({"ok": False, "error": "proved_only cannot be used with erdos:unproven"})
+        if not 1 <= limit <= 200:
+            return finish({"ok": False, "error": "limit between 1 and 200 for source search"})
+        return finish(await targets.unproven_listing(
+            nl_index, lean, unproven_spec, categories, external_proofs, prior_art,
+            source, limit, offset=offset, name=name, detail=detail, category=category))
+    if memo_target_spec is not None:
+        if proved_only:
+            return finish({"ok": False, "error": "proved_only cannot be used with memo:targets"})
+        if "memo" not in source_roots:
+            return finish({"ok": False, "error": "memo corpus is not served"})
+        if not 1 <= limit <= 200:
+            return finish({"ok": False, "error": "limit between 1 and 200 for source search"})
+        return finish(await targets.memo_targets(
+            nl_index, lean, source_roots["memo"], memo_target_spec, categories, external_proofs, prior_art,
+            source, limit, offset=offset, name=name, detail=detail, category=category))
     if source and (source == "memo" or source.startswith("memo:")) and "memo" in source_roots:
         if not 1 <= limit <= 200:
             return finish({"ok": False, "error": "limit between 1 and 200 for source search"})
@@ -263,7 +298,7 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
         r = finish(await source_search(source, limit, proved_only, name, detail or bool(name)))
         return r if detail or name else compact_source(r)
     return finish(await search_inner(goal, source, query, opens, limit, mode, proved_only, name, offset, imports,
-                                     detail))
+                                     detail, category=category, unproven_only=unproven_only))
 
 
 async def source_search(source: str, limit: int, proved_only: bool, name: str | None, detail: bool) -> dict:
@@ -425,7 +460,7 @@ async def module_listing(module: str, words: str | None, detail: bool = False) -
 
 
 async def search_inner(goal, source, query, opens, limit, mode, proved_only, name, offset=0, imports=None,
-                       detail=False) -> dict:
+                       detail=False, category=None, unproven_only=False) -> dict:
     if name:
         if limit < 1:
             return {"ok": False, "error": "limit at least 1 for name search"}
@@ -479,7 +514,15 @@ async def search_inner(goal, source, query, opens, limit, mode, proved_only, nam
         if not 1 <= limit <= 100:
             return {"ok": False, "error": "limit between 1 and 100"}
         try:
-            options = {"imports": imports} if imports else {}
+            options: dict = {}
+            if imports:
+                options["imports"] = imports
+            if category is not None:
+                options["category"] = category
+                options["categories"] = categories
+            if unproven_only:
+                options["unproven_only"] = True
+                options["external_proofs"] = external_proofs
             return {"ok": True, "results": await nl_index.search(lean, query, limit, proved_only, **options)}
         except (ValueError, sqlite3.Error) as exc:
             return {"ok": False, "error": str(exc)}

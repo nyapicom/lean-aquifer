@@ -132,7 +132,7 @@ def topics(root: str) -> list[dict]:
         if not fn.endswith(".lean"):
             continue
         text = read(os.path.join(d, fn))
-        head = re.match(r"\s*/-(.*?)-/", text, re.S)
+        head = re.match(r"\s*/-(.*?)-/", text, re.S) or re.search(r"/-!(.*?)-/", text, re.S)
         line = about(head.group(1)) if head else ""  # the first sentence, not the first line
         out.append({"topic": fn[:-5], "module": f"AquiferMemo.{fn[:-5]}",
                     "count": sum(1 for d in declarations(text) if not d.get("private")), "about": line})

@@ -51,7 +51,10 @@ class TopicTests(unittest.IsolatedAsyncioTestCase):
         import os, tempfile
         root = tempfile.mkdtemp()
         os.makedirs(os.path.join(root, "AquiferMemo"))
+        with open(os.path.join(root, "AquiferMemo", "CycleLengths.lean"), "w") as f:
+            f.write("import Mathlib\n/-! Memo entries on cycle lengths. -/\nnamespace AquiferMemo\nend AquiferMemo\n")
         r = await memo.listing(None, root, "memo", 10, False)
+        self.assertEqual(r["topics"][0]["about"], "Memo entries on cycle lengths.")
         sk = r["new_topic"]["skeleton"]
         self.assertTrue(r["new_topic"]["file"].endswith("AquiferMemo/<Topic>.lean"))
         self.assertIn("namespace AquiferMemo", sk)

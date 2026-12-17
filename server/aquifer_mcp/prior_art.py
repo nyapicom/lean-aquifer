@@ -42,6 +42,7 @@ from .source_context import parse as parse_decls
 
 HEADER = re.compile(r"\A\s*/-(.*?)-/", re.S)
 TOKEN = re.compile(r"`([^`\s]+)`")
+TYPE_OF_REF = re.compile(r"\btype_of%\s+@?([A-Za-z_][\w.']*)")
 SORRY = re.compile(r"\bsorry\b")
 LOG = re.compile(r"(dogfood/log/[\w.-]+\.md)")
 # the statements themselves, not proofs of them
@@ -359,18 +360,29 @@ class PriorArt:
             with open(path, encoding="utf-8") as fh:
                 text = fh.read()
             m = HEADER.match(text)
-            if not m or "formal-conjectures" not in m.group(1):
+            has_fc_header = bool(m and "formal-conjectures" in m.group(1))
+            body = re.sub(r"/-.*?-/|--[^\n]*", "", text[m.end():] if m else text, flags=re.S)
+            # Files formatted with `import ...` followed by `/-! ... -/` (e.g. Erdos329Lower.lean)
+            # name the upstream statement via `example : type_of% @Erdos329.erdos_329.variants.lower_bound := ...`.
+            type_refs = ([t for t in TYPE_OF_REF.findall(body)
+                          if "." in t and not t.startswith("AquiferMemo.")]
+                         if (has_fc_header or "FormalConjectures" in body) else [])
+            if not has_fc_header and not type_refs:
                 continue
-            body = re.sub(r"/-.*?-/|--[^\n]*", "", text[m.end():], flags=re.S)
             entry = {"file": os.path.relpath(path, root), "sorry_free": not SORRY.search(body)}
-            if (log := LOG.search(m.group(1))):
+            if m and (log := LOG.search(m.group(1))):
                 entry["log"] = log.group(1)
-            # the statement is named in the first paragraph; later ones are the proof plan, whose
-            # lemma names (`exists_push`) linked Mathlib's `Vector.exists_push` to this file
-            # (dogfood/log/2026-12-16-erdos83-ak.md friction 10)
-            for t in TOKEN.findall(m.group(1).strip().split("\n\n")[0]):
-                if ("." in t or "_" in t) and not t.startswith(("AquiferMemo", "dogfood/")):
-                    out.setdefault(t, entry)
+            elif (log := LOG.search(text[:2000])):
+                entry["log"] = log.group(1)
+            if has_fc_header:
+                # the statement is named in the first paragraph; later ones are the proof plan, whose
+                # lemma names (`exists_push`) linked Mathlib's `Vector.exists_push` to this file
+                # (dogfood/log/2026-12-16-erdos83-ak.md friction 10)
+                for t in TOKEN.findall(m.group(1).strip().split("\n\n")[0]):
+                    if ("." in t or "_" in t) and not t.startswith(("AquiferMemo", "dogfood/")):
+                        out.setdefault(t, entry)
+            for t in type_refs:
+                out.setdefault(t, entry)
         self._work = (stamp, out)
         return out
 
