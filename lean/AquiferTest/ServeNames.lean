@@ -35,8 +35,35 @@ open Lean Aquifer.Serve
   unless (instancesLike env (fun _ => false) #[`Alternative.toApplicative])[0]!.2.isEmpty do
     throwError "instances outside the reachable modules were listed"
 
--- `defValue?` returns kind and pretty-printed body for `def` and `abbrev`, skipping theorems,
--- inductives, and structure projections, and truncating long bodies (Erdős 90 Finish 15, 329 Work 2-2).
+-- CamelCase splitting + contiguous substring bonus + zero-hit guard (Erdős 91 Work 2-3):
+-- `decidableForall` matches `Fintype.decidableForallFintype` / `Nat.decidableForallFin` ahead of
+-- `Decidable.not_forall`, and an unmatched query returns empty instead of 1-letter unrelated names.
+#guard nameTokens `Fintype.decidableForallFintype == #["fintype", "decidable", "forall"]
+#guard nameTokens `Nat.decidableForallFin == #["nat", "decidable", "forall", "fin"]
+#guard nameTokens `PNat.Coprime.mul == #["pnat", "coprime", "mul"]
+
+#guard
+  let table := #[`Compfiles.Usa1980P3.f, `Init.Core.Ne, `Decidable.not_forall,
+    `Fintype.decidableForallFintype, `Nat.decidableForallFin,
+    `Bool.instDecidableForall].map fun n => (n, nameTokens n)
+  let hits := nameCandidates table `decidableForall 5
+  (hits.extract 0 3 == #[`Fintype.decidableForallFintype, `Nat.decidableForallFin, `Bool.instDecidableForall]) &&
+  !(hits.contains `Compfiles.Usa1980P3.f) &&
+  !(hits.contains `Init.Core.Ne) &&
+  (nameCandidates table `totallyUnmatchedXyz 5 == #[]) &&
+  -- Substring fallback catches partial single-word prefixes
+  ((nameCandidates table `decidabl 5).contains `Fintype.decidableForallFintype)
+
+-- `searchableName` includes typeclass instances (while `listable` still hides them for module listings).
+#guard_msgs in
+#eval show CoreM Unit from do
+  let env ← getEnv
+  unless searchableName env `instAddNat && !listable env `instAddNat do
+    throwError "expected searchableName to include instances and listable to exclude them"
+
+-- `defValue?` returns kind and pretty-printed body for `def`, `abbrev`, and `instance`, skipping
+-- theorems, inductives, and structure projections, and truncating long bodies (Erdős 90 Finish 15,
+-- 329 Work 2-2, 91 Work 2-3).
 private def sampleDef (n : Nat) : Nat := n + 1
 private abbrev sampleAbbrev (n : Nat) : Prop := n < n + 1
 private theorem sampleThm (n : Nat) : n = n := rfl
@@ -49,6 +76,7 @@ private structure SampleStruct where
   unless v == "fun n => n + 1" do throwError "unexpected def value: {v}"
   let some ("abbrev", va) ← defValue? ``sampleAbbrev | throwError "expected abbrev value"
   unless va == "fun n => n < n + 1" do throwError "unexpected abbrev value: {va}"
+  let some ("instance", _) ← defValue? `instAddNat | throwError "expected instance kind"
   let some ("def", vt) ← defValue? ``sampleDef 5 | throwError "expected truncated def value"
   unless vt == "fun n …" do throwError "unexpected truncated def value: {vt}"
   if (← defValue? ``sampleThm).isSome then throwError "theorem should not have a def value"

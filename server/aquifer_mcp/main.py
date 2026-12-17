@@ -181,12 +181,9 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
         return finish({"ok": False, "error": "cannot set both proved_only and unproven_only"})
     unproven_spec = targets.parse_unproven_source(source) if source else None
     memo_target_spec = targets.parse_memo_targets_source(source) if source else None
-    paged_source = bool(source and not module and (
-        unproven_spec is not None or memo_target_spec is not None or
-        (source.startswith("memo:") and "memo" in source_roots)
-    ))
+    paged_source = bool(source and not module and source != "memo")
     if offset < 0 or (offset and not paged_source):
-        return finish({"ok": False, "error": "offset must be nonnegative and is only used for paged source listings"})
+        return finish({"ok": False, "error": "offset must be nonnegative and is only used for source listings"})
     if module:
         return finish(await module_listing(module, name, detail))
     if unproven_spec is not None:
@@ -196,7 +193,8 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
             return finish({"ok": False, "error": "limit between 1 and 200 for source search"})
         return finish(await targets.unproven_listing(
             nl_index, lean, unproven_spec, categories, external_proofs, prior_art,
-            source, limit, offset=offset, name=name, detail=detail, category=category))
+            source, limit, offset=offset, name=name, detail=detail, category=category,
+            source_roots=source_roots))
     if memo_target_spec is not None:
         if proved_only:
             return finish({"ok": False, "error": "proved_only cannot be used with memo:targets"})
@@ -206,20 +204,22 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
             return finish({"ok": False, "error": "limit between 1 and 200 for source search"})
         return finish(await targets.memo_targets(
             nl_index, lean, source_roots["memo"], memo_target_spec, categories, external_proofs, prior_art,
-            source, limit, offset=offset, name=name, detail=detail, category=category))
+            source, limit, offset=offset, name=name, detail=detail, category=category,
+            source_roots=source_roots))
     if source and (source == "memo" or source.startswith("memo:")) and "memo" in source_roots:
         if not 1 <= limit <= 200:
             return finish({"ok": False, "error": "limit between 1 and 200 for source search"})
         return finish(await memo.listing(lean, source_roots["memo"], source, limit, proved_only, offset,
                                          name=name, detail=detail))
     if source and not (source == "memo" or source.startswith("memo:")):
-        r = finish(await source_search(source, limit, proved_only, name, detail or bool(name)))
+        r = finish(await source_search(source, limit, proved_only, name, detail or bool(name), offset=offset))
         return r if detail or name else compact_source(r)
     return finish(await search_inner(goal, source, query, opens, limit, mode, proved_only, name, offset, imports,
                                      detail, category=category, unproven_only=unproven_only))
 
 
-async def source_search(source: str, limit: int, proved_only: bool, name: str | None, detail: bool) -> dict:
+async def source_search(source: str, limit: int, proved_only: bool, name: str | None, detail: bool,
+                        offset: int = 0) -> dict:
     """`search(source=…)`, with `name`: only the rows whose name is it or ends with it (or, if
     none does, contains it)."""
     if not 1 <= limit <= 200:
@@ -234,7 +234,7 @@ async def source_search(source: str, limit: int, proved_only: bool, name: str | 
             return {"ok": False, "error": f"no statement of {source} named like {want}",
                     "names": [s.get("name") for s in rows][:50]}
         r["statements"] = hit
-    r = limit_source(r, source, limit, proved_only)
+    r = limit_source(r, source, limit, proved_only, offset=offset)
     add_source_context(r)
     return await attach_prior_art(r, source, detail)
 
@@ -425,7 +425,7 @@ async def search_inner(goal, source, query, opens, limit, mode, proved_only, nam
             return {"ok": False, "error": "limit between 1 and 200 for source search"}
         if (source == "memo" or source.startswith("memo:")) and "memo" in source_roots:
             return await memo.listing(lean, source_roots["memo"], source, limit, proved_only, offset)
-        return await source_search(source, limit, proved_only, None, True)
+        return await source_search(source, limit, proved_only, None, True, offset=offset)
     if query:
         if os.environ.get("AQUIFER_NL_SEARCH") == "off":
             return {"ok": False, "error": "natural-language search disabled"}
@@ -662,11 +662,12 @@ def prune(x, top=True):
     return x
 
 
-def limit_source(r: dict, source: str, limit: int, proved_only: bool) -> dict:
-    """Keep the first `limit` statements of a source search: those whose first source is `source`
-    (the problem's own file) before those that only cite it, in the server's order otherwise.
-    `total` says how many there were. The limit used to be ignored, so `erdos:30` returned 44
-    statements (dogfood friction, 2026-12-02)."""
+def limit_source(r: dict, source: str, limit: int, proved_only: bool, offset: int = 0) -> dict:
+    """Keep `rows[offset:offset + limit]` of a source search: those whose first source is `source`
+    (the problem's own file) before those that only cite it, in declaration order otherwise.
+    `total` says how many there were; when truncated, `next_offset` and `hint` say how to page.
+    The limit used to be ignored, so `erdos:30` returned 44 statements (dogfood friction,
+    2026-12-02), and `offset` used to be rejected on problem IDs (Erdős 91 Plan 1)."""
     if not r.get("ok") or "statements" not in r:
         return r
     rows = [s for s in r["statements"] if not proved_only or s.get("status") == "proved"]
@@ -679,9 +680,17 @@ def limit_source(r: dict, source: str, limit: int, proved_only: bool) -> dict:
             with open(path, encoding="utf-8") as f:
                 source_context.order_own_file(rows, first["module"], f.read(), source)
     r["total"] = len(rows)
-    r["statements"], sets = compact_source_rows(rows[:limit], source)
+    end = offset + limit
+    page = rows[offset:end]
+    r["statements"], sets = compact_source_rows(page, source)
     if sets:
         r["axiom_sets"] = sets
+    if end < len(rows):
+        r["next_offset"] = end
+        r["hint"] = (
+            f"showing {offset + 1}..{end} of {len(rows)}; pass limit={min(len(rows), 200)} for all, "
+            f"offset={end} for next page, or name=<statement> for one row"
+        )
     return r
 
 

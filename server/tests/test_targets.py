@@ -276,6 +276,53 @@ class TargetSearchTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(both["ok"])
         self.assertIn("both", both["error"])
 
+    async def test_erdos_unproven_preserves_file_order_within_problem(self):
+        # Erdős 91 Plan 2: statements in the same file must follow declaration order (`five`, `eight`, `nine`),
+        # not alphabetical order (`eight`, `five`, `nine`).
+        fc_root = os.path.join(self.tmp.name, "fc")
+        path = os.path.join(fc_root, "FormalConjectures", "ErdosProblems", "91.lean")
+        os.makedirs(os.path.dirname(path))
+        with open(path, "w") as f:
+            f.write(
+                "namespace Erdos91\n"
+                "problem erdos_91.variants.five : True := sorry\n"
+                "problem erdos_91.variants.eight : True := sorry\n"
+                "problem erdos_91.variants.nine : True := sorry\n"
+                "end Erdos91\n"
+            )
+        extra_docs = [
+            # Intentionally unsorted (alphabetical) in catalog to verify source-file ordering takes precedence.
+            _doc("Erdos91.erdos_91.variants.eight", module="FormalConjectures.ErdosProblems.«91»",
+                 sources=["erdos:91"], doc="n = 8."),
+            _doc("Erdos91.erdos_91.variants.nine", module="FormalConjectures.ErdosProblems.«91»",
+                 sources=["erdos:91"], doc="n = 9."),
+        ]
+        self.docs.extend(extra_docs)
+        self.categories["Erdos91.erdos_91.variants.eight"] = "research solved"
+        self.categories["Erdos91.erdos_91.variants.nine"] = "research solved"
+
+        with self._patches()[0], self._patches()[1], self._patches()[2], \
+                self._patches()[3], self._patches()[4], \
+                patch.object(main, "source_roots", {"memo": self.memo_root, "formal-conjectures": fc_root}):
+            r = await main.search(source="erdos:unproven:91..91", limit=10)
+            p1 = await main.search(source="erdos:unproven:91..92", limit=2)
+            p2 = await main.search(source="erdos:unproven:91..92", limit=2, offset=2)
+        self.assertTrue(r["ok"], r)
+        self.assertEqual([s["name"] for s in r["statements"]], [
+            "Erdos91.erdos_91.variants.five",
+            "Erdos91.erdos_91.variants.eight",
+            "Erdos91.erdos_91.variants.nine",
+        ])
+        self.assertEqual([s["name"] for s in p1["statements"]], [
+            "Erdos91.erdos_91.variants.five",
+            "Erdos91.erdos_91.variants.eight",
+        ])
+        self.assertNotIn("next_source", p1)  # page 2 still starts in erdos:91
+        self.assertEqual([s["name"] for s in p2["statements"]], [
+            "Erdos91.erdos_91.variants.nine",
+            "Erdos92.erdos_92.variants.weak",
+        ])
+
 
 if __name__ == "__main__":
     unittest.main()

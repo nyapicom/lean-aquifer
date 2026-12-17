@@ -13,7 +13,7 @@ import re
 import sqlite3
 from typing import Any
 
-from . import memo, nl
+from . import memo, nl, source_context
 
 ERDOS_SRC = re.compile(r"^erdos:(\d+)$")
 RANGE_RE = re.compile(r"^(\d+)(?:\.\.(\d+))?$")
@@ -210,11 +210,47 @@ def _build_row(doc: dict, src: str | None, sets: list[list[str]], sibs: dict[str
     return row
 
 
+def _decl_positions(corpus: str | None, module: str | None, source_roots: dict[str, str] | None,
+                    cache: dict[tuple[str, str], list[str] | None]) -> list[str] | None:
+    """Declaration names of `module` in file order (`source_context.parse`), cached per call."""
+    if not source_roots or not corpus or not module:
+        return None
+    key = (corpus, module)
+    if key in cache:
+        return cache[key]
+    root = source_roots.get(corpus)
+    if not root:
+        cache[key] = None
+        return None
+    path = os.path.join(root, *[c.strip("«»") for c in module.split(".")]) + ".lean"
+    if not os.path.isfile(path):
+        cache[key] = None
+        return None
+    with open(path, encoding="utf-8") as f:
+        names = [d["name"] for d in source_context.parse(f.read())]
+    cache[key] = names
+    return names
+
+
+def _file_pos(doc: dict, source_roots: dict[str, str] | None,
+              cache: dict[tuple[str, str], list[str] | None]) -> int | None:
+    """Index of `doc["name"]` in its module's source file, or None when the source is unavailable."""
+    names = _decl_positions(doc.get("corpus"), doc.get("module"), source_roots, cache)
+    if names is None:
+        return None
+    nm = doc.get("name", "")
+    for i, written in enumerate(names):
+        if nm == written or nm.endswith("." + written):
+            return i
+    return len(names)
+
+
 async def unproven_listing(nl_index, lean, spec: dict, categories: dict[str, str],
                            external_proofs: dict, prior_art, source: str, limit: int,
                            offset: int = 0, name: str | None = None, detail: bool = False,
-                           category: str | None = None) -> dict:
-    """List unproven formal-conjectures Erdős statements in problem-number order."""
+                           category: str | None = None,
+                           source_roots: dict[str, str] | None = None) -> dict:
+    """List unproven formal-conjectures Erdős statements in problem-number and file order."""
     if "error" in spec:
         return {"ok": False, "error": spec["error"]}
     docs, _ = await nl_index.ensure_served(lean)
@@ -223,9 +259,9 @@ async def unproven_listing(nl_index, lean, spec: dict, categories: dict[str, str
     min_num, max_num = spec["min_num"], spec["max_num"]
     sibs = sibling_summary(docs, want_cat, categories, external_proofs, prior_art)
 
-    items: list[tuple[int, str, dict, dict | None]] = []
+    by_num: dict[int, list[tuple[int, str, dict, dict | None, int]]] = {}
     skipped_work = 0
-    for d in docs:
+    for idx, d in enumerate(docs):
         if d.get("corpus") != "formal-conjectures" or d.get("status") != "unproven":
             continue
         en = erdos_num(d)
@@ -245,14 +281,41 @@ async def unproven_listing(nl_index, lean, spec: dict, categories: dict[str, str
         if isinstance(w, dict) and w.get("sorry_free") and not detail:
             skipped_work += 1
             continue
-        items.append((num, src, d, w))
+        by_num.setdefault(num, []).append((num, src, d, w, idx))
 
-    items.sort(key=lambda x: (x[0], x[2]["name"]))
-    total = len(items)
+    # Only read source files for multi-statement problems overlapping the requested page,
+    # preserving declaration (file) order within each problem (Erdős 91 Plan 2).
+    sorted_nums = sorted(by_num)
+    total = sum(len(by_num[n]) for n in sorted_nums)
     end = offset + limit
-    page = items[offset:end]
+    page: list[tuple[int, str, dict, dict | None, int]] = []
+    next_num: int | None = None
+    file_cache: dict[tuple[str, str], list[str] | None] = {}
+    pos = 0
+    for num in sorted_nums:
+        grp = by_num[num]
+        g_end = pos + len(grp)
+        if g_end <= offset:
+            pos = g_end
+            continue
+        if pos >= end:
+            next_num = num
+            break
+        if len(grp) >= 2:
+            def _key(x: tuple[int, str, dict, dict | None, int]) -> tuple[int, int, str]:
+                fp = _file_pos(x[2], source_roots, file_cache)
+                return (fp if fp is not None else x[4], x[4], x[2]["name"])
+            grp.sort(key=_key)
+        lo = max(0, offset - pos)
+        hi = min(len(grp), end - pos)
+        page.extend(grp[lo:hi])
+        if g_end > end:
+            next_num = num
+            break
+        pos = g_end
+
     sets: list[list[str]] = []
-    rows = [_build_row(d, src, sets, sibs, prior_art, detail, work=w) for _, src, d, w in page]
+    rows = [_build_row(d, src, sets, sibs, prior_art, detail, work=w) for _, src, d, w, _ in page]
 
     out: dict[str, Any] = {
         "ok": True,
@@ -267,8 +330,7 @@ async def unproven_listing(nl_index, lean, spec: dict, categories: dict[str, str
         out["axiom_sets"] = sets
     if end < total:
         out["next_offset"] = end
-        next_num = items[end][0]
-        if page and next_num > page[-1][0]:
+        if page and next_num is not None and next_num > page[-1][0]:
             out["next_source"] = f"erdos:unproven:{next_num}"
     out["hint"] = (
         f"unproven {want_cat or 'all'} statements without served external_proof"
@@ -392,7 +454,8 @@ def _passes_stem_guard(doc: dict, profile: dict, phrase_hit: bool) -> bool:
 async def memo_targets(nl_index, lean, memo_root: str, spec: dict, categories: dict[str, str],
                        external_proofs: dict, prior_art, source: str, limit: int,
                        offset: int = 0, name: str | None = None, detail: bool = False,
-                       category: str | None = None) -> dict:
+                       category: str | None = None,
+                       source_roots: dict[str, str] | None = None) -> dict:
     """Find unproven formal-conjectures statements matching one or all memo library topics."""
     if "error" in spec:
         return {"ok": False, "error": spec["error"]}
@@ -523,8 +586,19 @@ async def memo_targets(nl_index, lean, memo_root: str, spec: dict, categories: d
         mm_db.close()
 
     by_number = min_num is not None
+    file_cache: dict[tuple[str, str], list[str] | None] = {}
+    multi_nums: set[int] = set()
+    if by_number and source_roots:
+        counts: dict[int, int] = {}
+        for _, num_key, _, _, _ in ranked:
+            counts[num_key] = counts.get(num_key, 0) + 1
+        multi_nums = {k for k, v in counts.items() if v >= 2}
+
     if by_number:
-        ranked.sort(key=lambda x: (x[1], -x[0], x[2]))
+        def _num_key(x: tuple[float, int, str, list[str], list[str]]) -> tuple[int, float, int, str]:
+            fp = _file_pos(eligible[x[2]][0], source_roots, file_cache) if x[1] in multi_nums else None
+            return (x[1], -x[0], fp if fp is not None else 10**9, x[2])
+        ranked.sort(key=_num_key)
     else:
         ranked.sort(key=lambda x: (-x[0], x[1], x[2]))
 

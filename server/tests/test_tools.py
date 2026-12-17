@@ -322,6 +322,31 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r["statements"][0]["name"], rows[1]["name"])
         self.assertIn("variants.z", r["statements"][0]["statement"])
 
+    async def test_source_search_supports_offset_and_truncation_hint(self):
+        # Erdős 91 Plan 1: `search(source="erdos:91")` truncated at limit=10 and rejected offset=10.
+        rows = [{"name": f"E91.erdos_91.v{i}", "sources": ["erdos:91"], "status": "unproven"}
+                for i in range(14)]
+        server = SimpleNamespace(request=AsyncMock(side_effect=lambda _: {
+            "ok": True, "statements": [dict(x) for x in rows]}))
+        with patch.object(main, "lean", server, create=True), \
+                patch.object(main, "attach_prior_art", side_effect=lambda r, s, d=True: r):
+            p1 = await main.search(source="erdos:91")
+            p2 = await main.search(source="erdos:91", offset=p1["next_offset"])
+            bad = await main.search(name="foo", offset=1)
+        self.assertTrue(p1["ok"])
+        self.assertEqual(p1["total"], 14)
+        self.assertEqual(len(p1["statements"]), 10)
+        self.assertEqual(p1["next_offset"], 10)
+        self.assertIn("offset=10", p1["hint"])
+        self.assertIn("limit=14", p1["hint"])
+        self.assertTrue(p2["ok"])
+        self.assertEqual([s["name"] for s in p2["statements"]],
+                         [f"E91.erdos_91.v{i}" for i in range(10, 14)])
+        self.assertNotIn("next_offset", p2)
+        self.assertNotIn("hint", p2)
+        self.assertFalse(bad["ok"])
+        self.assertIn("offset", bad["error"])
+
     async def test_module_listing_guesses_the_path_filters_and_drops_generated(self):
         def answer(req):
             if req["op"] == "decl_brief":
