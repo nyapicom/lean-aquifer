@@ -380,4 +380,538 @@ theorem exists_dilationEquiv_of_dist_mul {ι : Type*}
 
 end DistanceGeometry
 
+section DistanceScalingAndAffine
+
+/-- `cayleyMengerPoly` is homogeneous of degree 3 in all six squared distances:
+`cayleyMengerPoly (c * d₀₁) ... = c ^ 3 * cayleyMengerPoly d₀₁ ...`. Use when rescaling all
+pairwise distances of a 4-point configuration. -/
+theorem cayleyMengerPoly_scale (c d01 d02 d03 d12 d13 d23 : ℝ) :
+    cayleyMengerPoly (c * d01) (c * d02) (c * d03) (c * d12) (c * d13) (c * d23) =
+      c ^ 3 * cayleyMengerPoly d01 d02 d03 d12 d13 d23 := by
+  simp only [cayleyMengerPoly]; ring
+
+/-- Affine squared-distance identity in a real inner product space: if
+`q₃ = a • q₀ + b • q₁ + c • q₂` with `a + b + c = 1`, then for every point `p`,
+`dist p q₃ ^ 2` equals `a * dist p q₀ ^ 2 + b * dist p q₁ ^ 2 + c * dist p q₂ ^ 2` plus a
+constant independent of `p`. Use to derive linear relations among squared distances to four
+points from an affine dependence. -/
+theorem affine_sq_dist_identity {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+    {a b c : ℝ} (habc : a + b + c = 1) {q0 q1 q2 q3 : V}
+    (hq3 : q3 = a • q0 + b • q1 + c • q2) (p : V) :
+    dist p q3 ^ 2 =
+      a * dist p q0 ^ 2 + b * dist p q1 ^ 2 + c * dist p q2 ^ 2 +
+        (‖q3‖ ^ 2 - a * ‖q0‖ ^ 2 - b * ‖q1‖ ^ 2 - c * ‖q2‖ ^ 2) := by
+  rw [dist_eq_norm_sub, dist_eq_norm_sub, dist_eq_norm_sub, dist_eq_norm_sub,
+    norm_sub_sq_real, norm_sub_sq_real, norm_sub_sq_real, norm_sub_sq_real, hq3]
+  simp only [inner_add_right, inner_smul_right]
+  linear_combination -‖p‖ ^ 2 * habc
+
+end DistanceScalingAndAffine
+
+section DiameterGraph
+
+/-- Twice the signed area (2×2 determinant) of three points in `ℝ²`:
+`(b 0 - a 0) * (c 1 - a 1) - (b 1 - a 1) * (c 0 - a 0)`. Positive iff `(a, b, c)` is
+oriented counterclockwise, zero iff `a, b, c` are collinear. -/
+def planeOrient (a b c : EuclideanSpace ℝ (Fin 2)) : ℝ :=
+  (b 0 - a 0) * (c 1 - a 1) - (b 1 - a 1) * (c 0 - a 0)
+
+/-- Cauchy–Binet identity for `planeOrient`: the product of two determinants sharing `(a, b)`
+equals the Gram determinant of `(b - a, c - a)` and `(b - a, d - a)`. -/
+private lemma planeOrient_mul_eq_inner (a b c d : EuclideanSpace ℝ (Fin 2)) :
+    planeOrient a b c * planeOrient a b d =
+      inner ℝ (b -ᵥ a) (b -ᵥ a) * inner ℝ (c -ᵥ a) (d -ᵥ a) -
+        inner ℝ (b -ᵥ a) (c -ᵥ a) * inner ℝ (b -ᵥ a) (d -ᵥ a) := by
+  simp only [planeOrient, vsub_eq_sub, PiLp.inner_apply, Fin.sum_univ_two, Real.inner_apply,
+    PiLp.sub_apply]
+  ring
+
+/-- Pure real-algebra core of `diam_orient_neg`: in a frame with `a = (0, 0)` and `b = (D, 0)`,
+if `c = (xc, yc)` and `d = (xd, yd)` are distinct from `a, b`, at distance `≤ D` from `a, b`,
+and at distance `D` from each other, then `yc * yd < 0`. -/
+private lemma diam_frame_y_neg {D xc yc xd yd : ℝ} (hD : 0 < D)
+    (hac_pos : 0 < xc ^ 2 + yc ^ 2) (had_pos : 0 < xd ^ 2 + yd ^ 2)
+    (hbc_pos : 0 < (D - xc) ^ 2 + yc ^ 2) (hbd_pos : 0 < (D - xd) ^ 2 + yd ^ 2)
+    (hac_le : xc ^ 2 + yc ^ 2 ≤ D ^ 2) (had_le : xd ^ 2 + yd ^ 2 ≤ D ^ 2)
+    (hbc_le : (D - xc) ^ 2 + yc ^ 2 ≤ D ^ 2) (hbd_le : (D - xd) ^ 2 + yd ^ 2 ≤ D ^ 2)
+    (hcd_eq : (xc - xd) ^ 2 + (yc - yd) ^ 2 = D ^ 2) :
+    yc * yd < 0 := by
+  have hXc_pos : 0 < xc := by nlinarith only [hD, hac_pos, hbc_le]
+  have hXc_lt : xc < D := by nlinarith only [hD, hbc_pos, hac_le]
+  have hXd_pos : 0 < xd := by nlinarith only [hD, had_pos, hbd_le]
+  have hXd_lt : xd < D := by nlinarith only [hD, hbd_pos, had_le]
+  by_contra hge
+  push Not at hge
+  have hy : (yc - yd) ^ 2 ≤ yc ^ 2 ∨ (yc - yd) ^ 2 ≤ yd ^ 2 := by
+    rcases le_or_gt yc yd with hcdY | hdcY
+    · rcases le_or_gt 0 yc with h0 | h0
+      · right; nlinarith only [hcdY, h0]
+      · left; nlinarith only [hge, hcdY, h0]
+    · rcases le_or_gt 0 yd with h0 | h0
+      · left; nlinarith only [hdcY, h0]
+      · right; nlinarith only [hge, hdcY, h0]
+  rcases hy with hy | hy
+  · rcases le_or_gt xc xd with hx | hx
+    · nlinarith only [hXc_lt, hXd_lt, hx, hy, hbc_le, hcd_eq]
+    · nlinarith only [hXd_pos, hx, hy, hac_le, hcd_eq]
+  · rcases le_or_gt xc xd with hx | hx
+    · nlinarith only [hXc_pos, hx, hy, had_le, hcd_eq]
+    · nlinarith only [hXc_lt, hXd_lt, hx, hy, hbd_le, hcd_eq]
+
+/-- For two vertex-disjoint diameter segments `(a, b)` and `(c, d)` of length `D > 0` in `ℝ²`
+with all cross distances `≤ D`, `c` and `d` lie on strictly opposite sides of the line `ab`
+(`planeOrient a b c * planeOrient a b d < 0`). Use as the core orientation step for planar
+diameter-graph crossing and cycle obstructions. -/
+theorem diam_orient_neg {a b c d : EuclideanSpace ℝ (Fin 2)} {D : ℝ} (hD : 0 < D)
+    (hac : a ≠ c) (had : a ≠ d) (hbc : b ≠ c) (hbd : b ≠ d)
+    (hdab : dist a b = D) (hdcd : dist c d = D)
+    (hdac : dist a c ≤ D) (hdad : dist a d ≤ D) (hdbc : dist b c ≤ D) (hdbd : dist b d ≤ D) :
+    planeOrient a b c * planeOrient a b d < 0 := by
+  have hab : a ≠ b := fun h => by rw [h, dist_self] at hdab; linarith
+  have : Fact (finrank ℝ (EuclideanSpace ℝ (Fin 2)) = 2) := ⟨finrank_euclideanSpace_fin⟩
+  obtain ⟨X, Y, hXa, hYa, hXb, hYb, _, hinner, _, _⟩ :=
+    exists_plane_frame a b c hab
+  have hdist_sq : ∀ p q : EuclideanSpace ℝ (Fin 2), dist p q ^ 2 = (X p - X q) ^ 2 + (Y p - Y q) ^ 2 := by
+    intro p q
+    rw [dist_eq_norm_vsub (EuclideanSpace ℝ (Fin 2)) p q, ← real_inner_self_eq_norm_sq, hinner p q p q]
+    ring
+  have horient : planeOrient a b c * planeOrient a b d = D ^ 2 * (Y c * Y d) := by
+    rw [planeOrient_mul_eq_inner, hinner b a b a, hinner c a d a, hinner b a c a, hinner b a d a,
+      hXa, hYa, hXb, hYb, hdab]
+    ring
+  rw [horient]
+  have hac_pos : 0 < X c ^ 2 + Y c ^ 2 := by
+    have h := sq_pos_of_pos (dist_pos.mpr hac)
+    rw [hdist_sq, hXa, hYa] at h; linarith
+  have had_pos : 0 < X d ^ 2 + Y d ^ 2 := by
+    have h := sq_pos_of_pos (dist_pos.mpr had)
+    rw [hdist_sq, hXa, hYa] at h; linarith
+  have hbc_pos : 0 < (D - X c) ^ 2 + Y c ^ 2 := by
+    have h := sq_pos_of_pos (dist_pos.mpr hbc)
+    rw [hdist_sq, hXb, hYb, hdab] at h; linarith
+  have hbd_pos : 0 < (D - X d) ^ 2 + Y d ^ 2 := by
+    have h := sq_pos_of_pos (dist_pos.mpr hbd)
+    rw [hdist_sq, hXb, hYb, hdab] at h; linarith
+  have hac_le : X c ^ 2 + Y c ^ 2 ≤ D ^ 2 := by
+    have h : dist a c ^ 2 ≤ D ^ 2 := by nlinarith only [hdac, dist_nonneg (x := a) (y := c)]
+    rw [hdist_sq, hXa, hYa] at h; linarith
+  have had_le : X d ^ 2 + Y d ^ 2 ≤ D ^ 2 := by
+    have h : dist a d ^ 2 ≤ D ^ 2 := by nlinarith only [hdad, dist_nonneg (x := a) (y := d)]
+    rw [hdist_sq, hXa, hYa] at h; linarith
+  have hbc_le : (D - X c) ^ 2 + Y c ^ 2 ≤ D ^ 2 := by
+    have h : dist b c ^ 2 ≤ D ^ 2 := by nlinarith only [hdbc, dist_nonneg (x := b) (y := c)]
+    rw [hdist_sq, hXb, hYb, hdab] at h; linarith
+  have hbd_le : (D - X d) ^ 2 + Y d ^ 2 ≤ D ^ 2 := by
+    have h : dist b d ^ 2 ≤ D ^ 2 := by nlinarith only [hdbd, dist_nonneg (x := b) (y := d)]
+    rw [hdist_sq, hXb, hYb, hdab] at h; linarith
+  have hcd_eq : (X c - X d) ^ 2 + (Y c - Y d) ^ 2 = D ^ 2 := by
+    have h : dist c d ^ 2 = D ^ 2 := by rw [hdcd]
+    rw [hdist_sq] at h; exact h
+  have hYneg := diam_frame_y_neg hD hac_pos had_pos hbc_pos hbd_pos
+    hac_le had_le hbc_le hbd_le hcd_eq
+  exact mul_neg_of_pos_of_neg (sq_pos_of_pos hD) hYneg
+
+/-- Two vertex-disjoint diameter segments `(a, b)` and `(c, d)` of length `D > 0` in `ℝ²`
+(all cross distances `≤ D`) intersect strictly in their interiors. Use to rule out disjoint
+non-crossing diameter edges in planar point sets. -/
+theorem diam_edges_cross {a b c d : EuclideanSpace ℝ (Fin 2)} {D : ℝ} (hD : 0 < D)
+    (hac : a ≠ c) (had : a ≠ d) (hbc : b ≠ c) (hbd : b ≠ d)
+    (hdab : dist a b = D) (hdcd : dist c d = D)
+    (hdac : dist a c ≤ D) (hdad : dist a d ≤ D) (hdbc : dist b c ≤ D) (hdbd : dist b d ≤ D) :
+    ∃ t u : ℝ, 0 < t ∧ t < 1 ∧ 0 < u ∧ u < 1 ∧
+      (1 - t) • a + t • b = (1 - u) • c + u • d := by
+  have hs := diam_orient_neg hD hac had hbc hbd hdab hdcd hdac hdad hdbc hdbd
+  have ho := diam_orient_neg hD hac.symm hbc.symm had.symm hbd.symm hdcd hdab
+    (by rw [dist_comm]; exact hdac) (by rw [dist_comm]; exact hdbc)
+    (by rw [dist_comm]; exact hdad) (by rw [dist_comm]; exact hdbd)
+  set s1 := planeOrient a b c
+  set s2 := -planeOrient a b d
+  set o1 := planeOrient c d a
+  set o2 := -planeOrient c d b
+  have hs_pos : 0 < s1 * s2 := by dsimp [s1, s2]; linarith
+  have ho_pos : 0 < o1 * o2 := by dsimp [o1, o2]; linarith
+  have hfrac : ∀ x y : ℝ, 0 < x * y → x + y ≠ 0 ∧ 0 < x / (x + y) ∧ x / (x + y) < 1 := by
+    intro x y hxy
+    rcases lt_or_gt_of_ne (left_ne_zero_of_mul hxy.ne') with hx | hx
+    · have hy : y < 0 := by nlinarith
+      refine ⟨by linarith, div_pos_of_neg_of_neg hx (by linarith), ?_⟩
+      rw [← neg_div_neg_eq, div_lt_one (by linarith)]
+      linarith
+    · have hy : 0 < y := by nlinarith
+      refine ⟨by linarith, div_pos hx (by linarith), ?_⟩
+      rw [div_lt_one (by linarith)]
+      linarith
+  obtain ⟨hsum_s, hu0, hu1⟩ := hfrac s1 s2 hs_pos
+  obtain ⟨hsum_o, ht0, ht1⟩ := hfrac o1 o2 ho_pos
+  refine ⟨o1 / (o1 + o2), s1 / (s1 + s2), ht0, ht1, hu0, hu1, ?_⟩
+  ext i
+  fin_cases i <;>
+    simp only [PiLp.add_apply, PiLp.smul_apply, smul_eq_mul, Fin.zero_eta, Fin.mk_one] <;>
+    field_simp [hsum_s, hsum_o] <;>
+    dsimp only [s1, s2, o1, o2, planeOrient] <;>
+    ring
+
+/-- A diameter graph in `ℝ²` has no simple cycle of even length `2 * k ≥ 4`. Use to rule out
+even cycles (and hence chords of odd cycles or two neighbors on an odd cycle) in planar
+diameter graphs. -/
+theorem diam_no_even_cycle {k : ℕ} (hk : 2 ≤ k) {v : Fin (2 * k) → EuclideanSpace ℝ (Fin 2)}
+    {D : ℝ} (hD : 0 < D) (hinj : Function.Injective v)
+    (hle : ∀ i j, dist (v i) (v j) ≤ D)
+    (hcyc : ∀ i : Fin (2 * k),
+      dist (v i) (v ⟨(i.1 + 1) % (2 * k), Nat.mod_lt _ (by omega)⟩) = D) : False := by
+  let v0 := v ⟨0, by omega⟩
+  let v1 := v ⟨1, by omega⟩
+  let v2 := v ⟨2, by omega⟩
+  let vm := v ⟨2 * k - 1, by omega⟩
+  have h01 : v0 ≠ v1 := fun h => by
+    have := congrArg Fin.val (hinj h); dsimp at this; omega
+  have hd01 : dist v0 v1 = D := by
+    have h := hcyc ⟨0, by omega⟩
+    have hmod : (0 + 1) % (2 * k) = 1 := Nat.mod_eq_of_lt (by omega)
+    simpa [v0, v1, hmod] using h
+  have hd12 : dist v1 v2 = D := by
+    have h := hcyc ⟨1, by omega⟩
+    have hmod : (1 + 1) % (2 * k) = 2 := Nat.mod_eq_of_lt (by omega)
+    simpa [v1, v2, hmod] using h
+  have hdm0 : dist vm v0 = D := by
+    have h := hcyc ⟨2 * k - 1, by omega⟩
+    have hmod : (2 * k - 1 + 1) % (2 * k) = 0 := by
+      have : 2 * k - 1 + 1 = 2 * k := by omega
+      rw [this, Nat.mod_self]
+    simpa [vm, v0, hmod] using h
+  have hstep : ∀ (m : ℕ) (hm : m + 3 < 2 * k),
+      planeOrient v0 v1 (v ⟨m + 2, by omega⟩) * planeOrient v0 v1 (v ⟨m + 3, hm⟩) < 0 := by
+    intro m hm
+    have hne : ∀ (a b : Fin (2 * k)), a.1 ≠ b.1 → v a ≠ v b := fun a b hab h =>
+      hab (congrArg Fin.val (hinj h))
+    have hdm : dist (v ⟨m + 2, by omega⟩) (v ⟨m + 3, hm⟩) = D := by
+      have h := hcyc ⟨m + 2, by omega⟩
+      have hmod : (m + 2 + 1) % (2 * k) = m + 3 := Nat.mod_eq_of_lt (by omega)
+      simpa [hmod] using h
+    exact diam_orient_neg hD
+      (hne _ _ (by dsimp; omega)) (hne _ _ (by dsimp; omega))
+      (hne _ _ (by dsimp; omega)) (hne _ _ (by dsimp; omega))
+      hd01 hdm (hle _ _) (hle _ _) (hle _ _) (hle _ _)
+  have halt : ∀ (m : ℕ) (hm : m + 2 < 2 * k),
+      0 < (-1 : ℝ) ^ m * (planeOrient v0 v1 v2 * planeOrient v0 v1 (v ⟨m + 2, hm⟩)) := by
+    intro m
+    induction m with
+    | zero =>
+      intro _
+      have h0 := hstep 0 (by omega)
+      have hv2_ne : planeOrient v0 v1 v2 ≠ 0 := by
+        intro hz
+        dsimp only [v2] at hz
+        rw [hz, zero_mul] at h0
+        exact lt_irrefl 0 h0
+      simp only [pow_zero, one_mul, v2]
+      exact mul_self_pos.mpr hv2_ne
+    | succ m ih =>
+      intro hm
+      have hprev := ih (by omega)
+      have hcur := hstep m hm
+      have hm_ne : planeOrient v0 v1 (v ⟨m + 2, by omega⟩) ≠ 0 := by
+        intro hz; rw [hz, zero_mul] at hcur; exact lt_irrefl 0 hcur
+      have hsq : 0 < planeOrient v0 v1 (v ⟨m + 2, by omega⟩) ^ 2 := sq_pos_of_ne_zero hm_ne
+      have hmul :
+          0 < ((-1 : ℝ) ^ (m + 1) * (planeOrient v0 v1 v2 * planeOrient v0 v1 (v ⟨m + 3, hm⟩))) *
+            planeOrient v0 v1 (v ⟨m + 2, by omega⟩) ^ 2 := by
+        have hprod :
+            ((-1 : ℝ) ^ m * (planeOrient v0 v1 v2 * planeOrient v0 v1 (v ⟨m + 2, by omega⟩))) *
+              (planeOrient v0 v1 (v ⟨m + 2, by omega⟩) * planeOrient v0 v1 (v ⟨m + 3, hm⟩)) < 0 :=
+          mul_neg_of_pos_of_neg hprev hcur
+        have heq :
+            ((-1 : ℝ) ^ (m + 1) * (planeOrient v0 v1 v2 * planeOrient v0 v1 (v ⟨m + 3, hm⟩))) *
+              planeOrient v0 v1 (v ⟨m + 2, by omega⟩) ^ 2 =
+            - (((-1 : ℝ) ^ m * (planeOrient v0 v1 v2 * planeOrient v0 v1 (v ⟨m + 2, by omega⟩))) *
+              (planeOrient v0 v1 (v ⟨m + 2, by omega⟩) * planeOrient v0 v1 (v ⟨m + 3, hm⟩))) := by
+          rw [pow_succ]; ring
+        linarith
+      exact pos_of_mul_pos_left hmul hsq.le
+  have horient_neg : planeOrient v0 v1 v2 * planeOrient v0 v1 vm < 0 := by
+    have hlast := halt (2 * k - 3) (by omega)
+    have hodd : (-1 : ℝ) ^ (2 * k - 3) = -1 := by
+      have : 2 * k - 3 = 2 * (k - 2) + 1 := by omega
+      rw [this, pow_add, pow_mul]
+      norm_num
+    have hidx : (⟨2 * k - 3 + 2, by omega⟩ : Fin (2 * k)) = ⟨2 * k - 1, by omega⟩ := by
+      ext; dsimp; omega
+    rw [hodd, hidx] at hlast
+    dsimp only [vm]
+    linarith
+  have : Fact (finrank ℝ (EuclideanSpace ℝ (Fin 2)) = 2) := ⟨finrank_euclideanSpace_fin⟩
+  obtain ⟨X, Y, hX0, hY0, hX1, hY1, _, hinner, _, _⟩ :=
+    exists_plane_frame v0 v1 v2 h01
+  have hdist_sq : ∀ p q : EuclideanSpace ℝ (Fin 2), dist p q ^ 2 = (X p - X q) ^ 2 + (Y p - Y q) ^ 2 := by
+    intro p q
+    rw [dist_eq_norm_vsub (EuclideanSpace ℝ (Fin 2)) p q, ← real_inner_self_eq_norm_sq, hinner p q p q]
+    ring
+  have horient_frame : planeOrient v0 v1 v2 * planeOrient v0 v1 vm = D ^ 2 * (Y v2 * Y vm) := by
+    rw [planeOrient_mul_eq_inner, hinner v1 v0 v1 v0, hinner v2 v0 vm v0, hinner v1 v0 v2 v0,
+      hinner v1 v0 vm v0, hX0, hY0, hX1, hY1, hd01]
+    ring
+  have hYneg : Y v2 * Y vm < 0 := by
+    have hD2 : 0 < D ^ 2 := sq_pos_of_pos hD
+    rw [horient_frame] at horient_neg
+    nlinarith
+  have hv20 : v2 ≠ v0 := fun h => by have := congrArg Fin.val (hinj h); dsimp at this; omega
+  have hvm1 : vm ≠ v1 := fun h => by have := congrArg Fin.val (hinj h); dsimp at this; omega
+  have hd02_pos : 0 < dist v0 v2 ^ 2 := sq_pos_of_pos (dist_pos.mpr hv20.symm)
+  have hd1m_pos : 0 < dist v1 vm ^ 2 := sq_pos_of_pos (dist_pos.mpr hvm1.symm)
+  have hd12_sq : dist v1 v2 ^ 2 = D ^ 2 := by rw [hd12]
+  have hdm0_sq : dist vm v0 ^ 2 = D ^ 2 := by rw [hdm0]
+  have hd2m_le : dist v2 vm ^ 2 ≤ D ^ 2 := by
+    have h := hle ⟨2, by omega⟩ ⟨2 * k - 1, by omega⟩
+    nlinarith [dist_nonneg (x := v2) (y := vm)]
+  rw [hdist_sq, hX0, hY0] at hd02_pos hdm0_sq
+  rw [hdist_sq, hX1, hY1, hd01] at hd1m_pos hd12_sq
+  rw [hdist_sq] at hd2m_le
+  have hX2_pos : 0 < X v2 := by nlinarith
+  have hXm_lt : X vm < D := by nlinarith
+  nlinarith
+
+/-- In a diameter graph in `ℝ²`, no diameter edge `(p, q)` is vertex-disjoint from an odd
+cycle of diameter edges. Use to show that vertices outside an odd cycle in a planar diameter
+graph form an independent set. -/
+theorem diam_odd_cycle_outside_indep {k : ℕ} (hk : 1 ≤ k)
+    {v : Fin (2 * k + 1) → EuclideanSpace ℝ (Fin 2)}
+    {p q : EuclideanSpace ℝ (Fin 2)} {D : ℝ} (hD : 0 < D)
+    (hp : ∀ i, p ≠ v i) (hq : ∀ i, q ≠ v i)
+    (hcyc : ∀ i : Fin (2 * k + 1), dist (v i) (v (i + 1)) = D)
+    (hdpq : dist p q = D)
+    (hle_p : ∀ i, dist p (v i) ≤ D) (hle_q : ∀ i, dist q (v i) ≤ D) : False := by
+  let idx (m : ℕ) : Fin (2 * k + 1) := ⟨m % (2 * k + 1), Nat.mod_lt _ (by omega)⟩
+  let f (m : ℕ) : ℝ := planeOrient p q (v (idx m))
+  have hidx_succ : ∀ m : ℕ, idx (m + 1) = idx m + 1 := by
+    intro m
+    ext
+    change (m + 1) % (2 * k + 1) = (m % (2 * k + 1) + (1 : Fin (2 * k + 1)).1) % (2 * k + 1)
+    have h1 : (1 : Fin (2 * k + 1)).1 = 1 := by
+      show 1 % (2 * k + 1) = 1
+      exact Nat.mod_eq_of_lt (by omega)
+    rw [h1]
+    simp [Nat.add_mod]
+  have hstep : ∀ m : ℕ, f m * f (m + 1) < 0 := by
+    intro m
+    dsimp only [f]
+    rw [hidx_succ m]
+    have hdist : dist (v (idx m)) (v (idx m + 1)) = D := hcyc (idx m)
+    exact diam_orient_neg hD (hp _) (hp _) (hq _) (hq _) hdpq hdist
+      (hle_p _) (hle_p _) (hle_q _) (hle_q _)
+  have halt : ∀ m : ℕ, 0 < (-1 : ℝ) ^ m * (f 0 * f m) := by
+    intro m
+    induction m with
+    | zero =>
+      have h0 := hstep 0
+      have hf0 : f 0 ≠ 0 := by intro hz; rw [hz, zero_mul] at h0; exact lt_irrefl 0 h0
+      simp only [pow_zero, one_mul]
+      exact mul_self_pos.mpr hf0
+    | succ m ih =>
+      have hcur := hstep m
+      have hfm : f m ≠ 0 := by intro hz; rw [hz, zero_mul] at hcur; exact lt_irrefl 0 hcur
+      have hsq : 0 < f m ^ 2 := sq_pos_of_ne_zero hfm
+      have hmul : 0 < ((-1 : ℝ) ^ (m + 1) * (f 0 * f (m + 1))) * f m ^ 2 := by
+        have hprod : ((-1 : ℝ) ^ m * (f 0 * f m)) * (f m * f (m + 1)) < 0 :=
+          mul_neg_of_pos_of_neg ih hcur
+        have heq :
+            ((-1 : ℝ) ^ (m + 1) * (f 0 * f (m + 1))) * f m ^ 2 =
+            - (((-1 : ℝ) ^ m * (f 0 * f m)) * (f m * f (m + 1))) := by
+          rw [pow_succ]; ring
+        linarith
+      exact pos_of_mul_pos_left hmul hsq.le
+  have hlast := halt (2 * k + 1)
+  have hf_eq : f (2 * k + 1) = f 0 := by
+    dsimp only [f, idx]
+    congr 1
+    ext
+    simp
+  have hodd : (-1 : ℝ) ^ (2 * k + 1) = -1 := by
+    rw [pow_add, pow_mul]; norm_num
+  rw [hf_eq, hodd] at hlast
+  nlinarith
+
+/-- Helper: in `Fin (2 * k + 1)`, if `i ≠ j` then `(j - i).val + (i - j).val = 2 * k + 1`. -/
+private lemma fin_sub_add_sub_val {k : ℕ} {i j : Fin (2 * k + 1)} (hij : i ≠ j) :
+    (j - i).1 + (i - j).1 = 2 * k + 1 := by
+  have h1 : 0 < (j - i).1 := by
+    by_contra h
+    have h0 : (j - i).1 = 0 := by omega
+    have : j - i = 0 := Fin.ext h0
+    exact hij (sub_eq_zero.mp this).symm
+  have h2 : 0 < (i - j).1 := by
+    by_contra h
+    have h0 : (i - j).1 = 0 := by omega
+    have : i - j = 0 := Fin.ext h0
+    exact hij (sub_eq_zero.mp this)
+  have hsum : ((j - i) + (i - j)).1 = 0 := by simp
+  have hmod : ((j - i).1 + (i - j).1) % (2 * k + 1) = 0 := hsum
+  have hlt1 : (j - i).1 < 2 * k + 1 := (j - i).2
+  have hlt2 : (i - j).1 < 2 * k + 1 := (i - j).2
+  obtain ⟨q, hq⟩ := Nat.dvd_of_mod_eq_zero hmod
+  have hq1 : q = 1 := by nlinarith
+  nlinarith
+
+/-- An odd cycle in a diameter graph in `ℝ²` has no chords: non-consecutive vertices on a
+simple odd cycle of diameter edges have distance `< D`. -/
+theorem diam_odd_cycle_no_chord {k : ℕ} (hk : 1 ≤ k)
+    {v : Fin (2 * k + 1) → EuclideanSpace ℝ (Fin 2)}
+    {D : ℝ} (hD : 0 < D) (hinj : Function.Injective v)
+    (hle : ∀ i j, dist (v i) (v j) ≤ D)
+    (hcyc : ∀ i : Fin (2 * k + 1), dist (v i) (v (i + 1)) = D)
+    {i j : Fin (2 * k + 1)} (hij : i ≠ j) (hji1 : j ≠ i + 1) (hij1 : i ≠ j + 1) :
+    dist (v i) (v j) ≠ D := by
+  intro hdist
+  have hstep : ∀ a b : Fin (2 * k + 1),
+      dist (v a) (v b) = D → 3 ≤ (b - a).1 → (b - a).1 % 2 = 1 → False := by
+    intro a b hab hd3 hdodd
+    set d := (b - a).1
+    set m := (d + 1) / 2
+    have hm2 : 2 ≤ m := by omega
+    have h2m : 2 * m = d + 1 := by omega
+    have hdlt : d < 2 * k + 1 := (b - a).2
+    let w : Fin (2 * m) → EuclideanSpace ℝ (Fin 2) := fun t => v (a + ⟨t.1, by omega⟩)
+    refine diam_no_even_cycle hm2 hD (v := w) ?_ (fun _ _ => hle _ _) ?_
+    · intro s t hst
+      have h1 := add_left_cancel (hinj hst)
+      have h2 := congrArg Fin.val h1
+      exact Fin.ext h2
+    · intro t
+      dsimp only [w]
+      by_cases ht : t.1 + 1 < 2 * m
+      · have hmod : (t.1 + 1) % (2 * m) = t.1 + 1 := Nat.mod_eq_of_lt ht
+        have heq : a + (⟨(t.1 + 1) % (2 * m), by omega⟩ : Fin (2 * k + 1)) =
+            (a + ⟨t.1, by omega⟩) + 1 := by
+          rw [add_assoc]
+          congr 1
+          ext
+          change (t.1 + 1) % (2 * m) = (t.1 + (1 : Fin (2 * k + 1)).1) % (2 * k + 1)
+          have h1 : (1 : Fin (2 * k + 1)).1 = 1 := by
+            show 1 % (2 * k + 1) = 1
+            exact Nat.mod_eq_of_lt (by omega)
+          rw [h1, hmod, Nat.mod_eq_of_lt (by omega)]
+        rw [heq]
+        exact hcyc _
+      · have htlast : t.1 = d := by omega
+        have hmod : (t.1 + 1) % (2 * m) = 0 := by
+          have : t.1 + 1 = 2 * m := by omega
+          rw [this, Nat.mod_self]
+        have h1 : a + (⟨t.1, by omega⟩ : Fin (2 * k + 1)) = b := by
+          have : (⟨t.1, by omega⟩ : Fin (2 * k + 1)) = b - a := by ext; exact htlast
+          rw [this, add_sub_cancel]
+        have h2 : a + (⟨(t.1 + 1) % (2 * m), by omega⟩ : Fin (2 * k + 1)) = a := by
+          have : (⟨(t.1 + 1) % (2 * m), by omega⟩ : Fin (2 * k + 1)) = 0 := by ext; exact hmod
+          rw [this, add_zero]
+        rw [h1, h2, dist_comm]
+        exact hab
+  have hsum := fin_sub_add_sub_val hij
+  have hne1 : (j - i).1 ≠ 1 := by
+    intro h1
+    apply hji1
+    have : j - i = 1 := by
+      ext; rw [h1]; exact (Nat.mod_eq_of_lt (by omega)).symm
+    exact eq_add_of_sub_eq' this
+  have hne2 : (i - j).1 ≠ 1 := by
+    intro h1
+    apply hij1
+    have : i - j = 1 := by
+      ext; rw [h1]; exact (Nat.mod_eq_of_lt (by omega)).symm
+    exact eq_add_of_sub_eq' this
+  have hne01 : 0 < (j - i).1 := by
+    by_contra h
+    exact hij (sub_eq_zero.mp (Fin.ext (by omega : (j - i).1 = 0))).symm
+  have hne02 : 0 < (i - j).1 := by
+    by_contra h
+    exact hij (sub_eq_zero.mp (Fin.ext (by omega : (i - j).1 = 0)))
+  by_cases hodd : (j - i).1 % 2 = 1
+  · exact hstep i j hdist (by omega) hodd
+  · exact hstep j i (by rw [dist_comm]; exact hdist) (by omega) (by omega)
+
+/-- A point outside an odd cycle in a diameter graph in `ℝ²` has at most one neighbor on the
+cycle. Use together with `diam_odd_cycle_outside_indep` to extend an independent set from the
+complement of an odd cycle to one vertex on the cycle. -/
+theorem diam_odd_cycle_outside_unique {k : ℕ} (hk : 1 ≤ k)
+    {v : Fin (2 * k + 1) → EuclideanSpace ℝ (Fin 2)}
+    {u : EuclideanSpace ℝ (Fin 2)} {D : ℝ} (hD : 0 < D) (hinj : Function.Injective v)
+    (hu : ∀ i, u ≠ v i)
+    (hle_v : ∀ i j, dist (v i) (v j) ≤ D) (hle_u : ∀ i, dist u (v i) ≤ D)
+    (hcyc : ∀ i : Fin (2 * k + 1), dist (v i) (v (i + 1)) = D)
+    {i j : Fin (2 * k + 1)} (hi : dist u (v i) = D) (hj : dist u (v j) = D) :
+    i = j := by
+  by_contra hij
+  have hstep : ∀ a b : Fin (2 * k + 1),
+      dist u (v a) = D → dist u (v b) = D → 2 ≤ (b - a).1 → (b - a).1 % 2 = 0 → False := by
+    intro a b ha hb hd2 hdeven
+    set d := (b - a).1
+    set m := d / 2 + 1
+    have hm2 : 2 ≤ m := by omega
+    have h2m : 2 * m = d + 2 := by omega
+    have hdlt : d < 2 * k + 1 := (b - a).2
+    let w : Fin (2 * m) → EuclideanSpace ℝ (Fin 2) := fun t =>
+      if ht : t.1 = 0 then u else v (a + ⟨t.1 - 1, by omega⟩)
+    refine diam_no_even_cycle hm2 hD (v := w) ?_ ?_ ?_
+    · intro s t hst
+      dsimp only [w] at hst
+      split_ifs at hst with hs ht ht
+      · exact Fin.ext (by omega)
+      · exact absurd hst (hu _)
+      · exact absurd hst.symm (hu _)
+      · have h1 := congrArg Fin.val (add_left_cancel (hinj hst))
+        dsimp at h1
+        exact Fin.ext (by omega)
+    · intro s t
+      dsimp only [w]
+      split_ifs with hs ht ht
+      · rw [dist_self]; exact hD.le
+      · exact hle_u _
+      · rw [dist_comm]; exact hle_u _
+      · exact hle_v _ _
+    · intro t
+      dsimp only [w]
+      by_cases ht0 : t.1 = 0
+      · have hmod : (0 + 1) % (2 * m) = 1 := Nat.mod_eq_of_lt (by omega)
+        have hne0 : ¬ ((0 + 1) % (2 * m) = 0) := by rw [hmod]; decide
+        simp only [ht0, hne0, ↓reduceDIte]
+        have h0 : a + (⟨(0 + 1) % (2 * m) - 1, by omega⟩ : Fin (2 * k + 1)) = a := by
+          have : (⟨(0 + 1) % (2 * m) - 1, by omega⟩ : Fin (2 * k + 1)) = 0 := by
+            ext; dsimp; rw [hmod]
+          rw [this, add_zero]
+        rw [h0]
+        exact ha
+      · by_cases htlast : t.1 + 1 = 2 * m
+        · have hmod : (t.1 + 1) % (2 * m) = 0 := by rw [htlast, Nat.mod_self]
+          simp only [ht0, hmod, ↓reduceDIte]
+          have hb' : a + (⟨t.1 - 1, by omega⟩ : Fin (2 * k + 1)) = b := by
+            have : (⟨t.1 - 1, by omega⟩ : Fin (2 * k + 1)) = b - a := by ext; dsimp; omega
+            rw [this, add_sub_cancel]
+          rw [hb', dist_comm]
+          exact hb
+        · have hmod : (t.1 + 1) % (2 * m) = t.1 + 1 := Nat.mod_eq_of_lt (by omega)
+          have hne0 : ¬ ((t.1 + 1) % (2 * m) = 0) := by omega
+          simp only [ht0, hne0, ↓reduceDIte]
+          have heq : a + (⟨(t.1 + 1) % (2 * m) - 1, by omega⟩ : Fin (2 * k + 1)) =
+              (a + ⟨t.1 - 1, by omega⟩) + 1 := by
+            rw [add_assoc]
+            congr 1
+            ext
+            change (t.1 + 1) % (2 * m) - 1 = (t.1 - 1 + (1 : Fin (2 * k + 1)).1) % (2 * k + 1)
+            have h1 : (1 : Fin (2 * k + 1)).1 = 1 := by
+              show 1 % (2 * k + 1) = 1
+              exact Nat.mod_eq_of_lt (by omega)
+            rw [h1, hmod, Nat.mod_eq_of_lt (by omega)]
+            omega
+          rw [heq]
+          exact hcyc _
+  have hsum := fin_sub_add_sub_val hij
+  have hpos1 : 0 < (j - i).1 := by
+    by_contra h
+    exact hij (sub_eq_zero.mp (Fin.ext (by omega : (j - i).1 = 0))).symm
+  have hpos2 : 0 < (i - j).1 := by
+    by_contra h
+    exact hij (sub_eq_zero.mp (Fin.ext (by omega : (i - j).1 = 0)))
+  by_cases heven : (j - i).1 % 2 = 0
+  · exact hstep i j hi hj (by omega) heven
+  · exact hstep j i hj hi (by omega) (by omega)
+
+end DiameterGraph
+
 end AquiferMemo
