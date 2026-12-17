@@ -1916,6 +1916,42 @@ lemma no_six_pts_with_indep_five {A Q : Finset Plane} {d₁ d₂ D : ℝ}
 
 -- ### Section 4: Ruling out a diameter 9-cycle with ≤ 3 distances
 
+/-- Cyclic invariance of `planeOrient`. -/
+lemma planeOrient_cyclic (a b c : Plane) :
+    planeOrient a b c = planeOrient b c a := by
+  unfold planeOrient; ring
+
+/-- Swapping the first two points negates `planeOrient`. -/
+lemma planeOrient_swap_left (a b c : Plane) :
+    planeOrient a b c = -planeOrient b a c := by
+  unfold planeOrient; ring
+
+/-- Coordinate formula for squared distance in `ℝ²`. -/
+lemma dist_sq_plane_eq (a b : Plane) :
+    dist a b ^ 2 = (a.ofLp 0 - b.ofLp 0) ^ 2 + (a.ofLp 1 - b.ofLp 1) ^ 2 := by
+  rw [EuclideanSpace.dist_sq_eq, Fin.sum_univ_two]
+  simp [Real.dist_eq]
+
+/-- Coordinate formula for squared norm in `ℝ²`. -/
+lemma norm_sq_plane_eq (u : Plane) :
+    ‖u‖ ^ 2 = u.ofLp 0 ^ 2 + u.ofLp 1 ^ 2 := by
+  rw [← dist_zero_right, dist_sq_plane_eq]
+  simp
+
+/-- Coordinate formula for inner product in `ℝ²`. -/
+lemma inner_plane_eq (u v : Plane) :
+    inner ℝ u v = u.ofLp 0 * v.ofLp 0 + u.ofLp 1 * v.ofLp 1 := by
+  rw [EuclideanSpace.inner_eq_star_dotProduct, dotProduct, Fin.sum_univ_two]
+  simp [mul_comm]
+
+/-- A positively oriented triple of points in `ℝ²` is pairwise distinct. -/
+lemma ne_of_planeOrient_pos {a b c : Plane} (h : 0 < planeOrient a b c) :
+    a ≠ b ∧ b ≠ c ∧ c ≠ a := by
+  refine ⟨?_, ?_, ?_⟩
+  · rintro rfl; unfold planeOrient at h; linarith
+  · rintro rfl; unfold planeOrient at h; linarith
+  · rintro rfl; unfold planeOrient at h; linarith
+
 /-- Disk-and-sector orientation lemma: if `A, B` lie on the circle of radius `D` around `O`
 with `0 < planeOrient O A B`, and `P` lies in the closed disk of radius `D` around `O`
 outside the sector `∠ AOB` (`planeOrient O A P < 0 ∨ 0 < planeOrient O B P`), then `P`
@@ -1925,7 +1961,128 @@ lemma planeOrient_chord_pos_of_disk {O A B P : Plane} {D : ℝ}
     (hOAB : 0 < planeOrient O A B)
     (hout : planeOrient O A P < 0 ∨ 0 < planeOrient O B P) :
     0 < planeOrient A B P := by
-  sorry
+  set u₀ : ℝ := A.ofLp 0 - O.ofLp 0
+  set u₁ : ℝ := A.ofLp 1 - O.ofLp 1
+  set v₀ : ℝ := B.ofLp 0 - O.ofLp 0
+  set v₁ : ℝ := B.ofLp 1 - O.ofLp 1
+  set w₀ : ℝ := P.ofLp 0 - O.ofLp 0
+  set w₁ : ℝ := P.ofLp 1 - O.ofLp 1
+  have hu : u₀ ^ 2 + u₁ ^ 2 = D ^ 2 := by
+    have h := dist_sq_plane_eq O A
+    rw [hOA] at h
+    linarith [show (O.ofLp 0 - A.ofLp 0) ^ 2 + (O.ofLp 1 - A.ofLp 1) ^ 2 = u₀ ^ 2 + u₁ ^ 2 by
+      simp only [u₀, u₁]; ring]
+  have hv : v₀ ^ 2 + v₁ ^ 2 = D ^ 2 := by
+    have h := dist_sq_plane_eq O B
+    rw [hOB] at h
+    linarith [show (O.ofLp 0 - B.ofLp 0) ^ 2 + (O.ofLp 1 - B.ofLp 1) ^ 2 = v₀ ^ 2 + v₁ ^ 2 by
+      simp only [v₀, v₁]; ring]
+  have hD_nn : 0 ≤ D := hOA ▸ dist_nonneg
+  have hw : w₀ ^ 2 + w₁ ^ 2 ≤ D ^ 2 := by
+    have h := dist_sq_plane_eq O P
+    have hsq : dist O P ^ 2 ≤ D ^ 2 := by nlinarith only [hOP, dist_nonneg (x := O) (y := P)]
+    linarith only [h, hsq, show (O.ofLp 0 - P.ofLp 0) ^ 2 + (O.ofLp 1 - P.ofLp 1) ^ 2 = w₀ ^ 2 + w₁ ^ 2 by
+      simp only [w₀, w₁]; ring]
+  set Δ : ℝ := u₀ * v₁ - u₁ * v₀
+  set α : ℝ := -(v₀ * w₁ - v₁ * w₀)
+  set β : ℝ := u₀ * w₁ - u₁ * w₀
+  have hΔ_pos : 0 < Δ := by simpa only [planeOrient, Δ, u₀, u₁, v₀, v₁] using hOAB
+  have hD_pos : 0 < D := by
+    by_contra hle
+    have hD0 : D = 0 := le_antisymm (not_lt.mp hle) hD_nn
+    rw [hD0] at hu
+    have hu0 : u₀ = 0 := by nlinarith only [hu]
+    have hu1 : u₁ = 0 := by nlinarith only [hu]
+    have : Δ = 0 := by simp [Δ, hu0, hu1]
+    linarith only [this, hΔ_pos]
+  have hABP : planeOrient A B P = Δ - α - β := by
+    simp only [planeOrient, Δ, α, β, u₀, u₁, v₀, v₁, w₀, w₁]; ring
+  have hout' : β < 0 ∨ α < 0 := by
+    rcases hout with h | h
+    · left; simpa only [planeOrient, β, u₀, u₁, w₀, w₁] using h
+    · right
+      have h' : 0 < v₀ * w₁ - v₁ * w₀ := by simpa only [planeOrient, v₀, v₁, w₀, w₁] using h
+      linarith only [h', show α = -(v₀ * w₁ - v₁ * w₀) from rfl]
+  by_contra hle_zero
+  have hΔ_le : Δ ≤ α + β := by linarith only [hABP, hle_zero]
+  have hαβ_neg : α * β < 0 := by
+    rcases hout' with hβ | hα
+    · nlinarith only [hΔ_pos, hΔ_le, hβ]
+    · nlinarith only [hΔ_pos, hΔ_le, hα]
+  have hcramer0 : Δ * w₀ = α * u₀ + β * v₀ := by simp only [Δ, α, β]; ring
+  have hcramer1 : Δ * w₁ = α * u₁ + β * v₁ := by simp only [Δ, α, β]; ring
+  have hlag : (u₀ * v₀ + u₁ * v₁) ^ 2 + Δ ^ 2 = D ^ 4 := by
+    have hid : (u₀ * v₀ + u₁ * v₁) ^ 2 + Δ ^ 2 = (u₀ ^ 2 + u₁ ^ 2) * (v₀ ^ 2 + v₁ ^ 2) := by
+      simp only [Δ]; ring
+    rw [hid, hu, hv]; ring
+  have hdot_lt : u₀ * v₀ + u₁ * v₁ < D ^ 2 := by
+    nlinarith only [hlag, sq_pos_of_pos hΔ_pos, sq_pos_of_pos hD_pos]
+  have hcross : 2 * α * β * D ^ 2 < 2 * α * β * (u₀ * v₀ + u₁ * v₁) := by
+    nlinarith only [hαβ_neg, hdot_lt]
+  have hexp : Δ ^ 2 * (w₀ ^ 2 + w₁ ^ 2) =
+      (α ^ 2 + β ^ 2) * D ^ 2 + 2 * α * β * (u₀ * v₀ + u₁ * v₁) := by
+    calc Δ ^ 2 * (w₀ ^ 2 + w₁ ^ 2)
+        = (Δ * w₀) ^ 2 + (Δ * w₁) ^ 2 := by ring
+      _ = (α * u₀ + β * v₀) ^ 2 + (α * u₁ + β * v₁) ^ 2 := by rw [hcramer0, hcramer1]
+      _ = α ^ 2 * (u₀ ^ 2 + u₁ ^ 2) + β ^ 2 * (v₀ ^ 2 + v₁ ^ 2) +
+            2 * α * β * (u₀ * v₀ + u₁ * v₁) := by ring
+      _ = (α ^ 2 + β ^ 2) * D ^ 2 + 2 * α * β * (u₀ * v₀ + u₁ * v₁) := by rw [hu, hv]; ring
+  have hle1 : Δ ^ 2 * (w₀ ^ 2 + w₁ ^ 2) ≤ Δ ^ 2 * D ^ 2 :=
+    mul_le_mul_of_nonneg_left hw (sq_nonneg Δ)
+  have hsq_le : Δ ^ 2 ≤ (α + β) ^ 2 := by nlinarith only [hΔ_pos, hΔ_le]
+  have hle2 : Δ ^ 2 * D ^ 2 ≤ (α + β) ^ 2 * D ^ 2 :=
+    mul_le_mul_of_nonneg_right hsq_le (sq_nonneg D)
+  have hexp2 : (α + β) ^ 2 * D ^ 2 = (α ^ 2 + β ^ 2) * D ^ 2 + 2 * α * β * D ^ 2 := by ring
+  linarith only [hexp, hexp2, hcross, hle1, hle2]
+
+/-- For a positively oriented triple `(O, A, B)` in `ℝ²`, gives exact coordinate formulas for
+`cos` and `sin` of `angle A O B`, together with `0 < angle A O B < π`. -/
+lemma cos_sin_angle_of_planeOrient_pos {O A B : Plane} (h : 0 < planeOrient O A B) :
+    0 < ‖A - O‖ ∧ 0 < ‖B - O‖ ∧
+    Real.cos (EuclideanGeometry.angle A O B) =
+      ((A - O).ofLp 0 * (B - O).ofLp 0 + (A - O).ofLp 1 * (B - O).ofLp 1) / (‖A - O‖ * ‖B - O‖) ∧
+    Real.sin (EuclideanGeometry.angle A O B) = planeOrient O A B / (‖A - O‖ * ‖B - O‖) ∧
+    0 < EuclideanGeometry.angle A O B ∧ EuclideanGeometry.angle A O B < Real.pi := by
+  obtain ⟨hOA, _, hBO⟩ := ne_of_planeOrient_pos h
+  have hu_pos : 0 < ‖A - O‖ := norm_pos_iff.mpr (sub_ne_zero.mpr hOA.symm)
+  have hv_pos : 0 < ‖B - O‖ := norm_pos_iff.mpr (sub_ne_zero.mpr hBO)
+  have huv_pos : 0 < ‖A - O‖ * ‖B - O‖ := mul_pos hu_pos hv_pos
+  have hcos : Real.cos (EuclideanGeometry.angle A O B) =
+      ((A - O).ofLp 0 * (B - O).ofLp 0 + (A - O).ofLp 1 * (B - O).ofLp 1) /
+        (‖A - O‖ * ‖B - O‖) := by
+    change Real.cos (InnerProductGeometry.angle (A - O) (B - O)) = _
+    rw [InnerProductGeometry.cos_angle, inner_plane_eq]
+  have hdet : planeOrient O A B =
+      (A - O).ofLp 0 * (B - O).ofLp 1 - (A - O).ofLp 1 * (B - O).ofLp 0 := by
+    unfold planeOrient; simp
+  have hlag : planeOrient O A B ^ 2 +
+      ((A - O).ofLp 0 * (B - O).ofLp 0 + (A - O).ofLp 1 * (B - O).ofLp 1) ^ 2 =
+      (‖A - O‖ * ‖B - O‖) ^ 2 := by
+    rw [hdet, mul_pow, norm_sq_plane_eq (A - O), norm_sq_plane_eq (B - O)]
+    ring
+  have hsin_sq : Real.sin (EuclideanGeometry.angle A O B) ^ 2 =
+      (planeOrient O A B / (‖A - O‖ * ‖B - O‖)) ^ 2 := by
+    have h1 := Real.sin_sq_add_cos_sq (EuclideanGeometry.angle A O B)
+    rw [hcos] at h1
+    have hsum : (planeOrient O A B / (‖A - O‖ * ‖B - O‖)) ^ 2 +
+        (((A - O).ofLp 0 * (B - O).ofLp 0 + (A - O).ofLp 1 * (B - O).ofLp 1) /
+          (‖A - O‖ * ‖B - O‖)) ^ 2 = 1 := by
+      rw [div_pow, div_pow, ← add_div, hlag, div_self (pow_ne_zero 2 huv_pos.ne')]
+    linarith
+  have hsin_nn : 0 ≤ Real.sin (EuclideanGeometry.angle A O B) :=
+    Real.sin_nonneg_of_nonneg_of_le_pi (EuclideanGeometry.angle_nonneg _ _ _)
+      (EuclideanGeometry.angle_le_pi _ _ _)
+  have hrhs_pos : 0 < planeOrient O A B / (‖A - O‖ * ‖B - O‖) := div_pos h huv_pos
+  have hsin : Real.sin (EuclideanGeometry.angle A O B) =
+      planeOrient O A B / (‖A - O‖ * ‖B - O‖) := by nlinarith
+  have hsin_pos : 0 < Real.sin (EuclideanGeometry.angle A O B) := by linarith
+  have hgt0 : 0 < EuclideanGeometry.angle A O B := by
+    refine lt_of_le_of_ne (EuclideanGeometry.angle_nonneg _ _ _) ?_
+    intro h0; rw [← h0, Real.sin_zero] at hsin_pos; linarith
+  have hltpi : EuclideanGeometry.angle A O B < Real.pi := by
+    refine lt_of_le_of_ne (EuclideanGeometry.angle_le_pi _ _ _) ?_
+    intro hpi; rw [hpi, Real.sin_pi] at hsin_pos; linarith
+  exact ⟨hu_pos, hv_pos, hcos, hsin, hgt0, hltpi⟩
 
 /-- Angle additivity from positive planar orientations: if `O, A, B`, `O, B, C`, and `O, A, C`
 are all positively oriented, then `angle A O B + angle B O C = angle A O C`. -/
@@ -1934,13 +2091,160 @@ lemma angle_add_of_planeOrient_pos {O A B C : Plane}
     (hAC : 0 < planeOrient O A C) :
     EuclideanGeometry.angle A O B + EuclideanGeometry.angle B O C =
       EuclideanGeometry.angle A O C := by
-  sorry
+  obtain ⟨hu_pos, hv_pos, hcos1, hsin1, h1_pos, h1_lt⟩ := cos_sin_angle_of_planeOrient_pos hAB
+  obtain ⟨_, hw_pos, hcos2, hsin2, h2_pos, h2_lt⟩ := cos_sin_angle_of_planeOrient_pos hBC
+  obtain ⟨_, _, hcos3, hsin3, h3_pos, h3_lt⟩ := cos_sin_angle_of_planeOrient_pos hAC
+  set u₀ : ℝ := (A - O).ofLp 0
+  set u₁ : ℝ := (A - O).ofLp 1
+  set v₀ : ℝ := (B - O).ofLp 0
+  set v₁ : ℝ := (B - O).ofLp 1
+  set w₀ : ℝ := (C - O).ofLp 0
+  set w₁ : ℝ := (C - O).ofLp 1
+  have hdetAB : planeOrient O A B = u₀ * v₁ - u₁ * v₀ := by
+    unfold planeOrient; simp [u₀, u₁, v₀, v₁]
+  have hdetBC : planeOrient O B C = v₀ * w₁ - v₁ * w₀ := by
+    unfold planeOrient; simp [v₀, v₁, w₀, w₁]
+  have hdetAC : planeOrient O A C = u₀ * w₁ - u₁ * w₀ := by
+    unfold planeOrient; simp [u₀, u₁, w₀, w₁]
+  have hv_sq : v₀ ^ 2 + v₁ ^ 2 = ‖B - O‖ ^ 2 := (norm_sq_plane_eq (B - O)).symm
+  have hcos_eq : Real.cos (EuclideanGeometry.angle A O B + EuclideanGeometry.angle B O C) =
+      Real.cos (EuclideanGeometry.angle A O C) := by
+    rw [Real.cos_add, hcos1, hcos2, hsin1, hsin2, hcos3, hdetAB, hdetBC]
+    field_simp [hu_pos.ne', hv_pos.ne', hw_pos.ne']
+    rw [← hv_sq]
+    ring
+  have hsin_eq : Real.sin (EuclideanGeometry.angle A O B + EuclideanGeometry.angle B O C) =
+      Real.sin (EuclideanGeometry.angle A O C) := by
+    rw [Real.sin_add, hsin1, hcos2, hcos1, hsin2, hsin3, hdetAB, hdetBC, hdetAC]
+    field_simp [hu_pos.ne', hv_pos.ne', hw_pos.ne']
+    rw [← hv_sq]
+    ring
+  have hsin_pos : 0 < Real.sin (EuclideanGeometry.angle A O B + EuclideanGeometry.angle B O C) := by
+    rw [hsin_eq, hsin3]
+    exact div_pos hAC (mul_pos hu_pos hw_pos)
+  have hsum_le : EuclideanGeometry.angle A O B + EuclideanGeometry.angle B O C ≤ Real.pi := by
+    by_contra hnot
+    have hgt : Real.pi < EuclideanGeometry.angle A O B + EuclideanGeometry.angle B O C :=
+      lt_of_not_ge hnot
+    have hsub_nn : 0 ≤ EuclideanGeometry.angle A O B + EuclideanGeometry.angle B O C - Real.pi := by
+      linarith only [hgt]
+    have hsub_le : EuclideanGeometry.angle A O B + EuclideanGeometry.angle B O C - Real.pi ≤
+        Real.pi := by linarith only [h1_lt, h2_lt]
+    have hnn := Real.sin_nonneg_of_nonneg_of_le_pi hsub_nn hsub_le
+    rw [Real.sin_sub_pi] at hnn
+    linarith only [hnn, hsin_pos]
+  exact Real.injOn_cos ⟨by linarith only [h1_pos, h2_pos], hsum_le⟩ ⟨h3_pos.le, h3_lt.le⟩ hcos_eq
 
 /-- Interior angle sum of a strictly convex 9-gon in `ℝ²` equals `7π`. -/
 lemma convex_nona_angle_sum {w : Fin 9 → Plane}
     (hconv : ∀ k j : Fin 9, j ≠ k → j ≠ k + 1 → 0 < planeOrient (w k) (w (k + 1)) (w j)) :
     (∑ k : Fin 9, EuclideanGeometry.angle (w (k - 1)) (w k) (w (k + 1))) = 7 * Real.pi := by
-  sorry
+  have hor0 : ∀ k : Fin 9, k ≠ 0 → k ≠ 8 → 0 < planeOrient (w 0) (w k) (w (k + 1)) := by
+    intro k hk0 hk8
+    rw [planeOrient_cyclic]
+    have h0ne : ∀ k : Fin 9, k ≠ 8 → (0 : Fin 9) ≠ k + 1 := by decide
+    exact hconv k 0 hk0.symm (h0ne k hk8)
+  have htri : ∀ k : Fin 9, k ≠ 0 → k ≠ 8 →
+      EuclideanGeometry.angle (w 0) (w k) (w (k + 1)) +
+        EuclideanGeometry.angle (w k) (w (k + 1)) (w 0) +
+        EuclideanGeometry.angle (w k) (w 0) (w (k + 1)) = Real.pi := by
+    intro k hk0 hk8
+    have hne : w k ≠ w 0 := (ne_of_planeOrient_pos (hor0 k hk0 hk8)).1.symm
+    have h := EuclideanGeometry.angle_add_angle_add_angle_eq_pi (w (k + 1)) hne
+    rw [EuclideanGeometry.angle_comm (w (k + 1)) (w 0) (w k)] at h
+    exact h
+  have hsplit : ∀ k : Fin 9, k ≠ 0 → k ≠ 1 → k ≠ 8 →
+      EuclideanGeometry.angle (w (k - 1)) (w k) (w 0) +
+        EuclideanGeometry.angle (w 0) (w k) (w (k + 1)) =
+        EuclideanGeometry.angle (w (k - 1)) (w k) (w (k + 1)) := by
+    intro k hk0 hk1 hk8
+    have h1 : 0 < planeOrient (w k) (w (k + 1)) (w 0) := by
+      rw [← planeOrient_cyclic]; exact hor0 k hk0 hk8
+    have h2 : 0 < planeOrient (w k) (w 0) (w (k - 1)) := by
+      rw [← planeOrient_cyclic]
+      have hkm1 : k - 1 + 1 = k := by abel
+      have h0ne1 : ∀ k : Fin 9, k ≠ 1 → (0 : Fin 9) ≠ k - 1 := by decide
+      have h0ne2 : ∀ k : Fin 9, k ≠ 0 → (0 : Fin 9) ≠ k - 1 + 1 := by decide
+      have h := hconv (k - 1) 0 (h0ne1 k hk1) (h0ne2 k hk0)
+      rwa [hkm1] at h
+    have h3 : 0 < planeOrient (w k) (w (k + 1)) (w (k - 1)) := by
+      have hne1 : ∀ k : Fin 9, k - 1 ≠ k := by decide
+      have hne2 : ∀ k : Fin 9, k - 1 ≠ k + 1 := by decide
+      exact hconv k (k - 1) (hne1 k) (hne2 k)
+    have hadd := angle_add_of_planeOrient_pos h1 h2 h3
+    rw [EuclideanGeometry.angle_comm (w (k + 1)) (w k) (w 0),
+      EuclideanGeometry.angle_comm (w 0) (w k) (w (k - 1)),
+      EuclideanGeometry.angle_comm (w (k + 1)) (w k) (w (k - 1))] at hadd
+    linarith only [hadd]
+  have hfan : ∀ m : Fin 9, m ≠ 0 → m ≠ 1 → m ≠ 8 →
+      EuclideanGeometry.angle (w 1) (w 0) (w m) +
+        EuclideanGeometry.angle (w m) (w 0) (w (m + 1)) =
+        EuclideanGeometry.angle (w 1) (w 0) (w (m + 1)) := by
+    intro m hm0 hm1 hm8
+    have h1 : 0 < planeOrient (w 0) (w 1) (w m) := hconv 0 m hm0 hm1
+    have h2 : 0 < planeOrient (w 0) (w m) (w (m + 1)) := hor0 m hm0 hm8
+    have h3 : 0 < planeOrient (w 0) (w 1) (w (m + 1)) := by
+      have hne1 : ∀ m : Fin 9, m ≠ 8 → m + 1 ≠ (0 : Fin 9) := by decide
+      have hne2 : ∀ m : Fin 9, m ≠ 0 → m + 1 ≠ (1 : Fin 9) := by decide
+      exact hconv 0 (m + 1) (hne1 m hm8) (hne2 m hm0)
+    exact angle_add_of_planeOrient_pos h1 h2 h3
+  have ht1 := htri 1 (by decide) (by decide)
+  have ht2 := htri 2 (by decide) (by decide)
+  have ht3 := htri 3 (by decide) (by decide)
+  have ht4 := htri 4 (by decide) (by decide)
+  have ht5 := htri 5 (by decide) (by decide)
+  have ht6 := htri 6 (by decide) (by decide)
+  have ht7 := htri 7 (by decide) (by decide)
+  have hs2 := hsplit 2 (by decide) (by decide) (by decide)
+  have hs3 := hsplit 3 (by decide) (by decide) (by decide)
+  have hs4 := hsplit 4 (by decide) (by decide) (by decide)
+  have hs5 := hsplit 5 (by decide) (by decide) (by decide)
+  have hs6 := hsplit 6 (by decide) (by decide) (by decide)
+  have hs7 := hsplit 7 (by decide) (by decide) (by decide)
+  have hf2 := hfan 2 (by decide) (by decide) (by decide)
+  have hf3 := hfan 3 (by decide) (by decide) (by decide)
+  have hf4 := hfan 4 (by decide) (by decide) (by decide)
+  have hf5 := hfan 5 (by decide) (by decide) (by decide)
+  have hf6 := hfan 6 (by decide) (by decide) (by decide)
+  have hf7 := hfan 7 (by decide) (by decide) (by decide)
+  have hcomm0 : EuclideanGeometry.angle (w 8) (w 0) (w 1) =
+      EuclideanGeometry.angle (w 1) (w 0) (w 8) := EuclideanGeometry.angle_comm _ _ _
+  have hsum : (∑ k : Fin 9, EuclideanGeometry.angle (w (k - 1)) (w k) (w (k + 1))) =
+      EuclideanGeometry.angle (w 8) (w 0) (w 1) +
+      EuclideanGeometry.angle (w 0) (w 1) (w 2) +
+      EuclideanGeometry.angle (w 1) (w 2) (w 3) +
+      EuclideanGeometry.angle (w 2) (w 3) (w 4) +
+      EuclideanGeometry.angle (w 3) (w 4) (w 5) +
+      EuclideanGeometry.angle (w 4) (w 5) (w 6) +
+      EuclideanGeometry.angle (w 5) (w 6) (w 7) +
+      EuclideanGeometry.angle (w 6) (w 7) (w 8) +
+      EuclideanGeometry.angle (w 7) (w 8) (w 0) := by
+    simp only [Fin.sum_univ_succ, Fin.sum_univ_zero, add_zero]
+    norm_num [Fin.succ]
+    rw [show (-1 : Fin 9) = 8 by decide]
+    ring
+  simp only [show (1 : Fin 9) + 1 = 2 by decide, show (2 : Fin 9) + 1 = 3 by decide,
+    show (3 : Fin 9) + 1 = 4 by decide, show (4 : Fin 9) + 1 = 5 by decide,
+    show (5 : Fin 9) + 1 = 6 by decide, show (6 : Fin 9) + 1 = 7 by decide,
+    show (7 : Fin 9) + 1 = 8 by decide, show (2 : Fin 9) - 1 = 1 by decide,
+    show (3 : Fin 9) - 1 = 2 by decide, show (4 : Fin 9) - 1 = 3 by decide,
+    show (5 : Fin 9) - 1 = 4 by decide, show (6 : Fin 9) - 1 = 5 by decide,
+    show (7 : Fin 9) - 1 = 6 by decide] at ht1 ht2 ht3 ht4 ht5 ht6 ht7 hs2 hs3 hs4 hs5 hs6 hs7 hf2 hf3 hf4 hf5 hf6 hf7
+  linarith only [hsum, hcomm0, ht1, ht2, ht3, ht4, ht5, ht6, ht7, hs2, hs3, hs4, hs5, hs6, hs7,
+    hf2, hf3, hf4, hf5, hf6, hf7]
+
+/-- Law of cosines in `ℝ²`. -/
+lemma law_cos_plane (x y z : Plane) :
+    dist x z ^ 2 = dist x y ^ 2 + dist y z ^ 2 -
+      2 * dist x y * dist y z * Real.cos (EuclideanGeometry.angle x y z) := by
+  have hsub : x - z = (x - y) - (z - y) := by abel
+  have hcos := InnerProductGeometry.cos_angle_mul_norm_mul_norm (x - y) (z - y)
+  have hnyz : ‖y - z‖ = ‖z - y‖ := norm_sub_rev y z
+  rw [dist_eq_norm, dist_eq_norm, dist_eq_norm, hsub, norm_sub_sq_real, hnyz]
+  change ‖x - y‖ ^ 2 - 2 * inner ℝ (x - y) (z - y) + ‖z - y‖ ^ 2 =
+    ‖x - y‖ ^ 2 + ‖z - y‖ ^ 2 -
+      2 * ‖x - y‖ * ‖z - y‖ * Real.cos (InnerProductGeometry.angle (x - y) (z - y))
+  linarith
 
 /-- Four points `(a, b, c, d)` in `ℝ²` with `a, d` strictly on the same side of line `bc` and
 all pairwise distances in `{d₁, d₂}` (`0 < d₁ < d₂`) cannot satisfy
@@ -1952,7 +2256,193 @@ lemma no_two_dist_quad_large_adj_angles {a b c d : Plane} {d₁ d₂ : ℝ}
       x ≠ y → dist x y = d₁ ∨ dist x y = d₂)
     (hang : 3 * Real.pi / 2 < EuclideanGeometry.angle a b c + EuclideanGeometry.angle b c d) :
     False := by
-  sorry
+  set α : ℝ := EuclideanGeometry.angle a b c
+  set β : ℝ := EuclideanGeometry.angle b c d
+  have hα_nn : 0 ≤ α := EuclideanGeometry.angle_nonneg _ _ _
+  have hα_le : α ≤ Real.pi := EuclideanGeometry.angle_le_pi _ _ _
+  have hβ_nn : 0 ≤ β := EuclideanGeometry.angle_nonneg _ _ _
+  have hβ_le : β ≤ Real.pi := EuclideanGeometry.angle_le_pi _ _ _
+  have hα_gt : Real.pi / 2 < α := by linarith
+  have hβ_gt : Real.pi / 2 < β := by linarith
+  have hcosα_neg : Real.cos α < 0 := by
+    rw [← Real.cos_pi_div_two]
+    exact Real.cos_lt_cos_of_nonneg_of_le_pi (by linarith [Real.pi_pos]) hα_le hα_gt
+  have hcosβ_neg : Real.cos β < 0 := by
+    rw [← Real.cos_pi_div_two]
+    exact Real.cos_lt_cos_of_nonneg_of_le_pi (by linarith [Real.pi_pos]) hβ_le hβ_gt
+  obtain ⟨hbc, hca, hab⟩ := ne_of_planeOrient_pos hside_a
+  obtain ⟨_, hcd, hdb⟩ := ne_of_planeOrient_pos hside_d
+  have hmem_a : a ∈ ({a, b, c, d} : Finset Plane) := by simp
+  have hmem_b : b ∈ ({a, b, c, d} : Finset Plane) := by simp
+  have hmem_c : c ∈ ({a, b, c, d} : Finset Plane) := by simp
+  have hmem_d : d ∈ ({a, b, c, d} : Finset Plane) := by simp
+  have hd_ab := hpair a hmem_a b hmem_b hab
+  have hd_bc := hpair b hmem_b c hmem_c hbc
+  have hd_ac := hpair a hmem_a c hmem_c hca.symm
+  have hd_cd := hpair c hmem_c d hmem_d hcd
+  have hd_bd := hpair b hmem_b d hmem_d hdb.symm
+  have hlaw1 := law_cos_plane a b c
+  have hlaw2 := law_cos_plane b c d
+  have hgt1 : dist a b ^ 2 + dist b c ^ 2 < dist a c ^ 2 := by
+    have hpos : 0 < dist a b * dist b c := mul_pos (dist_pos.mpr hab) (dist_pos.mpr hbc)
+    nlinarith only [hlaw1, hcosα_neg, hpos]
+  have hgt2 : dist b c ^ 2 + dist c d ^ 2 < dist b d ^ 2 := by
+    have hpos : 0 < dist b c * dist c d := mul_pos (dist_pos.mpr hbc) (dist_pos.mpr hcd)
+    nlinarith only [hlaw2, hcosβ_neg, hpos]
+  have hab_eq : dist a b = d₁ := by
+    rcases hd_ab with h | h
+    · exact h
+    · exfalso
+      rcases hd_bc with h1 | h1 <;> rcases hd_ac with h2 | h2 <;>
+        nlinarith only [hd₁, hd₁₂, hgt1, h, h1, h2]
+  have hbc_eq : dist b c = d₁ := by
+    rcases hd_bc with h | h
+    · exact h
+    · exfalso
+      rcases hd_ab with h1 | h1 <;> rcases hd_ac with h2 | h2 <;>
+        nlinarith only [hd₁, hd₁₂, hgt1, h, h1, h2]
+  have hac_eq : dist a c = d₂ := by
+    rcases hd_ac with h | h
+    · exfalso; nlinarith only [hd₁, hgt1, hab_eq, hbc_eq, h]
+    · exact h
+  have hcd_eq : dist c d = d₁ := by
+    rcases hd_cd with h | h
+    · exact h
+    · exfalso; rcases hd_bd with h2 | h2 <;> nlinarith only [hd₁, hd₁₂, hgt2, hbc_eq, h, h2]
+  have hbd_eq : dist b d = d₂ := by
+    rcases hd_bd with h | h
+    · exfalso; nlinarith only [hd₁, hgt2, hbc_eq, hcd_eq, h]
+    · exact h
+  have hcos_eq : Real.cos α = Real.cos β := by
+    rw [hab_eq, hbc_eq, hac_eq] at hlaw1
+    rw [hbc_eq, hcd_eq, hbd_eq] at hlaw2
+    nlinarith only [hlaw1, hlaw2, sq_pos_of_pos hd₁]
+  have hαβ : α = β := Real.injOn_cos ⟨hα_nn, hα_le⟩ ⟨hβ_nn, hβ_le⟩ hcos_eq
+  have hα_gt23 : 2 * Real.pi / 3 < α := by linarith only [hang, hαβ, Real.pi_pos]
+  have hcos23 : Real.cos (2 * Real.pi / 3) = -(1 / 2) := by
+    have h23 : 2 * Real.pi / 3 = 2 * (Real.pi / 3) := by ring
+    rw [h23, Real.cos_two_mul, Real.cos_pi_div_three]
+    norm_num
+  have hcosα_lt : Real.cos α < -(1 / 2) := by
+    rw [← hcos23]
+    exact Real.cos_lt_cos_of_nonneg_of_le_pi (by linarith only [Real.pi_pos]) hα_le hα_gt23
+  -- Coordinate calculation via Lagrange's identity on `u = c - b`, `v = a - b`, `w = d - c`
+  obtain ⟨_, _, hcos_bca, hsin_bca, _, _⟩ := cos_sin_angle_of_planeOrient_pos hside_a
+  have hside_cdb : 0 < planeOrient c d b := by rw [← planeOrient_cyclic]; exact hside_d
+  obtain ⟨_, _, hcos_cdb, hsin_cdb, _, _⟩ := cos_sin_angle_of_planeOrient_pos hside_cdb
+  have hncb : ‖c - b‖ = d₁ := by rw [← dist_eq_norm, dist_comm, hbc_eq]
+  have hnab : ‖a - b‖ = d₁ := by rw [← dist_eq_norm, hab_eq]
+  have hndc : ‖d - c‖ = d₁ := by rw [← dist_eq_norm, dist_comm, hcd_eq]
+  have hnbc : ‖b - c‖ = d₁ := by rw [← dist_eq_norm, hbc_eq]
+  have hang_bca : EuclideanGeometry.angle c b a = α := EuclideanGeometry.angle_comm _ _ _
+  have hang_cdb : EuclideanGeometry.angle d c b = α := by
+    rw [EuclideanGeometry.angle_comm]
+    exact hαβ.symm
+  rw [hang_bca, hncb, hnab] at hcos_bca hsin_bca
+  rw [hang_cdb, hndc, hnbc] at hcos_cdb hsin_cdb
+  set u₀ : ℝ := (c - b).ofLp 0
+  set u₁ : ℝ := (c - b).ofLp 1
+  set v₀ : ℝ := (a - b).ofLp 0
+  set v₁ : ℝ := (a - b).ofLp 1
+  set w₀ : ℝ := (d - c).ofLp 0
+  set w₁ : ℝ := (d - c).ofLp 1
+  have hu_sq : u₀ ^ 2 + u₁ ^ 2 = d₁ ^ 2 := by
+    have h := norm_sq_plane_eq (c - b); rw [hncb] at h; exact h.symm
+  have hd1_sq_ne : d₁ * d₁ ≠ 0 := mul_ne_zero hd₁.ne' hd₁.ne'
+  have hd1_mul : d₁ * d₁ = d₁ ^ 2 := by ring
+  have huv_dot : u₀ * v₀ + u₁ * v₁ = d₁ ^ 2 * Real.cos α := by
+    have h := (eq_div_iff hd1_sq_ne).mp hcos_bca
+    rw [hd1_mul] at h
+    linarith only [h]
+  have huv_det : u₀ * v₁ - u₁ * v₀ = d₁ ^ 2 * Real.sin α := by
+    have h := (eq_div_iff hd1_sq_ne).mp hsin_bca
+    rw [hd1_mul] at h
+    have hdet : planeOrient b c a = u₀ * v₁ - u₁ * v₀ := by
+      unfold planeOrient; simp [u₀, u₁, v₀, v₁]
+    linarith only [h, hdet]
+  have huw_dot : u₀ * w₀ + u₁ * w₁ = -(d₁ ^ 2 * Real.cos α) := by
+    have h := (eq_div_iff hd1_sq_ne).mp hcos_cdb
+    rw [hd1_mul] at h
+    have hbc0 : (b - c).ofLp 0 = -u₀ := by simp [u₀]
+    have hbc1 : (b - c).ofLp 1 = -u₁ := by simp [u₁]
+    rw [hbc0, hbc1] at h
+    linarith only [h]
+  have huw_det : u₀ * w₁ - u₁ * w₀ = d₁ ^ 2 * Real.sin α := by
+    have h := (eq_div_iff hd1_sq_ne).mp hsin_cdb
+    rw [hd1_mul] at h
+    have hdet : planeOrient c d b = u₀ * w₁ - u₁ * w₀ := by
+      unfold planeOrient; simp [u₀, u₁, w₀, w₁]; ring
+    linarith only [h, hdet]
+  set z₀ : ℝ := (d - a).ofLp 0
+  set z₁ : ℝ := (d - a).ofLp 1
+  have hz0 : z₀ = w₀ + u₀ - v₀ := by simp [z₀, w₀, u₀, v₀]
+  have hz1 : z₁ = w₁ + u₁ - v₁ := by simp [z₁, w₁, u₁, v₁]
+  have huz_dot : u₀ * z₀ + u₁ * z₁ = d₁ ^ 2 * (1 - 2 * Real.cos α) := by
+    rw [hz0, hz1]
+    have hid : u₀ * (w₀ + u₀ - v₀) + u₁ * (w₁ + u₁ - v₁) =
+        (u₀ * w₀ + u₁ * w₁) + (u₀ ^ 2 + u₁ ^ 2) - (u₀ * v₀ + u₁ * v₁) := by ring
+    linarith only [hid, huw_dot, hu_sq, huv_dot]
+  have huz_det : u₀ * z₁ - u₁ * z₀ = 0 := by
+    rw [hz0, hz1]
+    have hid : u₀ * (w₁ + u₁ - v₁) - u₁ * (w₀ + u₀ - v₀) =
+        (u₀ * w₁ - u₁ * w₀) - (u₀ * v₁ - u₁ * v₀) := by ring
+    linarith only [hid, huw_det, huv_det]
+  have hz_sq : z₀ ^ 2 + z₁ ^ 2 = dist a d ^ 2 := by
+    have h := dist_sq_plane_eq a d
+    have hid : (a.ofLp 0 - d.ofLp 0) ^ 2 + (a.ofLp 1 - d.ofLp 1) ^ 2 = z₀ ^ 2 + z₁ ^ 2 := by
+      simp [z₀, z₁]; ring
+    linarith only [h, hid]
+  have hlag : d₁ ^ 2 * dist a d ^ 2 = (d₁ ^ 2 * (1 - 2 * Real.cos α)) ^ 2 := by
+    have hid : (u₀ ^ 2 + u₁ ^ 2) * (z₀ ^ 2 + z₁ ^ 2) =
+        (u₀ * z₀ + u₁ * z₁) ^ 2 + (u₀ * z₁ - u₁ * z₀) ^ 2 := by ring
+    rw [hu_sq, hz_sq, huz_dot, huz_det] at hid
+    linarith only [hid]
+  have hdad_gt : 2 * d₁ < dist a d := by
+    have h1 : 2 < 1 - 2 * Real.cos α := by linarith only [hcosα_lt]
+    have hlt : 2 * d₁ < d₁ * (1 - 2 * Real.cos α) := by nlinarith only [hd₁, h1]
+    have h2 : (2 * d₁) ^ 2 < (d₁ * (1 - 2 * Real.cos α)) ^ 2 := by nlinarith only [hd₁, hlt]
+    have h3 : dist a d ^ 2 = (d₁ * (1 - 2 * Real.cos α)) ^ 2 := by
+      have hfac : d₁ ^ 2 * (dist a d ^ 2 - (d₁ * (1 - 2 * Real.cos α)) ^ 2) = 0 := by
+        linarith only [hlag, show (d₁ ^ 2 * (1 - 2 * Real.cos α)) ^ 2 =
+          d₁ ^ 2 * (d₁ * (1 - 2 * Real.cos α)) ^ 2 by ring]
+      rcases mul_eq_zero.mp hfac with h0 | h0
+      · exact absurd h0 (pow_ne_zero 2 hd₁.ne')
+      · linarith only [h0]
+    nlinarith only [h2, h3, hd₁, dist_nonneg (x := a) (y := d)]
+  have hd2_le : d₂ ≤ 2 * d₁ := by
+    have htri := dist_triangle a b c
+    linarith only [htri, hab_eq, hbc_eq, hac_eq]
+  have had_ne : a ≠ d := by
+    intro h; rw [h, dist_self] at hdad_gt; linarith only [hd₁, hdad_gt]
+  rcases hpair a hmem_a d hmem_d had_ne with h | h <;>
+    linarith only [hd₁₂, hd2_le, hdad_gt, h]
+
+/-- Reflection across the `x`-axis in `ℝ²`. -/
+noncomputable def reflectX (p : Plane) : Plane :=
+  mkPt (p.ofLp 0) (-(p.ofLp 1))
+
+/-- `reflectX` preserves Euclidean distances. -/
+lemma dist_reflectX (p q : Plane) :
+    dist (reflectX p) (reflectX q) = dist p q := by
+  have hsq : dist (reflectX p) (reflectX q) ^ 2 = dist p q ^ 2 := by
+    rw [dist_sq_plane_eq, dist_sq_plane_eq]
+    simp only [reflectX, mkPt]
+    norm_num
+    ring
+  nlinarith [dist_nonneg (x := reflectX p) (y := reflectX q), dist_nonneg (x := p) (y := q)]
+
+/-- `reflectX` negates planar orientation. -/
+lemma planeOrient_reflectX (a b c : Plane) :
+    planeOrient (reflectX a) (reflectX b) (reflectX c) = -planeOrient a b c := by
+  unfold planeOrient reflectX mkPt
+  norm_num
+  ring
+
+/-- `reflectX` is injective. -/
+lemma reflectX_injective : Function.Injective reflectX := by
+  intro p q hpq
+  have h0 : dist p q = 0 := by rw [← dist_reflectX, hpq, dist_self]
+  exact dist_eq_zero.mp h0
 
 /-- A diameter 9-cycle in `ℝ²` cannot have all pairwise distances in `{d₁, d₂, D}`
 (`0 < d₁ < d₂ < D`). -/
@@ -1962,7 +2452,268 @@ lemma no_three_dist_c9 {v : Fin 9 → Plane} {d₁ d₂ D : ℝ}
     (hdist : ∀ i j : Fin 9, i ≠ j →
       dist (v i) (v j) = d₁ ∨ dist (v i) (v j) = d₂ ∨ dist (v i) (v j) = D)
     (hcycle : ∀ i : Fin 9, dist (v i) (v (i + 1)) = D) : False := by
-  sorry
+  have hD : 0 < D := by linarith
+  have hleD_v : ∀ i j : Fin 9, dist (v i) (v j) ≤ D := by
+    intro i j
+    by_cases hij : i = j
+    · subst hij; simp [hD.le]
+    · rcases hdist i j hij with h | h | h <;> linarith
+  -- Reindex by step 2: `u k = v (2 * k)`, so diameter edges are `(u r, u (r + 5))`
+  let u : Fin 9 → Plane := fun k => v (2 * k)
+  have hmul2_inj : Function.Injective (fun k : Fin 9 => 2 * k) := by decide
+  have hu_inj : Function.Injective u := hinj.comp hmul2_inj
+  have h2_add5 : ∀ r : Fin 9, 2 * (r + 5) = 2 * r + 1 := by decide
+  have hu_edge : ∀ r : Fin 9, dist (u r) (u (r + 5)) = D := by
+    intro r; simp only [u, h2_add5]; exact hcycle (2 * r)
+  have hu_le : ∀ i j : Fin 9, dist (u i) (u j) ≤ D := fun i j => hleD_v (2 * i) (2 * j)
+  -- Check that `planeOrient (u 0) (u 5) (u 1) ≠ 0` and reflect if positive
+  have hor0_ne : planeOrient (u 0) (u 5) (u 1) ≠ 0 := by
+    have hneg := AquiferMemo.diam_orient_neg hD
+      (hu_inj.ne (by decide : (0 : Fin 9) ≠ 1))
+      (hu_inj.ne (by decide : (0 : Fin 9) ≠ 6))
+      (hu_inj.ne (by decide : (5 : Fin 9) ≠ 1))
+      (hu_inj.ne (by decide : (5 : Fin 9) ≠ 6))
+      (hu_edge 0) (hu_edge 1) (hu_le 0 1) (hu_le 0 6) (hu_le 5 1) (hu_le 5 6)
+    intro h0; rw [h0, zero_mul] at hneg; linarith
+  -- Choose `w` as `u` or `reflectX ∘ u` so that `planeOrient (w 0) (w 5) (w 1) < 0`
+  let w : Fin 9 → Plane :=
+    if planeOrient (u 0) (u 5) (u 1) < 0 then u else fun k => reflectX (u k)
+  have hw_dist : ∀ i j : Fin 9, dist (w i) (w j) = dist (u i) (u j) := by
+    intro i j
+    dsimp only [w]
+    split_ifs
+    · rfl
+    · exact dist_reflectX _ _
+  have hw_inj : Function.Injective w := by
+    dsimp only [w]
+    split_ifs
+    · exact hu_inj
+    · exact reflectX_injective.comp hu_inj
+  have hw_edge : ∀ r : Fin 9, dist (w r) (w (r + 5)) = D := fun r => by
+    rw [hw_dist]; exact hu_edge r
+  have hw_le : ∀ i j : Fin 9, dist (w i) (w j) ≤ D := fun i j => by
+    rw [hw_dist]; exact hu_le i j
+  have hw0_neg : planeOrient (w 0) (w 5) (w 1) < 0 := by
+    dsimp only [w]
+    split_ifs with h
+    · exact h
+    · rw [planeOrient_reflectX]
+      have hpos : 0 < planeOrient (u 0) (u 5) (u 1) :=
+        lt_of_le_of_ne (not_lt.mp h) hor0_ne.symm
+      linarith
+  -- Along the 7-vertex path disjoint from `(w r, w (r + 5))`, orientation signs strictly alternate
+  have halt : ∀ r : Fin 9, planeOrient (w r) (w (r + 5)) (w (r + 1)) < 0 →
+      planeOrient (w r) (w (r + 5)) (w (r + 1)) < 0 ∧
+      0 < planeOrient (w r) (w (r + 5)) (w (r + 6)) ∧
+      planeOrient (w r) (w (r + 5)) (w (r + 2)) < 0 ∧
+      0 < planeOrient (w r) (w (r + 5)) (w (r + 7)) ∧
+      planeOrient (w r) (w (r + 5)) (w (r + 3)) < 0 ∧
+      0 < planeOrient (w r) (w (r + 5)) (w (r + 8)) ∧
+      planeOrient (w r) (w (r + 5)) (w (r + 4)) < 0 := by
+    intro r h1
+    have hstep : ∀ a b : Fin 9,
+        a ≠ r → a ≠ r + 5 → b ≠ r → b ≠ r + 5 → dist (w a) (w b) = D →
+        planeOrient (w r) (w (r + 5)) (w a) * planeOrient (w r) (w (r + 5)) (w b) < 0 := by
+      intro a b har ha5 hbr hb5 hab
+      exact AquiferMemo.diam_orient_neg hD
+        (hw_inj.ne har.symm) (hw_inj.ne hbr.symm) (hw_inj.ne ha5.symm) (hw_inj.ne hb5.symm)
+        (hw_edge r) hab (hw_le r a) (hw_le r b) (hw_le (r + 5) a) (hw_le (r + 5) b)
+    have h16 : planeOrient (w r) (w (r + 5)) (w (r + 1)) *
+        planeOrient (w r) (w (r + 5)) (w (r + 6)) < 0 :=
+      hstep (r + 1) (r + 6) ((by decide : ∀ r : Fin 9, r + 1 ≠ r) r)
+        ((by decide : ∀ r : Fin 9, r + 1 ≠ r + 5) r)
+        ((by decide : ∀ r : Fin 9, r + 6 ≠ r) r)
+        ((by decide : ∀ r : Fin 9, r + 6 ≠ r + 5) r) (by
+          rw [← (by decide : ∀ r : Fin 9, r + 1 + 5 = r + 6) r]; exact hw_edge (r + 1))
+    have h6 : 0 < planeOrient (w r) (w (r + 5)) (w (r + 6)) := by nlinarith only [h1, h16]
+    have h62 : planeOrient (w r) (w (r + 5)) (w (r + 6)) *
+        planeOrient (w r) (w (r + 5)) (w (r + 2)) < 0 :=
+      hstep (r + 6) (r + 2) ((by decide : ∀ r : Fin 9, r + 6 ≠ r) r)
+        ((by decide : ∀ r : Fin 9, r + 6 ≠ r + 5) r)
+        ((by decide : ∀ r : Fin 9, r + 2 ≠ r) r)
+        ((by decide : ∀ r : Fin 9, r + 2 ≠ r + 5) r) (by
+          rw [← (by decide : ∀ r : Fin 9, r + 6 + 5 = r + 2) r]; exact hw_edge (r + 6))
+    have h2 : planeOrient (w r) (w (r + 5)) (w (r + 2)) < 0 := by nlinarith only [h6, h62]
+    have h27 : planeOrient (w r) (w (r + 5)) (w (r + 2)) *
+        planeOrient (w r) (w (r + 5)) (w (r + 7)) < 0 :=
+      hstep (r + 2) (r + 7) ((by decide : ∀ r : Fin 9, r + 2 ≠ r) r)
+        ((by decide : ∀ r : Fin 9, r + 2 ≠ r + 5) r)
+        ((by decide : ∀ r : Fin 9, r + 7 ≠ r) r)
+        ((by decide : ∀ r : Fin 9, r + 7 ≠ r + 5) r) (by
+          rw [← (by decide : ∀ r : Fin 9, r + 2 + 5 = r + 7) r]; exact hw_edge (r + 2))
+    have h7 : 0 < planeOrient (w r) (w (r + 5)) (w (r + 7)) := by nlinarith only [h2, h27]
+    have h73 : planeOrient (w r) (w (r + 5)) (w (r + 7)) *
+        planeOrient (w r) (w (r + 5)) (w (r + 3)) < 0 :=
+      hstep (r + 7) (r + 3) ((by decide : ∀ r : Fin 9, r + 7 ≠ r) r)
+        ((by decide : ∀ r : Fin 9, r + 7 ≠ r + 5) r)
+        ((by decide : ∀ r : Fin 9, r + 3 ≠ r) r)
+        ((by decide : ∀ r : Fin 9, r + 3 ≠ r + 5) r) (by
+          rw [← (by decide : ∀ r : Fin 9, r + 7 + 5 = r + 3) r]; exact hw_edge (r + 7))
+    have h3 : planeOrient (w r) (w (r + 5)) (w (r + 3)) < 0 := by nlinarith only [h7, h73]
+    have h38 : planeOrient (w r) (w (r + 5)) (w (r + 3)) *
+        planeOrient (w r) (w (r + 5)) (w (r + 8)) < 0 :=
+      hstep (r + 3) (r + 8) ((by decide : ∀ r : Fin 9, r + 3 ≠ r) r)
+        ((by decide : ∀ r : Fin 9, r + 3 ≠ r + 5) r)
+        ((by decide : ∀ r : Fin 9, r + 8 ≠ r) r)
+        ((by decide : ∀ r : Fin 9, r + 8 ≠ r + 5) r) (by
+          rw [← (by decide : ∀ r : Fin 9, r + 3 + 5 = r + 8) r]; exact hw_edge (r + 3))
+    have h8 : 0 < planeOrient (w r) (w (r + 5)) (w (r + 8)) := by nlinarith only [h3, h38]
+    have h84 : planeOrient (w r) (w (r + 5)) (w (r + 8)) *
+        planeOrient (w r) (w (r + 5)) (w (r + 4)) < 0 :=
+      hstep (r + 8) (r + 4) ((by decide : ∀ r : Fin 9, r + 8 ≠ r) r)
+        ((by decide : ∀ r : Fin 9, r + 8 ≠ r + 5) r)
+        ((by decide : ∀ r : Fin 9, r + 4 ≠ r) r)
+        ((by decide : ∀ r : Fin 9, r + 4 ≠ r + 5) r) (by
+          rw [← (by decide : ∀ r : Fin 9, r + 8 + 5 = r + 4) r]; exact hw_edge (r + 8))
+    have h4 : planeOrient (w r) (w (r + 5)) (w (r + 4)) < 0 := by nlinarith only [h8, h84]
+    exact ⟨h1, h6, h2, h7, h3, h8, h4⟩
+  -- Propagate the negative sign from `r` to `r + 4` (since `r' = r + 4` has `r' + 5 = r`)
+  have hprop : ∀ r : Fin 9, planeOrient (w r) (w (r + 5)) (w (r + 1)) < 0 →
+      planeOrient (w (r + 4)) (w (r + 4 + 5)) (w (r + 4 + 1)) < 0 := by
+    intro r hr
+    have h4 := (halt r hr).2.2.2.2.2.2
+    have heq1 : r + 4 + 5 = r := (by decide : ∀ r : Fin 9, r + 4 + 5 = r) r
+    have heq2 : r + 4 + 1 = r + 5 := (by decide : ∀ r : Fin 9, r + 4 + 1 = r + 5) r
+    rw [heq1, heq2, planeOrient_cyclic]
+    exact h4
+  have hr_neg : ∀ r : Fin 9, planeOrient (w r) (w (r + 5)) (w (r + 1)) < 0 := by
+    have h0 : planeOrient (w 0) (w (0 + 5)) (w (0 + 1)) < 0 := by simpa using hw0_neg
+    have h4 : planeOrient (w 4) (w (4 + 5)) (w (4 + 1)) < 0 := by
+      simpa [show (0 : Fin 9) + 4 = 4 by decide] using hprop 0 h0
+    have h8 : planeOrient (w 8) (w (8 + 5)) (w (8 + 1)) < 0 := by
+      simpa [show (4 : Fin 9) + 4 = 8 by decide] using hprop 4 h4
+    have h3 : planeOrient (w 3) (w (3 + 5)) (w (3 + 1)) < 0 := by
+      simpa [show (8 : Fin 9) + 4 = 3 by decide] using hprop 8 h8
+    have h7 : planeOrient (w 7) (w (7 + 5)) (w (7 + 1)) < 0 := by
+      simpa [show (3 : Fin 9) + 4 = 7 by decide] using hprop 3 h3
+    have h2 : planeOrient (w 2) (w (2 + 5)) (w (2 + 1)) < 0 := by
+      simpa [show (7 : Fin 9) + 4 = 2 by decide] using hprop 7 h7
+    have h6 : planeOrient (w 6) (w (6 + 5)) (w (6 + 1)) < 0 := by
+      simpa [show (2 : Fin 9) + 4 = 6 by decide] using hprop 2 h2
+    have h1 : planeOrient (w 1) (w (1 + 5)) (w (1 + 1)) < 0 := by
+      simpa [show (6 : Fin 9) + 4 = 1 by decide] using hprop 6 h6
+    have h5 : planeOrient (w 5) (w (5 + 5)) (w (5 + 1)) < 0 := by
+      simpa [show (1 : Fin 9) + 4 = 5 by decide] using hprop 1 h1
+    intro r; fin_cases r <;> assumption
+  -- Strict convexity of `w` via `planeOrient_chord_pos_of_disk`
+  have hconv : ∀ k j : Fin 9, j ≠ k → j ≠ k + 1 → 0 < planeOrient (w k) (w (k + 1)) (w j) := by
+    intro k j hjk hjk1
+    have hOAB : 0 < planeOrient (w (k + 5)) (w k) (w (k + 1)) := by
+      rw [planeOrient_swap_left]; linarith [hr_neg k]
+    by_cases hjk5 : j = k + 5
+    · subst hjk5; rw [planeOrient_cyclic, planeOrient_cyclic]; exact hOAB
+    · have hOA : dist (w (k + 5)) (w k) = D := by rw [dist_comm]; exact hw_edge k
+      have hOB : dist (w (k + 5)) (w (k + 1)) = D := by
+        rw [← (by decide : ∀ k : Fin 9, k + 5 + 5 = k + 1) k]; exact hw_edge (k + 5)
+      have hout : planeOrient (w (k + 5)) (w k) (w j) < 0 ∨
+          0 < planeOrient (w (k + 5)) (w (k + 1)) (w j) := by
+        set t : Fin 9 := j - k
+        have hj : j = k + t := by simp [t]
+        rw [hj]
+        have ht0 : t ≠ 0 := sub_ne_zero.mpr hjk
+        have ht1 : t ≠ 1 := fun h => hjk1 (by rw [hj, h])
+        have ht5 : t ≠ 5 := fun h => hjk5 (by rw [hj, h])
+        have hcases : t = 2 ∨ t = 3 ∨ t = 4 ∨ t = 6 ∨ t = 7 ∨ t = 8 :=
+          (by decide : ∀ t : Fin 9, t ≠ 0 → t ≠ 1 → t ≠ 5 →
+            t = 2 ∨ t = 3 ∨ t = 4 ∨ t = 6 ∨ t = 7 ∨ t = 8) t ht0 ht1 ht5
+        have halt_k := halt k (hr_neg k)
+        have halt_k5 := halt (k + 5) (hr_neg (k + 5))
+        have heq_k5 : k + 5 + 5 = k + 1 := (by decide : ∀ k : Fin 9, k + 5 + 5 = k + 1) k
+        rcases hcases with ht | ht | ht | ht | ht | ht
+        · right
+          rw [ht, (by decide : ∀ k : Fin 9, k + 2 = k + 5 + 6) k, ← heq_k5]
+          exact halt_k5.2.1
+        · right
+          rw [ht, (by decide : ∀ k : Fin 9, k + 3 = k + 5 + 7) k, ← heq_k5]
+          exact halt_k5.2.2.2.1
+        · right
+          rw [ht, (by decide : ∀ k : Fin 9, k + 4 = k + 5 + 8) k, ← heq_k5]
+          exact halt_k5.2.2.2.2.2.1
+        · left; rw [ht, planeOrient_swap_left]; linarith only [halt_k.2.1]
+        · left; rw [ht, planeOrient_swap_left]; linarith only [halt_k.2.2.2.1]
+        · left; rw [ht, planeOrient_swap_left]; linarith only [halt_k.2.2.2.2.2.1]
+      exact planeOrient_chord_pos_of_disk hOA hOB (hw_le (k + 5) j) hOAB hout
+  -- Interior angle sum is `7π`, so some consecutive pair of angles exceeds `3π/2`
+  let α : Fin 9 → ℝ := fun k => EuclideanGeometry.angle (w (k - 1)) (w k) (w (k + 1))
+  have hsum7 : (∑ k : Fin 9, α k) = 7 * Real.pi := convex_nona_angle_sum hconv
+  have hsum_shift1 : (∑ k : Fin 9, α (k + 1)) = 7 * Real.pi := by
+    have h := Equiv.sum_comp (Equiv.addRight (1 : Fin 9)) α
+    simpa [Equiv.addRight, hsum7] using h
+  have hsum_shift2 : (∑ k : Fin 9, α (k + 2)) = 7 * Real.pi := by
+    have h := Equiv.sum_comp (Equiv.addRight (2 : Fin 9)) α
+    simpa [Equiv.addRight, hsum7] using h
+  have hex_k : ∃ k : Fin 9, 3 * Real.pi / 2 < α (k + 1) + α (k + 2) := by
+    by_contra h
+    have h' : ∀ k : Fin 9, α (k + 1) + α (k + 2) ≤ 3 * Real.pi / 2 :=
+      fun k => le_of_not_gt (fun hk => h ⟨k, hk⟩)
+    have hle_sum : (∑ k : Fin 9, (α (k + 1) + α (k + 2))) ≤
+        ∑ _k : Fin 9, (3 * Real.pi / 2) := Finset.sum_le_sum (fun k _ => h' k)
+    rw [Finset.sum_add_distrib, hsum_shift1, hsum_shift2] at hle_sum
+    simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul] at hle_sum
+    norm_num at hle_sum
+    linarith only [hle_sum, Real.pi_pos]
+  obtain ⟨k, hk⟩ := hex_k
+  -- Consecutive 4 vertices `w k, w (k+1), w (k+2), w (k+3)` have no diameter edge
+  have hno_diam_quad : ∀ i j : Fin 9,
+      i ∈ ({k, k + 1, k + 2, k + 3} : Finset (Fin 9)) →
+      j ∈ ({k, k + 1, k + 2, k + 3} : Finset (Fin 9)) →
+      i ≠ j → dist (w i) (w j) = d₁ ∨ dist (w i) (w j) = d₂ := by
+    intro i j hi hj hij
+    have hnochord_idx : ∀ a b c : Fin 9,
+        (a = c ∨ a = c + 1 ∨ a = c + 2 ∨ a = c + 3) →
+        (b = c ∨ b = c + 1 ∨ b = c + 2 ∨ b = c + 3) →
+        a ≠ b → 2 * a ≠ 2 * b ∧ 2 * b ≠ 2 * a + 1 ∧ 2 * a ≠ 2 * b + 1 := by
+      decide
+    simp only [Finset.mem_insert, Finset.mem_singleton] at hi hj
+    obtain ⟨hpq, h1, h2⟩ := hnochord_idx i j k hi hj hij
+    have hneD : dist (v (2 * i)) (v (2 * j)) ≠ D :=
+      AquiferMemo.diam_odd_cycle_no_chord (k := 4) (by norm_num) hD hinj hleD_v hcycle hpq h1 h2
+    rw [hw_dist]
+    rcases hdist (2 * i) (2 * j) hpq with h | h | h
+    · exact Or.inl h
+    · exact Or.inr h
+    · exact absurd h hneD
+  have hside_a : 0 < planeOrient (w (k + 1)) (w (k + 2)) (w k) := by
+    have : k + 1 + 1 = k + 2 := by abel
+    rw [← this]
+    exact hconv (k + 1) k ((by decide : ∀ k : Fin 9, k ≠ k + 1) k)
+      ((by decide : ∀ k : Fin 9, k ≠ k + 1 + 1) k)
+  have hside_d : 0 < planeOrient (w (k + 1)) (w (k + 2)) (w (k + 3)) := by
+    have : k + 1 + 1 = k + 2 := by abel
+    rw [← this]
+    exact hconv (k + 1) (k + 3) ((by decide : ∀ k : Fin 9, k + 3 ≠ k + 1) k)
+      ((by decide : ∀ k : Fin 9, k + 3 ≠ k + 1 + 1) k)
+  have hpair : ∀ x ∈ ({w k, w (k + 1), w (k + 2), w (k + 3)} : Finset Plane),
+      ∀ y ∈ ({w k, w (k + 1), w (k + 2), w (k + 3)} : Finset Plane),
+      x ≠ y → dist x y = d₁ ∨ dist x y = d₂ := by
+    intro x hx y hy hxy
+    simp only [Finset.mem_insert, Finset.mem_singleton] at hx hy
+    rcases hx with rfl | rfl | rfl | rfl <;> rcases hy with rfl | rfl | rfl | rfl
+    · exact absurd rfl hxy
+    · exact hno_diam_quad k (k + 1) (by simp) (by simp) (fun h => hxy (congrArg w h))
+    · exact hno_diam_quad k (k + 2) (by simp) (by simp) (fun h => hxy (congrArg w h))
+    · exact hno_diam_quad k (k + 3) (by simp) (by simp) (fun h => hxy (congrArg w h))
+    · exact hno_diam_quad (k + 1) k (by simp) (by simp) (fun h => hxy (congrArg w h))
+    · exact absurd rfl hxy
+    · exact hno_diam_quad (k + 1) (k + 2) (by simp) (by simp) (fun h => hxy (congrArg w h))
+    · exact hno_diam_quad (k + 1) (k + 3) (by simp) (by simp) (fun h => hxy (congrArg w h))
+    · exact hno_diam_quad (k + 2) k (by simp) (by simp) (fun h => hxy (congrArg w h))
+    · exact hno_diam_quad (k + 2) (k + 1) (by simp) (by simp) (fun h => hxy (congrArg w h))
+    · exact absurd rfl hxy
+    · exact hno_diam_quad (k + 2) (k + 3) (by simp) (by simp) (fun h => hxy (congrArg w h))
+    · exact hno_diam_quad (k + 3) k (by simp) (by simp) (fun h => hxy (congrArg w h))
+    · exact hno_diam_quad (k + 3) (k + 1) (by simp) (by simp) (fun h => hxy (congrArg w h))
+    · exact hno_diam_quad (k + 3) (k + 2) (by simp) (by simp) (fun h => hxy (congrArg w h))
+    · exact absurd rfl hxy
+  have hang : 3 * Real.pi / 2 <
+      EuclideanGeometry.angle (w k) (w (k + 1)) (w (k + 2)) +
+      EuclideanGeometry.angle (w (k + 1)) (w (k + 2)) (w (k + 3)) := by
+    have hk1m : k + 1 - 1 = k := by abel
+    have hk1p : k + 1 + 1 = k + 2 := by abel
+    have hk2m : k + 2 - 1 = k + 1 := by abel
+    have hk2p : k + 2 + 1 = k + 3 := by abel
+    simpa only [α, hk1m, hk1p, hk2m, hk2p] using hk
+  exact no_two_dist_quad_large_adj_angles hd₁ hd₁₂ hside_a hside_d hpair hang
 
 -- ### Section 5: Main theorem
 
