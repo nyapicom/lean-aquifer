@@ -5,8 +5,6 @@ import AquiferMemo.Sidon
 Erdős 329 `variants.lower_bound`: there is a Sidon set `A ⊆ ℕ` with
 `limsup |A ∩ [1, N]| / √N ≥ 1/2`.
 
-次: Finish（メモ移動・`verify`・記録・開発計画）
-
 Proof sketch (blocks at growing scales, from the memo `AquiferMemo.Sidon`):
 1. Step. Given a finite Sidon set `A ⊆ [1, M]`, take a prime `p ≥ 7M + 7` and the Bose–Chowla set
    `S ⊆ [0, m)`, `m = p² - 1`, `|S| = p` (`exists_sidon_card_prime`). Shift it to `B = S + m ⊆ [m, 2m)`
