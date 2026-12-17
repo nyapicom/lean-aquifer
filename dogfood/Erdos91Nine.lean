@@ -414,6 +414,24 @@ lemma minimalDistinctDistances_nine_le_four :
 
 -- ### Section 2: Diameter graph dichotomy for 9 points
 
+/-- Explicit triple of pairwise non-adjacent vertices in `C₇` avoiding `a` and `b`. -/
+def fin7IndepThree (a b : Fin 7) : Fin 7 × Fin 7 × Fin 7 :=
+  if b - a = 1 ∨ b - a = 5 then (a + 2, a + 4, a + 6)
+  else if b - a = 3 then (a + 1, a + 4, a + 6)
+  else if b - a = 4 then (a + 1, a + 3, a + 6)
+  else (a + 1, a + 3, a + 5)
+
+/-- After forbidding at most two vertices `a, b` of `C₇`, there exist three pairwise
+non-adjacent vertices in `Fin 7 \ {a, b}`. -/
+lemma fin7_exists_indep_three (a b : Fin 7) :
+    ∃ x y z : Fin 7,
+      x ≠ y ∧ y ≠ z ∧ x ≠ z ∧
+      x ≠ a ∧ x ≠ b ∧ y ≠ a ∧ y ≠ b ∧ z ≠ a ∧ z ≠ b ∧
+      y ≠ x + 1 ∧ x ≠ y + 1 ∧ z ≠ y + 1 ∧ y ≠ z + 1 ∧ z ≠ x + 1 ∧ x ≠ z + 1 := by
+  refine ⟨(fin7IndepThree a b).1, (fin7IndepThree a b).2.1, (fin7IndepThree a b).2.2, ?_⟩
+  revert a b
+  decide
+
 /-- In any 9-point set `A ⊂ ℝ²` with maximum distance at most `D > 0`, either there is a
 5-point subset `Q ⊆ A` with all pairwise distances `< D`, or the 9 points form a diameter
 9-cycle `C₉` of edge length `D`. -/
@@ -423,7 +441,213 @@ lemma diam_exists_indep_five_or_c9 {A : Finset Plane} {D : ℝ}
     (∃ Q ⊆ A, Q.card = 5 ∧ ∀ x ∈ Q, ∀ y ∈ Q, dist x y < D) ∨
     (∃ v : Fin 9 → Plane, Function.Injective v ∧ (∀ i, v i ∈ A) ∧
       (∀ i : Fin 9, dist (v i) (v (i + 1)) = D)) := by
-  sorry
+  classical
+  let G : SimpleGraph Plane :=
+    { Adj := fun x y => dist x y = D
+      symm := ⟨fun _ _ h => by rwa [dist_comm]⟩
+      loopless := ⟨fun x h => by simp only [dist_self] at h; linarith⟩ }
+  by_cases hcyc : ∃ (n : ℕ) (_hn : 3 ≤ n) (c : Fin n → Plane),
+      Function.Injective c ∧ (∀ i, c i ∈ A) ∧
+        (∀ i : Fin n, G.Adj (c i) (c ⟨(i.val + 1) % n, Nat.mod_lt _ (by omega)⟩))
+  · rcases hcyc with ⟨n, hn3, c, hcinj, hcA, hcadj⟩
+    have hn_le : n ≤ 9 := by
+      have hsub : (Finset.univ.image c) ⊆ A := by
+        intro x hx
+        rcases Finset.mem_image.mp hx with ⟨i, _, rfl⟩
+        exact hcA i
+      have h1 : (Finset.univ.image c).card = n := by
+        rw [Finset.card_image_of_injective Finset.univ hcinj, Finset.card_fin]
+      have h2 := Finset.card_le_card hsub
+      omega
+    have hn_odd : n % 2 = 1 := by
+      by_contra hne
+      have hev : n % 2 = 0 := by omega
+      obtain ⟨k, hnk⟩ : ∃ k, n = 2 * k := ⟨n / 2, by omega⟩
+      subst hnk
+      exact AquiferMemo.diam_no_even_cycle (by omega : 2 ≤ k) hD hcinj
+        (fun i j => hle _ (hcA i) _ (hcA j)) hcadj
+    obtain ⟨k, rfl⟩ : ∃ k, n = 2 * k + 1 := ⟨n / 2, by omega⟩
+    have hk1 : 1 ≤ k := by omega
+    have hcadj' : ∀ i : Fin (2 * k + 1), dist (c i) (c (i + 1)) = D := by
+      intro i
+      have hidx : (i + 1 : Fin (2 * k + 1)) =
+          ⟨(i.val + 1) % (2 * k + 1), Nat.mod_lt _ (by omega)⟩ := by
+        ext
+        simp [Fin.val_add, Nat.mod_eq_of_lt (by omega : 1 < 2 * k + 1)]
+      rw [hidx]
+      exact hcadj i
+    let C : Finset Plane := Finset.univ.image c
+    let U : Finset Plane := A \ C
+    have hCA : C ⊆ A := by
+      intro x hx
+      rcases Finset.mem_image.mp hx with ⟨i, _, rfl⟩
+      exact hcA i
+    have hCcard : C.card = 2 * k + 1 := by
+      rw [Finset.card_image_of_injective Finset.univ hcinj, Finset.card_fin]
+    have hUcard : U.card = 9 - (2 * k + 1) := by
+      have hsum : U.card + C.card = A.card := Finset.card_sdiff_add_card_eq_card hCA
+      omega
+    have hU_not_c : ∀ u ∈ U, ∀ i : Fin (2 * k + 1), u ≠ c i := by
+      intro u hu i huc
+      have huC : u ∈ C := by
+        rw [huc]
+        exact Finset.mem_image_of_mem c (Finset.mem_univ i)
+      exact (Finset.mem_sdiff.mp hu).2 huC
+    have hU_indep : ∀ u ∈ U, ∀ w ∈ U, dist u w < D := by
+      intro u hu w hw
+      refine lt_of_le_of_ne (hle u (Finset.sdiff_subset hu) w (Finset.sdiff_subset hw)) ?_
+      intro heq
+      exact AquiferMemo.diam_odd_cycle_outside_indep hk1 hD
+        (hU_not_c u hu) (hU_not_c w hw) hcadj' heq
+        (fun i => hle u (Finset.sdiff_subset hu) (c i) (hcA i))
+        (fun i => hle w (Finset.sdiff_subset hw) (c i) (hcA i))
+    have hU_unique : ∀ u ∈ U, ∀ i j : Fin (2 * k + 1),
+        dist u (c i) = D → dist u (c j) = D → i = j := by
+      intro u hu i j hi hj
+      exact AquiferMemo.diam_odd_cycle_outside_unique hk1 hD hcinj
+        (hU_not_c u hu) (fun a b => hle _ (hcA a) _ (hcA b))
+        (fun a => hle u (Finset.sdiff_subset hu) (c a) (hcA a)) hcadj' hi hj
+    have hC_nochord : ∀ i j : Fin (2 * k + 1),
+        i ≠ j → j ≠ i + 1 → i ≠ j + 1 → dist (c i) (c j) < D := by
+      intro i j hij h1 h2
+      refine lt_of_le_of_ne (hle _ (hcA i) _ (hcA j)) ?_
+      exact AquiferMemo.diam_odd_cycle_no_chord hk1 hD hcinj
+        (fun a b => hle _ (hcA a) _ (hcA b)) hcadj' hij h1 h2
+    let B : Finset (Fin (2 * k + 1)) :=
+      Finset.univ.filter (fun i => ∃ u ∈ U, dist u (c i) = D)
+    have hBcard : B.card ≤ U.card := by
+      let f : Fin (2 * k + 1) → Plane := fun i =>
+        if h : ∃ u ∈ U, dist u (c i) = D then Classical.choose h else c ⟨0, by omega⟩
+      have hf_spec : ∀ i ∈ B, f i ∈ U ∧ dist (f i) (c i) = D := by
+        intro i hi
+        have h : ∃ u ∈ U, dist u (c i) = D := (Finset.mem_filter.mp hi).2
+        simpa [f, h] using Classical.choose_spec h
+      have hsub : B.image f ⊆ U := by
+        intro u hu
+        rcases Finset.mem_image.mp hu with ⟨i, hi, rfl⟩
+        exact (hf_spec i hi).1
+      have hinj : Set.InjOn f B := by
+        intro i hi j hj hfeq
+        have h1 := hf_spec i hi
+        have h2 := hf_spec j hj
+        rw [← hfeq] at h2
+        exact hU_unique (f i) h1.1 i j h1.2 h2.2
+      calc B.card = (B.image f).card := (Finset.card_image_of_injOn hinj).symm
+        _ ≤ U.card := Finset.card_le_card hsub
+    have hnotB : ∀ i : Fin (2 * k + 1), i ∉ B → ∀ u ∈ U, dist u (c i) < D := by
+      intro i hi u hu
+      refine lt_of_le_of_ne (hle u (Finset.sdiff_subset hu) (c i) (hcA i)) ?_
+      intro heq
+      exact hi (Finset.mem_filter.mpr ⟨Finset.mem_univ i, ⟨u, hu, heq⟩⟩)
+    have hk_cases : k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 := by omega
+    rcases hk_cases with rfl | rfl | rfl | rfl
+    · -- `n = 3`: `U.card = 6 ≥ 5`
+      obtain ⟨Q, hQU, hQcard⟩ := Finset.exists_subset_card_eq (by omega : 5 ≤ U.card)
+      left
+      exact ⟨Q, hQU.trans Finset.sdiff_subset, hQcard,
+        fun x hx y hy => hU_indep x (hQU hx) y (hQU hy)⟩
+    · -- `n = 5`: `U.card = 4`, so some `i : Fin 5` has `i ∉ B`; take `insert (c i) U`
+      have hex : ∃ i : Fin 5, i ∉ B := by
+        by_contra h
+        have hBuniv : B = Finset.univ := by
+          ext i
+          simp only [Finset.mem_univ, iff_true]
+          by_contra hi
+          exact h ⟨i, hi⟩
+        have h5 : B.card = 5 := by rw [hBuniv]; simp
+        omega
+      obtain ⟨i, hi⟩ := hex
+      left
+      refine ⟨insert (c i) U, ?_, ?_, ?_⟩
+      · intro x hx
+        rcases Finset.mem_insert.mp hx with rfl | hxU
+        · exact hcA i
+        · exact Finset.sdiff_subset hxU
+      · rw [Finset.card_insert_of_notMem (fun h => hU_not_c (c i) h i rfl)]
+        omega
+      · intro x hx y hy
+        rcases Finset.mem_insert.mp hx with rfl | hxU <;>
+          rcases Finset.mem_insert.mp hy with rfl | hyU
+        · simpa [dist_self] using hD
+        · rw [dist_comm]; exact hnotB i hi y hyU
+        · exact hnotB i hi x hxU
+        · exact hU_indep x hxU y hyU
+    · -- `n = 7`: `U.card = 2`, so `B.card ≤ 2`; pick 3 non-adjacent vertices in `Fin 7 \ B`
+      have hB2 : ∃ a b : Fin 7, ∀ i ∈ B, i = a ∨ i = b := by
+        rcases (by omega : B.card = 0 ∨ B.card = 1 ∨ B.card = 2) with h0 | h1 | h2
+        · refine ⟨0, 0, fun i hi => ?_⟩
+          rw [Finset.card_eq_zero.mp h0] at hi
+          exact False.elim (Finset.notMem_empty i hi)
+        · obtain ⟨a, ha⟩ := Finset.card_eq_one.mp h1
+          refine ⟨a, a, fun i hi => ?_⟩
+          rw [ha, Finset.mem_singleton] at hi
+          exact Or.inl hi
+        · obtain ⟨a, b, _, hab⟩ := Finset.card_eq_two.mp h2
+          refine ⟨a, b, fun i hi => ?_⟩
+          rw [hab, Finset.mem_insert, Finset.mem_singleton] at hi
+          exact hi
+      obtain ⟨a, b, hBab⟩ := hB2
+      obtain ⟨x, y, z, hxy, hyz, hxz, hxa, hxb, hya, hyb, hza, hzb,
+        hxy1, hxy2, hyz1, hyz2, hxz1, hxz2⟩ := fin7_exists_indep_three a b
+      have hxB : x ∉ B := fun h => (hBab x h).elim hxa hxb
+      have hyB : y ∉ B := fun h => (hBab y h).elim hya hyb
+      have hzB : z ∉ B := fun h => (hBab z h).elim hza hzb
+      left
+      refine ⟨insert (c x) (insert (c y) (insert (c z) U)), ?_, ?_, ?_⟩
+      · intro p hp
+        simp only [Finset.mem_insert] at hp
+        rcases hp with rfl | rfl | rfl | hpU
+        · exact hcA x
+        · exact hcA y
+        · exact hcA z
+        · exact Finset.sdiff_subset hpU
+      · have hzU : c z ∉ U := fun h => hU_not_c (c z) h z rfl
+        have hyU : c y ∉ insert (c z) U := by
+          simp only [Finset.mem_insert, not_or]
+          exact ⟨fun h => hyz (hcinj h), fun h => hU_not_c (c y) h y rfl⟩
+        have hxU : c x ∉ insert (c y) (insert (c z) U) := by
+          simp only [Finset.mem_insert, not_or]
+          exact ⟨fun h => hxy (hcinj h), fun h => hxz (hcinj h),
+            fun h => hU_not_c (c x) h x rfl⟩
+        rw [Finset.card_insert_of_notMem hxU, Finset.card_insert_of_notMem hyU,
+          Finset.card_insert_of_notMem hzU]
+        omega
+      · intro p hp q hq
+        simp only [Finset.mem_insert] at hp hq
+        rcases hp with rfl | rfl | rfl | hpU <;>
+          rcases hq with rfl | rfl | rfl | hqU
+        · simpa [dist_self] using hD
+        · exact hC_nochord x y hxy hxy1 hxy2
+        · exact hC_nochord x z hxz hxz1 hxz2
+        · rw [dist_comm]; exact hnotB x hxB q hqU
+        · exact hC_nochord y x hxy.symm hxy2 hxy1
+        · simpa [dist_self] using hD
+        · exact hC_nochord y z hyz hyz1 hyz2
+        · rw [dist_comm]; exact hnotB y hyB q hqU
+        · exact hC_nochord z x hxz.symm hxz2 hxz1
+        · exact hC_nochord z y hyz.symm hyz2 hyz1
+        · simpa [dist_self] using hD
+        · rw [dist_comm]; exact hnotB z hzB q hqU
+        · exact hnotB x hxB p hpU
+        · exact hnotB y hyB p hpU
+        · exact hnotB z hzB p hpU
+        · exact hU_indep p hpU q hqU
+    · -- `n = 9`: diameter 9-cycle
+      right
+      exact ⟨c, hcinj, hcA, hcadj'⟩
+  · -- No cycle of length ≥ 3 in `A`: apply `forest_exists_indep_half`
+    have hno : ∀ (n : ℕ) (_hn : 3 ≤ n) (c : Fin n → Plane),
+        Function.Injective c → (∀ i, c i ∈ A) →
+          (∀ i : Fin n, G.Adj (c i) (c ⟨(i.val + 1) % n, Nat.mod_lt _ (by omega)⟩)) → False := by
+      intro n hn c h1 h2 h3
+      exact hcyc ⟨n, hn, c, h1, h2, h3⟩
+    obtain ⟨I, hIA, hIcard, hIindep⟩ := AquiferMemo.forest_exists_indep_half G A hno
+    obtain ⟨Q, hQI, hQcard⟩ := Finset.exists_subset_card_eq (by omega : 5 ≤ I.card)
+    left
+    refine ⟨Q, hQI.trans hIA, hQcard, ?_⟩
+    intro x hx y hy
+    exact lt_of_le_of_ne (hle x (hIA (hQI hx)) y (hIA (hQI hy)))
+      (hIindep x (hQI hx) y (hQI hy))
 
 -- ### Section 3: Five-point 2-distance rigidity and non-extendability of the regular pentagon
 
