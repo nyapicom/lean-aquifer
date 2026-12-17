@@ -3,8 +3,6 @@ Statement from formal-conjectures, FormalConjectures/ErdosProblems/91.lean (Apac
 `Erdos91.erdos_91.variants.five : UniqueMinimizer 5` — for `n = 5`, all 5-point subsets
 of `ℝ²` minimizing the number of distinct distances are similar (the regular pentagon).
 
-次: Finish（一般補題を `dogfood/Memo/` へ移動して `verify`）。
-
 Proof plan (ours; no paper read):
 1. Upper bound (`minimalDistinctDistances ℝ² 5 ≤ 2`): the regular pentagon
    `pentPt k = (cos (2πk/5), sin (2πk/5))` has 5 distinct points and squared distances
@@ -148,46 +146,7 @@ lemma minimalDistinctDistances_five_le_two :
 
 -- ### Section 2: Cayley–Menger determinant and `K₄` classification
 
-/-- The 3×3 Gram determinant (up to a factor of 8) of four points with squared distances
-`d01, d02, d03, d12, d13, d23`; vanishes identically for any four points in `ℝ²`. -/
-def cmPoly (d01 d02 d03 d12 d13 d23 : ℝ) : ℝ :=
-  let g11 := 2 * d01
-  let g22 := 2 * d02
-  let g33 := 2 * d03
-  let g12 := d01 + d02 - d12
-  let g13 := d01 + d03 - d13
-  let g23 := d02 + d03 - d23
-  g11 * (g22 * g33 - g23 * g23) - g12 * (g12 * g33 - g23 * g13) + g13 * (g12 * g23 - g22 * g13)
-
-/-- Any four points in `ℝ²` satisfy the planar Cayley–Menger equation `cmPoly = 0`. -/
-lemma cmPoly_eq_zero (p0 p1 p2 p3 : Plane) :
-    cmPoly (dist p0 p1 ^ 2) (dist p0 p2 ^ 2) (dist p0 p3 ^ 2)
-      (dist p1 p2 ^ 2) (dist p1 p3 ^ 2) (dist p2 p3 ^ 2) = 0 := by
-  have hdist : ∀ a b : Plane, dist a b ^ 2 = (a 0 - b 0) ^ 2 + (a 1 - b 1) ^ 2 := by
-    intro a b
-    rw [EuclideanSpace.dist_sq_eq, Fin.sum_univ_two]
-    simp only [Real.dist_eq, sq_abs]
-  dsimp only [cmPoly]
-  rw [hdist, hdist, hdist, hdist, hdist, hdist]
-  set x1 := p1 0 - p0 0
-  set y1 := p1 1 - p0 1
-  set x2 := p2 0 - p0 0
-  set y2 := p2 1 - p0 1
-  set x3 := p3 0 - p0 0
-  set y3 := p3 1 - p0 1
-  have h11 : 2 * ((p0 0 - p1 0) ^ 2 + (p0 1 - p1 1) ^ 2) = 2 * (x1 * x1 + y1 * y1) := by ring
-  have h22 : 2 * ((p0 0 - p2 0) ^ 2 + (p0 1 - p2 1) ^ 2) = 2 * (x2 * x2 + y2 * y2) := by ring
-  have h33 : 2 * ((p0 0 - p3 0) ^ 2 + (p0 1 - p3 1) ^ 2) = 2 * (x3 * x3 + y3 * y3) := by ring
-  have h12 : (p0 0 - p1 0) ^ 2 + (p0 1 - p1 1) ^ 2 + ((p0 0 - p2 0) ^ 2 + (p0 1 - p2 1) ^ 2) -
-      ((p1 0 - p2 0) ^ 2 + (p1 1 - p2 1) ^ 2) = 2 * (x1 * x2 + y1 * y2) := by ring
-  have h13 : (p0 0 - p1 0) ^ 2 + (p0 1 - p1 1) ^ 2 + ((p0 0 - p3 0) ^ 2 + (p0 1 - p3 1) ^ 2) -
-      ((p1 0 - p3 0) ^ 2 + (p1 1 - p3 1) ^ 2) = 2 * (x1 * x3 + y1 * y3) := by ring
-  have h23 : (p0 0 - p2 0) ^ 2 + (p0 1 - p2 1) ^ 2 + ((p0 0 - p3 0) ^ 2 + (p0 1 - p3 1) ^ 2) -
-      ((p2 0 - p3 0) ^ 2 + (p2 1 - p3 1) ^ 2) = 2 * (x2 * x3 + y2 * y3) := by ring
-  rw [h11, h22, h33, h12, h13, h23]
-  ring
-
-/-- Integer polynomial arithmetic up to degree 3 for evaluating `cmPoly` on `{1, s}`. -/
+/-- Integer polynomial arithmetic up to degree 3 for evaluating `cayleyMengerPoly` on `{1, s}`. -/
 def poly4Add (a b : ℤ × ℤ × ℤ × ℤ) : ℤ × ℤ × ℤ × ℤ :=
   (a.1 + b.1, a.2.1 + b.2.1, a.2.2.1 + b.2.2.1, a.2.2.2 + b.2.2.2)
 
@@ -238,10 +197,10 @@ def cmCoeffs (b01 b02 b03 b12 b13 b23 : Bool) : ℤ × ℤ × ℤ × ℤ :=
       (poly4Mul g12 (poly4Sub (poly4Mul g12 g33) (poly4Mul g23 g13))))
     (poly4Mul g13 (poly4Sub (poly4Mul g12 g23) (poly4Mul g22 g13)))
 
-/-- `eval4 (cmCoeffs ...)` equals `cmPoly` applied to the corresponding `{1, s}` distances. -/
+/-- `eval4 (cmCoeffs ...)` equals `cayleyMengerPoly` applied to the corresponding `{1, s}` distances. -/
 lemma eval4_cmCoeffs (b01 b02 b03 b12 b13 b23 : Bool) (s : ℝ) :
     eval4 (cmCoeffs b01 b02 b03 b12 b13 b23) s =
-      cmPoly (if b01 then s else 1) (if b02 then s else 1) (if b03 then s else 1)
+      cayleyMengerPoly (if b01 then s else 1) (if b02 then s else 1) (if b03 then s else 1)
         (if b12 then s else 1) (if b13 then s else 1) (if b23 then s else 1) := by
   have he : ∀ b : Bool,
       eval4 (if b then (0, 1, 0, 0) else (1, 0, 0, 0)) s = if b then s else 1 := by
@@ -252,7 +211,7 @@ lemma eval4_cmCoeffs (b01 b02 b03 b12 b13 b23 : Bool) (s : ℝ) :
   have he3 : ∀ b : Bool,
       (if b then (0, 1, 0, 0) else (1, 0, 0, 0) : ℤ × ℤ × ℤ × ℤ).2.2.2 = 0 := by
     intro b; cases b <;> rfl
-  dsimp only [cmCoeffs, cmPoly]
+  dsimp only [cmCoeffs, cayleyMengerPoly]
   rw [eval4_poly4Add, eval4_poly4Sub]
   repeat' rw [eval4_poly4Mul _ _ _ (by simp [poly4Add, poly4Sub, he2])
     (by simp [poly4Add, poly4Sub, he3]) (by simp [poly4Add, poly4Sub, poly4Mul, he2, he3])]
@@ -381,7 +340,7 @@ lemma k4_classify {p : Fin 4 → Plane} {s : ℝ} (hs : 1 < s)
     rw [eval4_cmCoeffs,
       ← hval 0 1 (by decide), ← hval 0 2 (by decide), ← hval 0 3 (by decide),
       ← hval 1 2 (by decide), ← hval 1 3 (by decide), ← hval 2 3 (by decide)]
-    exact cmPoly_eq_zero (p 0) (p 1) (p 2) (p 3)
+    exact cayleyMengerPoly_eq_zero (p 0) (p 1) (p 2) (p 3)
   have hif : ∀ {P : Prop} [Decidable P] {b : Bool}, (b = true ↔ P) →
       (if P then 1 else 0) = b.toNat := by
     intro P _ b hb
@@ -472,42 +431,12 @@ lemma eq_of_equidistant_from_equilateral {a b c u v : Plane} {r d : ℝ} (hr : 0
     (hua : dist u a ^ 2 = d) (hub : dist u b ^ 2 = d) (huc : dist u c ^ 2 = d)
     (hva : dist v a ^ 2 = d) (hvb : dist v b ^ 2 = d) (hvc : dist v c ^ 2 = d) :
     u = v := by
-  have hsq : ∀ x y : Plane, dist x y ^ 2 = (x 0 - y 0) ^ 2 + (x 1 - y 1) ^ 2 := by
-    intro x y
-    rw [EuclideanSpace.dist_sq_eq, Fin.sum_univ_two]
-    simp only [Real.dist_eq, sq_abs]
-  rw [hsq] at hab hbc hca hua hub huc hva hvb hvc
-  have hlin1 : (a 0 - b 0) * (u 0 - v 0) + (a 1 - b 1) * (u 1 - v 1) = 0 := by
-    have h1 : 2 * ((a 0 - b 0) * (u 0 - v 0) + (a 1 - b 1) * (u 1 - v 1)) =
-        ((u 0 - b 0) ^ 2 + (u 1 - b 1) ^ 2) - ((u 0 - a 0) ^ 2 + (u 1 - a 1) ^ 2) -
-        ((v 0 - b 0) ^ 2 + (v 1 - b 1) ^ 2) + ((v 0 - a 0) ^ 2 + (v 1 - a 1) ^ 2) := by ring
-    linarith
-  have hlin2 : (a 0 - c 0) * (u 0 - v 0) + (a 1 - c 1) * (u 1 - v 1) = 0 := by
-    have h2 : 2 * ((a 0 - c 0) * (u 0 - v 0) + (a 1 - c 1) * (u 1 - v 1)) =
-        ((u 0 - c 0) ^ 2 + (u 1 - c 1) ^ 2) - ((u 0 - a 0) ^ 2 + (u 1 - a 1) ^ 2) -
-        ((v 0 - c 0) ^ 2 + (v 1 - c 1) ^ 2) + ((v 0 - a 0) ^ 2 + (v 1 - a 1) ^ 2) := by ring
-    linarith
-  have hdet : (a 0 - b 0) * (a 1 - c 1) - (a 1 - b 1) * (a 0 - c 0) ≠ 0 := by
+  have hdet : (b 0 - a 0) * (c 1 - a 1) - (b 1 - a 1) * (c 0 - a 0) ≠ 0 := by
     intro h0
-    have hdot : 2 * ((a 0 - b 0) * (a 0 - c 0) + (a 1 - b 1) * (a 1 - c 1)) = r := by
-      have hid : 2 * ((a 0 - b 0) * (a 0 - c 0) + (a 1 - b 1) * (a 1 - c 1)) =
-          ((a 0 - b 0) ^ 2 + (a 1 - b 1) ^ 2) + ((c 0 - a 0) ^ 2 + (c 1 - a 1) ^ 2) -
-          ((b 0 - c 0) ^ 2 + (b 1 - c 1) ^ 2) := by ring
-      linarith
-    have hac : (a 0 - c 0) ^ 2 + (a 1 - c 1) ^ 2 = r := by
-      have hid : (a 0 - c 0) ^ 2 + (a 1 - c 1) ^ 2 = (c 0 - a 0) ^ 2 + (c 1 - a 1) ^ 2 := by ring
-      linarith
-    have hlag :
-        4 * ((a 0 - b 0) * (a 1 - c 1) - (a 1 - b 1) * (a 0 - c 0)) ^ 2 =
-          4 * (((a 0 - b 0) ^ 2 + (a 1 - b 1) ^ 2) * ((a 0 - c 0) ^ 2 + (a 1 - c 1) ^ 2)) -
-          (2 * ((a 0 - b 0) * (a 0 - c 0) + (a 1 - b 1) * (a 1 - c 1))) ^ 2 := by ring
-    rw [h0, hab, hac, hdot] at hlag
-    nlinarith only [hr, hlag]
-  have ⟨hx, hy⟩ := AquiferMemo.eq_zero_of_two_linear hlin1 hlin2 hdet
-  ext i
-  fin_cases i
-  · exact sub_eq_zero.mp hx
-  · exact sub_eq_zero.mp hy
+    have hheron := four_mul_plane_det_sq a b c
+    rw [h0, hab, hbc, show dist a c ^ 2 = r by rw [dist_comm]; exact hca] at hheron
+    nlinarith only [hr, hheron]
+  exact eq_of_dist_sq_eq_three hdet (hua.trans hva.symm) (hub.trans hvb.symm) (huc.trans hvc.symm)
 
 /-- Every symmetric irreflexive 2-regular graph on `Fin 5` is isomorphic to the 5-cycle `C₅`. -/
 lemma exists_c5_perm_of_two_regular (adj : Fin 5 → Fin 5 → Prop) [DecidableRel adj]
@@ -1193,204 +1122,7 @@ lemma five_point_two_dist_structure {A : Finset Plane}
     field_simp at h
     exact h
 
--- ### Section 4: Planar similarity extension and main theorem
-
-/-- Two finite configurations in `ℝ²` with proportional pairwise distances (`c > 0`) and
-non-collinear first three points are related by a global `DilationEquiv` of `ℝ²`. -/
-lemma exists_dilationEquiv_of_dist_mul {n : ℕ} (hn : 3 ≤ n)
-    (p q : Fin n → Plane) {c : ℝ} (hc : 0 < c)
-    (hdist : ∀ i j : Fin n, dist (q i) (q j) = c * dist (p i) (p j))
-    (hdet :
-      (p ⟨1, by omega⟩ 0 - p ⟨0, by omega⟩ 0) * (p ⟨2, by omega⟩ 1 - p ⟨0, by omega⟩ 1) -
-      (p ⟨1, by omega⟩ 1 - p ⟨0, by omega⟩ 1) * (p ⟨2, by omega⟩ 0 - p ⟨0, by omega⟩ 0) ≠ 0) :
-    ∃ f : Plane ≃ᵈ Plane, ∀ i : Fin n, f (p i) = q i := by
-  let i0 : Fin n := ⟨0, by omega⟩
-  let i1 : Fin n := ⟨1, by omega⟩
-  let i2 : Fin n := ⟨2, by omega⟩
-  let p0 := p i0; let p1 := p i1; let p2 := p i2
-  let q0 := q i0; let q1 := q i1; let q2 := q i2
-  let u1x := p1 0 - p0 0; let u1y := p1 1 - p0 1
-  let u2x := p2 0 - p0 0; let u2y := p2 1 - p0 1
-  let v1x := q1 0 - q0 0; let v1y := q1 1 - q0 1
-  let v2x := q2 0 - q0 0; let v2y := q2 1 - q0 1
-  let D := u1x * u2y - u1y * u2x
-  let Dv := v1x * v2y - v1y * v2x
-  have hD : D ≠ 0 := hdet
-  have hsq : ∀ a b : Plane, dist a b ^ 2 = (a 0 - b 0) ^ 2 + (a 1 - b 1) ^ 2 := by
-    intro a b
-    rw [EuclideanSpace.dist_sq_eq, Fin.sum_univ_two]
-    simp only [Real.dist_eq, sq_abs]
-  have hdist_sq : ∀ i j : Fin n,
-      (q i 0 - q j 0) ^ 2 + (q i 1 - q j 1) ^ 2 =
-        c ^ 2 * ((p i 0 - p j 0) ^ 2 + (p i 1 - p j 1) ^ 2) := by
-    intro i j
-    rw [← hsq, ← hsq, hdist i j, mul_pow]
-  have hv1 : v1x ^ 2 + v1y ^ 2 = c ^ 2 * (u1x ^ 2 + u1y ^ 2) := hdist_sq i1 i0
-  have hv2 : v2x ^ 2 + v2y ^ 2 = c ^ 2 * (u2x ^ 2 + u2y ^ 2) := hdist_sq i2 i0
-  have hvdot : v1x * v2x + v1y * v2y = c ^ 2 * (u1x * u2x + u1y * u2y) := by
-    have h12 := hdist_sq i1 i2
-    have hid_v : 2 * (v1x * v2x + v1y * v2y) =
-        (v1x ^ 2 + v1y ^ 2) + (v2x ^ 2 + v2y ^ 2) -
-        ((q1 0 - q2 0) ^ 2 + (q1 1 - q2 1) ^ 2) := by
-      dsimp only [v1x, v1y, v2x, v2y]; ring
-    have hid_u : 2 * (u1x * u2x + u1y * u2y) =
-        (u1x ^ 2 + u1y ^ 2) + (u2x ^ 2 + u2y ^ 2) -
-        ((p1 0 - p2 0) ^ 2 + (p1 1 - p2 1) ^ 2) := by
-      dsimp only [u1x, u1y, u2x, u2y]; ring
-    have h2 : 2 * (v1x * v2x + v1y * v2y) = c ^ 2 * (2 * (u1x * u2x + u1y * u2y)) := by
-      rw [hid_v, hv1, hv2, h12, hid_u]; ring
-    linarith
-  have hDv : Dv ≠ 0 := by
-    intro h0
-    have hlag_v : Dv ^ 2 = (v1x ^ 2 + v1y ^ 2) * (v2x ^ 2 + v2y ^ 2) -
-        (v1x * v2x + v1y * v2y) ^ 2 := by
-      dsimp only [Dv]; ring
-    have hlag_u : D ^ 2 = (u1x ^ 2 + u1y ^ 2) * (u2x ^ 2 + u2y ^ 2) -
-        (u1x * u2x + u1y * u2y) ^ 2 := by
-      dsimp only [D]; ring
-    have hpos : 0 < c ^ 4 * D ^ 2 := mul_pos (by positivity) (sq_pos_of_ne_zero hD)
-    have heq : Dv ^ 2 = c ^ 4 * D ^ 2 := by
-      rw [hlag_v, hv1, hv2, hvdot, hlag_u]; ring
-    rw [h0] at heq
-    linarith
-  let fFun : Plane → Plane := fun x =>
-    let α := ((x 0 - p0 0) * u2y - (x 1 - p0 1) * u2x) / D
-    let β := (u1x * (x 1 - p0 1) - u1y * (x 0 - p0 0)) / D
-    WithLp.toLp 2 ![q0 0 + α * v1x + β * v2x, q0 1 + α * v1y + β * v2y]
-  let fInv : Plane → Plane := fun y =>
-    let α := ((y 0 - q0 0) * v2y - (y 1 - q0 1) * v2x) / Dv
-    let β := (v1x * (y 1 - q0 1) - v1y * (y 0 - q0 0)) / Dv
-    WithLp.toLp 2 ![p0 0 + α * u1x + β * u2x, p0 1 + α * u1y + β * u2y]
-  have hleft : Function.LeftInverse fInv fFun := by
-    intro x
-    ext k
-    fin_cases k
-    · simp only [fInv, fFun, Fin.zero_eta, Fin.isValue, Matrix.cons_val_zero, Matrix.cons_val_one]
-      field_simp [hD, hDv]
-      dsimp only [D, Dv]
-      ring
-    · simp only [fInv, fFun, Fin.mk_one, Fin.isValue, Matrix.cons_val_zero, Matrix.cons_val_one]
-      field_simp [hD, hDv]
-      dsimp only [D, Dv]
-      ring
-  have hright : Function.RightInverse fInv fFun := by
-    intro y
-    ext k
-    fin_cases k
-    · simp only [fInv, fFun, Fin.zero_eta, Fin.isValue, Matrix.cons_val_zero, Matrix.cons_val_one]
-      field_simp [hD, hDv]
-      dsimp only [D, Dv]
-      ring
-    · simp only [fInv, fFun, Fin.mk_one, Fin.isValue, Matrix.cons_val_zero, Matrix.cons_val_one]
-      field_simp [hD, hDv]
-      dsimp only [D, Dv]
-      ring
-  have hf_dist : ∀ x y : Plane, dist (fFun x) (fFun y) = c * dist x y := by
-    intro x y
-    have hsq_eq : dist (fFun x) (fFun y) ^ 2 = (c * dist x y) ^ 2 := by
-      rw [mul_pow, hsq, hsq]
-      set dα := ((x 0 - y 0) * u2y - (x 1 - y 1) * u2x) / D
-      set dβ := (u1x * (x 1 - y 1) - u1y * (x 0 - y 0)) / D
-      have hfx0 : fFun x 0 - fFun y 0 = dα * v1x + dβ * v2x := by
-        simp only [fFun, Fin.isValue, Matrix.cons_val_zero, dα, dβ]
-        ring
-      have hfx1 : fFun x 1 - fFun y 1 = dα * v1y + dβ * v2y := by
-        simp only [fFun, Fin.isValue, Matrix.cons_val_one, Matrix.cons_val_zero, dα, dβ]
-        ring
-      have hux : dα * u1x + dβ * u2x = x 0 - y 0 := by
-        simp only [dα, dβ]
-        field_simp [hD]
-        dsimp only [D]
-        ring
-      have huy : dα * u1y + dβ * u2y = x 1 - y 1 := by
-        simp only [dα, dβ]
-        field_simp [hD]
-        dsimp only [D]
-        ring
-      rw [hfx0, hfx1, ← hux, ← huy]
-      calc (dα * v1x + dβ * v2x) ^ 2 + (dα * v1y + dβ * v2y) ^ 2
-          = dα ^ 2 * (v1x ^ 2 + v1y ^ 2) + 2 * dα * dβ * (v1x * v2x + v1y * v2y) +
-            dβ ^ 2 * (v2x ^ 2 + v2y ^ 2) := by ring
-        _ = c ^ 2 * (dα ^ 2 * (u1x ^ 2 + u1y ^ 2) + 2 * dα * dβ * (u1x * u2x + u1y * u2y) +
-            dβ ^ 2 * (u2x ^ 2 + u2y ^ 2)) := by rw [hv1, hv2, hvdot]; ring
-        _ = c ^ 2 * ((dα * u1x + dβ * u2x) ^ 2 + (dα * u1y + dβ * u2y) ^ 2) := by ring
-    exact (sq_eq_sq₀ dist_nonneg (mul_nonneg hc.le dist_nonneg)).mp hsq_eq
-  let r : NNReal := ⟨c, hc.le⟩
-  have hr : r ≠ 0 := by
-    intro h
-    have : c = 0 := congrArg NNReal.toReal h
-    linarith
-  let f : Plane ≃ᵈ Plane :=
-    DilationEquiv.mk ⟨fFun, fInv, hleft, hright⟩ ⟨r, hr, fun x y => by
-      rw [edist_dist, edist_dist, hf_dist x y, ENNReal.ofReal_mul hc.le]
-      congr 1
-      exact ENNReal.ofReal_eq_coe_nnreal hc.le⟩
-  have hf0 : f p0 = q0 := by
-    change fFun p0 = q0
-    ext k
-    fin_cases k <;> simp [fFun]
-  have hf1 : f p1 = q1 := by
-    change fFun p1 = q1
-    ext k
-    fin_cases k
-    · change q0 0 + (u1x * u2y - u1y * u2x) / D * v1x + (u1x * u1y - u1y * u1x) / D * v2x = q1 0
-      field_simp [hD]
-      dsimp only [D, v1x]
-      ring
-    · change q0 1 + (u1x * u2y - u1y * u2x) / D * v1y + (u1x * u1y - u1y * u1x) / D * v2y = q1 1
-      field_simp [hD]
-      dsimp only [D, v1y]
-      ring
-  have hf2 : f p2 = q2 := by
-    change fFun p2 = q2
-    ext k
-    fin_cases k
-    · change q0 0 + (u2x * u2y - u2y * u2x) / D * v1x + (u1x * u2y - u1y * u2x) / D * v2x = q2 0
-      field_simp [hD]
-      dsimp only [D, v2x]
-      ring
-    · change q0 1 + (u2x * u2y - u2y * u2x) / D * v1y + (u1x * u2y - u1y * u2x) / D * v2y = q2 1
-      field_simp [hD]
-      dsimp only [D, v2y]
-      ring
-  refine ⟨f, fun i => ?_⟩
-  let w := f (p i)
-  have hwd : ∀ j : Fin n, dist w (f (p j)) ^ 2 = dist (q i) (q j) ^ 2 := by
-    intro j
-    change dist (fFun (p i)) (fFun (p j)) ^ 2 = _
-    rw [hf_dist, hdist]
-  have hw0 : (w 0 - q0 0) ^ 2 + (w 1 - q0 1) ^ 2 =
-      (q i 0 - q0 0) ^ 2 + (q i 1 - q0 1) ^ 2 := by
-    have := hwd i0
-    rw [show f (p i0) = q0 from hf0, hsq, hsq] at this
-    exact this
-  have hw1 : (w 0 - q1 0) ^ 2 + (w 1 - q1 1) ^ 2 =
-      (q i 0 - q1 0) ^ 2 + (q i 1 - q1 1) ^ 2 := by
-    have := hwd i1
-    rw [show f (p i1) = q1 from hf1, hsq, hsq] at this
-    exact this
-  have hw2 : (w 0 - q2 0) ^ 2 + (w 1 - q2 1) ^ 2 =
-      (q i 0 - q2 0) ^ 2 + (q i 1 - q2 1) ^ 2 := by
-    have := hwd i2
-    rw [show f (p i2) = q2 from hf2, hsq, hsq] at this
-    exact this
-  have hlin1 : v1x * (w 0 - q i 0) + v1y * (w 1 - q i 1) = 0 := by
-    have hid : 2 * (v1x * (w 0 - q i 0) + v1y * (w 1 - q i 1)) =
-        ((w 0 - q0 0) ^ 2 + (w 1 - q0 1) ^ 2) - ((w 0 - q1 0) ^ 2 + (w 1 - q1 1) ^ 2) -
-        ((q i 0 - q0 0) ^ 2 + (q i 1 - q0 1) ^ 2) + ((q i 0 - q1 0) ^ 2 + (q i 1 - q1 1) ^ 2) := by
-      dsimp only [v1x, v1y]; ring
-    linarith
-  have hlin2 : v2x * (w 0 - q i 0) + v2y * (w 1 - q i 1) = 0 := by
-    have hid : 2 * (v2x * (w 0 - q i 0) + v2y * (w 1 - q i 1)) =
-        ((w 0 - q0 0) ^ 2 + (w 1 - q0 1) ^ 2) - ((w 0 - q2 0) ^ 2 + (w 1 - q2 1) ^ 2) -
-        ((q i 0 - q0 0) ^ 2 + (q i 1 - q0 1) ^ 2) + ((q i 0 - q2 0) ^ 2 + (q i 1 - q2 1) ^ 2) := by
-      dsimp only [v2x, v2y]; ring
-    linarith
-  have ⟨hx, hy⟩ := AquiferMemo.eq_zero_of_two_linear hlin1 hlin2 hDv
-  ext k
-  fin_cases k
-  · exact sub_eq_zero.mp hx
-  · exact sub_eq_zero.mp hy
+-- ### Section 4: Main theorem
 
 /-- Any two optimal 5-point configurations in `ℝ²` are similar (`Erdos91.UniqueMinimizer 5`). -/
 theorem erdos_91_five : Erdos91.UniqueMinimizer 5 := by
@@ -1426,30 +1158,13 @@ theorem erdos_91_five : Erdos91.UniqueMinimizer 5 := by
     have h02 : dist (p 0) (p 2) ^ 2 = a ^ 2 :=
       (hdA 0 2 (by decide)).2 (by decide)
     intro hzero
-    have hsq_id :
-        ((p 1 0 - p 0 0) * (p 2 1 - p 0 1) - (p 1 1 - p 0 1) * (p 2 0 - p 0 0)) ^ 2 =
-          ((p 1 0 - p 0 0) ^ 2 + (p 1 1 - p 0 1) ^ 2) *
-          ((p 2 0 - p 0 0) ^ 2 + (p 2 1 - p 0 1) ^ 2) -
-          ((p 1 0 - p 0 0) * (p 2 0 - p 0 0) + (p 1 1 - p 0 1) * (p 2 1 - p 0 1)) ^ 2 := by
-      ring
-    have hd01' : (p 1 0 - p 0 0) ^ 2 + (p 1 1 - p 0 1) ^ 2 = a ^ 2 * sA := by
-      rw [← h01, EuclideanSpace.dist_sq_eq, Fin.sum_univ_two]
-      simp [Real.dist_eq]; ring
-    have hd02' : (p 2 0 - p 0 0) ^ 2 + (p 2 1 - p 0 1) ^ 2 = a ^ 2 := by
-      rw [← h02, EuclideanSpace.dist_sq_eq, Fin.sum_univ_two]
-      simp [Real.dist_eq]; ring
-    have hd12' : (p 2 0 - p 1 0) ^ 2 + (p 2 1 - p 1 1) ^ 2 = a ^ 2 * sA := by
-      rw [← h12, EuclideanSpace.dist_sq_eq, Fin.sum_univ_two]
-      simp [Real.dist_eq]; ring
-    have hdot :
-        2 * ((p 1 0 - p 0 0) * (p 2 0 - p 0 0) + (p 1 1 - p 0 1) * (p 2 1 - p 0 1)) = a ^ 2 := by
-      linarith [hd01', hd02', hd12']
+    have hheron := four_mul_plane_det_sq (p 0) (p 1) (p 2)
+    rw [hzero, h01, h02, h12] at hheron
     have hpos : 0 < a ^ 4 * (4 * sA - 1) := by
       have : 0 < 4 * sA - 1 := by linarith
       positivity
-    rw [hzero, hd01', hd02'] at hsq_id
     nlinarith
-  obtain ⟨f, hf⟩ := exists_dilationEquiv_of_dist_mul (by omega) p q hc hdist_mul hdet
+  obtain ⟨f, hf⟩ := exists_dilationEquiv_of_dist_mul p q hc hdist_mul (i0 := 0) (i1 := 1) (i2 := 2) hdet
   refine ⟨f, ?_⟩
   rw [← himgA, ← himgB]
   ext y
