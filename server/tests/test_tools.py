@@ -1040,6 +1040,46 @@ class MissingImportsTests(unittest.IsolatedAsyncioTestCase):
             {"module": "Mathlib.Data.Set.Card.Arithmetic", "uses": ["Finset.set_ncard_biUnion_le"]}])
         self.assertNotIn("uses_outside_imports", r)
         self.assertNotIn("note_outside", r)
+        self.assertNotIn("missing_instances", r)
+
+    async def test_missing_imports_reports_implicit_instances_and_included_private(self):
+        """dogfood/log/2026-12-17-erdos91-eight.md Finish #5: implicit instances from excluded
+        imports (directly or via `included_private` helpers) are surfaced in `missing_imports`
+        and `missing_instances`."""
+        def answer(req):
+            return {"ok": True, "passed": True, "messages": [], "decls": [], "uses_outside_imports": [
+                {"decl": "helper", "name": "fact_finrank_euclideanSpace_fin_two",
+                 "module": "FormalConjecturesForMathlib.Geometry.«2d»",
+                 "instance": True, "type": "Fact (Module.finrank ℝ Pt = 2)", "instead": []},
+                {"decl": "pub_thm", "name": "fact_finrank_euclideanSpace_fin_two",
+                 "module": "FormalConjecturesForMathlib.Geometry.«2d»",
+                 "instance": True, "type": "Fact (Module.finrank ℝ Pt = 2)", "instead": []},
+                {"decl": "pub_thm", "name": "SomeMod.altInst",
+                 "module": "SomeMod", "instance": True, "type": "SomeClass α",
+                 "instead": ["Mathlib.goodInst"]},
+                {"decl": "unrelated", "name": "OtherMod.inst",
+                 "module": "OtherMod", "instance": True, "type": "OtherClass α", "instead": []}]}
+        server = SimpleNamespace(request=AsyncMock(side_effect=answer))
+        src = ("import FormalConjectures.ErdosProblems.«91»\n\n"
+               "private lemma helper : True := trivial\n\n"
+               "theorem pub_thm : True := helper\n\n"
+               "theorem unrelated : True := trivial\n")
+        with patch.object(main, "lean", server, create=True):
+            r = await main.check(src, suggest=False, only=["pub_thm"], imports=["Mathlib"])
+        self.assertEqual(r["included_private"], ["helper"])
+        self.assertEqual(r["missing_imports"], [
+            {"module": "FormalConjecturesForMathlib.Geometry.«2d»",
+             "uses": ["fact_finrank_euclideanSpace_fin_two"]},
+            {"module": "SomeMod", "uses": ["SomeMod.altInst"]}])
+        self.assertEqual(r["missing_instances"], [
+            {"name": "SomeMod.altInst", "module": "SomeMod", "type": "SomeClass α",
+             "instead": ["Mathlib.goodInst"], "used_by": ["pub_thm"]},
+            {"name": "fact_finrank_euclideanSpace_fin_two",
+             "module": "FormalConjecturesForMathlib.Geometry.«2d»",
+             "type": "Fact (Module.finrank ℝ Pt = 2)",
+             "used_by": ["helper", "pub_thm"]}])
+        self.assertIn("note_missing_instances", r)
+        self.assertNotIn("uses_outside_imports", r)
 
 
 class PartialGoalLineTests(unittest.TestCase):

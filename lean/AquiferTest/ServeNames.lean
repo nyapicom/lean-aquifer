@@ -82,3 +82,18 @@ private structure SampleStruct where
   if (← defValue? ``sampleThm).isSome then throwError "theorem should not have a def value"
   if (← defValue? ``SampleStruct).isSome then throwError "structure should not have a def value"
   if (← defValue? ``SampleStruct.field).isSome then throwError "projection should not have a def value"
+
+-- `ppTypeExpr` includes binder types on existential quantifiers (`∃ (x : Nat), ...` instead of
+-- `∃ x, ...`; dogfood/log/2026-12-17-erdos91-eight.md §3 #3).
+private theorem sampleExists : ∃ f : Nat → Nat, ∀ n : Nat, f n = n := ⟨id, fun _ => rfl⟩
+
+#guard_msgs in
+#eval show MetaM Unit from do
+  let some ci := (← getEnv).find? ``sampleExists | throwError "missing sampleExists"
+  let t ← ppTypeExpr ci.type
+  unless t == "∃ (f : Nat → Nat), ∀ (n : Nat), f n = n" do
+    throwError "expected binder type on existential, got: {t}"
+  let some eci := (← getEnv).find? ``Exists.elim | throwError "missing Exists.elim"
+  let et ← ppTypeExpr eci.type
+  unless (et.splitOn "∃ (x : α)").length > 1 do
+    throwError "expected binder type on Exists.elim, got: {et}"

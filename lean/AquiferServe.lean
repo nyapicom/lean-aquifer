@@ -66,7 +66,7 @@ def Server.ppType (s : Server) (n : Name) : IO String := do
   match s.env.find? n with
   | none => return "?"
   | some ci =>
-    match ← runMeta s.env s.heartbeats (do return toString (← ppExpr ci.type)) with
+    match ← runMeta s.env s.heartbeats (ppTypeExpr ci.type) with
     | .ok t => return t
     | .error e => return s!"<pp failed: {e}>"
 
@@ -95,7 +95,7 @@ def Server.resolve (s : Server) (req : Json) : IO Json := do
       found := found.push ((← s.brief i).setObjVal! "match" level)
   return Json.mkObj [
     ("ok", true), ("id", toJson (keys.h0.map v0Id)), ("keys", keys.toJson),
-    ("type", ← match ← runMeta s.env s.heartbeats (do return toString (← ppExpr t)) with
+    ("type", ← match ← runMeta s.env s.heartbeats (ppTypeExpr t) with
       | .ok p => pure p | .error e => pure s!"<pp failed: {e}>"),
     ("matches", Json.arr found)]
 
@@ -251,28 +251,6 @@ def outsideImports (env : Environment) (reach : NameSet) (text : String) : Array
       out := out.push <| Json.mkObj [("name", toString n), ("module", toString m)]
   return out
 
-/-- The resident environment also holds instances and lemmas of modules the file does not import
-(Compfiles' `Imo2020P4.instFintypeEdgeSetOfFinite` was found by instance search and three lemmas
-passed `check` but failed `verify`, dogfood/log/2026-12-03-erdos59-efr.md friction 21). Name the
-constants of such modules that the file's declarations use. -/
-def usedOutsideImports (env : Environment) (reach : NameSet) (fileEnv : Environment) : Array Json := Id.run do
-  let mut out := #[]
-  let mut seen : NameSet := {}
-  for (n, ci) in fileEnv.constants.map₂.toList do
-    let used := ci.type.getUsedConstants ++
-      (ci.value? (allowOpaque := true) |>.map (·.getUsedConstants) |>.getD #[])
-    for c in used do
-      if seen.contains c then continue
-      let some i := env.getModuleIdxFor? c | continue
-      let m := env.header.moduleNames[i.toNat]!
-      unless reach.contains m do
-        seen := seen.insert c
-        -- the user's declaration, not its auxiliary `_proof_i` / `match_i`
-        let mut d := n
-        while d.isInternal && !d.getPrefix.isAnonymous do d := d.getPrefix
-        out := out.push <| Json.mkObj [("decl", toString d), ("name", toString c), ("module", toString m)]
-  return out
-
 def Server.check (s : Server) (req : Json) : IO Json := do
   let some src := (req.getObjValAs? String "file").toOption | return err "missing \"file\""
   let opts := maxHeartbeats.set ({} : Options) s.heartbeats
@@ -305,14 +283,27 @@ def Server.check (s : Server) (req : Json) : IO Json := do
       | none => src
     let reach ← reachableModules s.env reachSrc
     let outside := usedOutsideImports s.env reach r.env
-    -- an instance of a module the file does not import: the ones its imports offer instead
-    let insts := outside.filterMap fun o => match o.getObjValAs? String "name" with
-      | .ok n => if isInstanceCore s.env n.toName then some n.toName else none
-      | .error _ => none
+    -- an instance of a module outside `reach`: the ones `reach` offers instead, and its type
+    let mut instSet : NameSet := {}
+    let mut insts : Array Name := #[]
+    for o in outside do
+      if let .ok n := o.getObjValAs? String "name" then
+        let nm := n.toName
+        if isInstanceCore s.env nm && !instSet.contains nm then
+          instSet := instSet.insert nm
+          insts := insts.push nm
     let like := instancesLike s.env reach.contains insts
+    let mut instTypes : Std.HashMap Name String := {}
+    for nm in insts.extract 0 30 do
+      instTypes := instTypes.insert nm (← s.ppType nm)
     let outside := outside.map fun o => match o.getObjValAs? String "name" with
-      | .ok n => match like.find? (·.1 == n.toName) with
-        | some (_, alts) => o.setObjVal! "instead" (Json.arr (alts.map (toJson ·.toString)))
+      | .ok n =>
+        let nm := n.toName
+        let o := match like.find? (·.1 == nm) with
+          | some (_, alts) => o.setObjVal! "instead" (Json.arr (alts.map (toJson ·.toString)))
+          | none => o
+        match instTypes[nm]? with
+        | some ty => o.setObjVal! "type" (Json.str ty)
         | none => o
       | .error _ => o
     let messages := r.messages.map fun m =>
@@ -350,7 +341,7 @@ def Server.expand (s : Server) (req : Json) : IO Json := do
   for n in order do
     let some c := s.env.find? n | continue
     let shown ← runMeta s.env s.heartbeats do
-      let ty := toString (← Meta.ppExpr c.type)
+      let ty ← ppTypeExpr c.type
       match c with
       | .defnInfo v => return (s!"def", ty, some (toString (← Meta.ppExpr v.value)))
       | .inductInfo _ => return ("inductive", ty, none)
@@ -401,7 +392,7 @@ def Server.audit (s : Server) (req : Json) : IO Json := do
     if n.isInternal || n == `task then continue
     unless ci matches .thmInfo _ do continue
     let used := ci.type.getUsedConstants.filter fileConsts.contains
-    let pp ← match ← runMeta r.env s.heartbeats (do return toString (← ppExpr ci.type)) with
+    let pp ← match ← runMeta r.env s.heartbeats (ppTypeExpr ci.type) with
       | .ok t => pure t | .error e => pure s!"<pp failed: {e}>"
     let direct ← cands r.env ci.type
     let mut row : List (String × Json) := [("name", toString n), ("type", pp),

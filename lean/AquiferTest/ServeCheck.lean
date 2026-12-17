@@ -211,3 +211,31 @@ end AqScopeTest
   let .ok r2 ← checkFile (← getEnv) srcSide | throwError "check failed"
   if r2.messages.any (fun m => (m.getObjVal? "simp_missing_instances").isOk) then
     throwError "spurious simp_missing_instances when instance was present: {r2.messages}"
+
+-- `usedOutsideImports` reports outside instances per declaration (not swallowed by a global
+-- `seen` set), strips private prefixes, propagates transitively through same-file helpers, and
+-- marks `"instance": true` (dogfood/log/2026-12-17-erdos91-eight.md Finish #5).
+#guard_msgs in
+#eval show CoreM Unit from do
+  let env ← getEnv
+  let initOnly : NameSet := env.header.moduleNames.foldl (init := {}) fun s m =>
+    if m.getRoot == `Init then s.insert m else s
+  let src :=
+    "private def privHelper : Lean.ToJson Nat := inferInstance\n" ++
+    "def otherDecl : Lean.ToJson Nat := inferInstance\n" ++
+    "theorem viaPriv : True := by let _ := privHelper; exact trivial\n" ++
+    "theorem directDecl : True := by let _ : Lean.ToJson Nat := inferInstance; exact trivial\n" ++
+    "theorem cleanDecl : True := trivial\n"
+  let .ok r ← checkFile env src | throwError "check failed"
+  unless r.ok do throwError "expected check to pass: {r.messages}"
+  let out := usedOutsideImports env initOnly r.env
+  let hasInst (decl : String) : Bool :=
+    out.any fun o =>
+      (o.getObjValAs? String "decl").toOption == some decl &&
+      (o.getObjValAs? String "name").toOption == some "Lean.instToJsonNat" &&
+      (o.getObjValAs? Bool "instance").toOption == some true
+  for d in ["privHelper", "otherDecl", "viaPriv", "directDecl"] do
+    unless hasInst d do
+      throwError "expected Lean.instToJsonNat instance report for {d}, got: {out}"
+  if hasInst "cleanDecl" then
+    throwError "spurious outside instance report for cleanDecl: {out}"

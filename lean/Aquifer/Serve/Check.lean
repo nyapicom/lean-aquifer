@@ -763,4 +763,66 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
     decls := decls.push <| Json.mkObj (extra ++ base ++ line)
   return .ok { ok, messages, decls, env := cmd.env, sites }
 
+/-- Normalize a declaration name from a checked file to its user-facing name: strip private
+prefixes (`_private.<mod>.0.Foo.bar` → `Foo.bar`) and internal auxiliary suffixes (`._proof_1`,
+`._match_1`). -/
+def userDeclName (n : Name) : Name := Id.run do
+  let mut d := (privateToUserName? n).getD n
+  while d.isInternal && !d.getPrefix.isAnonymous do
+    d := d.getPrefix
+  return d
+
+/-- The resident environment also holds instances and lemmas of modules outside `reach`
+(Compfiles' `Imo2020P4.instFintypeEdgeSetOfFinite` was found by instance search and three lemmas
+passed `check` but failed `verify`, dogfood/log/2026-12-03-erdos59-efr.md friction 21;
+`FormalConjecturesForMathlib`'s `fact_finrank_euclideanSpace_fin_two` was missed by
+`check(imports=…, only=…)` when shared with another declaration or used via a `private` helper,
+dogfood/log/2026-12-17-erdos91-eight.md Finish #5).
+For each declaration in `fileEnv`, report constants outside `reach` used directly or transitively
+through same-file declarations (private lemmas, defs, local instances), deduplicated per
+`(decl, constant)` and marked with `"instance": true` when the constant is a typeclass instance. -/
+partial def usedOutsideImports (env : Environment) (reach : NameSet) (fileEnv : Environment) :
+    Array Json := Id.run do
+  let (_, cache) := (do
+    for (n, _) in fileEnv.constants.map₂.toList do
+      let _ ← go n
+    pure ()).run ({} : Std.HashMap Name (Array Name))
+  let mut out := #[]
+  let mut seen : Std.HashSet (Name × Name) := {}
+  for (n, _) in fileEnv.constants.map₂.toList do
+    let d := userDeclName n
+    for c in cache[n]?.getD #[] do
+      if seen.contains (d, c) then continue
+      seen := seen.insert (d, c)
+      let some i := env.getModuleIdxFor? c | continue
+      let m := env.header.moduleNames[i.toNat]!
+      let base : List (String × Json) := [
+        ("decl", toString d), ("name", toString c), ("module", toString m)]
+      let extra : List (String × Json) :=
+        if Meta.isInstanceCore env c then [("instance", Json.bool true)] else []
+      out := out.push <| Json.mkObj (base ++ extra)
+  return out
+where
+  go (n : Name) : StateM (Std.HashMap Name (Array Name)) (Array Name) := do
+    if let some res := (← get)[n]? then return res
+    modify (·.insert n #[])
+    let some ci := fileEnv.constants.map₂.find? n | return #[]
+    let used := ci.type.getUsedConstants ++
+      (ci.value? (allowOpaque := true) |>.map (·.getUsedConstants) |>.getD #[])
+    let mut acc : Array Name := #[]
+    let mut localSeen : NameSet := {}
+    for c in used do
+      if fileEnv.constants.map₂.contains c then
+        for sub in ← go c do
+          unless localSeen.contains sub do
+            localSeen := localSeen.insert sub
+            acc := acc.push sub
+      else if let some i := env.getModuleIdxFor? c then
+        let m := env.header.moduleNames[i.toNat]!
+        unless reach.contains m || localSeen.contains c do
+          localSeen := localSeen.insert c
+          acc := acc.push c
+    modify (·.insert n acc)
+    return acc
+
 end Aquifer.Serve

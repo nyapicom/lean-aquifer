@@ -174,4 +174,11 @@ def defValue? (n : Name) (maxLen : Nat := 300) : MetaM (Option (String × String
     return some (kind, val)
   | _ => return none
 
+/-- Pretty-print a declaration type with explicit binder types on lambdas and existentials
+(`∃ (f : Pt ≃ᵈ Pt), ...` instead of `∃ f, ...`; dogfood/log/2026-12-17-erdos91-eight.md §3 #3).
+Bounded existentials (`∃ x ∈ s, ...`) and big operators (`∑ x ∈ s, ...`) keep their concise notation. -/
+def ppTypeExpr (e : Expr) : MetaM String :=
+  withOptions (·.setBool `pp.funBinderTypes true) do
+    return toString (← ppExpr e)
+
 end Aquifer.Serve

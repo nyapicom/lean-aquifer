@@ -1764,18 +1764,38 @@ def unrelated_outside(r: dict) -> None:
             del m["outside_imports"]
 
 
-def missing_imports(r: dict, only: list[str] | None) -> None:
+def missing_imports(r: dict, only: list[str] | None,
+                    extra_decls: list[str] | None = None) -> None:
     """With `check(imports=…)`, `uses_outside_imports` is judged against those modules: report it
     as the imports to add (`missing_imports`: module → constants), for the declarations in `only`
-    (and their auxiliary declarations) when given. Not a `verify` warning, so no `note_outside`."""
+    (and their `included_private` helpers / local definitions) when given. Implicit typeclass
+    instances from excluded modules are also surfaced in `missing_instances` (Erdős 91 Finish #5).
+    Not a `verify` warning, so no `note_outside`."""
     rows = r.pop("uses_outside_imports", None) or []
     if only:
-        names = set(only)
+        names = set(only) | set(extra_decls or [])
         rows = [x for x in rows if x.get("decl") in names or x.get("decl", "").rsplit(".", 1)[-1] in names]
     by_module: dict[str, list[str]] = {}
+    insts: dict[str, dict] = {}
     for x in rows:
         by_module.setdefault(x["module"], []).append(x["name"])
+        if x.get("instance"):
+            entry = insts.setdefault(x["name"], {
+                "name": x["name"], "module": x["module"],
+                **({"type": x["type"]} if x.get("type") else {}),
+                **({"instead": x["instead"]} if x.get("instead") else {}),
+                "used_by": [],
+            })
+            if x.get("decl") and x["decl"] not in entry["used_by"]:
+                entry["used_by"].append(x["decl"])
     r["missing_imports"] = [{"module": m, "uses": sorted(set(ns))} for m, ns in sorted(by_module.items())]
+    if insts:
+        r["missing_instances"] = [dict(v, used_by=sorted(v["used_by"])) for _, v in sorted(insts.items())]
+        r["note_missing_instances"] = (
+            "declarations rely on implicit typeclass instance(s) from modules outside `imports`: "
+            "without those imports, typeclass synthesis will fail unless you add the import or "
+            "provide the instance locally (e.g. `have : <type> := ...`)"
+        )
 
 
 def opens_in_effect(r: dict, file: str, only: list[str] | None) -> None:
@@ -1913,7 +1933,8 @@ async def check(file: str, suggest: bool = True, details: bool = False,
         r.update(memo_note)
         return finish(r)
     if isinstance(r, dict) and imports is not None:
-        missing_imports(r, only)
+        local_defs = [d["name"] for d in memo.local_definitions(file, list(only) + included_private)] if only else []
+        missing_imports(r, only, included_private + local_defs)
         opens_in_effect(r, file, only)
     if isinstance(r, dict) and only:
         partial.drop_skipped(r, skipped, sent)
