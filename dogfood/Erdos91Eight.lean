@@ -1346,7 +1346,305 @@ lemma four_collinear_sq_ratio {c s t : ℝ} (hs : 1 < s) (ht : s < t)
     (hdist : ∀ i j, i ≠ j →
       dist (p i) (p j) ^ 2 = 1 ∨ dist (p i) (p j) ^ 2 = s ∨ dist (p i) (p j) ^ 2 = t) :
     s = 4 := by
-  sorry
+  let y : Fin 4 → ℝ := fun i => (p i).ofLp 1
+  have hy_inj : Function.Injective y := by
+    intro i j hij
+    apply hinj
+    ext k
+    fin_cases k
+    · exact (hx i).trans (hx j).symm
+    · exact hij
+  let S : Finset ℝ := Finset.univ.image y
+  have hScard : S.card = 4 := by
+    rw [Finset.card_image_of_injective _ hy_inj, Finset.card_fin]
+  let e : Fin 4 ↪o ℝ := S.orderEmbOfFin hScard
+  have he_lt : ∀ i j : Fin 4, i < j → e i < e j := fun i j h => e.strictMono h
+  let r₁ : ℝ := Real.sqrt s
+  let r₂ : ℝ := Real.sqrt t
+  have hr₁_sq : r₁ ^ 2 = s := Real.sq_sqrt (by linarith)
+  have hr₂_sq : r₂ ^ 2 = t := Real.sq_sqrt (by linarith)
+  have hr₁_gt : 1 < r₁ := by
+    have h0 : 0 ≤ r₁ := Real.sqrt_nonneg s
+    nlinarith
+  have hr₂_gt : r₁ < r₂ := by
+    have h0 : 0 ≤ r₂ := Real.sqrt_nonneg t
+    nlinarith
+  have hdiff_mem : ∀ i j : Fin 4, i < j →
+      e j - e i = 1 ∨ e j - e i = r₁ ∨ e j - e i = r₂ := by
+    intro i j hij
+    have hiS : e i ∈ S := Finset.orderEmbOfFin_mem S hScard i
+    have hjS : e j ∈ S := Finset.orderEmbOfFin_mem S hScard j
+    rw [Finset.mem_image] at hiS hjS
+    rcases hiS with ⟨a, _, ha⟩
+    rcases hjS with ⟨b, _, hb⟩
+    have hab : a ≠ b := by
+      intro h; subst h
+      have := he_lt i j hij
+      linarith
+    have hsq : (e j - e i) ^ 2 = dist (p a) (p b) ^ 2 := by
+      rw [EuclideanSpace.dist_sq_eq, Fin.sum_univ_two]
+      simp only [Real.dist_eq, sq_abs]
+      rw [hx a, hx b]
+      change (e j - e i) ^ 2 = (c - c) ^ 2 + (y a - y b) ^ 2
+      rw [ha, hb]
+      ring
+    have hpos : 0 < e j - e i := sub_pos.mpr (he_lt i j hij)
+    rcases hdist a b hab with h1 | h2 | h3
+    · left; nlinarith
+    · right; left; nlinarith
+    · right; right; nlinarith
+  have htriple : ∀ {u v w : ℝ}, u < v → v < w →
+      (u = 1 ∨ u = r₁ ∨ u = r₂) →
+      (v = 1 ∨ v = r₁ ∨ v = r₂) →
+      (w = 1 ∨ w = r₁ ∨ w = r₂) →
+      u = 1 ∧ v = r₁ ∧ w = r₂ := by
+    intro u v w huv hvw hu hv hw
+    rcases hu with rfl | rfl | rfl <;>
+      rcases hv with rfl | rfl | rfl <;>
+      rcases hw with rfl | rfl | rfl <;>
+      first | exact ⟨rfl, rfl, rfl⟩ | linarith
+  have h01 : e 0 < e 1 := he_lt 0 1 (by decide)
+  have h12 : e 1 < e 2 := he_lt 1 2 (by decide)
+  have h23 : e 2 < e 3 := he_lt 2 3 (by decide)
+  have ht1 := htriple (u := e 1 - e 0) (v := e 2 - e 0) (w := e 3 - e 0)
+    (by linarith) (by linarith)
+    (hdiff_mem 0 1 (by decide)) (hdiff_mem 0 2 (by decide)) (hdiff_mem 0 3 (by decide))
+  have ht2 := htriple (u := e 2 - e 1) (v := e 2 - e 0) (w := e 3 - e 0)
+    (by linarith) (by linarith)
+    (hdiff_mem 1 2 (by decide)) (hdiff_mem 0 2 (by decide)) (hdiff_mem 0 3 (by decide))
+  have hr₁_eq : r₁ = 2 := by linarith [ht1.1, ht1.2.1, ht2.1]
+  nlinarith
+
+/-- Linear polynomial `a + b * u` with integer coefficients. -/
+private abbrev LinZ := ℤ × ℤ
+/-- Quadratic polynomial `a + b * u + c * u^2` with integer coefficients. -/
+private abbrev QuadZ := ℤ × ℤ × ℤ
+/-- Cubic polynomial `a + b * u + c * u^2 + d * u^3` with integer coefficients. -/
+private abbrev CubZ := ℤ × ℤ × ℤ × ℤ
+
+private def linAdd (x y : LinZ) : LinZ := (x.1 + y.1, x.2 + y.2)
+private def linSub (x y : LinZ) : LinZ := (x.1 - y.1, x.2 - y.2)
+private def linMul (x y : LinZ) : QuadZ := (x.1 * y.1, x.1 * y.2 + x.2 * y.1, x.2 * y.2)
+private def quadSub (x y : QuadZ) : QuadZ := (x.1 - y.1, x.2.1 - y.2.1, x.2.2 - y.2.2)
+private def linMulQuad (x : LinZ) (y : QuadZ) : CubZ :=
+  (x.1 * y.1, x.1 * y.2.1 + x.2 * y.1, x.1 * y.2.2 + x.2 * y.2.1, x.2 * y.2.2)
+private def cubAdd (x y : CubZ) : CubZ :=
+  (x.1 + y.1, x.2.1 + y.2.1, x.2.2.1 + y.2.2.1, x.2.2.2 + y.2.2.2)
+private def cubSub (x y : CubZ) : CubZ :=
+  (x.1 - y.1, x.2.1 - y.2.1, x.2.2.1 - y.2.2.1, x.2.2.2 - y.2.2.2)
+
+private def linEval (x : LinZ) (u : ℝ) : ℝ := (x.1 : ℝ) + (x.2 : ℝ) * u
+private def quadEval (x : QuadZ) (u : ℝ) : ℝ := (x.1 : ℝ) + (x.2.1 : ℝ) * u + (x.2.2 : ℝ) * u ^ 2
+private def cubEval (x : CubZ) (u : ℝ) : ℝ :=
+  (x.1 : ℝ) + (x.2.1 : ℝ) * u + (x.2.2.1 : ℝ) * u ^ 2 + (x.2.2.2 : ℝ) * u ^ 3
+
+private lemma linEval_add (x y : LinZ) (u : ℝ) :
+    linEval (linAdd x y) u = linEval x u + linEval y u := by
+  simp only [linEval, linAdd]; push_cast; ring
+
+private lemma linEval_sub (x y : LinZ) (u : ℝ) :
+    linEval (linSub x y) u = linEval x u - linEval y u := by
+  simp only [linEval, linSub]; push_cast; ring
+
+private lemma quadEval_mul (x y : LinZ) (u : ℝ) :
+    quadEval (linMul x y) u = linEval x u * linEval y u := by
+  simp only [quadEval, linEval, linMul]; push_cast; ring
+
+private lemma quadEval_sub (x y : QuadZ) (u : ℝ) :
+    quadEval (quadSub x y) u = quadEval x u - quadEval y u := by
+  simp only [quadEval, quadSub]; push_cast; ring
+
+private lemma cubEval_linMulQuad (x : LinZ) (y : QuadZ) (u : ℝ) :
+    cubEval (linMulQuad x y) u = linEval x u * quadEval y u := by
+  simp only [cubEval, linEval, quadEval, linMulQuad]; push_cast; ring
+
+private lemma cubEval_add (x y : CubZ) (u : ℝ) :
+    cubEval (cubAdd x y) u = cubEval x u + cubEval y u := by
+  simp only [cubEval, cubAdd]; push_cast; ring
+
+private lemma cubEval_sub (x y : CubZ) (u : ℝ) :
+    cubEval (cubSub x y) u = cubEval x u - cubEval y u := by
+  simp only [cubEval, cubSub]; push_cast; ring
+
+private lemma linEval_bool (b : Bool) (u : ℝ) :
+    linEval (if b then (1, 1) else (1, 0)) u = if b then 1 + u else 1 := by
+  cases b <;> simp [linEval]
+
+/-- Exact integer polynomial coefficients of `cayleyMengerPoly` in `u = s - 1` for a 2-distance
+boolean edge pattern. -/
+private def cmCub (b01 b02 b03 b12 b13 b23 : Bool) : CubZ :=
+  let d01 : LinZ := if b01 then (1, 1) else (1, 0)
+  let d02 : LinZ := if b02 then (1, 1) else (1, 0)
+  let d03 : LinZ := if b03 then (1, 1) else (1, 0)
+  let d12 : LinZ := if b12 then (1, 1) else (1, 0)
+  let d13 : LinZ := if b13 then (1, 1) else (1, 0)
+  let d23 : LinZ := if b23 then (1, 1) else (1, 0)
+  let g11 := linAdd d01 d01
+  let g22 := linAdd d02 d02
+  let g33 := linAdd d03 d03
+  let g12 := linSub (linAdd d01 d02) d12
+  let g13 := linSub (linAdd d01 d03) d13
+  let g23 := linSub (linAdd d02 d03) d23
+  cubAdd
+    (cubSub
+      (linMulQuad g11 (quadSub (linMul g22 g33) (linMul g23 g23)))
+      (linMulQuad g12 (quadSub (linMul g12 g33) (linMul g23 g13))))
+    (linMulQuad g13 (quadSub (linMul g12 g23) (linMul g22 g13)))
+
+/-- `cmCub` evaluates to `cayleyMengerPoly` at `s = 1 + u`. -/
+private lemma cmCub_eval (b01 b02 b03 b12 b13 b23 : Bool) (u : ℝ) :
+    cubEval (cmCub b01 b02 b03 b12 b13 b23) u =
+      cayleyMengerPoly (if b01 then 1 + u else 1) (if b02 then 1 + u else 1)
+        (if b03 then 1 + u else 1) (if b12 then 1 + u else 1)
+        (if b13 then 1 + u else 1) (if b23 then 1 + u else 1) := by
+  simp only [cmCub, cayleyMengerPoly, cubEval_add, cubEval_sub, cubEval_linMulQuad,
+    quadEval_sub, quadEval_mul, linEval_sub, linEval_add, linEval_bool]
+  ring
+
+/-- Edge color lookup on `K₄` from a 6-tuple `(e01, e02, e03, e12, e13, e23)`. -/
+private def edgeAt (pat : Bool × Bool × Bool × Bool × Bool × Bool) (i j : Fin 4) : Bool :=
+  match i.1, j.1 with
+  | 0, 1 | 1, 0 => pat.1
+  | 0, 2 | 2, 0 => pat.2.1
+  | 0, 3 | 3, 0 => pat.2.2.1
+  | 1, 2 | 2, 1 => pat.2.2.2.1
+  | 1, 3 | 3, 1 => pat.2.2.2.2.1
+  | 2, 3 | 3, 2 => pat.2.2.2.2.2
+  | _, _ => false
+
+private lemma edgeAt_comm (pat : Bool × Bool × Bool × Bool × Bool × Bool) (i j : Fin 4) :
+    edgeAt pat i j = edgeAt pat j i := by
+  fin_cases i <;> fin_cases j <;> rfl
+
+/-- Canonical 2-distance edge patterns of the six seeds `Q1..Q6`. -/
+private def seedPat : Fin 6 → Bool × Bool × Bool × Bool × Bool × Bool
+  | ⟨0, _⟩ => (false, false, true, true, false, false)
+  | ⟨1, _⟩ => (false, false, false, false, false, true)
+  | ⟨2, _⟩ => (false, false, false, true, true, true)
+  | ⟨3, _⟩ => (false, true, true, false, true, false)
+  | ⟨4, _⟩ => (false, false, false, false, true, true)
+  | ⟨5, _⟩ => (false, false, true, true, true, true)
+
+/-- All 24 permutations of `Fin 4` as 4-tuples. -/
+private def perms4 : List (Fin 4 × Fin 4 × Fin 4 × Fin 4) :=
+  [(0,1,2,3),(0,1,3,2),(0,2,1,3),(0,2,3,1),(0,3,1,2),(0,3,2,1),
+   (1,0,2,3),(1,0,3,2),(1,2,0,3),(1,2,3,0),(1,3,0,2),(1,3,2,0),
+   (2,0,1,3),(2,0,3,1),(2,1,0,3),(2,1,3,0),(2,3,0,1),(2,3,1,0),
+   (3,0,1,2),(3,0,2,1),(3,1,0,2),(3,1,2,0),(3,2,0,1),(3,2,1,0)]
+
+/-- Pullback of a `K₄` edge pattern along a 4-tuple permutation. -/
+private def pullbackPat (pat : Bool × Bool × Bool × Bool × Bool × Bool)
+    (σ : Fin 4 × Fin 4 × Fin 4 × Fin 4) : Bool × Bool × Bool × Bool × Bool × Bool :=
+  (edgeAt pat σ.1 σ.2.1, edgeAt pat σ.1 σ.2.2.1, edgeAt pat σ.1 σ.2.2.2,
+   edgeAt pat σ.2.1 σ.2.2.1, edgeAt pat σ.2.1 σ.2.2.2, edgeAt pat σ.2.2.1 σ.2.2.2)
+
+/-- Apply a 4-tuple permutation to `Fin 4`. -/
+private def permFun (σ : Fin 4 × Fin 4 × Fin 4 × Fin 4) : Fin 4 → Fin 4
+  | ⟨0, _⟩ => σ.1
+  | ⟨1, _⟩ => σ.2.1
+  | ⟨2, _⟩ => σ.2.2.1
+  | ⟨3, _⟩ => σ.2.2.2
+
+/-- Classify a 2-distance `K₄` edge pattern into one of the six canonical seeds with permutation,
+or `none` if impossible in `ℝ²` for `s > 1`. -/
+private def k4Classify (pat : Bool × Bool × Bool × Bool × Bool × Bool) :
+    Option (Fin 6 × (Fin 4 × Fin 4 × Fin 4 × Fin 4)) :=
+  ([0, 1, 2, 3, 4, 5] : List (Fin 6)).findSome? fun k =>
+    perms4.findSome? fun σ =>
+      if pullbackPat pat σ == seedPat k then some (k, σ) else none
+
+/-- Boolean checker for the correctness of `k4Classify` on a single 6-bit edge pattern. -/
+private def k4Valid (pat : Bool × Bool × Bool × Bool × Bool × Bool) : Bool :=
+  match k4Classify pat with
+  | none =>
+      let c := cmCub pat.1 pat.2.1 pat.2.2.1 pat.2.2.2.1 pat.2.2.2.2.1 pat.2.2.2.2.2
+      decide (0 < c.1 ∧ 0 ≤ c.2.1 ∧ 0 ≤ c.2.2.1 ∧ 0 ≤ c.2.2.2)
+  | some (k, σ) =>
+      decide ((∀ i j : Fin 4, permFun σ i = permFun σ j → i = j) ∧
+        (∀ i j : Fin 4, i ≠ j →
+          edgeAt pat (permFun σ i) (permFun σ j) = edgeAt (seedPat k) i j))
+
+/-- Exhaustive 64-case verification: unmatched patterns have strictly positive Cayley–Menger
+polynomial for all `u = s - 1 > 0`, and matched patterns pull back faithfully to `seedPat k`. -/
+private lemma k4Valid_eq_true :
+    ∀ b01 b02 b03 b12 b13 b23 : Bool, k4Valid (b01, b02, b03, b12, b13, b23) = true := by
+  decide
+
+/-- Squared distances of `seedSquare` match `seedPat 0` with `s = 2`. -/
+private lemma seedSquare_dist_sq (i j : Fin 4) (hij : i ≠ j) :
+    dist (seedSquare i) (seedSquare j) ^ 2 = if edgeAt (seedPat 0) i j then 2 else 1 := by
+  fin_cases i <;> fin_cases j <;> first | exact absurd rfl hij |
+    (dsimp only [seedSquare, edgeAt, seedPat]; rw [dist_mkPt_sq]; norm_num)
+
+/-- Squared distances of `seedRhombus` match `seedPat 1` with `s = 3`. -/
+private lemma seedRhombus_dist_sq (i j : Fin 4) (hij : i ≠ j) :
+    dist (seedRhombus i) (seedRhombus j) ^ 2 = if edgeAt (seedPat 1) i j then 3 else 1 := by
+  have h3 : Real.sqrt 3 ^ 2 = 3 := Real.sq_sqrt (by norm_num)
+  fin_cases i <;> fin_cases j <;> first | exact absurd rfl hij |
+    (dsimp only [seedRhombus, edgeAt, seedPat]; rw [dist_mkPt_sq]; simp only [Bool.false_eq_true, ↓reduceIte]; nlinarith only [h3])
+
+/-- Squared distances of `seedTriCenter` match `seedPat 2` with `s = 3`. -/
+private lemma seedTriCenter_dist_sq (i j : Fin 4) (hij : i ≠ j) :
+    dist (seedTriCenter i) (seedTriCenter j) ^ 2 = if edgeAt (seedPat 2) i j then 3 else 1 := by
+  have h3 : Real.sqrt 3 ^ 2 = 3 := Real.sq_sqrt (by norm_num)
+  fin_cases i <;> fin_cases j <;> first | exact absurd rfl hij |
+    (dsimp only [seedTriCenter, edgeAt, seedPat]; rw [dist_mkPt_sq]; simp only [Bool.false_eq_true, ↓reduceIte]; nlinarith only [h3])
+
+/-- Squared distances of `seedPent4` match `seedPat 3` with `s = phi ^ 2`. -/
+private lemma seedPent4_dist_sq (i j : Fin 4) (hij : i ≠ j) :
+    dist (seedPent4 i) (seedPent4 j) ^ 2 = if edgeAt (seedPat 3) i j then phi ^ 2 else 1 := by
+  have h5 : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
+  have hpent : pentH ^ 2 = (5 + Real.sqrt 5) / 8 := by
+    rw [pentH, Real.sq_sqrt (by positivity)]
+  fin_cases i <;> fin_cases j <;> first | exact absurd rfl hij |
+    (dsimp only [seedPent4, edgeAt, seedPat, phi]; rw [dist_mkPt_sq]; simp only [Bool.false_eq_true, ↓reduceIte]; nlinarith only [h5, hpent])
+
+/-- Squared distances of `seedKite` match `seedPat 4` with `s = 2 + √3`. -/
+private lemma seedKite_dist_sq (i j : Fin 4) (hij : i ≠ j) :
+    dist (seedKite i) (seedKite j) ^ 2 =
+      if edgeAt (seedPat 4) i j then 2 + Real.sqrt 3 else 1 := by
+  have h3 : Real.sqrt 3 ^ 2 = 3 := Real.sq_sqrt (by norm_num)
+  fin_cases i <;> fin_cases j <;> first | exact absurd rfl hij |
+    (dsimp only [seedKite, edgeAt, seedPat]; rw [dist_mkPt_sq]; simp only [Bool.false_eq_true, ↓reduceIte]; nlinarith only [h3])
+
+/-- Squared distances of `seedCompP3` match `seedPat 5` with `s = 2 + √3`. -/
+private lemma seedCompP3_dist_sq (i j : Fin 4) (hij : i ≠ j) :
+    dist (seedCompP3 i) (seedCompP3 j) ^ 2 =
+      if edgeAt (seedPat 5) i j then 2 + Real.sqrt 3 else 1 := by
+  have h3 : Real.sqrt 3 ^ 2 = 3 := Real.sq_sqrt (by norm_num)
+  fin_cases i <;> fin_cases j <;> first | exact absurd rfl hij |
+    (dsimp only [seedCompP3, edgeAt, seedPat]; rw [dist_mkPt_sq]; simp only [Bool.false_eq_true, ↓reduceIte]; nlinarith only [h3])
+
+/-- Construct an isometric `DilationEquiv` mapping `q : Fin 4 → Plane` onto `r : Fin 4 → Plane`
+when pairwise squared distances agree and `q 0, q 1, q 2` form a non-degenerate triangle. -/
+private lemma exists_isometry_of_sq_dist_eq (q r : Fin 4 → Plane)
+    (hsq : ∀ i j : Fin 4, dist (r i) (r j) ^ 2 = dist (q i) (q j) ^ 2)
+    (hheron : 0 < 4 * (dist (q 0) (q 1) ^ 2 * dist (q 0) (q 2) ^ 2) -
+      (dist (q 0) (q 1) ^ 2 + dist (q 0) (q 2) ^ 2 - dist (q 1) (q 2) ^ 2) ^ 2) :
+    ∃ f : Plane ≃ᵈ Plane, (∀ x y, dist (f x) (f y) = dist x y) ∧ ∀ i, f (q i) = r i := by
+  have hdist : ∀ i j : Fin 4, dist (r i) (r j) = 1 * dist (q i) (q j) := by
+    intro i j
+    rw [one_mul]
+    exact (sq_eq_sq₀ dist_nonneg dist_nonneg).mp (hsq i j)
+  have hdet :
+      ((q 1).ofLp 0 - (q 0).ofLp 0) * ((q 2).ofLp 1 - (q 0).ofLp 1) -
+      ((q 1).ofLp 1 - (q 0).ofLp 1) * ((q 2).ofLp 0 - (q 0).ofLp 0) ≠ 0 := by
+    have h4 := AquiferMemo.four_mul_plane_det_sq (q 0) (q 1) (q 2)
+    intro h0
+    rw [h0] at h4
+    nlinarith
+  obtain ⟨f, hf⟩ := AquiferMemo.exists_dilationEquiv_of_dist_mul q r one_pos hdist hdet
+  have hpos01 : 0 < dist (q 0) (q 1) := by
+    by_contra h
+    have h0 : dist (q 0) (q 1) = 0 := le_antisymm (not_lt.mp h) dist_nonneg
+    rw [h0] at hheron
+    nlinarith [sq_nonneg (dist (q 0) (q 2) ^ 2 - dist (q 1) (q 2) ^ 2)]
+  have hratio : (Dilation.ratio f : ℝ) = 1 := by
+    have h := Dilation.dist_eq f (q 0) (q 1)
+    rw [hf 0, hf 1, hdist 0 1, one_mul] at h
+    nlinarith
+  refine ⟨f, fun x y => ?_, hf⟩
+  rw [Dilation.dist_eq, hratio, one_mul]
 
 /-- Any 4-point configuration in `ℝ²` with pairwise squared distances in `{1, s}` (`s > 1`) is
 isometric (via a `DilationEquiv` of ratio 1) to one of the six canonical seeds, fixing `s`. -/
@@ -1360,7 +1658,212 @@ lemma k4_classify_canonical {p : Fin 4 → Plane} {s : ℝ} (hs : 1 < s)
        (s = phi ^ 2 ∧ ∀ i, ∃ j, f (p j) = seedPent4 i) ∨
        (s = 2 + Real.sqrt 3 ∧ ∀ i, ∃ j, f (p j) = seedKite i) ∨
        (s = 2 + Real.sqrt 3 ∧ ∀ i, ∃ j, f (p j) = seedCompP3 i)) := by
-  sorry
+  classical
+  let b01 : Bool := decide (dist (p 0) (p 1) ^ 2 = s)
+  let b02 : Bool := decide (dist (p 0) (p 2) ^ 2 = s)
+  let b03 : Bool := decide (dist (p 0) (p 3) ^ 2 = s)
+  let b12 : Bool := decide (dist (p 1) (p 2) ^ 2 = s)
+  let b13 : Bool := decide (dist (p 1) (p 3) ^ 2 = s)
+  let b23 : Bool := decide (dist (p 2) (p 3) ^ 2 = s)
+  let pat := (b01, b02, b03, b12, b13, b23)
+  have hpat_dist : ∀ i j : Fin 4, i ≠ j →
+      dist (p i) (p j) ^ 2 = if edgeAt pat i j then s else 1 := by
+    have hpair : ∀ (a b : Fin 4) (hab : a ≠ b),
+        dist (p a) (p b) ^ 2 = if decide (dist (p a) (p b) ^ 2 = s) then s else 1 := by
+      intro a b hab
+      by_cases h : dist (p a) (p b) ^ 2 = s
+      · simp [h]
+      · simp only [h, decide_false, Bool.false_eq_true, ↓reduceIte]
+        exact (hdist a b hab).resolve_right h
+    have hlt : ∀ i j : Fin 4, i < j →
+        dist (p i) (p j) ^ 2 = if edgeAt pat i j then s else 1 := by
+      intro i j hij
+      fin_cases i <;> fin_cases j <;> first
+        | (exfalso; revert hij; decide)
+        | (simp only [edgeAt, pat, b01, b02, b03, b12, b13, b23]; exact hpair _ _ (by decide))
+    intro i j hij
+    rcases lt_or_gt_of_ne hij with h | h
+    · exact hlt i j h
+    · rw [dist_comm, edgeAt_comm]; exact hlt j i h
+  have hval := k4Valid_eq_true b01 b02 b03 b12 b13 b23
+  unfold k4Valid at hval
+  cases hcl : k4Classify pat with
+  | none =>
+    rw [hcl] at hval
+    obtain ⟨hc0, hc1, hc2, hc3⟩ := of_decide_eq_true hval
+    set u := s - 1
+    have hu : 0 < u := by linarith
+    have hcm := AquiferMemo.cayleyMengerPoly_eq_zero (p 0) (p 1) (p 2) (p 3)
+    have h01 : dist (p 0) (p 1) ^ 2 = if b01 then 1 + u else 1 := by
+      simpa [u, edgeAt, pat] using hpat_dist 0 1 (by decide)
+    have h02 : dist (p 0) (p 2) ^ 2 = if b02 then 1 + u else 1 := by
+      simpa [u, edgeAt, pat] using hpat_dist 0 2 (by decide)
+    have h03 : dist (p 0) (p 3) ^ 2 = if b03 then 1 + u else 1 := by
+      simpa [u, edgeAt, pat] using hpat_dist 0 3 (by decide)
+    have h12 : dist (p 1) (p 2) ^ 2 = if b12 then 1 + u else 1 := by
+      simpa [u, edgeAt, pat] using hpat_dist 1 2 (by decide)
+    have h13 : dist (p 1) (p 3) ^ 2 = if b13 then 1 + u else 1 := by
+      simpa [u, edgeAt, pat] using hpat_dist 1 3 (by decide)
+    have h23 : dist (p 2) (p 3) ^ 2 = if b23 then 1 + u else 1 := by
+      simpa [u, edgeAt, pat] using hpat_dist 2 3 (by decide)
+    rw [h01, h02, h03, h12, h13, h23, ← cmCub_eval] at hcm
+    simp only [cubEval] at hcm
+    have hc0r : (0 : ℝ) < ((cmCub b01 b02 b03 b12 b13 b23).1 : ℝ) := by exact_mod_cast hc0
+    have hc1r : (0 : ℝ) ≤ ((cmCub b01 b02 b03 b12 b13 b23).2.1 : ℝ) := by exact_mod_cast hc1
+    have hc2r : (0 : ℝ) ≤ ((cmCub b01 b02 b03 b12 b13 b23).2.2.1 : ℝ) := by exact_mod_cast hc2
+    have hc3r : (0 : ℝ) ≤ ((cmCub b01 b02 b03 b12 b13 b23).2.2.2 : ℝ) := by exact_mod_cast hc3
+    have hpos : 0 < ((cmCub b01 b02 b03 b12 b13 b23).1 : ℝ) +
+        ((cmCub b01 b02 b03 b12 b13 b23).2.1 : ℝ) * u +
+        ((cmCub b01 b02 b03 b12 b13 b23).2.2.1 : ℝ) * u ^ 2 +
+        ((cmCub b01 b02 b03 b12 b13 b23).2.2.2 : ℝ) * u ^ 3 := by positivity
+    linarith
+  | some val =>
+    rcases val with ⟨k, σ⟩
+    rw [hcl] at hval
+    obtain ⟨hσ_inj, hσ_edge⟩ := of_decide_eq_true hval
+    let q : Fin 4 → Plane := fun i => p (permFun σ i)
+    have hq_dist : ∀ i j : Fin 4, i ≠ j →
+        dist (q i) (q j) ^ 2 = if edgeAt (seedPat k) i j then s else 1 := by
+      intro i j hij
+      have hne : permFun σ i ≠ permFun σ j := fun h => hij (hσ_inj i j h)
+      rw [hpat_dist _ _ hne, hσ_edge i j hij]
+    have hcm := AquiferMemo.cayleyMengerPoly_eq_zero (q 0) (q 1) (q 2) (q 3)
+    fin_cases k
+    · -- k = 0: seedSquare, s = 2
+      have h01 : dist (q 0) (q 1) ^ 2 = 1 := by simpa [edgeAt, seedPat] using hq_dist 0 1 (by decide)
+      have h02 : dist (q 0) (q 2) ^ 2 = 1 := by simpa [edgeAt, seedPat] using hq_dist 0 2 (by decide)
+      have h03 : dist (q 0) (q 3) ^ 2 = s := by simpa [edgeAt, seedPat] using hq_dist 0 3 (by decide)
+      have h12 : dist (q 1) (q 2) ^ 2 = s := by simpa [edgeAt, seedPat] using hq_dist 1 2 (by decide)
+      have h13 : dist (q 1) (q 3) ^ 2 = 1 := by simpa [edgeAt, seedPat] using hq_dist 1 3 (by decide)
+      have h23 : dist (q 2) (q 3) ^ 2 = 1 := by simpa [edgeAt, seedPat] using hq_dist 2 3 (by decide)
+      rw [h01, h02, h03, h12, h13, h23] at hcm
+      have hs_eq : s = 2 := by
+        simp only [cayleyMengerPoly] at hcm
+        have hfac : 4 * s ^ 2 * (2 - s) = 0 := by linarith
+        have hs2 : 0 < s ^ 2 := by nlinarith only [hs]
+        nlinarith only [hfac, hs2]
+      obtain ⟨f, hf_iso, hf_map⟩ := exists_isometry_of_sq_dist_eq q seedSquare (fun i j => by
+        by_cases hij : i = j
+        · subst hij; simp
+        · rw [seedSquare_dist_sq i j hij, hq_dist i j hij, hs_eq]; rfl)
+        (by rw [h01, h02, h12, hs_eq]; norm_num)
+      exact ⟨f, hf_iso, Or.inl ⟨hs_eq, fun i => ⟨permFun σ i, hf_map i⟩⟩⟩
+    · -- k = 1: seedRhombus, s = 3
+      have h01 : dist (q 0) (q 1) ^ 2 = 1 := by simpa [edgeAt, seedPat] using hq_dist 0 1 (by decide)
+      have h02 : dist (q 0) (q 2) ^ 2 = 1 := by simpa [edgeAt, seedPat] using hq_dist 0 2 (by decide)
+      have h03 : dist (q 0) (q 3) ^ 2 = 1 := by simpa [edgeAt, seedPat] using hq_dist 0 3 (by decide)
+      have h12 : dist (q 1) (q 2) ^ 2 = 1 := by simpa [edgeAt, seedPat] using hq_dist 1 2 (by decide)
+      have h13 : dist (q 1) (q 3) ^ 2 = 1 := by simpa [edgeAt, seedPat] using hq_dist 1 3 (by decide)
+      have h23 : dist (q 2) (q 3) ^ 2 = s := by simpa [edgeAt, seedPat] using hq_dist 2 3 (by decide)
+      rw [h01, h02, h03, h12, h13, h23] at hcm
+      have hs_eq : s = 3 := by
+        simp only [cayleyMengerPoly] at hcm
+        nlinarith only [hs, hcm]
+      obtain ⟨f, hf_iso, hf_map⟩ := exists_isometry_of_sq_dist_eq q seedRhombus (fun i j => by
+        by_cases hij : i = j
+        · subst hij; simp
+        · rw [seedRhombus_dist_sq i j hij, hq_dist i j hij, hs_eq]; rfl)
+        (by rw [h01, h02, h12]; norm_num)
+      exact ⟨f, hf_iso, Or.inr (Or.inl ⟨hs_eq, fun i => ⟨permFun σ i, hf_map i⟩⟩)⟩
+    · -- k = 2: seedTriCenter, s = 3
+      have h01 : dist (q 0) (q 1) ^ 2 = 1 := by simpa [edgeAt, seedPat] using hq_dist 0 1 (by decide)
+      have h02 : dist (q 0) (q 2) ^ 2 = 1 := by simpa [edgeAt, seedPat] using hq_dist 0 2 (by decide)
+      have h03 : dist (q 0) (q 3) ^ 2 = 1 := by simpa [edgeAt, seedPat] using hq_dist 0 3 (by decide)
+      have h12 : dist (q 1) (q 2) ^ 2 = s := by simpa [edgeAt, seedPat] using hq_dist 1 2 (by decide)
+      have h13 : dist (q 1) (q 3) ^ 2 = s := by simpa [edgeAt, seedPat] using hq_dist 1 3 (by decide)
+      have h23 : dist (q 2) (q 3) ^ 2 = s := by simpa [edgeAt, seedPat] using hq_dist 2 3 (by decide)
+      rw [h01, h02, h03, h12, h13, h23] at hcm
+      have hs_eq : s = 3 := by
+        simp only [cayleyMengerPoly] at hcm
+        have hfac : 2 * s ^ 2 * (3 - s) = 0 := by linarith
+        have hs2 : 0 < s ^ 2 := by nlinarith only [hs]
+        nlinarith only [hfac, hs2]
+      obtain ⟨f, hf_iso, hf_map⟩ := exists_isometry_of_sq_dist_eq q seedTriCenter (fun i j => by
+        by_cases hij : i = j
+        · subst hij; simp
+        · rw [seedTriCenter_dist_sq i j hij, hq_dist i j hij, hs_eq]; rfl)
+        (by rw [h01, h02, h12, hs_eq]; norm_num)
+      exact ⟨f, hf_iso, Or.inr (Or.inr (Or.inl ⟨hs_eq, fun i => ⟨permFun σ i, hf_map i⟩⟩))⟩
+    · -- k = 3: seedPent4, s = phi ^ 2
+      have h01 : dist (q 0) (q 1) ^ 2 = 1 := by simpa [edgeAt, seedPat] using hq_dist 0 1 (by decide)
+      have h02 : dist (q 0) (q 2) ^ 2 = s := by simpa [edgeAt, seedPat] using hq_dist 0 2 (by decide)
+      have h03 : dist (q 0) (q 3) ^ 2 = s := by simpa [edgeAt, seedPat] using hq_dist 0 3 (by decide)
+      have h12 : dist (q 1) (q 2) ^ 2 = 1 := by simpa [edgeAt, seedPat] using hq_dist 1 2 (by decide)
+      have h13 : dist (q 1) (q 3) ^ 2 = s := by simpa [edgeAt, seedPat] using hq_dist 1 3 (by decide)
+      have h23 : dist (q 2) (q 3) ^ 2 = 1 := by simpa [edgeAt, seedPat] using hq_dist 2 3 (by decide)
+      rw [h01, h02, h03, h12, h13, h23] at hcm
+      have h5 : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
+      have h5_gt : 2 < Real.sqrt 5 := by
+        have h0 : 0 ≤ Real.sqrt 5 := Real.sqrt_nonneg 5
+        nlinarith only [h5, h0]
+      have h5_lt : Real.sqrt 5 < 3 := by
+        have h0 : 0 ≤ Real.sqrt 5 := Real.sqrt_nonneg 5
+        nlinarith only [h5, h0]
+      have hphi_sq : phi ^ 2 = (3 + Real.sqrt 5) / 2 := by rw [phi]; nlinarith only [h5]
+      have hs_eq : s = phi ^ 2 := by
+        simp only [cayleyMengerPoly] at hcm
+        have hquad : s ^ 2 - 3 * s + 1 = 0 := by
+          have hfac : -2 * (s + 1) * (s ^ 2 - 3 * s + 1) = 0 := by linarith
+          nlinarith only [hs, hfac]
+        have hfac2 : (s - (3 + Real.sqrt 5) / 2) * (s - (3 - Real.sqrt 5) / 2) = 0 := by
+          nlinarith only [h5, hquad]
+        have hpos2 : 0 < s - (3 - Real.sqrt 5) / 2 := by linarith only [hs, h5_gt]
+        nlinarith only [hfac2, hpos2, hphi_sq]
+      obtain ⟨f, hf_iso, hf_map⟩ := exists_isometry_of_sq_dist_eq q seedPent4 (fun i j => by
+        by_cases hij : i = j
+        · subst hij; simp
+        · rw [seedPent4_dist_sq i j hij, hq_dist i j hij, hs_eq]; rfl)
+        (by rw [h01, h02, h12, hs_eq, hphi_sq]; nlinarith only [h5, h5_gt, h5_lt])
+      exact ⟨f, hf_iso, Or.inr (Or.inr (Or.inr (Or.inl ⟨hs_eq, fun i => ⟨permFun σ i, hf_map i⟩⟩)))⟩
+    · -- k = 4: seedKite, s = 2 + √3
+      have h01 : dist (q 0) (q 1) ^ 2 = 1 := by simpa [edgeAt, seedPat] using hq_dist 0 1 (by decide)
+      have h02 : dist (q 0) (q 2) ^ 2 = 1 := by simpa [edgeAt, seedPat] using hq_dist 0 2 (by decide)
+      have h03 : dist (q 0) (q 3) ^ 2 = 1 := by simpa [edgeAt, seedPat] using hq_dist 0 3 (by decide)
+      have h12 : dist (q 1) (q 2) ^ 2 = 1 := by simpa [edgeAt, seedPat] using hq_dist 1 2 (by decide)
+      have h13 : dist (q 1) (q 3) ^ 2 = s := by simpa [edgeAt, seedPat] using hq_dist 1 3 (by decide)
+      have h23 : dist (q 2) (q 3) ^ 2 = s := by simpa [edgeAt, seedPat] using hq_dist 2 3 (by decide)
+      rw [h01, h02, h03, h12, h13, h23] at hcm
+      have h3 : Real.sqrt 3 ^ 2 = 3 := Real.sq_sqrt (by norm_num)
+      have h3_gt : 1 < Real.sqrt 3 := by
+        have h0 : 0 ≤ Real.sqrt 3 := Real.sqrt_nonneg 3
+        nlinarith only [h3, h0]
+      have hs_eq : s = 2 + Real.sqrt 3 := by
+        simp only [cayleyMengerPoly] at hcm
+        have hfac : (s - (2 + Real.sqrt 3)) * (s - (2 - Real.sqrt 3)) = 0 := by nlinarith only [h3, hcm]
+        have hpos2 : 0 < s - (2 - Real.sqrt 3) := by linarith only [hs, h3_gt]
+        nlinarith only [hfac, hpos2]
+      obtain ⟨f, hf_iso, hf_map⟩ := exists_isometry_of_sq_dist_eq q seedKite (fun i j => by
+        by_cases hij : i = j
+        · subst hij; simp
+        · rw [seedKite_dist_sq i j hij, hq_dist i j hij, hs_eq]; rfl)
+        (by rw [h01, h02, h12]; norm_num)
+      exact ⟨f, hf_iso, Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨hs_eq, fun i => ⟨permFun σ i, hf_map i⟩⟩))))⟩
+    · -- k = 5: seedCompP3, s = 2 + √3
+      have h01 : dist (q 0) (q 1) ^ 2 = 1 := by simpa [edgeAt, seedPat] using hq_dist 0 1 (by decide)
+      have h02 : dist (q 0) (q 2) ^ 2 = 1 := by simpa [edgeAt, seedPat] using hq_dist 0 2 (by decide)
+      have h03 : dist (q 0) (q 3) ^ 2 = s := by simpa [edgeAt, seedPat] using hq_dist 0 3 (by decide)
+      have h12 : dist (q 1) (q 2) ^ 2 = s := by simpa [edgeAt, seedPat] using hq_dist 1 2 (by decide)
+      have h13 : dist (q 1) (q 3) ^ 2 = s := by simpa [edgeAt, seedPat] using hq_dist 1 3 (by decide)
+      have h23 : dist (q 2) (q 3) ^ 2 = s := by simpa [edgeAt, seedPat] using hq_dist 2 3 (by decide)
+      rw [h01, h02, h03, h12, h13, h23] at hcm
+      have h3 : Real.sqrt 3 ^ 2 = 3 := Real.sq_sqrt (by norm_num)
+      have h3_gt : 1 < Real.sqrt 3 := by
+        have h0 : 0 ≤ Real.sqrt 3 := Real.sqrt_nonneg 3
+        nlinarith only [h3, h0]
+      have hs_eq : s = 2 + Real.sqrt 3 := by
+        simp only [cayleyMengerPoly] at hcm
+        have hquad : s ^ 2 - 4 * s + 1 = 0 := by
+          have hfac : -2 * s * (s ^ 2 - 4 * s + 1) = 0 := by linarith
+          nlinarith only [hs, hfac]
+        have hfac : (s - (2 + Real.sqrt 3)) * (s - (2 - Real.sqrt 3)) = 0 := by nlinarith only [h3, hquad]
+        have hpos2 : 0 < s - (2 - Real.sqrt 3) := by linarith only [hs, h3_gt]
+        nlinarith only [hfac, hpos2]
+      obtain ⟨f, hf_iso, hf_map⟩ := exists_isometry_of_sq_dist_eq q seedCompP3 (fun i j => by
+        by_cases hij : i = j
+        · subst hij; simp
+        · rw [seedCompP3_dist_sq i j hij, hq_dist i j hij, hs_eq]; rfl)
+        (by rw [h01, h02, h12, hs_eq]; nlinarith only [h3])
+      exact ⟨f, hf_iso, Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨hs_eq, fun i => ⟨permFun σ i, hf_map i⟩⟩))))⟩
 
 /-- Any 8-point set `A ⊂ ℝ²` with `distinctDistances A ≤ 3` can be rescaled and moved to an
 8-point set `A'` with `HasThreeSqDists A' s t` (`1 < s < t`) containing one of the six seeds. -/
@@ -1374,7 +1877,146 @@ lemma eight_pts_has_canonical_seed {A : Finset Plane} (hcard : A.card = 8)
        (s = phi ^ 2 ∧ ∀ i, seedPent4 i ∈ A') ∨
        (s = 2 + Real.sqrt 3 ∧ ∀ i, seedKite i ∈ A') ∨
        (s = 2 + Real.sqrt 3 ∧ ∀ i, seedCompP3 i ∈ A')) := by
-  sorry
+  classical
+  have hmem_dist : ∀ {x y : Plane}, x ∈ A → y ∈ A → x ≠ y → dist x y ∈ distanceSet A := by
+    intro x y hx hy hxy
+    exact Finset.mem_image.mpr ⟨(x, y), Finset.mem_offDiag.mpr ⟨hx, hy, hxy⟩, rfl⟩
+  have hDne : (distanceSet A).Nonempty := by
+    obtain ⟨a, ha, b, hb, hab⟩ := Finset.one_lt_card.mp (by omega : 1 < A.card)
+    exact ⟨dist a b, hmem_dist ha hb hab⟩
+  have hpos_mem : ∀ d ∈ distanceSet A, 0 < d := by
+    intro d hd
+    rcases Finset.mem_image.mp hd with ⟨⟨x, y⟩, hxy, rfl⟩
+    exact dist_pos.mpr (Finset.mem_offDiag.mp hxy).2.2
+  let D : ℝ := (distanceSet A).max' hDne
+  have hDmem : D ∈ distanceSet A := Finset.max'_mem _ hDne
+  have hDpos : 0 < D := hpos_mem D hDmem
+  have hleD : ∀ x ∈ A, ∀ y ∈ A, dist x y ≤ D := by
+    intro x hx y hy
+    by_cases hxy : x = y
+    · subst hxy; rw [dist_self]; exact hDpos.le
+    · exact Finset.le_max' _ _ (hmem_dist hx hy hxy)
+  obtain ⟨Q, hQsub, hQcard, hQlt⟩ := diam_exists_indep_four hcard hDpos hleD
+  let eQ : Q ≃ Fin 4 := Q.equivFinOfCardEq hQcard
+  let q : Fin 4 → Plane := fun i => (eQ.symm i).1
+  have hq_mem : ∀ i, q i ∈ Q := fun i => (eQ.symm i).2
+  have hq_inj : Function.Injective q := fun i j h =>
+    eQ.symm.injective (Subtype.ext h)
+  let S' : Finset ℝ := (distanceSet A).erase D
+  have hq_dist_S' : ∀ i j : Fin 4, i ≠ j → dist (q i) (q j) ∈ S' := by
+    intro i j hij
+    refine Finset.mem_erase.mpr ⟨?_, hmem_dist (hQsub (hq_mem i)) (hQsub (hq_mem j)) (fun h => hij (hq_inj h))⟩
+    exact ne_of_lt (hQlt _ (hq_mem i) _ (hq_mem j))
+  have hS'_card_ge : 2 ≤ S'.card := by
+    by_contra hlt
+    have hle1 : S'.card ≤ 1 := by omega
+    have heq_all : ∀ i j : Fin 4, i ≠ j → dist (q i) (q j) = dist (q 0) (q 1) := fun i j hij =>
+      Finset.card_le_one.mp hle1 _ (hq_dist_S' i j hij) _ (hq_dist_S' 0 1 (by decide))
+    set m := dist (q 0) (q 1)
+    have hm_pos : 0 < m := dist_pos.mpr (fun h => absurd (hq_inj h) (by decide))
+    have hcm := AquiferMemo.cayleyMengerPoly_eq_zero (q 0) (q 1) (q 2) (q 3)
+    rw [heq_all 0 2 (by decide), heq_all 0 3 (by decide), heq_all 1 2 (by decide),
+        heq_all 1 3 (by decide), heq_all 2 3 (by decide)] at hcm
+    have h4 : cayleyMengerPoly (m ^ 2) (m ^ 2) (m ^ 2) (m ^ 2) (m ^ 2) (m ^ 2) = 4 * m ^ 6 := by
+      simp only [cayleyMengerPoly]; ring
+    rw [h4] at hcm
+    have : 0 < 4 * m ^ 6 := by positivity
+    linarith
+  have hS'_card : S'.card = 2 := by
+    have hcard_er : S'.card = (distanceSet A).card - 1 := Finset.card_erase_of_mem hDmem
+    change (distanceSet A).card ≤ 3 at hdist
+    omega
+  let e' : Fin 2 ↪o ℝ := S'.orderEmbOfFin hS'_card
+  let d₁ : ℝ := e' 0
+  let d₂ : ℝ := e' 1
+  have hd12 : d₁ < d₂ := e'.strictMono (by decide)
+  have hd1S' : d₁ ∈ S' := Finset.orderEmbOfFin_mem S' hS'_card 0
+  have hd2S' : d₂ ∈ S' := Finset.orderEmbOfFin_mem S' hS'_card 1
+  have hd1_pos : 0 < d₁ := hpos_mem d₁ (Finset.mem_of_mem_erase hd1S')
+  have hd2_lt_D : d₂ < D :=
+    lt_of_le_of_ne (Finset.le_max' _ _ (Finset.mem_of_mem_erase hd2S'))
+      (Finset.ne_of_mem_erase hd2S')
+  have hS'_eq : S' = {d₁, d₂} := by
+    refine (Finset.eq_of_subset_of_card_le ?_ ?_).symm
+    · intro x hx
+      simp only [Finset.mem_insert, Finset.mem_singleton] at hx
+      rcases hx with rfl | rfl
+      · exact hd1S'
+      · exact hd2S'
+    · rw [hS'_card, Finset.card_pair (ne_of_lt hd12)]
+  let c : ℝ := 1 / d₁
+  have hc_pos : 0 < c := by positivity
+  let sc : Plane → Plane := fun x => c • x
+  have hsc_dist : ∀ x y, dist (sc x) (sc y) = c * dist x y := by
+    intro x y
+    simp only [sc, dist_smul₀, Real.norm_eq_abs, abs_of_pos hc_pos]
+  have hsc_inj : Function.Injective sc := by
+    intro x y hxy
+    have h0 : dist (sc x) (sc y) = 0 := by rw [hxy, dist_self]
+    rw [hsc_dist] at h0
+    have hd0 : dist x y = 0 := (mul_eq_zero.mp h0).resolve_left (ne_of_gt hc_pos)
+    exact dist_eq_zero.mp hd0
+  let A₁ : Finset Plane := A.image sc
+  have hA₁_card : A₁.card = 8 := by
+    rw [Finset.card_image_of_injective _ hsc_inj, hcard]
+  let s : ℝ := (d₂ / d₁) ^ 2
+  let t : ℝ := (D / d₁) ^ 2
+  have h1_lt_r : 1 < d₂ / d₁ := (one_lt_div hd1_pos).mpr hd12
+  have hr_lt_R : d₂ / d₁ < D / d₁ := div_lt_div_of_pos_right hd2_lt_D hd1_pos
+  have hs_gt : 1 < s := by
+    change 1 < (d₂ / d₁) ^ 2
+    nlinarith
+  have ht_gt : s < t := by
+    change (d₂ / d₁) ^ 2 < (D / d₁) ^ 2
+    nlinarith
+  have hA₁_three : HasThreeSqDists A₁ s t := by
+    intro x hx y hy hxy
+    rcases Finset.mem_image.mp hx with ⟨a, ha, rfl⟩
+    rcases Finset.mem_image.mp hy with ⟨b, hb, rfl⟩
+    have hab : a ≠ b := fun h => hxy (congrArg sc h)
+    have hd_mem : dist a b ∈ distanceSet A := hmem_dist ha hb hab
+    rw [hsc_dist]
+    by_cases hD : dist a b = D
+    · right; right; rw [hD]; simp only [c, t]; ring
+    · have hS'mem : dist a b ∈ S' := Finset.mem_erase.mpr ⟨hD, hd_mem⟩
+      rw [hS'_eq, Finset.mem_insert, Finset.mem_singleton] at hS'mem
+      rcases hS'mem with h1 | h2
+      · left; rw [h1]; simp only [c]; field_simp
+      · right; left; rw [h2]; simp only [c, s]; ring
+  let p : Fin 4 → Plane := fun i => sc (q i)
+  have hp_mem : ∀ i, p i ∈ A₁ := fun i =>
+    Finset.mem_image.mpr ⟨q i, hQsub (hq_mem i), rfl⟩
+  have hp_dist : ∀ i j : Fin 4, i ≠ j → dist (p i) (p j) ^ 2 = 1 ∨ dist (p i) (p j) ^ 2 = s := by
+    intro i j hij
+    have hmem := hq_dist_S' i j hij
+    rw [hS'_eq, Finset.mem_insert, Finset.mem_singleton] at hmem
+    simp only [p, hsc_dist]
+    rcases hmem with h1 | h2
+    · left; rw [h1]; simp only [c]; field_simp
+    · right; rw [h2]; simp only [c, s]; ring
+  obtain ⟨f, hf_iso, hf_cases⟩ := k4_classify_canonical hs_gt hp_dist
+  let A' : Finset Plane := A₁.image f
+  have hA'_card : A'.card = 8 := by
+    rw [Finset.card_image_of_injective _ f.injective, hA₁_card]
+  have hA'_three : HasThreeSqDists A' s t := by
+    intro x hx y hy hxy
+    rcases Finset.mem_image.mp hx with ⟨a, ha, rfl⟩
+    rcases Finset.mem_image.mp hy with ⟨b, hb, rfl⟩
+    have hab : a ≠ b := fun h => hxy (congrArg f h)
+    rw [hf_iso a b]
+    exact hA₁_three a ha b hb hab
+  have hseed_mem : ∀ {g : Fin 4 → Plane}, (∀ i, ∃ j, f (p j) = g i) → ∀ i, g i ∈ A' := by
+    intro g hg i
+    rcases hg i with ⟨j, hj⟩
+    exact Finset.mem_image.mpr ⟨p j, hp_mem j, hj⟩
+  refine ⟨A', s, t, hA'_card, hs_gt, ht_gt, hA'_three, ?_⟩
+  rcases hf_cases with ⟨hs2, h⟩ | ⟨hs3, h⟩ | ⟨hs3, h⟩ | ⟨hsphi, h⟩ | ⟨hsk, h⟩ | ⟨hsc, h⟩
+  · exact Or.inl ⟨hs2, hseed_mem h⟩
+  · exact Or.inr (Or.inl ⟨hs3, hseed_mem h⟩)
+  · exact Or.inr (Or.inr (Or.inl ⟨hs3, hseed_mem h⟩))
+  · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨hsphi, hseed_mem h⟩)))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨hsk, hseed_mem h⟩))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨hsc, hseed_mem h⟩))))
 
 -- ### Section 4: Exact ring arithmetic (`ℤ`, `ℤ[√3]`, `ℤ[φ]`) and Cayley–Menger scaling
 
