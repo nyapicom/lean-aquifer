@@ -32,3 +32,12 @@
   - `get` で `EuclideanGeometry.NonTrilinear`, `EuclideanGeometry.ConvexIndep`, `EuclideanGeometry.HasConvexNGon`, `Set.Triplewise` の引数順・定義を確認。
 - 再利用メモ項目: `AquiferMemo.planeOrient`, `AquiferMemo.not_mem_convexHull_of_linear_lt`。
 - friction: なし（0 件、費用: 0）。
+
+## Work 節 2
+
+- 証明済み（1 補題）: `cups_caps_theorem`（`mem_cardSet_upper` と合わせて最終 `check(only=["cups_caps_theorem", "mem_cardSet_upper"], suggest=False)` で 0 error / 0 warning / `sorry_decls: []` を確認）。`k + l` に関する強帰納法、`k = 2` / `l = 2` の基底、`k, l ≥ 3` で `(k-1)`-cup 右端点集合 `E` による分割 `P = R ⊔ E`、および `NonTrilinear` → `planeOrient ≠ 0` → `slope a b ≠ slope b c` からの `isCup_of_adj` / `isCap_of_adj` 右・左延長で証明。
+- 効いた検索・取得:
+  - `search(name="NonTrilinear Collinear planeOrient", query="NonTrilinear collinear planeOrient 0")` で `AquiferMemo.collinear_of_planeOrient_eq_zero` を取得。
+  - `search(name="choose_succ_succ")`・`search(name="Finset.card_sdiff")` で `Nat.choose_succ_succ` と `Finset.card_sdiff_add_card_eq_card` を確認。
+- 再利用メモ項目: `AquiferMemo.collinear_of_planeOrient_eq_zero`（および節 1 経由の `AquiferMemo.planeOrient`）。
+- friction: なし（0 件、費用: 0）。

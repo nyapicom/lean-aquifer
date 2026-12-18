@@ -466,7 +466,195 @@ lemma cups_caps_theorem :
       EuclideanGeometry.NonTrilinear (P : Set ℝ²) →
       (k + l - 4).choose (k - 2) + 1 ≤ P.card →
       HasCup k P ∨ HasCap l P := by
-  sorry
+  classical
+  have two_pts : ∀ {P : Finset ℝ²}, XDistinct P → 2 ≤ P.card →
+      ∃ a ∈ P, ∃ b ∈ P, a.ofLp 0 < b.ofLp 0 := by
+    intro P hX hcard
+    rcases Finset.card_pos.mp (by omega : 0 < P.card) with ⟨x, hx⟩
+    rcases Finset.card_pos.mp (by rw [Finset.card_erase_of_mem hx]; omega : 0 < (P.erase x).card) with ⟨y, hy⟩
+    rw [Finset.mem_erase] at hy
+    have hne : x.ofLp 0 ≠ y.ofLp 0 := fun h => hy.1 (hX x hx y hy.2 h).symm
+    rcases lt_or_gt_of_ne hne with hxy | hyx
+    · exact ⟨x, hx, y, hy.2, hxy⟩
+    · exact ⟨y, hy.2, x, hx, hyx⟩
+  have base_cup : ∀ {l : ℕ} {P : Finset ℝ²}, 2 ≤ l → XDistinct P →
+      (2 + l - 4).choose (2 - 2) + 1 ≤ P.card → HasCup 2 P := by
+    intro l P hl hX hcard
+    have h2 : 2 ≤ P.card := by simpa using hcard
+    rcases two_pts hX h2 with ⟨a, ha, b, hb, hab⟩
+    refine ⟨![a, b], fun i => by fin_cases i <;> assumption, ?_, ?_⟩
+    · intro i j hij
+      fin_cases i <;> fin_cases j <;> simp_all
+    · intro i j m hij hjm
+      omega
+  have base_cap : ∀ {k : ℕ} {P : Finset ℝ²}, 2 ≤ k → XDistinct P →
+      (k + 2 - 4).choose (k - 2) + 1 ≤ P.card → HasCap 2 P := by
+    intro k P hk hX hcard
+    have hEq : k + 2 - 4 = k - 2 := by omega
+    have h2 : 2 ≤ P.card := by
+      rw [hEq, Nat.choose_self] at hcard
+      exact hcard
+    rcases two_pts hX h2 with ⟨a, ha, b, hb, hab⟩
+    refine ⟨![a, b], fun i => by fin_cases i <;> assumption, ?_, ?_⟩
+    · intro i j hij
+      fin_cases i <;> fin_cases j <;> simp_all
+    · intro i j m hij hjm
+      omega
+  have main : ∀ s k l : ℕ, k + l = s → 2 ≤ k → 2 ≤ l → ∀ P : Finset ℝ²,
+      XDistinct P →
+      EuclideanGeometry.NonTrilinear (P : Set ℝ²) →
+      (k + l - 4).choose (k - 2) + 1 ≤ P.card →
+      HasCup k P ∨ HasCap l P := by
+    intro s
+    induction s using Nat.strong_induction_on with
+    | ind s ih =>
+      intro k l hsum hk hl P hX hNT hcard
+      by_cases hk2 : k = 2
+      · subst hk2
+        exact Or.inl (base_cup hl hX hcard)
+      · by_cases hl2 : l = 2
+        · subst hl2
+          exact Or.inr (base_cap hk hX hcard)
+        · have hk3 : 3 ≤ k := by omega
+          have hl3 : 3 ≤ l := by omega
+          let E : Finset ℝ² :=
+            P.filter (fun p => ∃ f : Fin (k - 1) → ℝ²,
+              (∀ i, f i ∈ P) ∧ IsCup f ∧ f ⟨k - 2, by omega⟩ = p)
+          let R : Finset ℝ² := P \ E
+          have hEP : E ⊆ P := Finset.filter_subset _ P
+          have hRP : R ⊆ P := Finset.sdiff_subset
+          have hXR : XDistinct R := fun a ha b hb => hX a (hRP ha) b (hRP hb)
+          have hXE : XDistinct E := fun a ha b hb => hX a (hEP ha) b (hEP hb)
+          have hNTR : EuclideanGeometry.NonTrilinear (R : Set ℝ²) :=
+            fun a ha b hb c hc => hNT (hRP ha) (hRP hb) (hRP hc)
+          have hNTE : EuclideanGeometry.NonTrilinear (E : Set ℝ²) :=
+            fun a ha b hb c hc => hNT (hEP ha) (hEP hb) (hEP hc)
+          have hsplit : R.card + E.card = P.card := Finset.card_sdiff_add_card_eq_card hEP
+          have hchoose : (k + l - 4).choose (k - 2) =
+              (k + l - 5).choose (k - 3) + (k + l - 5).choose (k - 2) := by
+            have h1 : k + l - 4 = (k + l - 5) + 1 := by omega
+            have h2 : k - 2 = (k - 3) + 1 := by omega
+            rw [h1, h2, Nat.choose_succ_succ]
+          by_cases hR : (k + l - 5).choose (k - 3) + 1 ≤ R.card
+          · have hR' : ((k - 1) + l - 4).choose ((k - 1) - 2) + 1 ≤ R.card := by
+              have ha : (k - 1) + l - 4 = k + l - 5 := by omega
+              have hb : (k - 1) - 2 = k - 3 := by omega
+              rw [ha, hb]
+              exact hR
+            rcases ih (s - 1) (by omega) (k - 1) l (by omega) (by omega) hl R hXR hNTR hR' with
+              ⟨f, hfR, hfcup⟩ | ⟨g, hgR, hgcap⟩
+            · exfalso
+              have hmemR : f ⟨k - 2, by omega⟩ ∈ R := hfR ⟨k - 2, by omega⟩
+              have hnotE : f ⟨k - 2, by omega⟩ ∉ E := (Finset.mem_sdiff.mp hmemR).2
+              apply hnotE
+              refine Finset.mem_filter.mpr ⟨hRP hmemR, f, fun i => hRP (hfR i), hfcup, rfl⟩
+            · exact Or.inr ⟨g, fun i => hRP (hgR i), hgcap⟩
+          · have hE : (k + l - 5).choose (k - 2) + 1 ≤ E.card := by omega
+            have hE' : (k + (l - 1) - 4).choose (k - 2) + 1 ≤ E.card := by
+              have ha : k + (l - 1) - 4 = k + l - 5 := by omega
+              rw [ha]
+              exact hE
+            rcases ih (s - 1) (by omega) k (l - 1) (by omega) hk (by omega) E hXE hNTE hE' with
+              ⟨f, hfE, hfcup⟩ | ⟨g, hgE, hgcap⟩
+            · exact Or.inl ⟨f, fun i => hEP (hfE i), hfcup⟩
+            · have hbE : g ⟨0, by omega⟩ ∈ E := hgE ⟨0, by omega⟩
+              rcases Finset.mem_filter.mp hbE with ⟨hbP, f, hfP, hfcup, hfeq⟩
+              let a : ℝ² := f ⟨k - 3, by omega⟩
+              let b : ℝ² := g ⟨0, by omega⟩
+              let c : ℝ² := g ⟨1, by omega⟩
+              have haP : a ∈ P := hfP ⟨k - 3, by omega⟩
+              have hcP : c ∈ P := hEP (hgE ⟨1, by omega⟩)
+              have hab_x : a.ofLp 0 < b.ofLp 0 := by
+                have hlt : (⟨k - 3, by omega⟩ : Fin (k - 1)) < ⟨k - 2, by omega⟩ :=
+                  Fin.lt_def.mpr (by simp; omega)
+                simpa [a, b, hfeq] using hfcup.1 hlt
+              have hbc_x : b.ofLp 0 < c.ofLp 0 := by
+                have hlt : (⟨0, by omega⟩ : Fin (l - 1)) < ⟨1, by omega⟩ :=
+                  Fin.lt_def.mpr (by simp)
+                exact hgcap.1 hlt
+              have hab : a ≠ b := fun h => by
+                have := congrArg (fun p : ℝ² => p.ofLp 0) h
+                linarith
+              have hbc : b ≠ c := fun h => by
+                have := congrArg (fun p : ℝ² => p.ofLp 0) h
+                linarith
+              have hac : a ≠ c := fun h => by
+                have := congrArg (fun p : ℝ² => p.ofLp 0) h
+                linarith
+              have hncol : ¬ Collinear ℝ ({a, b, c} : Set ℝ²) :=
+                hNT haP hbP hcP hab hbc hac
+              have hor : AquiferMemo.planeOrient a b c ≠ 0 :=
+                fun h0 => hncol (AquiferMemo.collinear_of_planeOrient_eq_zero h0)
+              have hne_slope : slope a b ≠ slope b c :=
+                mt (planeOrient_and_slope_between hab_x hbc_x).2.2.1.mpr hor
+              rcases lt_or_gt_of_ne hne_slope with hsl | hsl
+              · left
+                let f' : Fin k → ℝ² := fun i =>
+                  if hi : i.val < k - 1 then f ⟨i.val, hi⟩ else c
+                refine ⟨f', fun i => ?_, isCup_of_adj ?_ ?_⟩
+                · dsimp [f']
+                  split_ifs <;> [exact hfP _; exact hcP]
+                · intro i j hij
+                  dsimp [f']
+                  split_ifs with hi hj
+                  · exact hfcup.1 (Fin.lt_def.mpr hij)
+                  · have hle : (⟨i.val, hi⟩ : Fin (k - 1)) ≤ ⟨k - 2, by omega⟩ :=
+                      Fin.le_def.mpr (by simp; omega)
+                    have hxle : (f ⟨i.val, hi⟩).ofLp 0 ≤ b.ofLp 0 := by
+                      simpa [b, hfeq] using hfcup.1.monotone hle
+                    exact lt_of_le_of_lt hxle hbc_x
+                  · omega
+                  · omega
+                · intro i hi
+                  dsimp [f']
+                  by_cases hik : i + 2 < k - 1
+                  · have hi0 : i < k - 1 := by omega
+                    have hi1 : i + 1 < k - 1 := by omega
+                    simp only [hi0, hi1, hik, ↓reduceDIte]
+                    exact hfcup.2 ⟨i, hi0⟩ ⟨i + 1, hi1⟩ ⟨i + 2, hik⟩
+                      (Fin.lt_def.mpr (by simp)) (Fin.lt_def.mpr (by simp))
+                  · have hik0 : i < k - 1 := by omega
+                    have hik1 : i + 1 < k - 1 := by omega
+                    have hik2 : ¬ (i + 2 < k - 1) := hik
+                    simp only [hik0, hik1, hik2, ↓reduceDIte]
+                    have heq0 : (⟨i, hik0⟩ : Fin (k - 1)) = ⟨k - 3, by omega⟩ := by
+                      ext; simp; omega
+                    have heq1 : (⟨i + 1, hik1⟩ : Fin (k - 1)) = ⟨k - 2, by omega⟩ := by
+                      ext; simp; omega
+                    rw [heq0, heq1, hfeq]
+                    exact hsl
+              · right
+                let g' : Fin l → ℝ² := fun i =>
+                  if hi : i.val = 0 then a else g ⟨i.val - 1, by omega⟩
+                refine ⟨g', fun i => ?_, isCap_of_adj ?_ ?_⟩
+                · dsimp [g']
+                  split_ifs <;> [exact haP; exact hEP (hgE _)]
+                · intro i j hij
+                  dsimp [g']
+                  split_ifs with hi hj
+                  · omega
+                  · have hle : (⟨0, by omega⟩ : Fin (l - 1)) ≤ ⟨j.val - 1, by omega⟩ :=
+                      Fin.le_def.mpr (by simp)
+                    have hxle : b.ofLp 0 ≤ (g ⟨j.val - 1, by omega⟩).ofLp 0 := by
+                      simpa [b] using hgcap.1.monotone hle
+                    exact lt_of_lt_of_le hab_x hxle
+                  · omega
+                  · exact hgcap.1 (Fin.lt_def.mpr (by simp; omega))
+                · intro i hi
+                  by_cases hi0 : i = 0
+                  · subst hi0
+                    have h0 : g' ⟨0, by omega⟩ = a := by simp [g']
+                    have h1 : g' ⟨0 + 1, by omega⟩ = g ⟨0, by omega⟩ := by simp [g']
+                    have h2 : g' ⟨0 + 2, by omega⟩ = g ⟨1, by omega⟩ := by simp [g']
+                    rw [h0, h1, h2]
+                    exact hsl
+                  · have h0 : g' ⟨i, by omega⟩ = g ⟨i - 1, by omega⟩ := by simp [g', hi0]
+                    have h1 : g' ⟨i + 1, by omega⟩ = g ⟨i, by omega⟩ := by simp [g']
+                    have h2 : g' ⟨i + 2, by omega⟩ = g ⟨i + 1, by omega⟩ := by simp [g']
+                    rw [h0, h1, h2]
+                    exact hgcap.2 ⟨i - 1, by omega⟩ ⟨i, by omega⟩ ⟨i + 1, by omega⟩
+                      (Fin.lt_def.mpr (by simp; omega)) (Fin.lt_def.mpr (by simp))
+  exact fun k l hk hl P hX hNT hcard => main (k + l) k l rfl hk hl P hX hNT hcard
 
 /-- Upper bound witness: `choose (2n - 4) (n - 2) + 1 ∈ Erdos107.cardSet n` for `n ≥ 3`. -/
 lemma mem_cardSet_upper {n : ℕ} (hn : 3 ≤ n) :
