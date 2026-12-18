@@ -38,11 +38,11 @@ Query tip: describe *what you want to show* in mathematical English or as a Lean
 - **Prior art first**: `search(source="erdos:N")` then `name="<tail>"` for the candidate row only (avoid `detail=True` on whole files; `detail` is a bool `True`/`False`). Check `external_proof`, `upstream_formal_proof`, `upstream_pr`, `work_proof`, `public_proofs*`, `palomar`, `prior_art`.
 - **Paper reading (if needed)**: delegate to `paper-reader` (`sonnet` / `agy`: `Model="flash"`, no MCP). It extracts text first (`render_pdf.swift --text`) and renders only needed pages as JPEG, returning notes path + ≤15-line summary.
 - **Discovery**: call `attempt_list` and 2–3 `search(query=...)` in parallel on the main proof ideas.
-- **Sketch & verify numerically**: write a 5–15 line informal proof sketch at the top of the work file; for inequalities/constants, sanity-check with a short Python script before writing Lean.
+- **Sketch & verify numerically**: write a 5–15 line informal proof sketch at the top of the work file; for inequalities/constants, sanity-check with a short Python script before writing Lean. Keep parent numerical/web exploration within ~15 turns / ~100k context — offload heavy search to a `flash` subagent, and checkpoint (`/clear`) after Plan whenever the proof exceeds ~150 lines.
 - **Skeleton**: turn the sketch into top-level `lemma`s with docstrings + `sorry`, prove the target from them, and confirm with `check`. Group helpers into cohesive sections (3–6 lemmas, ~100–300 lines per section).
 
 ### 2. Work (per section)
-- Hand each section to `lean-worker` (`inherit` for hard math sections; `sonnet` / `agy`: `Model="flash"` for routine/computational sections). For small problems (≤150 lines and ≤4 `sorry`s), the parent may finish directly without spawning subagents.
+- Hand each section to `lean-worker` (`inherit` for hard math sections; `sonnet` / `agy`: `Model="flash"` for routine/computational sections). Only finish directly in the parent for small problems (≤150 lines, ≤4 `sorry`s, and parent context ≤80k).
 - Per `sorry`: `check(only=[...])` → try trivial tactics directly (`rfl`, `simp`, `ring`, `linarith`, `nlinarith`, `positivity`, `omega`, `norm_num`, `field_simp`, `grind`, `aesop`) → 1–2 `search` calls → up to 3 candidates → split big steps into top-level helpers.
 - The worker commits after passing `check`; the parent does not re-run `check` on every clean section.
 

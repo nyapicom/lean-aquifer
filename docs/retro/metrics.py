@@ -43,6 +43,13 @@ def size(rel: str) -> int:
     return p.stat().st_size if p.exists() else 0
 
 
+def last_retro_file() -> Path | None:
+    # 2026-12-02.md, then 2026-12-02-2.md (a plain name sort puts "-2" first)
+    retros = sorted((ROOT / "docs/retro").glob("20*.md"),
+                    key=lambda p: (p.stem[:10], int(p.stem[11:] or 1)))
+    return retros[-1] if retros else None
+
+
 def repo_part() -> None:
     print("## repo")
     total = sum(size(f) for f in ALWAYS_READ)
@@ -65,16 +72,14 @@ def repo_part() -> None:
     print(f"open fix candidates in the plan: {len(open_cands)}")
     if size("docs/development-plan.md") > PLAN_LIMIT:
         print(f"WARNING: the development plan is over {PLAN_LIMIT} bytes; move what is done to the logs (ADR 0025)")
-    # 2026-12-02.md, then 2026-12-02-2.md (a plain name sort puts "-2" first)
-    retros = sorted((ROOT / "docs/retro").glob("20*.md"),
-                    key=lambda p: (p.stem[:10], int(p.stem[11:] or 1)))
-    last_mtime = retros[-1].stat().st_mtime if retros else 0
+    last_retro = last_retro_file()
+    last_mtime = last_retro.stat().st_mtime if last_retro else 0
     logs = [p for p in (ROOT / "dogfood/log").glob("20*.md") if p.stat().st_mtime > last_mtime]
-    print(f"last retro: {retros[-1].name if retros else '-'}; dogfood logs changed since: {len(logs)}")
+    print(f"last retro: {last_retro.name if last_retro else '-'}; dogfood logs changed since: {len(logs)}")
     catches = ROOT / "docs/retro/catches.md"
     if catches.exists():
         rows = [l for l in catches.read_text().splitlines() if re.match(r"\| 20\d\d-", l)]
-        print(f"user catches: {len(rows)} total, {len(rows) - catches_at(retros[-1]) if retros else len(rows)}"
+        print(f"user catches: {len(rows)} total, {len(rows) - catches_at(last_retro) if last_retro else len(rows)}"
               " added since the last retro was committed")
 
 
@@ -458,7 +463,7 @@ def agy_part(n: int) -> None:
     except PermissionError as e:
         print(f"## agy sessions (skipped: {e})")
         return
-    parsed: dict[str, tuple[dict, str, list[str]]] = {}
+    parsed: dict[str, tuple[dict, str, list[str], float]] = {}
     child_ids: set[str] = set()
     repo_marker = ROOT.name
     for d in dirs:
@@ -467,6 +472,7 @@ def agy_part(n: int) -> None:
             if not tf.is_file():
                 continue
             head_text = tf.read_text(errors="replace")
+            mtime = tf.stat().st_mtime
         except PermissionError:
             continue
         if repo_marker not in head_text:
@@ -474,9 +480,24 @@ def agy_part(n: int) -> None:
         m, ftype, subs = parse_agy_transcript(tf, d.name)
         if not m["turns"]:
             continue
-        parsed[d.name] = (m, ftype, subs)
+        parsed[d.name] = (m, ftype, subs, mtime)
         child_ids.update(subs)
-    parents = [cid for cid, (_, ftype, _) in parsed.items()
+    # Include subagents spawned by repo parents even if they only worked in another repo (e.g. publish-reviewer)
+    for cid in list(child_ids):
+        if cid in parsed:
+            continue
+        tf = brain / cid / ".system_generated/logs/transcript.jsonl"
+        try:
+            if not tf.is_file():
+                continue
+            mtime = tf.stat().st_mtime
+            m, ftype, subs = parse_agy_transcript(tf, cid)
+        except PermissionError:
+            continue
+        if m["turns"]:
+            parsed[cid] = (m, ftype, subs, mtime)
+            child_ids.update(subs)
+    parents = [cid for cid, (_, ftype, _, _) in parsed.items()
                if cid not in child_ids and ftype == "USER_INPUT"][-n:]
     if not parents:
         return
@@ -484,15 +505,25 @@ def agy_part(n: int) -> None:
     print(f"{'session':8} {'subs':>4} {'turns':>6} {'p_max':>7} {'eff_M':>6} {'sub%':>5} {'out':>7} {'nonTop':>6} {'ser%':>5}")
     all_parent: list[dict] = []
     all_sub: list[dict] = []
+    since_parent: list[dict] = []
+    since_sub: list[dict] = []
+    over_pmax: list[str] = []
+    last_retro = last_retro_file()
+    last_mtime = last_retro.stat().st_mtime if last_retro else 0.0
     heaviest_lbl, heaviest_eff, heaviest_m = "", 0.0, None
     newest_lbl, newest_m = "", None
     for pid in parents:
-        pm, _, subs = parsed[pid]
+        pm, _, subs, mtime = parsed[pid]
         sub_ms = [parsed[s][0] for s in subs if s in parsed]
         sm = merge_metrics(sub_ms)
         tot = merge_metrics([pm, sm])
         all_parent.append(pm)
         all_sub.extend(sub_ms)
+        if mtime > last_mtime + 60:
+            since_parent.append(pm)
+            since_sub.extend(sub_ms)
+            if pm["peak"] > 150000:
+                over_pmax.append(f"{pid[:8]}({pm['peak'] // 1000}k)")
         sub_pct = 100.0 * sm["eff"] / tot["eff"] if tot["eff"] else 0.0
         top_t = sum(cnt for mdl, cnt in tot["models"].items() if is_top_tier_model(mdl))
         non_top_pct = 100.0 * (tot["turns"] - top_t) / tot["turns"] if tot["turns"] else 0.0
@@ -517,6 +548,24 @@ def agy_part(n: int) -> None:
               f"output {100 * 5.0 * gt['out'] / ge:.0f}%")
         print(f"  efficiency: non-top turns {non_top_pct:.1f}%, "
               f"1-tool/turn serial {serial_pct:.1f}%")
+        if since_parent and last_retro:
+            sp = merge_metrics(since_parent)
+            ss = merge_metrics(since_sub)
+            st = merge_metrics([sp, ss])
+            s_top = sum(cnt for mdl, cnt in st["models"].items() if is_top_tier_model(mdl))
+            s_non = 100.0 * (st["turns"] - s_top) / st["turns"] if st["turns"] else 0.0
+            s_ser = 100.0 * st["serial_turns"] / st["tool_turns"] if st["tool_turns"] else 0.0
+            print(f"  since {last_retro.name} ({len(since_parent)} sessions): eff={st['eff'] / 1e6:.2f}M, "
+                  f"non-top {s_non:.1f}%, serial {s_ser:.1f}%")
+            alerts = []
+            if over_pmax:
+                alerts.append(f"p_max>150k: {', '.join(over_pmax)}")
+            if s_non < 30.0:
+                alerts.append(f"non-top {s_non:.1f}% < 30%")
+            if s_ser > 75.0:
+                alerts.append(f"serial {s_ser:.1f}% > 75%")
+            if alerts:
+                print(f"  [ALERT] {'; '.join(alerts)}")
     if heaviest_m:
         print_tool_breakdown(f"{heaviest_lbl} (heaviest)", heaviest_m)
     if newest_m and newest_lbl != heaviest_lbl:

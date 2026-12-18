@@ -19,15 +19,15 @@
 5. **ふりかえり**: 3 問ごと、またはおかしいと気づいた時点で [docs/retro/README.md](../docs/retro/README.md) に従い実施。1 回だけで再発しない候補（費用 10 未満）は捨てる。
 5a. **区間・役割別 subagent・モデル階層化・省トークン規約（ADR 0025・0026・0029・0030・0032）**:
    - **親セッションの責務**: Plan（先行調査・骨組み）、方針転換（Stuck の再計画）、Finish（`verify`・記録の `## 数字`・候補振り分け・開発計画）。最上位モデル（Opus 等）を使う。
-   - **役割別 subagent とモデル階層**（Claude は `.claude/agents/` で自動適用。**Antigravity CLI（`agy`）は `.claude/agents/` を読まないため、軽量段は `invoke_subagent` に必ず `Model="flash"` を明示する**（省略すると既定 `inherit` で最上位が回る）。Codex でも同じ階層化を適用）:
+   - **役割別 subagent とモデル階層**（Claude は `.claude/agents/` で自動適用。**`agy` は軽量段に `Model="flash"` を必ず明示**。省略すると既定 `inherit` で最上位が回る。Codex も同様）:
 
      | 段 | Agent | モデル（Claude / `agy`） | MCP | 粒度・条件 |
      |---|---|---|---|---|
-     | Plan 論文読み | `paper-reader` | `sonnet` / `flash` | なし | テキスト抽出優先。スキャンは必要ページだけ JPEG 描画 |
-     | Work の節 | `lean-worker` | 難所 `inherit` / 定型・計算節 `sonnet`・`flash` | 最小 5 ツール | **1 節 3〜6 補題（100〜300 行目安）**。全体 ≤150 行・`sorry` ≤4 の小問題は親で完結可 |
+     | Plan 論文・探索 | `paper-reader` / 探索 subagent | `sonnet` / `flash` | なし | 論文読解（テキスト優先）、または親 ~15 ターン／~100k 超の数値・Web 構成探索を分離 |
+     | Work の節 | `lean-worker` | 難所 `inherit` / 定型・計算節 `sonnet`・`flash` | 最小 5 ツール | **1 節 3〜6 補題（100〜300 行）**。全体 ≤150 行・`sorry` ≤4 かつ親 ≤80k の小問題のみ親完結可 |
      | Finish メモ移動 | `memo-mover` | `sonnet` / `flash` | 最小 3 ツール | 親はメモファイルを読まない |
-     | 改修の周 | `aquifer-fixer` | `sonnet` / `flash` | 最小 4 ツール | **同領域の候補 1〜3 件をバッチ**（≤25 ターン目安、部分読込徹底） |
-     | 投稿前レビュー | `publish-reviewer` | `sonnet` / `flash` | なし | README・yaml・docstring と Lean 証明の read-only 照合 |
+     | 改修の周 | `aquifer-fixer` | `sonnet` / `flash` | 最小 4 ツール | **同領域 1〜3 件をバッチ**（≤25 ターン目安、部分読込徹底） |
+     | 投稿・レビュー | 投稿 subagent / `publish-reviewer` | 投稿 `inherit`（定型・レビュー `sonnet` / `flash`） | 最小 / なし | Finish 後の同一セッションで親 >80k なら投稿本体も fresh subagent へ委譲（または `/clear` 後） |
 
    - **重複 `check` の省略**: `lean-worker` が最終 `check` 通過後にコミットした節に対し、親は毎節 `check` をやり直さない（最終 `verify` または詰まったときのみ `check`）。
    - **省トークン実行規約（全セッション・全 subagent 共通）**:
@@ -35,8 +35,8 @@
      - 既存ファイルの編集は `Edit` を使い、`Bash` heredoc（`cat <<'EOF'` / 長い `python3 - <<'EOF'`）での丸ごと書き出しを禁止する。
      - `search(source="erdos:N")` の詳細取得は `name="<主張の末尾>"` で 1 行だけ引く（全行 `detail=True` は使わない）。
      - エラー修正だけの `check` は `suggest=False`、長いファイルは `only=[...]` を使う。
-     - 5 分のキャッシュ TTL を跨ぐ巨大な単一出力や長時間待ちをセッション中盤に挟まない。
-   - **`/clear` の区切り**: Plan 後と Finish 後（改修の周・申請は 1 区切り）。区切りでは作業ファイル冒頭に「次:」（1〜3 行）を書いて in progress コミットし、ユーザーに `/clear` を伝える。
+     - **親コンテキスト上限（≤150k、ふりかえり 13）**: Plan の自力数値・Web 探索は ~15 ターン／~100k を超えたら `flash` subagent に逃がし、150 行超の証明は Plan 完了で必ず骨組み＋「次:」をコミットして `/clear` する。5 分 TTL を跨ぐ巨大出力・長時間待ちも避ける。
+   - **`/clear` の区切り**: Plan 後（150 行超は必須）と Finish 後（改修の周・申請は 1 区切り）。Finish 後に同一セッションで投稿を頼まれた場合、親 >80k なら fresh subagent に委譲するか `/clear` 後に進める。区切りでは作業ファイル冒頭に「次:」（1〜3 行）を書いて in progress コミットし `/clear` を伝える。
    - **MCP 再読み込み**: `server/aquifer_mcp/*.py` は自動再読み込みされる。応答に `server_stale` か `server_tools_changed` が出たときだけ `/mcp` 再接続を伝える（ADR 0022）。
 6. **投稿**: 上流にリンクも開いた PR もなく公開の Lean 証明もない研究結果を証明したら、その場で Palomar 申請まで進める。詳細手順・審査後の自動登録・上流 PR は [dogfood/PUBLISH.md](PUBLISH.md)（投稿するときだけ読む）。
 6a. **調べ物は Aquifer で（ADR 0028）**: Mathlib・served コーパス・メモ（`dogfood/Memo`）を `grep`/`find`/`sed`/`cat` で調べない（`dogfood/lookup_guard.py` が止める）。Aquifer で答えが出なければ `# aquifer-miss: <失敗した呼び出し>` を付けて通し、friction（費用付き）と `grep_outside` に記録する。Aquifer 開発時の読み取りは `# aquifer-dev: <理由>`、投稿リポジトリへの転写は `# aquifer-copy: <写し先>`（friction 外）。件数・行数確認や Lean 以外のファイル読み取りは許可される。`memo_reused` は Aquifer 経由で見つけたメモのみ数える。

@@ -8,6 +8,8 @@
 
 ## 2. リポジトリ作成と検証
 
+- **コンテキスト分離（ふりかえり 13）**: Finish 後の同一セッションで続けて投稿する場合、親コンテキストが 80k を超えていれば親で直接 40 ターン実行せず、fresh コンテキストの subagent に投稿本体を委譲するか `/clear` 後に進める。
+
 1. PalomarTemplate 形式の公開リポジトリ（`nyapicom/<repo>`）を作成。既存リポジトリの `.lake/packages` は `cp -c` で再利用可。
 2. 上流の主張や定義を写す読み取りは `# aquifer-copy: <写し先>` を付けて通し（friction に数えない）、served 環境で `type_of%` により主張の一致を確認する。
 3. `formalization.yaml` の要件:

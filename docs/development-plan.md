@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-18（Erdős 97 `variants.three_unit_distance` 完了: verify L1、メモ再利用 2・追加 14 計 658 件、friction 1 件、候補 3 件）
+最終更新: 2026-12-18（ふりかえり 13 完了: 探索予算上限・同一セッション投稿のコンテキスト分離・`metrics.py` 監視強化を適用、改修候補 3 → 2 件、97 `three_unit_distance` は Palomar `awaiting-review` へ進行）
 
 ## 目標と今の進め方
 
@@ -20,14 +20,15 @@
 
 - 動いているもの: MCP の `search`（goal・出典・名前・言葉。`AQUIFER_NL_MATHLIB=on` で Mathlib も対象、ADR 0023）、`check`（候補・`did_you_mean`・`deprecated`・欠落インスタンス）、`verify`、`get`・`expand`・`resolve`、試行の記録
 - 証明済み: `dogfood/*.lean`（44 ファイル）。メモは `dogfood/Memo/*.lean` の 21 分野・計 658 件（`search(source="memo")`）
-- 進め方（ADR 0032・ふりかえり 12）: 役割別 subagent とモデル階層（難所は最上位、定型 Work・論文読み・メモ移動・改修バッチ・投稿レビューは軽量モデル: Claude `sonnet` / `agy` は `Model="flash"` 明示）、並列呼び出し・`Edit` 差分編集・部分読込、MCP 既定 6 ツール（7.3k 字）、`metrics.py` で Claude / `agy` 双方の親+subagent 総実効トークンを監視
+- 進め方（ADR 0032・ふりかえり 12・13）: 役割別 subagent とモデル階層（難所は最上位、探索反復・定型 Work・論文読み・メモ移動・改修バッチ・投稿レビューは軽量モデル: Claude `sonnet` / `agy` は `Model="flash"` 明示）、親探索上限 ~15 ターン／~100k・150 行超の Plan 後 `/clear`・Finish 後 >80k 投稿の fresh subagent 分離、並列呼び出し・`Edit` 差分編集・部分読込、`metrics.py` で前回ふりかえり以降の `p_max`・`nonTop`・`serial` を自動監視
 
 ## 次の作業
 
-進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [12 回目](retro/2026-12-18.md)）。
+進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [13 回目](retro/2026-12-18-2.md)）。
 
 1. 次:
-   - ふりかえり 13（[ふりかえり手順](retro/README.md)。3 問サイクル完了: Erdős 97 `variants.three_equidistant`・158 `variants.isSidon`・97 `variants.three_unit_distance`。`/clear` 後に開始）
+   - 改修の周 27（`aquifer-fixer` 1 バッチ・`Model="flash"` で下の `[1|2]` 2 件を修正し候補 2 → 0 件にする。完了後 `/clear`）
+   - その後、次の 3 問サイクルへ（`erdos:unproven:98` から番号順で 2 問＋3 問に 1 問は「仮説: 図書館」`memo:targets:98`）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
@@ -35,11 +36,10 @@
 
 - `[1|2]` `work_proof` の未検出: `dogfood/Erdos156Ruzsa.lean` が `work_proof` に付かず `search(source="memo:targets:97")` / `erdos:156` に再出現（Erdős 158 `variants.isSidon`）
 - `[1|2]` `check` タイムアウト後の `aquifer-serve` バックグラウンド再起動中に再呼び出しすると即座に「再起動中」を返さず再び 60s ブロックする（Erdős 97 `variants.three_unit_distance`）
-- `[1|1]` 既存 served メモモジュール（`Memo/Plane.lean`）の `check(only=[...])` が `own_imports` 再コンパイル（~69s）になる（Erdős 91 `variants.nine`）
 
 ### 投稿の進行
 
-- 検証・審査待ち: Erdős 97 `variants.three_unit_distance`（`j8mpi64jtoyo`、[nyapicom/erdos97-three-unit-distance](https://github.com/nyapicom/erdos97-three-unit-distance) `3816156`、`verifying`）、Erdős 91 `variants.nine`（`tn1id744bssq`、[nyapicom/erdos91-nine](https://github.com/nyapicom/erdos91-nine) `ffb5848`、`awaiting-review`）、Erdős 91 `variants.eight`（`3gg2aft32yyr`、[nyapicom/erdos91-eight](https://github.com/nyapicom/erdos91-eight) `0f2d8eb`、`awaiting-review`）
+- 審査待ち（機械検証通過、`awaiting-review`）: Erdős 97 `variants.three_unit_distance`（`j8mpi64jtoyo`、[nyapicom/erdos97-three-unit-distance](https://github.com/nyapicom/erdos97-three-unit-distance) `3816156`）、Erdős 91 `variants.nine`（`tn1id744bssq`、[nyapicom/erdos91-nine](https://github.com/nyapicom/erdos91-nine) `ffb5848`）、Erdős 91 `variants.eight`（`3gg2aft32yyr`、[nyapicom/erdos91-eight](https://github.com/nyapicom/erdos91-eight) `0f2d8eb`）
 - 登録発行待ち（審査通過・`POST /register` 送信済み、`registered_url` 発行後に上流 PR を自動作成）: Erdős 90 `sawin_lattice_reduction`（`exlpeeg5eoj0`、`0b35548`）、Erdős 82 `variants.F_upper_bound`（`lx1fnzvgw3zt`、`f7fbaf8`）
 - 完了（登録・上流 PR マージ済み）: 30（#9195）・53（#9196）・59（#9197）・61 `erha89`（#9198）・`bnss23`（#9957）・`p5`（#10054）・65 `parts.i`（#10438）・80 `parts.i`（#10665）。70 `erdos_rado` は登録済み（上流は別証明 #8518）
 
