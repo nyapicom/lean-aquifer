@@ -1544,4 +1544,54 @@ theorem continuousOn_unitCircleInter {s : Set ℝ} {fp fq : ℝ → EuclideanSpa
 
 end ReflectionYAndUnitCircle
 
+section CollinearityAndCocyclic
+
+/-- Explicit 3×3 determinant of the matrix with rows `(x₁, y₁, z₁)`, `(x₂, y₂, z₂)`,
+`(x₃, y₃, z₃)`. Use with `det3_eq_zero_of_cospherical` or polynomial avoidance arguments for
+planar cocyclicity. -/
+def det3 (x1 y1 z1 x2 y2 z2 x3 y3 z3 : ℝ) : ℝ :=
+  x1 * (y2 * z3 - y3 * z2) - y1 * (x2 * z3 - x3 * z2) + z1 * (x2 * y3 - x3 * y2)
+
+/-- Three collinear points in `ℝ²` (`Collinear ℝ ({a, b, c} : Set (EuclideanSpace ℝ (Fin 2)))`)
+have zero planar orientation (`planeOrient a b c = 0`). Use as the converse of
+`collinear_of_planeOrient_eq_zero` to rule out collinearity by showing `planeOrient a b c ≠ 0`. -/
+theorem planeOrient_eq_zero_of_collinear {a b c : EuclideanSpace ℝ (Fin 2)}
+    (h : Collinear ℝ ({a, b, c} : Set (EuclideanSpace ℝ (Fin 2)))) :
+    planeOrient a b c = 0 := by
+  rw [collinear_iff_of_mem (Set.mem_insert a _)] at h
+  rcases h with ⟨v, hv⟩
+  rcases hv b (by simp) with ⟨rb, rfl⟩
+  rcases hv c (by simp) with ⟨rc, rfl⟩
+  simp [planeOrient, vadd_eq_add]
+  ring
+
+/-- Four cospherical points `a, b, c, e ∈ ℝ²` have vanishing lifted paraboloid 3×3 determinant
+`det3`. Use contrapositively (`det3 ≠ 0 → ¬ EuclideanGeometry.Cospherical {a, b, c, e}`) to prove
+no four points in a planar configuration are concyclic. -/
+theorem det3_eq_zero_of_cospherical {a b c e : EuclideanSpace ℝ (Fin 2)}
+    (h : EuclideanGeometry.Cospherical ({a, b, c, e} : Set (EuclideanSpace ℝ (Fin 2)))) :
+    det3
+      (b.ofLp 0 - a.ofLp 0) (b.ofLp 1 - a.ofLp 1)
+        ((b.ofLp 0 - a.ofLp 0) ^ 2 + (b.ofLp 1 - a.ofLp 1) ^ 2)
+      (c.ofLp 0 - a.ofLp 0) (c.ofLp 1 - a.ofLp 1)
+        ((c.ofLp 0 - a.ofLp 0) ^ 2 + (c.ofLp 1 - a.ofLp 1) ^ 2)
+      (e.ofLp 0 - a.ofLp 0) (e.ofLp 1 - a.ofLp 1)
+        ((e.ofLp 0 - a.ofLp 0) ^ 2 + (e.ofLp 1 - a.ofLp 1) ^ 2) = 0 := by
+  rw [EuclideanGeometry.cospherical_def] at h
+  rcases h with ⟨o, r, ho⟩
+  have hsq (p : EuclideanSpace ℝ (Fin 2))
+      (hp : p ∈ ({a, b, c, e} : Set (EuclideanSpace ℝ (Fin 2)))) :
+      (p.ofLp 0 - a.ofLp 0) ^ 2 + (p.ofLp 1 - a.ofLp 1) ^ 2 =
+        2 * (o.ofLp 0 - a.ofLp 0) * (p.ofLp 0 - a.ofLp 0) +
+          2 * (o.ofLp 1 - a.ofLp 1) * (p.ofLp 1 - a.ofLp 1) := by
+    have hpa : dist p o ^ 2 = dist a o ^ 2 := by
+      rw [ho p hp, ho a (by simp)]
+    rw [dist_sq_plane_eq, dist_sq_plane_eq] at hpa
+    linear_combination hpa
+  rw [hsq b (by simp), hsq c (by simp), hsq e (by simp)]
+  simp only [det3]
+  ring
+
+end CollinearityAndCocyclic
+
 end AquiferMemo

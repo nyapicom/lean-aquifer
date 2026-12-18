@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-18（改修の周 27 完了: `work_proof` 未検出・タイムアウト再起動中 `check` ブロックの 2 件を修正し候補 2 → 0 件、Python テスト 172 件・検索回帰 31/31 通過）
+最終更新: 2026-12-18（Erdős 98 `variants.upper_bound` を `verify` L1 通過・メモ 4 件追加、`AquiferMemo.Polynomial` 新設。改修候補 1 件）
 
 ## 目標と今の進め方
 
@@ -14,12 +14,12 @@
 |---|---|---|
 | 段階 1（解析） | 主張の完全一致重複は小さい（0.3%）。別々の形式化は正規化ではほぼ一致せず出典で束ねられる | [ADR 0007](decisions/0007-stage1-findings-and-direction.md)〜[0009](decisions/0009-l2-minimal.md)、`bench/stage1/` |
 | 段階 2（読み取り専用 MCP） | 基盤補題は見つかれば効く（T4 で約 22% 短縮）。AI が自発的に検索するかが律速 | [ADR 0010](decisions/0010-stage2-read-only-mcp.md)〜[0014](decisions/0014-natural-language-search.md)、`bench/` |
-| ドッグフーディング（44 問） | すべて verify L1（幾何 3 問＋Erdős 37 主張: 16〜97・156・158・168・329）。問題横断のメモ再利用 25 / 37（直近 9 問連続、`grep_outside` 19 問連続 0） | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
+| ドッグフーディング（45 問） | すべて verify L1（幾何 3 問＋Erdős 38 主張: 16〜98・156・158・168・329）。問題横断のメモ再利用 26 / 38（直近 10 問連続、`grep_outside` 20 問連続 0） | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
 
 ## 現在地
 
 - 動いているもの: MCP の `search`（goal・出典・名前・言葉。`AQUIFER_NL_MATHLIB=on` で Mathlib も対象、ADR 0023）、`check`（候補・`did_you_mean`・`deprecated`・欠落インスタンス）、`verify`、`get`・`expand`・`resolve`、試行の記録
-- 証明済み: `dogfood/*.lean`（44 ファイル）。メモは `dogfood/Memo/*.lean` の 21 分野・計 658 件（`search(source="memo")`）
+- 証明済み: `dogfood/*.lean`（45 ファイル）。メモは `dogfood/Memo/*.lean` の 22 分野・計 712 件（`search(source="memo")`）
 - 進め方（ADR 0032・ふりかえり 12・13）: 役割別 subagent とモデル階層（難所は最上位、探索反復・定型 Work・論文読み・メモ移動・改修バッチ・投稿レビューは軽量モデル: Claude `sonnet` / `agy` は `Model="flash"` 明示）、親探索上限 ~15 ターン／~100k・150 行超の Plan 後 `/clear`・Finish 後 >80k 投稿の fresh subagent 分離、並列呼び出し・`Edit` 差分編集・部分読込、`metrics.py` で前回ふりかえり以降の `p_max`・`nonTop`・`serial` を自動監視
 
 ## 次の作業
@@ -27,13 +27,14 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [13 回目](retro/2026-12-18-2.md)）。
 
 1. 次:
-   - 次の 3 問サイクルへ（`erdos:unproven:98` から番号順で 2 問＋3 問に 1 問は「仮説: 図書館」`memo:targets:98`）
+   - Erdős 98 `variants.upper_bound` の Palomar 申請（[dogfood/PUBLISH.md](../dogfood/PUBLISH.md)、`prior_art: none` の研究結果。新セッションまたは fresh subagent で実施）
+   - 申請後、3 問サイクルの 2 問目へ（`erdos:unproven:98` の次主張、および 3 問に 1 問は「仮説: 図書館」`memo:targets:98`）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
 周 19〜27 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
 
-- なし（周 27 で 2 → 0 件）
+- `[1|1]` `check`: 相対パスを渡すと失敗する（リポジトリルート基準での解決または案内強化）
 
 ### 投稿の進行
 
