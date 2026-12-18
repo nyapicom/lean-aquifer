@@ -1,6 +1,6 @@
 # Erdős 158 `variants.isSidon` — 無限 Sidon 集合の `liminf |A ∩ [0, N)| · N^(-1/2) = 0`
 
-結果: （Finish 後に記入）
+結果: `verify` L1（`Erdos158IsSidon.erdos_158_isSidon`、公理 `propext`・`Classical.choice`・`Quot.sound`、`compiled: true`）。メモ再利用 2 件（`AquiferMemo.sidon_liminf_ncard_div_sqrt_eq_zero`・`AquiferMemo.sidon_card_le_sqrt_add_rpow_add_one`、問題をまたぐ再利用）・メモ追加 2 件（`AquiferMemo.Counting` +1・`AquiferMemo.Sidon` +1、計 644 件）。同ファイルの強い主張 `variants.isSidon'` が上流最新版で Palomar 登録済み（`PALOMAR-2026-12-15-000008`、上流 PR #8280）かつ本主張はその系として述べられているため Palomar 申請は見送り（`prior_art: before`）。作業ファイル `dogfood/Erdos158IsSidon.lean`。
 
 仮説: 図書館（ADR 0031。3 問サイクルの 2 問目、`search(source="memo:targets:97")` から要の道具にメモが当たる番号順最初の主張を選ぶ）。
 
@@ -47,3 +47,27 @@
   - `server/.venv/bin/python dogfood/memo_sync.py`: `3 compiled+keyed`（`Counting` 54.0s, `Sidon` 56.8s, `Totient` 46.3s; total 158.4s）。
   - `check(file="/Users/admin/g/lean-aquifer/dogfood/Erdos158IsSidon.lean", suggest=False)`: `passed: true`、エラー 0・警告 0・`sorry` 0、`L1: 3`、`erdos_158_isSidon` の主張不変。
 - friction（Finish）: なし（費用: 0）。
+
+## 親の Finish
+
+- `verify(dogfood/Erdos158IsSidon.lean, declaration="Erdos158IsSidon.erdos_158_isSidon")`: 単独コンパイル通過（100 s、`trust: L1`、`compiled: true`、`uses_forbidden: false`、公理 `propext`・`Classical.choice`・`Quot.sound`）。
+- メモ再利用: 2 件（`AquiferMemo.sidon_liminf_ncard_div_sqrt_eq_zero`（Erdős 41 由来）・`AquiferMemo.sidon_card_le_sqrt_add_rpow_add_one`（Erdős 30 由来）、問題をまたぐ再利用）。メモ追加: 2 件（`AquiferMemo.Counting` 25 → 26 件・`AquiferMemo.Sidon` 77 → 78 件、メモ総数 642 → 644 件・21 分野）。
+- 投稿判断: `variants.isSidon` 自体には直接の `upstream_formal_proof` / PR リンクはないが、同ファイルの強い主張 `variants.isSidon'`（本主張の docstring でも「`erdos_158.isSidon'` の系」と明記）が上流最新版で Palomar 登録済み（`PALOMAR-2026-12-15-000008`、`ChironTheCentaur/formal-conjectures-proofs`）かつ PR #8280 があるため、Palomar 申請は見送り（`prior_art: before`）。
+- friction 振り分け: Plan の 1 件（`work_proof` 未検出による `Erdos156.variants.ruzsa_upper_bound` の `memo:targets:97` 再出現、費用 2）を開発計画の改修候補へ `[1|2]` として追加（候補計 2 件・費用計 3 のため改修の周は入れず次の問題へ）。
+- 周 26 の判定確認（2/3 問目）: `get`/`detail` 引数型エラー 0 件、`search(source=...)` 再起動ブロック 0 件。
+
+## 数字
+check: ?
+verify: 1
+search_query: ?
+search_name: ?
+search_source: ?
+grep_outside: 0
+papers: 0
+memo_added: 2
+memo_reused: 2
+prior_art: before
+clears: 0
+friction: 1
+friction_cost: 2
+fixed_now: 0
