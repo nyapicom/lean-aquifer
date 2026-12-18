@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-18（Erdős 91 `variants.nine` verify L1 完了・メモ +10 件、候補 4 件）
+最終更新: 2026-12-18（Erdős 91 `variants.nine` Palomar 申請完了 `tn1id744bssq`、候補 4 件）
 
 ## 目標と今の進め方
 
@@ -27,7 +27,6 @@
 進め方は [dogfood/README.md](../dogfood/README.md)（役割別 subagent とモデル階層、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。起動・同期・テストは同「道具と場所」。3 問ごとに [ふりかえり](retro/README.md)（最新: [11 回目](retro/2026-12-17.md)）。
 
 1. 次:
-   - Erdős 91 `variants.nine` の Palomar 申請（[dogfood/PUBLISH.md](../dogfood/PUBLISH.md)）
    - ドッグフーディング次の 1 問（ルール 2: `search(source="erdos:unproven:91")` から番号順、または「仮説: 図書館」`search(source="memo:targets:<N>")` を残る 2 問のどこかで 1 回実施）
    - 2 問完了後にふりかえり 12 回目（3 回ごとの定期作り直し＋外部類似システム [related-systems.md](related-systems.md) 調査の回）
 
@@ -42,6 +41,7 @@
 
 ### 投稿の進行
 
+- Erdős 91 `variants.nine`（`tn1id744bssq`、[nyapicom/erdos91-nine](https://github.com/nyapicom/erdos91-nine) commit `ffb5848`）は 2026-12-18 に申請済み（事前検査 `status: pass`・CI 通過、Palomar 機械検証 `verifying` 実行中）。[記録](../dogfood/log/2026-12-17-erdos91-nine.md)
 - Erdős 91 `variants.eight`（`3gg2aft32yyr`、[nyapicom/erdos91-eight](https://github.com/nyapicom/erdos91-eight) commit `0f2d8eb`）は 2026-12-17 に申請済み（事前検査 `status: pass`・CI 通過、機械検証 `Verification success`、`awaiting-review`）。[記録](../dogfood/log/2026-12-17-erdos91-eight.md)
 - Erdős 90 `sawin_lattice_reduction`（`exlpeeg5eoj0`、[nyapicom/erdos90-lattice-reduction](https://github.com/nyapicom/erdos90-lattice-reduction) commit 0b35548）は審査通過（指摘なし）。2026-12-17 に `POST /register` 送信済み（引き続き `registered_url` 発行待ち、発行後に上流 PR を自動作成）。[記録](../dogfood/log/2026-12-16-erdos90-lattice.md)
 - Erdős 82 `variants.F_upper_bound`（再申請 `lx1fnzvgw3zt`、[nyapicom/erdos82-regular-induced](https://github.com/nyapicom/erdos82-regular-induced) commit f7fbaf8）は審査通過（指摘なし）。2026-12-17 に `POST /register` 送信済み（引き続き `registered_url` 発行待ち、発行後に上流 PR を自動作成）。[記録](../dogfood/log/2026-12-11-erdos82-upper.md)
