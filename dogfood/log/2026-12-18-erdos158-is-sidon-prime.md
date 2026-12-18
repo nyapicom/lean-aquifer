@@ -1,6 +1,6 @@
 # Erdős 158 `variants.isSidon'` — 無限 Sidon 集合の `liminf |A ∩ [0, N)| · N^(-1/2) · (log N)^(1/2) < ∞`
 
-結果: 解決（メモ移動・`check` 完了）。
+結果: **`verify` L1 通過**（`Erdos158IsSidonLog.erdos_158_isSidon'`、`axioms: [propext, Classical.choice, Quot.sound]`、`compiled: true`、`uses_forbidden: false`）。メモ再利用 4 件（`AquiferMemo.sum_sq_card_sidonWindow`・`mul_card_filter_le_sum_card_sidonWindow`・`sum_Ioc_geom_blocks`・`card_filter_Icc_le_three_sqrt`、問題をまたぐ再利用）・メモ追加 3 件（`AquiferMemo.Counting` +1・`AquiferMemo.Sidon` +2、計 715 件）。上流最新版で Palomar 登録済み（`PALOMAR-2026-12-15-000008`）かつ PR #8280 があるため Palomar 申請は見送り（`prior_art: before`）。作業ファイル `dogfood/Erdos158IsSidonLog.lean`。
 
 仮説: 図書館（ADR 0031。3 問サイクルの 2 問目、`search(source="memo:targets:98")` から要の道具にメモが当たる番号順最初の主張を選ぶ）。
 
@@ -43,5 +43,28 @@
   - `check("dogfood/Erdos158IsSidonLog.lean", suggest=False)` で `passed: true`、`L1: 1`、0 error / 0 warning / 0 `sorry` を確認。
   - `server/.venv/bin/python dogfood/memo_sync.py`: `3 compiled+keyed, 0 removed, compile/keys 89.9 s, write/provenance 0.13 s, total 90.0 s`。
 - friction:
-  - `dogfood/Memo/Sidon.lean` で `open scoped Classical in` を docstring `/-- ... -/` の後ろに置いてしまい、`memo_sync.py` 初回実行が構文エラーで失敗（コスト: `memo_sync` 再実行 1 回、約 117 秒）。`section ... open scoped Classical ... end` へ修正し、`check(..., only=...)` で事前確認後に再実行して解消。
-  - サンドボックス下で `memo_sync.py` が `/Users/admin/.elan` 作成権限エラーで失敗（コスト: 0.4 秒、再実行 1 回）。`BypassSandbox: true` で実行して解消。
+  - `dogfood/Memo/Sidon.lean` で `open scoped Classical in` を docstring `/-- ... -/` の後ろに置いてしまい、`memo_sync.py` 初回実行が構文エラーで失敗（費用: 1、`memo_sync` 再実行 1 回、約 117 秒；AI 側の Lean 構文ミスであり Aquifer 改修候補外）。`section ... open scoped Classical ... end` へ修正し、`check(..., only=...)` で事前確認後に再実行して解消。
+  - サンドボックス下で `memo_sync.py` が `/Users/admin/.elan` 作成権限エラーで失敗（費用: 0、環境制約；`BypassSandbox: true` で解消）。
+
+## 親の Finish
+
+- `verify(dogfood/Erdos158IsSidonLog.lean, declaration="Erdos158IsSidonLog.erdos_158_isSidon'")`: 単独コンパイル通過（116 s、`trust: L1`、`compiled: true`、`uses_forbidden: false`、公理 `propext`・`Classical.choice`・`Quot.sound`）。
+- メモ再利用: 4 件（`AquiferMemo.sum_sq_card_sidonWindow`（Erdős 30 由来）・`AquiferMemo.mul_card_filter_le_sum_card_sidonWindow`（Erdős 41 由来）・`AquiferMemo.sum_Ioc_geom_blocks`（Erdős 41 由来）・`AquiferMemo.card_filter_Icc_le_three_sqrt`（Erdős 41 由来）、すべて問題をまたぐ再利用）。メモ追加: 3 件（`AquiferMemo.Counting` 26 → 27 件・`AquiferMemo.Sidon` 78 → 80 件、メモ総数 712 → 715 件・22 分野）。
+- 投稿判断: 上流最新版に `formal_proof`（Palomar `PALOMAR-2026-12-15-000008`、`ChironTheCentaur/formal-conjectures-proofs`）および開いた PR #8280（`laughingbear/erdos-sidon-liminf-lean`）が存在するため、Palomar 申請は見送り（`prior_art: before`）。
+- friction 振り分け: 0 件（Aquifer の機能・操作上の摩擦は 0 件。開発計画の改修候補は 1 件 `[1|1]` のまま維持し、改修の周は入れず次の問題へ）。
+
+## 数字
+check: ?
+verify: 1
+search_query: ?
+search_name: ?
+search_source: ?
+grep_outside: 0
+papers: 0
+memo_added: 3
+memo_reused: 4
+prior_art: before
+clears: 0
+friction: 0
+friction_cost: 0
+fixed_now: 0
