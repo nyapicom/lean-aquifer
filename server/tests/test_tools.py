@@ -708,12 +708,46 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
                 vf.assert_awaited_with("project", "binary", open(path).read(), "x")
                 missing = await main.check(os.path.join(d, "Missing.lean"))
                 self.assertFalse(missing["ok"])
-                relative = await main.verify("Work.lean", "x")
-                self.assertIn("absolute path", relative["error"])
+                relative = await main.verify("MissingRelative.lean", "x")
+                self.assertIn("repository root", relative["error"])
                 # one-line sources that are not paths are passed through
                 await main.check("theorem y : True := trivial")
                 server.request.assert_awaited_with({"op": "check", "file": "theorem y : True := trivial",
                                                     "suggest": False, "goal_text": False})
+
+    async def test_check_and_verify_resolve_relative_paths_from_repo_root(self):
+        import tempfile
+        server = SimpleNamespace(refresh=AsyncMock(return_value=()), request=AsyncMock(return_value={"ok": True}),
+                                 lock=asyncio.Lock(), stop=AsyncMock(), project="project", serve_bin="binary")
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as outside:
+            sub = os.path.join(root, "dogfood")
+            os.makedirs(sub)
+            target = os.path.join(sub, "Work.lean")
+            src = "import Mathlib\ntheorem x : True := trivial\n"
+            open(target, "w", encoding="utf-8").write(src)
+            escaped = os.path.join(outside, "Secret.lean")
+            open(escaped, "w", encoding="utf-8").write(src)
+            link = os.path.join(sub, "Link.lean")
+            os.symlink(escaped, link)
+            with patch.object(main, "REPO_ROOT", root), \
+                    patch.object(main, "lean", server, create=True), \
+                    patch.object(main, "verify_file", AsyncMock(return_value={"passed": True})) as vf, \
+                    patch.dict("os.environ", {"AQUIFER_CHECK_SUGGESTIONS": "off"}):
+                await main.check("dogfood/Work.lean")
+                server.request.assert_awaited_with({"op": "check", "file": src,
+                                                    "suggest": False, "goal_text": False})
+                await main.verify("dogfood/Work.lean", "x")
+                vf.assert_awaited_with("project", "binary", src, "x")
+                missing = await main.check("dogfood/Missing.lean")
+                self.assertFalse(missing["ok"])
+                self.assertIn("repository root", missing["error"])
+                self.assertIn("dogfood/Missing.lean", missing["error"])
+                trav = await main.check("../outside.lean")
+                self.assertFalse(trav["ok"])
+                self.assertIn("escapes repository root", trav["error"])
+                sym = await main.check("dogfood/Link.lean")
+                self.assertFalse(sym["ok"])
+                self.assertIn("escapes repository root", sym["error"])
 
 
 if __name__ == "__main__":
@@ -920,7 +954,7 @@ class RelatedRepeatTests(unittest.IsolatedAsyncioTestCase):
 
 class PartialCheckTests(unittest.IsolatedAsyncioTestCase):
     SRC = ("import Mathlib\n\ndef f (n : ℕ) : ℕ := n + 1\n\n"
-           "theorem a (n : ℕ) : f n = n + 1 := by\n  rfl\n\n"
+           "theorem a (n : ℕ) : f n = n + 1 := by\n  simp [f]\n\n"
            "/-- doc -/\n@[simp] lemma b : (fun x : ℕ => x) = id := by\n  funext x\n  rfl\n\n"
            "theorem c : f 0 = 1 := by\n  simp [f]\n\n"
            "theorem d : ∀ n : ℕ, n = n\n  | 0 => rfl\n  | n + 1 => by\n    have h := rfl\n    exact h\n")
@@ -1015,6 +1049,42 @@ class PartialCheckTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("exact priv_a", sent["file"])
         self.assertIn("private lemma priv_unused : 3 = 4 := sorry", sent["file"])
 
+    async def test_rfl_proofs_are_preserved_in_only(self):
+        from aquifer_mcp.partial import skip_proofs_with_private
+        src = (
+            "import Mathlib\n\n"
+            "def mkPair (x y : Nat) : Nat × Nat := (x, y)\n\n"
+            "@[simp] lemma mkPair_fst (x y : Nat) : (mkPair x y).1 = x := rfl -- inline comment\n\n"
+            "@[simp] lemma mkPair_snd (x y : Nat) : (mkPair x y).2 = y := by rfl\n\n"
+            "lemma mkPair_eta (x y : Nat) : mkPair x y = (x, y) := by\n  rfl\n\n"
+            "lemma mkPair_refl (x : Nat) : x = x := Eq.refl x\n\n"
+            "lemma fake_refl (x : Nat) : x = x := Eq.refl sorry\n\n"
+            "lemma multi_step (x : Nat) : x + 0 = x := by\n  simp\n\n"
+            "theorem target (x y : Nat) : (mkPair x y).1 = x := by\n  simp only [mkPair_fst]\n"
+        )
+        new, skipped, unknown, inc = skip_proofs_with_private(src, ["target"])
+        self.assertEqual(unknown, [])
+        self.assertEqual(inc, [])
+        self.assertEqual(set(skipped.values()), {"fake_refl", "multi_step"})
+        self.assertIn(":= rfl -- inline comment", new)
+        self.assertIn(":= by rfl", new)
+        self.assertIn("lemma mkPair_eta (x y : Nat) : mkPair x y = (x, y) := by\n  rfl", new)
+        self.assertIn(":= Eq.refl x", new)
+        self.assertIn("lemma fake_refl (x : Nat) : x = x := sorry", new)
+        self.assertIn("lemma multi_step (x : Nat) : x + 0 = x := sorry", new)
+        self.assertEqual(len(new.split("\n")), len(src.split("\n")))
+
+        sent = {}
+        def answer(req):
+            sent.update(req)
+            return {"ok": True, "passed": True, "decls": [], "messages": []}
+        server = SimpleNamespace(request=AsyncMock(side_effect=answer))
+        with patch.object(main, "lean", server, create=True):
+            r = await main.check(src, suggest=False, only=["target"])
+        self.assertTrue(r["passed"])
+        self.assertEqual(r["skipped_proofs"], 2)
+        self.assertIn(":= rfl -- inline comment", sent["file"])
+
 
 class MissingImportsTests(unittest.IsolatedAsyncioTestCase):
     async def test_imports_are_sent_and_outside_uses_become_missing_imports(self):
@@ -1087,7 +1157,7 @@ class PartialGoalLineTests(unittest.TestCase):
     def test_goal_at_the_sorry_of_a_multiline_statement_is_dropped(self):
         # Erdős 65 friction 20: suggestions for skipped proofs whose `sorry` is below the name
         from aquifer_mcp.partial import drop_skipped, skip_proofs
-        src = "theorem a (n : ℕ)\n    (h : n = n) :\n    n = n := by\n  rfl\n\ntheorem b : 1 = 1 := by\n  sorry\n"
+        src = "theorem a (n : ℕ)\n    (h : n = n) :\n    n = n := by\n  exact h\n\ntheorem b : 1 = 1 := by\n  sorry\n"
         sent, skipped, _ = skip_proofs(src, ["b"])
         r = {"open_goals": [{"line": 3, "at": "sorry"}, {"line": 7, "at": "sorry"}],
              "suggestions": [{"line": 3}, {"line": 7}]}

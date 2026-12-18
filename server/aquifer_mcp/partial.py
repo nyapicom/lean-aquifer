@@ -125,10 +125,30 @@ def proof_start(text: str) -> int | None:
     return None
 
 
+def _is_rfl_proof(tail: str) -> bool:
+    """True for `rfl` / `by rfl` / short single-line `Eq.refl ...` proofs without `sorry`.
+
+    Replacing `@[simp] lemma ... := rfl` with `sorry` erases Lean's `isRflTheorem` kernel tag,
+    causing `dsimp` to skip the lemma in `check(only=...)` while unfolding it in a full `check`.
+    """
+    cleaned = _strip_comments_and_strings(tail).strip()
+    if not cleaned:
+        return False
+    collapsed = " ".join(cleaned.split())
+    if collapsed in ("rfl", "by rfl", "by exact rfl"):
+        return True
+    if "\n" not in cleaned and len(collapsed) <= 80 and re.fullmatch(
+        r"(?:by\s+(?:exact\s+)?)?Eq\.refl\b.*", collapsed
+    ):
+        return "sorry" not in IDENT_TOK.findall(collapsed)
+    return False
+
+
 def skip_proofs_with_private(source: str, only: list[str]) -> tuple[str, dict[int, str], list[str], list[str]]:
     """Replace the proofs of the theorems not in `only` (nor same-file `private` lemmas/theorems
-    transitively referenced by `only`) by `sorry`. A name in `only` matches a declaration written
-    with that name or ending in `.name`. Returns `(new_source, skipped_by_line, unknown, included_private)`."""
+    transitively referenced by `only`) by `sorry` (keeping `rfl` proofs intact so `dsimp` behaves
+    the same as in a full check). A name in `only` matches a declaration written with that name
+    or ending in `.name`. Returns `(new_source, skipped_by_line, unknown, included_private)`."""
     lines = source.split("\n")
     wanted = {o.strip() for o in only if o.strip()}
     found: set[str] = set()
@@ -182,7 +202,7 @@ def skip_proofs_with_private(source: str, only: list[str]) -> tuple[str, dict[in
         if k is None:
             continue
         head, tail = text[:k], text[k:]
-        if tail.strip() == "sorry" or tail.strip() == "by sorry":
+        if tail.strip() == "sorry" or tail.strip() == "by sorry" or _is_rfl_proof(tail):
             continue
         new = (head + " sorry" + "\n" * tail.count("\n")).split("\n")
         out[i:j] = new

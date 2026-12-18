@@ -14,6 +14,7 @@ import argparse
 import contextlib
 import json
 import os
+from pathlib import Path
 import re
 import sys
 
@@ -128,19 +129,31 @@ def proof_body(corpus: str | None, module: str, name: str) -> str | None:
     return "\n".join(lines[first:j]).rstrip()
 
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
 def lean_source(file: str) -> tuple[str | None, dict | None]:
-    """`file` is the text of a Lean file or the absolute path of a `.lean` file.
-    Returns (source, None) or (None, error response)."""
+    """`file` is the text of a Lean file or the path of a `.lean` file (absolute, or relative to
+    the repository root). Returns (source, None) or (None, error response)."""
     if "\n" in file or not file.strip().endswith(".lean"):
         return file, None
-    path = os.path.expanduser(file.strip())
-    if not os.path.isabs(path):
+    raw = os.path.expanduser(file.strip())
+    if os.path.isabs(raw):
+        path = Path(raw)
+        try:
+            return path.read_text(encoding="utf-8"), None
+        except OSError as exc:
+            return None, {"ok": False, "passed": False, "error": f"cannot read {path}: {exc}"}
+    root = Path(REPO_ROOT).resolve()
+    path = (root / raw).resolve()
+    if not path.is_relative_to(root):
         return None, {"ok": False, "passed": False,
-                      "error": f"relative path {file!r}: pass an absolute path or the file's text"}
+                      "error": f"relative path {file!r} escapes repository root {root}"}
     try:
-        return open(path, encoding="utf-8").read(), None
+        return path.read_text(encoding="utf-8"), None
     except OSError as exc:
-        return None, {"ok": False, "passed": False, "error": f"cannot read {path}: {exc}"}
+        return None, {"ok": False, "passed": False,
+                      "error": f"cannot read {path} (resolved relative to repository root {root} from {file!r}): {exc}"}
 
 
 def ref(id_or_name: str) -> dict:
@@ -1923,8 +1936,7 @@ def opens_in_effect(r: dict, file: str, only: list[str] | None) -> None:
                            "`open scoped Classical in` before each moved declaration")
 
 
-MEMO_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-                        "dogfood", "Memo")
+MEMO_DIR = str(Path(REPO_ROOT) / "dogfood" / "Memo")
 
 
 def unserved_memo(error: str) -> dict | None:
