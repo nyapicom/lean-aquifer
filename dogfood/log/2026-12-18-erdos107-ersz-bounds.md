@@ -22,3 +22,13 @@
   - `get`: `Erdos107.variants.ersz_bounds`, `EuclideanGeometry.HasConvexNGon`, `EuclideanGeometry.NonTrilinear`。
 - 骨組み: `dogfood/Erdos107ErSzBounds.lean`（265 行・4 節・12 補題 `sorry`、`check(suggest=False)` 2 回で 0 error / 0 warning を確認済み）。
 - friction: なし（0 件）。
+
+## Work 節 1
+
+- 証明済み（6 補題 + private 補助 7 件）: `planeOrient_and_slope_between`, `isCup_of_adj`, `isCap_of_adj`, `exists_shear_xDistinct`, `convexIndep_of_isCup`, `hasConvexNGon_of_hasCup_or_hasCap`（補助: `convexIndep_of_linearEquiv_image`, `collinear_of_linearEquiv_image`, `shearEquiv`, `reflectYEquiv`, `cup_slope_bounds`, `cap_slope_bounds`, `convexIndep_of_isCap`）。最終 `check(only=[...], suggest=False)` で 0 error / 0 warning / `sorry_decls: []` を確認。
+- 効いた検索・取得:
+  - `search(source="memo:Plane")` で `AquiferMemo.planeOrient` と `AquiferMemo.not_mem_convexHull_of_linear_lt` を確認・再利用。
+  - `search(name="image_convexHull")`（`LinearMap.image_convexHull`）、`search(name="collinear_iff_exists_forall_eq_smul_vadd")` で線形同型による `ConvexIndep` / `Collinear` 保存を確認。
+  - `get` で `EuclideanGeometry.NonTrilinear`, `EuclideanGeometry.ConvexIndep`, `EuclideanGeometry.HasConvexNGon`, `Set.Triplewise` の引数順・定義を確認。
+- 再利用メモ項目: `AquiferMemo.planeOrient`, `AquiferMemo.not_mem_convexHull_of_linear_lt`。
+- friction: なし（0 件、費用: 0）。
