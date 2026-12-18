@@ -1204,4 +1204,74 @@ theorem angle_add_of_planeOrient_pos {O A B C : EuclideanSpace ℝ (Fin 2)}
 
 end SphereAndOrientation
 
+section Collinearity
+
+/-- Three points in `ℝ²` with zero planar orientation (`planeOrient a b c = 0`) are collinear
+(`Collinear ℝ ({a, b, c} : Set (EuclideanSpace ℝ (Fin 2)))`). Use to pass from a vanishing
+2×2 determinant (`planeOrient` or `eq_of_dist_sq_eq_three` contrapositive) to Mathlib's
+`Collinear`. -/
+theorem collinear_of_planeOrient_eq_zero {a b c : EuclideanSpace ℝ (Fin 2)}
+    (h : planeOrient a b c = 0) : Collinear ℝ ({a, b, c} : Set (EuclideanSpace ℝ (Fin 2))) := by
+  by_cases hab : a = b
+  · subst hab
+    simpa [Set.pair_comm] using collinear_pair ℝ a c
+  · rw [collinear_iff_exists_forall_eq_smul_vadd]
+    refine ⟨a, b - a, ?_⟩
+    intro p hp
+    rcases hp with rfl | rfl | hp
+    · exact ⟨0, by simp⟩
+    · exact ⟨1, by simp⟩
+    · rw [hp]
+      have hne : b.ofLp 0 - a.ofLp 0 ≠ 0 ∨ b.ofLp 1 - a.ofLp 1 ≠ 0 := by
+        by_contra hzero
+        push Not at hzero
+        apply hab
+        ext i
+        fin_cases i
+        · exact (sub_eq_zero.mp hzero.1).symm
+        · exact (sub_eq_zero.mp hzero.2).symm
+      have hor : (b.ofLp 0 - a.ofLp 0) * (c.ofLp 1 - a.ofLp 1) -
+          (b.ofLp 1 - a.ofLp 1) * (c.ofLp 0 - a.ofLp 0) = 0 := h
+      rcases hne with h0 | h1
+      · refine ⟨(c.ofLp 0 - a.ofLp 0) / (b.ofLp 0 - a.ofLp 0), ?_⟩
+        ext i
+        fin_cases i
+        · change c.ofLp 0 = ((c.ofLp 0 - a.ofLp 0) / (b.ofLp 0 - a.ofLp 0)) *
+            (b.ofLp 0 - a.ofLp 0) + a.ofLp 0
+          field_simp [h0]
+          ring
+        · change c.ofLp 1 = ((c.ofLp 0 - a.ofLp 0) / (b.ofLp 0 - a.ofLp 0)) *
+            (b.ofLp 1 - a.ofLp 1) + a.ofLp 1
+          field_simp [h0]
+          linarith
+      · refine ⟨(c.ofLp 1 - a.ofLp 1) / (b.ofLp 1 - a.ofLp 1), ?_⟩
+        ext i
+        fin_cases i
+        · change c.ofLp 0 = ((c.ofLp 1 - a.ofLp 1) / (b.ofLp 1 - a.ofLp 1)) *
+            (b.ofLp 0 - a.ofLp 0) + a.ofLp 0
+          field_simp [h1]
+          linarith
+        · change c.ofLp 1 = ((c.ofLp 1 - a.ofLp 1) / (b.ofLp 1 - a.ofLp 1)) *
+            (b.ofLp 1 - a.ofLp 1) + a.ofLp 1
+          field_simp [h1]
+          ring
+
+/-- Perpendicular-bisector collinearity in `ℝ²`: any three points `a, b, c` equidistant from two
+distinct points `x ≠ y` (`dist a x = dist a y`, `dist b x = dist b y`, `dist c x = dist c y`) are
+collinear (`Collinear ℝ ({a, b, c} : Set (EuclideanSpace ℝ (Fin 2)))`). Use in incidence and
+distance-multiplicity arguments to bound the number of points equidistant from two fixed points. -/
+theorem collinear_of_equidistant {x y a b c : EuclideanSpace ℝ (Fin 2)} (hxy : x ≠ y)
+    (ha : dist a x = dist a y) (hb : dist b x = dist b y) (hc : dist c x = dist c y) :
+    Collinear ℝ ({a, b, c} : Set (EuclideanSpace ℝ (Fin 2))) := by
+  have hdet : planeOrient a b c = 0 := by
+    by_contra hne
+    apply hxy
+    exact eq_of_dist_sq_eq_three hne
+      (by rw [dist_comm x a, dist_comm y a, ha])
+      (by rw [dist_comm x b, dist_comm y b, hb])
+      (by rw [dist_comm x c, dist_comm y c, hc])
+  exact collinear_of_planeOrient_eq_zero hdet
+
+end Collinearity
+
 end AquiferMemo
