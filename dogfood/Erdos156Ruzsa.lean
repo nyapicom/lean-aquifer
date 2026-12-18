@@ -5,7 +5,7 @@ import AquiferMemo.Sidon
 Erdős 156 `variants.ruzsa_upper_bound`: Ruzsa's theorem [Ru98b],
 `(fun N ↦ (Erdos156.minMaximalSidonSet N : ℝ)) =O[Filter.atTop] fun N ↦ ((N : ℝ) * Real.log N) ^ (1 / 3 : ℝ)`.
 
-次: Work 節 1〜4 を順に証明する（まず節 1 `exists_maximal_sidon_superset`・`minMaximalSidonSet_le_of_exists`・`sidon_card_mod_subset_le`・`isSidon_lift_modSidon` から開始）。
+次: Work 節 2〜4 を順に証明する（次は節 2 `exists_modSidon_Icc_card_prime`・`exists_disjoint_triples_of_modSidon`・`exists_disjoint_triples_nat`）。
 
 Proof sketch (Bose–Chowla modular Sidon lift + finite averaging, reusing `AquiferMemo.exists_modSidon_card_prime`):
 1. Given large `N`, choose a prime `p` by Bertrand's postulate (`Nat.exists_prime_lt_and_le_two_mul`) with
@@ -44,13 +44,35 @@ namespace Erdos156Ruzsa
 lemma exists_maximal_sidon_superset {N : ℕ} {A₀ : Finset ℕ}
     (hsub : A₀ ⊆ Finset.Icc 1 N) (hsid : IsSidon (A₀ : Set ℕ)) :
     ∃ A : Finset ℕ, A₀ ⊆ A ∧ A ⊆ Finset.Icc 1 N ∧ Set.IsMaximalSidonSetIn (A : Set ℕ) N := by
-  sorry
+  classical
+  let ℱ : Finset (Finset ℕ) :=
+    (Finset.Icc 1 N).powerset.filter fun A => A₀ ⊆ A ∧ IsSidon (A : Set ℕ)
+  have hA₀_mem : A₀ ∈ ℱ := by
+    simp [ℱ, Finset.mem_powerset, hsub, hsid]
+  obtain ⟨A, hA_mem, hA_max⟩ := Finset.exists_max_image ℱ Finset.card ⟨A₀, hA₀_mem⟩
+  simp only [ℱ, Finset.mem_filter, Finset.mem_powerset] at hA_mem
+  rcases hA_mem with ⟨hAsub, hA₀A, hAsid⟩
+  refine ⟨A, hA₀A, hAsub, ?_, hAsid, ?_⟩
+  · intro x hx
+    exact Finset.mem_Icc.mp (hAsub hx)
+  · intro x hxIcc hxA hsid'
+    have hB_mem : insert x A ∈ ℱ := by
+      simp only [ℱ, Finset.mem_filter, Finset.mem_powerset]
+      refine ⟨Finset.insert_subset_iff.mpr ⟨Finset.mem_Icc.mpr hxIcc, hAsub⟩,
+        hA₀A.trans (Finset.subset_insert x A), ?_⟩
+      simpa [Finset.coe_insert, Set.union_singleton] using hsid'
+    have hle : (insert x A).card ≤ A.card := hA_max (insert x A) hB_mem
+    have hlt : A.card < (insert x A).card := Finset.card_lt_card (Finset.ssubset_insert hxA)
+    omega
 
 /-- A maximal Sidon set `A ⊆ [1, N]` gives an upper bound `minMaximalSidonSet N ≤ A.card`. -/
 lemma minMaximalSidonSet_le_of_exists {N : ℕ} {A : Finset ℕ}
     (hsub : A ⊆ Finset.Icc 1 N) (hmax : Set.IsMaximalSidonSetIn (A : Set ℕ) N) :
     Erdos156.minMaximalSidonSet N ≤ A.card := by
-  sorry
+  unfold Erdos156.minMaximalSidonSet
+  apply Nat.sInf_le
+  simp only [Finset.mem_coe, Finset.mem_image, Finset.mem_filter, Finset.mem_powerset]
+  exact ⟨A, ⟨hsub, hmax⟩, rfl⟩
 
 /-- A Sidon subset `A ⊆ [1, N]` has at most `|T| + N / M` elements whose residues mod `M` lie in `T`:
 within each residue class `t ∈ T`, pairs `b < a` give distinct positive multiples of `M` below `N`,
@@ -58,7 +80,94 @@ so `∑ |A_t| ≤ ∑ (1 + |A_t|.choose 2) ≤ |T| + N / M`. -/
 lemma sidon_card_mod_subset_le {M N : ℕ} (hM : 1 ≤ M) (T : Finset (ZMod M))
     {A : Finset ℕ} (hsub : A ⊆ Finset.Icc 1 N) (hsid : IsSidon (A : Set ℕ)) :
     (A.filter fun (a : ℕ) => (a : ZMod M) ∈ T).card ≤ T.card + N / M := by
-  sorry
+  let A_T : Finset ℕ := A.filter fun (a : ℕ) => (a : ZMod M) ∈ T
+  let F : ZMod M → Finset ℕ := fun t => A_T.filter fun (a : ℕ) => (a : ZMod M) = t
+  let P : Finset ℕ → Finset (ℕ × ℕ) := fun S => (S ×ˢ S).filter fun p => p.1 < p.2
+  have hcard_fiber : A_T.card = ∑ t ∈ T, (F t).card := by
+    exact Finset.card_eq_sum_card_fiberwise (f := fun (a : ℕ) => (a : ZMod M))
+      (s := A_T) (t := T) (fun a ha => (Finset.mem_filter.mp ha).2)
+  have hS_le : ∀ S : Finset ℕ, S.card ≤ 1 + (P S).card := by
+    intro S
+    by_cases hne : S.Nonempty
+    · let m := S.min' hne
+      have hmS : m ∈ S := Finset.min'_mem S hne
+      have himg_sub : (S.erase m).image (fun a => (m, a)) ⊆ P S := by
+        intro p hp
+        rcases Finset.mem_image.mp hp with ⟨a, ha, rfl⟩
+        rcases Finset.mem_erase.mp ha with ⟨ham, haS⟩
+        have hle : m ≤ a := Finset.min'_le S a haS
+        simp only [P, Finset.mem_filter, Finset.mem_product]
+        exact ⟨⟨hmS, haS⟩, lt_of_le_of_ne hle (Ne.symm ham)⟩
+      have hcard_img : ((S.erase m).image (fun a => (m, a))).card = (S.erase m).card :=
+        Finset.card_image_of_injective _ (fun _ _ h => (Prod.mk.inj h).2)
+      have hle_P : (S.erase m).card ≤ (P S).card := by
+        rw [← hcard_img]
+        exact Finset.card_le_card himg_sub
+      have herase : (S.erase m).card = S.card - 1 := Finset.card_erase_of_mem hmS
+      have hpos : 1 ≤ S.card := Finset.one_le_card.mpr hne
+      omega
+    · rw [Finset.not_nonempty_iff_eq_empty.mp hne]
+      simp
+  let Q : Finset (ℕ × ℕ) :=
+    (A_T ×ˢ A_T).filter fun p => p.1 < p.2 ∧ (p.1 : ZMod M) = (p.2 : ZMod M)
+  have hdisj : Set.PairwiseDisjoint (T : Set (ZMod M)) (fun t => P (F t)) := by
+    intro t₁ _ t₂ _ hne
+    rw [Function.onFun, Finset.disjoint_left]
+    intro p hp₁ hp₂
+    simp only [P, F, Finset.mem_filter, Finset.mem_product] at hp₁ hp₂
+    exact hne (hp₁.1.1.2.symm.trans hp₂.1.1.2)
+  have hbiUnion_sub : T.biUnion (fun t => P (F t)) ⊆ Q := by
+    intro p hp
+    rcases Finset.mem_biUnion.mp hp with ⟨t, _, hpt⟩
+    simp only [P, F, Finset.mem_filter, Finset.mem_product] at hpt
+    simp only [Q, Finset.mem_filter, Finset.mem_product]
+    exact ⟨⟨hpt.1.1.1, hpt.1.2.1⟩, hpt.2, hpt.1.1.2.trans hpt.1.2.2.symm⟩
+  have hsum_P_le : ∑ t ∈ T, (P (F t)).card ≤ Q.card := by
+    rw [← Finset.card_biUnion hdisj]
+    exact Finset.card_le_card hbiUnion_sub
+  have hdvd_of_Q : ∀ p ∈ Q, M ∣ p.2 - p.1 := by
+    intro p hp
+    simp only [Q, A_T, Finset.mem_filter, Finset.mem_product] at hp
+    have hlt : p.1 < p.2 := hp.2.1
+    have hmod : (p.1 : ZMod M) = (p.2 : ZMod M) := hp.2.2
+    rw [← ZMod.natCast_eq_zero_iff, Nat.cast_sub (le_of_lt hlt), hmod, sub_self]
+  have hQ_le : Q.card ≤ N / M := by
+    have hmaps : Set.MapsTo (fun p : ℕ × ℕ => (p.2 - p.1) / M) (Q : Set (ℕ × ℕ))
+        (Finset.Icc 1 (N / M) : Set ℕ) := by
+      intro p hp
+      have hp' : p ∈ Q := hp
+      have hdvd : M ∣ p.2 - p.1 := hdvd_of_Q p hp'
+      simp only [Q, A_T, Finset.mem_filter, Finset.mem_product] at hp'
+      have hlt : p.1 < p.2 := hp'.2.1
+      have haN : p.2 ≤ N := (Finset.mem_Icc.mp (hsub hp'.1.2.1)).2
+      have hM_le : M ≤ p.2 - p.1 := Nat.le_of_dvd (Nat.sub_pos_of_lt hlt) hdvd
+      simp only [Finset.mem_coe, Finset.mem_Icc]
+      exact ⟨Nat.div_pos hM_le (by omega), Nat.div_le_div_right (by omega)⟩
+    have hinj : Set.InjOn (fun p : ℕ × ℕ => (p.2 - p.1) / M) (Q : Set (ℕ × ℕ)) := by
+      intro p₁ hp₁ p₂ hp₂ heq
+      have hdvd₁ : M ∣ p₁.2 - p₁.1 := hdvd_of_Q p₁ hp₁
+      have hdvd₂ : M ∣ p₂.2 - p₂.1 := hdvd_of_Q p₂ hp₂
+      have hsub_eq : p₁.2 - p₁.1 = p₂.2 - p₂.1 := by
+        dsimp only at heq
+        calc p₁.2 - p₁.1 = M * ((p₁.2 - p₁.1) / M) := (Nat.mul_div_cancel' hdvd₁).symm
+          _ = M * ((p₂.2 - p₂.1) / M) := by rw [heq]
+          _ = p₂.2 - p₂.1 := Nat.mul_div_cancel' hdvd₂
+      have hp₁' : p₁ ∈ Q := hp₁
+      have hp₂' : p₂ ∈ Q := hp₂
+      simp only [Q, A_T, Finset.mem_filter, Finset.mem_product] at hp₁' hp₂'
+      have hsum_eq : p₁.2 + p₂.1 = p₂.2 + p₁.1 := by omega
+      have hcase := hsid p₁.2 hp₁'.1.2.1 p₂.2 hp₂'.1.2.1 p₂.1 hp₂'.1.1.1 p₁.1 hp₁'.1.1.1 hsum_eq
+      rcases hcase with ⟨h2, h1⟩ | ⟨hcontra, _⟩
+      · exact Prod.ext h1.symm h2
+      · omega
+    calc Q.card ≤ (Finset.Icc 1 (N / M)).card := Finset.card_le_card_of_injOn _ hmaps hinj
+      _ = N / M := by simp
+  calc A_T.card = ∑ t ∈ T, (F t).card := hcard_fiber
+    _ ≤ ∑ t ∈ T, (1 + (P (F t)).card) := Finset.sum_le_sum fun t _ => hS_le (F t)
+    _ = T.card + ∑ t ∈ T, (P (F t)).card := by
+        rw [Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul, mul_one]
+    _ ≤ T.card + Q.card := Nat.add_le_add_left hsum_P_le T.card
+    _ ≤ T.card + N / M := Nat.add_le_add_left hQ_le T.card
 
 /-- Lifting a modular Sidon set `S₁ ⊆ [1, M]` by arbitrary multiples of `M` produces a Sidon set
 in `[1, N]` (whenever `k s < L` and `M * L ≤ N`). -/
@@ -69,7 +178,29 @@ lemma isSidon_lift_modSidon {M L N : ℕ} (hML : M * L ≤ N)
     (k : ℕ → ℕ) (hk : ∀ s ∈ S₁, k s < L) :
     let A₀ := S₁.image fun s => s + M * k s
     A₀ ⊆ Finset.Icc 1 N ∧ IsSidon (A₀ : Set ℕ) := by
-  sorry
+  dsimp only
+  constructor
+  · intro x hx
+    rcases Finset.mem_image.mp hx with ⟨s, hs, rfl⟩
+    have hsIcc := Finset.mem_Icc.mp (hS₁ hs)
+    have hks : k s + 1 ≤ L := hk s hs
+    have hleN : s + M * k s ≤ N := calc
+      s + M * k s ≤ M + M * k s := Nat.add_le_add_right hsIcc.2 _
+      _ = M * (k s + 1) := by ring
+      _ ≤ M * L := Nat.mul_le_mul_left M hks
+      _ ≤ N := hML
+    exact Finset.mem_Icc.mpr ⟨by omega, hleN⟩
+  · intro i₁ hi₁ j₁ hj₁ i₂ hi₂ j₂ hj₂ heq
+    rcases Finset.mem_image.mp hi₁ with ⟨s₁, hs₁, rfl⟩
+    rcases Finset.mem_image.mp hj₁ with ⟨t₁, ht₁, rfl⟩
+    rcases Finset.mem_image.mp hi₂ with ⟨s₂, hs₂, rfl⟩
+    rcases Finset.mem_image.mp hj₂ with ⟨t₂, ht₂, rfl⟩
+    have hcast : ((s₁ + M * k s₁ + (s₂ + M * k s₂) : ℕ) : ZMod M) =
+        ((t₁ + M * k t₁ + (t₂ + M * k t₂) : ℕ) : ZMod M) := congrArg Nat.cast heq
+    simp only [Nat.cast_add, Nat.cast_mul, ZMod.natCast_self, zero_mul, add_zero] at hcast
+    rcases hmod s₁ hs₁ s₂ hs₂ t₁ ht₁ t₂ ht₂ hcast with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · exact Or.inl ⟨rfl, rfl⟩
+    · exact Or.inr ⟨rfl, rfl⟩
 
 -- ### Section 2: Vertex-disjoint modular triples from a Bose–Chowla set
 
