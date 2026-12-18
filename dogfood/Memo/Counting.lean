@@ -707,4 +707,39 @@ lemma card_triple_sub_eq_ge {L : ℕ} (hL : 12 ≤ L) {q : ℤ} (hq1 : -1 ≤ q)
       · exact hrect (L - h - 1) (L - h) (by omega) (by omega) (fun i j hi hj => by omega)
   exact le_trans hsq (Nat.mul_le_mul_left 25 hh2_le)
 
+/-- **Asymptotic `liminf` comparison to zero.** If `f : α → ℝ` is eventually nonnegative and
+eventually bounded above by `g + h`, where `g` is cobounded under `≥` (`IsCoboundedUnder (· ≥ ·) l g`)
+with `liminf g l = 0` and `h → 0`, then `liminf f l = 0`. Use it to transfer `liminf g = 0`
+across a small error `h → 0` (for example, changing interval endpoints or adding `O(1)` boundary
+elements before dividing by `√N`). -/
+theorem liminf_eq_zero_of_nonneg_of_le_add_tendsto_zero {α : Type*} {l : Filter α} [l.NeBot]
+    {f g h : α → ℝ}
+    (hf0 : ∀ᶠ x in l, 0 ≤ f x)
+    (hfg : ∀ᶠ x in l, f x ≤ g x + h x)
+    (hg_cob : Filter.IsCoboundedUnder (· ≥ ·) l g)
+    (hg0 : Filter.liminf g l = 0)
+    (hh0 : Filter.Tendsto h l (nhds 0)) :
+    Filter.liminf f l = 0 := by
+  have hfreq : ∀ ε : ℝ, 0 < ε → ∃ᶠ x in l, f x < ε := by
+    intro ε hε
+    have hg_freq : ∃ᶠ x in l, g x < ε / 2 :=
+      Filter.frequently_lt_of_liminf_lt hg_cob (by rw [hg0]; linarith)
+    have hh_ev : ∀ᶠ x in l, h x < ε / 2 :=
+      hh0.eventually (Iio_mem_nhds (by linarith))
+    exact (hg_freq.and_eventually (hfg.and hh_ev)).mono fun x ⟨hgx, hfxg, hhx⟩ => by linarith
+  have hf_cob : Filter.IsCoboundedUnder (· ≥ ·) l f := by
+    refine ⟨1, fun a ha => ?_⟩
+    obtain ⟨x, hfx, hax⟩ := ((hfreq 1 one_pos).and_eventually ha).exists
+    simp only [Set.mem_ofPred_eq, ge_iff_le] at hax
+    linarith
+  have hf_bdd : Filter.IsBoundedUnder (· ≥ ·) l f :=
+    Filter.isBoundedUnder_of_eventually_ge hf0
+  have hle : Filter.liminf f l ≤ 0 := by
+    refine le_of_forall_pos_le_add fun ε hε => ?_
+    rw [zero_add]
+    exact Filter.liminf_le_of_frequently_le ((hfreq ε hε).mono fun x hx => hx.le) hf_bdd
+  have hge : 0 ≤ Filter.liminf f l :=
+    Filter.le_liminf_of_le hf_cob hf0
+  exact le_antisymm hle hge
+
 end AquiferMemo

@@ -2383,4 +2383,13 @@ lemma exists_disjoint_triples_nat (p : ℕ) [Fact p.Prime] :
         exact hne23 (by rw [← hinv_cast _ h2, ← hinv_cast _ h3]; exact congrArg Nat.cast h)
       · simp only [lift, hinv_cast _ h1, hinv_cast _ h2, hinv_cast _ h3, heq]
 
+/-- **Upper bound `|A ∩ [1, N]| / √N ≤ 3` for Sidon sets.** For any Sidon set `A ⊆ ℕ` and
+`N ≥ 1`, `(A ∩ Set.Icc 1 N).ncard / Real.sqrt N ≤ 3`. Use it to supply
+`Filter.IsCoboundedUnder (· ≥ ·) Filter.atTop _` when applying
+`sidon_liminf_ncard_div_sqrt_eq_zero` in `ℝ`. -/
+theorem sidon_ncard_Icc_div_sqrt_le_three (A : Set ℕ) (hA : IsSidon A) (N : ℕ) (hN : 1 ≤ N) :
+    ((A ∩ Set.Icc 1 N).ncard : ℝ) / Real.sqrt (N : ℝ) ≤ 3 := by
+  rw [ncard_inter_Icc_eq_card_filter, div_le_iff₀ (Real.sqrt_pos.mpr (Nat.cast_pos.mpr hN))]
+  exact card_filter_Icc_le_three_sqrt A hA N
+
 end AquiferMemo
