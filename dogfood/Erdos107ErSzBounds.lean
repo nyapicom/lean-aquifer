@@ -685,7 +685,156 @@ lemma flatten_translate (P : Finset ℝ²) (cx cy δ ε : ℝ) (hδ : 0 < δ) (h
       (∀ l, ¬ HasCap l P → ¬ HasCap l Q) ∧
       (∀ p ∈ Q, |p.ofLp 0 - cx| < δ ∧ |p.ofLp 1 - cy| < δ) ∧
       (∀ p ∈ Q, ∀ q ∈ Q, p ≠ q → |slope p q| < ε) := by
-  sorry
+  classical
+  let Mx : ℝ := 1 + ∑ p ∈ P, |p.ofLp 0|
+  let My : ℝ := 1 + ∑ p ∈ P, |p.ofLp 1|
+  let Ms : ℝ := 1 + ∑ p ∈ P, ∑ q ∈ P, |slope p q|
+  have hMx : 0 < Mx := by
+    have hnonneg : 0 ≤ ∑ p ∈ P, |p.ofLp 0| := Finset.sum_nonneg (fun _ _ => abs_nonneg _)
+    linarith
+  have hMy : 0 < My := by
+    have hnonneg : 0 ≤ ∑ p ∈ P, |p.ofLp 1| := Finset.sum_nonneg (fun _ _ => abs_nonneg _)
+    linarith
+  have hMs : 0 < Ms := by
+    have hnonneg : 0 ≤ ∑ p ∈ P, ∑ q ∈ P, |slope p q| :=
+      Finset.sum_nonneg (fun _ _ => Finset.sum_nonneg (fun _ _ => abs_nonneg _))
+    linarith
+  have hboundX : ∀ p ∈ P, |p.ofLp 0| < Mx := fun p hp => by
+    have hle := Finset.single_le_sum (fun q _ => abs_nonneg (q.ofLp 0)) hp
+    dsimp [Mx]
+    linarith
+  have hboundY : ∀ p ∈ P, |p.ofLp 1| < My := fun p hp => by
+    have hle := Finset.single_le_sum (fun q _ => abs_nonneg (q.ofLp 1)) hp
+    dsimp [My]
+    linarith
+  have hboundS : ∀ p ∈ P, ∀ q ∈ P, |slope p q| < Ms := fun p hp q hq => by
+    have hle1 : |slope p q| ≤ ∑ q' ∈ P, |slope p q'| :=
+      Finset.single_le_sum (fun q' _ => abs_nonneg (slope p q')) hq
+    have hle2 : ∑ q' ∈ P, |slope p q'| ≤ ∑ p' ∈ P, ∑ q' ∈ P, |slope p' q'| :=
+      Finset.single_le_sum (f := fun p' => ∑ q' ∈ P, |slope p' q'|)
+        (fun p' _ => Finset.sum_nonneg (fun _ _ => abs_nonneg _)) hp
+    dsimp [Ms]
+    linarith
+  let α : ℝ := δ / Mx
+  let β : ℝ := min (δ / My) (ε * α / Ms)
+  have hα : 0 < α := div_pos hδ hMx
+  have hβ : 0 < β := lt_min (div_pos hδ hMy) (div_pos (mul_pos hε hα) hMs)
+  have hβ_box : β ≤ δ / My := min_le_left _ _
+  have hβ_slope : β ≤ ε * α / Ms := min_le_right _ _
+  let f : ℝ² → ℝ² := fun p => mkPt (cx + α * p.ofLp 0) (cy + β * p.ofLp 1)
+  let fInv : ℝ² → ℝ² := fun q => mkPt ((q.ofLp 0 - cx) / α) ((q.ofLp 1 - cy) / β)
+  have hfInv_f : ∀ p : ℝ², fInv (f p) = p := by
+    intro p
+    ext i
+    fin_cases i
+    · dsimp [fInv, f]
+      simp [mkPt]
+      field_simp [hα.ne']
+    · dsimp [fInv, f]
+      simp [mkPt]
+      field_simp [hβ.ne']
+  have hf_inj : Function.Injective f := fun a b hab => by
+    have := congrArg fInv hab
+    rwa [hfInv_f, hfInv_f] at this
+  have hslope_f : ∀ a b : ℝ², slope (f a) (f b) = (β / α) * slope a b := by
+    intro a b
+    unfold slope
+    dsimp [f]
+    simp only [mkPt_zero, mkPt_one]
+    have hnum : (cy + β * b.ofLp 1) - (cy + β * a.ofLp 1) = β * (b.ofLp 1 - a.ofLp 1) := by ring
+    have hden : (cx + α * b.ofLp 0) - (cx + α * a.ofLp 0) = α * (b.ofLp 0 - a.ofLp 0) := by ring
+    rw [hnum, hden, div_mul_div_comm]
+  have hslope_fInv : ∀ u v : ℝ², slope (fInv u) (fInv v) = (α / β) * slope u v := by
+    intro u v
+    unfold slope
+    dsimp [fInv]
+    simp only [mkPt_zero, mkPt_one]
+    have hnum : (v.ofLp 1 - cy) / β - (u.ofLp 1 - cy) / β = (v.ofLp 1 - u.ofLp 1) / β := by
+      ring
+    have hden : (v.ofLp 0 - cx) / α - (u.ofLp 0 - cx) / α = (v.ofLp 0 - u.ofLp 0) / α := by
+      ring
+    rw [hnum, hden]
+    field_simp [hα.ne', hβ.ne']
+  refine ⟨P.image f, Finset.card_image_of_injective P hf_inj, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · intro u hu v hv huv
+    rcases Finset.mem_image.mp hu with ⟨a, ha, rfl⟩
+    rcases Finset.mem_image.mp hv with ⟨b, hb, rfl⟩
+    have hx_eq : cx + α * a.ofLp 0 = cx + α * b.ofLp 0 := by
+      simpa [f] using huv
+    have hx_ab : a.ofLp 0 = b.ofLp 0 := mul_left_cancel₀ hα.ne' (by linarith)
+    rw [hx a ha b hb hx_ab]
+  · intro hnt
+    rw [Finset.coe_image]
+    rintro _ ⟨a, ha, rfl⟩ _ ⟨b, hb, rfl⟩ _ ⟨c, hc, rfl⟩ huv hvw huw hcol
+    have hab : a ≠ b := fun h => huv (congrArg f h)
+    have hbc : b ≠ c := fun h => hvw (congrArg f h)
+    have hac : a ≠ c := fun h => huw (congrArg f h)
+    have hor_f : AquiferMemo.planeOrient (f a) (f b) (f c) = 0 :=
+      AquiferMemo.planeOrient_eq_zero_of_collinear hcol
+    have hor_eq : AquiferMemo.planeOrient (f a) (f b) (f c) =
+        α * β * AquiferMemo.planeOrient a b c := by
+      unfold AquiferMemo.planeOrient
+      dsimp [f]
+      simp only [mkPt_zero, mkPt_one]
+      ring
+    have hor : AquiferMemo.planeOrient a b c = 0 := by
+      rw [hor_eq, mul_eq_zero] at hor_f
+      exact hor_f.resolve_left (mul_pos hα hβ).ne'
+    exact hnt ha hb hc hab hbc hac (AquiferMemo.collinear_of_planeOrient_eq_zero hor)
+  · rintro k hno ⟨g, hgQ, hgcup⟩
+    apply hno
+    refine ⟨fun i => fInv (g i), fun i => ?_, ?_, ?_⟩
+    · rcases Finset.mem_image.mp (hgQ i) with ⟨p, hp, hp_eq⟩
+      dsimp only
+      rw [← hp_eq, hfInv_f]
+      exact hp
+    · intro i j hij
+      dsimp [fInv]
+      simp only [mkPt_zero]
+      exact div_lt_div_of_pos_right (sub_lt_sub_right (hgcup.1 hij) cx) hα
+    · intro i j m hij hjm
+      rw [hslope_fInv, hslope_fInv]
+      exact mul_lt_mul_of_pos_left (hgcup.2 i j m hij hjm) (div_pos hα hβ)
+  · rintro l hno ⟨g, hgQ, hgcap⟩
+    apply hno
+    refine ⟨fun i => fInv (g i), fun i => ?_, ?_, ?_⟩
+    · rcases Finset.mem_image.mp (hgQ i) with ⟨p, hp, hp_eq⟩
+      dsimp only
+      rw [← hp_eq, hfInv_f]
+      exact hp
+    · intro i j hij
+      dsimp [fInv]
+      simp only [mkPt_zero]
+      exact div_lt_div_of_pos_right (sub_lt_sub_right (hgcap.1 hij) cx) hα
+    · intro i j m hij hjm
+      rw [hslope_fInv, hslope_fInv]
+      exact mul_lt_mul_of_pos_left (hgcap.2 i j m hij hjm) (div_pos hα hβ)
+  · intro p hp
+    rcases Finset.mem_image.mp hp with ⟨a, ha, rfl⟩
+    constructor
+    · have hsub : (f a).ofLp 0 - cx = α * a.ofLp 0 := by
+        dsimp [f]; simp only [mkPt_zero]; ring
+      rw [hsub, abs_mul, abs_of_pos hα]
+      calc α * |a.ofLp 0| < α * Mx := mul_lt_mul_of_pos_left (hboundX a ha) hα
+        _ = δ := by dsimp [α]; field_simp [hMx.ne']
+    · have hsub : (f a).ofLp 1 - cy = β * a.ofLp 1 := by
+        dsimp [f]; simp only [mkPt_one]; ring
+      rw [hsub, abs_mul, abs_of_pos hβ]
+      calc β * |a.ofLp 1| ≤ (δ / My) * |a.ofLp 1| := mul_le_mul_of_nonneg_right hβ_box (abs_nonneg _)
+        _ < (δ / My) * My := mul_lt_mul_of_pos_left (hboundY a ha) (div_pos hδ hMy)
+        _ = δ := by field_simp [hMy.ne']
+  · intro p hp q hq _hpq
+    rcases Finset.mem_image.mp hp with ⟨a, ha, rfl⟩
+    rcases Finset.mem_image.mp hq with ⟨b, hb, rfl⟩
+    rw [hslope_f, abs_mul, abs_of_pos (div_pos hβ hα)]
+    have hba : β / α ≤ ε / Ms := by
+      rw [div_le_iff₀ hα]
+      calc β ≤ ε * α / Ms := hβ_slope
+        _ = (ε / Ms) * α := by ring
+    calc (β / α) * |slope a b| ≤ (ε / Ms) * |slope a b| :=
+          mul_le_mul_of_nonneg_right hba (abs_nonneg _)
+      _ < (ε / Ms) * Ms := mul_lt_mul_of_pos_left (hboundS a ha b hb) (div_pos hε hMs)
+      _ = ε := by field_simp [hMs.ne']
 
 /-- Recursive construction of a cup/cap-free point set `T(k, l)` of size
 `choose (k + l - 4) (k - 2)` with no `k`-cup and no `l`-cap. -/
@@ -697,7 +846,254 @@ lemma exists_cup_cap_free :
         EuclideanGeometry.NonTrilinear (P : Set ℝ²) ∧
         ¬ HasCup k P ∧
         ¬ HasCap l P := by
-  sorry
+  classical
+  have main : ∀ s k l : ℕ, k + l = s → 2 ≤ k → 2 ≤ l →
+      ∃ P : Finset ℝ²,
+        P.card = (k + l - 4).choose (k - 2) ∧
+        XDistinct P ∧
+        EuclideanGeometry.NonTrilinear (P : Set ℝ²) ∧
+        ¬ HasCup k P ∧
+        ¬ HasCap l P := by
+    intro s
+    induction s using Nat.strong_induction_on with
+    | ind s ih =>
+      intro k l hsum hk hl
+      by_cases hbase : k = 2 ∨ l = 2
+      · have hch : (k + l - 4).choose (k - 2) = 1 := by
+          rcases hbase with rfl | rfl
+          · simp
+          · have hEq : k + 2 - 4 = k - 2 := by omega
+            rw [hEq, Nat.choose_self]
+        refine ⟨{mkPt 0 0}, ?_, ?_, ?_, ?_, ?_⟩
+        · simp [hch]
+        · intro a ha b hb _
+          rw [Finset.mem_singleton] at ha hb
+          rw [ha, hb]
+        · intro a ha b hb c hc hab
+          simp only [Finset.coe_singleton, Set.mem_singleton_iff] at ha hb
+          exact absurd (ha.trans hb.symm) hab
+        · rintro ⟨f, hfP, hfcup⟩
+          have h01 : (⟨0, by omega⟩ : Fin k) < ⟨1, by omega⟩ := Fin.lt_def.mpr (by simp)
+          have hlt := hfcup.1 h01
+          have h0 : f ⟨0, by omega⟩ = mkPt 0 0 := Finset.mem_singleton.mp (hfP ⟨0, by omega⟩)
+          have h1 : f ⟨1, by omega⟩ = mkPt 0 0 := Finset.mem_singleton.mp (hfP ⟨1, by omega⟩)
+          dsimp only at hlt
+          rw [h0, h1] at hlt
+          exact lt_irrefl _ hlt
+        · rintro ⟨f, hfP, hfcap⟩
+          have h01 : (⟨0, by omega⟩ : Fin l) < ⟨1, by omega⟩ := Fin.lt_def.mpr (by simp)
+          have hlt := hfcap.1 h01
+          have h0 : f ⟨0, by omega⟩ = mkPt 0 0 := Finset.mem_singleton.mp (hfP ⟨0, by omega⟩)
+          have h1 : f ⟨1, by omega⟩ = mkPt 0 0 := Finset.mem_singleton.mp (hfP ⟨1, by omega⟩)
+          dsimp only at hlt
+          rw [h0, h1] at hlt
+          exact lt_irrefl _ hlt
+      · push Not at hbase
+        have hk3 : 3 ≤ k := by omega
+        have hl3 : 3 ≤ l := by omega
+        rcases ih (s - 1) (by omega) (k - 1) l (by omega) (by omega) hl with
+          ⟨P₁, hcard₁, hX₁, hNT₁, hNoCup₁, hNoCap₁⟩
+        rcases ih (s - 1) (by omega) k (l - 1) (by omega) hk (by omega) with
+          ⟨P₂, hcard₂, hX₂, hNT₂, hNoCup₂, hNoCap₂⟩
+        rcases flatten_translate P₁ 0 0 (1 / 4) (1 / 10) (by norm_num) (by norm_num) hX₁ with
+          ⟨A, hAcard, hXA, hNTA_imp, hANoCup_imp, hANoCap_imp, hAbox, hAslope⟩
+        rcases flatten_translate P₂ 1 1 (1 / 4) (1 / 10) (by norm_num) (by norm_num) hX₂ with
+          ⟨B, hBcard, hXB, hNTB_imp, hBNoCup_imp, hBNoCap_imp, hBbox, hBslope⟩
+        have hNTA : EuclideanGeometry.NonTrilinear (A : Set ℝ²) := hNTA_imp hNT₁
+        have hNTB : EuclideanGeometry.NonTrilinear (B : Set ℝ²) := hNTB_imp hNT₂
+        have hANoCup : ¬ HasCup (k - 1) A := hANoCup_imp (k - 1) hNoCup₁
+        have hANoCap : ¬ HasCap l A := hANoCap_imp l hNoCap₁
+        have hBNoCup : ¬ HasCup k B := hBNoCup_imp k hNoCup₂
+        have hBNoCap : ¬ HasCap (l - 1) B := hBNoCap_imp (l - 1) hNoCap₂
+        have hA_bounds : ∀ a ∈ A, (-1 / 4 < a.ofLp 0 ∧ a.ofLp 0 < 1 / 4) ∧
+            (-1 / 4 < a.ofLp 1 ∧ a.ofLp 1 < 1 / 4) := fun a ha => by
+          obtain ⟨hxA, hyA⟩ := hAbox a ha
+          rw [sub_zero, abs_lt] at hxA hyA
+          constructor <;> constructor <;> linarith
+        have hB_bounds : ∀ b ∈ B, (3 / 4 < b.ofLp 0 ∧ b.ofLp 0 < 5 / 4) ∧
+            (3 / 4 < b.ofLp 1 ∧ b.ofLp 1 < 5 / 4) := fun b hb => by
+          obtain ⟨hxB, hyB⟩ := hBbox b hb
+          rw [abs_lt] at hxB hyB
+          constructor <;> constructor <;> linarith
+        have hAB_x : ∀ a ∈ A, ∀ b ∈ B, a.ofLp 0 < b.ofLp 0 := fun a ha b hb => by
+          have := (hA_bounds a ha).1.2
+          have := (hB_bounds b hb).1.1
+          linarith
+        have hAB_slope : ∀ a ∈ A, ∀ b ∈ B, 1 / 3 < slope a b := fun a ha b hb => by
+          have hax := (hA_bounds a ha).1
+          have hay := (hA_bounds a ha).2
+          have hbx := (hB_bounds b hb).1
+          have hby := (hB_bounds b hb).2
+          have hdx : 0 < b.ofLp 0 - a.ofLp 0 := by linarith
+          unfold slope
+          rw [lt_div_iff₀ hdx]
+          linarith
+        have hdisj : Disjoint A B := Finset.disjoint_left.mpr fun a haA haB => by
+          linarith [hAB_x a haA a haB]
+        have hXA_lt : ∀ p ∈ A ∪ B, p.ofLp 0 < 1 / 4 → p ∈ A := fun p hp hlt => by
+          rcases Finset.mem_union.mp hp with hpA | hpB
+          · exact hpA
+          · exfalso; linarith [(hB_bounds p hpB).1.1]
+        have hXB_gt : ∀ p ∈ A ∪ B, 3 / 4 < p.ofLp 0 → p ∈ B := fun p hp hgt => by
+          rcases Finset.mem_union.mp hp with hpA | hpB
+          · exfalso; linarith [(hA_bounds p hpA).1.2]
+          · exact hpB
+        refine ⟨A ∪ B, ?_, ?_, ?_, ?_, ?_⟩
+        · rw [Finset.card_union_of_disjoint hdisj, hAcard, hBcard, hcard₁, hcard₂]
+          have ha1 : (k - 1) + l - 4 = k + l - 5 := by omega
+          have ha2 : (k - 1) - 2 = k - 3 := by omega
+          have hb1 : k + (l - 1) - 4 = k + l - 5 := by omega
+          have hc1 : k + l - 4 = (k + l - 5) + 1 := by omega
+          have hc2 : k - 2 = (k - 3) + 1 := by omega
+          rw [ha1, ha2, hb1, hc1, hc2, Nat.choose_succ_succ]
+        · intro u hu v hv huv
+          rcases Finset.mem_union.mp hu with huA | huB <;>
+            rcases Finset.mem_union.mp hv with hvA | hvB
+          · exact hXA u huA v hvA huv
+          · exfalso; linarith [hAB_x u huA v hvB]
+          · exfalso; linarith [hAB_x v hvA u huB]
+          · exact hXB u huB v hvB huv
+        · have hX_union : XDistinct (A ∪ B) := by
+            intro u hu v hv huv
+            rcases Finset.mem_union.mp hu with huA | huB <;>
+              rcases Finset.mem_union.mp hv with hvA | hvB
+            · exact hXA u huA v hvA huv
+            · exfalso; linarith [hAB_x u huA v hvB]
+            · exfalso; linarith [hAB_x v hvA u huB]
+            · exact hXB u huB v hvB huv
+          have hord_ncol : ∀ u ∈ A ∪ B, ∀ v ∈ A ∪ B, ∀ w ∈ A ∪ B,
+              u.ofLp 0 < v.ofLp 0 → v.ofLp 0 < w.ofLp 0 →
+              ¬ Collinear ℝ ({u, v, w} : Set ℝ²) := by
+            intro u hu v hv w hw huv hvw hcol
+            have hor : AquiferMemo.planeOrient u v w = 0 :=
+              AquiferMemo.planeOrient_eq_zero_of_collinear hcol
+            have hsl_eq : slope u v = slope v w :=
+              (planeOrient_and_slope_between huv hvw).2.2.1.mp hor
+            have hne_uv : u ≠ v := fun h => by rw [h] at huv; exact lt_irrefl _ huv
+            have hne_vw : v ≠ w := fun h => by rw [h] at hvw; exact lt_irrefl _ hvw
+            have hne_uw : u ≠ w := fun h => by rw [h] at huv; linarith
+            rcases Finset.mem_union.mp hu with huA | huB
+            · rcases Finset.mem_union.mp hv with hvA | hvB
+              · rcases Finset.mem_union.mp hw with hwA | hwB
+                · exact hNTA huA hvA hwA hne_uv hne_vw hne_uw hcol
+                · have hs1 : slope u v < 1 / 10 := (abs_lt.mp (hAslope u huA v hvA hne_uv)).2
+                  have hs2 : 1 / 3 < slope v w := hAB_slope v hvA w hwB
+                  linarith
+              · have hwB : w ∈ B := hXB_gt w hw (by linarith [(hB_bounds v hvB).1.1])
+                have hs1 : 1 / 3 < slope u v := hAB_slope u huA v hvB
+                have hs2 : slope v w < 1 / 10 := (abs_lt.mp (hBslope v hvB w hwB hne_vw)).2
+                linarith
+            · have hvB : v ∈ B := hXB_gt v hv (by linarith [(hB_bounds u huB).1.1])
+              have hwB : w ∈ B := hXB_gt w hw (by linarith [(hB_bounds v hvB).1.1])
+              exact hNTB huB hvB hwB hne_uv hne_vw hne_uw hcol
+          intro p₁ hp₁ p₂ hp₂ p₃ hp₃ h12 h23 h13 hcol
+          have hx12 : p₁.ofLp 0 ≠ p₂.ofLp 0 := fun h => h12 (hX_union p₁ hp₁ p₂ hp₂ h)
+          have hx23 : p₂.ofLp 0 ≠ p₃.ofLp 0 := fun h => h23 (hX_union p₂ hp₂ p₃ hp₃ h)
+          have hx13 : p₁.ofLp 0 ≠ p₃.ofLp 0 := fun h => h13 (hX_union p₁ hp₁ p₃ hp₃ h)
+          have sort3 : ∃ u ∈ A ∪ B, ∃ v ∈ A ∪ B, ∃ w ∈ A ∪ B,
+              u.ofLp 0 < v.ofLp 0 ∧ v.ofLp 0 < w.ofLp 0 ∧
+              ({u, v, w} : Set ℝ²) = {p₁, p₂, p₃} := by
+            rcases lt_or_gt_of_ne hx12 with h_12 | h_21
+            · rcases lt_or_gt_of_ne hx23 with h_23 | h_32
+              · exact ⟨p₁, hp₁, p₂, hp₂, p₃, hp₃, h_12, h_23, rfl⟩
+              · rcases lt_or_gt_of_ne hx13 with h_13 | h_31
+                · refine ⟨p₁, hp₁, p₃, hp₃, p₂, hp₂, h_13, h_32, ?_⟩
+                  ext q; simp; tauto
+                · refine ⟨p₃, hp₃, p₁, hp₁, p₂, hp₂, h_31, h_12, ?_⟩
+                  ext q; simp; tauto
+            · rcases lt_or_gt_of_ne hx13 with h_13 | h_31
+              · refine ⟨p₂, hp₂, p₁, hp₁, p₃, hp₃, h_21, h_13, ?_⟩
+                ext q; simp; tauto
+              · rcases lt_or_gt_of_ne hx23 with h_23 | h_32
+                · refine ⟨p₂, hp₂, p₃, hp₃, p₁, hp₁, h_23, h_31, ?_⟩
+                  ext q; simp; tauto
+                · refine ⟨p₃, hp₃, p₂, hp₂, p₁, hp₁, h_32, h_21, ?_⟩
+                  ext q; simp; tauto
+          rcases sort3 with ⟨u, hu, v, hv, w, hw, huv, hvw, hset⟩
+          rw [← hset] at hcol
+          exact hord_ncol u hu v hv w hw huv hvw hcol
+        · rintro ⟨f, hfP, hfcup⟩
+          by_cases hA_mid : f ⟨k - 2, by omega⟩ ∈ A
+          · apply hANoCup
+            refine ⟨fun i => f ⟨i.val, by omega⟩, fun i => ?_, ?_, ?_⟩
+            · apply hXA_lt _ (hfP ⟨i.val, by omega⟩)
+              have hle : (⟨i.val, by omega⟩ : Fin k) ≤ ⟨k - 2, by omega⟩ :=
+                Fin.le_def.mpr (by simp; omega)
+              have hxle := hfcup.1.monotone hle
+              linarith [(hA_bounds _ hA_mid).1.2]
+            · intro i j hij
+              exact hfcup.1 (Fin.lt_def.mpr hij)
+            · intro i j m hij hjm
+              exact hfcup.2 ⟨i.val, by omega⟩ ⟨j.val, by omega⟩ ⟨m.val, by omega⟩
+                (Fin.lt_def.mpr hij) (Fin.lt_def.mpr hjm)
+          · have hB_mid : f ⟨k - 2, by omega⟩ ∈ B :=
+              (Finset.mem_union.mp (hfP ⟨k - 2, by omega⟩)).resolve_left hA_mid
+            have hlt_mid_last : (⟨k - 2, by omega⟩ : Fin k) < ⟨k - 1, by omega⟩ :=
+              Fin.lt_def.mpr (by simp; omega)
+            have hB_last : f ⟨k - 1, by omega⟩ ∈ B :=
+              hXB_gt _ (hfP ⟨k - 1, by omega⟩)
+                (lt_trans (hB_bounds _ hB_mid).1.1 (hfcup.1 hlt_mid_last))
+            by_cases hA_zero : f ⟨0, by omega⟩ ∈ A
+            · have hlt_0_mid : (⟨0, by omega⟩ : Fin k) < ⟨k - 2, by omega⟩ :=
+                Fin.lt_def.mpr (by simp; omega)
+              have hsl_cup := hfcup.2 ⟨0, by omega⟩ ⟨k - 2, by omega⟩ ⟨k - 1, by omega⟩
+                hlt_0_mid hlt_mid_last
+              have hne_mid_last : f ⟨k - 2, by omega⟩ ≠ f ⟨k - 1, by omega⟩ := fun h => by
+                have := congrArg (fun p : ℝ² => p.ofLp 0) h
+                linarith [hfcup.1 hlt_mid_last]
+              have hs1 : 1 / 3 < slope (f ⟨0, by omega⟩) (f ⟨k - 2, by omega⟩) :=
+                hAB_slope _ hA_zero _ hB_mid
+              have hs2 : slope (f ⟨k - 2, by omega⟩) (f ⟨k - 1, by omega⟩) < 1 / 10 :=
+                (abs_lt.mp (hBslope _ hB_mid _ hB_last hne_mid_last)).2
+              linarith
+            · have hB_zero : f ⟨0, by omega⟩ ∈ B :=
+                (Finset.mem_union.mp (hfP ⟨0, by omega⟩)).resolve_left hA_zero
+              apply hBNoCup
+              refine ⟨f, fun i => ?_, hfcup⟩
+              apply hXB_gt _ (hfP i)
+              have hle : (⟨0, by omega⟩ : Fin k) ≤ i := Fin.le_def.mpr (by simp)
+              exact lt_of_lt_of_le (hB_bounds _ hB_zero).1.1 (hfcup.1.monotone hle)
+        · rintro ⟨f, hfP, hfcap⟩
+          by_cases hB_one : f ⟨1, by omega⟩ ∈ B
+          · apply hBNoCap
+            refine ⟨fun i => f ⟨i.val + 1, by omega⟩, fun i => ?_, ?_, ?_⟩
+            · apply hXB_gt _ (hfP ⟨i.val + 1, by omega⟩)
+              have hle : (⟨1, by omega⟩ : Fin l) ≤ ⟨i.val + 1, by omega⟩ :=
+                Fin.le_def.mpr (by simp)
+              exact lt_of_lt_of_le (hB_bounds _ hB_one).1.1 (hfcap.1.monotone hle)
+            · intro i j hij
+              exact hfcap.1 (Fin.lt_def.mpr (by simp; exact hij))
+            · intro i j m hij hjm
+              exact hfcap.2 ⟨i.val + 1, by omega⟩ ⟨j.val + 1, by omega⟩ ⟨m.val + 1, by omega⟩
+                (Fin.lt_def.mpr (by simp; exact hij)) (Fin.lt_def.mpr (by simp; exact hjm))
+          · have hA_one : f ⟨1, by omega⟩ ∈ A :=
+              (Finset.mem_union.mp (hfP ⟨1, by omega⟩)).resolve_right hB_one
+            have hlt_0_1 : (⟨0, by omega⟩ : Fin l) < ⟨1, by omega⟩ :=
+              Fin.lt_def.mpr (by simp)
+            have hA_zero : f ⟨0, by omega⟩ ∈ A :=
+              hXA_lt _ (hfP ⟨0, by omega⟩)
+                (lt_trans (hfcap.1 hlt_0_1) (hA_bounds _ hA_one).1.2)
+            by_cases hB_last : f ⟨l - 1, by omega⟩ ∈ B
+            · have hlt_1_last : (⟨1, by omega⟩ : Fin l) < ⟨l - 1, by omega⟩ :=
+                Fin.lt_def.mpr (by simp; omega)
+              have hsl_cap := hfcap.2 ⟨0, by omega⟩ ⟨1, by omega⟩ ⟨l - 1, by omega⟩
+                hlt_0_1 hlt_1_last
+              have hne_0_1 : f ⟨0, by omega⟩ ≠ f ⟨1, by omega⟩ := fun h => by
+                have := congrArg (fun p : ℝ² => p.ofLp 0) h
+                linarith [hfcap.1 hlt_0_1]
+              have hs1 : slope (f ⟨0, by omega⟩) (f ⟨1, by omega⟩) < 1 / 10 :=
+                (abs_lt.mp (hAslope _ hA_zero _ hA_one hne_0_1)).2
+              have hs2 : 1 / 3 < slope (f ⟨1, by omega⟩) (f ⟨l - 1, by omega⟩) :=
+                hAB_slope _ hA_one _ hB_last
+              linarith
+            · have hA_last : f ⟨l - 1, by omega⟩ ∈ A :=
+                (Finset.mem_union.mp (hfP ⟨l - 1, by omega⟩)).resolve_right hB_last
+              apply hANoCap
+              refine ⟨f, fun i => ?_, hfcap⟩
+              apply hXA_lt _ (hfP i)
+              have hle : i ≤ ⟨l - 1, by omega⟩ := Fin.le_def.mpr (by simp; omega)
+              exact lt_of_le_of_lt (hfcap.1.monotone hle) (hA_bounds _ hA_last).1.2
+  exact fun k l hk hl => main (k + l) k l rfl hk hl
 
 -- ### Section 4: Upper/lower chain decomposition and lower bound `2^(n-2) + 1 ≤ f n` [ErSz60]
 

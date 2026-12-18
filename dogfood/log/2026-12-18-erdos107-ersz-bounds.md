@@ -41,3 +41,11 @@
   - `search(name="choose_succ_succ")`・`search(name="Finset.card_sdiff")` で `Nat.choose_succ_succ` と `Finset.card_sdiff_add_card_eq_card` を確認。
 - 再利用メモ項目: `AquiferMemo.collinear_of_planeOrient_eq_zero`（および節 1 経由の `AquiferMemo.planeOrient`）。
 - friction: なし（0 件、費用: 0）。
+
+## Work 節 3
+
+- 証明済み（2 補題）: `flatten_translate`, `exists_cup_cap_free`（最終 `check(only=["flatten_translate", "exists_cup_cap_free"], suggest=False)` で 0 error / 0 warning / `sorry_decls: []` を確認）。`flatten_translate` は座標和から上界 `Mx, My, Ms` を取り `(x, y) ↦ (cx + αx, cy + βy)` と逆写像 `fInv` で箱境界・傾き縮小・`NonTrilinear`・`¬ HasCup`/`¬ HasCap` を保存。`exists_cup_cap_free` は `k + l` 強帰納法で `k = 2 ∨ l = 2` を 1 点集合、`k, l ≥ 3` を `(0, 0)`・`(1, 1)` 配置（`δ = 1/4, ε = 1/10`、ブロック間傾き `> 1/3`）の `A ∪ B` で構成。
+- 効いた検索・取得:
+  - `search(source="memo:Plane", name="collinear planeOrient")` で `AquiferMemo.planeOrient_eq_zero_of_collinear` と `AquiferMemo.collinear_of_planeOrient_eq_zero` を確認。
+- 再利用メモ項目: `AquiferMemo.planeOrient_eq_zero_of_collinear`, `AquiferMemo.collinear_of_planeOrient_eq_zero`（および `AquiferMemo.planeOrient`）。
+- friction: なし（0 件、費用: 0）。
