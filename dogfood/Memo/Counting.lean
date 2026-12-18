@@ -742,4 +742,24 @@ theorem liminf_eq_zero_of_nonneg_of_le_add_tendsto_zero {α : Type*} {l : Filter
     Filter.le_liminf_of_le hf_cob hf0
   exact le_antisymm hle hge
 
+/-- **Abel summation with geometric weights `2^(-j)`.**
+`∑_{j < J} (c (j + 1) - c j) / 2^j = c J / 2^(J - 1) - c 0 + ∑_{1 ≤ j < J} c j / 2^j`
+for any `c : ℕ → ℝ` and `J : ℕ`. Use it to convert upper bounds on block increments
+`c (j + 1) - c j` into weighted lower bounds on `c j / 2^j`. -/
+theorem abel_sum_pow_two_inv (c : ℕ → ℝ) (J : ℕ) :
+    ∑ j ∈ Finset.range J, (c (j + 1) - c j) / (2 : ℝ) ^ j =
+      c J / (2 : ℝ) ^ (J - 1) - c 0 + ∑ j ∈ Finset.Ico 1 J, c j / (2 : ℝ) ^ j := by
+  rcases Nat.eq_zero_or_pos J with rfl | hJ
+  · simp
+  · induction J, hJ using Nat.le_induction with
+    | base => simp
+    | succ k hk ih =>
+      rw [Finset.sum_range_succ, ih, Finset.sum_Ico_succ_top hk]
+      have hpow : (2 : ℝ) ^ k = 2 * (2 : ℝ) ^ (k - 1) := by
+        conv_lhs => rw [← Nat.sub_add_cancel hk, pow_succ]
+        ring
+      simp only [Nat.add_sub_cancel]
+      rw [hpow]
+      ring
+
 end AquiferMemo

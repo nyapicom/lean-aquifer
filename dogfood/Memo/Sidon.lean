@@ -2392,4 +2392,383 @@ theorem sidon_ncard_Icc_div_sqrt_le_three (A : Set ℕ) (hA : IsSidon A) (N : �
   rw [ncard_inter_Icc_eq_card_filter, div_le_iff₀ (Real.sqrt_pos.mpr (Nat.cast_pos.mpr hN))]
   exact card_filter_Icc_le_three_sqrt A hA N
 
+section
+open scoped Classical
+
+/-- **Shifted Lindström bound on an open interval `(a, a + m)`.** Any Sidon set `A ⊆ ℕ` has
+at most `3 √m` elements in `(a, a + m)`. Use it to bound Sidon counts on shifted open intervals
+without manually translating to `[1, m]`. -/
+theorem sidon_card_Ioo_le_three_sqrt (A : Set ℕ) (hA : IsSidon A) (a m : ℕ) :
+    (((Finset.Ioo a (a + m)).filter (· ∈ A)).card : ℝ) ≤ (3 : ℝ) * Real.sqrt m := by
+  let A' : Set ℕ := {y : ℕ | y + a ∈ A}
+  have hA' : IsSidon A' := by
+    intro i₁ hi₁ j₁ hj₁ i₂ hi₂ j₂ hj₂ heq
+    have h := hA (i₁ + a) hi₁ (j₁ + a) hj₁ (i₂ + a) hi₂ (j₂ + a) hj₂ (by omega)
+    omega
+  have hcard : ((Finset.Ioo a (a + m)).filter (· ∈ A)).card ≤
+      ((Finset.Icc 1 m).filter (· ∈ A')).card := by
+    refine Finset.card_le_card_of_injOn (fun x => x - a) ?_ ?_
+    · intro x hx
+      simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_Ioo, Finset.mem_Icc, A',
+        Set.mem_ofPred_eq] at hx ⊢
+      refine ⟨⟨by omega, by omega⟩, ?_⟩
+      simpa [Nat.sub_add_cancel (le_of_lt hx.1.1)] using hx.2
+    · intro x₁ hx₁ x₂ hx₂ heq
+      simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_Ioo] at hx₁ hx₂
+      dsimp only at heq
+      omega
+  exact le_trans (Nat.cast_le.mpr hcard) (card_filter_Icc_le_three_sqrt A' hA' m)
+
+private lemma sidon_geom_block_sq_sum_le (A : Set ℕ) (hA : IsSidon A) (J : ℕ) :
+    let m := 4 ^ J
+    let B : Finset ℕ := (Finset.range (m * 4 ^ J + 1)).filter (· ∈ A)
+    let b : ℕ → ℕ := fun j => (B.filter (fun a => m * 4 ^ j < a ∧ a + m ≤ m * 4 ^ (j + 1))).card
+    ∑ j ∈ Finset.range J, ((b j : ℝ) ^ 2 / (4 : ℝ) ^ j) ≤ 15 * (m : ℝ) := by
+  intro m B b
+  have hm_pos_nat : 0 < m := by positivity
+  have hm_pos : (0 : ℝ) < (m : ℝ) := by positivity
+  have hm_ge_one : (1 : ℝ) ≤ (m : ℝ) := by exact_mod_cast hm_pos_nat
+  have hB_sub : B ⊆ Finset.range (m * 4 ^ J + 1) := Finset.filter_subset _ _
+  have hB_sid : IsSidon (B : Set ℕ) :=
+    Set.IsSidon.subset hA fun x hx => by
+      simp only [Finset.mem_coe, B, Finset.mem_filter] at hx
+      exact hx.2
+  have hB_card : (B.card : ℝ) ≤ 3 * (m : ℝ) + 1 := by
+    have hsub : B ⊆ insert 0 ((Finset.Icc 1 (m * 4 ^ J)).filter (· ∈ A)) := by
+      intro x hx
+      simp only [B, Finset.mem_filter, Finset.mem_range] at hx
+      rcases Nat.eq_zero_or_pos x with rfl | hpos
+      · exact Finset.mem_insert_self 0 _
+      · exact Finset.mem_insert_of_mem (Finset.mem_filter.mpr
+          ⟨Finset.mem_Icc.mpr ⟨hpos, Nat.lt_succ_iff.mp hx.1⟩, hx.2⟩)
+    have hle : B.card ≤ ((Finset.Icc 1 (m * 4 ^ J)).filter (· ∈ A)).card + 1 :=
+      le_trans (Finset.card_le_card hsub) (Finset.card_insert_le _ _)
+    have h3 := card_filter_Icc_le_three_sqrt A hA (m * 4 ^ J)
+    have hsqrt : Real.sqrt ((m * 4 ^ J : ℕ) : ℝ) = (m : ℝ) := by
+      have : ((m * 4 ^ J : ℕ) : ℝ) = (m : ℝ) * (m : ℝ) := by simp [m]
+      rw [this, Real.sqrt_mul_self (le_of_lt hm_pos)]
+    rw [hsqrt] at h3
+    have hle' : (B.card : ℝ) ≤ (((Finset.Icc 1 (m * 4 ^ J)).filter (· ∈ A)).card : ℝ) + 1 := by
+      exact_mod_cast hle
+    linarith
+  have hstep : ∀ j ∈ Finset.range J,
+      (m : ℝ) / 3 * ((b j : ℝ) ^ 2 / (4 : ℝ) ^ j) ≤
+        ∑ t ∈ Finset.Ioc (m * 4 ^ j) (m * 4 ^ (j + 1)),
+          ((sidonWindow B m t).card : ℝ) ^ 2 := by
+    intro j _
+    have hwin := mul_card_filter_le_sum_card_sidonWindow B m (m * 4 ^ j) (m * 4 ^ (j + 1))
+    have hwinR : (m : ℝ) * (b j : ℝ) ≤
+        ∑ t ∈ Finset.Ioc (m * 4 ^ j) (m * 4 ^ (j + 1)),
+          ((sidonWindow B m t).card : ℝ) := by
+      exact_mod_cast hwin
+    have hcs := sq_sum_le_card_mul_sum_sq
+      (s := Finset.Ioc (m * 4 ^ j) (m * 4 ^ (j + 1)))
+      (f := fun t => ((sidonWindow B m t).card : ℝ))
+    have hcard : (Finset.Ioc (m * 4 ^ j) (m * 4 ^ (j + 1))).card = 3 * m * 4 ^ j := by
+      rw [Nat.card_Ioc]
+      have : m * 4 ^ (j + 1) = m * 4 ^ j + 3 * m * 4 ^ j := by ring
+      omega
+    have hsq : ((m : ℝ) * (b j : ℝ)) ^ 2 ≤
+        ((3 * m * 4 ^ j : ℕ) : ℝ) *
+          ∑ t ∈ Finset.Ioc (m * 4 ^ j) (m * 4 ^ (j + 1)),
+            ((sidonWindow B m t).card : ℝ) ^ 2 := by
+      calc ((m : ℝ) * (b j : ℝ)) ^ 2
+          ≤ (∑ t ∈ Finset.Ioc (m * 4 ^ j) (m * 4 ^ (j + 1)),
+              ((sidonWindow B m t).card : ℝ)) ^ 2 :=
+            pow_le_pow_left₀ (by positivity) hwinR 2
+        _ ≤ _ := by rw [← hcard]; exact hcs
+    have hden_pos : (0 : ℝ) < 3 * (m : ℝ) * (4 : ℝ) ^ j := by positivity
+    have hcast : ((3 * m * 4 ^ j : ℕ) : ℝ) = 3 * (m : ℝ) * (4 : ℝ) ^ j := by push_cast; ring
+    rw [hcast] at hsq
+    rw [show (m : ℝ) / 3 * ((b j : ℝ) ^ 2 / (4 : ℝ) ^ j) =
+        ((m : ℝ) * (b j : ℝ)) ^ 2 / (3 * (m : ℝ) * (4 : ℝ) ^ j) by field_simp]
+    exact (div_le_iff₀ hden_pos).mpr (by linarith)
+  have hsum_blocks :
+      ∑ j ∈ Finset.range J, ∑ t ∈ Finset.Ioc (m * 4 ^ j) (m * 4 ^ (j + 1)),
+        ((sidonWindow B m t).card : ℝ) ^ 2 ≤
+        (B.card : ℝ) * (m : ℝ) + (m : ℝ) * (m : ℝ) := by
+    have hnat_eq := sum_Ioc_geom_blocks
+      (fun t => (sidonWindow B m t).card ^ 2) m 4 (by norm_num) J
+    have hnat_sub :
+        ∑ t ∈ Finset.Ioc m (m * 4 ^ J), (sidonWindow B m t).card ^ 2 ≤
+          ∑ t ∈ Finset.range (m * 4 ^ J + m + 1), (sidonWindow B m t).card ^ 2 := by
+      refine Finset.sum_le_sum_of_subset (fun t ht => ?_)
+      simp only [Finset.mem_Ioc, Finset.mem_range] at ht ⊢
+      omega
+    have hnat_sq := sum_sq_card_sidonWindow B (m * 4 ^ J) m hB_sid hB_sub
+    have hnat :
+        ∑ j ∈ Finset.range J, ∑ t ∈ Finset.Ioc (m * 4 ^ j) (m * 4 ^ (j + 1)),
+          (sidonWindow B m t).card ^ 2 ≤ B.card * m + m * m := by
+      rw [hnat_eq]
+      exact le_trans hnat_sub (le_trans hnat_sq (Nat.add_le_add_left (Nat.sub_le _ _) _))
+    exact_mod_cast hnat
+  have hcomb :
+      (m : ℝ) / 3 * ∑ j ∈ Finset.range J, ((b j : ℝ) ^ 2 / (4 : ℝ) ^ j) ≤
+        (B.card : ℝ) * (m : ℝ) + (m : ℝ) * (m : ℝ) := by
+    rw [Finset.mul_sum]
+    exact le_trans (Finset.sum_le_sum hstep) hsum_blocks
+  have hrhs : (B.card : ℝ) * (m : ℝ) + (m : ℝ) * (m : ℝ) ≤ 5 * (m : ℝ) * (m : ℝ) := by
+    nlinarith
+  have hfinal : (m : ℝ) / 3 * ∑ j ∈ Finset.range J, ((b j : ℝ) ^ 2 / (4 : ℝ) ^ j) ≤
+      (m : ℝ) / 3 * (15 * (m : ℝ)) := by
+    linarith
+  exact le_of_mul_le_mul_left hfinal (by positivity)
+
+/-- **Erdős–Sárközy–Sós `√(N / log N)` bound infinitely often.** Every Sidon set `A ⊆ ℕ`
+satisfies `|A ∩ [0, N)| · N^(-1/2) · (log N)^(1/2) ≤ 20` for arbitrarily large `N ≥ N₀`.
+Use it to deduce `liminf_{N → ∞} |A ∩ [0, N)| · N^(-1/2) · (log N)^(1/2) < ∞` or
+`O(√(N / log N))` upper bounds along a subsequence of `N`. -/
+theorem sidon_exists_small_ratio (A : Set ℕ) (hA : IsSidon A) (N₀ : ℕ) :
+    ∃ N ≥ N₀,
+      ((A ∩ Set.Iio N).ncard : ℝ) * (N : ℝ) ^ (-1 / 2 : ℝ) * Real.log (N : ℝ) ^ (1 / 2 : ℝ) ≤ 20 := by
+  by_contra hcon
+  push Not at hcon
+  set J : ℕ := max 100 N₀
+  have hJ100 : 100 ≤ J := le_max_left 100 N₀
+  have hJN₀ : N₀ ≤ J := le_max_right 100 N₀
+  have hJ1 : 1 ≤ J := by omega
+  set m : ℕ := 4 ^ J
+  have hm_pos : (0 : ℝ) < (m : ℝ) := by positivity
+  have h2J_pos : (0 : ℝ) < (2 : ℝ) ^ J := by positivity
+  have h2J_ge_one : (1 : ℝ) ≤ (2 : ℝ) ^ J := one_le_pow₀ (by norm_num)
+  have hm_sq : (m : ℝ) = ((2 : ℝ) ^ J) ^ 2 := by
+    simp only [m]
+    push_cast
+    rw [show (4 : ℝ) = (2 : ℝ) ^ 2 by norm_num, ← pow_mul, ← pow_mul, mul_comm 2 J]
+  have hsqrt_m : Real.sqrt (m : ℝ) = (2 : ℝ) ^ J := by
+    rw [hm_sq, Real.sqrt_sq (le_of_lt h2J_pos)]
+  have hN₀_le_m : N₀ ≤ m := by
+    have hlt : J < 4 ^ J := Nat.lt_pow_self (by norm_num : 1 < 4)
+    omega
+  set B : Finset ℕ := (Finset.range (m * 4 ^ J + 1)).filter (· ∈ A)
+  set b : ℕ → ℕ := fun j => (B.filter (fun a => m * 4 ^ j < a ∧ a + m ≤ m * 4 ^ (j + 1))).card
+  set x : ℕ → ℕ := fun j => m * 4 ^ j
+  set c : ℕ → ℝ := fun j => ((A ∩ Set.Iio (x j)).ncard : ℝ)
+  have hncard_eq : ∀ N : ℕ, (A ∩ Set.Iio N).ncard = ((Finset.range N).filter (· ∈ A)).card := by
+    intro N
+    have hset : A ∩ Set.Iio N = (((Finset.range N).filter (· ∈ A) : Finset ℕ) : Set ℕ) := by
+      ext a
+      simp [and_comm]
+    rw [hset, Set.ncard_coe_finset]
+  -- Step 1: Bulk count vs increment `c (j + 1) - c j`.
+  have hc_step : ∀ j ∈ Finset.range J, c (j + 1) - c j ≤ (b j : ℝ) + 4 * (2 : ℝ) ^ J := by
+    intro j hj
+    have hjlt : j < J := Finset.mem_range.mp hj
+    have hxj_le : x j ≤ x (j + 1) := by
+      simp only [x]
+      exact Nat.mul_le_mul_left m (Nat.pow_le_pow_right (by norm_num) (Nat.le_succ j))
+    have hm_le_x : m ≤ x (j + 1) := by
+      simp only [x]
+      exact Nat.le_mul_of_pos_right m (by positivity)
+    have hxj1_le_xJ : x (j + 1) ≤ m * 4 ^ J := by
+      simp only [x]
+      exact Nat.mul_le_mul_left m (Nat.pow_le_pow_right (by norm_num) hjlt)
+    have hpart : ((Finset.range (x (j + 1))).filter (· ∈ A)).card ≤
+        ((Finset.range (x j)).filter (· ∈ A)).card +
+          ((Finset.Ico (x j) (x (j + 1))).filter (· ∈ A)).card := by
+      have hsub : (Finset.range (x (j + 1))).filter (· ∈ A) ⊆
+          (Finset.range (x j)).filter (· ∈ A) ∪ (Finset.Ico (x j) (x (j + 1))).filter (· ∈ A) := by
+        intro a ha
+        simp only [Finset.mem_filter, Finset.mem_range, Finset.mem_union, Finset.mem_Ico] at ha ⊢
+        by_cases hlt : a < x j
+        · exact Or.inl ⟨hlt, ha.2⟩
+        · exact Or.inr ⟨⟨Nat.le_of_not_lt hlt, ha.1⟩, ha.2⟩
+      exact le_trans (Finset.card_le_card hsub) (Finset.card_union_le _ _)
+    have hico : ((Finset.Ico (x j) (x (j + 1))).filter (· ∈ A)).card ≤
+        b j + ((Finset.Ioo (x (j + 1) - m) (x (j + 1))).filter (· ∈ A)).card + 1 := by
+      have hsub : (Finset.Ico (x j) (x (j + 1))).filter (· ∈ A) ⊆
+          insert (x j) (B.filter (fun a => m * 4 ^ j < a ∧ a + m ≤ m * 4 ^ (j + 1)) ∪
+            (Finset.Ioo (x (j + 1) - m) (x (j + 1))).filter (· ∈ A)) := by
+        intro a ha
+        simp only [Finset.mem_filter, Finset.mem_Ico] at ha
+        rcases eq_or_lt_of_le ha.1.1 with rfl | hlt
+        · exact Finset.mem_insert_self _ _
+        · refine Finset.mem_insert_of_mem ?_
+          by_cases hbulk : a + m ≤ x (j + 1)
+          · refine Finset.mem_union_left _ (Finset.mem_filter.mpr ⟨?_, hlt, hbulk⟩)
+            exact Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (by omega), ha.2⟩
+          · refine Finset.mem_union_right _ (Finset.mem_filter.mpr ⟨Finset.mem_Ioo.mpr ⟨?_, ha.1.2⟩, ha.2⟩)
+            omega
+      have h1 := Finset.card_le_card hsub
+      have h2 := Finset.card_insert_le (x j)
+        (B.filter (fun a => m * 4 ^ j < a ∧ a + m ≤ m * 4 ^ (j + 1)) ∪
+          (Finset.Ioo (x (j + 1) - m) (x (j + 1))).filter (· ∈ A))
+      have h3 := Finset.card_union_le
+        (B.filter (fun a => m * 4 ^ j < a ∧ a + m ≤ m * 4 ^ (j + 1)))
+        ((Finset.Ioo (x (j + 1) - m) (x (j + 1))).filter (· ∈ A))
+      exact le_trans h1 (le_trans h2 (Nat.add_le_add_right h3 1))
+    have htail : (((Finset.Ioo (x (j + 1) - m) (x (j + 1))).filter (· ∈ A)).card : ℝ) ≤
+        3 * (2 : ℝ) ^ J := by
+      have h := sidon_card_Ioo_le_three_sqrt A hA (x (j + 1) - m) m
+      rw [Nat.sub_add_cancel hm_le_x, hsqrt_m] at h
+      exact h
+    have hnat_comb : ((Finset.range (x (j + 1))).filter (· ∈ A)).card ≤
+        ((Finset.range (x j)).filter (· ∈ A)).card + b j +
+          ((Finset.Ioo (x (j + 1) - m) (x (j + 1))).filter (· ∈ A)).card + 1 := by omega
+    have hR : c (j + 1) ≤ c j + (b j : ℝ) +
+        (((Finset.Ioo (x (j + 1) - m) (x (j + 1))).filter (· ∈ A)).card : ℝ) + 1 := by
+      simp only [c, hncard_eq]
+      exact_mod_cast hnat_comb
+    linarith
+  -- Step 2: Bound `c 0 ≤ 4 * 2 ^ J`.
+  have hc0 : c 0 ≤ 4 * (2 : ℝ) ^ J := by
+    have hsub : (Finset.range (x 0)).filter (· ∈ A) ⊆
+        insert 0 ((Finset.Icc 1 m).filter (· ∈ A)) := by
+      intro a ha
+      simp only [Finset.mem_filter, Finset.mem_range, x, pow_zero, mul_one] at ha
+      rcases Nat.eq_zero_or_pos a with rfl | hpos
+      · exact Finset.mem_insert_self 0 _
+      · exact Finset.mem_insert_of_mem (Finset.mem_filter.mpr
+          ⟨Finset.mem_Icc.mpr ⟨hpos, le_of_lt ha.1⟩, ha.2⟩)
+    have hle : ((Finset.range (x 0)).filter (· ∈ A)).card ≤
+        ((Finset.Icc 1 m).filter (· ∈ A)).card + 1 :=
+      le_trans (Finset.card_le_card hsub) (Finset.card_insert_le _ _)
+    have h3 := card_filter_Icc_le_three_sqrt A hA m
+    rw [hsqrt_m] at h3
+    have hR : c 0 ≤ (((Finset.Icc 1 m).filter (· ∈ A)).card : ℝ) + 1 := by
+      simp only [c, hncard_eq]
+      exact_mod_cast hle
+    linarith
+  -- Step 3: Geometric weight sum `∑_{j < J} 1 / 2^j ≤ 2`.
+  have hgeom : ∑ j ∈ Finset.range J, (1 : ℝ) / (2 : ℝ) ^ j ≤ 2 := by
+    have haux : ∀ n : ℕ, ∑ j ∈ Finset.range n, (1 : ℝ) / (2 : ℝ) ^ j = 2 - 2 / (2 : ℝ) ^ n := by
+      intro n
+      induction n with
+      | zero => simp
+      | succ k ih =>
+        rw [Finset.sum_range_succ, ih, pow_succ]
+        ring
+    rw [haux]
+    have : (0 : ℝ) ≤ 2 / (2 : ℝ) ^ J := by positivity
+    linarith
+  -- Step 4: Lower bound on `c j / 2 ^ j` for `1 ≤ j < J`.
+  have hlog4 : Real.log 4 ≤ 2 := by
+    have he1 : (2 : ℝ) < Real.exp 1 := by
+      have := Real.add_one_lt_exp (show (1 : ℝ) ≠ 0 by norm_num)
+      linarith
+    have he2 : (4 : ℝ) < Real.exp 2 := by
+      calc (4 : ℝ) = 2 * 2 := by norm_num
+        _ < Real.exp 1 * Real.exp 1 := mul_lt_mul he1 (le_of_lt he1) (by norm_num) (by positivity)
+        _ = Real.exp 2 := by rw [← Real.exp_add]; norm_num
+    have := Real.log_lt_log (by norm_num) he2
+    rw [Real.log_exp] at this
+    exact le_of_lt this
+  have hc_lb : ∀ j ∈ Finset.Ico 1 J, 10 * (2 : ℝ) ^ J / Real.sqrt (J : ℝ) ≤ c j / (2 : ℝ) ^ j := by
+    intro j hj
+    have hj1 : 1 ≤ j := (Finset.mem_Ico.mp hj).1
+    have hjlt : j < J := (Finset.mem_Ico.mp hj).2
+    have hxj_ge : N₀ ≤ x j := le_trans hN₀_le_m (Nat.le_mul_of_pos_right m (by positivity))
+    have hlt := hcon (x j) hxj_ge
+    have hxj_eq : (x j : ℝ) = ((2 : ℝ) ^ (J + j)) ^ 2 := by
+      simp only [x, m]
+      push_cast
+      rw [show (4 : ℝ) = (2 : ℝ) ^ 2 by norm_num, ← pow_mul, ← pow_mul, ← pow_add, ← pow_mul]
+      congr 1
+      ring
+    have hxj_pos : (0 : ℝ) < (x j : ℝ) := by rw [hxj_eq]; positivity
+    have hxj_rpow : (x j : ℝ) ^ (-1 / 2 : ℝ) = ((2 : ℝ) ^ (J + j))⁻¹ := by
+      rw [hxj_eq, ← Real.rpow_natCast ((2 : ℝ) ^ (J + j)) 2,
+        ← Real.rpow_mul (by positivity)]
+      norm_num [Real.rpow_neg_one]
+    have hxj_le : (x j : ℝ) ≤ (4 : ℝ) ^ (2 * J) := by
+      have hnat : x j ≤ 4 ^ (2 * J) := by
+        simp only [x, m]
+        rw [← pow_add]
+        exact Nat.pow_le_pow_right (by norm_num) (by omega)
+      exact_mod_cast hnat
+    have hlog_le : Real.log (x j : ℝ) ≤ 4 * (J : ℝ) := by
+      calc Real.log (x j : ℝ)
+          ≤ Real.log ((4 : ℝ) ^ (2 * J)) := Real.log_le_log hxj_pos hxj_le
+        _ = ((2 * J : ℕ) : ℝ) * Real.log 4 := Real.log_pow 4 (2 * J)
+        _ = 2 * (J : ℝ) * Real.log 4 := by push_cast; ring
+        _ ≤ 2 * (J : ℝ) * 2 := by nlinarith
+        _ = 4 * (J : ℝ) := by ring
+    have hlog_rpow_le : Real.log (x j : ℝ) ^ (1 / 2 : ℝ) ≤ 2 * Real.sqrt (J : ℝ) := by
+      rw [← Real.sqrt_eq_rpow]
+      calc Real.sqrt (Real.log (x j : ℝ))
+          ≤ Real.sqrt (4 * (J : ℝ)) := Real.sqrt_le_sqrt hlog_le
+        _ = Real.sqrt 4 * Real.sqrt (J : ℝ) := Real.sqrt_mul (by norm_num) _
+        _ = 2 * Real.sqrt (J : ℝ) := by
+            rw [show (4 : ℝ) = 2 ^ 2 by norm_num, Real.sqrt_sq (by norm_num)]
+    have hc_nonneg : 0 ≤ c j := Nat.cast_nonneg _
+    have h20 : 20 ≤ c j * ((2 : ℝ) ^ (J + j))⁻¹ * (2 * Real.sqrt (J : ℝ)) := by
+      have h1 : c j * (x j : ℝ) ^ (-1 / 2 : ℝ) * Real.log (x j : ℝ) ^ (1 / 2 : ℝ) ≤
+          c j * ((2 : ℝ) ^ (J + j))⁻¹ * (2 * Real.sqrt (J : ℝ)) := by
+        rw [hxj_rpow]
+        exact mul_le_mul_of_nonneg_left hlog_rpow_le (by positivity)
+      linarith
+    have hsqrtJ_pos : (0 : ℝ) < Real.sqrt (J : ℝ) := by positivity
+    rw [div_le_div_iff₀ hsqrtJ_pos (by positivity)]
+    have hpow_add : (2 : ℝ) ^ (J + j) = (2 : ℝ) ^ J * (2 : ℝ) ^ j := pow_add 2 J j
+    rw [hpow_add, mul_inv] at h20
+    have hmul : 20 * ((2 : ℝ) ^ J * (2 : ℝ) ^ j) ≤ c j * (2 * Real.sqrt (J : ℝ)) := by
+      have := mul_le_mul_of_nonneg_right h20 (show (0 : ℝ) ≤ (2 : ℝ) ^ J * (2 : ℝ) ^ j by positivity)
+      have hsimp : c j * (((2 : ℝ) ^ J)⁻¹ * ((2 : ℝ) ^ j)⁻¹) * (2 * Real.sqrt (J : ℝ)) *
+          ((2 : ℝ) ^ J * (2 : ℝ) ^ j) = c j * (2 * Real.sqrt (J : ℝ)) := by
+        field_simp
+      linarith
+    nlinarith
+  -- Step 5: Combine Abel summation with `hc_step` and `hc_lb`.
+  have hsum_b_lb : 8 * Real.sqrt (J : ℝ) * (2 : ℝ) ^ J ≤
+      ∑ j ∈ Finset.range J, (b j : ℝ) / (2 : ℝ) ^ j := by
+    have habel := abel_sum_pow_two_inv c J
+    have hstep_div :
+        ∑ j ∈ Finset.range J, (c (j + 1) - c j) / (2 : ℝ) ^ j ≤
+          ∑ j ∈ Finset.range J, ((b j : ℝ) / (2 : ℝ) ^ j + 4 * (2 : ℝ) ^ J * ((1 : ℝ) / (2 : ℝ) ^ j)) := by
+      refine Finset.sum_le_sum fun j hj => ?_
+      have h := hc_step j hj
+      have hpos : (0 : ℝ) < (2 : ℝ) ^ j := by positivity
+      have := div_le_div_of_nonneg_right h (le_of_lt hpos)
+      calc (c (j + 1) - c j) / (2 : ℝ) ^ j
+          ≤ ((b j : ℝ) + 4 * (2 : ℝ) ^ J) / (2 : ℝ) ^ j := this
+        _ = (b j : ℝ) / (2 : ℝ) ^ j + 4 * (2 : ℝ) ^ J * ((1 : ℝ) / (2 : ℝ) ^ j) := by ring
+    rw [Finset.sum_add_distrib, ← Finset.mul_sum, habel] at hstep_div
+    have hsum_ico :
+        ((J - 1 : ℕ) : ℝ) * (10 * (2 : ℝ) ^ J / Real.sqrt (J : ℝ)) ≤
+          ∑ j ∈ Finset.Ico 1 J, c j / (2 : ℝ) ^ j := by
+      have := Finset.sum_le_sum hc_lb
+      rw [Finset.sum_const, Nat.card_Ico, nsmul_eq_mul] at this
+      exact this
+    have hcJ_nonneg : 0 ≤ c J / (2 : ℝ) ^ (J - 1) := by positivity
+    have hJ_real : (100 : ℝ) ≤ (J : ℝ) := by exact_mod_cast hJ100
+    have hsqrtJ_ge10 : (10 : ℝ) ≤ Real.sqrt (J : ℝ) := by
+      rw [show (10 : ℝ) = Real.sqrt (10 ^ 2) by rw [Real.sqrt_sq (by norm_num)]]
+      exact Real.sqrt_le_sqrt (by linarith)
+    have hsqrtJ_pos : (0 : ℝ) < Real.sqrt (J : ℝ) := by linarith
+    have hJ_sub : ((J - 1 : ℕ) : ℝ) = (J : ℝ) - 1 := Nat.cast_sub hJ1
+    have hmain_ge : 8 * Real.sqrt (J : ℝ) * (2 : ℝ) ^ J + 12 * (2 : ℝ) ^ J ≤
+        ((J - 1 : ℕ) : ℝ) * (10 * (2 : ℝ) ^ J / Real.sqrt (J : ℝ)) := by
+      rw [hJ_sub, mul_div_assoc', le_div_iff₀ hsqrtJ_pos]
+      have hsq : Real.sqrt (J : ℝ) * Real.sqrt (J : ℝ) = (J : ℝ) :=
+        Real.mul_self_sqrt (by linarith)
+      have h1 : 8 * Real.sqrt (J : ℝ) * (2 : ℝ) ^ J * Real.sqrt (J : ℝ) =
+          8 * (J : ℝ) * (2 : ℝ) ^ J := by nlinarith [hsq]
+      have h2 : 12 * Real.sqrt (J : ℝ) ≤ 2 * (J : ℝ) - 10 := by nlinarith [hsq]
+      nlinarith [h2J_pos]
+    nlinarith [hgeom, hc0, hcJ_nonneg, hsum_ico, hstep_div, hmain_ge]
+  -- Step 6: Cauchy–Schwarz contradiction with `sidon_geom_block_sq_sum_le`.
+  have hcs := sq_sum_le_card_mul_sum_sq (s := Finset.range J) (f := fun j => (b j : ℝ) / (2 : ℝ) ^ j)
+  rw [Finset.card_range] at hcs
+  have hsq_eq : ∑ j ∈ Finset.range J, ((b j : ℝ) / (2 : ℝ) ^ j) ^ 2 =
+      ∑ j ∈ Finset.range J, ((b j : ℝ) ^ 2 / (4 : ℝ) ^ j) := by
+    refine Finset.sum_congr rfl fun j _ => ?_
+    rw [div_pow, show (4 : ℝ) ^ j = ((2 : ℝ) ^ j) ^ 2 by
+      rw [← pow_mul, mul_comm, pow_mul]; norm_num]
+  rw [hsq_eq] at hcs
+  have hquad := sidon_geom_block_sq_sum_le A hA J
+  have hlhs_sq : (8 * Real.sqrt (J : ℝ) * (2 : ℝ) ^ J) ^ 2 ≤
+      (∑ j ∈ Finset.range J, (b j : ℝ) / (2 : ℝ) ^ j) ^ 2 :=
+    pow_le_pow_left₀ (by positivity) hsum_b_lb 2
+  have hlhs_val : (8 * Real.sqrt (J : ℝ) * (2 : ℝ) ^ J) ^ 2 = 64 * (J : ℝ) * (m : ℝ) := by
+    rw [mul_pow, mul_pow, Real.sq_sqrt (by positivity), ← hm_sq]
+    ring
+  have hJ_pos : (0 : ℝ) < (J : ℝ) := by positivity
+  have h15 : (J : ℝ) * ∑ j ∈ Finset.range J, ((b j : ℝ) ^ 2 / (4 : ℝ) ^ j) ≤
+      15 * (J : ℝ) * (m : ℝ) := by
+    have := mul_le_mul_of_nonneg_left hquad (le_of_lt hJ_pos)
+    linarith
+  nlinarith [hlhs_val, hlhs_sq, hcs, h15, hm_pos, hJ_pos]
+
+end
+
 end AquiferMemo
