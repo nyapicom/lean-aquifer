@@ -1,6 +1,6 @@
 # Erdős 94 `variants.no_three_on_a_line` — 三点非共線での距離エネルギー `∑ f(u_i)^2 ≤ (3/4) n^3`（Lefmann–Thiele 1995）
 
-結果: （verify・Finish 後に更新）
+結果: `verify` L1（`Erdos94NoThree.erdos_94_no_three_on_a_line`、公理 `propext`・`Classical.choice`・`Quot.sound`、`compiled: true`）。メモ再利用 2 件（`AquiferMemo.eq_of_dist_sq_eq_three`・`AquiferMemo.planeOrient`、問題をまたぐ再利用）・メモ追加 2 件（`AquiferMemo.Plane` +2）。上流に開いた PR #9572（`synsis/CanonLeanBridge` による Lean 4 証明）があるため Palomar 申請は不要（`prior_art: before`）。作業ファイル `dogfood/Erdos94NoThree.lean`。
 
 規則: ルール 2 に従い `search(source="erdos:unproven:91")` から番号順に、未証明の `research solved` を選ぶ（3 問サイクルの「仮説: 図書館」は前問の Erdős 156 `ruzsa_upper_bound` で実施済み）。
 
@@ -35,3 +35,26 @@
 - `check(dogfood/Erdos94NoThree.lean, suggest=False)`: `passed: true`（エラー 0・警告 0・sorry 0、`L1: 5`、主定理・`rfl` 一致確認維持、`style_warnings: 1`＝モジュール docstring `/-! ... -/` なし）。
 - friction:
   - サンドボックス内で `memo_sync.py` を実行すると `error: could not create home directory: '/Users/admin/.elan'` で失敗し、`BypassSandbox: true` で再実行した（コスト: ~1s・再試行 1 回）。
+
+## 親の Finish
+
+- `verify(dogfood/Erdos94NoThree.lean, declaration="Erdos94NoThree.erdos_94_no_three_on_a_line")`: 単独コンパイル通過（1m59s、`trust: L1`、`compiled: true`、`uses_forbidden: false`、公理 `propext`・`Classical.choice`・`Quot.sound`、末尾の `rfl` で `Erdos94.erdos_94.variants.no_three_on_a_line` と型一致）。
+- メモ再利用: 2 件（`AquiferMemo.eq_of_dist_sq_eq_three`・`AquiferMemo.planeOrient`、問題をまたぐ再利用）。メモ追加: 2 件（`AquiferMemo.Plane` 27 → 29 件、メモ総数 631 → 633 件・21 分野）。
+- 投稿判断: `search(source="erdos:94", name="no_three_on_a_line")` で Plan 時点から上流の開いた PR #9572（`synsis/CanonLeanBridge`、`Bridge_Erdos94_NoThreeOnLine.lean`）を確認済みのため、Palomar 申請は行わない（`prior_art: before`）。
+- friction 振り分け: Plan・Work で Aquifer friction 0 件。Finish（メモ）の `~/.elan` / `.git/index.lock` は実行環境サンドボックスによるもので Aquifer 側の不具合ではないため、開発計画の改修候補（4 件）への追加なし。
+
+## 数字
+check: 6
+verify: 1
+search_query: 2
+search_name: 13
+search_source: 13
+grep_outside: 0
+papers: 0
+memo_added: 2
+memo_reused: 2
+prior_art: before
+clears: 0
+friction: 0
+friction_cost: 0
+fixed_now: 0
