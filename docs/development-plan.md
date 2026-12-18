@@ -41,7 +41,7 @@
 
 ### 投稿の進行
 
-- Erdős 91 `variants.nine`（`tn1id744bssq`、[nyapicom/erdos91-nine](https://github.com/nyapicom/erdos91-nine) commit `ffb5848`）は 2026-12-18 に申請済み（事前検査 `status: pass`・CI 通過、Palomar 機械検証 `verifying` 実行中）。[記録](../dogfood/log/2026-12-17-erdos91-nine.md)
+- Erdős 91 `variants.nine`（`tn1id744bssq`、[nyapicom/erdos91-nine](https://github.com/nyapicom/erdos91-nine) commit `ffb5848`）は 2026-12-18 に申請済み（事前検査 `status: pass`・CI 通過、機械検証 `Verification success`、`awaiting-review`）。[記録](../dogfood/log/2026-12-17-erdos91-nine.md)
 - Erdős 91 `variants.eight`（`3gg2aft32yyr`、[nyapicom/erdos91-eight](https://github.com/nyapicom/erdos91-eight) commit `0f2d8eb`）は 2026-12-17 に申請済み（事前検査 `status: pass`・CI 通過、機械検証 `Verification success`、`awaiting-review`）。[記録](../dogfood/log/2026-12-17-erdos91-eight.md)
 - Erdős 90 `sawin_lattice_reduction`（`exlpeeg5eoj0`、[nyapicom/erdos90-lattice-reduction](https://github.com/nyapicom/erdos90-lattice-reduction) commit 0b35548）は審査通過（指摘なし）。2026-12-17 に `POST /register` 送信済み（引き続き `registered_url` 発行待ち、発行後に上流 PR を自動作成）。[記録](../dogfood/log/2026-12-16-erdos90-lattice.md)
 - Erdős 82 `variants.F_upper_bound`（再申請 `lx1fnzvgw3zt`、[nyapicom/erdos82-regular-induced](https://github.com/nyapicom/erdos82-regular-induced) commit f7fbaf8）は審査通過（指摘なし）。2026-12-17 に `POST /register` 送信済み（引き続き `registered_url` 発行待ち、発行後に上流 PR を自動作成）。[記録](../dogfood/log/2026-12-11-erdos82-upper.md)
