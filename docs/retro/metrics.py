@@ -7,10 +7,11 @@ candidates, logs since the last retro.
 Problem part: the `## 数字` block of each dogfood log (ADR 0025) as one row per problem; a `?` for
 `check`, `verify` or a search count is filled (marked `*`) from the server's call log
 `dogfood/calls.ndjson` (the calls around the log's work file).
-Claude part (when the local transcript directory is readable): per session (parent + all subagents,
-ADR 0032), turns, parent max context, total equivalent input tokens (`eff = in + 1.25*cc + 0.1*cr + 5*out`),
-subagent share, output tokens, model mix, tool parallelism (1-tool/turn ratio), cache recreation spikes,
-and non-image tool-result breakdown. Codex sessions are not covered.
+Claude / Antigravity CLI parts (when the local transcript directories are readable): per session
+(parent + all subagents, ADR 0032), turns, parent max context, total equivalent input tokens
+(`eff = in + 1.25*cc + 0.1*cr + 5*out`), subagent share, output tokens, model mix, tool
+parallelism (1-tool/turn ratio), cache recreation spikes (Claude), and non-image tool-result
+breakdown. Codex sessions are not covered.
 """
 
 from __future__ import annotations
@@ -378,6 +379,150 @@ def claude_part(n: int) -> None:
         print_tool_breakdown(f"{newest_lbl} (newest)", newest_m)
 
 
+AGY_CONV_RE = re.compile(r'"conversationId":\s*"([0-9a-f-]{36})"')
+
+
+def parse_agy_transcript(f: Path, conv_id: str) -> tuple[dict, str, list[str]]:
+    """Parse one Antigravity CLI transcript.jsonl into the same metric schema as Claude."""
+    chars: dict[str, list[int]] = {}
+    models: Counter[str] = Counter()
+    subs: list[str] = []
+    turns = inp = cr = out = peak = tool_turns = serial_turns = 0
+    first_type = ""
+    lines: list[dict] = []
+    for raw in f.open(errors="replace"):
+        try:
+            lines.append(json.loads(raw))
+        except json.JSONDecodeError:
+            continue
+    if lines:
+        first_type = str(lines[0].get("type", ""))
+    for i, r in enumerate(lines):
+        if r.get("type") != "PLANNER_RESPONSE":
+            continue
+        turns += 1
+        it = int(r.get("input_tokens") or 0)
+        crt = int(r.get("cache_read_tokens") or 0)
+        ot = int(r.get("output_tokens") or 0)
+        inp += it
+        cr += crt
+        out += ot
+        peak = max(peak, it + crt)
+        models[str(r.get("model") or "unknown")] += 1
+        tcs = r.get("tool_calls") or []
+        if tcs:
+            tool_turns += 1
+            if len(tcs) == 1:
+                serial_turns += 1
+            for k, tc in enumerate(tcs):
+                nm = str(tc.get("name") or "?")
+                args = tc.get("args") or {}
+                if nm == "call_mcp_tool":
+                    tn = str(args.get("ToolName") or "?").strip('"')
+                    nm = "aq:" + tn
+                elif nm == "run_command":
+                    cmd = str(args.get("CommandLine") or "").strip('"').split()
+                    nm = "cmd:" + (cmd[0][:12] if cmd else "?")
+                if i + 1 + k < len(lines) and lines[i + 1 + k].get("type") == "GENERIC":
+                    c = str(lines[i + 1 + k].get("content") or "")
+                    v = chars.setdefault(nm, [0, 0])
+                    v[0] += len(c)
+                    v[1] += 1
+            if any(tc.get("name") == "invoke_subagent" for tc in tcs):
+                for j in range(i + 1, min(i + len(tcs) + 2, len(lines))):
+                    c = str(lines[j].get("content") or "")
+                    if "Created the following subagent:" in c:
+                        for cid in AGY_CONV_RE.findall(c):
+                            if cid != conv_id and cid not in subs:
+                                subs.append(cid)
+    eff = inp + 0.1 * cr + 5.0 * out
+    m = {
+        "turns": turns, "in": inp, "cc": 0, "cr": cr, "out": out, "peak": peak, "eff": eff,
+        "models": models, "chars": chars, "images": 0,
+        "tool_turns": tool_turns, "serial_turns": serial_turns, "spikes": 0, "spike_cc": 0,
+    }
+    return m, first_type, subs
+
+
+def is_top_tier_model(model: str) -> bool:
+    ml = model.lower()
+    return any(tok in ml for tok in ("opus", "neon", "pro"))
+
+
+def agy_part(n: int) -> None:
+    brain = Path.home() / ".gemini/antigravity-cli/brain"
+    try:
+        if not brain.is_dir():
+            return
+        dirs = sorted(brain.iterdir(), key=lambda p: p.stat().st_mtime)
+    except PermissionError as e:
+        print(f"## agy sessions (skipped: {e})")
+        return
+    parsed: dict[str, tuple[dict, str, list[str]]] = {}
+    child_ids: set[str] = set()
+    repo_marker = ROOT.name
+    for d in dirs:
+        tf = d / ".system_generated/logs/transcript.jsonl"
+        try:
+            if not tf.is_file():
+                continue
+            head_text = tf.read_text(errors="replace")
+        except PermissionError:
+            continue
+        if repo_marker not in head_text:
+            continue
+        m, ftype, subs = parse_agy_transcript(tf, d.name)
+        if not m["turns"]:
+            continue
+        parsed[d.name] = (m, ftype, subs)
+        child_ids.update(subs)
+    parents = [cid for cid, (_, ftype, _) in parsed.items()
+               if cid not in child_ids and ftype == "USER_INPUT"][-n:]
+    if not parents:
+        return
+    print("## agy sessions (newest last; parent + subagents, ADR 0032)")
+    print(f"{'session':8} {'subs':>4} {'turns':>6} {'p_max':>7} {'eff_M':>6} {'sub%':>5} {'out':>7} {'nonTop':>6} {'ser%':>5}")
+    all_parent: list[dict] = []
+    all_sub: list[dict] = []
+    heaviest_lbl, heaviest_eff, heaviest_m = "", 0.0, None
+    newest_lbl, newest_m = "", None
+    for pid in parents:
+        pm, _, subs = parsed[pid]
+        sub_ms = [parsed[s][0] for s in subs if s in parsed]
+        sm = merge_metrics(sub_ms)
+        tot = merge_metrics([pm, sm])
+        all_parent.append(pm)
+        all_sub.extend(sub_ms)
+        sub_pct = 100.0 * sm["eff"] / tot["eff"] if tot["eff"] else 0.0
+        top_t = sum(cnt for mdl, cnt in tot["models"].items() if is_top_tier_model(mdl))
+        non_top_pct = 100.0 * (tot["turns"] - top_t) / tot["turns"] if tot["turns"] else 0.0
+        ser_pct = 100.0 * tot["serial_turns"] / tot["tool_turns"] if tot["tool_turns"] else 0.0
+        print(f"{pid[:8]} {len(sub_ms):4d} {tot['turns']:6d} {pm['peak']:7d} "
+              f"{tot['eff'] / 1e6:6.2f} {sub_pct:4.0f}% {tot['out']:7d} {non_top_pct:5.0f}% {ser_pct:4.0f}%")
+        if tot["eff"] > heaviest_eff:
+            heaviest_lbl, heaviest_eff, heaviest_m = pid[:8], tot["eff"], tot
+        newest_lbl, newest_m = pid[:8], tot
+    if all_parent:
+        gp = merge_metrics(all_parent)
+        gs = merge_metrics(all_sub)
+        gt = merge_metrics([gp, gs])
+        ge = gt["eff"] or 1.0
+        serial_pct = 100.0 * gt["serial_turns"] / gt["tool_turns"] if gt["tool_turns"] else 0.0
+        top_t = sum(cnt for mdl, cnt in gt["models"].items() if is_top_tier_model(mdl))
+        non_top_pct = 100.0 * (gt["turns"] - top_t) / gt["turns"] if gt["turns"] else 0.0
+        print(f"summary ({len(all_parent)} sessions): eff={gt['eff'] / 1e6:.2f}M "
+              f"(parent {gp['eff'] / 1e6:.2f}M, subs {gs['eff'] / 1e6:.2f}M / {100 * gs['eff'] / ge:.0f}%)")
+        print(f"  cost mix: input {100 * gt['in'] / ge:.0f}%, "
+              f"cache_read {100 * 0.1 * gt['cr'] / ge:.0f}%, "
+              f"output {100 * 5.0 * gt['out'] / ge:.0f}%")
+        print(f"  efficiency: non-top turns {non_top_pct:.1f}%, "
+              f"1-tool/turn serial {serial_pct:.1f}%")
+    if heaviest_m:
+        print_tool_breakdown(f"{heaviest_lbl} (heaviest)", heaviest_m)
+    if newest_m and newest_lbl != heaviest_lbl:
+        print_tool_breakdown(f"{newest_lbl} (newest)", newest_m)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--sessions", type=int, default=8)
@@ -386,6 +531,7 @@ def main() -> None:
     tool_counts()
     problem_table()
     claude_part(a.sessions)
+    agy_part(a.sessions)
 
 
 if __name__ == "__main__":

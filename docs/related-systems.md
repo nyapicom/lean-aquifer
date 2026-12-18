@@ -2,7 +2,7 @@
 
 AI に難しい数学を解かせる外部のシステムから、Aquifer の設計に効く知見を拾う置き場所。ふりかえり（[README](retro/README.md) 層 1）で 3 回ごとに新しい公開を調べ、ここを書き換える。各項目は「何をしているか → Aquifer との対応 → 取り入れる候補」の順で、論文に書かれていないことは書かない。
 
-最終更新: 2026-12-15（Claude）
+最終更新: 2026-12-18（Gemini 4 Neon、ふりかえり 12）
 
 ## AlphaProof Nexus（Google DeepMind、arXiv 2605.22763、2026-05）
 
@@ -40,7 +40,32 @@ AI に難しい数学を解かせる外部のシステムから、Aquifer の設
 - Aquifer との対応: 中核 C（図書館）。メモの `memo_reused` は 80・81・82 で 0（番号順の題材で分野が毎回変わる）。DreamProver の再利用は同じ分野の中の数字
 - 取り入れる候補: メモの移動の subagent（ADR 0030）に「問題の固有の定義を外した一般形にし、既存の補題と近ければまとめる」を明示する（スキルの Memo 節に既にある方針を、移動の担当に渡す）
 
+## LeanGraphSearch（arXiv 2610.22339、2026-10）
+
+- 構成: Mathlib の前方依存グラフを構築し、埋め込みによる seed 検索のスコアを Personalized PageRank で多段（multi-hop）依存辺へ伝播させてから再ランキングする前提検索。MathlibQR で LeanSearch v2 比 Recall 最大 +12%、MathlibMPR の経路被覆率および反復証明ループの成功率（FATE-H・Lean-IMO-Bench 等）を向上
+- Aquifer との対応: `search(query=)` は単段の語彙＋型トークン BM25（`nl.py`）。語彙が直接一致しない多段の補助補題を引く課題に対応
+- 取り入れる候補: 言葉の検索で「見つかった定理の証明が使う周辺補題を辿る」摩擦が記録に出たら、依存グラフ 1-hop 展開を候補に入れる（直近 2 問は friction 0 のため今は入れない）
+
+## DAPS: Dependency-Aware Premise Selection（arXiv 2610.41536、2026-10）
+
+- 構成: Mathlib4 の型付き多段依存と 53 件の Lean Blueprint（3,805 節点）から、構造近傍エンコーダ＋group-level contrastive 学習で前提選択を訓練。従来の意味検索が持つ頻度偏り（定番補題ばかり出て希少な研究補題が埋もれる）と孤立ランキングを抑え、Mathlib4-Heldout Recall@32 で 89.25（LeanHammer 比 +11.41）、miniF2F・IMO-ProofBench の成功率も向上
+- Aquifer との対応: 中核 C（図書館）のメモ（633 件）が増えたときに Mathlib 23 万件の定番補題に希少なメモ補題が埋もれる課題。現状は `search(source="memo:<Topic>")` と `memo:targets` の明示分離で回避している
+- 取り入れる候補: メモが 1,000 件を超えてトピック単位の一覧が重くなったら、メモ内の依存近傍スコアや頻度補正を候補に入れる
+
+## HyperLean（*Beyond Isolated Proofs via Multi-Corpus Proof Hypergraphs*、2026-12）
+
+- 構成: 72 の Lean 4 リポジトリ（Google DeepMind・OpenAI・Anthropic・Teorth 等の formal-papers 含む、1,724 万宣言・1.64 億前提記録）を統一 AND-OR 依存ハイパーグラフに統合し、`sorry`/公理の推移的汚染タグを付与。推論時は部分証明を Lean 4 で実行してアクティブな subgoal に対し数百万宣言の索引から動的検索（subgoal-guided retrieval）を行い、単一試行の成功率を上げつつ対話ターン数を削減
+- Aquifer との対応: `check` における `sorry` ゴール自動検索（`related_by_meaning`）・公理/trust L1 監査・中核 B（先行調査の多リポジトリ/formal-papers 連携）と同一方向
+- 取り入れる候補: 先行調査の対象リポジトリを広げるときや、`check` の `sorry` ゴール検索で局所定義を跨ぐ多ファイル補題の取りこぼし friction が出たときに参照する
+
+## Theo（*Beyond the Library: An Agentic Framework for Autoformalizing Research Mathematics*、arXiv 2606.31134、2026-06）
+
+- 構成: Mathlib 外の研究数学（STOC 論文 5 本・PutnamBench 32 問）を一般用途 LLM のオーケストレータ＋特化エージェントで自動形式化。新定義の候補ごとに **Auxiliary Lemma technique**（簡単な補助補題の証明しやすさを定義の質の代理指標にして候補を選ぶ）を用い、査読済み STOC 論文の証明ギャップも検出して修正版を証明
+- Aquifer との対応: Plan で自前の中間定義を導入する段に対応（AlphaProof Nexus の test lemma・LeanMarathon の Target-Reviewer と同系統）
+- 取り入れる候補: Work 途中で自前定義を作り直す friction が記録に 2 回以上出たら、Plan に「定義の使いやすさを試す 1〜2 行の補助補題を先に通す」手順を入れる
+
 ## その他（2026-12 の検索で見つけたもの）
 
 - kubakos/lean-proofs: Claude が人の指示で書いた formal-conjectures の Erdős の証明を Palomar の Challenge/Solution の形で置く公開リポジトリ。先行調査（中核 B）の公開リポジトリの索引に入っているか確かめる
 - LeanSearch v2（arXiv 2605.13137）: 証明の骨組みを書き、段ごとに補題を引き、集合として整合するまで直す「大域的な前提の検索」。Aquifer の `check` の `library_fixes`（誤りの場所ごとの検索）より上の段
+- Formal Conjectures（arXiv 2605.13171 v2、2026-11 更新）: 本プロジェクトの題材元ベンチマーク論文の改訂版

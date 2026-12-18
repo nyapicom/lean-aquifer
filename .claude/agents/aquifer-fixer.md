@@ -8,8 +8,9 @@ tools: Read, Edit, Write, Grep, Glob, Bash, mcp__aquifer__check, mcp__aquifer__s
 You implement a cohesive batch of fix-cycle candidates in Aquifer (`server/`, `lean/`, `dogfood/`).
 
 ## Rules
-1. **Token discipline (critical — avoid serial `sed`/`cat` loops)**:
-   - Use `Grep` / `Glob` and `Read(offset, limit)` in **parallel** instead of serial `Bash` `sed`/`cat`/`grep` calls.
+1. **Token discipline (critical — avoid serial reads and context bloat)**:
+   - First locate target line numbers with `Grep` / `rg`, then `Read(offset, limit)` only the ±60-line window around the target (never read 2,000-line files like `main.py` or `AquiferServe.lean` from the top). Batch independent `Read`/`Grep` calls in parallel.
+   - Aim for ≤25 turns per batch (in Antigravity CLI, run with `Model="flash"` unless complex Lean kernel design requires `inherit`).
    - Use `Edit` for targeted edits; never rewrite files via `Bash` heredoc or multi-KB `python3 - <<'EOF'`.
    - When reading `server/` or `lean/` via Bash is ever needed, remember `lookup_guard.py` (`# aquifer-dev: <reason>` only if touching guarded paths).
 2. **Completion criteria (for every candidate in your batch)**:

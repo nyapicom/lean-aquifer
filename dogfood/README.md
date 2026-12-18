@@ -14,20 +14,20 @@
 4. **改修の数と進め方**: 1 問ごとに記録の friction を開発計画の改修候補に `[回数|費用]`（余分な道具呼び出し数の合計）で振り分け、費用順に並べる（ADR 0025）。
    - 回数 2 以上・費用合計 10 以上は次の問題の前に直す。候補が 5 件を超えたら改修の周を入れて 5 件以下にする。30 分程度で直せる不便も Finish 後に直す（Work 中は回避して候補に入れる）。
    - 中核（作業台・先行調査・図書館）の外（正規化・goal 検索・`resolve`・`expand`）は壊れたときだけ直す。
-   - **改修の周の実行（ADR 0032）**: 関連する候補（同じファイル群・同じ層）を **1〜3 件まとめて** `.claude/agents/aquifer-fixer.md`（`sonnet`）に任せる（候補が 1〜2 件の極小改修は 1 バッチで完結。複雑な Lean カーネル設計のみ `opus` / 親で対応）。subagent は再現・修正・該当テスト実行・周の記録追記・コミットまで行う。親は `server/`・`lean/` のソースを読まず、最後に全体テストを 1 回回して開発計画を更新する。
+   - **改修の周の実行（ADR 0032・ふりかえり 12）**: 関連する候補（同じファイル群・同じ層）を **1〜3 件まとめて** `.claude/agents/aquifer-fixer.md`（軽量モデル: Claude `sonnet` / `agy` では `invoke_subagent` に **`Model="flash"` を明示**。複雑な Lean カーネル設計のみ最上位）に任せる。親は `server/`・`lean/` のソースを読まず、プロンプトに「対象ファイル・症状・再現条件」を明記して渡し、最後に全体テストを 1 回回して開発計画を更新する。subagent は `grep` で該当行を特定してから ±60 行だけ読み（2,000 行ファイルの頭から読まない）、1 バッチ 25 ターン以内を目安に再現・修正・該当テスト・周の記録追記・コミットまで行う。
    - **完了の条件**: 元の場面を MCP 経由で再現して直ったことを確認し、回帰（単体テストまたは `search_regressions.jsonl`）に入れる。直したものは周の記録に書き開発計画から消す。
 5. **ふりかえり**: 3 問ごと、またはおかしいと気づいた時点で [docs/retro/README.md](../docs/retro/README.md) に従い実施。1 回だけで再発しない候補（費用 10 未満）は捨てる。
 5a. **区間・役割別 subagent・モデル階層化・省トークン規約（ADR 0025・0026・0029・0030・0032）**:
    - **親セッションの責務**: Plan（先行調査・骨組み）、方針転換（Stuck の再計画）、Finish（`verify`・記録の `## 数字`・候補振り分け・開発計画）。最上位モデル（Opus 等）を使う。
-   - **役割別 subagent とモデル階層**（`.claude/agents/` でツールとモデルを固定。Codex でも同じ階層化を適用）:
+   - **役割別 subagent とモデル階層**（Claude は `.claude/agents/` で自動適用。**Antigravity CLI（`agy`）は `.claude/agents/` を読まないため、軽量段は `invoke_subagent` に必ず `Model="flash"` を明示する**（省略すると既定 `inherit` で最上位が回る）。Codex でも同じ階層化を適用）:
 
-     | 段 | Agent | モデル | MCP | 粒度・条件 |
+     | 段 | Agent | モデル（Claude / `agy`） | MCP | 粒度・条件 |
      |---|---|---|---|---|
-     | Plan 論文読み | `paper-reader` | `sonnet` | なし | テキスト抽出優先。スキャンは必要ページだけ JPEG 描画 |
-     | Work の節 | `lean-worker` | 難所 `inherit`（Opus）/ 定型・計算節 `sonnet` | 最小 5 ツール | **1 節 3〜6 補題（100〜300 行目安）**。全体 ≤150 行・`sorry` ≤4 の小問題は親で完結可 |
-     | Finish メモ移動 | `memo-mover` | `sonnet` | 最小 3 ツール | 親はメモファイルを読まない |
-     | 改修の周 | `aquifer-fixer` | `sonnet` | 最小 4 ツール | **同領域の候補 1〜3 件をバッチ**（1 件ずつ刻まない） |
-     | 投稿前レビュー | `publish-reviewer` | `sonnet` | なし | README・yaml・docstring と Lean 証明の read-only 照合 |
+     | Plan 論文読み | `paper-reader` | `sonnet` / `flash` | なし | テキスト抽出優先。スキャンは必要ページだけ JPEG 描画 |
+     | Work の節 | `lean-worker` | 難所 `inherit` / 定型・計算節 `sonnet`・`flash` | 最小 5 ツール | **1 節 3〜6 補題（100〜300 行目安）**。全体 ≤150 行・`sorry` ≤4 の小問題は親で完結可 |
+     | Finish メモ移動 | `memo-mover` | `sonnet` / `flash` | 最小 3 ツール | 親はメモファイルを読まない |
+     | 改修の周 | `aquifer-fixer` | `sonnet` / `flash` | 最小 4 ツール | **同領域の候補 1〜3 件をバッチ**（≤25 ターン目安、部分読込徹底） |
+     | 投稿前レビュー | `publish-reviewer` | `sonnet` / `flash` | なし | README・yaml・docstring と Lean 証明の read-only 照合 |
 
    - **重複 `check` の省略**: `lean-worker` が最終 `check` 通過後にコミットした節に対し、親は毎節 `check` をやり直さない（最終 `verify` または詰まったときのみ `check`）。
    - **省トークン実行規約（全セッション・全 subagent 共通）**:

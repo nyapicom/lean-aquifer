@@ -36,13 +36,13 @@ Query tip: describe *what you want to show* in mathematical English or as a Lean
 
 ### 1. Plan (parent)
 - **Prior art first**: `search(source="erdos:N")` then `name="<tail>"` for the candidate row only (avoid `detail=True` on whole files). Check `external_proof`, `upstream_formal_proof`, `upstream_pr`, `work_proof`, `public_proofs*`, `palomar`, `prior_art`.
-- **Paper reading (if needed)**: delegate to `paper-reader` (`sonnet`, no MCP). It extracts text first (`render_pdf.swift --text`) and renders only needed pages as JPEG, returning notes path + ≤15-line summary.
+- **Paper reading (if needed)**: delegate to `paper-reader` (`sonnet` / `agy`: `Model="flash"`, no MCP). It extracts text first (`render_pdf.swift --text`) and renders only needed pages as JPEG, returning notes path + ≤15-line summary.
 - **Discovery**: call `attempt_list` and 2–3 `search(query=...)` in parallel on the main proof ideas.
 - **Sketch & verify numerically**: write a 5–15 line informal proof sketch at the top of the work file; for inequalities/constants, sanity-check with a short Python script before writing Lean.
 - **Skeleton**: turn the sketch into top-level `lemma`s with docstrings + `sorry`, prove the target from them, and confirm with `check`. Group helpers into cohesive sections (3–6 lemmas, ~100–300 lines per section).
 
 ### 2. Work (per section)
-- Hand each section to `lean-worker` (`inherit`/Opus for hard math sections; `model="sonnet"` for routine/computational sections). For small problems (≤150 lines and ≤4 `sorry`s), the parent may finish directly without spawning subagents.
+- Hand each section to `lean-worker` (`inherit` for hard math sections; `sonnet` / `agy`: `Model="flash"` for routine/computational sections). For small problems (≤150 lines and ≤4 `sorry`s), the parent may finish directly without spawning subagents.
 - Per `sorry`: `check(only=[...])` → try trivial tactics directly (`rfl`, `simp`, `ring`, `linarith`, `nlinarith`, `positivity`, `omega`, `norm_num`, `field_simp`, `grind`, `aesop`) → 1–2 `search` calls → up to 3 candidates → split big steps into top-level helpers.
 - The worker commits after passing `check`; the parent does not re-run `check` on every clean section.
 
@@ -56,7 +56,7 @@ Triggered when the same approach fails 2–3×, the same error recurs twice, or 
 After Plan and after Finish (commit in progress with a 1–3 line `次:` note at the top of the work file) and tell the user they can `/clear`.
 
 ### 5. Finish
-- **Memo move**: delegate to `memo-mover` (`sonnet`). It selects general, reusable lemmas (dropping problem-specific hypotheses/definitions, writing "what + when to use" docstrings), checks minimal imports via `check(work_file, imports=layout.imports, only=[...], suggest=False)`, edits `dogfood/Memo/<Topic>.lean`, runs `memo_sync.py`, verifies `work_file`, commits, and runs `memo_sync.py --provenance`.
+- **Memo move**: delegate to `memo-mover` (`sonnet` / `agy`: `Model="flash"`). It selects general, reusable lemmas (dropping problem-specific hypotheses/definitions, writing "what + when to use" docstrings), checks minimal imports via `check(work_file, imports=layout.imports, only=[...], suggest=False)`, edits `dogfood/Memo/<Topic>.lean`, runs `memo_sync.py`, verifies `work_file`, commits, and runs `memo_sync.py --provenance`.
 - **Parent**: runs `verify(file, declaration)` (must be `L1` with standard axioms), writes `## 数字` in the log, triages friction into `docs/development-plan.md`, updates current state, and commits.
 
 ## Session log
