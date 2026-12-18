@@ -914,4 +914,294 @@ theorem diam_odd_cycle_outside_unique {k : ℕ} (hk : 1 ≤ k)
 
 end DiameterGraph
 
+section SphereAndOrientation
+
+/-- Strict convexity of the unit sphere: in a real inner product space, no three distinct points
+with `‖a‖ = ‖b‖ = ‖c‖ = 1` satisfy `dist a b + dist b c = dist a c`. Use to distinguish
+configurations containing collinear triples from circular configurations under similarities. -/
+theorem not_dist_add_dist_eq_of_norm_eq_one {V : Type*} [NormedAddCommGroup V]
+    [InnerProductSpace ℝ V] {a b c : V}
+    (ha : ‖a‖ = 1) (hb : ‖b‖ = 1) (hc : ‖c‖ = 1)
+    (hab : a ≠ b) (hbc : b ≠ c)
+    (h : dist a b + dist b c = dist a c) : False := by
+  let u : ℝ := dist b c
+  let v : ℝ := dist a b
+  have hu : 0 < u := dist_pos.mpr hbc
+  have hv : 0 < v := dist_pos.mpr hab
+  have hba : ‖b - a‖ = v := by rw [← dist_eq_norm, dist_comm]
+  have hcb : ‖c - b‖ = u := by rw [← dist_eq_norm, dist_comm]
+  have hinner : inner ℝ (b - a) (c - b) = v * u := by
+    have h1 : ‖(b - a) + (c - b)‖ ^ 2 = (v + u) ^ 2 := by
+      have : (b - a) + (c - b) = c - a := by abel
+      rw [this, ← dist_eq_norm, dist_comm, ← h]
+    rw [norm_add_sq_real, hba, hcb] at h1
+    linarith
+  have hcol : u • (b - a) - v • (c - b) = 0 := by
+    rw [← norm_eq_zero]
+    have h2 : ‖u • (b - a) - v • (c - b)‖ ^ 2 = 0 := by
+      rw [norm_sub_sq_real, norm_smul, norm_smul, inner_smul_left, inner_smul_right,
+        Real.norm_of_nonneg hu.le, Real.norm_of_nonneg hv.le, hba, hcb, hinner]
+      simp only [conj_trivial]
+      ring
+    nlinarith [norm_nonneg (u • (b - a) - v • (c - b))]
+  have hcomb : (u + v) • b = u • a + v • c := by
+    apply eq_of_sub_eq_zero
+    calc (u + v) • b - (u • a + v • c)
+        = u • (b - a) - v • (c - b) := by rw [add_smul, smul_sub, smul_sub]; abel
+      _ = 0 := hcol
+  have hnorm : ‖(u + v) • b‖ ^ 2 = ‖u • a + v • c‖ ^ 2 := by rw [hcomb]
+  rw [norm_smul, Real.norm_of_nonneg (by linarith), mul_pow, hb, one_pow, mul_one,
+    norm_add_sq_real, norm_smul, norm_smul, Real.norm_of_nonneg hu.le,
+    Real.norm_of_nonneg hv.le, ha, hc, mul_one, mul_one,
+    inner_smul_left, inner_smul_right] at hnorm
+  simp only [conj_trivial] at hnorm
+  have hic : inner ℝ a c = 1 := by
+    have hmul : u * v * (1 - inner ℝ a c) = 0 := by linarith
+    rcases mul_eq_zero.mp hmul with huv | h1
+    · exact absurd huv (mul_pos hu hv).ne'
+    · linarith
+  have hac0 : ‖a - c‖ ^ 2 = 0 := by
+    rw [norm_sub_sq_real, ha, hc, hic]; norm_num
+  have hac : a = c := sub_eq_zero.mp (norm_eq_zero.mp (by nlinarith [norm_nonneg (a - c)]))
+  have h0 : dist a c = 0 := by rw [hac, dist_self]
+  linarith [hu, hv, h, h0]
+
+/-- Cyclic invariance of planar orientation: `planeOrient a b c = planeOrient b c a`.
+Use to rotate the vertices of an oriented triangle. -/
+theorem planeOrient_cyclic (a b c : EuclideanSpace ℝ (Fin 2)) :
+    planeOrient a b c = planeOrient b c a := by
+  unfold planeOrient; ring
+
+/-- Swapping the first two points negates planar orientation:
+`planeOrient a b c = -planeOrient b a c`. Use to reverse orientation of a base segment. -/
+theorem planeOrient_swap_left (a b c : EuclideanSpace ℝ (Fin 2)) :
+    planeOrient a b c = -planeOrient b a c := by
+  unfold planeOrient; ring
+
+/-- Coordinate formula for squared Euclidean distance in `ℝ²`:
+`dist a b ^ 2 = (a.ofLp 0 - b.ofLp 0) ^ 2 + (a.ofLp 1 - b.ofLp 1) ^ 2`.
+Use to rewrite planar distances into coordinate polynomials. -/
+theorem dist_sq_plane_eq (a b : EuclideanSpace ℝ (Fin 2)) :
+    dist a b ^ 2 = (a.ofLp 0 - b.ofLp 0) ^ 2 + (a.ofLp 1 - b.ofLp 1) ^ 2 := by
+  rw [EuclideanSpace.dist_sq_eq, Fin.sum_univ_two]
+  simp [Real.dist_eq]
+
+/-- Coordinate formula for squared norm in `ℝ²`:
+`‖u‖ ^ 2 = u.ofLp 0 ^ 2 + u.ofLp 1 ^ 2`.
+Use to convert norms in `EuclideanSpace ℝ (Fin 2)` to coordinate polynomials. -/
+theorem norm_sq_plane_eq (u : EuclideanSpace ℝ (Fin 2)) :
+    ‖u‖ ^ 2 = u.ofLp 0 ^ 2 + u.ofLp 1 ^ 2 := by
+  rw [← dist_zero_right, dist_sq_plane_eq]
+  simp
+
+/-- Coordinate formula for inner product in `ℝ²`:
+`inner ℝ u v = u.ofLp 0 * v.ofLp 0 + u.ofLp 1 * v.ofLp 1`.
+Use to expand planar inner products into coordinates. -/
+theorem inner_plane_eq (u v : EuclideanSpace ℝ (Fin 2)) :
+    inner ℝ u v = u.ofLp 0 * v.ofLp 0 + u.ofLp 1 * v.ofLp 1 := by
+  rw [EuclideanSpace.inner_eq_star_dotProduct, dotProduct, Fin.sum_univ_two]
+  simp [mul_comm]
+
+/-- A positively oriented triple of points in `ℝ²` (`0 < planeOrient a b c`) is pairwise distinct
+(`a ≠ b ∧ b ≠ c ∧ c ≠ a`). Use to discharge non-degeneracy side conditions from strict
+orientation. -/
+theorem ne_of_planeOrient_pos {a b c : EuclideanSpace ℝ (Fin 2)} (h : 0 < planeOrient a b c) :
+    a ≠ b ∧ b ≠ c ∧ c ≠ a := by
+  refine ⟨?_, ?_, ?_⟩
+  · rintro rfl; unfold planeOrient at h; linarith
+  · rintro rfl; unfold planeOrient at h; linarith
+  · rintro rfl; unfold planeOrient at h; linarith
+
+/-- Disk-and-sector orientation lemma: if `A, B` lie on the circle of radius `D` around `O`
+with `0 < planeOrient O A B`, and `P` lies in the closed disk of radius `D` around `O`
+outside the sector `∠ AOB` (`planeOrient O A P < 0 ∨ 0 < planeOrient O B P`), then `P`
+lies strictly on the `O`-side of the chord `AB` (`0 < planeOrient A B P`).
+Use to establish strict convexity of polygons inscribed in or bounded by diameter disks. -/
+theorem planeOrient_chord_pos_of_disk {O A B P : EuclideanSpace ℝ (Fin 2)} {D : ℝ}
+    (hOA : dist O A = D) (hOB : dist O B = D) (hOP : dist O P ≤ D)
+    (hOAB : 0 < planeOrient O A B)
+    (hout : planeOrient O A P < 0 ∨ 0 < planeOrient O B P) :
+    0 < planeOrient A B P := by
+  set u₀ : ℝ := A.ofLp 0 - O.ofLp 0
+  set u₁ : ℝ := A.ofLp 1 - O.ofLp 1
+  set v₀ : ℝ := B.ofLp 0 - O.ofLp 0
+  set v₁ : ℝ := B.ofLp 1 - O.ofLp 1
+  set w₀ : ℝ := P.ofLp 0 - O.ofLp 0
+  set w₁ : ℝ := P.ofLp 1 - O.ofLp 1
+  have hu : u₀ ^ 2 + u₁ ^ 2 = D ^ 2 := by
+    have h := dist_sq_plane_eq O A
+    rw [hOA] at h
+    linarith [show (O.ofLp 0 - A.ofLp 0) ^ 2 + (O.ofLp 1 - A.ofLp 1) ^ 2 = u₀ ^ 2 + u₁ ^ 2 by
+      simp only [u₀, u₁]; ring]
+  have hv : v₀ ^ 2 + v₁ ^ 2 = D ^ 2 := by
+    have h := dist_sq_plane_eq O B
+    rw [hOB] at h
+    linarith [show (O.ofLp 0 - B.ofLp 0) ^ 2 + (O.ofLp 1 - B.ofLp 1) ^ 2 = v₀ ^ 2 + v₁ ^ 2 by
+      simp only [v₀, v₁]; ring]
+  have hD_nn : 0 ≤ D := hOA ▸ dist_nonneg
+  have hw : w₀ ^ 2 + w₁ ^ 2 ≤ D ^ 2 := by
+    have h := dist_sq_plane_eq O P
+    have hsq : dist O P ^ 2 ≤ D ^ 2 := by nlinarith only [hOP, dist_nonneg (x := O) (y := P)]
+    linarith only [h, hsq, show (O.ofLp 0 - P.ofLp 0) ^ 2 + (O.ofLp 1 - P.ofLp 1) ^ 2 = w₀ ^ 2 + w₁ ^ 2 by
+      simp only [w₀, w₁]; ring]
+  set Δ : ℝ := u₀ * v₁ - u₁ * v₀
+  set α : ℝ := -(v₀ * w₁ - v₁ * w₀)
+  set β : ℝ := u₀ * w₁ - u₁ * w₀
+  have hΔ_pos : 0 < Δ := by simpa only [planeOrient, Δ, u₀, u₁, v₀, v₁] using hOAB
+  have hD_pos : 0 < D := by
+    by_contra hle
+    have hD0 : D = 0 := le_antisymm (not_lt.mp hle) hD_nn
+    rw [hD0] at hu
+    have hu0 : u₀ = 0 := by nlinarith only [hu]
+    have hu1 : u₁ = 0 := by nlinarith only [hu]
+    have : Δ = 0 := by simp [Δ, hu0, hu1]
+    linarith only [this, hΔ_pos]
+  have hABP : planeOrient A B P = Δ - α - β := by
+    simp only [planeOrient, Δ, α, β, u₀, u₁, v₀, v₁, w₀, w₁]; ring
+  have hout' : β < 0 ∨ α < 0 := by
+    rcases hout with h | h
+    · left; simpa only [planeOrient, β, u₀, u₁, w₀, w₁] using h
+    · right
+      have h' : 0 < v₀ * w₁ - v₁ * w₀ := by simpa only [planeOrient, v₀, v₁, w₀, w₁] using h
+      linarith only [h', show α = -(v₀ * w₁ - v₁ * w₀) from rfl]
+  by_contra hle_zero
+  have hΔ_le : Δ ≤ α + β := by linarith only [hABP, hle_zero]
+  have hαβ_neg : α * β < 0 := by
+    rcases hout' with hβ | hα
+    · nlinarith only [hΔ_pos, hΔ_le, hβ]
+    · nlinarith only [hΔ_pos, hΔ_le, hα]
+  have hcramer0 : Δ * w₀ = α * u₀ + β * v₀ := by simp only [Δ, α, β]; ring
+  have hcramer1 : Δ * w₁ = α * u₁ + β * v₁ := by simp only [Δ, α, β]; ring
+  have hlag : (u₀ * v₀ + u₁ * v₁) ^ 2 + Δ ^ 2 = D ^ 4 := by
+    have hid : (u₀ * v₀ + u₁ * v₁) ^ 2 + Δ ^ 2 = (u₀ ^ 2 + u₁ ^ 2) * (v₀ ^ 2 + v₁ ^ 2) := by
+      simp only [Δ]; ring
+    rw [hid, hu, hv]; ring
+  have hdot_lt : u₀ * v₀ + u₁ * v₁ < D ^ 2 := by
+    nlinarith only [hlag, sq_pos_of_pos hΔ_pos, sq_pos_of_pos hD_pos]
+  have hcross : 2 * α * β * D ^ 2 < 2 * α * β * (u₀ * v₀ + u₁ * v₁) := by
+    nlinarith only [hαβ_neg, hdot_lt]
+  have hexp : Δ ^ 2 * (w₀ ^ 2 + w₁ ^ 2) =
+      (α ^ 2 + β ^ 2) * D ^ 2 + 2 * α * β * (u₀ * v₀ + u₁ * v₁) := by
+    calc Δ ^ 2 * (w₀ ^ 2 + w₁ ^ 2)
+        = (Δ * w₀) ^ 2 + (Δ * w₁) ^ 2 := by ring
+      _ = (α * u₀ + β * v₀) ^ 2 + (α * u₁ + β * v₁) ^ 2 := by rw [hcramer0, hcramer1]
+      _ = α ^ 2 * (u₀ ^ 2 + u₁ ^ 2) + β ^ 2 * (v₀ ^ 2 + v₁ ^ 2) +
+            2 * α * β * (u₀ * v₀ + u₁ * v₁) := by ring
+      _ = (α ^ 2 + β ^ 2) * D ^ 2 + 2 * α * β * (u₀ * v₀ + u₁ * v₁) := by rw [hu, hv]; ring
+  have hle1 : Δ ^ 2 * (w₀ ^ 2 + w₁ ^ 2) ≤ Δ ^ 2 * D ^ 2 :=
+    mul_le_mul_of_nonneg_left hw (sq_nonneg Δ)
+  have hsq_le : Δ ^ 2 ≤ (α + β) ^ 2 := by nlinarith only [hΔ_pos, hΔ_le]
+  have hle2 : Δ ^ 2 * D ^ 2 ≤ (α + β) ^ 2 * D ^ 2 :=
+    mul_le_mul_of_nonneg_right hsq_le (sq_nonneg D)
+  have hexp2 : (α + β) ^ 2 * D ^ 2 = (α ^ 2 + β ^ 2) * D ^ 2 + 2 * α * β * D ^ 2 := by ring
+  linarith only [hexp, hexp2, hcross, hle1, hle2]
+
+/-- Coordinate formulas for `cos` and `sin` of `EuclideanGeometry.angle A O B` from positive
+planar orientation `0 < planeOrient O A B`, together with `0 < ‖A - O‖`, `0 < ‖B - O‖`, and
+`0 < EuclideanGeometry.angle A O B < π`. Use to compute trigonometric identities for oriented
+planar angles. -/
+theorem cos_sin_angle_of_planeOrient_pos {O A B : EuclideanSpace ℝ (Fin 2)}
+    (h : 0 < planeOrient O A B) :
+    0 < ‖A - O‖ ∧ 0 < ‖B - O‖ ∧
+    Real.cos (EuclideanGeometry.angle A O B) =
+      ((A - O).ofLp 0 * (B - O).ofLp 0 + (A - O).ofLp 1 * (B - O).ofLp 1) / (‖A - O‖ * ‖B - O‖) ∧
+    Real.sin (EuclideanGeometry.angle A O B) = planeOrient O A B / (‖A - O‖ * ‖B - O‖) ∧
+    0 < EuclideanGeometry.angle A O B ∧ EuclideanGeometry.angle A O B < Real.pi := by
+  obtain ⟨hOA, _, hBO⟩ := ne_of_planeOrient_pos h
+  have hu_pos : 0 < ‖A - O‖ := norm_pos_iff.mpr (sub_ne_zero.mpr hOA.symm)
+  have hv_pos : 0 < ‖B - O‖ := norm_pos_iff.mpr (sub_ne_zero.mpr hBO)
+  have huv_pos : 0 < ‖A - O‖ * ‖B - O‖ := mul_pos hu_pos hv_pos
+  have hcos : Real.cos (EuclideanGeometry.angle A O B) =
+      ((A - O).ofLp 0 * (B - O).ofLp 0 + (A - O).ofLp 1 * (B - O).ofLp 1) /
+        (‖A - O‖ * ‖B - O‖) := by
+    change Real.cos (InnerProductGeometry.angle (A - O) (B - O)) = _
+    rw [InnerProductGeometry.cos_angle, inner_plane_eq]
+  have hdet : planeOrient O A B =
+      (A - O).ofLp 0 * (B - O).ofLp 1 - (A - O).ofLp 1 * (B - O).ofLp 0 := by
+    unfold planeOrient; simp
+  have hlag : planeOrient O A B ^ 2 +
+      ((A - O).ofLp 0 * (B - O).ofLp 0 + (A - O).ofLp 1 * (B - O).ofLp 1) ^ 2 =
+      (‖A - O‖ * ‖B - O‖) ^ 2 := by
+    rw [hdet, mul_pow, norm_sq_plane_eq (A - O), norm_sq_plane_eq (B - O)]
+    ring
+  have hsin_sq : Real.sin (EuclideanGeometry.angle A O B) ^ 2 =
+      (planeOrient O A B / (‖A - O‖ * ‖B - O‖)) ^ 2 := by
+    have h1 := Real.sin_sq_add_cos_sq (EuclideanGeometry.angle A O B)
+    rw [hcos] at h1
+    have hsum : (planeOrient O A B / (‖A - O‖ * ‖B - O‖)) ^ 2 +
+        (((A - O).ofLp 0 * (B - O).ofLp 0 + (A - O).ofLp 1 * (B - O).ofLp 1) /
+          (‖A - O‖ * ‖B - O‖)) ^ 2 = 1 := by
+      rw [div_pow, div_pow, ← add_div, hlag, div_self (pow_ne_zero 2 huv_pos.ne')]
+    linarith
+  have hsin_nn : 0 ≤ Real.sin (EuclideanGeometry.angle A O B) :=
+    Real.sin_nonneg_of_nonneg_of_le_pi (EuclideanGeometry.angle_nonneg _ _ _)
+      (EuclideanGeometry.angle_le_pi _ _ _)
+  have hrhs_pos : 0 < planeOrient O A B / (‖A - O‖ * ‖B - O‖) := div_pos h huv_pos
+  have hsin : Real.sin (EuclideanGeometry.angle A O B) =
+      planeOrient O A B / (‖A - O‖ * ‖B - O‖) := by nlinarith
+  have hsin_pos : 0 < Real.sin (EuclideanGeometry.angle A O B) := by linarith
+  have hgt0 : 0 < EuclideanGeometry.angle A O B := by
+    refine lt_of_le_of_ne (EuclideanGeometry.angle_nonneg _ _ _) ?_
+    intro h0; rw [← h0, Real.sin_zero] at hsin_pos; linarith
+  have hltpi : EuclideanGeometry.angle A O B < Real.pi := by
+    refine lt_of_le_of_ne (EuclideanGeometry.angle_le_pi _ _ _) ?_
+    intro hpi; rw [hpi, Real.sin_pi] at hsin_pos; linarith
+  exact ⟨hu_pos, hv_pos, hcos, hsin, hgt0, hltpi⟩
+
+/-- Angle additivity from positive planar orientations: if `0 < planeOrient O A B`,
+`0 < planeOrient O B C`, and `0 < planeOrient O A C`, then
+`EuclideanGeometry.angle A O B + EuclideanGeometry.angle B O C = EuclideanGeometry.angle A O C`.
+Use to add adjacent angles around a vertex (e.g., when triangulating convex polygons) without
+`SameRay`/`Sbtw` boilerplate. -/
+theorem angle_add_of_planeOrient_pos {O A B C : EuclideanSpace ℝ (Fin 2)}
+    (hAB : 0 < planeOrient O A B) (hBC : 0 < planeOrient O B C)
+    (hAC : 0 < planeOrient O A C) :
+    EuclideanGeometry.angle A O B + EuclideanGeometry.angle B O C =
+      EuclideanGeometry.angle A O C := by
+  obtain ⟨hu_pos, hv_pos, hcos1, hsin1, h1_pos, h1_lt⟩ := cos_sin_angle_of_planeOrient_pos hAB
+  obtain ⟨_, hw_pos, hcos2, hsin2, h2_pos, h2_lt⟩ := cos_sin_angle_of_planeOrient_pos hBC
+  obtain ⟨_, _, hcos3, hsin3, h3_pos, h3_lt⟩ := cos_sin_angle_of_planeOrient_pos hAC
+  set u₀ : ℝ := (A - O).ofLp 0
+  set u₁ : ℝ := (A - O).ofLp 1
+  set v₀ : ℝ := (B - O).ofLp 0
+  set v₁ : ℝ := (B - O).ofLp 1
+  set w₀ : ℝ := (C - O).ofLp 0
+  set w₁ : ℝ := (C - O).ofLp 1
+  have hdetAB : planeOrient O A B = u₀ * v₁ - u₁ * v₀ := by
+    unfold planeOrient; simp [u₀, u₁, v₀, v₁]
+  have hdetBC : planeOrient O B C = v₀ * w₁ - v₁ * w₀ := by
+    unfold planeOrient; simp [v₀, v₁, w₀, w₁]
+  have hdetAC : planeOrient O A C = u₀ * w₁ - u₁ * w₀ := by
+    unfold planeOrient; simp [u₀, u₁, w₀, w₁]
+  have hv_sq : v₀ ^ 2 + v₁ ^ 2 = ‖B - O‖ ^ 2 := (norm_sq_plane_eq (B - O)).symm
+  have hcos_eq : Real.cos (EuclideanGeometry.angle A O B + EuclideanGeometry.angle B O C) =
+      Real.cos (EuclideanGeometry.angle A O C) := by
+    rw [Real.cos_add, hcos1, hcos2, hsin1, hsin2, hcos3, hdetAB, hdetBC]
+    field_simp [hu_pos.ne', hv_pos.ne', hw_pos.ne']
+    rw [← hv_sq]
+    ring
+  have hsin_eq : Real.sin (EuclideanGeometry.angle A O B + EuclideanGeometry.angle B O C) =
+      Real.sin (EuclideanGeometry.angle A O C) := by
+    rw [Real.sin_add, hsin1, hcos2, hcos1, hsin2, hsin3, hdetAB, hdetBC, hdetAC]
+    field_simp [hu_pos.ne', hv_pos.ne', hw_pos.ne']
+    rw [← hv_sq]
+    ring
+  have hsin_pos : 0 < Real.sin (EuclideanGeometry.angle A O B + EuclideanGeometry.angle B O C) := by
+    rw [hsin_eq, hsin3]
+    exact div_pos hAC (mul_pos hu_pos hw_pos)
+  have hsum_le : EuclideanGeometry.angle A O B + EuclideanGeometry.angle B O C ≤ Real.pi := by
+    by_contra hnot
+    have hgt : Real.pi < EuclideanGeometry.angle A O B + EuclideanGeometry.angle B O C :=
+      lt_of_not_ge hnot
+    have hsub_nn : 0 ≤ EuclideanGeometry.angle A O B + EuclideanGeometry.angle B O C - Real.pi := by
+      linarith only [hgt]
+    have hsub_le : EuclideanGeometry.angle A O B + EuclideanGeometry.angle B O C - Real.pi ≤
+        Real.pi := by linarith only [h1_lt, h2_lt]
+    have hnn := Real.sin_nonneg_of_nonneg_of_le_pi hsub_nn hsub_le
+    rw [Real.sin_sub_pi] at hnn
+    linarith only [hnn, hsin_pos]
+  exact Real.injOn_cos ⟨by linarith only [h1_pos, h2_pos], hsum_le⟩ ⟨h3_pos.le, h3_lt.le⟩ hcos_eq
+
+end SphereAndOrientation
+
 end AquiferMemo
