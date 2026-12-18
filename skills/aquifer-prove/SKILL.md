@@ -42,7 +42,7 @@ Query tip: describe *what you want to show* in mathematical English or as a Lean
 - **Skeleton**: turn the sketch into top-level `lemma`s with docstrings + `sorry`, prove the target from them, and confirm with `check`. Group helpers into cohesive sections (3–6 lemmas, ~100–300 lines per section).
 
 ### 2. Work (per section)
-- Hand each section to `lean-worker` (`inherit` for hard math sections; `sonnet` / `agy`: `Model="flash"` for routine/computational sections). Only finish directly in the parent for small problems (≤150 lines, ≤4 `sorry`s, and parent context ≤80k).
+- Hand each section to `lean-worker` (`inherit` for hard math sections; `sonnet` / `agy`: `Model="flash"` for routine/computational sections). Only finish directly in the parent for small problems (≤150 lines, ≤4 `sorry`s, **and parent context ≤80k**); if skip investigations or target triage pushed parent context >80k, delegate even small problems to `lean-worker` (`flash`) or checkpoint (`/clear`) after committing the skeleton.
 - Per `sorry`: `check(only=[...])` → try trivial tactics directly (`rfl`, `simp`, `ring`, `linarith`, `nlinarith`, `positivity`, `omega`, `norm_num`, `field_simp`, `grind`, `aesop`) → 1–2 `search` calls → up to 3 candidates → split big steps into top-level helpers.
 - The worker commits after passing `check`; the parent does not re-run `check` on every clean section.
 
@@ -60,4 +60,4 @@ After Plan and after Finish (commit in progress with a 1–3 line `次:` note at
 - **Parent**: runs `verify(file, declaration)` (must be `L1` with standard axioms), writes `## 数字` in the log, triages friction into `docs/development-plan.md`, updates current state, and commits.
 
 ## Session log
-One file `dogfood/log/<date>-<target>.md`: result & selection basis (`仮説` or `規則`), per-phase key queries/outcomes, numbered `friction` with cost (`（費用: ...）`), and the `## 数字` block (`dogfood/README.md`).
+One file `dogfood/log/<date>-<target>.md`: result & selection basis (`仮説` or `規則`), per-phase key queries/outcomes, numbered `friction` with cost (`（費用: ...）`; omit environment-boundary sandbox retries like `memo_sync.py` `~/.elan`), and the `## 数字` block (`dogfood/README.md`).

@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-18（Erdős 107 `variants.ersz_bounds` を verify L1・メモ 4 再利用＋28 追加、既登録のため申請見送り。3 問サイクル完了、改修候補 2 件）
+最終更新: 2026-12-19（ふりかえり 14＋作り直し完了: 投稿構築 `flash` 分離・サイクル選び方明記・>80k 小問題遮断・Palomar 審査教訓を `publish-reviewer` 反映。Palomar `3gg2aft32yyr` に blocking 指摘 1 件、98 `u89g2x67hdnf` が `awaiting-review` へ移行）
 
 ## 目標と今の進め方
 
@@ -20,14 +20,16 @@
 
 - 動いているもの: MCP の `search`（goal・出典・名前・言葉。`AQUIFER_NL_MATHLIB=on` で Mathlib も対象、ADR 0023）、`check`（候補・`did_you_mean`・`deprecated`・欠落インスタンス）、`verify`、`get`・`expand`・`resolve`、試行の記録
 - 証明済み: `dogfood/*.lean`（47 ファイル）。メモは `dogfood/Memo/*.lean` の 22 分野・計 743 件（`search(source="memo")`）
-- 進め方（ADR 0032・ふりかえり 12・13）: 役割別 subagent とモデル階層（難所は最上位、探索反復・定型 Work・論文読み・メモ移動・改修バッチ・投稿レビューは軽量モデル: Claude `sonnet` / `agy` は `Model="flash"` 明示）、親探索上限 ~15 ターン／~100k・150 行超の Plan 後 `/clear`・Finish 後 >80k 投稿の fresh subagent 分離、並列呼び出し・`Edit` 差分編集・部分読込、`metrics.py` で前回ふりかえり以降の `p_max`・`nonTop`・`serial` を自動監視
+- 進め方（ADR 0032・ふりかえり 12〜14）: 役割別 subagent とモデル階層（難所は最上位、探索反復・定型 Work・論文読み・メモ移動・改修バッチ・投稿構築＆レビューは軽量モデル: Claude `sonnet` / `agy` は `Model="flash"` 明示）、親探索上限 ~15 ターン／~100k・150 行超または親 >80k の Plan 後 `/clear`（小問題でも >80k は委譲か `/clear`）・Finish 後 >80k 投稿の fresh subagent 分離、並列呼び出し・`Edit` 差分編集・部分読込、`metrics.py` で前回ふりかえり以降の `p_max`・`nonTop`・`serial` を自動監視
 
 ## 次の作業
 
-進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [13 回目](retro/2026-12-18-2.md)）。
+進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [14 回目](retro/2026-12-19.md)）。
 
 1. 次:
-   - 3 問サイクル完了のため、まず [14 回目のふりかえり](retro/README.md) を実施する。その後、次の 3 問サイクルへ（規則: `erdos:unproven:108` 以降の次主張）。
+   - Palomar `3gg2aft32yyr`（Erdős 91 `variants.eight`、[nyapicom/erdos91-eight](https://github.com/nyapicom/erdos91-eight)）の blocking 指摘対応（`Challenge.lean` 導入部と `README.md` の記述修正・`publish-reviewer` 確認・再申請）
+   - 改修の周 28（`aquifer-fixer` 1 バッチ・`Model="flash"` で下の候補 2 件を修正し 0 件へ）
+   - 次の 3 問サイクル: `[1/3 規則]` `erdos:unproven:108` 以降の次主張 → `[2/3 仮説: 図書館]` `memo:targets:108` → `[3/3 規則]`（完了後、ふりかえり 15 は定期作り直し＋外部類似システム調査）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
@@ -38,7 +40,8 @@
 
 ### 投稿の進行
 
-- 検証・審査待ち: Erdős 98 `variants.upper_bound`（`u89g2x67hdnf`、[nyapicom/erdos98-upper-bound](https://github.com/nyapicom/erdos98-upper-bound) `37b5e64`、`verifying`）、Erdős 97 `variants.three_unit_distance`（`j8mpi64jtoyo`、[nyapicom/erdos97-three-unit-distance](https://github.com/nyapicom/erdos97-three-unit-distance) `3816156`、`awaiting-review`）、Erdős 91 `variants.nine`（`tn1id744bssq`、[nyapicom/erdos91-nine](https://github.com/nyapicom/erdos91-nine) `ffb5848`、`awaiting-review`）、Erdős 91 `variants.eight`（`3gg2aft32yyr`、[nyapicom/erdos91-eight](https://github.com/nyapicom/erdos91-eight) `0f2d8eb`、`awaiting-review`）
+- **要修正（審査 blocking 指摘）**: Erdős 91 `variants.eight`（`3gg2aft32yyr`、[nyapicom/erdos91-eight](https://github.com/nyapicom/erdos91-eight) `0f2d8eb`、`review-ready` / `blocking_problems_identified: true`。`Challenge.lean` 導入部と `README.md` で選択定理 `¬ UniqueMinimizer 8` の結論範囲と証明中の中間結果・`k4Valid_eq_true` の射程を区別して再申請）
+- 審査待ち（機械検証通過）: Erdős 98 `variants.upper_bound`（`u89g2x67hdnf`、[nyapicom/erdos98-upper-bound](https://github.com/nyapicom/erdos98-upper-bound) `37b5e64`、`awaiting-review`）、Erdős 97 `variants.three_unit_distance`（`j8mpi64jtoyo`、[nyapicom/erdos97-three-unit-distance](https://github.com/nyapicom/erdos97-three-unit-distance) `3816156`、`awaiting-review`）、Erdős 91 `variants.nine`（`tn1id744bssq`、[nyapicom/erdos91-nine](https://github.com/nyapicom/erdos91-nine) `ffb5848`、`awaiting-review`）
 - 登録発行待ち（審査通過・`POST /register` 送信済み、`registered_url` 発行後に上流 PR を自動作成）: Erdős 90 `sawin_lattice_reduction`（`exlpeeg5eoj0`、`0b35548`）、Erdős 82 `variants.F_upper_bound`（`lx1fnzvgw3zt`、`f7fbaf8`）
 - 完了（登録・上流 PR マージ済み）: 30（#9195）・53（#9196）・59（#9197）・61 `erha89`（#9198）・`bnss23`（#9957）・`p5`（#10054）・65 `parts.i`（#10438）・80 `parts.i`（#10665）。70 `erdos_rado` は登録済み（上流は別証明 #8518）
 

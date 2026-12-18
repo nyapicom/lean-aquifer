@@ -24,10 +24,10 @@
      | 段 | Agent | モデル（Claude / `agy`） | MCP | 粒度・条件 |
      |---|---|---|---|---|
      | Plan 論文・探索 | `paper-reader` / 探索 subagent | `sonnet` / `flash` | なし | 論文読解（テキスト優先）、または親 ~15 ターン／~100k 超の数値・Web 構成探索を分離 |
-     | Work の節 | `lean-worker` | 難所 `inherit` / 定型・計算節 `sonnet`・`flash` | 最小 5 ツール | **1 節 3〜6 補題（100〜300 行）**。全体 ≤150 行・`sorry` ≤4 かつ親 ≤80k の小問題のみ親完結可 |
+     | Work の節 | `lean-worker` | 難所 `inherit` / 定型・計算節 `sonnet`・`flash` | 最小 5 ツール | **1 節 3〜6 補題（100〜300 行）**。全体 ≤150 行・`sorry` ≤4 **かつ親 ≤80k** の小問題のみ親完結可（スキップ調査等で >80k なら小問題でも委譲か `/clear`） |
      | Finish メモ移動 | `memo-mover` | `sonnet` / `flash` | 最小 3 ツール | 親はメモファイルを読まない |
      | 改修の周 | `aquifer-fixer` | `sonnet` / `flash` | 最小 4 ツール | **同領域 1〜3 件をバッチ**（≤25 ターン目安、部分読込徹底） |
-     | 投稿・レビュー | 投稿 subagent / `publish-reviewer` | 投稿 `inherit`（定型・レビュー `sonnet` / `flash`） | 最小 / なし | Finish 後の同一セッションで親 >80k なら投稿本体も fresh subagent へ委譲（または `/clear` 後） |
+     | 投稿・レビュー | 投稿構築 subagent / `publish-reviewer` | 構築・レビューとも `sonnet` / `flash`（難所修正のみ親 `inherit`） | 最小 / なし | 独立セッションでも定型のリポジトリ構築・移植・ビルド・照合を `flash` subagent に委譲し、親は最終確認・CI/申請・記録更新のみ（Finish 後・親 >80k の同一セッション投稿は本体ごと分離か `/clear` 後） |
 
    - **重複 `check` の省略**: `lean-worker` が最終 `check` 通過後にコミットした節に対し、親は毎節 `check` をやり直さない（最終 `verify` または詰まったときのみ `check`）。
    - **省トークン実行規約（全セッション・全 subagent 共通）**:
@@ -36,7 +36,7 @@
      - `search(source="erdos:N")` の詳細取得は `name="<主張の末尾>"` で 1 行だけ引く（全行 `detail=True` は使わない）。
      - エラー修正だけの `check` は `suggest=False`、長いファイルは `only=[...]` を使う。
      - **親コンテキスト上限（≤150k、ふりかえり 13）**: Plan の自力数値・Web 探索は ~15 ターン／~100k を超えたら `flash` subagent に逃がし、150 行超の証明は Plan 完了で必ず骨組み＋「次:」をコミットして `/clear` する。5 分 TTL を跨ぐ巨大出力・長時間待ちも避ける。
-   - **`/clear` の区切り**: Plan 後（150 行超は必須）と Finish 後（改修の周・申請は 1 区切り）。Finish 後に同一セッションで投稿を頼まれた場合、親 >80k なら fresh subagent に委譲するか `/clear` 後に進める。区切りでは作業ファイル冒頭に「次:」（1〜3 行）を書いて in progress コミットし `/clear` を伝える。
+   - **`/clear` の区切り**: Plan 後（150 行超、またはスキップ調査等で親 >80k 時は必須）と Finish 後（改修の周・申請は 1 区切り）。Finish 後に同一セッションで投稿を頼まれた場合、親 >80k なら fresh subagent に委譲するか `/clear` 後に進める。区切りでは作業ファイル冒頭に「次:」（1〜3 行）を書いて in progress コミットし `/clear` を伝える。開発計画の「次:」には 3 問サイクルの位置と選び方（`[1/3 規則]`・`[2/3 仮説: 図書館]`・`[3/3 規則]`）を毎回明記する。
    - **MCP 再読み込み**: `server/aquifer_mcp/*.py` は自動再読み込みされる。応答に `server_stale` か `server_tools_changed` が出たときだけ `/mcp` 再接続を伝える（ADR 0022）。
 6. **投稿**: 上流にリンクも開いた PR もなく公開の Lean 証明もない研究結果を証明したら、その場で Palomar 申請まで進める。詳細手順・審査後の自動登録・上流 PR は [dogfood/PUBLISH.md](PUBLISH.md)（投稿するときだけ読む）。
 6a. **調べ物は Aquifer で（ADR 0028）**: Mathlib・served コーパス・メモ（`dogfood/Memo`）を `grep`/`find`/`sed`/`cat` で調べない（`dogfood/lookup_guard.py` が止める）。Aquifer で答えが出なければ `# aquifer-miss: <失敗した呼び出し>` を付けて通し、friction（費用付き）と `grep_outside` に記録する。Aquifer 開発時の読み取りは `# aquifer-dev: <理由>`、投稿リポジトリへの転写は `# aquifer-copy: <写し先>`（friction 外）。件数・行数確認や Lean 以外のファイル読み取りは許可される。`memo_reused` は Aquifer 経由で見つけたメモのみ数える。

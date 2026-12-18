@@ -10,7 +10,8 @@ You audit a Palomar submission repository before submission (read-only; do not e
 ## Procedure
 1. Read `README.md`, `formalization.yaml`, and the Lean source files in **parallel** batches.
 2. Check strictly against the actual Lean code:
-   - Every step, case split, constant, induction measure, and hypothesis described in `README.md` and module docstrings matches the Lean proof (flag any drift from the original paper or plan).
+   - **Selected theorem scope vs proof-development results (Retro 14)**: verify that `Challenge.lean` docstrings and `README.md` clearly distinguish what the Comparator-selected theorem(s) actually conclude from intermediate results, exact constants, or explicit witnesses only established inside the proof development (never imply the selected theorem states a minimum value or explicit optimal witness unless it is in the selected statement).
+   - Every step, case split, constant, induction measure, hypothesis, and computational proof step (e.g., what a `decide` lemma certifies vs subsequent algebraic/analytic steps) described in `README.md` and module docstrings matches the Lean proof (flag any drift from the original paper or plan).
    - `formalization.yaml` fields (`statement`, `fidelity`, `automation.methods`, `project.authors`, `classification.arxiv`, dependencies, unused hypotheses) accurately match the Lean code and commit history.
    - Check that no `sorry`, custom `axiom`, or non-standard axioms exist.
 3. Return a concise bulleted list separated into:

@@ -8,7 +8,7 @@
 
 ## 2. リポジトリ作成と検証
 
-- **コンテキスト分離（ふりかえり 13）**: Finish 後の同一セッションで続けて投稿する場合、親コンテキストが 80k を超えていれば親で直接 40 ターン実行せず、fresh コンテキストの subagent に投稿本体を委譲するか `/clear` 後に進める。
+- **コンテキスト分離と構築委譲（ふりかえり 13・14）**: 独立セッションの投稿でも、テンプレート複製・Lean/メモ移植・`lake build`・`type_of%` 照合・`formalization.yaml` / `README.md` 作成・ローカル検査の定型工程は **`Model="flash"` の投稿構築 subagent** へ委譲し、親（最上位）は難所修正・レビュー反映確認・CI/事前検査・申請・記録更新のみを担う。Finish 後の同一セッションで親 >80k なら投稿本体ごと fresh subagent へ委譲するか `/clear` 後に進める。
 
 1. PalomarTemplate 形式の公開リポジトリ（`nyapicom/<repo>`）を作成。既存リポジトリの `.lake/packages` は `cp -c` で再利用可。
 2. 上流の主張や定義を写す読み取りは `# aquifer-copy: <写し先>` を付けて通し（friction に数えない）、served 環境で `type_of%` により主張の一致を確認する。
@@ -17,8 +17,8 @@
    - `classification.arxiv` はスキーマ上任意だが Palomar 事前検査では必須。
    - `project.authors`: Palomar 方針（Leiden Declaration）により人間のみ・空不可。`nyapicom` を残し、寄与の説明に「道具 Aquifer と作業設計・指示、申請の判断」を書く（2026-12-11 ユーザー決定）。証明の計画・Lean・確認はエージェントの寄与として書く。
    - `automation.methods`: 記録の区間と commit trailer（Claude は `Co-Authored-By`、Codex はなし）から担当モデルを漏れなく記載。
-4. `README.md` の証明概略は `verify` 後の Lean 証明から書く。
-5. **申請前レビュー（ADR 0029・0032）**: `.claude/agents/publish-reviewer.md`（`sonnet`、MCP なし）に README・`formalization.yaml`・docstring と Lean 証明を突き合わせさせ、食い違いを直す。
+4. `Challenge.lean` 導入部と `README.md` の証明概略は `verify` 後の Lean 証明から書く。**選択定理（Comparator 対象）の結論そのもの**と**証明開発中で確立した中間結果・具体例・定数値**を明確に区別し（選択定理が述べていない最小値や具体 witness を選択定理の主張として書かない）、`decide` 等の計算ステップと後続の解析ステップの射程も書き分ける。
+5. **申請前レビュー（ADR 0029・0032・ふりかえり 14）**: `.claude/agents/publish-reviewer.md`（`sonnet` / `agy`: `Model="flash"`、MCP なし）に `Challenge.lean`・`README.md`・`formalization.yaml`・docstring と Lean 証明を突き合わせさせ、食い違いや選択定理の主張範囲の言い過ぎを直す。
 6. 事前検査が `status: pass` になることを確認し、エージェント手順で申請する（リポジトリ・commit・Comparator 設定・関係 maintainer の事前確認は不要。2026-12-02 包括了承済み）。申請結果を記録と報告に書く。
 
 ## 3. 審査確認・自動登録・上流 PR
