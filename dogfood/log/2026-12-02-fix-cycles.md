@@ -2,9 +2,10 @@
 
 開発計画の改修候補に溜まっていた「直したもの」を、ADR 0025 で開発計画から外したときにここへ移した（文面はそのまま。新しいものが上）。リンクはこのファイルからの相対に直した。
 
-- 2026-12-19 改修の周 28 回目（1 バッチ、候補 2 件 → 0 件）:
+- 2026-12-19 改修の周 28 回目（`aquifer-fixer` 1 バッチ・`Model="flash"`、親はソースを読まない。候補 2 件 → 0 件）:
   - `check(only=...)` で対象外の `rfl` 証明を `sorry` 化しない（Erdős 107 節 4、`[1|4]`）: 対象外の `@[simp] lemma ... := rfl` が `sorry` に置換されると Lean の `isRflTheorem` 判定が消えて `dsimp` の展開が隠れ、全体 `check` でだけ後続 `simp only [...]` が `simp made no progress` を起こすため、`server/aquifer_mcp/partial.py` に `_is_rfl_proof` を追加して `rfl` / `by rfl` / `by exact rfl` / 単一行 `Eq.refl` 証明を `sorry` 置換せず残すよう修正。MCP で `@[simp] lemma mkPair_fst := rfl` + `dsimp [g]; simp only [mkPair_fst]` の再現が、修正前は `only=["target"]` のみ `passed: true`→修正後は全体 `check` と同じく `simp made no progress`（`skipped_proofs: 0`）を返し挙動一致を確認。`test_tools.py`。
   - `check` に相対パスを渡したときの解決（Erdős 98 節 1、`[1|1]`）: `server/aquifer_mcp/main.py` の `lean_source`（`check`・`verify` 共通）が相対パスを一律拒否していたため、`REPO_ROOT`（`main.py` の 2 つ上）基準で相対 `.lean` パスを解決して読み込み、ルート外への脱出（`..` や外部 symlink）は拒否、未存在時はリポジトリルート基準の解決先を明示するエラーへ変更（ツール docstring は変えず `/mcp` 再接続不要）。MCP で修正前は `relative path` エラーだった `check(file="dogfood/Erdos158IsSidon.lean", suggest=False)` が `passed: true` で通り、不存在・脱出パスが明確なエラーになることを確認。`test_tools.py`。
+  - 親が最後に Python の単体・統合テスト 174 件、検索回帰 31/31 を回して通過（Lean 側の変更なし）。MCP ツール定義・スキーマ変更はなく、Python の自動再読み込みで反映済み（`/mcp` 再接続不要）。`3f210f5`
 
 - 2026-12-18 改修の周 27 回目（`aquifer-fixer` 1 バッチ・`Model="flash"`、親はソースを読まない。候補 2 件 → 0 件）:
   - `work_proof` の未検出（158 `variants.isSidon` 実行時、`[1|2]`）: `dogfood/Erdos156Ruzsa.lean` や `dogfood/Erdos158IsSidon.lean` のように冒頭に `/- ... -/` を置かず `import FormalConjectures.ErdosProblems.«N»` に続けて `/-! Erdős N \`variants.…\` ... -/` を書くファイル（かつ `type_of%` なし）が `PriorArt.work()` に拾われていなかったため、`server/aquifer_mcp/prior_art.py` に `FC_IMPORT` と `MODULE_DOC` 先頭段落からの問題番号修飾抽出を追加（他問題との同名衝突を防止）。MCP で修正前は未検出・除外漏れだった `search(source="erdos:156", name="ruzsa_upper_bound")` と `search(source="erdos:158", name="isSidon")` に `work_proof`（`sorry_free: true`）が付き、`search(source="memo:targets:97")` と `search(source="erdos:unproven:156")` から除外されることを確認。`test_prior_art.py`。
