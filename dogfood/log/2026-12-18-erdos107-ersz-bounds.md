@@ -49,3 +49,14 @@
   - `search(source="memo:Plane", name="collinear planeOrient")` で `AquiferMemo.planeOrient_eq_zero_of_collinear` と `AquiferMemo.collinear_of_planeOrient_eq_zero` を確認。
 - 再利用メモ項目: `AquiferMemo.planeOrient_eq_zero_of_collinear`, `AquiferMemo.collinear_of_planeOrient_eq_zero`（および `AquiferMemo.planeOrient`）。
 - friction: なし（0 件、費用: 0）。
+
+
+## Work 節 4
+
+- 証明済み（3 補題 + private 補助 4 件）: `hasCup_and_hasCap_card_of_forall_slope`, `convexIndep_upper_cap_lower_cup`, `exists_no_convexNGon`（補助: `hasCup_of_le`, `hasCap_of_le`, `mem_convexHull_of_vertical_sandwich`, `exists_vertical_point_in_convexHull`）。`hasCup_and_hasCap_card_of_forall_slope` は `Finset.orderEmbOfFin` で `x`-座標を昇順に並べて `Classical.choose` で持ち上げ。`convexIndep_upper_cap_lower_cup` は `p₀p₁` と `ac` の各線分上の同 `x`-座標点（鉛直差 `planeOrient u v b / (v.x - u.x)`）による垂直サンドイッチで `ConvexIndep` に矛盾させた。`exists_no_convexNGon` は `B_i = T(i+2, m-i+2)` を `(i, i²)` に `δ = 1 / (20m + 10), ε = 1/4` で配置し、ブロック間傾き `(i + j) ± 1/4` から `NonTrilinear` と単一ブロック（`|S| ≤ m`）・複数ブロック（`|S ∩ B_a| ≤ a+1`, `|S ∩ B_b| ≤ m-b+1`, 中間ブロック `≤ 1` で `|S| ≤ m+1 < n`）の凸 `n`-角形不在を証明。最終全体 `check(suggest=False)` で 0 error / 0 warning / 0 `style_warnings` / 0 `sorry_decls`（`L1: 39`）を確認。
+- 効いた検索・取得:
+  - `search(name="Finset.orderEmbOfFin")`, `search(name="Nat.sum_range_choose")`, `search(name="Finset.exists_min_image")` で各補題の正確な引数・型を確認。
+  - `search(source="memo:Plane", name="planeOrient")` で `AquiferMemo.planeOrient` の符号定義と共線補題を確認。
+- 再利用メモ項目: `AquiferMemo.planeOrient`, `AquiferMemo.collinear_of_planeOrient_eq_zero`, `AquiferMemo.planeOrient_eq_zero_of_collinear`。
+- friction（1 件）:
+  1. `check(only=[...])` が対象外の `@[simp] lemma mkPt_zero / mkPt_one := rfl` の証明を `sorry` 化するため、節 3 `flatten_translate` で `only` チェック時には `dsimp [f]` が展開せず後続の `simp only [mkPt_zero, mkPt_one]` が通っていたが、全体 `check` では `dsimp [f]` が定義的に展開して `simp made no progress` が 7 箇所発生した（`flatten_translate` 内の冗長 `simp` を除去して修正）（費用: 全体 `check` 2 回・小修正 2 回）。
