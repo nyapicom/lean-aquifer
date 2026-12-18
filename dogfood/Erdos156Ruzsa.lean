@@ -5,7 +5,7 @@ import AquiferMemo.Sidon
 Erdős 156 `variants.ruzsa_upper_bound`: Ruzsa's theorem [Ru98b],
 `(fun N ↦ (Erdos156.minMaximalSidonSet N : ℝ)) =O[Filter.atTop] fun N ↦ ((N : ℝ) * Real.log N) ^ (1 / 3 : ℝ)`.
 
-次: Work 節 4 を証明する（`minMaximalSidonSet_le_of_large`、残り `sorry` 1 個）。
+次: Finish（メモ移動と `verify`）。
 
 Proof sketch (Bose–Chowla modular Sidon lift + finite averaging, reusing `AquiferMemo.exists_modSidon_card_prime`):
 1. Given large `N`, choose a prime `p` by Bertrand's postulate (`Nat.exists_prime_lt_and_le_two_mul`) with
@@ -1023,7 +1023,191 @@ lemma exists_good_lift_covering {M L N m : ℕ} (hM : 1 ≤ M) (hL : 12 ≤ L)
 lemma minMaximalSidonSet_le_of_large :
     ∀ᶠ N : ℕ in atTop,
       (Erdos156.minMaximalSidonSet N : ℝ) ≤ 250 * ((N : ℝ) * Real.log N) ^ (1 / 3 : ℝ) := by
-  sorry
+  have hlog_ge1 : ∀ᶠ N : ℕ in atTop, (1 : ℝ) ≤ Real.log (N : ℝ) :=
+    (Real.tendsto_log_atTop.comp tendsto_natCast_atTop_atTop).eventually (eventually_ge_atTop 1)
+  have hlog2_le : ∀ᶠ N : ℕ in atTop, (10800 : ℝ) ^ 3 * Real.log (N : ℝ) ^ 2 ≤ (N : ℝ) := by
+    have hlo := (Real.isLittleO_pow_log_id_atTop (n := 2)).bound
+      (show (0 : ℝ) < 1 / (10800 : ℝ) ^ 3 by positivity)
+    filter_upwards [tendsto_natCast_atTop_atTop.eventually hlo] with N hN
+    simp only [id_eq, Real.norm_eq_abs, abs_of_nonneg (sq_nonneg (Real.log (N : ℝ))),
+      abs_of_nonneg (Nat.cast_nonneg (α := ℝ) N)] at hN
+    have hmul := mul_le_mul_of_nonneg_left hN (show (0 : ℝ) ≤ (10800 : ℝ) ^ 3 by positivity)
+    linarith
+  filter_upwards [eventually_ge_atTop 3, hlog_ge1, hlog2_le] with N hN3 hlog1 hlog2
+  let t : ℝ := ((N : ℝ) * Real.log N) ^ (1 / 3 : ℝ)
+  have hN_pos : (0 : ℝ) < (N : ℝ) := by positivity
+  have hN_ge1 : (1 : ℝ) ≤ (N : ℝ) := by exact_mod_cast (by omega : 1 ≤ N)
+  have hNL_ge1 : (1 : ℝ) ≤ (N : ℝ) * Real.log N := by nlinarith
+  have ht_ge1 : (1 : ℝ) ≤ t := Real.one_le_rpow hNL_ge1 (by norm_num)
+  have ht_pos : 0 < t := by linarith
+  have ht_cube : t ^ 3 = (N : ℝ) * Real.log N := by
+    rw [← Real.rpow_natCast t 3]
+    dsimp only [t]
+    rw [← Real.rpow_mul (by positivity)]
+    norm_num
+  let X : ℕ := ⌈14 * t⌉₊
+  have hX_ge : 14 * t ≤ (X : ℝ) := Nat.le_ceil (14 * t)
+  have hX_lt : (X : ℝ) < 14 * t + 1 := Nat.ceil_lt_add_one (by positivity)
+  have hX_le : (X : ℝ) ≤ 15 * t := by linarith
+  have hX_ne0 : X ≠ 0 := by
+    intro h0
+    rw [h0, Nat.cast_zero] at hX_ge
+    linarith
+  obtain ⟨p, hp_prime, hXp, hp2X⟩ := Nat.exists_prime_lt_and_le_two_mul X hX_ne0
+  have : Fact p.Prime := ⟨hp_prime⟩
+  have hp2 : 2 ≤ p := hp_prime.two_le
+  have hp_gt : 14 * t < (p : ℝ) := lt_of_le_of_lt hX_ge (by exact_mod_cast hXp)
+  have hp_le : (p : ℝ) ≤ 30 * t := by
+    have h2X : (p : ℝ) ≤ 2 * (X : ℝ) := by exact_mod_cast hp2X
+    linarith
+  let M : ℕ := p ^ 2 - 1
+  let L : ℕ := N / M
+  let m : ℕ := p / 48 + 1
+  have hM1 : 1 ≤ M := by
+    have hp4 : 4 ≤ p ^ 2 := by nlinarith
+    omega
+  have hML : M * L ≤ N := Nat.mul_div_le N M
+  have hNlt : N < M * (L + 1) := by
+    have hdiv := Nat.div_add_mod N M
+    have hmod := Nat.mod_lt N (by omega : 0 < M)
+    dsimp only [L]
+    nlinarith
+  have hM_cast : (M : ℝ) = (p : ℝ) ^ 2 - 1 := by
+    have hp1 : 1 ≤ p ^ 2 := by nlinarith
+    dsimp only [M]
+    rw [Nat.cast_sub hp1]
+    push_cast
+    ring
+  have hM_ge_half : (p : ℝ) ^ 2 / 2 ≤ (M : ℝ) := by
+    have hp2R : (2 : ℝ) ≤ (p : ℝ) := by exact_mod_cast hp2
+    rw [hM_cast]
+    nlinarith
+  have h10800_le : 10800 * t ^ 2 ≤ (N : ℝ) := by
+    have hcube : (10800 * t ^ 2) ^ 3 ≤ (N : ℝ) ^ 3 := by
+      calc (10800 * t ^ 2) ^ 3
+          = (10800 : ℝ) ^ 3 * (t ^ 3) ^ 2 := by ring
+        _ = (10800 : ℝ) ^ 3 * ((N : ℝ) * Real.log N) ^ 2 := by rw [ht_cube]
+        _ = ((10800 : ℝ) ^ 3 * Real.log (N : ℝ) ^ 2) * (N : ℝ) ^ 2 := by ring
+        _ ≤ (N : ℝ) * (N : ℝ) ^ 2 :=
+            mul_le_mul_of_nonneg_right hlog2 (sq_nonneg _)
+        _ = (N : ℝ) ^ 3 := by ring
+    exact le_of_pow_le_pow_left₀ (by norm_num) (by positivity) hcube
+  have h12_le_L : 12 ≤ L := by
+    have h12M_R : (12 * M : ℝ) ≤ (N : ℝ) := by
+      have hp2_le : (p : ℝ) ^ 2 ≤ (30 * t) ^ 2 :=
+        pow_le_pow_left₀ (by positivity) hp_le 2
+      have hM_le : (M : ℝ) ≤ (p : ℝ) ^ 2 := by linarith [hM_cast]
+      linarith
+    have h12M : 12 * M ≤ N := by exact_mod_cast h12M_R
+    exact (Nat.le_div_iff_mul_le (by omega : 0 < M)).mpr h12M
+  have hp3_gt : 2744 * ((N : ℝ) * Real.log N) < (p : ℝ) ^ 3 := by
+    have h14 : (14 * t) ^ 3 < (p : ℝ) ^ 3 :=
+      pow_lt_pow_left₀ hp_gt (by positivity) (by norm_num)
+    have heq : (14 * t) ^ 3 = 2744 * ((N : ℝ) * Real.log N) := by
+      calc (14 * t) ^ 3 = 2744 * t ^ 3 := by ring
+        _ = 2744 * ((N : ℝ) * Real.log N) := by rw [ht_cube]
+    linarith
+  have hL_le_p : L ≤ p := by
+    have hN_lt_MpR : (N : ℝ) < (M : ℝ) * (p : ℝ) := by
+      have hMp : (p : ℝ) ^ 3 / 2 ≤ (M : ℝ) * (p : ℝ) := by
+        nlinarith [hM_ge_half]
+      nlinarith
+    have hN_lt_Mp : N < M * p := by exact_mod_cast hN_lt_MpR
+    nlinarith [hML]
+  have hprob : (N : ℝ) * (1 - 1 / (25 * (L : ℝ))) ^ m < 1 := by
+    have hL_pos : (0 : ℝ) < (L : ℝ) := by
+      have : (12 : ℝ) ≤ (L : ℝ) := by exact_mod_cast h12_le_L
+      linarith
+    have hL_upper : (L : ℝ) * (p : ℝ) ^ 2 ≤ 2 * (N : ℝ) := by
+      have hMLR : (M : ℝ) * (L : ℝ) ≤ (N : ℝ) := by exact_mod_cast hML
+      nlinarith [hM_ge_half]
+    have hm_gt : (p : ℝ) < 48 * (m : ℝ) := by
+      have hnat : p < 48 * m := by dsimp only [m]; omega
+      exact_mod_cast hnat
+    have hlog_lt : Real.log (N : ℝ) < (m : ℝ) / (25 * (L : ℝ)) := by
+      rw [lt_div_iff₀ (by positivity)]
+      have hp_pos : (0 : ℝ) < (p : ℝ) := by positivity
+      have hprod_lt : 48 * (p : ℝ) ^ 2 * (Real.log (N : ℝ) * (25 * (L : ℝ))) <
+          48 * (p : ℝ) ^ 2 * (m : ℝ) := by
+        have hstep1 : 48 * (p : ℝ) ^ 2 * (Real.log (N : ℝ) * (25 * (L : ℝ))) =
+            1200 * ((L : ℝ) * (p : ℝ) ^ 2) * Real.log (N : ℝ) := by ring
+        have hstep2 : 1200 * ((L : ℝ) * (p : ℝ) ^ 2) * Real.log (N : ℝ) ≤
+            2400 * ((N : ℝ) * Real.log (N : ℝ)) := by
+          have := mul_le_mul_of_nonneg_right hL_upper (show 0 ≤ 1200 * Real.log (N : ℝ) by linarith)
+          linarith
+        have hstep3 : (p : ℝ) ^ 3 < 48 * (p : ℝ) ^ 2 * (m : ℝ) := by
+          have := mul_lt_mul_of_pos_left hm_gt (show 0 < (p : ℝ) ^ 2 by positivity)
+          linarith
+        linarith
+      exact lt_of_mul_lt_mul_left hprod_lt (by positivity)
+    have hfac_nonneg : 0 ≤ 1 - 1 / (25 * (L : ℝ)) := by
+      have h1 : (1 : ℝ) ≤ 25 * (L : ℝ) := by
+        have : (12 : ℝ) ≤ (L : ℝ) := by exact_mod_cast h12_le_L
+        linarith
+      have h2 : 1 / (25 * (L : ℝ)) ≤ 1 := (div_le_one (by positivity)).mpr h1
+      linarith
+    have h1_le_exp : 1 - 1 / (25 * (L : ℝ)) ≤ Real.exp (-(1 / (25 * (L : ℝ)))) := by
+      linarith [Real.add_one_le_exp (-(1 / (25 * (L : ℝ))))]
+    have hpow_le : (1 - 1 / (25 * (L : ℝ))) ^ m ≤ Real.exp (-((m : ℝ) / (25 * (L : ℝ)))) := by
+      calc (1 - 1 / (25 * (L : ℝ))) ^ m
+          ≤ (Real.exp (-(1 / (25 * (L : ℝ))))) ^ m :=
+            pow_le_pow_left₀ hfac_nonneg h1_le_exp m
+        _ = Real.exp ((m : ℝ) * -(1 / (25 * (L : ℝ)))) := (Real.exp_nat_mul _ m).symm
+        _ = Real.exp (-((m : ℝ) / (25 * (L : ℝ)))) := by congr 1; ring
+    calc (N : ℝ) * (1 - 1 / (25 * (L : ℝ))) ^ m
+        ≤ (N : ℝ) * Real.exp (-((m : ℝ) / (25 * (L : ℝ)))) :=
+          mul_le_mul_of_nonneg_left hpow_le (by positivity)
+      _ = Real.exp (Real.log (N : ℝ)) * Real.exp (-((m : ℝ) / (25 * (L : ℝ)))) := by
+          rw [Real.exp_log hN_pos]
+      _ = Real.exp (Real.log (N : ℝ) - (m : ℝ) / (25 * (L : ℝ))) := by
+          rw [← Real.exp_add, sub_eq_add_neg]
+      _ < Real.exp 0 := Real.exp_lt_exp.mpr (by linarith)
+      _ = 1 := Real.exp_zero
+  obtain ⟨S₁, T_z, hS₁sub, _, hS₁T, hTz_card, hS₁sid, hTz_triples⟩ :=
+    exists_disjoint_triples_nat p
+  have htriples : ∀ r : ZMod M, r ∉ T_z →
+      ∃ ℳ : Finset (ℕ × ℕ × ℕ), m ≤ ℳ.card ∧ TriplesDisjoint ℳ ∧
+        ∀ t ∈ ℳ, t.1 ∈ S₁ ∧ t.2.1 ∈ S₁ ∧ t.2.2 ∈ S₁ ∧
+          t.1 ≠ t.2.1 ∧ t.1 ≠ t.2.2 ∧ t.2.1 ≠ t.2.2 ∧
+          ((t.1 : ZMod M) + t.2.1 - t.2.2 = r) := by
+    intro r hr
+    obtain ⟨ℳ, hcard, hdisj, hprop⟩ := hTz_triples r hr
+    exact ⟨ℳ, by dsimp only [m]; omega, hdisj, hprop⟩
+  obtain ⟨k, hk, hcov⟩ :=
+    exists_good_lift_covering hM1 h12_le_L hML hNlt S₁ hS₁sub T_z htriples hprob
+  let A₀ : Finset ℕ := S₁.image fun s => s + M * k s
+  obtain ⟨hA₀sub, hA₀sid⟩ := isSidon_lift_modSidon hML hS₁sub hS₁sid k hk
+  obtain ⟨A, hA₀A, hAsub, hAmax⟩ := exists_maximal_sidon_superset hA₀sub hA₀sid
+  have hAsid : IsSidon (A : Set ℕ) := hAmax.2.1
+  have hA_mod_T : ∀ n ∈ A, (n : ZMod M) ∈ T_z := by
+    intro n hnA
+    by_contra hnT
+    obtain ⟨a, ha, b, hb, c, hc, heq⟩ := hcov n (hAsub hnA) hnT
+    have hcase := hAsid n hnA a (hA₀A ha) c (hA₀A hc) b (hA₀A hb) heq
+    have hnA₀ : n ∈ A₀ := by
+      rcases hcase with ⟨rfl, _⟩ | ⟨rfl, _⟩
+      · exact ha
+      · exact hb
+    rcases Finset.mem_image.mp hnA₀ with ⟨s, hs, rfl⟩
+    apply hnT
+    have hcast : ((s + M * k s : ℕ) : ZMod M) = (s : ZMod M) := by
+      simp
+    rw [hcast]
+    exact hS₁T s hs
+  have hfilter_eq : A.filter (fun (a : ℕ) => (a : ZMod M) ∈ T_z) = A :=
+    Finset.filter_true_of_mem hA_mod_T
+  have hA_card : A.card ≤ 8 * p := by
+    have hle := sidon_card_mod_subset_le hM1 T_z hAsub hAsid
+    rw [hfilter_eq] at hle
+    dsimp only [L] at hL_le_p
+    omega
+  have hmin_le : Erdos156.minMaximalSidonSet N ≤ 8 * p :=
+    (minMaximalSidonSet_le_of_exists hAsub hAmax).trans hA_card
+  calc (Erdos156.minMaximalSidonSet N : ℝ)
+      ≤ ((8 * p : ℕ) : ℝ) := by exact_mod_cast hmin_le
+    _ = 8 * (p : ℝ) := by push_cast; ring
+    _ ≤ 8 * (30 * t) := by linarith
+    _ ≤ 250 * t := by linarith
 
 /-- Ruzsa's theorem [Ru98b] (Erdős Problem 156, `variants.ruzsa_upper_bound`):
 there exists a maximal Sidon set in `{1, ..., N}` of size `≪ (N log N)^(1/3)`. -/
