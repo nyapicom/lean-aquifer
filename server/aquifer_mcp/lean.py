@@ -14,6 +14,9 @@ WARM_TIMEOUT = float(os.environ.get("AQUIFER_WARM_TIMEOUT", "240"))
 # Max wait for `self.lock` or an in-progress background restart so queued callers fail fast with a
 # retryable error instead of piling up past MCP's 3-minute client timeout.
 LOCK_TIMEOUT = float(os.environ.get("AQUIFER_LOCK_TIMEOUT", "90"))
+# Max wait when a timeout-triggered background restart is already running, so callers fail fast
+# with `restarting: True` instead of blocking ~90 s while Mathlib re-imports (~2 minutes).
+RESTART_WAIT = float(os.environ.get("AQUIFER_RESTART_WAIT", "1.0"))
 # Total per-call wall-clock cap (lock wait + request), strictly below MCP's 3-minute timeout.
 CALL_TIMEOUT = float(os.environ.get("AQUIFER_CALL_TIMEOUT", "150"))
 
@@ -36,6 +39,7 @@ class LeanServer:
         self.owed = 0
         self.fresh = False
         self.warming: asyncio.Task | None = None
+        self._restart_started_at: float | None = None
         self.autowarm = False  # set by the MCP server (`main.setup`); tests start nothing by themselves
 
     def _stamp(self) -> tuple:
@@ -61,7 +65,7 @@ class LeanServer:
         self.fresh = True  # the first request also waits for the import (Mathlib, corpora)
         self.owed = 0
 
-    def warm(self) -> None:
+    def warm(self, *, after_timeout: bool = False) -> None:
         """Start the process in the background and wait for its import, so that the next request
         does not pay for it: a cold start takes about 100 s with Mathlib, the corpora and the memo,
         longer than a client waits for one call (bnss23 friction 11, 13). Called when the MCP server
@@ -69,15 +73,20 @@ class LeanServer:
         if not self.autowarm or (self.warming is not None and not self.warming.done()):
             return
         try:
-            self.warming = asyncio.get_running_loop().create_task(self._warm())
+            loop = asyncio.get_running_loop()
+            self.warming = loop.create_task(self._warm())
+            self._restart_started_at = loop.time() if after_timeout else None
         except RuntimeError:  # no event loop (tests that drive the module directly)
             self.warming = None
+            self._restart_started_at = None
 
     async def _warm(self) -> None:
         try:
             await self._request({"op": "decl_brief", "names": ["Nat"]}, is_warm=True)
         except Exception:  # a failure shows up again on the next real request
             pass
+        finally:
+            self._restart_started_at = None
 
     async def stop(self) -> None:
         if self.proc and self.proc.returncode is None:
@@ -98,18 +107,41 @@ class LeanServer:
         )
 
     @staticmethod
-    def _busy_error(waited: float, *, restarting: bool) -> dict:
+    def _busy_error(waited: float, *, restarting: bool, elapsed: float | None = None) -> dict:
         if restarting:
-            return {
+            out: dict = {
                 "ok": False, "busy": True, "restarting": True, "retryable": True,
-                "error": f"the Lean server is still restarting in the background (waited {waited:.0f} s); "
-                         "retry shortly — avoid sending parallel `check` calls while it warms",
             }
+            if elapsed is not None:
+                out["elapsed_s"] = round(elapsed, 1)
+                out["error"] = (
+                    f"the Lean server is still restarting in the background after an earlier timeout "
+                    f"(elapsed {elapsed:.0f} s, typically ~2 min); retry shortly — "
+                    "avoid sending parallel `check` calls while it warms"
+                )
+            else:
+                out["error"] = (
+                    f"the Lean server is still restarting in the background (waited {waited:.0f} s); "
+                    "retry shortly — avoid sending parallel `check` calls while it warms"
+                )
+            return out
         return {
             "ok": False, "busy": True, "retryable": True,
             "error": f"the Lean server stayed busy with an earlier request (waited {waited:.0f} s); "
                      "retry shortly — avoid queuing multiple long `check` calls in parallel",
         }
+
+    async def _wait_warming(self, loop: asyncio.AbstractEventLoop, started: float) -> dict | None:
+        if self.warming is None or self.warming.done():
+            return None
+        budget = min(LOCK_TIMEOUT, RESTART_WAIT) if self._restart_started_at is not None else LOCK_TIMEOUT
+        wait = max(0.0, budget - (loop.time() - started))
+        try:
+            await asyncio.wait_for(asyncio.shield(self.warming), wait)
+        except asyncio.TimeoutError:
+            elapsed = (loop.time() - self._restart_started_at) if self._restart_started_at is not None else None
+            return self._busy_error(loop.time() - started, restarting=True, elapsed=elapsed)
+        return None
 
     async def request(self, req: dict) -> dict:
         return await self._request(req, is_warm=False)
@@ -119,12 +151,9 @@ class LeanServer:
         started = loop.time()
         await self.refresh()
 
-        if not is_warm and self.warming is not None and not self.warming.done():
-            wait = max(0.0, LOCK_TIMEOUT - (loop.time() - started))
-            try:
-                await asyncio.wait_for(asyncio.shield(self.warming), wait)
-            except asyncio.TimeoutError:
-                return self._busy_error(loop.time() - started, restarting=True)
+        if not is_warm:
+            if (busy := await self._wait_warming(loop, started)) is not None:
+                return busy
 
         acquired = False
         try:
@@ -137,7 +166,8 @@ class LeanServer:
                 acquired = True
         except asyncio.TimeoutError:
             restarting = self.warming is not None and not self.warming.done()
-            return self._busy_error(loop.time() - started, restarting=restarting)
+            elapsed = (loop.time() - self._restart_started_at) if (restarting and self._restart_started_at is not None) else None
+            return self._busy_error(loop.time() - started, restarting=restarting, elapsed=elapsed)
 
         try:
             # Delegate cold start to one background `_warm()` task when autowarm is enabled, so
@@ -145,22 +175,18 @@ class LeanServer:
             # in-progress import if their own wait budget expires.
             if not is_warm and self.autowarm and (self.proc is None or self.proc.returncode is not None):
                 self.warm()
-                warming = self.warming
                 self.lock.release()
                 acquired = False
-                if warming is not None:
-                    wait = max(0.0, LOCK_TIMEOUT - (loop.time() - started))
-                    try:
-                        await asyncio.wait_for(asyncio.shield(warming), wait)
-                    except asyncio.TimeoutError:
-                        return self._busy_error(loop.time() - started, restarting=True)
+                if (busy := await self._wait_warming(loop, started)) is not None:
+                    return busy
                 wait = max(0.0, LOCK_TIMEOUT - (loop.time() - started))
                 try:
                     await asyncio.wait_for(self.lock.acquire(), wait)
                     acquired = True
                 except asyncio.TimeoutError:
                     restarting = self.warming is not None and not self.warming.done()
-                    return self._busy_error(loop.time() - started, restarting=restarting)
+                    elapsed = (loop.time() - self._restart_started_at) if (restarting and self._restart_started_at is not None) else None
+                    return self._busy_error(loop.time() - started, restarting=restarting, elapsed=elapsed)
 
             if self.proc is None or self.proc.returncode is not None:
                 await self.start()
@@ -184,7 +210,7 @@ class LeanServer:
             except asyncio.TimeoutError:
                 await self.stop()
                 if not is_warm:
-                    self.warm()
+                    self.warm(after_timeout=True)
                 return {
                     "ok": False, "timed_out": True, "retryable": True,
                     "error": f"timeout: an earlier cancelled request kept the Lean server busy for more than "
@@ -202,7 +228,7 @@ class LeanServer:
             except asyncio.TimeoutError:
                 await self.stop()
                 if not is_warm:
-                    self.warm()
+                    self.warm(after_timeout=True)
                 return {
                     "ok": False, "timed_out": True,
                     "error": f"timeout: the request took more than {limit:.0f} s and was "

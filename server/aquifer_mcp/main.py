@@ -2032,6 +2032,8 @@ async def check(file: str, suggest: bool = True, details: bool = False,
     if isinstance(r, dict) and (memo_note := unserved_memo(str(r.get("error", "")))):
         r.update(memo_note)
         return finish(r)
+    if isinstance(r, dict) and not r.get("ok"):
+        return finish(r)
     if isinstance(r, dict) and imports is not None:
         local_defs = [d["name"] for d in memo.local_definitions(file, list(only) + included_private)] if only else []
         missing_imports(r, only, included_private + local_defs)

@@ -1190,6 +1190,74 @@ class LeanProcessTests(unittest.IsolatedAsyncioTestCase):
                         pass
                 await lean.stop()
 
+    async def test_timeout_restart_fails_fast_instead_of_blocking_for_lock_timeout(self):
+        # 2026-12-18-erdos97-three-unit-distance.md friction 1: calling `check` while the server
+        # is restarting after a timeout must return `restarting: True` in ~RESTART_WAIT (not wait
+        # 90s LOCK_TIMEOUT or re-trigger a 60s timeout), while initial cold-start still waits up to
+        # LOCK_TIMEOUT and succeeds.
+        import time
+        from aquifer_mcp import lean as lean_mod
+        with tempfile.TemporaryDirectory() as d:
+            script = os.path.join(d, "echo.py")
+            with open(script, "w", encoding="utf-8") as f:
+                f.write(
+                    "import json, os, sys, time\n"
+                    "first = True\n"
+                    "for line in sys.stdin:\n"
+                    "    req = json.loads(line)\n"
+                    "    if first:\n"
+                    "        first = False\n"
+                    "        time.sleep(float(os.environ.get('FAKE_BOOT', '0')))\n"
+                    "    time.sleep(req.get('sleep', 0))\n"
+                    "    print(json.dumps({'ok': True, 'passed': True, 'op': req['op'], 'decls': [], 'messages': []}), flush=True)\n"
+                )
+            lean = lean_mod.LeanServer(d, "serve", [])
+            lean.cmd = [sys.executable, script]
+            lean.autowarm = True
+            try:
+                with patch.object(lean_mod, "TIMEOUT", 0.15), \
+                        patch.object(lean_mod, "WARM_TIMEOUT", 2.0), \
+                        patch.object(lean_mod, "LOCK_TIMEOUT", 1.5), \
+                        patch.object(lean_mod, "RESTART_WAIT", 0.08), \
+                        patch.object(lean_mod, "CALL_TIMEOUT", 2.0), \
+                        patch.dict("os.environ", {"FAKE_BOOT": "0.45"}):
+                    # Initial cold start (not after a timeout) still waits up to LOCK_TIMEOUT and succeeds
+                    lean.warm()
+                    first = await lean.request({"op": "ping"})
+                    self.assertTrue(first["ok"], first)
+
+                    # Trigger a request timeout -> background restart begins
+                    timed = await lean.request({"op": "slow", "sleep": 0.4})
+                    self.assertFalse(timed["ok"])
+                    self.assertTrue(timed.get("timed_out"))
+
+                    # Calling check during timeout restart fails fast in ~RESTART_WAIT (well under LOCK_TIMEOUT)
+                    t0 = time.monotonic()
+                    with patch.object(main, "lean", lean, create=True):
+                        busy = await main.check("theorem t : True := trivial", suggest=False, only=["t"])
+                    dt = time.monotonic() - t0
+                    self.assertLess(dt, 0.35)
+                    self.assertFalse(busy["ok"])
+                    self.assertTrue(busy.get("restarting"))
+                    self.assertTrue(busy.get("retryable"))
+                    self.assertIn("elapsed_s", busy)
+                    self.assertNotIn("skipped_proofs", busy)
+
+                    # After background restart completes, check succeeds normally
+                    await asyncio.sleep(0.5)
+                    with patch.object(main, "lean", lean, create=True):
+                        ok = await main.check("theorem t : True := trivial", suggest=False)
+                    self.assertTrue(ok["ok"], ok)
+                    self.assertTrue(ok["passed"], ok)
+            finally:
+                if lean.warming and not lean.warming.done():
+                    lean.warming.cancel()
+                    try:
+                        await lean.warming
+                    except asyncio.CancelledError:
+                        pass
+                await lean.stop()
+
 
 class MessageNoteTests(unittest.IsolatedAsyncioTestCase):
     async def run_check(self, msgs, source="source", briefs=()):

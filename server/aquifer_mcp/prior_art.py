@@ -41,6 +41,7 @@ import urllib.request
 from .source_context import parse as parse_decls
 
 HEADER = re.compile(r"\A\s*/-(.*?)-/", re.S)
+FC_IMPORT = re.compile(r"^import\s+FormalConjectures\.ErdosProblems\.«?(\d+)»?", re.M)
 # `` `Erdos50.erdos_50_singular` `` or `` `Erdos91.erdos_91.variants.five : UniqueMinimizer 5` ``
 TOKEN = re.compile(r"`(?:(?:theorem|lemma|problem)\s+)?([A-Za-z_][\w.']*)(?:\s*:[^`]*)?`")
 TYPE_OF_REF = re.compile(r"\btype_of%\s+@?([A-Za-z_][\w.']*)")
@@ -363,12 +364,24 @@ class PriorArt:
             m = HEADER.match(text)
             has_fc_header = bool(m and "formal-conjectures" in m.group(1))
             body = re.sub(r"/-.*?-/|--[^\n]*", "", text[m.end():] if m else text, flags=re.S)
-            # Files formatted with `import ...` followed by `/-! ... -/` (e.g. Erdos329Lower.lean)
-            # name the upstream statement via `example : type_of% @Erdos329.erdos_329.variants.lower_bound := ...`.
+            # Files formatted with `import FormalConjectures.ErdosProblems.«N»` followed by `/-! ... -/`
+            # (e.g. Erdos329Lower.lean, Erdos156Ruzsa.lean, Erdos158IsSidon.lean) may name the upstream
+            # statement via `type_of% @Erdos...` or in the first paragraph of `/-! ... -/`.
+            fc_imp = FC_IMPORT.search(text)
+            mod_refs: list[str] = []
+            if fc_imp and (md := MODULE_DOC.search(text)):
+                n = fc_imp.group(1)
+                for t in TOKEN.findall(md.group(1)):
+                    if t.startswith(f"Erdos{n}."):
+                        mod_refs.append(t)
+                    elif t == f"erdos_{n}" or t.startswith((f"erdos_{n}.", f"erdos_{n}_")):
+                        mod_refs.append(f"Erdos{n}.{t}")
+                    elif t.startswith(("variants.", "variant.", "parts.")):
+                        mod_refs.append(f"Erdos{n}.erdos_{n}.{t}")
             type_refs = ([t for t in TYPE_OF_REF.findall(body)
                           if "." in t and not t.startswith("AquiferMemo.")]
-                         if (has_fc_header or "FormalConjectures" in body) else [])
-            if not has_fc_header and not type_refs:
+                         if (has_fc_header or "FormalConjectures" in body or fc_imp) else [])
+            if not has_fc_header and not type_refs and not mod_refs:
                 continue
             entry = {"file": os.path.relpath(path, root), "sorry_free": not SORRY.search(body)}
             if m and (log := LOG.search(m.group(1))):
@@ -383,6 +396,8 @@ class PriorArt:
                     if ("." in t or "_" in t) and not t.startswith(("AquiferMemo", "dogfood/")):
                         out.setdefault(t, entry)
             for t in type_refs:
+                out.setdefault(t, entry)
+            for t in mod_refs:
                 out.setdefault(t, entry)
         self._work = (stamp, out)
         return out

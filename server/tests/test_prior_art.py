@@ -107,6 +107,18 @@ class PriorArtTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.p.work_proof("Erdos91.erdos_91.variants.five"),
                          {"file": "dogfood/Erdos91Five.lean", "sorry_free": True})
         self.assertIsNone(self.p.work_proof("Foo.some_helper"))
+        # Files with `import FormalConjectures.ErdosProblems.«N»` and `/-! Erdős N `variants.X` ... -/`
+        # without `type_of%` (e.g. Erdos156Ruzsa.lean, Erdos158IsSidon.lean)
+        with open(os.path.join(self.work, "Erdos156Ruzsa.lean"), "w") as f:
+            f.write("import FormalConjectures.ErdosProblems.«156»\nimport AquiferMemo.Sidon\n\n"
+                    "/-!\nErdős 156 `variants.ruzsa_upper_bound`: Ruzsa's theorem,\n"
+                    "`(fun N ↦ (Erdos156.minMaximalSidonSet N : ℝ)) =O[atTop] ...`.\n"
+                    "-/\n\ntheorem erdos_156_ruzsa_upper_bound : True := trivial\n")
+        self.assertEqual(self.p.work_proof("Erdos156.erdos_156.variants.ruzsa_upper_bound"),
+                         {"file": "dogfood/Erdos156Ruzsa.lean", "sorry_free": True})
+        # Problem-qualified, so `variants.ruzsa_upper_bound` does not collide across problems
+        self.assertIsNone(self.p.work_proof("Erdos999.erdos_999.variants.ruzsa_upper_bound"))
+        self.assertIsNone(self.p.work_proof("Filter.atTop"))
 
     def test_proof_plan_names_are_not_statements(self):
         # AK friction 10: `Vector.exists_push` got this work file as its `work_proof`
