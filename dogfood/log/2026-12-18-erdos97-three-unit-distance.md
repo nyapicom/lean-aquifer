@@ -44,8 +44,21 @@
 
 - `verify(dogfood/Erdos97ThreeUnitDistance.lean, declaration="Erdos97ThreeUnitDistance.erdos_97_three_unit_distance")`: メモ移動後の単独コンパイル通過（1m35s、`trust: L1`、`compiled: true`、`uses_forbidden: false`、公理 `propext`・`Classical.choice`・`Quot.sound`、末尾の `rfl` で `Erdos97.erdos_97.variants.three_unit_distance` と型一致）。
 - メモ再利用: 2 件（`AquiferMemo.dist_sq_plane_eq`、`AquiferMemo.not_mem_convexHull_of_linear_lt`、ともに問題横断の再利用）。メモ追加: 14 件（`AquiferMemo.Plane` 38 → 52 件、メモ総数 644 → 658 件・21 分野）。
-- 投稿判断: Plan の `search(source="erdos:97", name="three_unit_distance")` で上流最新版に `upstream_formal_proof` / Palomar 登録がないことを確認済み（`prior_art: none`）。Palomar 申請候補（`dogfood/PUBLISH.md` はユーザー指示で着手）。
+- 投稿判断: Plan の `search(source="erdos:97", name="three_unit_distance")` で上流最新版に `upstream_formal_proof` / Palomar 登録がないことを確認済み（`prior_art: none`）。ユーザー指示（「投稿を頼む」）により Palomar 申請を実施。
 - friction 振り分け: Aquifer 側 1 件（費用 2: `check` タイムアウト後の再起動中呼び出しが即座に「再起動中」を返さず再ブロック）を開発計画の改修候補へ追加。
+
+## 投稿（Palomar 申請、2026-12-18）
+
+- 公開リポジトリ: [nyapicom/erdos97-three-unit-distance](https://github.com/nyapicom/erdos97-three-unit-distance)（Lean・Mathlib `v4.36.0`、commit `38161561d1a1676b4bc1f6c4d0ccbf3fef82f5ca`）。
+  - `erdos91-nine` から Lean 以外のテンプレートを写し、`.lake/packages` は `cp -c` で再利用、`lake-manifest.json` の `name` を `Erdos97ThreeUnitDistance` に更新。
+  - `Challenge.lean` と `Erdos97ThreeUnitDistance/Basic.lean` に上流の `ConvexIndep`・`HasNUnitDistancePointsAt`・`HasNUnitDistancePointsOn`・`HasNUnitDistanceProperty` と記法 `ℝ²` を verbatim で配置（最小 2 import: `Mathlib.Analysis.InnerProductSpace.PiL2`, `Mathlib.Analysis.Convex.Hull`）。`comparator.json` の `definition_names` に 4 定義すべてを列挙。
+  - `Erdos97ThreeUnitDistance/Plane.lean`（メモ `Plane.lean` から使用 16 エントリ、`Erdos97ThreeUnitDistance.PlaneGeom` 名前空間）・`Erdos97ThreeUnitDistance/Proof.lean`・`Solution.lean` をすべて `module` システムで構成。`lake build` 通過（警告は `Challenge.lean` の `sorry` のみ、`#print axioms` は `propext`・`Classical.choice`・`Quot.sound` のみ）。
+- 主張の照合: served 環境で `FormalConjectures.ErdosProblems.«97»` を import し、`check` で 4 定義すべてと `type_of% @Erdos97.erdos_97.variants.three_unit_distance` が `rfl` で一致することを確認。
+- 申請前レビュー（read-only `research` / `flash` subagent）: blocking なし、軽微な表記修正 2 件（`README.md` の `uni_a1..uni_a6` / `lo_a1..lo_a6` / `hi_a1..hi_a6` 範囲と `uni_a1` の役割記述）を反映。
+- `formalization.yaml`: Ruby 検証・テンプレート検査（16 runs / 83 assertions）・Lean ソース検査・v0.4 JSON スキーマ検証をすべて通過（`classification.arxiv: ["math.CO", "math.MG"]`、`automation.methods` に `Gemini 4 Neon` と `Gemini Flash` を明記）。
+- CI（5m15s）および Palomar 事前検査（run `50259109992`、6m37s、`status: pass`、警告 0・エラー 0、`trust_level: high`）ともに一発通過。
+- Palomar 申請: submission `j8mpi64jtoyo`（トークンは `/Users/admin/g/erdos30-preflight/secret/access_token.j8mpi64jtoyo` に保存・表示は伏せた）。検証用タグと秘密 gist は削除済み。受付直後は `verifying`（Palomar run `50276448799` 実行中）。審査はふりかえり時に確認する。
+- 投稿時の friction: なし（上流定義・メモの転写は `# aquifer-copy:` で通過）。
 
 ## 数字
 check: ?

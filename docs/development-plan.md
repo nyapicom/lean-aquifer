@@ -28,7 +28,6 @@
 
 1. 次:
    - ふりかえり 13（[ふりかえり手順](retro/README.md)。3 問サイクル完了: Erdős 97 `variants.three_equidistant`・158 `variants.isSidon`・97 `variants.three_unit_distance`。`/clear` 後に開始）
-   - 投稿候補: Erdős 97 `variants.three_unit_distance`（`prior_art: none`、Palomar 申請対象・[dogfood/PUBLISH.md](../dogfood/PUBLISH.md)）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
@@ -40,7 +39,7 @@
 
 ### 投稿の進行
 
-- 審査待ち（`awaiting-review`、機械検証通過）: Erdős 91 `variants.nine`（`tn1id744bssq`、[nyapicom/erdos91-nine](https://github.com/nyapicom/erdos91-nine) `ffb5848`）、Erdős 91 `variants.eight`（`3gg2aft32yyr`、[nyapicom/erdos91-eight](https://github.com/nyapicom/erdos91-eight) `0f2d8eb`）
+- 検証・審査待ち: Erdős 97 `variants.three_unit_distance`（`j8mpi64jtoyo`、[nyapicom/erdos97-three-unit-distance](https://github.com/nyapicom/erdos97-three-unit-distance) `3816156`、`verifying`）、Erdős 91 `variants.nine`（`tn1id744bssq`、[nyapicom/erdos91-nine](https://github.com/nyapicom/erdos91-nine) `ffb5848`、`awaiting-review`）、Erdős 91 `variants.eight`（`3gg2aft32yyr`、[nyapicom/erdos91-eight](https://github.com/nyapicom/erdos91-eight) `0f2d8eb`、`awaiting-review`）
 - 登録発行待ち（審査通過・`POST /register` 送信済み、`registered_url` 発行後に上流 PR を自動作成）: Erdős 90 `sawin_lattice_reduction`（`exlpeeg5eoj0`、`0b35548`）、Erdős 82 `variants.F_upper_bound`（`lx1fnzvgw3zt`、`f7fbaf8`）
 - 完了（登録・上流 PR マージ済み）: 30（#9195）・53（#9196）・59（#9197）・61 `erha89`（#9198）・`bnss23`（#9957）・`p5`（#10054）・65 `parts.i`（#10438）・80 `parts.i`（#10665）。70 `erdos_rado` は登録済み（上流は別証明 #8518）
 
