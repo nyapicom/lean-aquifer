@@ -1274,4 +1274,94 @@ theorem collinear_of_equidistant {x y a b c : EuclideanSpace ℝ (Fin 2)} (hxy :
 
 end Collinearity
 
+section ConvexSeparation
+
+/-- Strict linear separation from a convex hull: if a real linear functional `f : E →ₗ[ℝ] ℝ`
+satisfies `f q < f p` for every `q ∈ s`, then `p ∉ convexHull ℝ s`. Use to establish
+`ConvexIndep` or exclude a point from a convex hull by exhibiting an explicit separating
+linear functional. -/
+theorem not_mem_convexHull_of_linear_lt {E : Type*} [AddCommGroup E] [Module ℝ E]
+    (f : E →ₗ[ℝ] ℝ) {s : Set E} {p : E} (h : ∀ q ∈ s, f q < f p) :
+    p ∉ convexHull ℝ s := by
+  intro hp
+  have hsub : convexHull ℝ s ⊆ {q | f q < f p} :=
+    (convex_halfSpace_lt f.isLinear (f p)).convexHull_subset_iff.mpr h
+  exact lt_irrefl (f p) (hsub hp)
+
+end ConvexSeparation
+
+section Rotation120
+
+/-- Counterclockwise rotation by `2π/3` (`120°`) in `ℝ²` (`EuclideanSpace ℝ (Fin 2)`), given
+explicitly in coordinates as `(x, y) ↦ ((-x - √3 * y) / 2, (√3 * x - y) / 2)`. Use when
+constructing or analyzing 3-fold rotationally symmetric configurations in the plane. -/
+noncomputable def rot120 : EuclideanSpace ℝ (Fin 2) →ₗ[ℝ] EuclideanSpace ℝ (Fin 2) where
+  toFun p := (WithLp.equiv 2 (Fin 2 → ℝ)).symm
+    ![(-p.ofLp 0 - Real.sqrt 3 * p.ofLp 1) / 2, (Real.sqrt 3 * p.ofLp 0 - p.ofLp 1) / 2]
+  map_add' p q := by
+    ext i; fin_cases i <;> simp <;> ring
+  map_smul' r p := by
+    ext i; fin_cases i <;> simp <;> ring
+
+/-- First coordinate of `rot120 p`: `(rot120 p).ofLp 0 = (-p.ofLp 0 - √3 * p.ofLp 1) / 2`.
+Use to unfold `rot120` in coordinate calculations. -/
+theorem rot120_zero (p : EuclideanSpace ℝ (Fin 2)) :
+    (rot120 p).ofLp 0 = (-p.ofLp 0 - Real.sqrt 3 * p.ofLp 1) / 2 := rfl
+
+/-- Second coordinate of `rot120 p`: `(rot120 p).ofLp 1 = (√3 * p.ofLp 0 - p.ofLp 1) / 2`.
+Use to unfold `rot120` in coordinate calculations. -/
+theorem rot120_one (p : EuclideanSpace ℝ (Fin 2)) :
+    (rot120 p).ofLp 1 = (Real.sqrt 3 * p.ofLp 0 - p.ofLp 1) / 2 := rfl
+
+/-- Order-3 periodicity of `2π/3` rotation in `ℝ²`: `rot120 (rot120 (rot120 p)) = p`. Use to
+close 3-fold rotational orbits or invert `rot120` as `rot120 ∘ rot120`. -/
+theorem rot120_cube (p : EuclideanSpace ℝ (Fin 2)) : rot120 (rot120 (rot120 p)) = p := by
+  have h3 : Real.sqrt 3 ^ 2 = 3 := Real.sq_sqrt (by norm_num)
+  have h3c : Real.sqrt 3 ^ 3 = 3 * Real.sqrt 3 := by rw [pow_succ, h3]
+  ext i
+  fin_cases i
+  · change (rot120 (rot120 (rot120 p))).ofLp 0 = p.ofLp 0
+    simp only [rot120_zero, rot120_one]; ring_nf; rw [h3, h3c]; ring
+  · change (rot120 (rot120 (rot120 p))).ofLp 1 = p.ofLp 1
+    simp only [rot120_zero, rot120_one]; ring_nf; rw [h3, h3c]; ring
+
+/-- `rot120` preserves Euclidean distance in `ℝ²`: `dist (rot120 p) (rot120 q) = dist p q`.
+Use to transport distance relations along 3-fold rotational symmetry. -/
+theorem dist_rot120 (p q : EuclideanSpace ℝ (Fin 2)) : dist (rot120 p) (rot120 q) = dist p q := by
+  have h3 : Real.sqrt 3 ^ 2 = 3 := Real.sq_sqrt (by norm_num)
+  have hsq : dist (rot120 p) (rot120 q) ^ 2 = dist p q ^ 2 := by
+    rw [dist_sq_plane_eq, dist_sq_plane_eq]
+    simp only [rot120_zero, rot120_one]
+    ring_nf; rw [h3]; ring
+  nlinarith [dist_nonneg (x := rot120 p) (y := rot120 q), dist_nonneg (x := p) (y := q)]
+
+/-- Squared chord length under a `2π/3` rotation around the origin in `ℝ²`:
+`dist p (rot120 p) ^ 2 = 3 * dist p 0 ^ 2`. Use to show a point and its `rot120` image are at
+distance `√3 * ‖p‖` from each other. -/
+theorem dist_sq_rot120 (p : EuclideanSpace ℝ (Fin 2)) :
+    dist p (rot120 p) ^ 2 = 3 * dist p 0 ^ 2 := by
+  have h3 : Real.sqrt 3 ^ 2 = 3 := Real.sq_sqrt (by norm_num)
+  rw [dist_sq_plane_eq, dist_sq_plane_eq]
+  simp only [rot120_zero, rot120_one, WithLp.ofLp_zero, Pi.zero_apply, sub_zero]
+  ring_nf; rw [h3]; ring
+
+/-- Squared chord length under a `4π/3` rotation (`rot120 ∘ rot120`) around the origin in `ℝ²`:
+`dist p (rot120 (rot120 p)) ^ 2 = 3 * dist p 0 ^ 2`. Use together with `dist_sq_rot120` for
+equilateral triangles centered at the origin. -/
+theorem dist_sq_rot120_sq (p : EuclideanSpace ℝ (Fin 2)) :
+    dist p (rot120 (rot120 p)) ^ 2 = 3 * dist p 0 ^ 2 := by
+  have h1 : dist p (rot120 (rot120 p)) = dist (rot120 p) p := by
+    calc dist p (rot120 (rot120 p))
+        = dist (rot120 p) (rot120 (rot120 (rot120 p))) := (dist_rot120 _ _).symm
+      _ = dist (rot120 p) p := by rw [rot120_cube]
+  rw [h1, dist_comm, dist_sq_rot120]
+
+/-- Injectivity of `rot120` on `ℝ²`. Use when transporting `Finset.card` or distinctness of point
+configurations under `rot120`. -/
+theorem rot120_injective : Function.Injective rot120 := fun p q h => by
+  have := congrArg (fun x => rot120 (rot120 x)) h
+  simpa only [rot120_cube] using this
+
+end Rotation120
+
 end AquiferMemo
