@@ -5,7 +5,7 @@ import AquiferMemo.Sidon
 Erdős 156 `variants.ruzsa_upper_bound`: Ruzsa's theorem [Ru98b],
 `(fun N ↦ (Erdos156.minMaximalSidonSet N : ℝ)) =O[Filter.atTop] fun N ↦ ((N : ℝ) * Real.log N) ^ (1 / 3 : ℝ)`.
 
-次: Work 節 3〜4 を順に証明する（次は節 3 `card_triple_sub_eq_ge`・`card_bad_assignments_le`・`exists_good_lift_covering`）。
+次: Work 節 4 を証明する（`minMaximalSidonSet_le_of_large`、残り `sorry` 1 個）。
 
 Proof sketch (Bose–Chowla modular Sidon lift + finite averaging, reusing `AquiferMemo.exists_modSidon_card_prime`):
 1. Given large `N`, choose a prime `p` by Bertrand's postulate (`Nat.exists_prime_lt_and_le_two_mul`) with
@@ -648,7 +648,51 @@ lemma exists_disjoint_triples_nat (p : ℕ) [Fact p.Prime] :
 lemma card_triple_sub_eq_ge {L : ℕ} (hL : 12 ≤ L) {q : ℤ} (hq1 : -1 ≤ q) (hq2 : q ≤ (L : ℤ) + 1) :
     L ^ 2 ≤ 25 * ((Finset.univ : Finset (Fin L × Fin L × Fin L)).filter fun t =>
       (t.1.val : ℤ) + (t.2.1.val : ℤ) - (t.2.2.val : ℤ) = q).card := by
-  sorry
+  let h : ℕ := L / 4
+  have hh3 : 3 ≤ h := by omega
+  have h4h_le : 4 * h ≤ L := by omega
+  have hL_le : L ≤ 4 * h + 3 := by omega
+  have hL_le5h : L ≤ 5 * h := by omega
+  have hsq : L ^ 2 ≤ 25 * h ^ 2 := by nlinarith
+  let T : Finset (Fin L × Fin L × Fin L) :=
+    (Finset.univ : Finset (Fin L × Fin L × Fin L)).filter fun t =>
+      (t.1.val : ℤ) + (t.2.1.val : ℤ) - (t.2.2.val : ℤ) = q
+  have hrect : ∀ a b : ℕ,
+      a + h ≤ L → b + h ≤ L →
+      (∀ i j : ℕ, i < h → j < h →
+        0 ≤ ((i + a : ℕ) : ℤ) + ((j + b : ℕ) : ℤ) - q ∧
+        ((i + a : ℕ) : ℤ) + ((j + b : ℕ) : ℤ) - q < (L : ℤ)) →
+      h ^ 2 ≤ T.card := by
+    intro a b ha hb hbounds
+    let f : Fin h × Fin h → Fin L × Fin L × Fin L := fun p =>
+      (⟨p.1.val + a, by omega⟩,
+       ⟨p.2.val + b, by omega⟩,
+       ⟨(((p.1.val + a : ℕ) : ℤ) + ((p.2.val + b : ℕ) : ℤ) - q).toNat, by
+          have hb' := hbounds p.1.val p.2.val p.1.isLt p.2.isLt
+          omega⟩)
+    have hf_inj : Function.Injective f := by
+      intro p₁ p₂ heq
+      have h1 : p₁.1.val + a = p₂.1.val + a := congrArg (fun t => t.1.val) heq
+      have h2 : p₁.2.val + b = p₂.2.val + b := congrArg (fun t => t.2.1.val) heq
+      exact Prod.ext (Fin.ext (by omega)) (Fin.ext (by omega))
+    have hf_sub : (Finset.univ : Finset (Fin h × Fin h)).image f ⊆ T := by
+      intro t ht
+      rcases Finset.mem_image.mp ht with ⟨p, _, rfl⟩
+      simp only [T, Finset.mem_filter, Finset.mem_univ, true_and, f]
+      have hb' := hbounds p.1.val p.2.val p.1.isLt p.2.isLt
+      omega
+    calc h ^ 2
+        = ((Finset.univ : Finset (Fin h × Fin h)).image f).card := by
+            rw [Finset.card_image_of_injective _ hf_inj, Finset.card_univ, Fintype.card_prod,
+                Fintype.card_fin, sq]
+      _ ≤ T.card := Finset.card_le_card hf_sub
+  have hh2_le : h ^ 2 ≤ T.card := by
+    by_cases hq_c1 : q ≤ 2 * (h : ℤ)
+    · exact hrect h h (by omega) (by omega) (fun i j hi hj => by omega)
+    · by_cases hq_c2 : q ≤ 4 * (h : ℤ)
+      · exact hrect (2 * h) (2 * h) (by omega) (by omega) (fun i j hi hj => by omega)
+      · exact hrect (L - h - 1) (L - h) (by omega) (by omega) (fun i j hi hj => by omega)
+  exact le_trans hsq (Nat.mul_le_mul_left 25 hh2_le)
 
 /-- Evaluate an assignment `k : S → Fin L` at a natural number `x` (returning `0` outside `S`). -/
 def evalK {S : Finset ℕ} {L : ℕ} (k : S → Fin L) (x : ℕ) : ℕ :=
@@ -666,7 +710,165 @@ lemma card_bad_assignments_le {L : ℕ} (hL : 12 ≤ L)
     (((Finset.univ : Finset (S → Fin L)).filter fun k =>
       ∀ t ∈ ℳ, (evalK k t.1 : ℤ) + (evalK k t.2.1 : ℤ) - (evalK k t.2.2 : ℤ) ≠ q t).card : ℝ) ≤
       (L : ℝ) ^ S.card * (1 - 1 / (25 * (L : ℝ))) ^ ℳ.card := by
-  sorry
+  classical
+  induction ℳ using Finset.induction_on generalizing S with
+  | empty =>
+    simp
+  | @insert t ℳ' ht ih =>
+    have htm := hmem t (Finset.mem_insert_self t ℳ')
+    rcases htm with ⟨ht1, ht2, ht3, hne12, hne13, hne23⟩
+    let T : Finset ℕ := {t.1, t.2.1, t.2.2}
+    let S' : Finset ℕ := S \ T
+    have hT_sub : T ⊆ S := by
+      intro x hx
+      simp only [T, Finset.mem_insert, Finset.mem_singleton] at hx
+      rcases hx with rfl | rfl | rfl
+      · exact ht1
+      · exact ht2
+      · exact ht3
+    have hT_card : T.card = 3 := by
+      simp only [T]
+      rw [Finset.card_insert_of_notMem, Finset.card_insert_of_notMem, Finset.card_singleton]
+      · simp [hne23]
+      · simp [hne12, hne13]
+    have hS'_card : S'.card + 3 = S.card := by
+      have hcard_le : T.card ≤ S.card := Finset.card_le_card hT_sub
+      have hsdiff : S'.card = S.card - T.card := by
+        rw [Finset.card_sdiff, Finset.inter_eq_left.mpr hT_sub]
+      omega
+    have hdisj' : TriplesDisjoint ℳ' := by
+      intro t₁ ht₁ t₂ ht₂ hne
+      exact hdisj t₁ (Finset.mem_insert_of_mem ht₁) t₂ (Finset.mem_insert_of_mem ht₂) hne
+    have hmem' : ∀ t' ∈ ℳ', t'.1 ∈ S' ∧ t'.2.1 ∈ S' ∧ t'.2.2 ∈ S' ∧
+        t'.1 ≠ t'.2.1 ∧ t'.1 ≠ t'.2.2 ∧ t'.2.1 ≠ t'.2.2 := by
+      intro t' ht'
+      have ht'm := hmem t' (Finset.mem_insert_of_mem ht')
+      have hne_t : t ≠ t' := fun h => ht (h ▸ ht')
+      have hd := hdisj t (Finset.mem_insert_self t ℳ') t' (Finset.mem_insert_of_mem ht') hne_t
+      have hnotT : ∀ x, x ∈ ({t'.1, t'.2.1, t'.2.2} : Finset ℕ) → x ∉ T := fun x hx =>
+        Finset.disjoint_right.mp hd hx
+      refine ⟨Finset.mem_sdiff.mpr ⟨ht'm.1, hnotT _ (by simp)⟩,
+        Finset.mem_sdiff.mpr ⟨ht'm.2.1, hnotT _ (by simp)⟩,
+        Finset.mem_sdiff.mpr ⟨ht'm.2.2.1, hnotT _ (by simp)⟩,
+        ht'm.2.2.2.1, ht'm.2.2.2.2.1, ht'm.2.2.2.2.2⟩
+    have hq' : ∀ t' ∈ ℳ', -1 ≤ q t' ∧ q t' ≤ (L : ℤ) + 1 :=
+      fun t' ht' => hq t' (Finset.mem_insert_of_mem ht')
+    let e : (S → Fin L) ≃ (Fin L × Fin L × Fin L) × (S' → Fin L) :=
+      { toFun := fun k =>
+          ((k ⟨t.1, ht1⟩, k ⟨t.2.1, ht2⟩, k ⟨t.2.2, ht3⟩),
+            fun x => k ⟨x.1, (Finset.mem_sdiff.mp x.2).1⟩)
+        invFun := fun p x =>
+          if h1 : x.1 = t.1 then p.1.1
+          else if h2 : x.1 = t.2.1 then p.1.2.1
+          else if h3 : x.1 = t.2.2 then p.1.2.2
+          else p.2 ⟨x.1, Finset.mem_sdiff.mpr ⟨x.2, by
+            simp only [T, Finset.mem_insert, Finset.mem_singleton, not_or]
+            exact ⟨h1, h2, h3⟩⟩⟩
+        left_inv := fun k => by
+          funext x
+          dsimp only
+          split_ifs with h1 h2 h3
+          · exact congrArg k (Subtype.ext h1.symm)
+          · exact congrArg k (Subtype.ext h2.symm)
+          · exact congrArg k (Subtype.ext h3.symm)
+          · rfl
+        right_inv := fun p => by
+          rcases p with ⟨⟨u, v, w⟩, k'⟩
+          apply Prod.ext
+          · apply Prod.ext
+            · simp
+            · apply Prod.ext
+              · simp [hne12.symm]
+              · simp [hne13.symm, hne23.symm]
+          · funext x
+            have hx_notT : x.1 ∉ T := (Finset.mem_sdiff.mp x.2).2
+            have h1 : x.1 ≠ t.1 := fun h => hx_notT (by simp [T, h])
+            have h2 : x.1 ≠ t.2.1 := fun h => hx_notT (by simp [T, h])
+            have h3 : x.1 ≠ t.2.2 := fun h => hx_notT (by simp [T, h])
+            simp [h1, h2, h3] }
+    let Bad : Finset (S → Fin L) :=
+      Finset.univ.filter fun k =>
+        ∀ t' ∈ insert t ℳ', (evalK k t'.1 : ℤ) + (evalK k t'.2.1 : ℤ) - (evalK k t'.2.2 : ℤ) ≠ q t'
+    let BadT : Finset (Fin L × Fin L × Fin L) :=
+      Finset.univ.filter fun u =>
+        (u.1.val : ℤ) + (u.2.1.val : ℤ) - (u.2.2.val : ℤ) ≠ q t
+    let Bad' : Finset (S' → Fin L) :=
+      Finset.univ.filter fun k' =>
+        ∀ t' ∈ ℳ', (evalK k' t'.1 : ℤ) + (evalK k' t'.2.1 : ℤ) - (evalK k' t'.2.2 : ℤ) ≠ q t'
+    have he_mem : ∀ k : S → Fin L, k ∈ Bad ↔ e k ∈ BadT ×ˢ Bad' := by
+      intro k
+      simp only [Bad, BadT, Bad', Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_product,
+        Finset.mem_insert, forall_eq_or_imp]
+      constructor
+      · rintro ⟨htk, hℳk⟩
+        refine ⟨?_, ?_⟩
+        · simpa [e, evalK, ht1, ht2, ht3] using htk
+        · intro t' ht'
+          have ht'm := hmem' t' ht'
+          have h1S : t'.1 ∈ S := (Finset.mem_sdiff.mp ht'm.1).1
+          have h2S : t'.2.1 ∈ S := (Finset.mem_sdiff.mp ht'm.2.1).1
+          have h3S : t'.2.2 ∈ S := (Finset.mem_sdiff.mp ht'm.2.2.1).1
+          simpa [e, evalK, ht'm.1, ht'm.2.1, ht'm.2.2.1, h1S, h2S, h3S] using hℳk t' ht'
+      · rintro ⟨htk, hℳk⟩
+        refine ⟨?_, ?_⟩
+        · simpa [e, evalK, ht1, ht2, ht3] using htk
+        · intro t' ht'
+          have ht'm := hmem' t' ht'
+          have h1S : t'.1 ∈ S := (Finset.mem_sdiff.mp ht'm.1).1
+          have h2S : t'.2.1 ∈ S := (Finset.mem_sdiff.mp ht'm.2.1).1
+          have h3S : t'.2.2 ∈ S := (Finset.mem_sdiff.mp ht'm.2.2.1).1
+          simpa [e, evalK, ht'm.1, ht'm.2.1, ht'm.2.2.1, h1S, h2S, h3S] using hℳk t' ht'
+    have himg : Bad.image e = BadT ×ˢ Bad' := by
+      ext p
+      simp only [Finset.mem_image]
+      constructor
+      · rintro ⟨k, hk, rfl⟩
+        exact (he_mem k).mp hk
+      · intro hp
+        refine ⟨e.symm p, (he_mem (e.symm p)).mpr ?_, e.apply_symm_apply p⟩
+        rwa [e.apply_symm_apply]
+    have hBad_card : Bad.card = BadT.card * Bad'.card := by
+      rw [← Finset.card_image_of_injective Bad e.injective, himg, Finset.card_product]
+    let GoodT : Finset (Fin L × Fin L × Fin L) :=
+      Finset.univ.filter fun u =>
+        (u.1.val : ℤ) + (u.2.1.val : ℤ) - (u.2.2.val : ℤ) = q t
+    have hGoodBad : GoodT.card + BadT.card = L ^ 3 := by
+      have hsum := Finset.card_filter_add_card_filter_not
+        (s := (Finset.univ : Finset (Fin L × Fin L × Fin L)))
+        (p := fun u => (u.1.val : ℤ) + (u.2.1.val : ℤ) - (u.2.2.val : ℤ) = q t)
+      rw [Finset.card_univ, Fintype.card_prod, Fintype.card_prod, Fintype.card_fin] at hsum
+      have hpow : L * (L * L) = L ^ 3 := by ring
+      simpa [GoodT, BadT, hpow] using hsum
+    have hqt := hq t (Finset.mem_insert_self t ℳ')
+    have hGood_ge : L ^ 2 ≤ 25 * GoodT.card := card_triple_sub_eq_ge hL hqt.1 hqt.2
+    have hL_pos : (0 : ℝ) < (L : ℝ) := by positivity
+    have hBadT_le : (BadT.card : ℝ) ≤ (L : ℝ) ^ 3 * (1 - 1 / (25 * (L : ℝ))) := by
+      have hGood_geR : (L : ℝ) ^ 2 ≤ 25 * (GoodT.card : ℝ) := by exact_mod_cast hGood_ge
+      have hGoodBadR : (GoodT.card : ℝ) + (BadT.card : ℝ) = (L : ℝ) ^ 3 := by
+        exact_mod_cast hGoodBad
+      have hrhs : (L : ℝ) ^ 3 * (1 - 1 / (25 * (L : ℝ))) = (L : ℝ) ^ 3 - (L : ℝ) ^ 2 / 25 := by
+        field_simp
+      rw [hrhs]
+      linarith
+    have hih := ih S' hdisj' hmem' hq'
+    have hfac_nonneg : 0 ≤ 1 - 1 / (25 * (L : ℝ)) := by
+      have h1 : (1 : ℝ) ≤ 25 * (L : ℝ) := by
+        have : (12 : ℝ) ≤ (L : ℝ) := by exact_mod_cast hL
+        linarith
+      have h2 : 1 / (25 * (L : ℝ)) ≤ 1 := by
+        rw [div_le_one (by positivity)]
+        exact h1
+      linarith
+    calc (Bad.card : ℝ)
+        = (BadT.card : ℝ) * (Bad'.card : ℝ) := by exact_mod_cast hBad_card
+      _ ≤ ((L : ℝ) ^ 3 * (1 - 1 / (25 * (L : ℝ)))) *
+            ((L : ℝ) ^ S'.card * (1 - 1 / (25 * (L : ℝ))) ^ ℳ'.card) :=
+          mul_le_mul hBadT_le hih (Nat.cast_nonneg _) (by positivity)
+      _ = (L : ℝ) ^ (S'.card + 3) * (1 - 1 / (25 * (L : ℝ))) ^ (ℳ'.card + 1) := by
+          rw [pow_add, pow_succ]
+          ring
+      _ = (L : ℝ) ^ S.card * (1 - 1 / (25 * (L : ℝ))) ^ (insert t ℳ').card := by
+          rw [hS'_card, Finset.card_insert_of_notMem ht]
 
 /-- Averaging over `k : S₁ → Fin L`: if every `n ∈ [1, N]` outside the bad residue classes `T_z`
 has at least `m` vertex-disjoint modular triples in `S₁`, and `N * (1 - 1 / (25 * L))^m < 1`,
@@ -690,7 +892,130 @@ lemma exists_good_lift_covering {M L N m : ℕ} (hM : 1 ≤ M) (hL : 12 ≤ L)
         ∃ b ∈ S₁.image (fun s => s + M * k s),
         ∃ c ∈ S₁.image (fun s => s + M * k s),
           n + c = a + b := by
-  sorry
+  classical
+  have hM1 : (1 : ℤ) ≤ (M : ℤ) := Int.ofNat_le.mpr hM
+  have _ : M * L ≤ N := hML
+  let GoodN : Finset ℕ := (Finset.Icc 1 N).filter fun n => (n : ZMod M) ∉ T_z
+  have hGoodN_card : GoodN.card ≤ N := by
+    calc GoodN.card
+        ≤ (Finset.Icc 1 N).card := Finset.card_filter_le _ _
+      _ = N := by rw [Nat.card_Icc]; omega
+  let covers : (S₁ → Fin L) → ℕ → Prop := fun k n =>
+    ∃ a ∈ S₁.image (fun s => s + M * evalK k s),
+    ∃ b ∈ S₁.image (fun s => s + M * evalK k s),
+    ∃ c ∈ S₁.image (fun s => s + M * evalK k s),
+      n + c = a + b
+  let BadFor : ℕ → Finset (S₁ → Fin L) := fun n =>
+    Finset.univ.filter fun k => ¬ covers k n
+  have hfac_nonneg : 0 ≤ 1 - 1 / (25 * (L : ℝ)) := by
+    have hL12 : (12 : ℝ) ≤ (L : ℝ) := by exact_mod_cast hL
+    have h1 : 1 / (25 * (L : ℝ)) ≤ 1 := by
+      rw [div_le_one (by positivity)]
+      linarith
+    linarith
+  have hfac_le_one : 1 - 1 / (25 * (L : ℝ)) ≤ 1 := by
+    have hpos : (0 : ℝ) ≤ 1 / (25 * (L : ℝ)) := by positivity
+    linarith
+  have hBadFor_le : ∀ n ∈ GoodN,
+      ((BadFor n).card : ℝ) ≤ (L : ℝ) ^ S₁.card * (1 - 1 / (25 * (L : ℝ))) ^ m := by
+    intro n hn
+    simp only [GoodN, Finset.mem_filter, Finset.mem_Icc] at hn
+    rcases hn with ⟨⟨hn1, hnN⟩, hnT⟩
+    obtain ⟨ℳ, hℳ_card, hℳ_disj, hℳ_prop⟩ := htriples (n : ZMod M) hnT
+    let q : ℕ × ℕ × ℕ → ℤ := fun t =>
+      ((n : ℤ) + (t.2.2 : ℤ) - (t.1 : ℤ) - (t.2.1 : ℤ)) / (M : ℤ)
+    have hq_mul : ∀ t ∈ ℳ,
+        (M : ℤ) * q t = (n : ℤ) + (t.2.2 : ℤ) - (t.1 : ℤ) - (t.2.1 : ℤ) := by
+      intro t ht
+      have hmod := (hℳ_prop t ht).2.2.2.2.2.2
+      have hcast0 : (((n : ℤ) + (t.2.2 : ℤ) - (t.1 : ℤ) - (t.2.1 : ℤ) : ℤ) : ZMod M) = 0 := by
+        push_cast
+        linear_combination -hmod
+      have hdvd : (M : ℤ) ∣ ((n : ℤ) + (t.2.2 : ℤ) - (t.1 : ℤ) - (t.2.1 : ℤ)) :=
+        (ZMod.intCast_zmod_eq_zero_iff_dvd _ M).mp hcast0
+      exact Int.mul_ediv_cancel' hdvd
+    have hq_bounds : ∀ t ∈ ℳ, -1 ≤ q t ∧ q t ≤ (L : ℤ) + 1 := by
+      intro t ht
+      have ht_prop := hℳ_prop t ht
+      have h1 := Finset.mem_Icc.mp (hS₁ ht_prop.1)
+      have h2 := Finset.mem_Icc.mp (hS₁ ht_prop.2.1)
+      have h3 := Finset.mem_Icc.mp (hS₁ ht_prop.2.2.1)
+      have hmul := hq_mul t ht
+      constructor
+      · nlinarith
+      · nlinarith
+    have hBad_sub : BadFor n ⊆ Finset.univ.filter fun k : S₁ → Fin L =>
+        ∀ t ∈ ℳ, (evalK k t.1 : ℤ) + (evalK k t.2.1 : ℤ) - (evalK k t.2.2 : ℤ) ≠ q t := by
+      intro k hk
+      simp only [BadFor, Finset.mem_filter, Finset.mem_univ, true_and] at hk ⊢
+      intro t ht heq
+      apply hk
+      have ht_prop := hℳ_prop t ht
+      have hmul := hq_mul t ht
+      have hlin : (n : ℤ) + ((t.2.2 : ℤ) + (M : ℤ) * (evalK k t.2.2 : ℤ)) =
+          ((t.1 : ℤ) + (M : ℤ) * (evalK k t.1 : ℤ)) +
+          ((t.2.1 : ℤ) + (M : ℤ) * (evalK k t.2.1 : ℤ)) := by
+        linear_combination -(M : ℤ) * heq - hmul
+      refine ⟨t.1 + M * evalK k t.1, Finset.mem_image_of_mem _ ht_prop.1,
+        t.2.1 + M * evalK k t.2.1, Finset.mem_image_of_mem _ ht_prop.2.1,
+        t.2.2 + M * evalK k t.2.2, Finset.mem_image_of_mem _ ht_prop.2.2.1, ?_⟩
+      omega
+    have hcard_le : ((BadFor n).card : ℝ) ≤
+        (L : ℝ) ^ S₁.card * (1 - 1 / (25 * (L : ℝ))) ^ ℳ.card := by
+      refine le_trans (Nat.cast_le.mpr (Finset.card_le_card hBad_sub)) ?_
+      exact card_bad_assignments_le hL S₁ ℳ q hℳ_disj
+        (fun t ht => by
+          have hp := hℳ_prop t ht
+          exact ⟨hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.1, hp.2.2.2.2.1, hp.2.2.2.2.2.1⟩)
+        hq_bounds
+    have hpow_le : (1 - 1 / (25 * (L : ℝ))) ^ ℳ.card ≤ (1 - 1 / (25 * (L : ℝ))) ^ m :=
+      pow_le_pow_of_le_one hfac_nonneg hfac_le_one hℳ_card
+    exact le_trans hcard_le (mul_le_mul_of_nonneg_left hpow_le (by positivity))
+  let missCount : (S₁ → Fin L) → ℕ := fun k => (GoodN.filter fun n => ¬ covers k n).card
+  have hdouble : ∑ k : S₁ → Fin L, missCount k = ∑ n ∈ GoodN, (BadFor n).card := by
+    simp only [missCount, BadFor, Finset.card_filter]
+    rw [Finset.sum_comm]
+  have hsum_ltR : ((∑ k : S₁ → Fin L, missCount k : ℕ) : ℝ) <
+      ((Finset.univ : Finset (S₁ → Fin L)).card : ℝ) := by
+    rw [hdouble, Nat.cast_sum]
+    have hcard_univ : ((Finset.univ : Finset (S₁ → Fin L)).card : ℝ) = (L : ℝ) ^ S₁.card := by
+      rw [Finset.card_univ, Fintype.card_fun, Fintype.card_fin, Fintype.card_coe, Nat.cast_pow]
+    rw [hcard_univ]
+    calc ∑ n ∈ GoodN, ((BadFor n).card : ℝ)
+        ≤ ∑ _n ∈ GoodN, ((L : ℝ) ^ S₁.card * (1 - 1 / (25 * (L : ℝ))) ^ m) :=
+          Finset.sum_le_sum hBadFor_le
+      _ = (GoodN.card : ℝ) * ((L : ℝ) ^ S₁.card * (1 - 1 / (25 * (L : ℝ))) ^ m) := by
+          rw [Finset.sum_const, nsmul_eq_mul]
+      _ ≤ (N : ℝ) * ((L : ℝ) ^ S₁.card * (1 - 1 / (25 * (L : ℝ))) ^ m) := by
+          gcongr
+      _ = (L : ℝ) ^ S₁.card * ((N : ℝ) * (1 - 1 / (25 * (L : ℝ))) ^ m) := by ring
+      _ < (L : ℝ) ^ S₁.card * 1 := by
+          have hLpos : (0 : ℝ) < (L : ℝ) ^ S₁.card := by positivity
+          exact mul_lt_mul_of_pos_left hprob hLpos
+      _ = (L : ℝ) ^ S₁.card := mul_one _
+  have hsum_lt : ∑ k : S₁ → Fin L, missCount k < (Finset.univ : Finset (S₁ → Fin L)).card := by
+    exact_mod_cast hsum_ltR
+  have hex : ∃ k : S₁ → Fin L, missCount k = 0 := by
+    by_contra h
+    simp only [not_exists] at h
+    have hge : (Finset.univ : Finset (S₁ → Fin L)).card ≤ ∑ k : S₁ → Fin L, missCount k := by
+      calc (Finset.univ : Finset (S₁ → Fin L)).card
+          = ∑ _k : S₁ → Fin L, 1 := by simp
+        _ ≤ ∑ k : S₁ → Fin L, missCount k :=
+            Finset.sum_le_sum fun k _ => Nat.one_le_iff_ne_zero.mpr (h k)
+    omega
+  obtain ⟨k, hk0⟩ := hex
+  refine ⟨evalK k, ?_, ?_⟩
+  · intro s hs
+    simp only [evalK, hs, ↓reduceDIte]
+    exact (k ⟨s, hs⟩).isLt
+  · intro n hnIcc hnT
+    have hnGood : n ∈ GoodN := Finset.mem_filter.mpr ⟨hnIcc, hnT⟩
+    by_contra hncov
+    have hmem_bad : n ∈ GoodN.filter (fun n => ¬ covers k n) :=
+      Finset.mem_filter.mpr ⟨hnGood, hncov⟩
+    have hpos : 0 < missCount k := Finset.card_pos.mpr ⟨n, hmem_bad⟩
+    omega
 
 -- ### Section 4: Parameter choice and main theorem
 
