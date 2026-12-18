@@ -3,7 +3,9 @@ Memo entries on counting and averages (Aquifer dogfooding, 2026-12).
 From the proof of Erdős 168 `variants.limit_exists` (dogfood/Erdos168Limit.lean), and the second
 moment and lattice-point entries from Erdős 80 `parts.i` (dogfood/Erdos80Books.lean), and the
 averaging and mapped-out entries from Erdős 81 for split graphs (dogfood/Erdos81Split.lean),
-and the trace entries from Erdős 83 `variants.extremal` (dogfood/Erdos83Extremal.lean).
+and the trace entries from Erdős 83 `variants.extremal` (dogfood/Erdos83Extremal.lean),
+and the triple-sum counting entry from Erdős 156 `variants.ruzsa_upper_bound`
+(dogfood/Erdos156Ruzsa.lean).
 Apache-2.0.
 -/
 import Mathlib
@@ -650,5 +652,59 @@ theorem card_le_of_replace {β : Type*} [DecidableEq β] {Q : Finset β → Prop
   have h2 := card_sdiff_add_card_inter 𝒜 ℛ
   have h3 := card_le_card (inter_subset_right (s₁ := 𝒜) (s₂ := ℛ))
   omega
+
+/-- **Counting triples `(u, v, w) ∈ (Fin L)³` with `u + v - w = q`.** For `L ≥ 12` and any integer
+`q` with `-1 ≤ q ≤ L + 1`, at least `L² / 25` triples `(u, v, w) ∈ (Fin L)³` satisfy
+`(u : ℤ) + v - w = q` (proved via three explicit `⌊L / 4⌋ × ⌊L / 4⌋` rectangles). Use it in
+probabilistic or averaging lift arguments where independent coordinates in `{0, …, L - 1}` must hit
+a target carry `q ∈ [-1, L + 1]`. -/
+lemma card_triple_sub_eq_ge {L : ℕ} (hL : 12 ≤ L) {q : ℤ} (hq1 : -1 ≤ q) (hq2 : q ≤ (L : ℤ) + 1) :
+    L ^ 2 ≤ 25 * ((Finset.univ : Finset (Fin L × Fin L × Fin L)).filter fun t =>
+      (t.1.val : ℤ) + (t.2.1.val : ℤ) - (t.2.2.val : ℤ) = q).card := by
+  let h : ℕ := L / 4
+  have hh3 : 3 ≤ h := by omega
+  have h4h_le : 4 * h ≤ L := by omega
+  have hL_le : L ≤ 4 * h + 3 := by omega
+  have hL_le5h : L ≤ 5 * h := by omega
+  have hsq : L ^ 2 ≤ 25 * h ^ 2 := by nlinarith
+  let T : Finset (Fin L × Fin L × Fin L) :=
+    (Finset.univ : Finset (Fin L × Fin L × Fin L)).filter fun t =>
+      (t.1.val : ℤ) + (t.2.1.val : ℤ) - (t.2.2.val : ℤ) = q
+  have hrect : ∀ a b : ℕ,
+      a + h ≤ L → b + h ≤ L →
+      (∀ i j : ℕ, i < h → j < h →
+        0 ≤ ((i + a : ℕ) : ℤ) + ((j + b : ℕ) : ℤ) - q ∧
+        ((i + a : ℕ) : ℤ) + ((j + b : ℕ) : ℤ) - q < (L : ℤ)) →
+      h ^ 2 ≤ T.card := by
+    intro a b ha hb hbounds
+    let f : Fin h × Fin h → Fin L × Fin L × Fin L := fun p =>
+      (⟨p.1.val + a, by omega⟩,
+       ⟨p.2.val + b, by omega⟩,
+       ⟨(((p.1.val + a : ℕ) : ℤ) + ((p.2.val + b : ℕ) : ℤ) - q).toNat, by
+          have hb' := hbounds p.1.val p.2.val p.1.isLt p.2.isLt
+          omega⟩)
+    have hf_inj : Function.Injective f := by
+      intro p₁ p₂ heq
+      have h1 : p₁.1.val + a = p₂.1.val + a := congrArg (fun t => t.1.val) heq
+      have h2 : p₁.2.val + b = p₂.2.val + b := congrArg (fun t => t.2.1.val) heq
+      exact Prod.ext (Fin.ext (by omega)) (Fin.ext (by omega))
+    have hf_sub : (Finset.univ : Finset (Fin h × Fin h)).image f ⊆ T := by
+      intro t ht
+      rcases Finset.mem_image.mp ht with ⟨p, _, rfl⟩
+      simp only [T, Finset.mem_filter, Finset.mem_univ, true_and, f]
+      have hb' := hbounds p.1.val p.2.val p.1.isLt p.2.isLt
+      omega
+    calc h ^ 2
+        = ((Finset.univ : Finset (Fin h × Fin h)).image f).card := by
+            rw [Finset.card_image_of_injective _ hf_inj, Finset.card_univ, Fintype.card_prod,
+                Fintype.card_fin, sq]
+      _ ≤ T.card := Finset.card_le_card hf_sub
+  have hh2_le : h ^ 2 ≤ T.card := by
+    by_cases hq_c1 : q ≤ 2 * (h : ℤ)
+    · exact hrect h h (by omega) (by omega) (fun i j hi hj => by omega)
+    · by_cases hq_c2 : q ≤ 4 * (h : ℤ)
+      · exact hrect (2 * h) (2 * h) (by omega) (by omega) (fun i j hi hj => by omega)
+      · exact hrect (L - h - 1) (L - h) (by omega) (by omega) (fun i j hi hj => by omega)
+  exact le_trans hsq (Nat.mul_le_mul_left 25 hh2_le)
 
 end AquiferMemo

@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-18（Erdős 91 `variants.nine` Palomar 申請完了 `tn1id744bssq`、候補 4 件）
+最終更新: 2026-12-18（Erdős 156 `variants.ruzsa_upper_bound` 完了・verify L1、メモ +8 計 631 件、候補 4 件）
 
 ## 目標と今の進め方
 
@@ -14,12 +14,12 @@
 |---|---|---|
 | 段階 1（解析） | 主張の完全一致の重複は小さい（コーパス内 0.3%）。同じ問題の別々の形式化は正規化ではほぼ一致せず、出典では束ねられる | [ADR 0007](decisions/0007-stage1-findings-and-direction.md)〜[0009](decisions/0009-l2-minimal.md)、`bench/stage1/` |
 | 段階 2（読み取り専用 MCP） | 基盤の補題は見つかれば効く（T4 で約 22% 短縮）。ただし AI が自分から検索を呼ぶかが律速 | [ADR 0010](decisions/0010-stage2-read-only-mcp.md)〜[0014](decisions/0014-natural-language-search.md)、`bench/` |
-| ドッグフーディング（39 問） | すべて verify L1（競技の幾何 3 問、formal-conjectures の Erdős 32 主張: 16・30 の 7 主張・36・41・43・44・50 `schoenberg`・`singular`・53 `upper`・59 EFR・61 `erha89`・`bnss23`・`p5`・`c5`・65 `parts.i`・70 `erdos_rado`・78 `nonconstructive`・79 `erdos_79`・80 `parts.i`・81 `variants.split`・82 `F_upper_bound`・83 `extremal`・`ahlswede_khachatrian`・89 `grid_upper_bound`・90 `sawin_lattice_reduction`・91 `variants.five`・`variants.eight`・`variants.nine`・168・329 `lower_bound`）。問題をまたいだメモの使用は 17 / 29（同じ分野が続いたとき・図書館仮説）。道具の使われ方は ADR 0024 の表 | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
+| ドッグフーディング（40 問） | すべて verify L1（競技の幾何 3 問、formal-conjectures の Erdős 33 主張: 16・30 の 7 主張・36・41・43・44・50 `schoenberg`・`singular`・53 `upper`・59 EFR・61 `erha89`・`bnss23`・`p5`・`c5`・65 `parts.i`・70 `erdos_rado`・78 `nonconstructive`・79 `erdos_79`・80 `parts.i`・81 `variants.split`・82 `F_upper_bound`・83 `extremal`・`ahlswede_khachatrian`・89 `grid_upper_bound`・90 `sawin_lattice_reduction`・91 `variants.five`・`variants.eight`・`variants.nine`・156 `ruzsa_upper_bound`・168・329 `lower_bound`）。問題をまたいだメモの使用は 18 / 30（同じ分野が続いたとき・図書館仮説）。道具の使われ方は ADR 0024 の表 | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
 
 ## 現在地
 
 - 動いているもの: MCP の `search`（goal・出典・名前・言葉。言葉の検索は `AQUIFER_NL_MATHLIB=on` で Mathlib も対象。ADR 0023）、`check`（候補・`did_you_mean`・`deprecated`）、`verify`、`get`・`expand`・`resolve`、試行の記録
-- 証明済み: `dogfood/*.lean`（作業ファイル 39 個）。メモは `dogfood/Memo/*.lean` の 21 分野・計 623 件（memo_sync の数）（一覧は `search(source="memo")`）
+- 証明済み: `dogfood/*.lean`（作業ファイル 40 個）。メモは `dogfood/Memo/*.lean` の 21 分野・計 631 件（memo_sync の数）（一覧は `search(source="memo")`）
 - 進め方（ADR 0032）: 役割別カスタム subagent（`.claude/agents/`）とモデル階層（難所は Opus、定型作業・メモ移動・論文読み・改修バッチ・投稿レビューは Sonnet）、並列呼び出し・`Edit` 差分編集、MCP アクティブツール 6 個＋スキーマ圧縮（20.1k → 7.3k 字）、文書スリム化・`dogfood/PUBLISH.md` 分離、`metrics.py` で親+subagent 総実効トークンを監視。既存の MCP セッションは `/mcp` で再接続すると圧縮後のスキーマが反映される
 
 ## 次の作業
@@ -27,8 +27,8 @@
 進め方は [dogfood/README.md](../dogfood/README.md)（役割別 subagent とモデル階層、`/clear` は Plan と Finish の後、改修候補は費用で並べる）。起動・同期・テストは同「道具と場所」。3 問ごとに [ふりかえり](retro/README.md)（最新: [11 回目](retro/2026-12-17.md)）。
 
 1. 次:
-   - ドッグフーディング次の 1 問（ルール 2: `search(source="erdos:unproven:91")` から番号順、または「仮説: 図書館」`search(source="memo:targets:<N>")` を残る 2 問のどこかで 1 回実施）
-   - 2 問完了後にふりかえり 12 回目（3 回ごとの定期作り直し＋外部類似システム [related-systems.md](related-systems.md) 調査の回）
+   - ドッグフーディング次の 1 問（ルール 2: `search(source="erdos:unproven:91")` から番号順。3 問サイクルの「仮説: 図書館」は 156 `ruzsa_upper_bound` で実施済み）
+   - 1 問完了後にふりかえり 12 回目（3 回ごとの定期作り直し＋外部類似システム [related-systems.md](related-systems.md) 調査の回）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
