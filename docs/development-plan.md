@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-18（ふりかえり 13 完了: 探索予算上限・同一セッション投稿のコンテキスト分離・`metrics.py` 監視強化を適用、改修候補 3 → 2 件、97 `three_unit_distance` は Palomar `awaiting-review` へ進行）
+最終更新: 2026-12-18（改修の周 27 完了: `work_proof` 未検出・タイムアウト再起動中 `check` ブロックの 2 件を修正し候補 2 → 0 件、Python テスト 172 件・検索回帰 31/31 通過）
 
 ## 目標と今の進め方
 
@@ -27,15 +27,13 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [13 回目](retro/2026-12-18-2.md)）。
 
 1. 次:
-   - 改修の周 27（`aquifer-fixer` 1 バッチ・`Model="flash"` で下の `[1|2]` 2 件を修正し候補 2 → 0 件にする。完了後 `/clear`）
-   - その後、次の 3 問サイクルへ（`erdos:unproven:98` から番号順で 2 問＋3 問に 1 問は「仮説: 図書館」`memo:targets:98`）
+   - 次の 3 問サイクルへ（`erdos:unproven:98` から番号順で 2 問＋3 問に 1 問は「仮説: 図書館」`memo:targets:98`）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
-周 19〜26 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
+周 19〜27 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
 
-- `[1|2]` `work_proof` の未検出: `dogfood/Erdos156Ruzsa.lean` が `work_proof` に付かず `search(source="memo:targets:97")` / `erdos:156` に再出現（Erdős 158 `variants.isSidon`）
-- `[1|2]` `check` タイムアウト後の `aquifer-serve` バックグラウンド再起動中に再呼び出しすると即座に「再起動中」を返さず再び 60s ブロックする（Erdős 97 `variants.three_unit_distance`）
+- なし（周 27 で 2 → 0 件）
 
 ### 投稿の進行
 
