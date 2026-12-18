@@ -210,8 +210,24 @@ def _name_words(s: str) -> list[str]:
     return [w for w in re.split(r"[._\s]+", s.lower()) if w]
 
 
+def _lean_busy(lean) -> bool:
+    fn = getattr(lean, "is_busy", None)
+    if callable(fn):
+        return bool(fn())
+    warming = getattr(lean, "warming", None)
+    lock = getattr(lean, "lock", None)
+    proc = getattr(lean, "proc", None)
+    autowarm = getattr(lean, "autowarm", False)
+    return bool(
+        (warming is not None and not warming.done())
+        or (lock is not None and lock.locked())
+        or (autowarm and (proc is None or proc.returncode is not None))
+    )
+
+
 async def listing(lean, root: str, source: str, limit: int, proved_only: bool, offset: int = 0,
-                  name: str | None = None, detail: bool = False) -> dict:
+                  name: str | None = None, detail: bool = False,
+                  served_docs: list[dict] | None = None) -> dict:
     """`memo` → the topics; `memo:<Topic>` → that file's declarations (see the module docstring)."""
     if source == "memo":
         ts = topics(root)
@@ -233,16 +249,21 @@ async def listing(lean, root: str, source: str, limit: int, proved_only: bool, o
     all_decls = [d for d in declarations(text) if not d.pop("private", False)]
     want = _name_words(name or "")
     decls = [d for d in all_decls if all(w in d["name"].lower() for w in want)] if want else all_decls
-    brief = (await lean.request({"op": "decl_brief", "names": [d["name"] for d in decls], "values": True})
-             if decls else {"ok": True, "decls": []})
-    info = {b["name"]: b for b in brief.get("decls", [])} if brief.get("ok") else {}
+    lean_restarting = bool(decls) and _lean_busy(lean)
+    if not decls or lean_restarting:
+        info = ({d["name"]: d for d in served_docs if isinstance(d, dict) and d.get("name")}
+                if lean_restarting and served_docs else {})
+    else:
+        brief = await lean.request({"op": "decl_brief", "names": [d["name"] for d in decls], "values": True})
+        info = {b["name"]: b for b in brief.get("decls", [])} if brief.get("ok") else {}
     full = detail or bool(want)
     rows, sets = [], []
     truncated: set[str] = set()
     for d in decls:
         b = info.get(d["name"])
         if b is None:
-            d["status"] = "not_synced"  # in the file but not in the served environment yet
+            if not lean_restarting:
+                d["status"] = "not_synced"  # in the file but not in the served environment yet
         else:
             if b.get("type"):
                 t = " ".join(b["type"].split())
@@ -284,6 +305,8 @@ async def listing(lean, root: str, source: str, limit: int, proved_only: bool, o
         r["hint"] = "; ".join(hints)
     if sets:
         r["axiom_sets"] = sets
-    if any(d.get("status") == "not_synced" for d in rows):
+    if lean_restarting and any("status" not in d for d in rows):
+        r["note"] = "Lean server is restarting; types/values/axioms omitted (entries read from file)"
+    elif any(d.get("status") == "not_synced" for d in rows):
         r["note"] = "entries marked not_synced are in the file but not served: run dogfood/memo_sync.py"
     return r

@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-18（ふりかえり 12 完了: `metrics.py` に `agy` 集計追加・ADR 0032 運用修正・外部類似システム更新、メモ 633 件、候補 4 件）
+最終更新: 2026-12-18（改修の周 26 完了: `get(id_or_name)`/`detail: bool`・再起動中 `search(source=...)` 即答・`check(only=[def])` の 3 件解消、メモ 633 件、候補 1 件）
 
 ## 目標と今の進め方
 
@@ -27,16 +27,12 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [12 回目](retro/2026-12-18.md)）。
 
 1. 次:
-   - 改修の周 26（1 バッチ、`agy` では `Model="flash"` 明示で ADR 0032 の `eff ≤ 1.5M`・`nonTop ≥ 30%` を実測検証）: 下の `[1|4]`・`[1|3]`・`[1|1]`（`check(only=[def])`）をまとめて解消
-   - 周 26 の後、ドッグフーディング次の 1 問（ルール 2: `search(source="erdos:unproven:95")` から番号順）
+   - ドッグフーディング次の 1 問（ルール 2: `search(source="erdos:unproven:95")` から番号順。`/mcp` 再接続＋`/clear` 後に開始）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
-周 19〜25 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
+周 19〜26 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
 
-- `[1|4]` `[Try]` `get` スキーマの引数名 `id_or_name` と `INSTRUCTIONS` / `SKILL.md` の表記 `get(name)` の不一致（あわせて `search` の `detail: bool` を明記）（Erdős 91 `variants.nine`）
-- `[1|3]` `[Try]` 全ファイル `check` タイムアウト後のサーバー再起動中、`aquifer-serve` 不要な `search(source=...)` が 90 秒ブロックする（Erdős 91 `variants.nine`）
-- `[1|1]` `[Try]` `check(only=[...])` に `def` 名を渡すと `only_unknown` になる（Erdős 91 `variants.nine`）
 - `[1|1]` 既存 served メモモジュール（`Memo/Plane.lean`）の `check(only=[...])` が `own_imports` 再コンパイル（~69s）になる（Erdős 91 `variants.nine`）
 
 ### 投稿の進行

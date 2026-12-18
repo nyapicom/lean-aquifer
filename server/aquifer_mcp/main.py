@@ -46,8 +46,8 @@ uses, and `check` to verify your file. Results are only as good as their verific
 
 INSTRUCTIONS = """Aquifer connects Lean 4 + Mathlib results, your memo library, and prior art to the proof you are working on.
 - `check(file, only=…, imports=…)`: fast resident elaboration; errors carry actionable notes (`did_you_mean`, `differs`, `signatures`, `library_fixes`, `note_*`), open goals carry `suggestions` and `related_by_meaning`.
-- `search`: find by `query=` (plain English/formula), `name=`, `module=`, or `source=` (`erdos:N`, `erdos:unproven:N`, `memo`, `memo:<Topic>`, `memo:targets`). Prefer compact calls (`name=` over `detail=True`).
-- `get(name)`: full type, axioms, and definition/proof source (`fields=["proof_body"]`).
+- `search`: find by `query=` (plain English/formula), `name=`, `module=`, or `source=` (`erdos:N`, `erdos:unproven:N`, `memo`, `memo:<Topic>`, `memo:targets`). Prefer compact calls (`name=` over `detail=True`; `detail` is a bool `True`/`False`).
+- `get(id_or_name=..., fields=...)`: full type, axioms, and definition/proof source (`fields=["proof_body"]`).
 - `verify(file, declaration)`: fresh standalone compile and axiom audit before finishing."""
 
 # Historical benchmarks keep their instructions and explicitly disable automatic suggestions.
@@ -59,6 +59,8 @@ nl_index = NLIndex()
 lean: LeanServer
 attempts: Attempts
 source_roots: dict[str, str] = {}  # corpus -> directory of its Lean sources
+corpus_specs: list[tuple[str, str, str, str]] = []  # (name, keys, sources, root)
+excluded_names: set[str] = set()
 
 DECL_START = re.compile(r"^(?:@\[|/--|private |protected |noncomputable |theorem |lemma |problem |def |abbrev |"
                         r"instance |structure |inductive |class |namespace |end |section |open |variable |set_option |attribute |#)")
@@ -175,7 +177,7 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
       - Memo: `"memo"` (topics), `"memo:<Topic>"` (entries with types/values + `layout`; filter with `name`, page with `limit`/`offset`).
       - Targets (unproven `research solved`): `"erdos:unproven[:N[..M]]"`, `"memo:targets[:Topic][:N[..M]]"`.
     - `goal`: closed Lean proposition (`opens`, `mode`: auto/type/lexical); unifies conclusion (`hint`, `new_goals`).
-    - `limit` (default 10), `offset`, `detail` (full text/links; keep False by default).
+    - `limit` (default 10), `offset`, `detail` (bool `True`/`False`, not a string; full text/links, keep `False` by default).
     Mathlib itself is not indexed; use `exact?` / Loogle for Mathlib lemmas."""
     if proved_only and unproven_only:
         return finish({"ok": False, "error": "cannot set both proved_only and unproven_only"})
@@ -210,12 +212,106 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
         if not 1 <= limit <= 200:
             return finish({"ok": False, "error": "limit between 1 and 200 for source search"})
         return finish(await memo.listing(lean, source_roots["memo"], source, limit, proved_only, offset,
-                                         name=name, detail=detail))
+                                         name=name, detail=detail, served_docs=nl_index.served_docs))
     if source and not (source == "memo" or source.startswith("memo:")):
         r = finish(await source_search(source, limit, proved_only, name, detail or bool(name), offset=offset))
         return r if detail or name else compact_source(r)
     return finish(await search_inner(goal, source, query, opens, limit, mode, proved_only, name, offset, imports,
                                      detail, category=category, unproven_only=unproven_only))
+
+
+BRIEF_KEYS = ("name", "id", "corpus", "module", "role", "status", "trust", "axioms", "sources")
+
+
+def _lean_busy(srv) -> bool:
+    fn = getattr(srv, "is_busy", None)
+    if callable(fn):
+        return bool(fn())
+    warming = getattr(srv, "warming", None)
+    lock = getattr(srv, "lock", None)
+    proc = getattr(srv, "proc", None)
+    autowarm = getattr(srv, "autowarm", False)
+    return bool(
+        (warming is not None and not warming.done())
+        or (lock is not None and lock.locked())
+        or (autowarm and (proc is None or proc.returncode is not None))
+    )
+
+
+def _lean_name(parts) -> str:
+    if isinstance(parts, str):
+        return parts
+    out = []
+    for c in parts:
+        s = str(c).strip("«»")
+        if s and not (s[0].isalpha() or s[0] == "_"):
+            out.append(f"«{s}»")
+        else:
+            out.append(s)
+    return ".".join(out)
+
+
+def _source_from_served(source: str) -> dict | None:
+    docs = getattr(nl_index, "served_docs", None)
+    if docs is None:
+        return None
+    stamp_fn = getattr(lean, "_stamp", None)
+    if callable(stamp_fn) and nl_index.served_version != stamp_fn():
+        return None
+    if source in nl_index.denied:
+        return {"ok": True, "statements": []}
+    rows = [{k: d[k] for k in BRIEF_KEYS if k in d}
+            for d in docs if source in (d.get("sources") or ())]
+    return {"ok": True, "statements": rows}
+
+
+def _source_from_corpus_files(source: str) -> dict | None:
+    if source in nl_index.denied:
+        return {"ok": True, "statements": []}
+    if not corpus_specs:
+        return None
+    rows: list[dict] = []
+    for corpus_name, keys_path, sources_path, _root in corpus_specs:
+        if not (os.path.exists(keys_path) and os.path.exists(sources_path)):
+            continue
+        matched: list[tuple[str, str, list[str]]] = []
+        with open(sources_path, encoding="utf-8") as sf:
+            for line in sf:
+                if not line.startswith("{"):
+                    continue
+                t = json.loads(line)
+                sids = [s["id"] for s in (t.get("sources") or []) if isinstance(s, dict) and s.get("id")]
+                if source not in sids:
+                    continue
+                n = _lean_name(t["n"])
+                if n in excluded_names:
+                    continue
+                matched.append((n, t.get("role", "unknown"), sids))
+        if not matched:
+            continue
+        want_names = {n for n, _, _ in matched}
+        keys_by_name: dict[str, tuple[str, str]] = {}
+        with open(keys_path, encoding="utf-8") as kf:
+            for line in kf:
+                if not line.startswith("{"):
+                    continue
+                k = json.loads(line)
+                if not k.get("h0"):
+                    continue
+                n = _lean_name(k["n"])
+                if n in want_names:
+                    mod = _lean_name(k.get("mod") or [])
+                    keys_by_name[n] = ("v0:stmt:" + k["h0"].rsplit(":", 1)[-1], mod)
+        for n, role, sids in matched:
+            if n not in keys_by_name:
+                continue
+            sid, mod = keys_by_name[n]
+            rows.append({
+                "name": n, "id": sid, "corpus": corpus_name, "module": mod,
+                "role": role, "status": "unknown", "trust": "unknown", "sources": sids,
+            })
+    return {"ok": True, "statements": rows,
+            "note": "Lean server is restarting; axioms/status omitted (corpus index used)"}
 
 
 async def source_search(source: str, limit: int, proved_only: bool, name: str | None, detail: bool,
@@ -224,7 +320,11 @@ async def source_search(source: str, limit: int, proved_only: bool, name: str | 
     none does, contains it)."""
     if not 1 <= limit <= 200:
         return {"ok": False, "error": "limit between 1 and 200 for source search"}
-    r = await lean.request({"op": "source", "source": source})
+    r = _source_from_served(source)
+    if r is None and not proved_only and _lean_busy(lean):
+        r = _source_from_corpus_files(source)
+    if r is None:
+        r = await lean.request({"op": "source", "source": source})
     if name and r.get("ok") and isinstance(r.get("statements"), list):
         want = name.strip()
         rows = r["statements"]
@@ -466,9 +566,9 @@ async def search_inner(goal, source, query, opens, limit, mode, proved_only, nam
 
 @mcp.tool(structured_output=False)
 async def get(id_or_name: str, fields: list[str] | None = None) -> dict:
-    """A stored statement by ID ("v0:stmt:…") or Lean name: type, status, axioms, role, sources.
-    Any other constant of the environment (Mathlib's included): its whole type, axioms, module,
-    and the source text of a definition (how it is stated, e.g. the direction of an inequality).
+    """Fetch a stored statement or environment constant by `id_or_name` (ID `"v0:stmt:…"` or Lean name):
+    type, status, axioms, role, sources, and for any environment constant (Mathlib included) its whole type,
+    axioms, module, and definition source text (how it is stated, e.g. the direction of an inequality).
 
     `fields` may contain "proof_body" to also return the declaration's source text (the proof)."""
     r = await lean.request({"op": "get", **ref(id_or_name)})
@@ -1942,7 +2042,7 @@ async def check(file: str, suggest: bool = True, details: bool = False,
         if included_private:
             r["included_private"] = included_private
         if unknown:
-            r["only_unknown"] = unknown  # no theorem or lemma of the file has these names
+            r["only_unknown"] = unknown  # no declaration of the file has these names
     if isinstance(r, dict) and redeclares_served(r):
         # The file is (a version of) a module the resident environment already loads, e.g. a
         # memo file after `memo_sync.py`: every declaration "has already been declared". Compile it
@@ -2160,13 +2260,19 @@ def setup(a: argparse.Namespace, keep=None) -> None:
             if t not in keep_tools.split(","):
                 mcp.remove_tool(t)
     args = ["--modules", a.modules]
+    corpus_specs.clear()
+    excluded_names.clear()
     for name, keys, sources, root in a.corpus:
         args += ["--corpus", name, os.path.abspath(keys), os.path.abspath(sources)]
         source_roots[name] = os.path.abspath(root)
+        corpus_specs.append((name, os.path.abspath(keys), os.path.abspath(sources), os.path.abspath(root)))
     for f in a.local:
         args += ["--local", os.path.abspath(f)]
     for f in a.exclude:
         args += ["--exclude", os.path.abspath(f)]
+        if os.path.exists(f):
+            with open(f, encoding="utf-8") as ef:
+                excluded_names.update(line.strip() for line in ef if line.strip())
     external_proofs.update(load_external_proofs(a.external_proofs))
     categories.update(load_categories(a.external_proofs))
     provenance.paths = [os.path.abspath(f) for f in a.provenance]

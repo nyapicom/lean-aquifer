@@ -26,7 +26,7 @@ Adapted from `lean4-skills` for Aquifer. Operational loop rules live in [dogfood
 | Memo topics / entries & append point | `search(source="memo")` / `search(source="memo:<Topic>", name=...)` |
 | Problem prior art & statements | `search(source="erdos:90")` (compact) → `search(source="erdos:90", name="<tail>")` for 1 row's details |
 | Target selection | `search(source="erdos:unproven:<N>")` / `search(source="memo:targets:<N>")` |
-| Full type / definition / proof body | `get(name)` / `get(name, fields=["proof_body"])` |
+| Full type / definition / proof body | `get(id_or_name=...)` / `get(id_or_name=..., fields=["proof_body"])` |
 | Final standalone compile & axiom audit | `verify(file, declaration)` |
 | Past failed strategies | `attempt_list(stmt_id)` / `attempt_record(...)` |
 
@@ -35,7 +35,7 @@ Query tip: describe *what you want to show* in mathematical English or as a Lean
 ## Cycle
 
 ### 1. Plan (parent)
-- **Prior art first**: `search(source="erdos:N")` then `name="<tail>"` for the candidate row only (avoid `detail=True` on whole files). Check `external_proof`, `upstream_formal_proof`, `upstream_pr`, `work_proof`, `public_proofs*`, `palomar`, `prior_art`.
+- **Prior art first**: `search(source="erdos:N")` then `name="<tail>"` for the candidate row only (avoid `detail=True` on whole files; `detail` is a bool `True`/`False`). Check `external_proof`, `upstream_formal_proof`, `upstream_pr`, `work_proof`, `public_proofs*`, `palomar`, `prior_art`.
 - **Paper reading (if needed)**: delegate to `paper-reader` (`sonnet` / `agy`: `Model="flash"`, no MCP). It extracts text first (`render_pdf.swift --text`) and renders only needed pages as JPEG, returning notes path + ≤15-line summary.
 - **Discovery**: call `attempt_list` and 2–3 `search(query=...)` in parallel on the main proof ideas.
 - **Sketch & verify numerically**: write a 5–15 line informal proof sketch at the top of the work file; for inequalities/constants, sanity-check with a short Python script before writing Lean.

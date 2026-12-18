@@ -1,5 +1,6 @@
 import asyncio
 import importlib
+import json
 import os
 import shutil
 import sys
@@ -1608,3 +1609,115 @@ class UnservedMemoTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([m["module"] for m in r["unserved_memo"]], ["AquiferMemo.NewTopic"])
         self.assertIn("memo_sync.py", r["note_memo_sync"])
         self.assertIsNone(main.unserved_memo("imports outside the served environment: [Foo.Bar]"))
+
+
+class FixCycle26Tests(unittest.IsolatedAsyncioTestCase):
+    def test_instructions_and_tool_docs_match_schema_params(self):
+        self.assertIn("get(id_or_name", main.INSTRUCTIONS)
+        self.assertNotIn("get(name)", main.INSTRUCTIONS)
+        self.assertIn("id_or_name", main.get.__doc__ or "")
+        self.assertIn("bool", main.INSTRUCTIONS)
+        self.assertIn("bool", main.search.__doc__ or "")
+        self.assertIn("True", main.search.__doc__ or "")
+
+    async def test_source_search_uses_served_docs_without_calling_lean(self):
+        docs = [{
+            "name": "Erdos91.erdos_91.variants.nine", "id": "v0:stmt:abc",
+            "corpus": "formal-conjectures", "module": "FormalConjectures.ErdosProblems.«91»",
+            "role": "problem", "status": "unproven", "trust": "rejected",
+            "axioms": ["sorryAx"], "sources": ["erdos:91"],
+        }]
+        srv = SimpleNamespace(
+            _stamp=lambda: ("v1",),
+            is_busy=lambda: True,
+            request=AsyncMock(side_effect=AssertionError("lean.request must not be called")),
+        )
+        async def passthrough(r, source, detail=True):
+            return r
+        with patch.object(main, "lean", srv, create=True), \
+                patch.object(main.nl_index, "served_docs", docs), \
+                patch.object(main.nl_index, "served_version", ("v1",)), \
+                patch.object(main, "attach_prior_art", side_effect=passthrough):
+            r = await main.search(source="erdos:91", name="nine")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual([s["name"] for s in r["statements"]], ["Erdos91.erdos_91.variants.nine"])
+        srv.request.assert_not_awaited()
+
+    async def test_source_search_falls_back_to_corpus_files_while_restarting(self):
+        with tempfile.TemporaryDirectory() as d:
+            keys_path = os.path.join(d, "keys.ndjson")
+            sources_path = os.path.join(d, "sources.ndjson")
+            with open(keys_path, "w", encoding="utf-8") as f:
+                f.write(json.dumps({
+                    "n": ["Erdos91", "erdos_91", "variants", "nine"],
+                    "mod": ["FormalConjectures", "ErdosProblems", "91"],
+                    "h0": "h0:stmt:deadbeef",
+                }) + "\n")
+            with open(sources_path, "w", encoding="utf-8") as f:
+                f.write(json.dumps({
+                    "n": ["Erdos91", "erdos_91", "variants", "nine"],
+                    "role": "problem",
+                    "sources": [{"id": "erdos:91", "via": "name"}],
+                }) + "\n")
+            srv = SimpleNamespace(
+                is_busy=lambda: True,
+                request=AsyncMock(side_effect=AssertionError("lean.request must not be called")),
+            )
+            async def passthrough(r, source, detail=True):
+                return r
+            with patch.object(main, "lean", srv, create=True), \
+                    patch.object(main.nl_index, "served_docs", None), \
+                    patch.object(main, "corpus_specs", [("formal-conjectures", keys_path, sources_path, d)]), \
+                    patch.object(main, "attach_prior_art", side_effect=passthrough):
+                r = await main.search(source="erdos:91", name="nine")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["statements"][0]["name"], "Erdos91.erdos_91.variants.nine")
+        self.assertEqual(r["statements"][0]["id"], "v0:stmt:deadbeef")
+        self.assertEqual(r["statements"][0]["module"], "FormalConjectures.ErdosProblems.«91»")
+        srv.request.assert_not_awaited()
+
+    async def test_memo_listing_skips_lean_while_restarting(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "AquiferMemo"))
+            with open(os.path.join(d, "AquiferMemo", "Plane.lean"), "w", encoding="utf-8") as f:
+                f.write("import Mathlib\nnamespace AquiferMemo.Plane\n/-- Orientation. -/\ndef planeOrient : ℕ := 1\n")
+            srv = SimpleNamespace(
+                is_busy=lambda: True,
+                request=AsyncMock(side_effect=AssertionError("lean.request must not be called")),
+            )
+            with patch.object(main, "lean", srv, create=True), \
+                    patch.dict(main.source_roots, {"memo": d}), \
+                    patch.object(main.nl_index, "served_docs", None):
+                r = await main.search(source="memo:Plane")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual([e["name"] for e in r["entries"]], ["AquiferMemo.Plane.planeOrient"])
+        self.assertIn("restarting", r.get("note", ""))
+        srv.request.assert_not_awaited()
+
+    async def test_check_only_recognizes_def_and_abbrev_without_only_unknown(self):
+        from aquifer_mcp.partial import skip_proofs_with_private
+        src = (
+            "import Mathlib\n\n"
+            "private lemma priv_used_by_def : 1 = 1 := by\n  rfl\n\n"
+            "private lemma priv_unused : 2 = 3 := by\n  omega\n\n"
+            "def triCoords (i : Nat) : Nat := by\n  have _ := priv_used_by_def\n  exact i\n\n"
+            "noncomputable abbrev myAbbr : Nat := 7\n\n"
+            "theorem broken_other : 2 = 3 := by\n  exact priv_unused\n"
+        )
+        new, skipped, unknown, inc = skip_proofs_with_private(src, ["triCoords", "myAbbr"])
+        self.assertEqual(unknown, [])
+        self.assertEqual(inc, ["priv_used_by_def"])
+        self.assertEqual(set(skipped.values()), {"priv_unused", "broken_other"})
+        self.assertIn("exact i", new)
+        self.assertIn("noncomputable abbrev myAbbr : Nat := 7", new)
+        self.assertIn("theorem broken_other : 2 = 3 := sorry", new)
+
+        sent = {}
+        def answer(req):
+            sent.update(req)
+            return {"ok": True, "passed": True, "decls": [], "messages": []}
+        with patch.object(main, "lean", SimpleNamespace(request=AsyncMock(side_effect=answer)), create=True):
+            r = await main.check(src, suggest=False, only=["triCoords"])
+        self.assertNotIn("only_unknown", r)
+        self.assertIn("exact i", sent["file"])
+        self.assertIn("theorem broken_other : 2 = 3 := sorry", sent["file"])

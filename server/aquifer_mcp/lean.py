@@ -89,6 +89,14 @@ class LeanServer:
             await self.proc.wait()
         self.proc = None
 
+    def is_busy(self) -> bool:
+        """True when a request would block waiting on cold-start/restart or an active request."""
+        return (
+            (self.warming is not None and not self.warming.done())
+            or self.lock.locked()
+            or (self.autowarm and (self.proc is None or self.proc.returncode is not None))
+        )
+
     @staticmethod
     def _busy_error(waited: float, *, restarting: bool) -> dict:
         if restarting:

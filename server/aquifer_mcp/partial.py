@@ -143,8 +143,6 @@ def skip_proofs_with_private(source: str, only: list[str]) -> tuple[str, dict[in
 
     direct_kept: set[int] = set()
     for idx, (_i, _j, name, kind, _is_priv) in enumerate(decls):
-        if kind != "theorem":
-            continue
         hit = {w for w in wanted if name == w or name.endswith("." + w) or w.endswith("." + name)}
         if hit:
             found |= hit
