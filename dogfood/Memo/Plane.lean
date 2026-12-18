@@ -1364,4 +1364,184 @@ theorem rot120_injective : Function.Injective rot120 := fun p q h => by
 
 end Rotation120
 
+section ReflectionYAndUnitCircle
+
+/-- Reflection across the y-axis in `ℝ²` (`EuclideanSpace ℝ (Fin 2)`): `(x, y) ↦ (-x, y)`.
+Use to construct or transport bilaterally symmetric planar configurations. -/
+noncomputable def reflY : EuclideanSpace ℝ (Fin 2) →ₗ[ℝ] EuclideanSpace ℝ (Fin 2) where
+  toFun p := (WithLp.equiv 2 (Fin 2 → ℝ)).symm ![-p.ofLp 0, p.ofLp 1]
+  map_add' p q := by
+    ext i; fin_cases i <;> simp <;> ring
+  map_smul' r p := by
+    ext i; fin_cases i <;> simp
+
+/-- First coordinate of `reflY p`: `(reflY p).ofLp 0 = -p.ofLp 0`.
+Use to unfold `reflY` in coordinate calculations. -/
+@[simp] theorem reflY_zero (p : EuclideanSpace ℝ (Fin 2)) : (reflY p).ofLp 0 = -p.ofLp 0 := rfl
+
+/-- Second coordinate of `reflY p`: `(reflY p).ofLp 1 = p.ofLp 1`.
+Use to unfold `reflY` in coordinate calculations. -/
+@[simp] theorem reflY_one (p : EuclideanSpace ℝ (Fin 2)) : (reflY p).ofLp 1 = p.ofLp 1 := rfl
+
+/-- Involution property of reflection across the y-axis in `ℝ²`: `reflY (reflY p) = p`.
+Use to cancel double reflections when relating left and right halves of symmetric sets. -/
+theorem reflY_reflY (p : EuclideanSpace ℝ (Fin 2)) : reflY (reflY p) = p := by
+  ext i; fin_cases i <;> simp [reflY]
+
+/-- Injectivity of `reflY` on `ℝ²`. Use when transporting `Finset.card` or distinctness of point
+configurations under y-axis reflection. -/
+theorem reflY_injective : Function.Injective reflY :=
+  Function.LeftInverse.injective reflY_reflY
+
+/-- `reflY` preserves Euclidean distance in `ℝ²`: `dist (reflY p) (reflY q) = dist p q`.
+Use to transport distance relations across y-axis symmetry. -/
+theorem dist_reflY (p q : EuclideanSpace ℝ (Fin 2)) : dist (reflY p) (reflY q) = dist p q := by
+  have hsq : dist (reflY p) (reflY q) ^ 2 = dist p q ^ 2 := by
+    rw [dist_sq_plane_eq, dist_sq_plane_eq]
+    simp only [reflY_zero, reflY_one]
+    ring
+  nlinarith [dist_nonneg (x := reflY p) (y := reflY q), dist_nonneg (x := p) (y := q)]
+
+/-- Continuity of `reflY : EuclideanSpace ℝ (Fin 2) → EuclideanSpace ℝ (Fin 2)`.
+Use when proving continuity of parametrized y-symmetric planar constructions. -/
+theorem continuous_reflY : Continuous (reflY : EuclideanSpace ℝ (Fin 2) → EuclideanSpace ℝ (Fin 2)) :=
+  reflY.continuous_of_finiteDimensional
+
+/-- Rational stereographic unit vector `((1 - u²)/(1 + u²), 2u/(1 + u²))` in `ℝ²`.
+Use to parametrize points at unit distance from a base point rationally without trig functions. -/
+noncomputable def unitVec (u : ℝ) : EuclideanSpace ℝ (Fin 2) :=
+  (WithLp.equiv 2 (Fin 2 → ℝ)).symm ![(1 - u ^ 2) / (1 + u ^ 2), 2 * u / (1 + u ^ 2)]
+
+/-- Translating any point `p` in `ℝ²` by `unitVec u` places it at unit distance from `p`:
+`dist (p + unitVec u) p = 1`. Use to certify unit-distance edges from rational stereographic steps. -/
+theorem dist_add_unitVec (p : EuclideanSpace ℝ (Fin 2)) (u : ℝ) : dist (p + unitVec u) p = 1 := by
+  have hd : 1 + u ^ 2 ≠ 0 := by positivity
+  have hsq : dist (p + unitVec u) p ^ 2 = 1 := by
+    rw [dist_sq_plane_eq]
+    simp only [WithLp.ofLp_add, Pi.add_apply, unitVec, WithLp.equiv_symm_apply, PiLp.toLp_apply,
+      Fin.isValue, Matrix.cons_val_zero, Matrix.cons_val_one, add_sub_cancel_left]
+    field_simp
+    ring
+  nlinarith [dist_nonneg (x := p + unitVec u) (y := p)]
+
+/-- Continuity of the rational stereographic parametrization `unitVec : ℝ → EuclideanSpace ℝ (Fin 2)`.
+Use in IVT or topological arguments over families of unit-distance configurations. -/
+theorem continuous_unitVec : Continuous unitVec := by
+  have hden : ∀ u : ℝ, (1 : ℝ) + u ^ 2 ≠ 0 := fun u => by positivity
+  refine (PiLp.continuous_toLp 2 (fun _ : Fin 2 => ℝ)).comp (continuous_pi fun i => ?_)
+  fin_cases i
+  · exact (continuous_const.sub (continuous_id.pow 2)).div
+      (continuous_const.add (continuous_id.pow 2)) hden
+  · exact (continuous_const.mul continuous_id).div
+      (continuous_const.add (continuous_id.pow 2)) hden
+
+/-- One of the two intersection points of the unit circles centered at `p` and `q` in `ℝ²`:
+`((p + q)/2) + √(1/‖q - p‖² - 1/4) · (q_y - p_y, -(q_x - p_x))`.
+Use to construct a point at unit distance from both `p` and `q` whenever `0 < dist p q ^ 2 < 4`. -/
+noncomputable def unitCircleInter (p q : EuclideanSpace ℝ (Fin 2)) : EuclideanSpace ℝ (Fin 2) :=
+  let dx := q.ofLp 0 - p.ofLp 0
+  let dy := q.ofLp 1 - p.ofLp 1
+  let d2 := dx ^ 2 + dy ^ 2
+  let h := Real.sqrt (1 / d2 - 1 / 4)
+  (WithLp.equiv 2 (Fin 2 → ℝ)).symm
+    ![(p.ofLp 0 + q.ofLp 0) / 2 + dy * h, (p.ofLp 1 + q.ofLp 1) / 2 - dx * h]
+
+/-- Distance from `unitCircleInter p q` to the first center `p` equals `1` when
+`0 < dist p q ^ 2` and `dist p q ^ 2 < 4`. Use to certify the first unit-distance edge of a
+two-circle intersection step. -/
+theorem dist_unitCircleInter_left {p q : EuclideanSpace ℝ (Fin 2)}
+    (hpos : 0 < dist p q ^ 2) (hlt : dist p q ^ 2 < 4) :
+    dist (unitCircleInter p q) p = 1 := by
+  rw [dist_sq_plane_eq] at hpos hlt
+  have hd2pos : 0 < (q.ofLp 0 - p.ofLp 0) ^ 2 + (q.ofLp 1 - p.ofLp 1) ^ 2 := by linarith
+  have hd2lt : (q.ofLp 0 - p.ofLp 0) ^ 2 + (q.ofLp 1 - p.ofLp 1) ^ 2 < 4 := by linarith
+  have hrad : 0 ≤ 1 / ((q.ofLp 0 - p.ofLp 0) ^ 2 + (q.ofLp 1 - p.ofLp 1) ^ 2) - 1 / 4 := by
+    rw [sub_nonneg, div_le_div_iff₀ (by norm_num) hd2pos]; linarith
+  have hhsq : Real.sqrt (1 / ((q.ofLp 0 - p.ofLp 0) ^ 2 + (q.ofLp 1 - p.ofLp 1) ^ 2) - 1 / 4) ^ 2 =
+      1 / ((q.ofLp 0 - p.ofLp 0) ^ 2 + (q.ofLp 1 - p.ofLp 1) ^ 2) - 1 / 4 := Real.sq_sqrt hrad
+  have hsq : dist (unitCircleInter p q) p ^ 2 = 1 := by
+    rw [dist_sq_plane_eq]
+    simp only [unitCircleInter, WithLp.equiv_symm_apply, PiLp.toLp_apply, Fin.isValue,
+      Matrix.cons_val_zero, Matrix.cons_val_one]
+    set dx := q.ofLp 0 - p.ofLp 0
+    set dy := q.ofLp 1 - p.ofLp 1
+    set h := Real.sqrt (1 / (dx ^ 2 + dy ^ 2) - 1 / 4)
+    have hident :
+        ((p.ofLp 0 + q.ofLp 0) / 2 + dy * h - p.ofLp 0) ^ 2 +
+        ((p.ofLp 1 + q.ofLp 1) / 2 - dx * h - p.ofLp 1) ^ 2 =
+        (dx ^ 2 + dy ^ 2) * (1 / 4 + h ^ 2) := by
+      simp only [dx, dy]; ring
+    rw [hident, hhsq]
+    have hne : dx ^ 2 + dy ^ 2 ≠ 0 := ne_of_gt hd2pos
+    field_simp
+    ring
+  nlinarith [dist_nonneg (x := unitCircleInter p q) (y := p)]
+
+/-- Distance from `unitCircleInter p q` to the second center `q` equals `1` when
+`0 < dist p q ^ 2` and `dist p q ^ 2 < 4`. Use to certify the second unit-distance edge of a
+two-circle intersection step. -/
+theorem dist_unitCircleInter_right {p q : EuclideanSpace ℝ (Fin 2)}
+    (hpos : 0 < dist p q ^ 2) (hlt : dist p q ^ 2 < 4) :
+    dist (unitCircleInter p q) q = 1 := by
+  rw [dist_sq_plane_eq] at hpos hlt
+  have hd2pos : 0 < (q.ofLp 0 - p.ofLp 0) ^ 2 + (q.ofLp 1 - p.ofLp 1) ^ 2 := by linarith
+  have hd2lt : (q.ofLp 0 - p.ofLp 0) ^ 2 + (q.ofLp 1 - p.ofLp 1) ^ 2 < 4 := by linarith
+  have hrad : 0 ≤ 1 / ((q.ofLp 0 - p.ofLp 0) ^ 2 + (q.ofLp 1 - p.ofLp 1) ^ 2) - 1 / 4 := by
+    rw [sub_nonneg, div_le_div_iff₀ (by norm_num) hd2pos]; linarith
+  have hhsq : Real.sqrt (1 / ((q.ofLp 0 - p.ofLp 0) ^ 2 + (q.ofLp 1 - p.ofLp 1) ^ 2) - 1 / 4) ^ 2 =
+      1 / ((q.ofLp 0 - p.ofLp 0) ^ 2 + (q.ofLp 1 - p.ofLp 1) ^ 2) - 1 / 4 := Real.sq_sqrt hrad
+  have hsq : dist (unitCircleInter p q) q ^ 2 = 1 := by
+    rw [dist_sq_plane_eq]
+    simp only [unitCircleInter, WithLp.equiv_symm_apply, PiLp.toLp_apply, Fin.isValue,
+      Matrix.cons_val_zero, Matrix.cons_val_one]
+    set dx := q.ofLp 0 - p.ofLp 0
+    set dy := q.ofLp 1 - p.ofLp 1
+    set h := Real.sqrt (1 / (dx ^ 2 + dy ^ 2) - 1 / 4)
+    have hident :
+        ((p.ofLp 0 + q.ofLp 0) / 2 + dy * h - q.ofLp 0) ^ 2 +
+        ((p.ofLp 1 + q.ofLp 1) / 2 - dx * h - q.ofLp 1) ^ 2 =
+        (dx ^ 2 + dy ^ 2) * (1 / 4 + h ^ 2) := by
+      simp only [dx, dy]; ring
+    rw [hident, hhsq]
+    have hne : dx ^ 2 + dy ^ 2 ≠ 0 := ne_of_gt hd2pos
+    field_simp
+    ring
+  nlinarith [dist_nonneg (x := unitCircleInter p q) (y := q)]
+
+/-- Continuity on `s` of `fun t => unitCircleInter (fp t) (fq t)` when `fp` and `fq` are
+continuous on `s` and `0 < dist (fp t) (fq t) ^ 2` for all `t ∈ s`. Use in IVT arguments over
+chains of unit-circle intersections. -/
+theorem continuousOn_unitCircleInter {s : Set ℝ} {fp fq : ℝ → EuclideanSpace ℝ (Fin 2)}
+    (hp : ContinuousOn fp s) (hq : ContinuousOn fq s)
+    (hne : ∀ t ∈ s, 0 < dist (fp t) (fq t) ^ 2) :
+    ContinuousOn (fun t => unitCircleInter (fp t) (fq t)) s := by
+  have hc0 : Continuous (fun p : EuclideanSpace ℝ (Fin 2) => p.ofLp 0) :=
+    (continuous_apply 0).comp (PiLp.continuous_ofLp 2 (fun _ : Fin 2 => ℝ))
+  have hc1 : Continuous (fun p : EuclideanSpace ℝ (Fin 2) => p.ofLp 1) :=
+    (continuous_apply 1).comp (PiLp.continuous_ofLp 2 (fun _ : Fin 2 => ℝ))
+  have hpx := hc0.comp_continuousOn hp
+  have hpy := hc1.comp_continuousOn hp
+  have hqx := hc0.comp_continuousOn hq
+  have hqy := hc1.comp_continuousOn hq
+  have hdx := hqx.sub hpx
+  have hdy := hqy.sub hpy
+  have hd2 := (hdx.pow 2).add (hdy.pow 2)
+  have hd2ne : ∀ t ∈ s, ((fq t).ofLp 0 - (fp t).ofLp 0) ^ 2 +
+      ((fq t).ofLp 1 - (fp t).ofLp 1) ^ 2 ≠ 0 := by
+    intro t ht
+    have h := hne t ht
+    rw [dist_sq_plane_eq] at h
+    linarith
+  have hh : ContinuousOn
+      (fun t => Real.sqrt (1 / (((fq t).ofLp 0 - (fp t).ofLp 0) ^ 2 +
+        ((fq t).ofLp 1 - (fp t).ofLp 1) ^ 2) - 1 / 4)) s :=
+    Real.continuous_sqrt.comp_continuousOn ((continuousOn_const.div hd2 hd2ne).sub continuousOn_const)
+  refine (PiLp.continuous_toLp 2 (fun _ : Fin 2 => ℝ)).continuousOn.comp
+    (continuousOn_pi.mpr fun i => ?_) (Set.mapsTo_univ _ _)
+  fin_cases i
+  · exact ((hpx.add hqx).div_const 2).add (hdy.mul hh)
+  · exact ((hpy.add hqy).div_const 2).sub (hdx.mul hh)
+
+end ReflectionYAndUnitCircle
+
 end AquiferMemo
