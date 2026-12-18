@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-18（Erdős 98 `variants.upper_bound` を `verify` L1 通過・メモ 4 件追加、`AquiferMemo.Polynomial` 新設。改修候補 1 件）
+最終更新: 2026-12-18（Erdős 98 `variants.upper_bound` を Palomar 申請 `u89g2x67hdnf`・`verifying`。改修候補 1 件）
 
 ## 目標と今の進め方
 
@@ -27,8 +27,7 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [13 回目](retro/2026-12-18-2.md)）。
 
 1. 次:
-   - Erdős 98 `variants.upper_bound` の Palomar 申請（[dogfood/PUBLISH.md](../dogfood/PUBLISH.md)、`prior_art: none` の研究結果。新セッションまたは fresh subagent で実施）
-   - 申請後、3 問サイクルの 2 問目へ（`erdos:unproven:98` の次主張、および 3 問に 1 問は「仮説: 図書館」`memo:targets:98`）
+   - 3 問サイクルの 2 問目へ（`erdos:unproven:98` の次主張、および 3 問に 1 問は「仮説: 図書館」`memo:targets:98`）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
@@ -38,7 +37,7 @@
 
 ### 投稿の進行
 
-- 審査待ち（機械検証通過、`awaiting-review`）: Erdős 97 `variants.three_unit_distance`（`j8mpi64jtoyo`、[nyapicom/erdos97-three-unit-distance](https://github.com/nyapicom/erdos97-three-unit-distance) `3816156`）、Erdős 91 `variants.nine`（`tn1id744bssq`、[nyapicom/erdos91-nine](https://github.com/nyapicom/erdos91-nine) `ffb5848`）、Erdős 91 `variants.eight`（`3gg2aft32yyr`、[nyapicom/erdos91-eight](https://github.com/nyapicom/erdos91-eight) `0f2d8eb`）
+- 検証・審査待ち: Erdős 98 `variants.upper_bound`（`u89g2x67hdnf`、[nyapicom/erdos98-upper-bound](https://github.com/nyapicom/erdos98-upper-bound) `37b5e64`、`verifying`）、Erdős 97 `variants.three_unit_distance`（`j8mpi64jtoyo`、[nyapicom/erdos97-three-unit-distance](https://github.com/nyapicom/erdos97-three-unit-distance) `3816156`、`awaiting-review`）、Erdős 91 `variants.nine`（`tn1id744bssq`、[nyapicom/erdos91-nine](https://github.com/nyapicom/erdos91-nine) `ffb5848`、`awaiting-review`）、Erdős 91 `variants.eight`（`3gg2aft32yyr`、[nyapicom/erdos91-eight](https://github.com/nyapicom/erdos91-eight) `0f2d8eb`、`awaiting-review`）
 - 登録発行待ち（審査通過・`POST /register` 送信済み、`registered_url` 発行後に上流 PR を自動作成）: Erdős 90 `sawin_lattice_reduction`（`exlpeeg5eoj0`、`0b35548`）、Erdős 82 `variants.F_upper_bound`（`lx1fnzvgw3zt`、`f7fbaf8`）
 - 完了（登録・上流 PR マージ済み）: 30（#9195）・53（#9196）・59（#9197）・61 `erha89`（#9198）・`bnss23`（#9957）・`p5`（#10054）・65 `parts.i`（#10438）・80 `parts.i`（#10665）。70 `erdos_rado` は登録済み（上流は別証明 #8518）
 

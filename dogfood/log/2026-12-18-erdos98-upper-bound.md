@@ -90,6 +90,19 @@
 - 改修候補振り分け: Work 節 1 の `check` 相対パス失敗を `[1|1]` で開発計画へ追記（メモ移動時のサンドボックス権限エラーは実行環境制約のため記録のみ）。
 - 次: 上流・Palomar ともに既存の公開証明なし（`prior_art: none`）のため、ルール 6 に従い Palomar 申請（[dogfood/PUBLISH.md](../PUBLISH.md)）へ進む。
 
+## 投稿（Palomar 申請、2026-12-18）
+
+- 公開リポジトリ: [nyapicom/erdos98-upper-bound](https://github.com/nyapicom/erdos98-upper-bound)（Lean・Mathlib `v4.36.0`、commit `37b5e64225cc049589f2b4e37d98cde2b2afaf4a`）。
+  - `erdos97-three-unit-distance` から Lean 以外のテンプレートを写し、`.lake/packages` は `cp -c` で再利用、`lake-manifest.json` の `name` を `Erdos98UpperBound` に更新。
+  - `Challenge.lean` と `Erdos98UpperBound/Basic.lean` に上流の `Set.Triplewise`（`Triplewise`）・`NonTrilinear`・`NoFourConcyclic`・`InGeneralPosition`・`distanceSet`・`distinctDistances`・`h` と記法 `ℝ²` を配置（最小 5 import: `PiL2`, `Log.Basic`, `Set.Card`, `Sphere.Basic`, `Lattice.Nat`）。`comparator.json` の `definition_names` に 7 定義すべてを列挙。
+  - `Erdos98UpperBound/Plane.lean`（メモ `Plane.lean` から 5 件、`Erdos98UpperBound.PlaneGeom`）・`Erdos98UpperBound/Polynomial.lean`（メモ `Polynomial.lean` から `exists_eval_ne_zero_of_finset`、`Erdos98UpperBound.Poly`）・`Erdos98UpperBound/Proof.lean`（`exists_proj_noncocyclic` の未使用仮定 `he` を削除して整理）・`Solution.lean` をすべて `module` システムで構成。`lake build` 通過（警告は `Challenge.lean` の `sorry` のみ、`#print axioms` は `propext`・`Classical.choice`・`Quot.sound` のみ）。
+- 主張の照合: served 環境で `FormalConjectures.ErdosProblems.«98»` を import し、`check` で全 7 定義と `type_of% @Erdos98.erdos_98.variants.upper_bound` が `rfl` で一致することを確認。上流 `main` の `98.lean` と開いた PR にも既存証明なしを確認。
+- 申請前レビュー（read-only `research` / `flash` subagent）: blocking なし。軽微な表記提案（`README.md` の `exp(8 * L) ≤ exp(10 * L)` 明示）を反映。
+- `formalization.yaml`: Ruby 検証・テンプレート検査（16 runs / 83 assertions）・Lean ソース検査・v0.4 JSON スキーマ検証をすべて通過（`classification.arxiv: ["math.CO", "math.MG"]`、`classification.msc2020: ["52C10"]`、`automation.methods` に `Gemini 4 Neon` と `Gemini Flash` を明記）。
+- CI（run `50291625707`、全 4 ジョブ `success`、`lake comparator` 3m25s・`Build with Lean` 1m54s）および Palomar 事前検査（run `50291675953`、6m39s、`status: pass`、警告 0・エラー 0、`trust_level: high`、`nanoda`・`con-ron`・Lean default kernel 全通過）ともに一発通過。
+- Palomar 申請: submission `u89g2x67hdnf`（トークンは `/Users/admin/g/erdos30-preflight/secret/access_token.u89g2x67hdnf` に保存・表示は伏せた）。検証用タグと秘密 gist は削除済み。受付直後は `verifying`（Palomar run `50295135508` 実行待ち）。審査はふりかえり時に確認する。
+- 投稿時の friction: なし。
+
 ## 数字
 check: ?
 verify: 1
