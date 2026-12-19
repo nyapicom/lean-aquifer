@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-19（Erdős 110 `variants.de_bruijn_erdos` 完了：verify L1・メモ +3・friction 0。次は `[2/3 仮説: 図書館]` `memo:targets:108`）
+最終更新: 2026-12-19（Erdős 329 `variants.kruckeberg_1961` Plan 完了・骨組み `check` 通過。次は Work 2 節→Finish）
 
 ## 目標と今の進め方
 
@@ -27,7 +27,7 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [14 回目](retro/2026-12-19.md)）。
 
 1. 次:
-   - 現行 3 問サイクル（1 問目 110 `variants.de_bruijn_erdos` 完了）: `[2/3 仮説: 図書館]` `memo:targets:108` → `[3/3 規則]` `erdos:unproven:111`（完了後、ふりかえり 15 は定期作り直し＋外部類似システム調査）
+   - 現行 3 問サイクル（1 問目 110 `variants.de_bruijn_erdos` 完了）: `[2/3 仮説: 図書館]` 329 `variants.kruckeberg_1961`（`dogfood/Erdos329Kruckeberg.lean` Plan 完了・次は Work 2 節→Finish） → `[3/3 規則]` `erdos:unproven:111`（完了後、ふりかえり 15 は定期作り直し＋外部類似システム調査）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
