@@ -31,3 +31,10 @@
   - Section 2（2 補題）: `extend_kruckeberg`（1 ステップ拡張）、`exists_sidon_kruckeberg_bounds`（反復構成と上下の漸近評価）。
 - 150 行超の見込みのため、ルール 5a に従い Plan 完了で骨組み＋「次:」をコミットして `/clear` 区切りとする。
 - friction: なし（0 件）。
+
+## Work 節 1
+
+- 証明完了（4 補題、`L1: 4`・0 error・0 warning）: `Erdos329Kruckeberg.sidon_card_Ioc_le`、`Erdos329Kruckeberg.ratio_upper_case1`、`Erdos329Kruckeberg.ratio_upper_case2`、`Erdos329Kruckeberg.ratio_lower`。
+- 再利用メモ（`memo:Sidon`）: `AquiferMemo.isSidon_image_sub`、`AquiferMemo.sidon_card_le_sqrt_add_rpow_add_one`。
+- 主な検索・確認: `check(only=[Section 1])` 3 回（初回 `suggest=True`、修正時 `suggest=False`）＋全体 `check(suggest=False)` 1 回、`search(source="memo:Sidon")`（`limit=30`、および `name="isSidon_mono"`）、`search(name="ncard_image_of_injOn" / "rpow_le_rpow" / "Set.ncard_eq_toFinset_card Set.Finite.Ioc" / "Real.sqrt_mul Real.sqrt_sq Real.sqrt_le_sqrt" / "IsSidon")`（計 `check` 4・`search(query)` 0・`search(name)` 6・`search(source)` 2、`grep_outside` 0）。
+- friction: なし（0 件）。
