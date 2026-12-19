@@ -1,12 +1,17 @@
 /-
-Memo entries on finite simple graphs (Aquifer dogfooding, 2026-12).
-From the Erdős 91 n = 8 proof (dogfood/Erdos91Eight.lean). Apache-2.0.
+Memo entries on simple graphs (Aquifer dogfooding, 2026-12).
+From Erdős 91 n = 8 (dogfood/Erdos91Eight.lean) and Erdős 110 de Bruijn–Erdős
+(dogfood/Erdos110DeBruijnErdos.lean). Apache-2.0.
 -/
 import Mathlib.Combinatorics.SimpleGraph.Basic
+import Mathlib.Combinatorics.SimpleGraph.Coloring.Vertex
+import Mathlib.Combinatorics.SimpleGraph.Finsubgraph
+import Mathlib.Combinatorics.SimpleGraph.Subgraph
 import Mathlib.Data.Finset.Max
 import Mathlib.Tactic
 
-/-! General lemmas on finite simple graphs: leaf existence and independent sets in acyclic graphs. -/
+/-! General lemmas on simple graphs: leaf existence, independent sets in acyclic graphs,
+and finite subgraph colorability and chromatic number. -/
 
 namespace AquiferMemo
 
@@ -208,5 +213,80 @@ theorem forest_exists_indep_half {V : Type*} [DecidableEq V] (G : SimpleGraph V)
           · exact hnbr y (hS'sub (hI'sub hy))
           · intro hadj; exact hnbr x (hS'sub (hI'sub hx)) (G.symm.symm _ _ hadj)
           · exact hI'ind x hx y hy
+
+/-- If a simple graph `G` is not `k`-colorable, then `G` contains a finite subgraph `H` whose
+coercion `H.coe` is not `k`-colorable (de Bruijn–Erdős compactness). Use to reduce a lower bound
+on chromatic number or non-colorability of an infinite graph to a finite subgraph. -/
+theorem exists_finite_subgraph_not_colorable {V : Type*} (G : SimpleGraph V) (k : ℕ)
+    (hG : ¬ G.Colorable k) :
+    ∃ H : G.Subgraph, H.verts.Finite ∧ ¬ H.coe.Colorable k := by
+  by_contra hall
+  push Not at hall
+  have hcol : G.Colorable k :=
+    SimpleGraph.nonempty_hom_of_forall_finite_subgraph_hom (F := SimpleGraph.completeGraph (Fin k))
+      fun H hH => (hall H hH).some
+  exact hG hcol
+
+/-- If deleting a single vertex `v` from a subgraph `H` leaves a `k`-colorable subgraph
+`(H.deleteVerts {v}).coe`, then `H.coe` is `(k + 1)`-colorable. Use in vertex-deletion or minimal
+non-`k`-colorable subgraph arguments to bound the chromatic number by `k + 1`. -/
+theorem colorable_succ_of_deleteVerts_singleton {V : Type*} {G : SimpleGraph V}
+    (H : G.Subgraph) (v : V) (k : ℕ)
+    (hc : (H.deleteVerts {v}).coe.Colorable k) :
+    H.coe.Colorable (k + 1) := by
+  classical
+  obtain ⟨c⟩ := hc
+  refine ⟨⟨fun x =>
+    if hx : (x : V) = v then Fin.last k
+    else (c ⟨x.1, by simp [x.2, hx]⟩).castSucc, ?_⟩⟩
+  intro x y hxy
+  have hne : (x : V) ≠ (y : V) := fun h => H.coe.loopless.irrefl x (Subtype.ext h ▸ hxy)
+  by_cases hx : (x : V) = v
+  · have hy : (y : V) ≠ v := fun hy => hne (hx.trans hy.symm)
+    simp only [hx, hy, ↓reduceDIte]
+    exact (Fin.castSucc_ne_last _).symm
+  · by_cases hy : (y : V) = v
+    · simp only [hx, hy, ↓reduceDIte]
+      exact Fin.castSucc_ne_last _
+    · simp only [hx, hy, ↓reduceDIte]
+      have hadj : (H.deleteVerts {v}).coe.Adj
+          ⟨x.1, by simp [x.2, hx]⟩
+          ⟨y.1, by simp [y.2, hy]⟩ := by
+        simpa [SimpleGraph.Subgraph.deleteVerts_adj, x.2, y.2, hx, hy] using hxy
+      exact (Fin.castSucc_injective k).ne (c.map_rel hadj)
+
+/-- If a simple graph `G` is not `k`-colorable, then `G` contains a finite subgraph `H` with
+`H.coe.chromaticNumber = ((k + 1 : ℕ) : ℕ∞)`. Use to extract finite subgraphs of prescribed exact
+chromatic number `n ≥ 1` from a graph with infinite or sufficiently large chromatic number. -/
+theorem exists_finite_subgraph_chromaticNumber_eq {V : Type*} (G : SimpleGraph V) (k : ℕ)
+    (hG : ¬ G.Colorable k) :
+    ∃ H : G.Subgraph, H.verts.Finite ∧ H.coe.chromaticNumber = ((k + 1 : ℕ) : ℕ∞) := by
+  classical
+  have hex : ∃ m : ℕ, ∃ H : G.Subgraph,
+      H.verts.Finite ∧ H.verts.ncard = m ∧ ¬ H.coe.Colorable k := by
+    obtain ⟨H, hfin, hnc⟩ := exists_finite_subgraph_not_colorable G k hG
+    exact ⟨H.verts.ncard, H, hfin, rfl, hnc⟩
+  obtain ⟨H, hfin, hcard, hnc⟩ := Nat.find_spec hex
+  have hne : H.verts.Nonempty := by
+    by_contra hemp
+    rw [Set.not_nonempty_iff_eq_empty] at hemp
+    have : IsEmpty H.verts := by rw [hemp]; infer_instance
+    exact hnc (SimpleGraph.Colorable.of_isEmpty k)
+  obtain ⟨v, hv⟩ := hne
+  let H' := H.deleteVerts {v}
+  have hfin' : H'.verts.Finite := by
+    rw [SimpleGraph.Subgraph.deleteVerts_verts]
+    exact hfin.sdiff
+  have hlt : H'.verts.ncard < Nat.find hex := by
+    rw [← hcard, SimpleGraph.Subgraph.deleteVerts_verts]
+    exact Set.ncard_sdiff_singleton_lt_of_mem hv hfin
+  have hcol' : H'.coe.Colorable k := by
+    by_contra hnc'
+    exact Nat.find_min hex hlt ⟨H', hfin', rfl, hnc'⟩
+  have hcol : H.coe.Colorable (k + 1) :=
+    colorable_succ_of_deleteVerts_singleton H v k hcol'
+  refine ⟨H, hfin, ?_⟩
+  rw [Nat.cast_add, Nat.cast_one]
+  exact SimpleGraph.chromaticNumber_eq_iff_colorable_not_colorable.mpr ⟨hcol, hnc⟩
 
 end AquiferMemo
