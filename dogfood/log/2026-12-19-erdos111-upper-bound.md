@@ -36,3 +36,13 @@
 - 有効だったツール・検索: `search(name=...)` 8 回（`Cardinal.mk_Iio_lt`, `Cardinal.mk_ord_toType`, `Ordinal.type_toType`, `Cardinal.succ_aleph`, `Cardinal.le_aleph0_iff_set_countable`, `SimpleGraph.chromaticCardinal`, `WellOrderingRel.isWellOrder`）、`check` 4 回（初回 `suggest=True`、以後 `suggest=False`）。
 - 再利用したメモ: なし（0 件）。
 - friction: なし（0 件）。
+
+## Work 節 2
+
+- 証明済み（3 補題、追加 helper なし、`check(only=[節 2], suggest=False)` および全体 `check(suggest=False)` で 0 error / 0 warning / 0 style warning / 0 sorry）:
+  - `bipartiteDistance_le_of_shift_proj`: 有限集合 `F := hS.toFinset` 上の入出次数和 `∑ x ∈ X_S, deg x = 2 * n` と高次数端点集合 `A`（`A.card ≤ 2 * n / t`）を定義し、`V₁⁻ = {a ∉ A, b ∈ A}` と `V₁⁺ = {a ∈ A, b ∉ A}` 間の辺からなる二部グラフ `H ≤ G.induce S` を構成。`Sym2.map Subtype.val` の単射性（`Sym2.map.injective Subtype.val_injective`）経由で削除辺を `Bad ⊆ Bad₁ ∪ Bad₂ ∪ Bad₃`（それぞれ `≤ t * n`、`≤ A.card * n`、`≤ n * A.card`）で抑えて `t * n + 2 * (2 * n / t) * n` を導出。
+  - `hG_shiftSubgraph_le_nat`: `csSup_le'`、`Set.finite_of_ncard_ne_zero`、`Subtype.val_injective` により `bipartiteDistance_le_of_shift_proj` を `shiftSubgraph` と `t = Nat.sqrt n + 1` に適用。
+  - `hG_shiftSubgraph_isBigO`: `Asymptotics.IsBigO.of_bound 6`、`Nat.succ_le_succ_sqrt`、`Real.nat_sqrt_le_real_sqrt`、`Real.rpow_one_add'`、`Real.sqrt_eq_rpow` で `hG shiftSubgraph n ≤ 6 * n ^ (3 / 2)`（`n ≥ 1`）を示した。
+- 有効だったツール・検索: `search(name=...)` 10 回（`Erdos111.bipartiteDistance`, `Erdos111.hG`, `SimpleGraph.IsBipartite`, `SimpleGraph.Coloring.mk`, `Sym2.map.injective`, `Finset.card_eq_sum_card_fiberwise`, `Finset.card_le_card_of_injOn`, `Set.ncard_eq_toFinset_card`, `Nat.succ_le_succ_sqrt`, `Real.nat_sqrt_le_real_sqrt`, `Asymptotics.IsBigO.of_bound`, `Real.rpow_one_add'`, `Set.finite_of_ncard_ne_zero`）、`check` 4 回（初回 `only=[節 2], suggest=True`、編集後 `only=[節 2], suggest=False` 2 回、全体 `suggest=False` 1 回）。
+- 再利用したメモ: なし（0 件）。
+- friction: なし（0 件）。
