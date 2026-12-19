@@ -58,6 +58,11 @@
 - `formalization.yaml`: Ruby 検証・テンプレート検査（16 runs / 83 assertions）・Lean ソース検査・v0.4 JSON スキーマ検証をすべて通過（`classification.arxiv: ["math.CO", "math.MG"]`、`automation.methods` に `Gemini 4 Neon` と `Gemini Flash` を明記）。
 - CI（5m15s）および Palomar 事前検査（run `50259109992`、6m37s、`status: pass`、警告 0・エラー 0、`trust_level: high`）ともに一発通過。
 - Palomar 申請: submission `j8mpi64jtoyo`（トークンは `/Users/admin/g/erdos30-preflight/secret/access_token.j8mpi64jtoyo` に保存・表示は伏せた）。検証用タグと秘密 gist は削除済み。受付直後は `verifying`（Palomar run `50276448799` 実行中）。審査はふりかえり時に確認する。
+- Palomar 審査結果（2026-12-19 ふりかえり 15 で確認、`review-ready`、`codex:gpt-6.2-sol`、2026-12-19 01:43 UTC、`review_sha256: 8b016bd0...`）: `blocking_problems_identified: false`、**`has_nonblocking_warnings: true`**（3 件: abstract の 20 点記述を選択定理から分離、`sources` を `formalizes` → `independently-proves`、Petersen 二重被覆は 30 辺全域部分グラフであり exact degree 3 / full graph 一致は未検証）。
+- Palomar 再申請（2026-12-19、commit `7b0c16fc77e5dc6f409f1c1442d58d9484a8028f`）:
+  - 修正（`Model="flash"` subagent）: `formalization.yaml`・`README.md`・`Challenge.lean`・`Solution.lean`・`Erdos97ThreeUnitDistance/Proof.lean` の docstring/記述のみを更新し（Lean の宣言・型・証明本体は変更なし）、選択定理（点数未指定）と 20 点 witness の分離、`sources[0].relationship: "independently-proves"`、および 30 辺全域部分グラフ（最小次数 ≥3、残余ペア未検証）の正確な表現へ統一。ローカル `lake build`・`check-lean-sources.py`・Ruby 検証（16 runs / 83 assertions）・`formalization.yaml` v0.4 スキーマ検証を全通過。
+  - `publish-reviewer`（`Model="flash"`・読み取り専用）: blocking 不一致 0 件（`"No mismatches found."`）。
+  - CI（4m14s）および Palomar 事前検査（run `50435916555`、6m18s、`status: pass`、エラー 0・警告 0）通過後、再申請完了: submission `oqkkshkzeggs`（トークンは `/Users/admin/g/erdos30-preflight/secret/access_token.oqkkshkzeggs` に保存・非表示、検証用タグと秘密 gist は削除済み）。
 - 投稿時の friction: なし（上流定義・メモの転写は `# aquifer-copy:` で通過）。
 
 ## 数字
