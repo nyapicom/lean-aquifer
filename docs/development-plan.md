@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-19（Erdős 114 `variants.two` verify L1 完了・`Memo/HausdorffCurve.lean` 5 定理追加・PR #10573 既存証明のため投稿見送り、91 `nine` 再申請受理 `jq232vifzwe5`。次は [16 回目のふりかえり](retro/README.md) → `[1/3 規則]` `erdos:unproven:115`）
+最終更新: 2026-12-19（[ふりかえり 16](retro/2026-12-19-3.md) 完了: `p_max>150k` 5 件の作り直し適用、Palomar 91 `eight`・98 `upper_bound` 審査通過・自動登録 `POST /register` 送信、ADR 0033 拡張はふりかえり 17 まで保留。次は **改修の周 30（候補 4 件）** → `[1/3 規則]` `erdos:unproven:115`）
 
 ## 目標と今の進め方
 
@@ -20,29 +20,29 @@
 
 - 動いているもの: MCP の `search`（goal・出典・名前・言葉。`AQUIFER_NL_MATHLIB=on` で Mathlib も対象、ADR 0023。外部カタログ `source="catalog[:Topic]"` / `external_catalog` 21,731 件・Apache-2.0 6 ソース、ADR 0033）、`check`（候補・`did_you_mean`・`deprecated`・欠落インスタンス）、`verify`、`get`・`expand`・`resolve`、試行の記録
 - 証明済み: `dogfood/*.lean`（53 ファイル）。メモは `dogfood/Memo/*.lean` の 25 分野・計 800 件（`search(source="memo")`）
-- 進め方: [dogfood/README.md](../dogfood/README.md) 5a（役割別 subagent とモデル階層・Finish の `memo_sync.py` → 直接 `verify`・`memo:targets` 関連度順化・`metrics.py` 監視）
+- 進め方: [dogfood/README.md](../dogfood/README.md) 5a（1 セッション 1 仕事・Plan 後ハード停止 `/clear`・`lean-worker` は `flash` 既定・ADR 実装も `flash` 分割・メモ 1,000 行分割・`metrics.py` 監視）
 
 ## 次の作業
 
-進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [15 回目](retro/2026-12-19-2.md)）。
+進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [16 回目](retro/2026-12-19-3.md)）。
 
 1. 次:
-   - **[16 回目のふりかえり](retro/README.md)**（3 問サイクル完了: 111 `variants.lower` → 862 `lower_bound` → 114 `variants.two`；Palomar 申請 6 件の審査・登録確認、ADR 0033 パイロットの再利用効果・Palomar/`TauCeti` 拡張可否確認、改修候補の棚卸し）
-   - ふりかえり後: **`[1/3 規則]`** `search(source="erdos:unproven:115")` から番号順で最初の未証明 `research solved` 主張を選ぶ
+   - **改修の周 30**（`aquifer-fixer` バッチ・`Model="flash"`、Lean 設計が必要な場合のみ `inherit`）: 下の改修候補 4 件（費用計 10）を一掃し **4 → 0 件**にする
+   - 改修後（別セッション）: **`[1/3 規則]`** `search(source="erdos:unproven:115")` から番号順で最初の未証明 `research solved` 主張を選ぶ
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
 周 19〜29 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
 
-- `[1|5]` `verify` の `phase: audit` が `check` 11 秒のファイル（`Erdos114Two.lean`・`FormalConjectures` import）に対して 141〜150+ 秒かかり 150 秒制限でタイムアウトした（2026-12-19 Erdős 114 `variants.two` Finish）。
-- `[1|2]` `search(name=...)` に複数補題名を空白区切りで渡すと AND 検索になり空結果になる（2026-12-19 Erdős 114 `variants.two` Work 節 1）。
-- `[1|1]` 大規模メモファイル（`Memo/Sidon.lean` 2920 行・`own_imports`）への `check(..., only=[...])` が 1〜2 分かかり 90 秒で `restarting: true` に当たって再試行する（2026-12-19 Erdős 862 Finish）。
-- `[1|1]` Mathlib 改名 `NoAtoms` → `NullSingletonClass` が `search(module=..., name="NoAtoms")` で 0 件になる（2026-12-19 Erdős 114 `variants.two` Work 節 2）。
+- `[1|5]` `[Try]` `verify` の `phase: audit` が `check` 11 秒のファイル（`Erdos114Two.lean`・`FormalConjectures` import）に対して 141〜150+ 秒かかり 150 秒制限でタイムアウトした（111u・862 でも 115〜116 秒。原因調査＋高速化）。
+- `[2|2]` `[Try]` 大規模既存メモファイル（`Memo/Sidon.lean` 2,929 行・`Memo/Plane.lean` 2,844 行、`own_imports`）への `check(..., only=[...])` が 1〜2 分かかり 90 秒で `restarting: true` に当たる（862・91 `nine` Finish）。
+- `[1|2]` `[Try]` `search(name=...)` に複数補題名を空白区切りで渡すと AND 検索になり空結果になる（114 Work 節 1。AND 仕様は維持し、0 件時に並列呼び出し案内を返す）。
+- `[1|1]` `[Try]` Mathlib 改名 `NoAtoms` → `NullSingletonClass` が `search(module=..., name="NoAtoms")` で 0 件になる（114 Work 節 2。`mathlib_renames` 連携または案内）。
 
 ### 投稿の進行
 
-- 検証・審査待ち: Erdős 91 `variants.nine`（再申請 `jq232vifzwe5`、[nyapicom/erdos91-nine](https://github.com/nyapicom/erdos91-nine) `c8977ea12674f14c2ae00ed2601557576f638577`、旧 `tn1id744bssq` の警告 1 件を修正）、Erdős 97 `variants.three_unit_distance`（再申請 `oqkkshkzeggs`、[nyapicom/erdos97-three-unit-distance](https://github.com/nyapicom/erdos97-three-unit-distance) `7b0c16f`、旧 `j8mpi64jtoyo` の警告 3 件を修正）、Erdős 91 `variants.eight`（再申請 `va7umo28iv31`、[nyapicom/erdos91-eight](https://github.com/nyapicom/erdos91-eight) `9871939`、`awaiting-review`）、Erdős 98 `variants.upper_bound`（`u89g2x67hdnf`、[nyapicom/erdos98-upper-bound](https://github.com/nyapicom/erdos98-upper-bound) `37b5e64`、`awaiting-review` レンダリング待ち）
-- 登録発行待ち（審査通過・`POST /register` 送信済み、`registered_url` 発行後に上流 PR を自動作成）: Erdős 90 `sawin_lattice_reduction`（`exlpeeg5eoj0`、`0b35548`）、Erdős 82 `variants.F_upper_bound`（`lx1fnzvgw3zt`、`f7fbaf8`）
+- 検証・審査待ち: Erdős 91 `variants.nine`（再申請 `jq232vifzwe5`、[nyapicom/erdos91-nine](https://github.com/nyapicom/erdos91-nine) `c8977ea`、`awaiting-review`）、Erdős 97 `variants.three_unit_distance`（再申請 `oqkkshkzeggs`、[nyapicom/erdos97-three-unit-distance](https://github.com/nyapicom/erdos97-three-unit-distance) `7b0c16f`、`awaiting-review`）
+- 登録発行待ち（審査通過・警告 0・`POST /register` 送信済み、`registered_url` 発行後に上流 PR を自動作成）: Erdős 90 `sawin_lattice_reduction`（`exlpeeg5eoj0`、`0b35548`）、Erdős 82 `variants.F_upper_bound`（`lx1fnzvgw3zt`、`f7fbaf8`）、Erdős 91 `variants.eight`（`va7umo28iv31`、`9871939`、今回送信）、Erdős 98 `variants.upper_bound`（`u89g2x67hdnf`、`37b5e64`、今回送信）
 - 完了（登録・上流 PR マージ済み）: 30（#9195）・53（#9196）・59（#9197）・61 `erha89`（#9198）・`bnss23`（#9957）・`p5`（#10054）・65 `parts.i`（#10438）・80 `parts.i`（#10665）。70 `erdos_rado` は登録済み（上流は別証明 #8518）
 
 ## 保留中（測定）

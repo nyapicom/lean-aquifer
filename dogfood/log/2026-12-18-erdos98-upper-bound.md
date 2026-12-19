@@ -101,6 +101,7 @@
 - `formalization.yaml`: Ruby 検証・テンプレート検査（16 runs / 83 assertions）・Lean ソース検査・v0.4 JSON スキーマ検証をすべて通過（`classification.arxiv: ["math.CO", "math.MG"]`、`classification.msc2020: ["52C10"]`、`automation.methods` に `Gemini 4 Neon` と `Gemini Flash` を明記）。
 - CI（run `50291625707`、全 4 ジョブ `success`、`lake comparator` 3m25s・`Build with Lean` 1m54s）および Palomar 事前検査（run `50291675953`、6m39s、`status: pass`、警告 0・エラー 0、`trust_level: high`、`nanoda`・`con-ron`・Lean default kernel 全通過）ともに一発通過。
 - Palomar 申請: submission `u89g2x67hdnf`（トークンは `/Users/admin/g/erdos30-preflight/secret/access_token.u89g2x67hdnf` に保存・表示は伏せた）。検証用タグと秘密 gist は削除済み。受付直後は `verifying`（Palomar run `50295135508` 実行待ち）。審査はふりかえり時に確認する。
+- Palomar 審査通過・自動登録申請（2026-12-19 ふりかえり 16 で確認、`PUBLISH.md` §3 包括了承）: `u89g2x67hdnf` は `review-ready`（2026-12-19 03:22 UTC、`codex:gpt-6.2-sol`、`blocking_problems_identified: false`・`has_nonblocking_warnings: false`・コメントなし）。直前に `GET /api/review` の `review_sha256`（`beb5fc86…`）を確認して `POST /register` 送信（`{"ok":true}`）。`registered_url` 発行待ち（発行後に上流 PR を自動作成する）。
 - 投稿時の friction: なし。
 
 ## 数字

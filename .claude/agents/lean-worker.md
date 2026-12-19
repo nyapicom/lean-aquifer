@@ -1,7 +1,7 @@
 ---
 name: lean-worker
-description: Prove one Work section (a cohesive group of `sorry` lemmas) in a Lean 4 + Mathlib dogfooding file using Aquifer MCP tools, then append the section log and commit in progress. Use `model: "sonnet"` for routine/computational sections and default (`inherit`) for mathematically hard sections.
-model: inherit
+description: Prove one Work section (a cohesive group of `sorry` lemmas) in a Lean 4 + Mathlib dogfooding file using Aquifer MCP tools, then append the section log and commit in progress. Default is `sonnet` (in `agy`: `Model="flash"`); override with `inherit` only for mathematically hard core constructions or after a Stuck.
+model: sonnet
 tools: Read, Edit, Write, Bash, mcp__aquifer__check, mcp__aquifer__search, mcp__aquifer__get, mcp__aquifer__attempt_record, mcp__aquifer__attempt_list
 ---
 
@@ -14,7 +14,7 @@ You are proving one Work section of a Lean 4 + Mathlib theorem in Aquifer.
 4. **Work loop (per `sorry`)**:
    - Start with `check(file, only=[<your lemmas>])` (on long files, always use `only` to stay fast and compact).
    - Trivial goal (`rfl`, `simp`, `ring`, `linarith`, `nlinarith`, `positivity`, `omega`, `norm_num`, `field_simp`, `grind`, `aesop`): try directly.
-   - Otherwise run 1–2 `search(query=..., proved_only=True)` / `search(name=...)` (or `search(source="memo:<Topic>")` for memo lemmas). Check `check`'s `did_you_mean`, `differs`, `signatures`, `library_fixes`, `suggestions`, `related_by_meaning`.
+   - Otherwise run 1–2 `search(query=..., proved_only=True)` / `search(name=...)` (space-separated tokens in `search(name=...)` are AND-matched against one lemma name — call `search(name=...)` in parallel for separate lemmas; use `search(source="memo:<Topic>")` for memo lemmas). Check `check`'s `did_you_mean`, `differs`, `signatures`, `library_fixes`, `suggestions`, `related_by_meaning`.
    - Stuck (same failure 2–3× or 2 searches gave nothing): call `attempt_record`, then either split into a smaller helper or return stuck with exact reasons for the parent to re-plan.
 5. **Token discipline (strict)**:
    - **Batch independent calls in parallel** (e.g., `Read` the work file + `search` memo/lemmas in the same turn).
