@@ -221,3 +221,7 @@ fixed_now: 0
       （82 の投稿の 19 と同じ。補題の検索ではない読み取りも止まる）（費用: Bash 1）
   20. 雛形にした 82 のリポジトリの `lake-manifest.json` の `name` が 80 の `Erdos80Books` のままだった（82 から引き継いだ写し
       の漏れ。自分の誤り。動作には影響なし）
+
+### 2026-12-19 上流へのリンク
+
+- `registered_url` は `PALOMAR-2026-12-19-000138`（`https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-19-000138&version=1`、2026-12-19 11:02 UTC 登録）。上流 `main`（`ea085ee`）の `90.lean` および `unitDistNum`/`ℝ²` 定義に変更・競合 PR ともないことを確認し、`sawin_lattice_reduction` に `formal_proof using lean4 at` を足してローカルビルド（`lake build FormalConjectures/ErdosProblems/90.lean`）を通したうえで PR [#10831](https://github.com/google-deepmind/formal-conjectures/pull/10831)（ブランチ `nyapicom:erdos90-palomar`、commit `9f6902b`）を作成した
