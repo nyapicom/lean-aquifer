@@ -24,3 +24,15 @@
      - `t = Nat.sqrt n + 1` を代入して `hG shiftSubgraph n ≤ 6 * n^(3/2)` を得て `=O[Filter.atTop]` を示す。
 - 骨組み: `dogfood/Erdos111UpperBound.lean`（8 補題 `sorry`、主定理証明済み、`check(suggest=False)` 2 回で 0 error / 0 warning を確認）。
 - friction: なし（0 件）。
+
+## Work 節 1
+
+- 証明済み（5 補題、追加 helper なし、`check(only=[節 1], suggest=False)` で 0 error / 0 warning / 0 style warning）:
+  - `omega1_exists_strict_upper_bound`: `Cardinal.mk_Iio_lt` + `Ordinal.type_toType` + `Cardinal.mk_ord_toType` + `Cardinal.succ_aleph` + `Cardinal.le_aleph0_iff_set_countable` で各 `Set.Iic γ` の可算性から `⋃ γ ∈ B, Set.Iic γ` の可算性を導き、`Cardinal.aleph0_lt_aleph_one` と矛盾させて厳密上界を得た。
+  - `piVal_eq_of_first_diff`: `trichotomous_of WellOrderingRel` により最初の不一致座標の一意性から従う。
+  - `shiftSubgraph_chromaticCardinal_le`: `SimpleGraph.Coloring.mk piVal (fun h => h.2)` と `csInf_le (OrderBot.bddBelow _)`、`Cardinal.mk_ord_toType`。
+  - `shiftSubgraph_not_countable_colorable`: `classical` 下でファイバー署名 `Φ : X → Idx`、可算集合 `B i` の上界 `β i`、`(WellOrderingRel.isWellOrder (α := Idx)).wf.fix` による対角化 `fStar` を構成し、`β i₀ < α₂` となる 2 元の `piVal` が `α₂ ∈ B i₀` に属する矛盾を導出。
+  - `shiftSubgraph_chromaticCardinal_eq`: `le_antisymm` + `le_csInf` + `exists_injective_nat` により可算彩色非存在から `ℵ_ 1 ≤ shiftSubgraph.chromaticCardinal`。
+- 有効だったツール・検索: `search(name=...)` 8 回（`Cardinal.mk_Iio_lt`, `Cardinal.mk_ord_toType`, `Ordinal.type_toType`, `Cardinal.succ_aleph`, `Cardinal.le_aleph0_iff_set_countable`, `SimpleGraph.chromaticCardinal`, `WellOrderingRel.isWellOrder`）、`check` 4 回（初回 `suggest=True`、以後 `suggest=False`）。
+- 再利用したメモ: なし（0 件）。
+- friction: なし（0 件）。
