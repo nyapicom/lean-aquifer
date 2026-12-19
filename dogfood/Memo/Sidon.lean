@@ -2808,4 +2808,122 @@ theorem sidon_card_Ioc_le {A : Set ℕ} (hA : IsSidon A) (m x : ℕ) :
   rw [hcard]
   exact sidon_card_le_sqrt_add_rpow_add_one T x hT_sidon hT_sub
 
+open scoped Classical in
+/-- **Counting Sidon subsets of `{1, …, N}` from a modular Sidon set.** Given a modular Sidon
+set `S₁ ⊆ {1, …, M}` (injecting into `ZMod M`) and `k * M ≤ N`, choosing at most one lift
+`s + r * M` (`0 ≤ r < k`) per element `s ∈ S₁` produces `(k + 1) ^ S₁.card` distinct Sidon
+subsets of `{1, …, N}`. Use it to turn any modular Sidon set into an exponential lower bound on
+the total number of Sidon subsets of `{1, …, N}`. -/
+theorem card_sidon_subsets_ge_of_modSidon {M k N : ℕ} (hkM : k * M ≤ N)
+    (S₁ : Finset ℕ) (hS₁_sub : S₁ ⊆ Finset.Icc 1 M)
+    (hS₁_inj : Set.InjOn (Nat.cast : ℕ → ZMod M) (S₁ : Set ℕ))
+    (hS₁_sidon : ∀ a ∈ S₁, ∀ b ∈ S₁, ∀ c ∈ S₁, ∀ d ∈ S₁,
+      (a : ZMod M) + b = c + d → (a = c ∧ b = d) ∨ (a = d ∧ b = c)) :
+    (k + 1) ^ S₁.card ≤
+      ((Finset.Icc 1 N).powerset.filter (fun (A : Finset ℕ) => IsSidon (A : Set ℕ))).card := by
+  by_cases hS₁_empty : S₁ = ∅
+  · subst hS₁_empty
+    simp only [Finset.card_empty, pow_zero]
+    refine Finset.card_pos.mpr ⟨∅, Finset.mem_filter.mpr ⟨Finset.mem_powerset.mpr (Finset.empty_subset _), ?_⟩⟩
+    intro _ ha
+    simp at ha
+  obtain ⟨s₀, hs₀⟩ := Finset.nonempty_iff_ne_empty.mpr hS₁_empty
+  have hM : 0 < M := by
+    have := Finset.mem_Icc.mp (hS₁_sub hs₀)
+    omega
+  let sidonSubsets : Finset (Finset ℕ) :=
+    (Finset.Icc 1 N).powerset.filter (fun (A : Finset ℕ) => IsSidon (A : Set ℕ))
+  let lift : (S₁ → Option (Fin k)) → Finset ℕ := fun f =>
+    S₁.attach.biUnion (fun s => match f s with
+      | none => ∅
+      | some r => {s.1 + r.1 * M})
+  have hmem : ∀ f, lift f ∈ sidonSubsets := by
+    intro f
+    rw [Finset.mem_filter, Finset.mem_powerset]
+    refine ⟨?_, ?_⟩
+    · intro x hx
+      simp only [lift, Finset.mem_biUnion, Finset.mem_attach, true_and, Subtype.exists] at hx
+      rcases hx with ⟨a, ha, hxa⟩
+      cases hf : f ⟨a, ha⟩ with
+      | none => simp [hf] at hxa
+      | some r =>
+        simp only [hf, Finset.mem_singleton] at hxa
+        subst hxa
+        have ha_mem := Finset.mem_Icc.mp (hS₁_sub ha)
+        have hr : r.1 + 1 ≤ k := r.2
+        have hle : a + r.1 * M ≤ N := by
+          calc a + r.1 * M ≤ M + r.1 * M := by linarith [ha_mem.2]
+            _ = (r.1 + 1) * M := by ring
+            _ ≤ k * M := Nat.mul_le_mul_right M hr
+            _ ≤ N := hkM
+        exact Finset.mem_Icc.mpr ⟨by omega, hle⟩
+    · let g : ℕ → ℕ := fun s =>
+        if hs : s ∈ S₁ then match f ⟨s, hs⟩ with
+          | none => 0
+          | some r => r.1
+        else 0
+      have hsub_lift : lift f ⊆ S₁.image (fun s => s + M * g s) := by
+        intro x hx
+        simp only [lift, Finset.mem_biUnion, Finset.mem_attach, true_and, Subtype.exists] at hx
+        rcases hx with ⟨s, hs, hxs⟩
+        cases hf : f ⟨s, hs⟩ with
+        | none => simp [hf] at hxs
+        | some r =>
+          simp only [hf, Finset.mem_singleton] at hxs
+          refine Finset.mem_image.mpr ⟨s, hs, ?_⟩
+          simp only [g, hs, ↓reduceDIte, hf]
+          rw [Nat.mul_comm, hxs]
+      exact isSidon_mono hsub_lift (isSidon_image_add_mul_of_modSidon hS₁_sidon g)
+  have hinj : Function.Injective (fun f : S₁ → Option (Fin k) =>
+      (⟨lift f, hmem f⟩ : sidonSubsets)) := by
+    have hsome : ∀ (f g : S₁ → Option (Fin k)), lift f = lift g →
+        ∀ s (r : Fin k), f s = some r → g s = some r := by
+      intro f g hfg ⟨s, hs⟩ r hfs
+      have hmem_lift : s + r.1 * M ∈ lift g := by
+        rw [← hfg]
+        simp only [lift, Finset.mem_biUnion, Finset.mem_attach, true_and, Subtype.exists]
+        exact ⟨s, hs, by simp [hfs]⟩
+      simp only [lift, Finset.mem_biUnion, Finset.mem_attach, true_and, Subtype.exists] at hmem_lift
+      rcases hmem_lift with ⟨t, ht, hmem_t⟩
+      cases hgt : g ⟨t, ht⟩ with
+      | none => simp [hgt] at hmem_t
+      | some q =>
+        simp only [hgt, Finset.mem_singleton] at hmem_t
+        have hmod : (s : ZMod M) = (t : ZMod M) := by
+          have hcast := congrArg (Nat.cast : ℕ → ZMod M) hmem_t
+          simpa [ZMod.natCast_self] using hcast
+        have hst : s = t := hS₁_inj hs ht hmod
+        subst hst
+        have hrq_mul : r.1 * M = q.1 * M := by omega
+        have hrq : r = q := Fin.ext (Nat.eq_of_mul_eq_mul_right hM hrq_mul)
+        simpa [hrq] using hgt
+    intro f g hfg
+    have hfg' : lift f = lift g := congrArg Subtype.val hfg
+    funext s
+    cases hf : f s with
+    | none =>
+      cases hg : g s with
+      | none => rfl
+      | some q => exact absurd (hsome g f hfg'.symm s q hg) (by simp [hf])
+    | some r => exact (hsome f g hfg' s r hf).symm
+  calc (k + 1) ^ S₁.card
+      = Fintype.card (S₁ → Option (Fin k)) := by
+          simp [Fintype.card_option, Fintype.card_fin]
+    _ ≤ Fintype.card sidonSubsets := Fintype.card_le_of_injective _ hinj
+    _ = sidonSubsets.card := Fintype.card_coe _
+
+open scoped Classical in
+/-- **Counting Sidon subsets of `{1, …, N}` from Bose–Chowla.** For any prime `p` and integers
+`k, N` with `k * (p ^ 2 - 1) ≤ N`, there are at least `(k + 1) ^ p` Sidon subsets of `{1, …, N}`
+(combining `card_sidon_subsets_ge_of_modSidon` with `exists_modSidon_Icc_card_prime`). Use it
+for exponential lower bounds on the total number of Sidon subsets of `{1, …, N}` (e.g., `k = 4`
+gives `5 ^ p`). -/
+theorem card_sidon_subsets_ge_of_prime {p k N : ℕ} (hp : Nat.Prime p)
+    (hN : k * (p ^ 2 - 1) ≤ N) :
+    (k + 1) ^ p ≤
+      ((Finset.Icc 1 N).powerset.filter (fun (A : Finset ℕ) => IsSidon (A : Set ℕ))).card := by
+  have : Fact (Nat.Prime p) := ⟨hp⟩
+  obtain ⟨S₁, hsub, hcard, hinj, hsidon⟩ := exists_modSidon_Icc_card_prime p
+  simpa [hcard] using card_sidon_subsets_ge_of_modSidon hN S₁ hsub hinj hsidon
+
 end AquiferMemo
