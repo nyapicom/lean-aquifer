@@ -2,9 +2,9 @@
 
 AI に難しい数学を解かせる外部のシステムから、Aquifer の設計に効く知見を拾う置き場所。ふりかえり（[README](retro/README.md) 層 1）で 3 回ごとに新しい公開を調べ、ここを書き換える。各項目は「何をしているか → Aquifer との対応 → 取り入れる候補」の順で、論文に書かれていないことは書かない。
 
-最終更新: 2026-12-18（Gemini 4 Neon、ふりかえり 12）
+最終更新: 2026-12-19（Gemini 4 Neon、ふりかえり 15）
 
-## AlphaProof Nexus（Google DeepMind、arXiv 2605.22763、2026-05）
+## AlphaProof Nexus（Google DeepMind、arXiv 2605.22763、2026-05／*Science* 2026-10）
 
 - 構成: Lean の骨組み（`sorry` 入りの sketch）を Gemini の prover が直し、残った `sorry` を AlphaProof に投げる。証明・反証・失敗が返る。sketch は共有の集団データベースに入り、評価役の Elo で親を選ぶ。formal-conjectures の Erdős 353 主張で 9 件、OEIS の予想 44 件を証明（1 問あたり数百ドル）
 - Global Goal Caching（付録 A.1）: sketch の各 `sorry` の「Lean の文脈 + ターゲットの厳密な deep hash」をキーに、証明済み・反証済みの結果（タクティク列）を引いて差し込む。正規化の記述はない。範囲は 1 回の実行（集団）の中だけ。ヒット率・節約の数字はない。AlphaProof の失敗は文章にしてその subgoal に結び付け、後の prompt に出す（再利用の結果としては持たない）
@@ -63,6 +63,26 @@ AI に難しい数学を解かせる外部のシステムから、Aquifer の設
 - 構成: Mathlib 外の研究数学（STOC 論文 5 本・PutnamBench 32 問）を一般用途 LLM のオーケストレータ＋特化エージェントで自動形式化。新定義の候補ごとに **Auxiliary Lemma technique**（簡単な補助補題の証明しやすさを定義の質の代理指標にして候補を選ぶ）を用い、査読済み STOC 論文の証明ギャップも検出して修正版を証明
 - Aquifer との対応: Plan で自前の中間定義を導入する段に対応（AlphaProof Nexus の test lemma・LeanMarathon の Target-Reviewer と同系統）
 - 取り入れる候補: Work 途中で自前定義を作り直す friction が記録に 2 回以上出たら、Plan に「定義の使いやすさを試す 1〜2 行の補助補題を先に通す」手順を入れる
+
+## Paper2Lean（Shanghai Jiao Tong University、arXiv 2611.26272、2026-11）
+
+- 構成: 数学論文全体を OCR・抽出から依存グラフ化し、主張形式化・意味検証と修復・証明構築・統合の特化エージェントで Lean 4 プロジェクトへ変換するエンドツーエンド枠組み。各部品のインターフェースを Lean コンパイルゲートで検証・凍結してから後続を並列証明する。最適化論文 20 本（OptPaper-20: 494 ファイル・110,910 行）が `sorry` なしでコンパイル通過
+- 知見: コンパイル通過と意味的忠実性は別問題であり、自動検証を通った後でも人手監査で仮定の脱落や結論の微妙なずれが見つかり修復が必要だった
+- Aquifer との対応: 骨組みの `sorry` 宣言を固定して節ごとに `lean-worker` を回す構成と一致。また Palomar 審査（91 `eight`・91 `nine`・97u）で連続した「選択定理の結論範囲と証明中の中間結果の混同」と同根の課題
+- 取り入れる候補: 論文全体の多ファイル形式化へ広げる際に、インターフェース凍結と意味検証修復の段を参照する
+
+## Knowledge Compression and Reuse in AI and Human Contributions to Mathematics（arXiv 2612.04372、2026-12）
+
+- 構成: Mathlib 上で人間と AI エージェントの貢献を比較し、数学的知識の圧縮を Conceptual・Technical・Deductive の 3 次元で整理したうえで、一般補題へ切り出さずモノリシックに書き下した度合いを **compression debt（圧縮負債）** として定量化
+- 知見: 問題の複雑さを揃えても AI の証明は人間より長くモジュール化が弱くなりがちであり、圧縮負債が大きい定理ほど人間も AI も後から再利用しにくい
+- Aquifer との対応: 中核 C（図書館: `memo-mover` で問題固有の定義・仮定を外して `AquiferMemo.*` の一般補題へ切り出す仕組み）の直接的な裏付け。Erdős 110→111、98→107、30/41/329L→329K で問題横断再利用が起きているのは圧縮負債を都度払っているため
+- 取り入れる候補: メモが 1,000 件に近づいた段階で、トピック内の重複・冗長なメモ補題を整理統合して圧縮負債を下げる定期手入れ（DreamProver の整理と同系統）を候補に入れる
+
+## Aria（arXiv 2510.04520、ICLR 2026）
+
+- 構成: 予想レベルの自動形式化向けに、2 段階 Graph-of-Thought（トップダウンで非形式的主張を概念の依存グラフに分解→`LeanSearch` で Mathlib 定義へ接地→見つからない定義をボトムアップ合成）と、語レベルの接地検証器 `AriaScorer` を組み合わせる。ProofNet 68.5%（コンパイル 91.6%）・FATE-X 44.0%（既存 24.0%）・Homological Conjectures 42.9%（既存 0%）
+- Aquifer との対応: Plan で未定義概念を Mathlib・メモから引き、無い定義だけを自前導入する段に対応
+- 取り入れる候補: 自前定義を導入する問題で Mathlib 既存定義の見落とし・再定義 friction が 2 回以上出たら、Plan の定義確認手順に「概念分解→`search` 接地」のチェックを入れる
 
 ## その他（2026-12 の検索で見つけたもの）
 

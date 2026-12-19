@@ -56,8 +56,8 @@ Triggered when the same approach fails 2–3×, the same error recurs twice, or 
 After Plan and after Finish (commit in progress with a 1–3 line `次:` note at the top of the work file) and tell the user they can `/clear`.
 
 ### 5. Finish
-- **Memo move**: delegate to `memo-mover` (`sonnet` / `agy`: `Model="flash"`). It selects general, reusable lemmas (dropping problem-specific hypotheses/definitions, writing "what + when to use" docstrings), checks minimal imports via `check(work_file, imports=layout.imports, only=[...], suggest=False)`, edits `dogfood/Memo/<Topic>.lean`, runs `memo_sync.py`, verifies `work_file`, commits, and runs `memo_sync.py --provenance`.
-- **Parent**: runs `verify(file, declaration)` (must be `L1` with standard axioms), writes `## 数字` in the log, triages friction into `docs/development-plan.md`, updates current state, and commits.
+- **Memo move**: delegate to `memo-mover` (`sonnet` / `agy`: `Model="flash"`). It selects general, reusable lemmas (dropping problem-specific hypotheses/definitions, writing "what + when to use" docstrings), checks minimal imports via `check(work_file, imports=layout.imports, only=[...], suggest=False)`, edits `dogfood/Memo/<Topic>.lean` and `work_file`, verifies added lemmas with `check(Memo/<Topic>.lean, only=[...], suggest=False)`, and logs `## Finish（メモ、subagent）` (leave `memo_sync.py` and git commit to the parent).
+- **Parent**: runs `dogfood/memo_sync.py`, then directly runs `verify(file, declaration)` (must be `L1` with standard axioms; skip redundant full-file `check` unless `verify` fails), writes `## 数字` in the log, triages friction into `docs/development-plan.md`, commits everything together, and runs `dogfood/memo_sync.py --provenance`.
 
 ## Session log
 One file `dogfood/log/<date>-<target>.md`: result & selection basis (`仮説` or `規則`), per-phase key queries/outcomes, numbered `friction` with cost (`（費用: ...）`; omit environment-boundary sandbox retries like `memo_sync.py` `~/.elan`), and the `## 数字` block (`dogfood/README.md`).

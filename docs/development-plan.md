@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-19（Erdős 111 `variants.lower_bound` 証明完了・verify L1・メモ再利用 1・メモ +2。3 問サイクル完了、次はふりかえり 15）
+最終更新: 2026-12-19（ふりかえり 15・定期作り直し＋外部調査完了。次は改修の周 29 → 次の 3 問サイクル `[1/3 規則]` `erdos:unproven:111`）
 
 ## 目標と今の進め方
 
@@ -20,25 +20,27 @@
 
 - 動いているもの: MCP の `search`（goal・出典・名前・言葉。`AQUIFER_NL_MATHLIB=on` で Mathlib も対象、ADR 0023）、`check`（候補・`did_you_mean`・`deprecated`・欠落インスタンス）、`verify`、`get`・`expand`・`resolve`、試行の記録
 - 証明済み: `dogfood/*.lean`（50 ファイル）。メモは `dogfood/Memo/*.lean` の 22 分野・計 749 件（`search(source="memo")`）
-- 進め方（ADR 0032・ふりかえり 12〜14）: 役割別 subagent とモデル階層（難所は最上位、探索反復・定型 Work・論文読み・メモ移動・改修バッチ・投稿構築＆レビューは軽量モデル: Claude `sonnet` / `agy` は `Model="flash"` 明示）、親探索上限 ~15 ターン／~100k・150 行超または親 >80k の Plan 後 `/clear`（小問題でも >80k は委譲か `/clear`）・Finish 後 >80k 投稿の fresh subagent 分離、並列呼び出し・`Edit` 差分編集・部分読込、`metrics.py` で前回ふりかえり以降の `p_max`・`nonTop`・`serial` を自動監視
+- 進め方: [dogfood/README.md](../dogfood/README.md) 5a（役割別 subagent とモデル階層・Finish の `memo_sync.py` → 直接 `verify`・`memo:targets` 関連度順化・`metrics.py` 監視）
 
 ## 次の作業
 
-進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [14 回目](retro/2026-12-19.md)）。
+進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [15 回目](retro/2026-12-19-2.md)）。
 
 1. 次:
-   - **ふりかえり 15**（3 問サイクル完了: 110 `variants.de_bruijn_erdos`・329 `variants.kruckeberg_1961`・111 `variants.lower_bound`。定期作り直し＋外部類似システム調査）
-   - ふりかえり 15 の後: `[1/3 規則]` `erdos:unproven:111`（`variants.upper_bound_existence`〜）
+   - **改修の周 29**（`aquifer-fixer` 1 バッチ・`Model="flash"`、下の 2 件を修正し候補 2 → 0 件へ）
+   - 周 29 の後: **`[1/3 規則]`** `erdos:unproven:111`（`variants.upper_bound_existence`〜）。なお Palomar `j8mpi64jtoyo`（97u）・`tn1id744bssq`（91 `nine`）は非ブロッキング警告ありで審査通過済み（そのまま登録同意するか警告修正再申請するかユーザー判断待ち）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
 周 19〜28 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
 
 - `[1|1]` `check(file=<import 行なしスニペット>, imports=[...])` で `imports` 上書きが効かず型クラス解決に失敗する（Erdős 111 `memo-mover`）
+- `[1|1]` `[Try]` `prior_art.work_proof` がプライム記号 `'` を含むバッククォート主張名（`Erdos158IsSidonLog.lean`: `` (`variants.isSidon'`) ``）を拾えず `erdos:158`・`memo:targets` に再出現する（Erdős 329 選定時・MCP 再現済み）
 
 ### 投稿の進行
 
-- 検証・審査待ち: Erdős 91 `variants.eight`（再申請 `va7umo28iv31`、[nyapicom/erdos91-eight](https://github.com/nyapicom/erdos91-eight) `9871939`、旧 `3gg2aft32yyr` の blocking 指摘を修正し再申請）、Erdős 98 `variants.upper_bound`（`u89g2x67hdnf`、[nyapicom/erdos98-upper-bound](https://github.com/nyapicom/erdos98-upper-bound) `37b5e64`、`awaiting-review`）、Erdős 97 `variants.three_unit_distance`（`j8mpi64jtoyo`、[nyapicom/erdos97-three-unit-distance](https://github.com/nyapicom/erdos97-three-unit-distance) `3816156`、`awaiting-review`）、Erdős 91 `variants.nine`（`tn1id744bssq`、[nyapicom/erdos91-nine](https://github.com/nyapicom/erdos91-nine) `ffb5848`、`awaiting-review`）
+- 審査通過・非ブロッキング警告あり（登録同意／警告修正再申請の判断待ち）: Erdős 97 `variants.three_unit_distance`（`j8mpi64jtoyo`、[nyapicom/erdos97-three-unit-distance](https://github.com/nyapicom/erdos97-three-unit-distance) `3816156`、警告 3 件: 20 点 witness と選択定理の分離・`sources` を `independently-proves`・30 辺全域部分グラフと完全グラフの区別）、Erdős 91 `variants.nine`（`tn1id744bssq`、[nyapicom/erdos91-nine](https://github.com/nyapicom/erdos91-nine) `ffb5848`、警告 1 件: 選択定理 `¬ UniqueMinimizer 9` と最小値 4・具体構成の分離）
+- 検証・審査待ち: Erdős 91 `variants.eight`（再申請 `va7umo28iv31`、[nyapicom/erdos91-eight](https://github.com/nyapicom/erdos91-eight) `9871939`、`awaiting-review`）、Erdős 98 `variants.upper_bound`（`u89g2x67hdnf`、[nyapicom/erdos98-upper-bound](https://github.com/nyapicom/erdos98-upper-bound) `37b5e64`、`awaiting-review` レンダリング待ち）
 - 登録発行待ち（審査通過・`POST /register` 送信済み、`registered_url` 発行後に上流 PR を自動作成）: Erdős 90 `sawin_lattice_reduction`（`exlpeeg5eoj0`、`0b35548`）、Erdős 82 `variants.F_upper_bound`（`lx1fnzvgw3zt`、`f7fbaf8`）
 - 完了（登録・上流 PR マージ済み）: 30（#9195）・53（#9196）・59（#9197）・61 `erha89`（#9198）・`bnss23`（#9957）・`p5`（#10054）・65 `parts.i`（#10438）・80 `parts.i`（#10665）。70 `erdos_rado` は登録済み（上流は別証明 #8518）
 
