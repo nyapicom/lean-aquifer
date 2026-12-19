@@ -524,7 +524,7 @@ class NLIndex:
         names = [r["name"] for r in out if r["corpus"] == "mathlib"]
         if not names:
             return out
-        r = await lean.request({"op": "decl_brief", "names": names})
+        r = await getattr(lean, "request_mathlib", lean.request)({"op": "decl_brief", "names": names})
         if not r.get("ok"):
             raise ValueError(r.get("error", "decl_brief failed"))
         brief = {b["name"]: b for b in r["decls"]}

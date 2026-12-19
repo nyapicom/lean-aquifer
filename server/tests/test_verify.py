@@ -70,6 +70,40 @@ class VerifyFileTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result.get("timed_out"), result)
         self.assertIn("timed out", result["error"])
 
+    async def test_stdout_commands_do_not_corrupt_audit(self):
+        source = (
+            '#eval IO.println "not json"\n'
+            '#check Nat\n'
+            'theorem task : True := True.intro\n'
+        )
+        result = await self.verify(source)
+        self.assertTrue(result["passed"], result)
+        self.assertTrue(result["compiled"], result)
+        self.assertEqual(result["trust"], "L1")
+
+    async def test_compile_error_reports_messages(self):
+        result = await self.verify("theorem task : 1 = 2 := rfl\n")
+        self.assertFalse(result["passed"], result)
+        self.assertFalse(result["compiled"], result)
+        self.assertEqual(result["phase"], "compile")
+        self.assertTrue(result["messages"], result)
+        self.assertEqual(result["messages"][0]["line"], 1)
+
+    async def test_inspect_op_origin_module(self):
+        import asyncio
+        import json
+        req = json.dumps({"op": "inspect", "name": "AquiferTest.VerifyFixture.marker_eq",
+                          "origin_module": "AquiferTest.VerifyFixture", "forbidden": []}) + "\n"
+        proc = await asyncio.create_subprocess_exec(
+            "lake", "env", str(SERVE), "--modules", "AquiferTest.VerifyFixture",
+            cwd=str(PROJECT), stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        out, err = await proc.communicate(req.encode())
+        self.assertEqual(proc.returncode, 0, err.decode())
+        res = json.loads(out.decode())
+        self.assertTrue(res["passed"], res)
+        self.assertEqual(res["trust"], "L1")
+
 
 if __name__ == "__main__":
     unittest.main()

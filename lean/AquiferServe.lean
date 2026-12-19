@@ -62,13 +62,16 @@ def Server.brief (s : Server) (i : Nat) : IO Json := do
     ("trust", trust), ("axioms", axioms),
     ("sources", toJson (e.sources.map (·.id)))]
 
-def Server.ppType (s : Server) (n : Name) : IO String := do
-  match s.env.find? n with
+def ppTypeIn (env : Environment) (heartbeats : Nat) (n : Name) : IO String := do
+  match env.find? n with
   | none => return "?"
   | some ci =>
-    match ← runMeta s.env s.heartbeats (ppTypeExpr ci.type) with
+    match ← runMeta env heartbeats (ppTypeExpr ci.type) with
     | .ok t => return t
     | .error e => return s!"<pp failed: {e}>"
+
+def Server.ppType (s : Server) (n : Name) : IO String :=
+  ppTypeIn s.env s.heartbeats n
 
 def Server.ppDefValue? (s : Server) (n : Name) (maxLen : Nat := 300) : IO (Option (String × String)) := do
   if s.env.isProjectionFn n then return none
@@ -441,25 +444,35 @@ def Server.proofStats (s : Server) (req : Json) : IO Json := do
   return Json.mkObj [("ok", true), ("local_theorems", thms), ("local_defs", defs),
     ("uses_sorry", usesSorry), ("statement_local_constants", toJson (stmtLocal.map toString))]
 
-/-- Audit a declaration imported from an actually compiled file. Unlike `get`, this does not
-require an index entry. Used by the final-file verifier in a fresh process. -/
-def Server.inspect (s : Server) (req : Json) : IO Json := do
+/-- Audit a theorem in `env`. If `requireLocal` is true, require `name` to be declared in the
+current module (not in any imported module). Otherwise if `origin_module` is set in `req`,
+require `name` to come from that imported module. -/
+def inspectEnv (env : Environment) (heartbeats : Nat) (req : Json)
+    (requireLocal : Bool := false) : IO Json := do
   let some name := (req.getObjValAs? String "name").toOption | return err "missing name"
   let n := name.toName
-  let some ci := s.env.find? n | return err s!"declaration not found: {name}"
-  if let .ok origin := req.getObjValAs? String "origin_module" then
-    let actual := (s.env.getModuleIdxFor? n).map fun i => s.env.header.moduleNames[i.toNat]!
+  let some ci := env.find? n | return err s!"declaration not found: {name}"
+  if requireLocal then
+    if (env.getModuleIdxFor? n).isSome then
+      return err s!"{name} was not declared in the submitted file"
+  else if let .ok origin := req.getObjValAs? String "origin_module" then
+    let actual := (env.getModuleIdxFor? n).map fun i => env.header.moduleNames[i.toNat]!
     unless actual == some origin.toName do return err s!"{name} was not declared in the submitted file"
   unless ci matches .thmInfo _ do return err "the verification target must be a theorem"
-  let .ok axs ← runMeta s.env s.heartbeats (collectAxioms n)
+  let .ok axs ← runMeta env heartbeats (collectAxioms n)
     | return err s!"could not collect axioms of {name}"
-  let trust := axiomTrust s.env axs
+  let trust := axiomTrust env axs
   let forbidden := ((req.getObjValAs? (Array String) "forbidden").toOption.getD #[]).foldl
     (fun acc a => acc.insert a.toName) ({} : NameSet)
-  let usesForbidden := !forbidden.isEmpty && usesForbidden s.env forbidden n
-  return Json.mkObj [("ok", true), ("name", name), ("type", ← s.ppType n),
+  let usesForbidden := !forbidden.isEmpty && usesForbidden env forbidden n
+  return Json.mkObj [("ok", true), ("name", name), ("type", ← ppTypeIn env heartbeats n),
     ("axioms", toJson (axs.map toString)), ("trust", trust), ("uses_forbidden", usesForbidden),
     ("passed", (trust == "L1" || trust == "L2") && !usesForbidden)]
+
+/-- Audit a declaration imported from an actually compiled file. Unlike `get`, this does not
+require an index entry. Used by the final-file verifier in a fresh process. -/
+def Server.inspect (s : Server) (req : Json) : IO Json :=
+  inspectEnv s.env s.heartbeats req (requireLocal := false)
 
 /-- Notation and core classes whose docstrings say nothing about a statement's subject. -/
 def nlSkipConst (n : Name) : Bool :=
@@ -762,10 +775,31 @@ def argValues (args : List String) (flag : String) : List String :=
   | f :: v :: rest => if f == flag then v :: argValues rest flag else argValues (v :: rest) flag
   | _ => []
 
+/-- Standalone compile-and-audit in a single process: loads imports once via `Elab.runFrontend`,
+then audits the target declaration directly in the resulting environment. -/
+unsafe def runVerify (args : List String) (heartbeats : Nat) : IO UInt32 := do
+  let [srcPath, modStr, auditPath] := args
+    | IO.eprintln "usage: aquifer-serve --verify <src.lean> <ModName> <audit.json>"
+      return 1
+  let line ← (← IO.getStdin).getLine
+  let some req := (Json.parse line.trimAsciiEnd.toString).toOption
+    | IO.eprintln "invalid audit request JSON"
+      return 1
+  initSearchPath (← findSysroot)
+  enableInitializersExecution
+  let input ← IO.FS.readFile srcPath
+  let some env ← Elab.runFrontend input {} srcPath modStr.toName (jsonOutput := true)
+    | return 1
+  let res ← inspectEnv env heartbeats req (requireLocal := true)
+  IO.FS.writeFile auditPath res.compress
+  return 0
+
 unsafe def main (args : List String) : IO UInt32 := do
   let t0 ← IO.monoMsNow
-  let modules := (argValues args "--modules").headD "Mathlib" |>.splitOn ","
   let heartbeats := ((argValues args "--heartbeats").head? >>= String.toNat?).getD 200000
+  if let "--verify" :: rest := args then
+    return ← runVerify rest heartbeats
+  let modules := (argValues args "--modules").headD "Mathlib" |>.splitOn ","
   initSearchPath (← findSysroot)
   enableInitializersExecution
   let env ← importModules (modules.toArray.map fun m => { module := m.toName }) {} (loadExts := true)

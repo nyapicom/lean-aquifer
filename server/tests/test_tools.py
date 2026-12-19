@@ -409,6 +409,38 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(big_detail["modules"]["AquiferMemo.Big"][0], {"name": "sidon_00", "type": "T(sidon_00)"})
         self.assertEqual(len(big_detail["modules"]["AquiferMemo.Big"]), 60)
 
+    async def test_multi_token_empty_name_search_includes_and_hint(self):
+        # Fix cycle 30 (Erdos 114 Work 1): empty multi-lemma search(name=...) or
+        # search(module=..., name=...) explains AND matching and suggests parallel calls.
+        def answer(req):
+            if req["op"] == "names":
+                if "Real.sin_sq Real.cos_sq" in req["queries"]:
+                    return {"ok": True, "results": [
+                        {"query": q, "candidates": [{"name": "Real.sin_sq_add_cos_sq", "type": "T"}]
+                         if q == "Real.sin_sq Real.cos_sq" else []}
+                        for q in req["queries"]]}
+                return {"ok": True, "results": [{"query": q, "candidates": []} for q in req["queries"]]}
+            if req["op"] == "decl_brief":
+                return {"ok": True, "decls": []}
+            return {"ok": True, "kind": "module", "modules": {
+                "Mathlib.MeasureTheory.Measure.Hausdorff": ["MeasureTheory.Measure.nullSingletonClass_hausdorff"]}}
+
+        server = SimpleNamespace(request=AsyncMock(side_effect=answer))
+        with patch.object(main, "lean", server, create=True):
+            empty_multi = await main.search(name="lemma_a lemma_b")
+            empty_single = await main.search(name="nonexistent_lemma")
+            nonempty_multi = await main.search(name="Real.sin_sq Real.cos_sq")
+            mod_empty_multi = await main.search(
+                module="Mathlib.MeasureTheory.Measure.Hausdorff", name="lemma_a lemma_b")
+        self.assertEqual(empty_multi["results"], [])
+        self.assertIn("AND", empty_multi["hint"])
+        self.assertIn("parallel", empty_multi["hint"])
+        self.assertNotIn("hint", empty_single)
+        self.assertNotIn("hint", nonempty_multi)
+        self.assertEqual(mod_empty_multi["total"], 0)
+        self.assertIn("AND", mod_empty_multi["hint"])
+        self.assertIn("parallel", mod_empty_multi["hint"])
+
     def test_sorry_decls_keep_their_own_sorry_and_list_dependents_apart(self):
         sx = ["propext", "sorryAx"]
         r = {"decls": [{"name": "a1", "trust": "rejected", "axioms": sx, "line": 3},
@@ -823,7 +855,9 @@ class RenameTests(unittest.IsolatedAsyncioTestCase):
                 {"old": "le_or_lt", "new": ["le_or_gt"], "since": "2025-05-11"},
                 {"old": "LE.le.le_or_lt", "new": ["LE.le.ge_or_lt"], "since": "2025-05-11"},
                 {"old": "a_old", "new": ["a_mid"], "since": "1"},
-                {"old": "a_mid", "new": ["a_new"], "since": "2"}]
+                {"old": "a_mid", "new": ["a_new"], "since": "2"},
+                {"old": "MeasureTheory.NoAtoms", "new": ["MeasureTheory.NullSingletonClass", "NullSingletonClass"],
+                 "since": "2026-06-09"}]
         with open(os.path.join(self.dir, "mathlib-renames.ndjson"), "w") as f:
             f.writelines(json.dumps(r) + "\n" for r in rows)
         self.renames = Renames()
@@ -856,6 +890,41 @@ class RenameTests(unittest.IsolatedAsyncioTestCase):
         first = r["messages"][0]["did_you_mean"][0]
         self.assertEqual(first["name"], "Finset.card_insert_of_notMem")
         self.assertEqual(first["renamed_from"], "Finset.card_insert_of_not_mem")
+
+    def test_lookup_ignore_case(self):
+        self.assertEqual(self.renames.lookup("noatoms"), [])
+        hits = self.renames.lookup("noatoms", ignore_case=True)
+        self.assertEqual(hits[0]["old"], "MeasureTheory.NoAtoms")
+        self.assertEqual(hits[0]["new"][0], "MeasureTheory.NullSingletonClass")
+
+    async def test_module_listing_follows_mathlib_renames(self):
+        # Fix cycle 30 (Erdos 114 Work 2): search(module=..., name="NoAtoms") surfaces the
+        # NullSingletonClass replacement and its declarations in that module.
+        def answer(req):
+            if req["op"] == "module_decls":
+                if req["module"] == "Mathlib.MeasureTheory.Measure.Hausdorff":
+                    return {"ok": True, "kind": "module", "modules": {
+                        "Mathlib.MeasureTheory.Measure.Hausdorff": [
+                            "MeasureTheory.Measure.hausdorffMeasure_real",
+                            "MeasureTheory.Measure.nullSingletonClass_hausdorff",
+                        ]}}
+                return {"ok": True, "kind": "module", "modules": {req["module"]: ["Real.sin_sq"]}}
+            return {"ok": True, "decls": [{
+                "name": "MeasureTheory.Measure.nullSingletonClass_hausdorff",
+                "type": "∀ X {d}, 0 < d → MeasureTheory.NullSingletonClass (hausdorffMeasure d)"}]}
+
+        server = SimpleNamespace(request=AsyncMock(side_effect=answer))
+        with patch.object(main, "lean", server, create=True), patch.object(main, "renames", self.renames):
+            hit = await main.search(module="Mathlib.MeasureTheory.Measure.Hausdorff", name="NoAtoms")
+            combo = await main.search(module="Mathlib.MeasureTheory.Measure.Hausdorff", name="hausdorff noatoms")
+            miss = await main.search(module="Mathlib.Analysis.Complex.Trigonometric", name="NoAtoms")
+        self.assertEqual(hit["total"], 1)
+        self.assertEqual(hit["modules"]["Mathlib.MeasureTheory.Measure.Hausdorff"][0]["name"],
+                         "MeasureTheory.Measure.nullSingletonClass_hausdorff")
+        self.assertIn("NullSingletonClass", hit["note_renamed"])
+        self.assertEqual(combo["total"], 1)
+        self.assertEqual(miss["total"], 0)
+        self.assertIn("NullSingletonClass", miss["note_renamed"])
 
 
 class FieldOnLemmaTests(unittest.IsolatedAsyncioTestCase):
@@ -1913,3 +1982,148 @@ class FixCycle26Tests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("only_unknown", r)
         self.assertIn("exact i", sent["file"])
         self.assertIn("theorem broken_other : 2 = 3 := sorry", sent["file"])
+
+    def test_parse_lean_imports_and_served_module_for_path(self):
+        from pathlib import Path
+        src = (
+            "/- block comment /- nested -/ -/\n"
+            "-- line comment\n"
+            "import Mathlib\n"
+            "public import FormalConjecturesForMathlib.Geometry.«2d»\n"
+            "import AquiferMemo.Counting\n\n"
+            "namespace AquiferMemo\n"
+            "theorem x : True := trivial\n"
+        )
+        self.assertEqual(
+            main._parse_lean_imports(src),
+            ["Mathlib", "FormalConjecturesForMathlib.Geometry.«2d»", "AquiferMemo.Counting"],
+        )
+        with tempfile.TemporaryDirectory() as d:
+            proj = Path(d) / "served"
+            memo_src = Path(d) / "Memo"
+            proj.mkdir()
+            memo_src.mkdir()
+            os.symlink(memo_src, proj / "AquiferMemo")
+            sidon = memo_src / "Sidon.lean"
+            unsynced = memo_src / "NewTopic.lean"
+            sidon.write_text("import Mathlib\n", encoding="utf-8")
+            unsynced.write_text("import Mathlib\n", encoding="utf-8")
+            (proj / "AquiferMemo.lean").write_text("import AquiferMemo.Sidon\n", encoding="utf-8")
+            olean_dir = proj / ".lake" / "build" / "lib" / "lean" / "AquiferMemo"
+            olean_dir.mkdir(parents=True)
+            (olean_dir / "Sidon.olean").write_bytes(b"")
+            srv = SimpleNamespace(project=str(proj), served_modules=["Mathlib", "AquiferMemo"])
+            with patch.object(main, "lean", srv, create=True):
+                self.assertEqual(main._served_module_for_path(sidon), "AquiferMemo.Sidon")
+                self.assertIsNone(main._served_module_for_path(unsynced))
+
+    async def test_lean_server_own_imports_reuses_worker_and_switches_cleanly(self):
+        from aquifer_mcp.lean import LeanServer
+        with tempfile.TemporaryDirectory() as d:
+            starts = os.path.join(d, "starts.jsonl")
+            script = os.path.join(d, "worker.py")
+            with open(script, "w", encoding="utf-8") as f:
+                f.write(
+                    "import json, sys\n"
+                    "mode = sys.argv[1]\n"
+                    f"open({starts!r}, 'a', encoding='utf-8').write(mode + '\\n')\n"
+                    "for line in sys.stdin:\n"
+                    "    req = json.loads(line)\n"
+                    "    print(json.dumps({'ok': True, 'mode': mode, 'op': req['op'], 'decls': [], 'messages': []}), flush=True)\n"
+                )
+            watch = os.path.join(d, "memo-keys.ndjson")
+            open(watch, "w", encoding="utf-8").write("")
+            lean = LeanServer(d, "serve", ["--modules", "Mathlib,AquiferMemo"], watch=[watch])
+            lean.cmd = [sys.executable, script, "served"]
+            lean.own_imports_cmd = lambda mods: [sys.executable, script, ",".join(mods)]
+            try:
+                r1 = await lean.request_own_imports(
+                    {"op": "check"}, ["Mathlib", "AquiferMemo.Counting"], ("AquiferMemo.Sidon",)
+                )
+                self.assertEqual(r1["mode"], "AquiferMemo.Counting,Mathlib")
+                # Repeat call and subset-imports call (e.g. Memo/Plane.lean) reuse the warm worker
+                r2 = await lean.request_own_imports(
+                    {"op": "check"}, ["Mathlib", "AquiferMemo.Counting"], ("AquiferMemo.Sidon",)
+                )
+                r3 = await lean.request_own_imports(
+                    {"op": "check"}, ["Mathlib"], ("AquiferMemo.Plane",)
+                )
+                r_nl = await lean.request_mathlib({"op": "decl_brief", "names": ["Nat.add_comm"]})
+                self.assertEqual((r2["mode"], r3["mode"], r_nl["mode"]), ("AquiferMemo.Counting,Mathlib",) * 3)
+                # Checking the clashing module Counting itself restarts without Counting in _mode
+                r4 = await lean.request_own_imports(
+                    {"op": "check"}, ["Mathlib"], ("AquiferMemo.Counting",)
+                )
+                self.assertEqual(r4["mode"], "Mathlib")
+                # Regular request switches back to full served mode
+                r5 = await lean.request({"op": "get"})
+                self.assertEqual(r5["mode"], "served")
+                with open(starts, encoding="utf-8") as sf:
+                    self.assertEqual([ln.strip() for ln in sf], [
+                        "AquiferMemo.Counting,Mathlib", "Mathlib", "served"
+                    ])
+            finally:
+                await lean.stop()
+
+    async def test_check_preroutes_served_memo_file_to_own_imports(self):
+        from aquifer_mcp.lean import LeanServer
+        with tempfile.TemporaryDirectory() as d:
+            proj = os.path.join(d, "served")
+            memo_src = os.path.join(d, "Memo")
+            os.makedirs(proj)
+            os.makedirs(memo_src)
+            os.symlink(memo_src, os.path.join(proj, "AquiferMemo"))
+            sidon = os.path.join(memo_src, "Sidon.lean")
+            open(sidon, "w", encoding="utf-8").write(
+                "import Mathlib\n"
+                "theorem a : True := trivial\n"
+                "theorem b : True := trivial\n"
+            )
+            open(os.path.join(proj, "AquiferMemo.lean"), "w", encoding="utf-8").write(
+                "import AquiferMemo.Sidon\n"
+            )
+            olean_dir = os.path.join(proj, ".lake", "build", "lib", "lean", "AquiferMemo")
+            os.makedirs(olean_dir)
+            open(os.path.join(olean_dir, "Sidon.olean"), "wb").write(b"")
+
+            script = os.path.join(d, "worker.py")
+            with open(script, "w", encoding="utf-8") as f:
+                f.write(
+                    "import json, sys\n"
+                    "for line in sys.stdin:\n"
+                    "    req = json.loads(line)\n"
+                    "    if req['op'] == 'names':\n"
+                    "        print(json.dumps({'ok': True, 'results': [{'query': 'Nat.typo', 'candidates': [{'name': 'Nat.add_comm', 'type': 'Prop'}]}]}), flush=True)\n"
+                    "        continue\n"
+                    "    src = req['file']\n"
+                    "    msgs = []\n"
+                    "    if ':= sorry' in src:\n"
+                    "        msgs.append({'severity': 'warning', 'line': 2, 'column': 8, 'text': 'declaration uses `sorry`'})\n"
+                    "    if 'Nat.typo' in src:\n"
+                    "        msgs.append({'severity': 'error', 'line': 3, 'column': 20, 'text': 'Unknown constant `Nat.typo`'})\n"
+                    "    passed = not any(m['severity'] == 'error' for m in msgs)\n"
+                    "    print(json.dumps({'ok': True, 'passed': passed, 'messages': msgs, 'decls': []}), flush=True)\n"
+                )
+            lean = LeanServer(proj, "serve", ["--modules", "Mathlib,AquiferMemo"])
+            lean.cmd = [sys.executable, "-c", "raise SystemExit('served process must not start')"]
+            lean.own_imports_cmd = lambda mods: [sys.executable, script]
+            try:
+                with patch.object(main, "lean", lean, create=True), \
+                        patch.dict("os.environ", {"AQUIFER_CHECK_SUGGESTIONS": "off"}):
+                    r = await main.check(sidon, only=["b"], suggest=False)
+                    self.assertTrue(r["passed"], r)
+                    self.assertEqual(r["environment"], "own_imports")
+                    self.assertEqual(r["skipped_proofs"], 1)
+                    self.assertEqual(r["messages"], [])
+
+                    open(sidon, "w", encoding="utf-8").write(
+                        "import Mathlib\n"
+                        "theorem a : True := trivial\n"
+                        "theorem b : True := Nat.typo\n"
+                    )
+                    bad = await main.check(sidon, only=["b"], suggest=False)
+                    self.assertFalse(bad["passed"], bad)
+                    self.assertEqual(bad["environment"], "own_imports")
+                    self.assertEqual(bad["messages"][0]["did_you_mean"][0]["name"], "Nat.add_comm")
+            finally:
+                await lean.stop()

@@ -38,24 +38,22 @@ VERIFY_TIMEOUT = float(os.environ.get("AQUIFER_VERIFY_TIMEOUT", "150"))
 
 async def verify_file(project: str, serve_bin: str, source: str, declaration: str = "task",
                       forbidden: list[str] | None = None, timeout: float | None = None) -> dict:
-    """The timeout is one total wall-clock budget for compilation and the imported audit."""
+    """The timeout is one total wall-clock budget for compilation and auditing."""
     if timeout is None:
         timeout = VERIFY_TIMEOUT
-    started = asyncio.get_running_loop().time()
     phase = "compile"
     with tempfile.TemporaryDirectory(prefix="aquifer-verify-") as directory:
         module = "AquiferVerify" + uuid.uuid4().hex
         path = Path(directory) / (module + ".lean")
+        audit_path = Path(directory) / "audit.json"
         path.write_text(source, encoding="utf-8")
-        env = dict(os.environ)
-        # Lake prepends package paths and preserves this suffix. The random module name keeps
-        # the compiled artifact distinct from every package module.
-        env["LEAN_PATH"] = directory + (os.pathsep + env["LEAN_PATH"] if env.get("LEAN_PATH") else "")
+        request = json.dumps({"name": declaration, "forbidden": forbidden or []}) + "\n"
         try:
             rc, out, err = await _run(
-                ["lake", "env", "lean", "--json", "--root", directory, "-o", str(path.with_suffix(".olean")),
-                 str(path)], project, env, timeout)
-            if rc:
+                ["lake", "env", os.path.abspath(serve_bin), "--verify",
+                 str(path), module, str(audit_path)],
+                project, dict(os.environ), timeout, request)
+            if not audit_path.exists():
                 # as messages, so that `verify` explains them like `check` (`differs`, `note_…`):
                 # a raw diagnostic sent the proof back to `check` (Erdős 80, Finish)
                 messages = [m for m in json_messages(out) if m["severity"] == "error"]
@@ -66,22 +64,14 @@ async def verify_file(project: str, serve_bin: str, source: str, declaration: st
                     r["diagnostics"] = (out + err)[-12000:]
                 return r
             phase = "audit"
-            remaining = timeout - (asyncio.get_running_loop().time() - started)
-            if remaining <= 0:
-                raise asyncio.TimeoutError
-            request = json.dumps({"op": "inspect", "name": declaration, "origin_module": module,
-                                  "forbidden": forbidden or []})
-            rc, out, err = await _run(
-                ["lake", "env", os.path.abspath(serve_bin), "--modules", module],
-                project, env, remaining, request + "\n")
             if rc:
                 return {"ok": False, "passed": False, "compiled": True, "phase": phase,
                         "error": "compiled-declaration audit failed", "diagnostics": (out + err)[-12000:]}
             try:
-                result = json.loads(out)
+                result = json.loads(audit_path.read_text(encoding="utf-8"))
                 if not isinstance(result, dict):
                     raise ValueError("expected an audit object")
-            except (json.JSONDecodeError, ValueError):
+            except (OSError, json.JSONDecodeError, ValueError):
                 return {"ok": False, "passed": False, "compiled": True, "phase": phase,
                         "error": "invalid audit response", "diagnostics": (out + err)[-12000:]}
             result["compiled"] = True
@@ -89,6 +79,8 @@ async def verify_file(project: str, serve_bin: str, source: str, declaration: st
             result["passed"] = bool(result.get("ok") and result.get("passed"))
             return result
         except asyncio.TimeoutError:
+            if audit_path.exists():
+                phase = "audit"
             return {"ok": False, "passed": False, "compiled": phase == "audit", "phase": phase,
                     "timed_out": True,
                     "error": f"verification timed out after {timeout:g} seconds (phase: {phase}); "

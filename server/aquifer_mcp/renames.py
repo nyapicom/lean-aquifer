@@ -20,32 +20,35 @@ FILE = "mathlib-renames.ndjson"
 class Renames:
     def __init__(self) -> None:
         self.path: str | None = None
-        self._loaded: tuple[float, dict[str, list[dict]]] = (0, {})
+        self._loaded: tuple[float, dict[str, list[dict]], dict[str, list[dict]]] = (0, {}, {})
 
     def configure(self, index_dir: str | None) -> None:
         p = os.path.join(index_dir, FILE) if index_dir else None
         self.path = p if p and os.path.exists(p) else None
 
-    def _table(self) -> dict[str, list[dict]]:
-        """Rows by the last component of the old name."""
+    def _tables(self) -> tuple[dict[str, list[dict]], dict[str, list[dict]]]:
+        """Rows by exact and lowercased last component of the old name."""
         if not self.path:
-            return {}
+            return {}, {}
         mtime = os.stat(self.path).st_mtime
         if mtime != self._loaded[0]:
             table: dict[str, list[dict]] = {}
+            lower_table: dict[str, list[dict]] = {}
             with open(self.path, encoding="utf-8") as f:
                 for line in f:
                     if line.startswith("{"):
                         t = json.loads(line)
-                        table.setdefault(t["old"].rsplit(".", 1)[-1], []).append(t)
-            self._loaded = (mtime, table)
-        return self._loaded[1]
+                        last = t["old"].rsplit(".", 1)[-1]
+                        table.setdefault(last, []).append(t)
+                        lower_table.setdefault(last.lower(), []).append(t)
+            self._loaded = (mtime, table, lower_table)
+        return self._loaded[1], self._loaded[2]
 
-    def lookup(self, name: str, depth: int = 3) -> list[dict]:
+    def lookup(self, name: str, depth: int = 3, ignore_case: bool = False) -> list[dict]:
         """Rows whose old name is `name` or ends with `.name` (a name used under `open`), the
         exact ones first, followed through later renames: each row's `new` lists candidates
         for the replacement and, for a replacement renamed again, its own replacements after it."""
-        table = self._table()
+        table, lower_table = self._tables()
         name = name.removeprefix("_root_.")
         rows = [t for t in table.get(name.rsplit(".", 1)[-1], [])
                 if t["old"] == name or t["old"].endswith("." + name)]
@@ -53,6 +56,12 @@ class Renames:
         # (`le_or_lt` also ended `LE.le.le_or_lt`, renamed to `ge_or_lt`)
         if any(t["old"] == name for t in rows):
             rows = [t for t in rows if t["old"] == name]
+        if not rows and ignore_case:
+            low = name.lower()
+            rows = [t for t in lower_table.get(low.rsplit(".", 1)[-1], [])
+                    if t["old"].lower() == low or t["old"].lower().endswith("." + low)]
+            if any(t["old"].lower() == low for t in rows):
+                rows = [t for t in rows if t["old"].lower() == low]
         out = []
         for t in rows[:3]:
             new = list(t["new"])

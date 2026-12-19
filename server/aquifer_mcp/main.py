@@ -134,6 +134,18 @@ def proof_body(corpus: str | None, module: str, name: str) -> str | None:
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
+def _lean_path(file: str) -> Path | None:
+    """Resolve `file` to a local `.lean` path (if it looks like a path, not source text)."""
+    if "\n" in file or not file.strip().endswith(".lean"):
+        return None
+    raw = os.path.expanduser(file.strip())
+    if os.path.isabs(raw):
+        return Path(raw)
+    root = Path(REPO_ROOT).resolve()
+    path = (root / raw).resolve()
+    return path if path.is_relative_to(root) else None
+
+
 def lean_source(file: str) -> tuple[str | None, dict | None]:
     """`file` is the text of a Lean file or the path of a `.lean` file (absolute, or relative to
     the repository root). Returns (source, None) or (None, error response)."""
@@ -417,6 +429,65 @@ def name_words(s: str) -> list[str]:
     return [w for w in re.split(r"[._\s]+", s.lower()) if w]
 
 
+def _filter_module_decls(modules: dict[str, list[str]], word_sets: list[list[str]], cap: int) -> tuple[int, int, dict]:
+    total, shown, out = 0, 0, {}
+    for m, names in modules.items():
+        keep = sorted(
+            n for n in names
+            if not GENERATED.search(n) and any(all(w in n.lower() for w in ws) for ws in word_sets)
+        )
+        total += len(keep)
+        if keep and shown < cap:
+            out[m] = keep[:cap - shown]
+            shown += len(out[m])
+    return total, shown, out
+
+
+def _module_rename_alternatives(words: str) -> tuple[list[list[str]], list[dict]]:
+    """Expand a `module_listing` filter via `renames` when the old Mathlib name returned 0 hits."""
+    whole = words.strip().replace(" ", ".")
+    moved = renames.lookup(whole, ignore_case=True) if whole else []
+    if moved:
+        word_sets: list[list[str]] = []
+        seen: set[tuple[str, ...]] = set()
+        used = []
+        for t in moved:
+            if not t.get("new"):
+                continue
+            used.append({"old": t["old"], "new": t["new"][0], "since": t.get("since")})
+            for n in t["new"]:
+                ws = name_words(n.rsplit(".", 1)[-1])
+                if ws and tuple(ws) not in seen:
+                    seen.add(tuple(ws))
+                    word_sets.append(ws)
+        return word_sets, used
+    tokens = words.split()
+    if len(tokens) < 2:
+        return [], []
+    combos: list[list[str]] = [[]]
+    used = []
+    for tok in tokens:
+        ts = renames.lookup(tok, ignore_case=True)
+        if ts and ts[0].get("new"):
+            t = ts[0]
+            used.append({"old": t["old"], "new": t["new"][0], "since": t.get("since")})
+            opts = []
+            seen_opt: set[tuple[str, ...]] = set()
+            for row in ts:
+                for n in row.get("new", []):
+                    ws = name_words(n.rsplit(".", 1)[-1])
+                    if ws and tuple(ws) not in seen_opt:
+                        seen_opt.add(tuple(ws))
+                        opts.append(ws)
+        else:
+            ws = name_words(tok)
+            opts = [ws] if ws else [[]]
+        combos = [c + opt for c in combos for opt in opts][:16]
+    if not used:
+        return [], []
+    return [c for c in combos if c], used
+
+
 async def module_listing(module: str, words: str | None, detail: bool = False) -> dict:
     """`search(module=…)`: a module's or namespace's names (dogfood/log/2026-12-03-erdos50-singular.md
     friction 5: the API of `StieltjesFunction` and `LeftRightLim` was read with `grep` 12 times).
@@ -440,13 +511,12 @@ async def module_listing(module: str, words: str | None, detail: bool = False) -
         return r
     want = name_words(words or "")
     cap = MODULE_DETAIL_TYPE_LIMIT if detail else MODULE_LIMIT
-    total, shown, out = 0, 0, {}
-    for m, names in r["modules"].items():
-        keep = sorted(n for n in names if all(w in n.lower() for w in want) and not GENERATED.search(n))
-        total += len(keep)
-        if keep and shown < cap:
-            out[m] = keep[:cap - shown]
-            shown += len(out[m])
+    total, shown, out = _filter_module_decls(r["modules"], [want], cap)
+    used_renames: list[dict] = []
+    if total == 0 and words:
+        alts, used_renames = _module_rename_alternatives(words)
+        if alts:
+            total, shown, out = _filter_module_decls(r["modules"], alts, cap)
     target_name = r.get("guessed", module)
     with_types = False
     truncated_any = False
@@ -483,6 +553,14 @@ async def module_listing(module: str, words: str | None, detail: bool = False) -
     res = {"ok": True, r["kind"]: target_name, "total": total, "modules": out}
     if "guessed" in r:
         res["note_module"] = f"no module {module}; listed {r['guessed']}"
+    if used_renames:
+        msgs = [f"{u['old']} → {u['new']}" + (f" (since {u['since']})" if u.get("since") else "")
+                for u in used_renames]
+        res["note_renamed"] = (
+            f"Mathlib renamed {'; '.join(msgs)}; "
+            + ("showing matches for the new name" if total > 0
+               else "no matches for the new name in this module (try search(name=...) without module)")
+        )
     if total > shown:
         res["note"] = (f"first {shown} of {total}" + (" (with types)" if with_types else "")
                        + "; give `name` words to narrow")
@@ -491,6 +569,9 @@ async def module_listing(module: str, words: str | None, detail: bool = False) -
                              "or pass `detail=True` for types")
     elif not want and not detail and total > 0:
         res["hint"] = "pass `name` or `detail=True` for types"
+    elif total == 0 and words and len(words.split()) >= 2:
+        res["hint"] = ("`name` filters with AND matching across space-separated tokens; "
+                       "to look up multiple lemmas at once, make parallel `search` calls (one per lemma).")
     elif truncated_any:
         res["hint"] = "pass `detail=True` for full types/values"
     return res
@@ -538,7 +619,14 @@ async def search_inner(goal, source, query, opens, limit, mode, proved_only, nam
         names = {o["name"] for o in old}
         first = [c for c in first if c["name"] not in names]
         rest = [c for c in rest if c["name"] not in names]
-        return {"ok": True, "results": (old + first + rest)[:min(limit, 20)]}
+        results = (old + first + rest)[:min(limit, 20)]
+        out_res: dict = {"ok": True, "results": results}
+        if not results and len(name.split()) >= 2:
+            out_res["hint"] = (
+                "`search(name=...)` uses AND matching across space-separated tokens for one constant; "
+                "to look up multiple lemmas at once, make parallel `search(name=...)` calls (one per lemma)."
+            )
+        return out_res
     if source:
         if not 1 <= limit <= 200:
             return {"ok": False, "error": "limit between 1 and 200 for source search"}
@@ -906,7 +994,7 @@ def camel_joins(name: str) -> list[str]:
     return [n for _, n in out][:3]
 
 
-async def suggest_names(r: dict, file: str | None = None, own: list[str] | None = None) -> None:
+async def suggest_names(r: dict, file: str | None = None, own: list[str] | None = None, ask=None) -> None:
     """Attach `did_you_mean` (constants with close names, and their types) to each error about an
     unknown identifier: guessed Mathlib names were the most frequent friction (ADR 0018 addendum 4).
     An error applying a constant (`Function expected`, `Application type mismatch`) carries its
@@ -953,7 +1041,7 @@ async def suggest_names(r: dict, file: str | None = None, own: list[str] | None 
     req = {"op": "names", "queries": queries, "limit": 5}
     if file is not None:
         req["file"] = file
-    found = await lean.request(req)
+    found = await (ask or lean.request)(req)
     exact: dict[str, dict] = {}
     for res in found.get("results", []) if isinstance(found, dict) else []:
         cands = [dict({k: c[k] for k in ("name", "type")},
@@ -1011,10 +1099,11 @@ async def suggest_names(r: dict, file: str | None = None, own: list[str] | None 
 NOT_FUNCTION = re.compile(r"^Function expected at\n\s+(.+?)\nbut this term has type\n\s+@?([^\s()]+)", re.S)
 
 
-async def explain_not_function(r: dict) -> None:
+async def explain_not_function(r: dict, ask=None) -> None:
     """A term applied as a function whose type is a structure or class (`G.loopless v`, where
     `loopless : Std.Irrefl G.Adj` after a Mathlib change): the API of that type, whose fields are
     what to apply (`Std.Irrefl.irrefl`; dogfood/log/2026-12-11-erdos79-minimal.md friction 4)."""
+    send = ask or lean.request
     for m in r.get("messages", []):
         if m.get("severity") != "error" or m.get("did_you_mean"):
             continue
@@ -1022,14 +1111,14 @@ async def explain_not_function(r: dict) -> None:
         if not mm or "." not in mm.group(2) and not mm.group(2)[:1].isupper():
             continue
         head = mm.group(2)
-        listed = await lean.request({"op": "module_decls", "module": head})
+        listed = await send({"op": "module_decls", "module": head})
         members = [] if not isinstance(listed, dict) or listed.get("kind") != "namespace" else \
             [head + "." + n for ns in listed["modules"].values() for n in ns]
         members = [n for n in members if not re.search(r"\.(?:mk|rec|casesOn|recOn|noConfusion\w*|ext_iff|"
                                                        r"mk\.inj\w*|ctorIdx|\w*_def)$", n)][:8]
         if not members:
             continue
-        brief = await lean.request({"op": "decl_brief", "names": members})
+        brief = await send({"op": "decl_brief", "names": members})
         types = {c["name"]: c.get("type", "") for c in brief.get("decls", [])} if isinstance(brief, dict) else {}
         m["api"] = [{"name": n, "type": types.get(n, "")[:200]} for n in members]
         m["note_not_function"] = (f"`{mm.group(1).strip()}` is a proof or value of the structure `{head}`, not a "
@@ -1777,7 +1866,7 @@ def file_opens(source: str) -> list[str]:
     return out
 
 
-async def note_ambiguous(r: dict, source: str) -> None:
+async def note_ambiguous(r: dict, source: str, ask=None) -> None:
     """An error on a line that uses a name meaning several constants under the file's `open`s:
     with `open Finset Filter`, `rw [mem_sdiff]` silently took `Filter.mem_sdiff`, and
     `(mem_sdiff.mp h).1` failed as "projections cannot be used on functions" without saying
@@ -1809,7 +1898,8 @@ async def note_ambiguous(r: dict, source: str) -> None:
         wanted[k] = uses
     if not names or len(names) > 600:
         return
-    found = await lean.request({"op": "decl_brief", "names": sorted(names)})
+    send = ask or lean.request
+    found = await send({"op": "decl_brief", "names": sorted(names)})
     every = {d["name"]: d for d in (found.get("decls") or [])} if isinstance(found, dict) else {}
     brief = {n: d for n, d in every.items() if not d.get("protected")}
 
@@ -1845,21 +1935,21 @@ async def note_ambiguous(r: dict, source: str) -> None:
             m["note_ambiguous"] = ("under the file's `open`s these names mean several constants; Lean "
                                    "takes the first interpretation that elaborates (`rw`/`simp` may take "
                                    "the wrong one silently): qualify the one you mean")
-    await ambiguous_variants(r)
+    await ambiguous_variants(r, ask=send)
 
 
 # `open Finset Filter`: `prod_le_prod` meant `Filter.prod_le_prod` and the ordered-monoid
 # `Finset.prod_le_prod`; the nonnegative real version the proof needed had been renamed
 # `Finset.prod_le_prod₀`, which neither the ambiguity nor a name search showed
 # (dogfood/log/2026-12-11-erdos82-upper.md friction 10). Same suffixes as a misapplied constant.
-async def ambiguous_variants(r: dict) -> None:
+async def ambiguous_variants(r: dict, ask=None) -> None:
     """Add `variants` (the same name with `₀`/`'`, with types) to each `ambiguous` entry."""
     entries = [a for m in r.get("messages") or [] for a in m.get("ambiguous") or []]
     want = {v for a in entries for c in a["means"] for v in
             (c["name"] + s for s in VARIANT_SUFFIXES)}
     if not want:
         return
-    found = await lean.request({"op": "decl_brief", "names": sorted(want)})
+    found = await (ask or lean.request)({"op": "decl_brief", "names": sorted(want)})
     brief = {d["name"]: d for d in (found.get("decls") or []) if not d.get("deprecated")} \
         if isinstance(found, dict) else {}
     for m in r.get("messages") or []:
@@ -2045,6 +2135,79 @@ def _has_lean_imports(src: str) -> bool:
     return False
 
 
+def _parse_lean_imports(src: str) -> list[str]:
+    """Extract module names from the Lean header `import` statements of `src`."""
+    imports: list[str] = []
+    i, n = 0, len(src)
+    import_re = re.compile(r"(?:(?:public|meta)\s+)*import(?:\s+all)?\s+((?:«[^»]*»|[^\s;])+)")
+    while i < n:
+        if src[i].isspace():
+            i += 1
+        elif src.startswith("--", i):
+            j = src.find("\n", i)
+            i = n if j < 0 else j + 1
+        elif src.startswith("/-", i) and not src.startswith("/-!", i):
+            depth, i = 1, i + 2
+            while i < n and depth:
+                if src.startswith("/-", i):
+                    depth, i = depth + 1, i + 2
+                elif src.startswith("-/", i):
+                    depth, i = depth - 1, i + 2
+                else:
+                    i += 1
+        elif m := re.match(r"prelude(?:\s|$)", src[i:]):
+            i += m.end()
+        elif m := import_re.match(src[i:]):
+            mod = m.group(1)
+            for comment in ("--", "/-"):
+                if comment in mod:
+                    mod = mod.split(comment, 1)[0]
+            if mod and mod not in imports:
+                imports.append(mod)
+            i += m.end()
+        else:
+            break
+    return imports
+
+
+_known_served_files: dict[str, tuple[str, ...]] = {}
+
+
+def _served_module_for_path(path: Path | None) -> str | None:
+    """If `path` is a `.lean` file built into one of `lean.served_modules`, return its module name."""
+    if path is None or not hasattr(lean, "served_modules") or not getattr(lean, "project", None):
+        return None
+    try:
+        resolved = path.resolve()
+        if not resolved.is_file():
+            return None
+        project = Path(lean.project)
+        olean_root = project / ".lake" / "build" / "lib" / "lean"
+        for root in lean.served_modules:
+            rel_root = Path(*root.split("."))
+            root_lean = project / f"{rel_root}.lean"
+            if root_lean.is_file() and resolved == root_lean.resolve():
+                if (olean_root / f"{rel_root}.olean").is_file():
+                    return root
+            root_dir = project / rel_root
+            if not root_dir.exists():
+                continue
+            resolved_dir = root_dir.resolve()
+            if not resolved.is_relative_to(resolved_dir):
+                continue
+            rel = resolved.relative_to(resolved_dir).with_suffix("")
+            mod = ".".join([root, *rel.parts])
+            if not (olean_root / f"{rel_root / rel}.olean").is_file():
+                continue
+            if root_lean.is_file():
+                text = root_lean.read_text(encoding="utf-8", errors="ignore")
+                if re.search(rf"\bimport\s+{re.escape(mod)}\b", text):
+                    return mod
+    except OSError:
+        return None
+    return None
+
+
 def _shift_lines(obj, offset: int) -> None:
     """Subtract `offset` from Lean line numbers when `import` lines were prepended."""
     if offset <= 0:
@@ -2074,6 +2237,7 @@ async def check(file: str, suggest: bool = True, details: bool = False,
     enabled = suggest and os.environ.get("AQUIFER_CHECK_SUGGESTIONS", "on") != "off"
     by_meaning = enabled and os.environ.get("AQUIFER_NL_SEARCH") != "off" and \
         os.environ.get("AQUIFER_CHECK_NL_SUGGESTIONS", "on") != "off"
+    orig_path = _lean_path(file)
     file, error = lean_source(file)
     if error:
         return error
@@ -2091,7 +2255,34 @@ async def check(file: str, suggest: bool = True, details: bool = False,
     req = {"op": "check", "file": sent, "suggest": enabled, "goal_text": by_meaning}
     if imports is not None:
         req["reach_imports"] = list(imports)
-    r = await lean.request(req)
+
+    resolved_key = str(orig_path.resolve()) if orig_path and orig_path.exists() else None
+    pre_clashes: tuple[str, ...] | None = None
+    if served_mod := _served_module_for_path(orig_path):
+        pre_clashes = (served_mod,)
+    elif resolved_key and resolved_key in _known_served_files:
+        pre_clashes = _known_served_files[resolved_key]
+
+    async def run_own_imports(clash_list: list[str]) -> dict:
+        if hasattr(lean, "request_own_imports"):
+            own_req = {"op": "check", "file": sent, "suggest": False, "goal_text": False}
+            if imports is not None:
+                own_req["reach_imports"] = list(imports)
+            res = await lean.request_own_imports(own_req, _parse_lean_imports(sent), tuple(clash_list))
+            if not (isinstance(res, dict) and res.get("exit_early")):
+                return res
+        async with lean.lock:
+            await lean.stop()
+            return await compile_messages(lean.project, sent)
+
+    used_own_imports = False
+    clashes: list[str] = []
+    if pre_clashes is not None:
+        clashes = list(pre_clashes)
+        r = await run_own_imports(clashes)
+        used_own_imports = True
+    else:
+        r = await lean.request(req)
     if isinstance(r, dict) and import_offset:
         _shift_lines(r, import_offset)
     if isinstance(r, dict) and str(r.get("error", "")).startswith("could not parse the file header"):
@@ -2107,6 +2298,27 @@ async def check(file: str, suggest: bool = True, details: bool = False,
         return finish(r)
     if isinstance(r, dict) and not r.get("ok"):
         return finish(r)
+    if isinstance(r, dict) and not used_own_imports and redeclares_served(r):
+        # The file is (a version of) a module the resident environment already loads, e.g. a
+        # memo file after `memo_sync.py`: every declaration "has already been declared". Elaborate
+        # against a persistent worker with only its own imports instead (fast across repeat checks).
+        clashes = sorted({o.get("module") for m in r["messages"] for o in m.get("outside_imports", [])} - {None})
+        if resolved_key and clashes:
+            _known_served_files[resolved_key] = tuple(clashes)
+        r = await run_own_imports(clashes)
+        used_own_imports = True
+        if isinstance(r, dict) and import_offset:
+            _shift_lines(r, import_offset)
+        if isinstance(r, dict) and not r.get("ok"):
+            return finish(r)
+    if isinstance(r, dict) and used_own_imports and "decls" not in r:
+        # Standalone `compile_messages` fallback (no `aquifer-serve` declarations/suggestions).
+        r["environment"] = "own_imports"
+        r["note"] = ("the file redeclares constants of served modules " + ", ".join(clashes) +
+                     ", so it was compiled with its own imports; no suggestions or declaration audit")
+        if not details:
+            compact_messages(r, file)
+        return finish(r)
     if isinstance(r, dict) and imports is not None:
         local_defs = [d["name"] for d in memo.local_definitions(file, list(only) + included_private)] if only else []
         missing_imports(r, only, included_private + local_defs)
@@ -2118,22 +2330,6 @@ async def check(file: str, suggest: bool = True, details: bool = False,
             r["included_private"] = included_private
         if unknown:
             r["only_unknown"] = unknown  # no declaration of the file has these names
-    if isinstance(r, dict) and redeclares_served(r):
-        # The file is (a version of) a module the resident environment already loads, e.g. a
-        # memo file after `memo_sync.py`: every declaration "has already been declared". Compile it
-        # with its own imports instead (dogfood/log/2026-12-02-erdos30-bfr.md, friction 1).
-        clashes = sorted({o.get("module") for m in r["messages"] for o in m.get("outside_imports", [])} - {None})
-        async with lean.lock:
-            await lean.stop()
-            r = await compile_messages(lean.project, sent)
-        if isinstance(r, dict) and import_offset:
-            _shift_lines(r, import_offset)
-        r["environment"] = "own_imports"
-        r["note"] = ("the file redeclares constants of served modules " + ", ".join(clashes) +
-                     ", so it was compiled with its own imports; no suggestions or declaration audit")
-        if not details:
-            compact_messages(r, file)
-        return finish(r)
     if isinstance(r, dict):
         note_notation_binders(r, file)
         note_scoped_notation(r)
@@ -2152,9 +2348,10 @@ async def check(file: str, suggest: bool = True, details: bool = False,
                                  "or give the instance yourself (for an instance, `instead` lists the "
                                  "ones the file's imports offer: pass one with `@` in the statement, or "
                                  "`convert` a lemma stated with it)")
+    ask = getattr(lean, "request_current", lean.request) if used_own_imports else lean.request
     if isinstance(r, dict) and r.get("ok") and not r.get("passed"):
         unrelated_outside(r)
-        await note_ambiguous(r, file)
+        await note_ambiguous(r, file, ask=ask)
     own = [d["name"] for d in r.get("decls", []) if isinstance(d, dict) and "name" in d] \
         if isinstance(r, dict) else []
     if isinstance(r, dict):
@@ -2170,9 +2367,15 @@ async def check(file: str, suggest: bool = True, details: bool = False,
         r["note_only"] = ("proofs of the theorems not in `only` were taken as `sorry`: run a full "
                           "`check` or `verify` before relying on the file")
     if isinstance(r, dict) and r.get("ok"):
-        await suggest_names(r, file, own)
-        await explain_not_function(r)
+        await suggest_names(r, file, own, ask=ask)
+        await explain_not_function(r, ask=ask)
         explain_projection_on_function(r, file)
+    if isinstance(r, dict) and used_own_imports:
+        r["environment"] = "own_imports"
+        r["note"] = ("the file redeclares constants of served modules " + ", ".join(clashes) +
+                     ", so it was checked against its own imports; no corpus suggestions")
+        r.pop("open_goals", None)
+        return finish(r)
     goals = r.pop("open_goals", None) if isinstance(r, dict) else None
     if by_meaning and goals and not r.get("passed"):
         # Natural-language suggestions (ADR 0014): stored results related in meaning to an open

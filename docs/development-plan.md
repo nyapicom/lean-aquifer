@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-19（[ふりかえり 16](retro/2026-12-19-3.md) 完了: `p_max>150k` 5 件の作り直し適用、Palomar 91 `eight`・98 `upper_bound` 審査通過・自動登録 `POST /register` 送信、ADR 0033 拡張はふりかえり 17 まで保留。次は **改修の周 30（候補 4 件）** → `[1/3 規則]` `erdos:unproven:115`）
+最終更新: 2026-12-19（改修の周 30 完了: 改修候補 4 → 0 件。`verify` の `phase: audit` 単一プロセス化で 150s 超過→40–42s、大規模既存メモの `check(only=...)` `own_imports` 常駐再利用で 54s+再起動→23s/<1s、`search(name=...)` 複数語 0 件時案内、`search(module=..., name=...)` の `mathlib_renames` 連携。次は **`[1/3 規則]`** `erdos:unproven:115`）
 
 ## 目標と今の進め方
 
@@ -27,17 +27,11 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [16 回目](retro/2026-12-19-3.md)）。
 
 1. 次:
-   - **改修の周 30**（`aquifer-fixer` バッチ・`Model="flash"`、Lean 設計が必要な場合のみ `inherit`）: 下の改修候補 4 件（費用計 10）を一掃し **4 → 0 件**にする
-   - 改修後（別セッション）: **`[1/3 規則]`** `search(source="erdos:unproven:115")` から番号順で最初の未証明 `research solved` 主張を選ぶ
+   - **`[1/3 規則]`** `search(source="erdos:unproven:115")` から番号順で最初の未証明 `research solved` 主張を選ぶ（Plan 完了時はハード停止点に従い commit 後 `/clear`）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
-周 19〜29 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
-
-- `[1|5]` `[Try]` `verify` の `phase: audit` が `check` 11 秒のファイル（`Erdos114Two.lean`・`FormalConjectures` import）に対して 141〜150+ 秒かかり 150 秒制限でタイムアウトした（111u・862 でも 115〜116 秒。原因調査＋高速化）。
-- `[2|2]` `[Try]` 大規模既存メモファイル（`Memo/Sidon.lean` 2,929 行・`Memo/Plane.lean` 2,844 行、`own_imports`）への `check(..., only=[...])` が 1〜2 分かかり 90 秒で `restarting: true` に当たる（862・91 `nine` Finish）。
-- `[1|2]` `[Try]` `search(name=...)` に複数補題名を空白区切りで渡すと AND 検索になり空結果になる（114 Work 節 1。AND 仕様は維持し、0 件時に並列呼び出し案内を返す）。
-- `[1|1]` `[Try]` Mathlib 改名 `NoAtoms` → `NullSingletonClass` が `search(module=..., name="NoAtoms")` で 0 件になる（114 Work 節 2。`mathlib_renames` 連携または案内）。
+現在 0 件（周 19〜30 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)）。
 
 ### 投稿の進行
 
