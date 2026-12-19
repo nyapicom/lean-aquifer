@@ -1,6 +1,6 @@
 # Erdős 110 `variants.de_bruijn_erdos` — 無限彩色数グラフにおける彩色数 $n \ge 1$ の有限部分グラフ
 
-結果: （Finish 後に確定）
+結果: **証明完了（verify L1）**（`dogfood/Erdos110DeBruijnErdos.lean`、公理 `propext`・`Classical.choice`・`Quot.sound`、メモ 0 件再利用・3 件追加、開いた上流 PR #7755 があるため申請見送り）。
 
 規則: ルール 2 に従い `search(source="erdos:unproven:108")` から番号順に、served 版に `external_proof` / `formal_proof` のない `research solved` 主張を選ぶ（3 問サイクル `[1/3 規則]`）。
 
@@ -39,3 +39,26 @@
 - 見送り（0 件）: 候補 3 補題はいずれも一般グラフ彩色・部分グラフ理論の基本補題で重複なしのため全件移動。
 - 検証: `dogfood/memo_sync.py` 完了（`1 compiled+keyed`, `compile/keys 10.1 s`, `write/provenance 0.06 s`, `total 10.1 s`）、`check(dogfood/Erdos110DeBruijnErdos.lean, suggest=False)` で 0 error / 0 sorry / `L1: 1`、`search(source="memo:SimpleGraph")` で `total: 5` を確認。
 - friction: なし（0 件、費用: 0）。
+
+## 親の Finish
+
+- `verify(dogfood/Erdos110DeBruijnErdos.lean, declaration="Erdos110DeBruijnErdos.erdos_110_de_bruijn_erdos")`: 単独コンパイル通過（1m26s、`trust: L1`、`compiled: true`、`uses_forbidden: false`、公理 `propext`・`Classical.choice`・`Quot.sound`）。
+- メモ再利用: 0 件。メモ追加: 3 件（`AquiferMemo.SimpleGraph` 2 → 5 件、メモ総数 743 → 746 件・22 分野）。
+- 投稿判断: 開いた上流 PR #7755（`veljjanoski/erdos110-palomar`）があるため、ルール 6 に従い Palomar 申請は見送り（`prior_art: before`）。
+- friction 振り分け: なし（0 件、費用: 0）。改修候補は 0 件のまま。
+
+## 数字
+check: ?
+verify: 1
+search_query: ?
+search_name: ?
+search_source: ?
+grep_outside: 0
+papers: 0
+memo_added: 3
+memo_reused: 0
+prior_art: before
+clears: 0
+friction: 0
+friction_cost: 0
+fixed_now: 0
