@@ -36,3 +36,16 @@
   4. $2^{58} = 288230376151711744 \le 298023223876953125 = 5^{25}$ から $2^{58/25} \le 5$（`two_rpow_58_div_25_le_five`、$(58/25)/2 = 1.16$）。`Nat.eventually_exists_prime_mem_Ioc_sub` を $x = \sqrt{N}/2$ に適用し、十分大きい $N$ で $4(p^2 - 1) \le N$ かつ $(0.16 - \varepsilon) N^{1/2} + (\sqrt{N} + N^{1/4} + 1) \le \frac{58}{25} p$ となる素数 $p$ を得る（`eventually_exists_prime_and_exponent_bound`）。主定理 `erdos_862_variants_lower_bound` はこれらから直ちに従う（骨組みで証明済み）。
 - 骨組み: `dogfood/Erdos862LowerBound.lean`（1 節 4 `sorry`、主定理＋`card_sidon_subsets_ge_five_pow` 証明済み）。
 - friction: なし（0 件）。
+
+## Work 節 1
+
+- 証明完了（4 補題すべて証明、補助補題追加なし、`sorry` 0・エラー 0・警告 0）:
+  - `Erdos862LowerBound.card_sidon_subsets_ge_of_modSidon`: `f : S₁ → Option (Fin k)` によるリフト写像 `s ↦ s + r * M` が `sidonSubsetsFinset N` へ単射になることを `ZMod.natCast_self` と `hS₁_inj`/`hS₁_sidon` で示し、`Fintype.card` で `(k + 1) ^ S₁.card ≤ (sidonSubsetsFinset N).card` を証明。
+  - `Erdos862LowerBound.card_sidon_subsets_le_numMaximalSidonSets_mul`: `MFin := (Finset.Icc 1 N).powerset.filter (fun A => Set.IsMaximalSidonSetIn (A : Set ℕ) N)` とおき、`Set.ncard_coe_finset` で `MFin.card = Erdos862.numMaximalSidonSets N` を示し、`AquiferMemo.exists_maximal_sidon_subset` で被覆、`AquiferMemo.sidon_card_le_sqrt_add_rpow_add_one` で各べき集合を上から抑えて証明。
+  - `Erdos862LowerBound.two_rpow_58_div_25_le_five`: `le_of_pow_le_pow_left₀` で 25 乗し `2 ^ 58 ≤ 5 ^ 25`（`norm_num`）で証明。
+  - `Erdos862LowerBound.eventually_exists_prime_and_exponent_bound`: `δ := min (ε / 4) (1 / 4)` として `Nat.eventually_exists_prime_mem_Ioc_sub` を `N ↦ √N / 2` に合成し、十分大きい `N` で `N ^ (1/4) + 1 ≤ (ε / 2) * √N` と合わせて証明。
+- 使ったツール・検索:
+  - `check`: 4 回（初回 `only` + 修正チェック 2 回 + 最終全体 `check(..., suggest=False)` で `passed: true`, `decl_counts: {L1: 16}`）。
+  - `search(source="memo:Sidon")`, `search(source="memo:Sidon", name="maximal")`, `search(name="IsSidon")`, `search(name="numMaximalSidonSets")`, `search(name="numMaximalSidonSets IsMaximalSidonSetIn")`, `search(name="eventually_exists_prime_mem_Ioc_sub")`。
+- 再利用メモ（`memo_reused`）: `AquiferMemo.exists_modSidon_Icc_card_prime`（既使用・接続確認）、`AquiferMemo.exists_maximal_sidon_subset`、`AquiferMemo.sidon_card_le_sqrt_add_rpow_add_one`。
+- friction: なし（0 件）。
