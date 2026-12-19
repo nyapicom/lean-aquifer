@@ -74,6 +74,22 @@
   残り: Reservoir の取り込み候補パッケージと Lean Workbook。
 - **Q-S1-4** 取り込み対象にする Reservoir パッケージの選び方。
 
+### 図書館・初期 DB（ADR 0024）
+
+- **Q-LIB-1** Palomar や `google-deepmind/formal-papers`（`PaperLib`）等の既存公開形式証明から汎用補題を抽出し、図書館（初期 DB）を拡充する設計と小規模実験（2026-12-19 ユーザー起案）。
+  - **背景・目的**: 現状の `AquiferMemo`（752 件）はドッグフーディング済みの分野（Sidon・一部グラフ・Totient 等）に偏り、未開拓分野（篩・解析的整数論・極値グラフ安定性・確率不等式・加法組合せ等）は毎回ゼロからになる。既存先行調査（ADR 0027）はリンク索引のみで補題本体は持たない。
+  - **必須制約**:
+    1. ライセンス厳守（不変条件 8）: Apache-2.0 または MIT 明記のリポジトリのみ対象とし、元ライセンス・出典（repo / commit / path / Palomar ID）を来歴に必ず保持する。ライセンス未記載（`none`）の Palomar 投稿や `plby/lean-proofs` 等は抽出対象外。
+    2. ノイズ抑制: 問題固有の定義・仮定が張り付いた helper を丸ごと入れず、`memo-mover` と同基準（Mathlib の型だけで書ける独立・汎用補題＋「何を示し、いつ使うか」の docstring）で選別する。
+    3. 保守性: `Memo/Sidon.lean`（2920 行）で既に `check(only=...)` の遅延が出ているため、外部抽出シードはトピック分割・小ファイル単位または非コンパイル索引との 2 層設計を意識する。
+  - **設計案（2 層・組み合わせ可）**:
+    - **案 A（読み取り専用カタログ・オンデマンド昇格）**: Apache-2.0/MIT 互換リポジトリ（`formal-papers`・Palomar 登録物）から汎用補題候補を抽出・要約し、「名前・型・自然言語要約・元 URL・ライセンス」だけを `search(query=...)` の検索索引（別コーパス扱い）に追加。実際の証明で使いたくなった補題だけ現行 Mathlib へ移植し `verify L1` で `AquiferMemo` へ昇格する（版ずれ保守コストゼロ）。
+    - **案 B（少数精鋭のシード抽出）**: 再利用前提で作られている `google-deepmind/formal-papers`（`PaperLib`）や高品質な Apache-2.0/MIT Palomar 証明から、未開拓分野の汎用補題 20〜30 件を選別・現行 Mathlib へ移植・`verify L1` して `dogfood/Memo/`（または別名前空間）へ収録する。
+  - **次回セッションの着手手順**:
+    1. Palomar キャッシュ／API と `google-deepmind/formal-papers` 等の候補ソースを調査し、Apache-2.0 / MIT 互換リポジトリの一覧と分野分布を確認する。
+    2. 案 A・案 B（または A＋B の 2 層）の方針を決め、ADR 案を作成する。
+    3. 小規模パイロット（1〜2 分野・20〜30 補題規模）を実装し、未開拓分野の問題で `search(query=...)` ヒット率と再利用効果を検証する。
+
 ### 先行調査（ADR 0024）
 
 - **Q-PRIOR-1** 先行調査の対象と取り方。候補: formal-conjectures の `formal_proof`（取り込み済み）、plby/lean-proofs（Apache-2.0）、lefttosolve2/open-math-agents、GuillaumeBAUD-coder/open-math-agents（ライセンスなし）、ChironTheCentaur/rh-lab-*、Mathlib の開いた PR、Palomar の公開の提出。決めること: (1) 取り込む（索引にする）か、`gh search code` を問い合わせ時に呼ぶか、(2) ライセンスのないリポジトリは、リンクと主張の名前だけを持ち、証明の本文は持たない（不変条件 8）か、(3) 主張との照合の仕方（formal-conjectures の名前が一致するもの、型の正規化キー、言葉）。
