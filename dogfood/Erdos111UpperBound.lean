@@ -28,6 +28,7 @@ Proof plan (pure ZFC, no CH):
    - Setting `t = Nat.sqrt n + 1` gives `hG shiftSubgraph n ≤ 6 * n^(3/2)` for all `n ≥ 1`.
 -/
 import FormalConjectures.ErdosProblems.«111»
+import AquiferMemo.SimpleGraph
 
 /-!
 # Erdős Problem 111 (`variants.upper_bound_existence`)
@@ -234,203 +235,6 @@ lemma shiftSubgraph_chromaticCardinal_eq :
 
 /- ### Section 2: Bipartite distance bound `hG shiftSubgraph n = O(n^(3/2))` -/
 
-/-- Any subgraph of a 2-shift graph on an `n`-element vertex set can be made bipartite by deleting
-at most `t * n + 2 * (2 * n / t) * n` edges, for any threshold `t > 0`. -/
-lemma bipartiteDistance_le_of_shift_proj {α : Type*} {W : Type*} (G : SimpleGraph W)
-    (proj : W → α × α) (hinj : Function.Injective proj)
-    (hadj : ∀ u v : W, G.Adj u v → (proj u).2 = (proj v).1 ∨ (proj v).2 = (proj u).1)
-    {S : Set W} (hS : S.Finite) {t : ℕ} (ht : 0 < t) :
-    Erdos111.bipartiteDistance (G.induce S) ≤
-      t * S.ncard + 2 * (2 * S.ncard / t) * S.ncard := by
-  classical
-  let F : Finset W := hS.toFinset
-  have hFcard : F.card = S.ncard := (Set.ncard_eq_toFinset_card S hS).symm
-  rw [← hFcard]
-  let n := F.card
-  let X_S : Finset α := F.image (fun v => (proj v).1) ∪ F.image (fun v => (proj v).2)
-  let d_in : α → ℕ := fun x => (F.filter (fun v => (proj v).2 = x)).card
-  let d_out : α → ℕ := fun x => (F.filter (fun v => (proj v).1 = x)).card
-  let deg : α → ℕ := fun x => d_in x + d_out x
-  have hd_in_sum : ∑ x ∈ X_S, d_in x = n := by
-    symm
-    exact Finset.card_eq_sum_card_fiberwise
-      (fun v hv => Finset.mem_union_right _ (Finset.mem_image_of_mem _ hv))
-  have hd_out_sum : ∑ x ∈ X_S, d_out x = n := by
-    symm
-    exact Finset.card_eq_sum_card_fiberwise
-      (fun v hv => Finset.mem_union_left _ (Finset.mem_image_of_mem _ hv))
-  have hdeg_sum : ∑ x ∈ X_S, deg x = 2 * n := by
-    simp only [deg, Finset.sum_add_distrib, hd_in_sum, hd_out_sum]
-    ring
-  let A : Finset α := X_S.filter (fun x => t ≤ deg x)
-  have hA_card : A.card ≤ 2 * n / t := by
-    rw [Nat.le_div_iff_mul_le ht]
-    calc
-      A.card * t = ∑ _ ∈ A, t := by rw [Finset.sum_const, smul_eq_mul]
-      _ ≤ ∑ x ∈ A, deg x := Finset.sum_le_sum (fun x hx => (Finset.mem_filter.mp hx).2)
-      _ ≤ ∑ x ∈ X_S, deg x := Finset.sum_le_sum_of_subset (Finset.filter_subset _ _)
-      _ = 2 * n := hdeg_sum
-  let isV1Minus : W → Prop := fun u => (proj u).1 ∉ A ∧ (proj u).2 ∈ A
-  let isV1Plus : W → Prop := fun u => (proj u).1 ∈ A ∧ (proj u).2 ∉ A
-  let H : SimpleGraph S := {
-    Adj := fun u v => (G.induce S).Adj u v ∧
-      (isV1Minus u.1 ∧ isV1Plus v.1 ∨ isV1Plus u.1 ∧ isV1Minus v.1)
-    symm := ⟨fun _ _ ⟨h1, h2⟩ =>
-      ⟨h1.symm, h2.elim (fun ⟨a, b⟩ => Or.inr ⟨b, a⟩) (fun ⟨a, b⟩ => Or.inl ⟨b, a⟩)⟩⟩
-    loopless := ⟨fun _ ⟨h1, _⟩ => (G.induce S).loopless.irrefl _ h1⟩
-  }
-  have hH_le : H ≤ G.induce S := fun _ _ h => h.1
-  have hH_bip : H.IsBipartite := by
-    refine ⟨SimpleGraph.Coloring.mk (fun u : S => if isV1Minus u.1 then (0 : Fin 2) else 1) ?_⟩
-    intro u v ⟨_, huv⟩
-    rcases huv with ⟨hu, hv⟩ | ⟨hu, hv⟩
-    · have hnv : ¬ isV1Minus v.1 := fun h => h.1 hv.1
-      simp [hu, hnv]
-    · have hnu : ¬ isV1Minus u.1 := fun h => h.1 hu.1
-      simp [hnu, hv]
-  have hdist_le : Erdos111.bipartiteDistance (G.induce S) ≤ ((G.induce S).edgeSet \ H.edgeSet).ncard :=
-    csInf_le (OrderBot.bddBelow _) ⟨H, hH_le, hH_bip, rfl⟩
-  let Bad : Finset (W × W) :=
-    (F ×ˢ F).filter (fun p => (proj p.1).2 = (proj p.2).1 ∧ ¬ (isV1Minus p.1 ∧ isV1Plus p.2))
-  let edgeMap : W × W → Sym2 W := fun p => s(p.1, p.2)
-  have hsubset_img :
-      Sym2.map (Subtype.val : S → W) '' ((G.induce S).edgeSet \ H.edgeSet) ⊆
-        edgeMap '' (Bad : Set (W × W)) := by
-    rintro e' ⟨e, ⟨heG, heH⟩, rfl⟩
-    induction e using Sym2.ind with
-    | h u v =>
-      have hGuv : G.Adj u.1 v.1 := heG
-      have hnot : ¬ (isV1Minus u.1 ∧ isV1Plus v.1 ∨ isV1Plus u.1 ∧ isV1Minus v.1) :=
-        fun h => heH ⟨hGuv, h⟩
-      have huF : u.1 ∈ F := hS.mem_toFinset.mpr u.2
-      have hvF : v.1 ∈ F := hS.mem_toFinset.mpr v.2
-      rcases hadj u.1 v.1 hGuv with huv | hvu
-      · refine ⟨(u.1, v.1), Finset.mem_coe.mpr (Finset.mem_filter.mpr
-          ⟨Finset.mem_product.mpr ⟨huF, hvF⟩, huv, fun h => hnot (Or.inl h)⟩), ?_⟩
-        rfl
-      · refine ⟨(v.1, u.1), Finset.mem_coe.mpr (Finset.mem_filter.mpr
-          ⟨Finset.mem_product.mpr ⟨hvF, huF⟩, hvu, fun h => hnot (Or.inr ⟨h.2, h.1⟩)⟩), ?_⟩
-        simp [edgeMap, Sym2.eq_swap]
-  have hncard_le_Bad : ((G.induce S).edgeSet \ H.edgeSet).ncard ≤ Bad.card := by
-    calc
-      ((G.induce S).edgeSet \ H.edgeSet).ncard
-        = (Sym2.map (Subtype.val : S → W) '' ((G.induce S).edgeSet \ H.edgeSet)).ncard :=
-          (Set.ncard_image_of_injective _ (Sym2.map.injective Subtype.val_injective)).symm
-      _ ≤ (edgeMap '' (Bad : Set (W × W))).ncard :=
-          Set.ncard_le_ncard hsubset_img (Bad.finite_toSet.image edgeMap)
-      _ ≤ (Bad : Set (W × W)).ncard := Set.ncard_image_le Bad.finite_toSet
-      _ = Bad.card := Set.ncard_coe_finset Bad
-  let Bad₁ : Finset (W × W) :=
-    (F ×ˢ F).filter (fun p => (proj p.1).2 = (proj p.2).1 ∧ (proj p.1).2 ∉ A)
-  let Bad₂ : Finset (W × W) :=
-    (F ×ˢ F).filter (fun p => (proj p.1).2 = (proj p.2).1 ∧ (proj p.1).1 ∈ A)
-  let Bad₃ : Finset (W × W) :=
-    (F ×ˢ F).filter (fun p => (proj p.1).2 = (proj p.2).1 ∧ (proj p.2).2 ∈ A)
-  have hBad_sub : Bad ⊆ Bad₁ ∪ Bad₂ ∪ Bad₃ := by
-    intro p hp
-    simp only [Bad, Finset.mem_filter, Finset.mem_product] at hp
-    rcases hp with ⟨⟨hp1, hp2⟩, hmid, hnot⟩
-    by_cases h1 : (proj p.1).2 ∉ A
-    · exact Finset.mem_union_left _ (Finset.mem_union_left _
-        (Finset.mem_filter.mpr ⟨Finset.mem_product.mpr ⟨hp1, hp2⟩, hmid, h1⟩))
-    · by_cases h2 : (proj p.1).1 ∈ A
-      · exact Finset.mem_union_left _ (Finset.mem_union_right _
-          (Finset.mem_filter.mpr ⟨Finset.mem_product.mpr ⟨hp1, hp2⟩, hmid, h2⟩))
-      · by_cases h3 : (proj p.2).2 ∈ A
-        · exact Finset.mem_union_right _
-            (Finset.mem_filter.mpr ⟨Finset.mem_product.mpr ⟨hp1, hp2⟩, hmid, h3⟩)
-        · exfalso
-          apply hnot
-          refine ⟨⟨h2, not_not.mp h1⟩, ⟨?_, h3⟩⟩
-          rw [← hmid]
-          exact not_not.mp h1
-  have hBad₁_le : Bad₁.card ≤ t * n := by
-    have hfib : Bad₁.card = ∑ x ∈ X_S, (Bad₁.filter (fun p => (proj p.1).2 = x)).card := by
-      refine Finset.card_eq_sum_card_fiberwise (fun p hp => ?_)
-      simp only [Finset.mem_coe, Bad₁, Finset.mem_filter, Finset.mem_product] at hp
-      exact Finset.mem_union_right _ (Finset.mem_image_of_mem _ hp.1.1)
-    rw [hfib]
-    calc
-      ∑ x ∈ X_S, (Bad₁.filter (fun p => (proj p.1).2 = x)).card
-        ≤ ∑ x ∈ X_S, t * d_out x := by
-          refine Finset.sum_le_sum (fun x hx => ?_)
-          by_cases hxA : x ∈ A
-          · have hempty : Bad₁.filter (fun p => (proj p.1).2 = x) = ∅ := by
-              rw [Finset.filter_eq_empty_iff]
-              intro p hp hp2
-              simp only [Bad₁, Finset.mem_filter] at hp
-              exact hp.2.2 (hp2 ▸ hxA)
-            rw [hempty, Finset.card_empty]
-            exact Nat.zero_le _
-          · have hdeg_lt : deg x < t := by
-              by_contra hge
-              exact hxA (Finset.mem_filter.mpr ⟨hx, not_lt.mp hge⟩)
-            have hdin_le : d_in x ≤ t := le_trans (Nat.le_add_right _ _) hdeg_lt.le
-            have hsub : Bad₁.filter (fun p => (proj p.1).2 = x) ⊆
-                F.filter (fun u => (proj u).2 = x) ×ˢ F.filter (fun v => (proj v).1 = x) := by
-              intro p hp
-              simp only [Finset.mem_filter, Bad₁, Finset.mem_product] at hp ⊢
-              exact ⟨⟨hp.1.1.1, hp.2⟩, ⟨hp.1.1.2, hp.1.2.1.symm.trans hp.2⟩⟩
-            calc
-              (Bad₁.filter (fun p => (proj p.1).2 = x)).card
-                ≤ (F.filter (fun u => (proj u).2 = x) ×ˢ
-                    F.filter (fun v => (proj v).1 = x)).card := Finset.card_le_card hsub
-              _ = d_in x * d_out x := Finset.card_product _ _
-              _ ≤ t * d_out x := Nat.mul_le_mul_right _ hdin_le
-      _ = t * ∑ x ∈ X_S, d_out x := (Finset.mul_sum X_S d_out t).symm
-      _ = t * n := by rw [hd_out_sum]
-  have hBad₂_le : Bad₂.card ≤ A.card * n := by
-    let f₂ : W × W → α × W := fun p => ((proj p.1).1, p.2)
-    have hmap : Set.MapsTo f₂ ↑Bad₂ ↑(A ×ˢ F) := by
-      intro p hp
-      simp only [Finset.mem_coe, Bad₂, Finset.mem_filter, Finset.mem_product] at hp ⊢
-      exact ⟨hp.2.2, hp.1.2⟩
-    have hinj₂ : Set.InjOn f₂ ↑Bad₂ := by
-      intro p hp q hq hpq
-      simp only [Finset.mem_coe, Bad₂, Finset.mem_filter] at hp hq
-      dsimp only [f₂] at hpq
-      have h1 : (proj p.1).1 = (proj q.1).1 := (Prod.ext_iff.mp hpq).1
-      have h2 : p.2 = q.2 := (Prod.ext_iff.mp hpq).2
-      have hmid : (proj p.1).2 = (proj q.1).2 := by
-        rw [hp.2.1, h2, ← hq.2.1]
-      have hp1 : p.1 = q.1 := hinj (Prod.ext h1 hmid)
-      exact Prod.ext hp1 h2
-    calc
-      Bad₂.card ≤ (A ×ˢ F).card := Finset.card_le_card_of_injOn f₂ hmap hinj₂
-      _ = A.card * n := Finset.card_product A F
-  have hBad₃_le : Bad₃.card ≤ n * A.card := by
-    let f₃ : W × W → W × α := fun p => (p.1, (proj p.2).2)
-    have hmap : Set.MapsTo f₃ ↑Bad₃ ↑(F ×ˢ A) := by
-      intro p hp
-      simp only [Finset.mem_coe, Bad₃, Finset.mem_filter, Finset.mem_product] at hp ⊢
-      exact ⟨hp.1.1, hp.2.2⟩
-    have hinj₃ : Set.InjOn f₃ ↑Bad₃ := by
-      intro p hp q hq hpq
-      simp only [Finset.mem_coe, Bad₃, Finset.mem_filter] at hp hq
-      dsimp only [f₃] at hpq
-      have h1 : p.1 = q.1 := (Prod.ext_iff.mp hpq).1
-      have h2 : (proj p.2).2 = (proj q.2).2 := (Prod.ext_iff.mp hpq).2
-      have hmid : (proj p.2).1 = (proj q.2).1 := by
-        rw [← hp.2.1, h1, hq.2.1]
-      have hp2 : p.2 = q.2 := hinj (Prod.ext hmid h2)
-      exact Prod.ext h1 hp2
-    calc
-      Bad₃.card ≤ (F ×ˢ A).card := Finset.card_le_card_of_injOn f₃ hmap hinj₃
-      _ = n * A.card := Finset.card_product F A
-  calc
-    Erdos111.bipartiteDistance (G.induce S)
-      ≤ ((G.induce S).edgeSet \ H.edgeSet).ncard := hdist_le
-    _ ≤ Bad.card := hncard_le_Bad
-    _ ≤ (Bad₁ ∪ Bad₂ ∪ Bad₃).card := Finset.card_le_card hBad_sub
-    _ ≤ Bad₁.card + Bad₂.card + Bad₃.card := by
-        have h123 := Finset.card_union_le (Bad₁ ∪ Bad₂) Bad₃
-        have h12 := Finset.card_union_le Bad₁ Bad₂
-        omega
-    _ ≤ t * n + A.card * n + n * A.card := by omega
-    _ = t * n + 2 * A.card * n := by ring
-    _ ≤ t * n + 2 * (2 * n / t) * n := by
-        gcongr
-
 /-- Explicit natural-number upper bound on `Erdos111.hG shiftSubgraph n` for `n ≥ 1`. -/
 lemma hG_shiftSubgraph_le_nat {n : ℕ} (hn : 1 ≤ n) :
     Erdos111.hG shiftSubgraph n ≤
@@ -439,9 +243,14 @@ lemma hG_shiftSubgraph_le_nat {n : ℕ} (hn : 1 ≤ n) :
   refine csSup_le' ?_
   rintro k ⟨S, hS_card, rfl⟩
   have hSfin : S.Finite := Set.finite_of_ncard_ne_zero (by omega)
-  have hle := bipartiteDistance_le_of_shift_proj shiftSubgraph
-    (fun v : V => v.1) Subtype.val_injective (fun _ _ h => h.1) hSfin (Nat.succ_pos (Nat.sqrt n))
-  simpa [hS_card] using hle
+  obtain ⟨H, hH_le, hH_bip, hle⟩ :=
+    AquiferMemo.exists_bipartite_subgraph_ncard_sdiff_le_of_shift_proj shiftSubgraph
+      (fun v : V => v.1) Subtype.val_injective (fun _ _ h => h.1) hSfin
+      (Nat.succ_pos (Nat.sqrt n))
+  have hdist : Erdos111.bipartiteDistance (shiftSubgraph.induce S) ≤
+      ((shiftSubgraph.induce S).edgeSet \ H.edgeSet).ncard :=
+    csInf_le (OrderBot.bddBelow _) ⟨H, hH_le, hH_bip, rfl⟩
+  simpa [hS_card] using hdist.trans hle
 
 /-- Asymptotic `O(n^(3/2))` upper bound on `Erdos111.hG shiftSubgraph`. -/
 lemma hG_shiftSubgraph_isBigO :

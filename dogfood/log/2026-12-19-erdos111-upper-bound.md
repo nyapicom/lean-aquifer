@@ -1,6 +1,6 @@
 # Erdős 111 `variants.upper_bound_existence` — 彩色数 $\aleph_1$ かつ $h_G(n) = O(n^{3/2})$ のグラフの存在
 
-結果: **作業中（Plan 完了）**（`dogfood/Erdos111UpperBound.lean`）。
+結果: **証明完了（verify L1）**（`dogfood/Erdos111UpperBound.lean`、公理 `propext`・`Classical.choice`・`Quot.sound`、メモ 0 件再利用・1 件追加、上流最新版に `PALOMAR-2026-11-27-000058` があるため申請見送り）。
 
 規則: ルール 2 に従い `search(source="erdos:unproven:111")` から番号順に、served 版に `external_proof` / `formal_proof` のない `research solved` 主張を選ぶ（3 問サイクル `[1/3 規則]`）。
 
@@ -46,3 +46,37 @@
 - 有効だったツール・検索: `search(name=...)` 10 回（`Erdos111.bipartiteDistance`, `Erdos111.hG`, `SimpleGraph.IsBipartite`, `SimpleGraph.Coloring.mk`, `Sym2.map.injective`, `Finset.card_eq_sum_card_fiberwise`, `Finset.card_le_card_of_injOn`, `Set.ncard_eq_toFinset_card`, `Nat.succ_le_succ_sqrt`, `Real.nat_sqrt_le_real_sqrt`, `Asymptotics.IsBigO.of_bound`, `Real.rpow_one_add'`, `Set.finite_of_ncard_ne_zero`）、`check` 4 回（初回 `only=[節 2], suggest=True`、編集後 `only=[節 2], suggest=False` 2 回、全体 `suggest=False` 1 回）。
 - 再利用したメモ: なし（0 件）。
 - friction: なし（0 件）。
+
+## Finish（メモ、subagent）
+
+- メモへ移動（1 件）:
+  - `AquiferMemo.exists_bipartite_subgraph_ncard_sdiff_le_of_shift_proj`（`dogfood/Memo/SimpleGraph.lean`）: `bipartiteDistance_le_of_shift_proj` から `Erdos111.bipartiteDistance` を外し、2-shift グラフの部分グラフにおける有限頂点集合 `S` 上で `t * S.ncard + 2 * (2 * S.ncard / t) * S.ncard` 本以下の辺削除で二部全域部分グラフ `H ≤ G.induce S` が存在することを述べる純 Mathlib 定理として抽出。`check(only=["AquiferMemo.exists_bipartite_subgraph_ncard_sdiff_le_of_shift_proj"], suggest=False)` は 0 error / 0 warning で通過（要追加 import: `Mathlib.Combinatorics.SimpleGraph.Bipartite`）。`dogfood/Erdos111UpperBound.lean` 側は `import AquiferMemo.SimpleGraph` を追加し、`bipartiteDistance_le_of_shift_proj` を削除して `hG_shiftSubgraph_le_nat` からメモ定理を呼ぶ形に置換。
+- 見送り（7 件）:
+  - `omega1_exists_strict_upper_bound`: Mathlib の共終数 API（`not_isCofinal_iff`, `Order.cof_le`, `Ordinal.cof_toType`, `Cardinal.isRegular_aleph_one.cof_ord`, `Cardinal.le_aleph0_iff_set_countable`, `Cardinal.aleph0_lt_aleph_one`）の短い組合せで直接得られ、既存 `AquiferMemo.Uncountable` は実数集合（`Set ℝ`）専用のため追加・新設を見送り。
+  - `piVal_eq_of_first_diff`, `shiftSubgraph_chromaticCardinal_le`, `shiftSubgraph_not_countable_colorable`, `shiftSubgraph_chromaticCardinal_eq`: 問題固有の 2-shift 構成（`Ω₁`, `Idx`, `X`, `ltX`, `V`, `piVal`, `shiftSubgraph`）に依存するため見送り。
+  - `hG_shiftSubgraph_le_nat`, `hG_shiftSubgraph_isBigO`: `Erdos111.hG` と `shiftSubgraph` に固有の評価のため見送り。
+- friction: なし（ツール呼び出しで `check` の引数名 `file` を `path` と書き誤り 1 回再試行したのみ、コスト <1s）。
+
+## 親の Finish
+
+- `dogfood/memo_sync.py`: 完了（`1 compiled+keyed`, `compile/keys 8.7 s`, `write/provenance 0.05 s`, `total 8.8 s`、`AquiferMemo.SimpleGraph` 8 定理・59 定数）。
+- `verify(dogfood/Erdos111UpperBound.lean, declaration="Erdos111UpperBound.erdos_111_upper_bound_existence")`: 単独コンパイル通過（1m56s、`trust: L1`、`compiled: true`、`uses_forbidden: false`、公理 `propext`・`Classical.choice`・`Quot.sound`）。`memo_sync.py` 直後の全体 `check` はルール 5a に従い省略し直接 `verify`。
+- メモ再利用: 0 件。メモ追加: 1 件（`AquiferMemo.exists_bipartite_subgraph_ncard_sdiff_le_of_shift_proj`、`AquiferMemo.SimpleGraph` 7 → 8 件、メモ総数 749 → 750 件・22 分野）。
+- 投稿判断: 上流最新版に `upstream_formal_proof`（`PALOMAR-2026-11-27-000058`、`tanclary/erdos-111-palomar`）があるため、ルール 6 に従い Palomar 申請は見送り（`prior_art: before`）。
+- friction 振り分け: 0 件（開発計画の改修候補 0 件のまま）。
+
+## 数字
+check: 12
+verify: 1
+search_query: 3
+search_name: 25
+search_source: 9
+grep_outside: 0
+papers: 0
+memo_added: 1
+memo_reused: 0
+prior_art: before
+clears: 0
+friction: 0
+friction_cost: 0
+fixed_now: 0

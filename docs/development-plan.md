@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-19（改修の周 29 完了・候補 2 → 0 件。次は `[1/3 規則]` `erdos:unproven:111`。91 `nine` は 16:52 JST 以降に再申請）
+最終更新: 2026-12-19（Erdős 111 `variants.upper_bound_existence` 完了・verify L1・メモ +1・friction 0。次は `[2/3 仮説: 図書館]` `memo:targets`。91 `nine` は 16:52 JST 以降に再申請）
 
 ## 目標と今の進め方
 
@@ -14,12 +14,12 @@
 |---|---|---|
 | 段階 1（解析） | 主張の完全一致重複は小さい（0.3%）。別々の形式化は正規化ではほぼ一致せず出典で束ねられる | [ADR 0007](decisions/0007-stage1-findings-and-direction.md)〜[0009](decisions/0009-l2-minimal.md)、`bench/stage1/` |
 | 段階 2（読み取り専用 MCP） | 基盤補題は見つかれば効く（T4 で約 22% 短縮）。AI が自発的に検索するかが律速 | [ADR 0010](decisions/0010-stage2-read-only-mcp.md)〜[0014](decisions/0014-natural-language-search.md)、`bench/` |
-| ドッグフーディング（50 問） | すべて verify L1（幾何 3 問＋Erdős 43 主張: 16〜98・107・110・111・156・158・168・329）。問題横断のメモ再利用 30 / 43（`grep_outside` 25 問連続 0） | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
+| ドッグフーディング（51 問） | すべて verify L1（幾何 3 問＋Erdős 44 主張: 16〜98・107・110・111・156・158・168・329）。問題横断のメモ再利用 30 / 44（`grep_outside` 26 問連続 0） | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
 
 ## 現在地
 
 - 動いているもの: MCP の `search`（goal・出典・名前・言葉。`AQUIFER_NL_MATHLIB=on` で Mathlib も対象、ADR 0023）、`check`（候補・`did_you_mean`・`deprecated`・欠落インスタンス）、`verify`、`get`・`expand`・`resolve`、試行の記録
-- 証明済み: `dogfood/*.lean`（50 ファイル）。メモは `dogfood/Memo/*.lean` の 22 分野・計 749 件（`search(source="memo")`）
+- 証明済み: `dogfood/*.lean`（51 ファイル）。メモは `dogfood/Memo/*.lean` の 22 分野・計 750 件（`search(source="memo")`）
 - 進め方: [dogfood/README.md](../dogfood/README.md) 5a（役割別 subagent とモデル階層・Finish の `memo_sync.py` → 直接 `verify`・`memo:targets` 関連度順化・`metrics.py` 監視）
 
 ## 次の作業
@@ -27,7 +27,7 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [15 回目](retro/2026-12-19-2.md)）。
 
 1. 次:
-   - **`[1/3 規則]`** `erdos:unproven:111`（`variants.upper_bound_existence`〜）
+   - **`[2/3 仮説: 図書館]`** `search(source="memo:targets")`（関連度順上位からメモが当たる最初の主張を選ぶ）
    - 2026-12-19 16:52 JST 以降（Palomar 429 レート制限解除後）: `submit.py nyapicom/erdos91-nine c8977ea12674f14c2ae00ed2601557576f638577` を実行して 91 `nine` を再申請（修正・CI・preflight `50435890327` `status: pass` 済み）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
