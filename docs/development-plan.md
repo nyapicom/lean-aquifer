@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-19（Erdős 116 `variants.log` verify L1 完了・摩擦 0 件・新規メモ `AquiferMemo.ComplexAnalysis` +5 件。次は Erdős 116 `variants.log` の Palomar 申請、その後 **`[2/3 仮説: 図書館]`** `memo:targets:ComplexAnalysis` / `memo:targets`）
+最終更新: 2026-12-19（Erdős 116 `variants.log` Palomar 申請完了 `mwwwl4dkqbrp`、[nyapicom/erdos116-log](https://github.com/nyapicom/erdos116-log) `b76662a`。次は **`[2/3 仮説: 図書館]`** `memo:targets:ComplexAnalysis` / `memo:targets`）
 
 ## 目標と今の進め方
 
@@ -27,7 +27,6 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [16 回目](retro/2026-12-19-3.md)）。
 
 1. 次:
-   - Erdős 116 `variants.log` の Palomar 申請（[dogfood/PUBLISH.md](../dogfood/PUBLISH.md)。上流リンク・開いた PR・公開 Lean 証明なしを確認済み）
    - 次の題材: **`[2/3 仮説: 図書館]`** `search(source="memo:targets:ComplexAnalysis")`（新規拡充トピック優先）または `search(source="memo:targets")` 上位から要の道具にメモが当たる最初の主張を選ぶ（Plan 完了時はハード停止点に従い commit 後 `/clear`）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
@@ -36,7 +35,7 @@
 
 ### 投稿の進行
 
-- 検証・審査待ち: Erdős 91 `variants.nine`（再申請 `jq232vifzwe5`、[nyapicom/erdos91-nine](https://github.com/nyapicom/erdos91-nine) `c8977ea`、`awaiting-review`）、Erdős 97 `variants.three_unit_distance`（再申請 `oqkkshkzeggs`、[nyapicom/erdos97-three-unit-distance](https://github.com/nyapicom/erdos97-three-unit-distance) `7b0c16f`、`awaiting-review`）
+- 検証・審査待ち: Erdős 91 `variants.nine`（再申請 `jq232vifzwe5`、[nyapicom/erdos91-nine](https://github.com/nyapicom/erdos91-nine) `c8977ea`、`awaiting-review`）、Erdős 97 `variants.three_unit_distance`（再申請 `oqkkshkzeggs`、[nyapicom/erdos97-three-unit-distance](https://github.com/nyapicom/erdos97-three-unit-distance) `7b0c16f`、`awaiting-review`）、Erdős 116 `variants.log`（`mwwwl4dkqbrp`、[nyapicom/erdos116-log](https://github.com/nyapicom/erdos116-log) `b76662a`、`verifying`）
 - 登録発行待ち（審査通過・警告 0・`POST /register` 送信済み、`registered_url` 発行後に上流 PR を自動作成）: Erdős 91 `variants.eight`（`va7umo28iv31`、`9871939`）、Erdős 98 `variants.upper_bound`（`u89g2x67hdnf`、`37b5e64`）
 - 上流 PR 作成済み（マージ待ち）: Erdős 82 `variants.F_upper_bound`（`PALOMAR-2026-12-19-000137`、[#10830](https://github.com/google-deepmind/formal-conjectures/pull/10830)）、Erdős 90 `sawin_lattice_reduction`（`PALOMAR-2026-12-19-000138`、[#10831](https://github.com/google-deepmind/formal-conjectures/pull/10831)）
 - 完了（登録・上流 PR マージ済み）: 30（#9195）・53（#9196）・59（#9197）・61 `erha89`（#9198）・`bnss23`（#9957）・`p5`（#10054）・65 `parts.i`（#10438）・80 `parts.i`（#10665）。70 `erdos_rado` は登録済み（上流は別証明 #8518）
