@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-19（ふりかえり 15＋97u 再申請 `oqkkshkzeggs`・91 `nine` 修正＆preflight 通過済み。次は改修の周 29 → `[1/3 規則]` `erdos:unproven:111`。91 `nine` は 16:52 JST 以降に再申請）
+最終更新: 2026-12-19（改修の周 29 完了・候補 2 → 0 件。次は `[1/3 規則]` `erdos:unproven:111`。91 `nine` は 16:52 JST 以降に再申請）
 
 ## 目標と今の進め方
 
@@ -27,16 +27,14 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [15 回目](retro/2026-12-19-2.md)）。
 
 1. 次:
-   - **改修の周 29**（`aquifer-fixer` 1 バッチ・`Model="flash"`、下の 2 件を修正し候補 2 → 0 件へ）
-   - 周 29 の後: **`[1/3 規則]`** `erdos:unproven:111`（`variants.upper_bound_existence`〜）
+   - **`[1/3 規則]`** `erdos:unproven:111`（`variants.upper_bound_existence`〜）
    - 2026-12-19 16:52 JST 以降（Palomar 429 レート制限解除後）: `submit.py nyapicom/erdos91-nine c8977ea12674f14c2ae00ed2601557576f638577` を実行して 91 `nine` を再申請（修正・CI・preflight `50435890327` `status: pass` 済み）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
-周 19〜28 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
+周 19〜29 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
 
-- `[1|1]` `check(file=<import 行なしスニペット>, imports=[...])` で `imports` 上書きが効かず型クラス解決に失敗する（Erdős 111 `memo-mover`）
-- `[1|1]` `[Try]` `prior_art.work_proof` がプライム記号 `'` を含むバッククォート主張名（`Erdos158IsSidonLog.lean`: `` (`variants.isSidon'`) ``）を拾えず `erdos:158`・`memo:targets` に再出現する（Erdős 329 選定時・MCP 再現済み）
+なし（0 件）。
 
 ### 投稿の進行
 

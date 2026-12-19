@@ -364,20 +364,25 @@ class PriorArt:
             m = HEADER.match(text)
             has_fc_header = bool(m and "formal-conjectures" in m.group(1))
             body = re.sub(r"/-.*?-/|--[^\n]*", "", text[m.end():] if m else text, flags=re.S)
-            # Files formatted with `import FormalConjectures.ErdosProblems.«N»` followed by `/-! ... -/`
-            # (e.g. Erdos329Lower.lean, Erdos156Ruzsa.lean, Erdos158IsSidon.lean) may name the upstream
-            # statement via `type_of% @Erdos...` or in the first paragraph of `/-! ... -/`.
+            # Files formatted with `import FormalConjectures.ErdosProblems.«N»` and a leading
+            # `/- ... -/` header or `/-! ... -/` module doc (e.g. Erdos329Lower.lean,
+            # Erdos156Ruzsa.lean, Erdos158IsSidon.lean, Erdos158IsSidonLog.lean) may name the
+            # upstream statement via `type_of% @Erdos...` or in their first doc paragraph.
             fc_imp = FC_IMPORT.search(text)
             mod_refs: list[str] = []
-            if fc_imp and (md := MODULE_DOC.search(text)):
+            if fc_imp:
                 n = fc_imp.group(1)
-                for t in TOKEN.findall(md.group(1)):
-                    if t.startswith(f"Erdos{n}."):
-                        mod_refs.append(t)
-                    elif t == f"erdos_{n}" or t.startswith((f"erdos_{n}.", f"erdos_{n}_")):
-                        mod_refs.append(f"Erdos{n}.{t}")
-                    elif t.startswith(("variants.", "variant.", "parts.")):
-                        mod_refs.append(f"Erdos{n}.erdos_{n}.{t}")
+                docs = [md.group(1)] if (md := MODULE_DOC.search(text)) else []
+                if m and not m.group(1).startswith("!"):
+                    docs.append(re.split(r"\n\s*\n", m.group(1).strip(), maxsplit=1)[0])
+                for doc in docs:
+                    for t in TOKEN.findall(doc):
+                        if t.startswith(f"Erdos{n}."):
+                            mod_refs.append(t)
+                        elif t == f"erdos_{n}" or t.startswith((f"erdos_{n}.", f"erdos_{n}_")):
+                            mod_refs.append(f"Erdos{n}.{t}")
+                        elif t.startswith(("variants.", "variant.", "parts.")):
+                            mod_refs.append(f"Erdos{n}.erdos_{n}.{t}")
             type_refs = ([t for t in TYPE_OF_REF.findall(body)
                           if "." in t and not t.startswith("AquiferMemo.")]
                          if (has_fc_header or "FormalConjectures" in body or fc_imp) else [])

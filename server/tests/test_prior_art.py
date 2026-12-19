@@ -119,6 +119,15 @@ class PriorArtTests(unittest.IsolatedAsyncioTestCase):
         # Problem-qualified, so `variants.ruzsa_upper_bound` does not collide across problems
         self.assertIsNone(self.p.work_proof("Erdos999.erdos_999.variants.ruzsa_upper_bound"))
         self.assertIsNone(self.p.work_proof("Filter.atTop"))
+        # Files with a leading `/- ... -/` header (not `/-!`) + `import FormalConjectures.ErdosProblems.«N»`
+        # and a primed backticked name like `` `variants.isSidon'` `` (Erdos158IsSidonLog.lean)
+        with open(os.path.join(self.work, "Erdos158IsSidonLog.lean"), "w") as f:
+            f.write("/-\nErdős Problem 158 (`variants.isSidon'`):\nFor every infinite Sidon set.\n-/\n"
+                    "import Mathlib\nimport FormalConjectures.ErdosProblems.«158»\n\n"
+                    "theorem erdos_158_isSidon' : True := trivial\n")
+        self.assertEqual(self.p.work_proof("Erdos158.erdos_158.variants.isSidon'"),
+                         {"file": "dogfood/Erdos158IsSidonLog.lean", "sorry_free": True})
+        self.assertIsNone(self.p.work_proof("Erdos999.erdos_999.variants.isSidon'"))
 
     def test_proof_plan_names_are_not_statements(self):
         # AK friction 10: `Vector.exists_push` got this work file as its `work_proof`

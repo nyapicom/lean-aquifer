@@ -2008,6 +2008,46 @@ def unclosed_comments(src: str) -> dict | None:
     return {"opened": at(outer), "nested": [at(p) for p in nested[:5]]}
 
 
+def _has_lean_imports(src: str) -> bool:
+    """True if `src` has at least one Lean `import` command in its header."""
+    i, n = 0, len(src)
+    while i < n:
+        if src[i].isspace():
+            i += 1
+        elif src.startswith("--", i):
+            j = src.find("\n", i)
+            i = n if j < 0 else j + 1
+        elif src.startswith("/-", i) and not src.startswith("/-!", i):
+            depth, i = 1, i + 2
+            while i < n and depth:
+                if src.startswith("/-", i):
+                    depth, i = depth + 1, i + 2
+                elif src.startswith("-/", i):
+                    depth, i = depth - 1, i + 2
+                else:
+                    i += 1
+        elif re.match(r"prelude(?:\s|$)", src[i:]):
+            i += 7
+        else:
+            return bool(re.match(r"import(?:\s|$)", src[i:]))
+    return False
+
+
+def _shift_lines(obj, offset: int) -> None:
+    """Subtract `offset` from Lean line numbers when `import` lines were prepended."""
+    if offset <= 0:
+        return
+    if isinstance(obj, list):
+        for item in obj:
+            _shift_lines(item, offset)
+    elif isinstance(obj, dict):
+        for k, v in obj.items():
+            if k in ("line", "command_line") and isinstance(v, int) and not isinstance(v, bool):
+                obj[k] = max(1, v - offset)
+            else:
+                _shift_lines(v, offset)
+
+
 @mcp.tool(structured_output=False)
 async def check(file: str, suggest: bool = True, details: bool = False,
                 only: list[str] | None = None, imports: list[str] | None = None) -> dict:
@@ -2029,10 +2069,19 @@ async def check(file: str, suggest: bool = True, details: bool = False,
     sent = file
     if only:
         sent, skipped, unknown, included_private = partial.skip_proofs_with_private(file, only)
+    body_sent = sent
+    import_offset = 0
+    if imports and not _has_lean_imports(sent):
+        import_lines = [f"import {m.strip()}" for m in imports if m and m.strip()]
+        if import_lines:
+            sent = "\n".join(import_lines) + "\n" + sent
+            import_offset = len(import_lines)
     req = {"op": "check", "file": sent, "suggest": enabled, "goal_text": by_meaning}
     if imports is not None:
         req["reach_imports"] = list(imports)
     r = await lean.request(req)
+    if isinstance(r, dict) and import_offset:
+        _shift_lines(r, import_offset)
     if isinstance(r, dict) and str(r.get("error", "")).startswith("could not parse the file header"):
         if (opened := unclosed_comments(file)):
             r["unclosed_comments"] = opened
@@ -2051,7 +2100,7 @@ async def check(file: str, suggest: bool = True, details: bool = False,
         missing_imports(r, only, included_private + local_defs)
         opens_in_effect(r, file, only)
     if isinstance(r, dict) and only:
-        partial.drop_skipped(r, skipped, sent)
+        partial.drop_skipped(r, skipped, body_sent)
         r["skipped_proofs"] = len(skipped)
         if included_private:
             r["included_private"] = included_private
@@ -2064,7 +2113,9 @@ async def check(file: str, suggest: bool = True, details: bool = False,
         clashes = sorted({o.get("module") for m in r["messages"] for o in m.get("outside_imports", [])} - {None})
         async with lean.lock:
             await lean.stop()
-            r = await compile_messages(lean.project, file)
+            r = await compile_messages(lean.project, sent)
+        if isinstance(r, dict) and import_offset:
+            _shift_lines(r, import_offset)
         r["environment"] = "own_imports"
         r["note"] = ("the file redeclares constants of served modules " + ", ".join(clashes) +
                      ", so it was compiled with its own imports; no suggestions or declaration audit")

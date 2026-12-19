@@ -1152,6 +1152,60 @@ class MissingImportsTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("note_missing_instances", r)
         self.assertNotIn("uses_outside_imports", r)
 
+    async def test_check_prepends_imports_when_snippet_has_none_and_shifts_lines(self):
+        """Fix Cycle 29 (Erdős 111 memo-mover): a snippet without `import` lines gets
+        `imports` prepended so Lean's `restrictToImports` keeps their instances/lemmas,
+        while line numbers and `only` skipping stay aligned to the original source."""
+        sent = {}
+
+        def answer(req):
+            sent.update(req)
+            # Prepended 2 import lines -> original lines 2 and 4 appear at 4 and 6
+            return {
+                "ok": True,
+                "passed": False,
+                "messages": [
+                    {"severity": "warning", "line": 4, "column": 0, "text": "declaration uses `sorry`"},
+                    {"severity": "error", "line": 6, "column": 2, "text": "unsolved goals",
+                     "tactic": {"line": 6, "column": 2}},
+                ],
+                "decls": [
+                    {"name": "skipped_thm", "line": 4, "trust": "rejected", "axioms": ["sorryAx"]},
+                    {"name": "target_thm", "line": 6, "trust": "rejected", "axioms": []},
+                ],
+                "open_goals": [
+                    {"line": 4, "at": "sorry", "goal": "True"},
+                    {"line": 6, "at": "tactic", "goal": "False"},
+                ],
+                "uses_outside_imports": [],
+            }
+
+        server = SimpleNamespace(request=AsyncMock(side_effect=answer))
+        src = (
+            "-- import FakeComment\n"
+            "theorem skipped_thm : True := trivial\n\n"
+            "theorem target_thm : False := by\n"
+            "  trivial\n"
+        )
+        with patch.object(main, "lean", server, create=True):
+            r = await main.check(src, suggest=False, only=["target_thm"],
+                                 imports=["Mathlib", "AquiferMemo.SimpleGraph"])
+        self.assertTrue(sent["file"].startswith("import Mathlib\nimport AquiferMemo.SimpleGraph\n-- import FakeComment\n"))
+        self.assertEqual(sent["reach_imports"], ["Mathlib", "AquiferMemo.SimpleGraph"])
+        self.assertEqual(r["skipped_proofs"], 1)
+        self.assertEqual(len(r["messages"]), 1)
+        self.assertEqual(r["messages"][0]["line"], 4)
+        self.assertEqual(r["messages"][0]["tactic"]["line"], 4)
+        self.assertEqual(r["missing_imports"], [])
+
+    def test_has_lean_imports(self):
+        self.assertTrue(main._has_lean_imports("import Mathlib\n"))
+        self.assertTrue(main._has_lean_imports("/- header -/\n-- note\nimport Mathlib\n"))
+        self.assertTrue(main._has_lean_imports("prelude\nimport Init\n"))
+        self.assertFalse(main._has_lean_imports("-- import Mathlib\nlemma a : True := trivial\n"))
+        self.assertFalse(main._has_lean_imports("/-! doc -/\nlemma a : True := trivial\n"))
+        self.assertFalse(main._has_lean_imports("open SimpleGraph in\nlemma a : True := trivial\n"))
+
 
 class PartialGoalLineTests(unittest.TestCase):
     def test_goal_at_the_sorry_of_a_multiline_statement_is_dropped(self):
