@@ -930,17 +930,314 @@ lemma lemniscateLength_sub_C_eq_ofReal_integral {a : ℝ} (ha : 0 ≤ a)
 
 /- ### Section 3: Integral inequality `lemniscateIntegral a ≤ lemniscateIntegral 1` -/
 
+/-- For `a ≥ 0`, `a + exp (i θ) ≠ 0` whenever `a ≠ 1` or `θ ∈ (-π, π)`. -/
+private lemma norm_add_exp_I_ne_zero {a θ : ℝ} (ha : 0 ≤ a)
+    (h : a ≠ 1 ∨ θ ∈ Ioo (-Real.pi) Real.pi) :
+    (a : ℂ) + Complex.exp ((θ : ℂ) * Complex.I) ≠ 0 := by
+  rcases h with ha1 | hθ
+  · intro hzero
+    have heq : (a : ℂ) = -Complex.exp ((θ : ℂ) * Complex.I) := eq_neg_of_add_eq_zero_left hzero
+    have hnorm := congr_arg norm heq
+    simp only [Complex.norm_real, Real.norm_of_nonneg ha, norm_neg,
+      Complex.norm_exp_ofReal_mul_I] at hnorm
+    exact ha1 hnorm
+  · intro hzero
+    have hslit := mem_slitPlane_of_nonneg_add_exp_I ha hθ
+    rw [hzero] at hslit
+    simp [Complex.mem_slitPlane_iff] at hslit
+
+/-- Uniform dominating bound for `‖r + exp (i θ)‖ ^ (-1/2)` on `r ≥ 1/2` and `θ ∈ (-π, π)`. -/
+private lemma norm_add_exp_I_rpow_le_dominating {r θ : ℝ} (hr1 : 1 / 2 ≤ r)
+    (hθ : θ ∈ Ioo (-Real.pi) Real.pi) :
+    ‖(r : ℂ) + Complex.exp ((θ : ℂ) * Complex.I)‖ ^ (-(1 / 2 : ℝ)) ≤
+      Real.pi ^ (1 / 2 : ℝ) * (Real.pi - |θ|) ^ (-(1 / 2 : ℝ)) := by
+  have hpi : 0 < Real.pi := Real.pi_pos
+  have habs_lt : |θ| < Real.pi := abs_lt.mpr hθ
+  have hsub_pos : 0 < Real.pi - |θ| := sub_pos.mpr habs_lt
+  have hq_pos : 0 < (Real.pi - |θ|) / Real.pi := div_pos hsub_pos hpi
+  have hcos_eq : Real.cos (θ / 2) = Real.sin ((Real.pi - |θ|) / 2) := by
+    have h1 : Real.cos (θ / 2) = Real.cos (|θ| / 2) := by
+      rcases abs_cases θ with ⟨h, _⟩ | ⟨h, _⟩
+      · rw [h]
+      · rw [h, neg_div, Real.cos_neg]
+    rw [h1, ← Real.sin_pi_div_two_sub]
+    congr 1
+    ring
+  have hsin_ge : (Real.pi - |θ|) / Real.pi ≤ Real.cos (θ / 2) := by
+    rw [hcos_eq]
+    have hmul := Real.mul_le_sin (x := (Real.pi - |θ|) / 2) (by linarith)
+      (by linarith [abs_nonneg θ])
+    calc
+      (Real.pi - |θ|) / Real.pi = 2 / Real.pi * ((Real.pi - |θ|) / 2) := by ring
+      _ ≤ Real.sin ((Real.pi - |θ|) / 2) := hmul
+  have hnorm_sq :
+      ‖(r : ℂ) + Complex.exp ((θ : ℂ) * Complex.I)‖ ^ 2 =
+        (r - 1) ^ 2 + 2 * r * (1 + Real.cos θ) := by
+    rw [← Complex.normSq_eq_norm_sq, Complex.normSq_apply]
+    simp only [Complex.add_re, Complex.add_im, Complex.ofReal_re, Complex.ofReal_im,
+      Complex.exp_ofReal_mul_I_re, Complex.exp_ofReal_mul_I_im, zero_add]
+    have hcs := Real.cos_sq_add_sin_sq θ
+    nlinarith
+  have hcos_half : 1 + Real.cos θ = 2 * Real.cos (θ / 2) ^ 2 := by
+    have h := Real.cos_two_mul (θ / 2)
+    have h2 : 2 * (θ / 2) = θ := by ring
+    rw [h2] at h
+    linarith
+  have hnorm_ge : (Real.pi - |θ|) / Real.pi ≤ ‖(r : ℂ) + Complex.exp ((θ : ℂ) * Complex.I)‖ := by
+    have hsq_le :
+        ((Real.pi - |θ|) / Real.pi) ^ 2 ≤ ‖(r : ℂ) + Complex.exp ((θ : ℂ) * Complex.I)‖ ^ 2 := by
+      have h1cos : 0 ≤ 1 + Real.cos θ := by linarith [Real.neg_one_le_cos θ]
+      have h2r : 1 ≤ 2 * r := by linarith
+      have hsq1 : ((Real.pi - |θ|) / Real.pi) ^ 2 ≤ Real.cos (θ / 2) ^ 2 := by nlinarith
+      rw [hnorm_sq]
+      nlinarith [sq_nonneg (r - 1), hcos_half, sq_nonneg (Real.cos (θ / 2))]
+    nlinarith [norm_nonneg ((r : ℂ) + Complex.exp ((θ : ℂ) * Complex.I))]
+  calc
+    ‖(r : ℂ) + Complex.exp ((θ : ℂ) * Complex.I)‖ ^ (-(1 / 2 : ℝ))
+        ≤ ((Real.pi - |θ|) / Real.pi) ^ (-(1 / 2 : ℝ)) :=
+      Real.rpow_le_rpow_of_nonpos hq_pos hnorm_ge (by norm_num)
+    _ = (Real.pi - |θ|) ^ (-(1 / 2 : ℝ)) / Real.pi ^ (-(1 / 2 : ℝ)) :=
+      Real.div_rpow hsub_pos.le hpi.le _
+    _ = Real.pi ^ (1 / 2 : ℝ) * (Real.pi - |θ|) ^ (-(1 / 2 : ℝ)) := by
+      rw [Real.rpow_neg hpi.le, div_inv_eq_mul, mul_comm]
+
+/-- The dominating function `π ^ (1/2) * (π - |θ|) ^ (-1/2)` is interval-integrable on `(-π)..π`. -/
+private lemma intervalIntegrable_dominating :
+    IntervalIntegrable
+      (fun θ : ℝ => Real.pi ^ (1 / 2 : ℝ) * (Real.pi - |θ|) ^ (-(1 / 2 : ℝ)))
+      volume (-Real.pi) Real.pi := by
+  have hpi : 0 ≤ Real.pi := Real.pi_pos.le
+  have hleft :
+      IntervalIntegrable (fun θ : ℝ => (Real.pi - |θ|) ^ (-(1 / 2 : ℝ)))
+        volume (-Real.pi) 0 := by
+    have hrpow :
+        IntervalIntegrable (fun x : ℝ => x ^ (-(1 / 2 : ℝ))) volume 0 Real.pi :=
+      intervalIntegral.intervalIntegrable_rpow' (by norm_num)
+    have hshift :
+        IntervalIntegrable (fun θ : ℝ => (θ + Real.pi) ^ (-(1 / 2 : ℝ)))
+          volume (-Real.pi) 0 := by
+      have h := hrpow.comp_add_right Real.pi
+      simpa using h
+    refine hshift.congr_ae ?_
+    filter_upwards [ae_restrict_mem measurableSet_uIoc] with θ hθ
+    rw [uIoc_of_le (by linarith : -Real.pi ≤ 0)] at hθ
+    rw [abs_of_nonpos hθ.2]
+    ring_nf
+  have hright :
+      IntervalIntegrable (fun θ : ℝ => (Real.pi - |θ|) ^ (-(1 / 2 : ℝ)))
+        volume 0 Real.pi := by
+    have hrpow :
+        IntervalIntegrable (fun x : ℝ => x ^ (-(1 / 2 : ℝ))) volume Real.pi 0 :=
+      intervalIntegral.intervalIntegrable_rpow' (by norm_num)
+    have hshift :
+        IntervalIntegrable (fun θ : ℝ => (Real.pi - θ) ^ (-(1 / 2 : ℝ)))
+          volume 0 Real.pi := by
+      have h := hrpow.comp_sub_left Real.pi
+      simpa using h
+    refine hshift.congr_ae ?_
+    filter_upwards [ae_restrict_mem measurableSet_uIoc] with θ hθ
+    rw [uIoc_of_le hpi] at hθ
+    rw [abs_of_nonneg hθ.1.le]
+  exact (hleft.trans hright).const_mul _
+
 /-- The integrand `‖a + exp (i θ)‖ ^ (-1/2)` is interval-integrable on `(-π)..π` for all `a ≥ 0`. -/
 lemma intervalIntegrable_norm_add_exp_I_rpow {a : ℝ} (ha : 0 ≤ a) :
     IntervalIntegrable
       (fun θ => ‖(a : ℂ) + Complex.exp (θ * Complex.I)‖ ^ (-(1 / 2 : ℝ)))
       volume (-Real.pi) Real.pi := by
-  sorry
+  by_cases ha1 : a = 1
+  · subst ha1
+    refine intervalIntegrable_dominating.mono_fun' ?_ ?_
+    · have hmeas : Measurable (fun θ : ℝ =>
+          ‖((1 : ℝ) : ℂ) + Complex.exp ((θ : ℂ) * Complex.I)‖ ^ (-(1 / 2 : ℝ))) :=
+        (((continuous_const.add
+          (Complex.continuous_exp.comp
+            (Complex.continuous_ofReal.mul continuous_const))).norm).measurable).pow_const _
+      exact hmeas.aestronglyMeasurable
+    · have hne : ∀ᵐ θ ∂volume, θ ≠ Real.pi := by
+        rw [ae_iff]
+        simp
+      have hne' : ∀ᵐ θ ∂volume.restrict (uIoc (-Real.pi) Real.pi), θ ≠ Real.pi :=
+        ae_restrict_of_ae hne
+      filter_upwards [ae_restrict_mem measurableSet_uIoc, hne'] with θ hθ hθne
+      rw [uIoc_of_le (by linarith [Real.pi_pos] : -Real.pi ≤ Real.pi)] at hθ
+      have hθoo : θ ∈ Ioo (-Real.pi) Real.pi := ⟨hθ.1, lt_of_le_of_ne hθ.2 hθne⟩
+      rw [Real.norm_of_nonneg (Real.rpow_nonneg (norm_nonneg _) _)]
+      exact norm_add_exp_I_rpow_le_dominating (by norm_num) hθoo
+  · have hcont : Continuous
+        (fun θ : ℝ => ‖(a : ℂ) + Complex.exp ((θ : ℂ) * Complex.I)‖ ^ (-(1 / 2 : ℝ))) := by
+      refine ((continuous_const.add
+        (Complex.continuous_exp.comp
+          (Complex.continuous_ofReal.mul continuous_const))).norm).rpow_const ?_
+      intro θ
+      exact Or.inl (norm_ne_zero_iff.mpr (norm_add_exp_I_ne_zero ha (Or.inl ha1)))
+    exact hcont.intervalIntegrable (-Real.pi) Real.pi
 
 /-- Inversion symmetry: for `a > 0`, `lemniscateIntegral a = a ^ (-1/2) * lemniscateIntegral a⁻¹`. -/
 lemma lemniscateIntegral_inv_mul {a : ℝ} (ha : 0 < a) :
     lemniscateIntegral a = a ^ (-(1 / 2 : ℝ)) * lemniscateIntegral a⁻¹ := by
-  sorry
+  have ha_ne : (a : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr ha.ne'
+  have hpt : ∀ θ : ℝ,
+      ‖(a : ℂ) + Complex.exp ((θ : ℂ) * Complex.I)‖ ^ (-(1 / 2 : ℝ)) =
+        a ^ (-(1 / 2 : ℝ)) *
+          ‖((a⁻¹ : ℝ) : ℂ) + Complex.exp (((-θ : ℝ) : ℂ) * Complex.I)‖ ^ (-(1 / 2 : ℝ)) := by
+    intro θ
+    have hfac :
+        (a : ℂ) + Complex.exp ((θ : ℂ) * Complex.I) =
+          (a : ℂ) * Complex.exp ((θ : ℂ) * Complex.I) *
+            (((a⁻¹ : ℝ) : ℂ) + Complex.exp (((-θ : ℝ) : ℂ) * Complex.I)) := by
+      have hexp :
+          Complex.exp ((θ : ℂ) * Complex.I) * Complex.exp (((-θ : ℝ) : ℂ) * Complex.I) = 1 := by
+        rw [← Complex.exp_add]
+        have hzero : (θ : ℂ) * Complex.I + ((-θ : ℝ) : ℂ) * Complex.I = 0 := by
+          push_cast
+          ring
+        rw [hzero, Complex.exp_zero]
+      calc
+        (a : ℂ) + Complex.exp ((θ : ℂ) * Complex.I)
+            = (a : ℂ) * 1 + (a : ℂ) * ((a⁻¹ : ℝ) : ℂ) * Complex.exp ((θ : ℂ) * Complex.I) := by
+          rw [Complex.ofReal_inv, mul_inv_cancel₀ ha_ne, one_mul, mul_one]
+        _ = (a : ℂ) * Complex.exp ((θ : ℂ) * Complex.I) *
+              (((a⁻¹ : ℝ) : ℂ) + Complex.exp (((-θ : ℝ) : ℂ) * Complex.I)) := by
+          rw [← hexp]
+          ring
+    have hnorm :
+        ‖(a : ℂ) + Complex.exp ((θ : ℂ) * Complex.I)‖ =
+          a * ‖((a⁻¹ : ℝ) : ℂ) + Complex.exp (((-θ : ℝ) : ℂ) * Complex.I)‖ := by
+      rw [hfac, norm_mul, norm_mul, Complex.norm_real, Real.norm_of_nonneg ha.le,
+        Complex.norm_exp_ofReal_mul_I, mul_one]
+    rw [hnorm, Real.mul_rpow ha.le (norm_nonneg _)]
+  unfold lemniscateIntegral
+  simp_rw [hpt]
+  rw [intervalIntegral.integral_const_mul]
+  have hneg := intervalIntegral.integral_comp_neg
+    (a := -Real.pi) (b := Real.pi)
+    (fun θ : ℝ => ‖((a⁻¹ : ℝ) : ℂ) + Complex.exp ((θ : ℂ) * Complex.I)‖ ^ (-(1 / 2 : ℝ)))
+  rw [neg_neg] at hneg
+  rw [hneg]
+
+/-- Orthogonality of Fourier characters `exp (i j θ)` on `(-π)..π`. -/
+private lemma integral_exp_int_mul_I (j : ℤ) :
+    ∫ θ in (-Real.pi)..Real.pi, Complex.exp ((j : ℂ) * (θ : ℂ) * Complex.I) =
+      if j = 0 then (2 * Real.pi : ℂ) else 0 := by
+  by_cases hj : j = 0
+  · subst hj
+    simp only [Int.cast_zero, zero_mul, Complex.exp_zero, ↓reduceIte,
+      intervalIntegral.integral_const, Complex.real_smul, mul_one]
+    push_cast
+    ring
+  · simp only [hj, ↓reduceIte]
+    have hc : (j : ℂ) * Complex.I ≠ 0 :=
+      mul_ne_zero (Int.cast_ne_zero.mpr hj) Complex.I_ne_zero
+    let F : ℝ → ℂ := fun θ => Complex.exp ((j : ℂ) * (θ : ℂ) * Complex.I) / ((j : ℂ) * Complex.I)
+    have hderiv : ∀ θ ∈ uIcc (-Real.pi) Real.pi,
+        HasDerivAt F (Complex.exp ((j : ℂ) * (θ : ℂ) * Complex.I)) θ := by
+      intro θ _
+      have h1 : HasDerivAt (fun t : ℝ => ((j : ℂ) * Complex.I) * (t : ℂ))
+          ((j : ℂ) * Complex.I) θ := by
+        simpa using (Complex.ofRealCLM.hasDerivAt (x := θ)).const_mul ((j : ℂ) * Complex.I)
+      have h2 : HasDerivAt (fun t : ℝ => (j : ℂ) * (t : ℂ) * Complex.I)
+          ((j : ℂ) * Complex.I) θ := by
+        convert h1 using 1
+        ext t
+        ring
+      have h3 := (h2.cexp).div_const ((j : ℂ) * Complex.I)
+      simpa [F, mul_div_cancel_right₀ _ hc] using h3
+    have hint : IntervalIntegrable (fun θ : ℝ => Complex.exp ((j : ℂ) * (θ : ℂ) * Complex.I))
+        volume (-Real.pi) Real.pi :=
+      (Complex.continuous_exp.comp
+        ((continuous_const.mul Complex.continuous_ofReal).mul continuous_const)).intervalIntegrable
+        (-Real.pi) Real.pi
+    rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hderiv hint]
+    have hper : Complex.exp ((j : ℂ) * (Real.pi : ℂ) * Complex.I) =
+        Complex.exp ((j : ℂ) * ((-Real.pi : ℝ) : ℂ) * Complex.I) := by
+      have hexp :
+          (j : ℂ) * (Real.pi : ℂ) * Complex.I =
+            (j : ℂ) * ((-Real.pi : ℝ) : ℂ) * Complex.I +
+              (j : ℂ) * (2 * Real.pi * Complex.I) := by
+        push_cast
+        ring
+      rw [hexp, Complex.exp_add, Complex.exp_int_mul, Complex.exp_two_pi_mul_I, one_zpow, mul_one]
+    simp [F, hper]
+
+/-- Parseval identity for a real-coefficient trigonometric polynomial on `(-π)..π`. -/
+private lemma integral_norm_sq_trig_sum (c : ℕ → ℝ) (r : ℝ) (N : ℕ) :
+    ∫ θ in (-Real.pi)..Real.pi,
+        ‖∑ k ∈ Finset.range N,
+          (c k : ℂ) * (r : ℂ) ^ k * Complex.exp ((k : ℂ) * (θ : ℂ) * Complex.I)‖ ^ 2 =
+      2 * Real.pi * ∑ k ∈ Finset.range N, (c k) ^ 2 * r ^ (2 * k) := by
+  let S : ℝ → ℂ := fun θ =>
+    ∑ k ∈ Finset.range N, (c k : ℂ) * (r : ℂ) ^ k * Complex.exp ((k : ℂ) * (θ : ℂ) * Complex.I)
+  change ∫ θ in (-Real.pi)..Real.pi, ‖S θ‖ ^ 2 = _
+  apply Complex.ofReal_injective
+  rw [← intervalIntegral.integral_ofReal]
+  have hexpand : ∀ θ : ℝ,
+      ((‖S θ‖ ^ 2 : ℝ) : ℂ) =
+        ∑ m ∈ Finset.range N, ∑ k ∈ Finset.range N,
+          ((c m : ℂ) * (c k : ℂ) * (r : ℂ) ^ (m + k)) *
+            Complex.exp ((((k : ℤ) - (m : ℤ) : ℤ) : ℂ) * (θ : ℂ) * Complex.I) := by
+    intro θ
+    rw [← Complex.normSq_eq_norm_sq, Complex.normSq_eq_conj_mul_self]
+    have hconj :
+        starRingEnd ℂ (S θ) =
+          ∑ m ∈ Finset.range N,
+            (c m : ℂ) * (r : ℂ) ^ m * Complex.exp ((-(m : ℂ)) * (θ : ℂ) * Complex.I) := by
+      simp only [S, map_sum, map_mul, map_pow, Complex.conj_ofReal, ← Complex.exp_conj]
+      refine Finset.sum_congr rfl fun m _ => ?_
+      congr 1
+      simp only [map_natCast, Complex.conj_I]
+      ring_nf
+    rw [hconj]
+    simp only [S]
+    rw [Finset.sum_mul_sum]
+    refine Finset.sum_congr rfl fun m _ => Finset.sum_congr rfl fun k _ => ?_
+    have hexp_mul :
+        Complex.exp ((-(m : ℂ)) * (θ : ℂ) * Complex.I) *
+            Complex.exp ((k : ℂ) * (θ : ℂ) * Complex.I) =
+          Complex.exp ((((k : ℤ) - (m : ℤ) : ℤ) : ℂ) * (θ : ℂ) * Complex.I) := by
+      rw [← Complex.exp_add]
+      congr 1
+      push_cast
+      ring
+    calc
+      (c m : ℂ) * (r : ℂ) ^ m * Complex.exp ((-(m : ℂ)) * (θ : ℂ) * Complex.I) *
+          ((c k : ℂ) * (r : ℂ) ^ k * Complex.exp ((k : ℂ) * (θ : ℂ) * Complex.I))
+          = (c m : ℂ) * (c k : ℂ) * ((r : ℂ) ^ m * (r : ℂ) ^ k) *
+              (Complex.exp ((-(m : ℂ)) * (θ : ℂ) * Complex.I) *
+                Complex.exp ((k : ℂ) * (θ : ℂ) * Complex.I)) := by ring
+      _ = ((c m : ℂ) * (c k : ℂ) * (r : ℂ) ^ (m + k)) *
+            Complex.exp ((((k : ℤ) - (m : ℤ) : ℤ) : ℂ) * (θ : ℂ) * Complex.I) := by
+        rw [← pow_add, hexp_mul]
+  simp_rw [hexpand]
+  have hcont_term : ∀ m k : ℕ, Continuous
+      (fun θ : ℝ => ((c m : ℂ) * (c k : ℂ) * (r : ℂ) ^ (m + k)) *
+        Complex.exp ((((k : ℤ) - (m : ℤ) : ℤ) : ℂ) * (θ : ℂ) * Complex.I)) := fun m k =>
+    continuous_const.mul (Complex.continuous_exp.comp
+      ((continuous_const.mul Complex.continuous_ofReal).mul continuous_const))
+  rw [intervalIntegral.integral_finsetSum (fun m _ =>
+    (continuous_finsetSum _ fun k _ => hcont_term m k).intervalIntegrable (-Real.pi) Real.pi)]
+  have hinner : ∀ m ∈ Finset.range N,
+      (∫ θ in (-Real.pi)..Real.pi,
+        ∑ k ∈ Finset.range N,
+          ((c m : ℂ) * (c k : ℂ) * (r : ℂ) ^ (m + k)) *
+            Complex.exp ((((k : ℤ) - (m : ℤ) : ℤ) : ℂ) * (θ : ℂ) * Complex.I)) =
+        (2 * Real.pi : ℂ) * ((c m : ℂ) ^ 2 * (r : ℂ) ^ (2 * m)) := by
+    intro m hm
+    rw [intervalIntegral.integral_finsetSum (fun k _ =>
+      (hcont_term m k).intervalIntegrable (-Real.pi) Real.pi)]
+    simp_rw [intervalIntegral.integral_const_mul, integral_exp_int_mul_I]
+    have hcond : ∀ k : ℕ, ((k : ℤ) - (m : ℤ) = 0) ↔ k = m := by
+      intro k
+      omega
+    simp_rw [hcond, mul_ite, mul_zero]
+    rw [Finset.sum_ite_eq' (Finset.range N) m]
+    simp only [hm, ↓reduceIte]
+    have h2m : m + m = 2 * m := (two_mul m).symm
+    rw [h2m]
+    ring
+  rw [Finset.sum_congr rfl hinner, ← Finset.mul_sum]
+  push_cast
+  rfl
 
 /-- Parseval/binomial-series expansion of `lemniscateIntegral r` for `0 ≤ r < 1`. -/
 lemma lemniscateIntegral_tendsto_series_of_lt_one {r : ℝ} (hr0 : 0 ≤ r) (hr1 : r < 1) :
@@ -948,7 +1245,137 @@ lemma lemniscateIntegral_tendsto_series_of_lt_one {r : ℝ} (hr0 : 0 ≤ r) (hr1
       (fun N : ℕ =>
         2 * Real.pi * ∑ k ∈ Finset.range N, (Ring.choose (-(1 / 4 : ℝ)) k) ^ 2 * r ^ (2 * k))
       atTop (nhds (lemniscateIntegral r)) := by
-  sorry
+  let c : ℕ → ℝ := fun k => Ring.choose (-(1 / 4 : ℝ)) k
+  let S : ℕ → ℝ → ℂ := fun N θ =>
+    ∑ k ∈ Finset.range N, (c k : ℂ) * (r : ℂ) ^ k * Complex.exp ((k : ℂ) * (θ : ℂ) * Complex.I)
+  change Tendsto
+    (fun N : ℕ => 2 * Real.pi * ∑ k ∈ Finset.range N, (c k) ^ 2 * r ^ (2 * k))
+    atTop (nhds (lemniscateIntegral r))
+  simp_rw [← integral_norm_sq_trig_sum c r]
+  let a : ℂ := -(1 / 4 : ℂ)
+  have hchoose : ∀ k : ℕ, Ring.choose a k = (c k : ℂ) := by
+    intro k
+    have h := Ring.map_choose (algebraMap ℝ ℂ) (-(1 / 4 : ℝ)) k
+    have ha_eq : algebraMap ℝ ℂ (-(1 / 4 : ℝ)) = a := by norm_num [a]
+    rw [ha_eq] at h
+    exact h.symm
+  have hterm_apply : ∀ (k : ℕ) (z : ℂ),
+      (binomialSeries ℂ a k) (fun _ : Fin k => z) = (c k : ℂ) * z ^ k := by
+    intro k z
+    rw [binomialSeries_apply, smul_eq_mul, hchoose]
+    congr 1
+    rw [List.prod_ofFn, Finset.prod_const, Finset.card_univ, Fintype.card_fin]
+  have hfps := Complex.one_add_cpow_hasFPowerSeriesOnBall_zero (a := a)
+  have hrad : (1 : ENNReal) ≤ (binomialSeries ℂ a).radius := hfps.r_le
+  have hr_eball : (r : ℂ) ∈ Metric.eball (0 : ℂ) (binomialSeries ℂ a).radius := by
+    rw [Metric.mem_eball, edist_dist, dist_zero_right]
+    have hlt : ENNReal.ofReal ‖(r : ℂ)‖ < (1 : ENNReal) := by
+      rw [Complex.norm_real, Real.norm_of_nonneg hr0]
+      exact ENNReal.ofReal_lt_one.mpr hr1
+    exact lt_of_lt_of_le hlt hrad
+  have hsumm : Summable (fun k : ℕ => |c k| * r ^ k) := by
+    have hs := (binomialSeries ℂ a).summable_norm_apply hr_eball
+    refine hs.congr fun k => ?_
+    rw [hterm_apply, norm_mul, norm_pow, Complex.norm_real, Real.norm_eq_abs,
+      Complex.norm_real, Real.norm_of_nonneg hr0]
+  let M : ℝ := ∑' k : ℕ, |c k| * r ^ k
+  have hM_nonneg : 0 ≤ M := tsum_nonneg fun k => by positivity
+  have hnorm_le : ∀ (N : ℕ) (θ : ℝ), ‖‖S N θ‖ ^ 2‖ ≤ M ^ 2 := by
+    intro N θ
+    have hS_le : ‖S N θ‖ ≤ M := by
+      calc
+        ‖S N θ‖ ≤ ∑ k ∈ Finset.range N,
+            ‖(c k : ℂ) * (r : ℂ) ^ k * Complex.exp ((k : ℂ) * (θ : ℂ) * Complex.I)‖ :=
+          norm_sum_le _ _
+        _ = ∑ k ∈ Finset.range N, |c k| * r ^ k := by
+          refine Finset.sum_congr rfl fun k _ => ?_
+          have hexp : ‖Complex.exp ((k : ℂ) * (θ : ℂ) * Complex.I)‖ = 1 := by
+            have hkθ : (k : ℂ) * (θ : ℂ) * Complex.I = (((k : ℝ) * θ : ℝ) : ℂ) * Complex.I := by
+              push_cast; ring
+            rw [hkθ, Complex.norm_exp_ofReal_mul_I]
+          rw [norm_mul, norm_mul, hexp, mul_one, norm_pow, Complex.norm_real, Real.norm_eq_abs,
+            Complex.norm_real, Real.norm_of_nonneg hr0]
+        _ ≤ M := hsumm.sum_le_tsum (Finset.range N) (fun k _ => by positivity)
+    rw [Real.norm_of_nonneg (sq_nonneg _)]
+    nlinarith [norm_nonneg (S N θ)]
+  have hnorm_symm : ∀ θ : ℝ,
+      ‖(r : ℂ) + Complex.exp ((θ : ℂ) * Complex.I)‖ =
+        ‖(1 : ℂ) + (r : ℂ) * Complex.exp ((θ : ℂ) * Complex.I)‖ := by
+    intro θ
+    have h1 :
+        (r : ℂ) + Complex.exp ((θ : ℂ) * Complex.I) =
+          Complex.exp ((θ : ℂ) * Complex.I) *
+            ((1 : ℂ) + (r : ℂ) * Complex.exp (((-θ : ℝ) : ℂ) * Complex.I)) := by
+      have hexp :
+          Complex.exp ((θ : ℂ) * Complex.I) * Complex.exp (((-θ : ℝ) : ℂ) * Complex.I) = 1 := by
+        rw [← Complex.exp_add]
+        have hzero : (θ : ℂ) * Complex.I + ((-θ : ℝ) : ℂ) * Complex.I = 0 := by
+          push_cast
+          ring
+        rw [hzero, Complex.exp_zero]
+      calc
+        (r : ℂ) + Complex.exp ((θ : ℂ) * Complex.I)
+            = (r : ℂ) * (Complex.exp ((θ : ℂ) * Complex.I) *
+                Complex.exp (((-θ : ℝ) : ℂ) * Complex.I)) +
+                Complex.exp ((θ : ℂ) * Complex.I) := by
+          rw [hexp, mul_one]
+        _ = Complex.exp ((θ : ℂ) * Complex.I) *
+              ((1 : ℂ) + (r : ℂ) * Complex.exp (((-θ : ℝ) : ℂ) * Complex.I)) := by
+          ring
+    have h2 :
+        ‖(r : ℂ) + Complex.exp ((θ : ℂ) * Complex.I)‖ =
+          ‖(1 : ℂ) + (r : ℂ) * Complex.exp (((-θ : ℝ) : ℂ) * Complex.I)‖ := by
+      rw [h1, norm_mul, Complex.norm_exp_ofReal_mul_I, one_mul]
+    rw [h2, ← Complex.norm_conj]
+    congr 1
+    simp only [map_add, map_one, map_mul, Complex.conj_ofReal, ← Complex.exp_conj,
+      Complex.conj_I]
+    have harg : (((-θ : ℝ) : ℂ) * -Complex.I) = (θ : ℂ) * Complex.I := by
+      push_cast
+      ring
+    rw [harg]
+  have hpt_tendsto : ∀ θ : ℝ,
+      Tendsto (fun N : ℕ => ‖S N θ‖ ^ 2) atTop
+        (nhds (‖(r : ℂ) + Complex.exp ((θ : ℂ) * Complex.I)‖ ^ (-(1 / 2 : ℝ)))) := by
+    intro θ
+    let z : ℂ := (r : ℂ) * Complex.exp ((θ : ℂ) * Complex.I)
+    have hz_norm : ‖z‖ = r := by
+      simp [z, Complex.norm_real, Real.norm_of_nonneg hr0, Complex.norm_exp_ofReal_mul_I]
+    have hz_eball : z ∈ Metric.eball (0 : ℂ) 1 := by
+      rw [Metric.mem_eball, edist_dist, dist_zero_right, hz_norm]
+      exact ENNReal.ofReal_lt_one.mpr hr1
+    have hhasSum : HasSum (fun k : ℕ => (c k : ℂ) * (r : ℂ) ^ k *
+        Complex.exp ((k : ℂ) * (θ : ℂ) * Complex.I)) ((1 + z) ^ a) := by
+      have hs := hfps.hasSum hz_eball
+      simp only [zero_add] at hs
+      refine hs.congr_fun fun k => ?_
+      rw [hterm_apply]
+      dsimp only [z]
+      rw [mul_pow, ← Complex.exp_nat_mul]
+      ring_nf
+    have htS : Tendsto (fun N : ℕ => S N θ) atTop (nhds ((1 + z) ^ a)) :=
+      hhasSum.tendsto_sum_nat
+    have htS2 : Tendsto (fun N : ℕ => ‖S N θ‖ ^ 2) atTop (nhds (‖(1 + z) ^ a‖ ^ 2)) :=
+      (htS.norm).pow 2
+    have hlim : ‖(1 + z) ^ a‖ ^ 2 =
+        ‖(r : ℂ) + Complex.exp ((θ : ℂ) * Complex.I)‖ ^ (-(1 / 2 : ℝ)) := by
+      have ha_real : a = ((-(1 / 4 : ℝ) : ℝ) : ℂ) := by norm_num [a]
+      rw [ha_real, Complex.norm_cpow_real, ← Real.rpow_natCast, ← Real.rpow_mul (norm_nonneg _)]
+      norm_num
+      rw [hnorm_symm θ]
+    rwa [hlim] at htS2
+  unfold lemniscateIntegral
+  refine intervalIntegral.tendsto_integral_filter_of_dominated_convergence
+    (fun _ => M ^ 2) ?_ ?_ intervalIntegrable_const ?_
+  · refine Eventually.of_forall fun N => ?_
+    have hcont : Continuous (fun θ : ℝ => ‖S N θ‖ ^ 2) := by
+      refine (Continuous.norm ?_).pow 2
+      refine continuous_finsetSum _ fun k _ => ?_
+      exact continuous_const.mul (Complex.continuous_exp.comp
+        ((continuous_const.mul Complex.continuous_ofReal).mul continuous_const))
+    exact hcont.aestronglyMeasurable
+  · exact Eventually.of_forall fun N => Eventually.of_forall fun θ _ => hnorm_le N θ
+  · exact Eventually.of_forall fun θ _ => hpt_tendsto θ
 
 /-- `lemniscateIntegral` is monotone increasing on `[0, 1)`. -/
 lemma lemniscateIntegral_mono_Ico {r₁ r₂ : ℝ} (h1 : 0 ≤ r₁) (h12 : r₁ ≤ r₂) (h2 : r₂ < 1) :
@@ -962,7 +1389,49 @@ lemma lemniscateIntegral_mono_Ico {r₁ r₂ : ℝ} (h1 : 0 ≤ r₁) (h12 : r�
 lemma tendsto_lemniscateIntegral_one :
     Tendsto (fun n : ℕ => lemniscateIntegral (1 - 1 / ((n : ℝ) + 2)))
       atTop (nhds (lemniscateIntegral 1)) := by
-  sorry
+  let r : ℕ → ℝ := fun n => 1 - 1 / ((n : ℝ) + 2)
+  have hr_ge : ∀ n : ℕ, 1 / 2 ≤ r n := by
+    intro n
+    have hn : (2 : ℝ) ≤ (n : ℝ) + 2 := by linarith [Nat.cast_nonneg (α := ℝ) n]
+    have hdiv_le : 1 / ((n : ℝ) + 2) ≤ 1 / 2 :=
+      one_div_le_one_div_of_le (by norm_num) hn
+    dsimp only [r]
+    linarith
+  have hr_tendsto : Tendsto r atTop (nhds 1) := by
+    have hadd : Tendsto (fun n : ℕ => (n : ℝ) + 2) atTop atTop :=
+      tendsto_natCast_atTop_atTop.atTop_add tendsto_const_nhds
+    have hdiv : Tendsto (fun n : ℕ => 1 / ((n : ℝ) + 2)) atTop (nhds 0) :=
+      (tendsto_const_nhds (x := (1 : ℝ))).div_atTop hadd
+    simpa [r] using (tendsto_const_nhds (x := (1 : ℝ))).sub hdiv
+  have hne : ∀ᵐ θ ∂volume, θ ≠ Real.pi := by
+    rw [ae_iff]
+    simp
+  unfold lemniscateIntegral
+  refine intervalIntegral.tendsto_integral_filter_of_dominated_convergence
+    (fun θ : ℝ => Real.pi ^ (1 / 2 : ℝ) * (Real.pi - |θ|) ^ (-(1 / 2 : ℝ)))
+    ?_ ?_ intervalIntegrable_dominating ?_
+  · refine Eventually.of_forall fun n => ?_
+    have hmeas : Measurable (fun θ : ℝ =>
+        ‖(r n : ℂ) + Complex.exp ((θ : ℂ) * Complex.I)‖ ^ (-(1 / 2 : ℝ))) :=
+      (((continuous_const.add
+        (Complex.continuous_exp.comp
+          (Complex.continuous_ofReal.mul continuous_const))).norm).measurable).pow_const _
+    exact hmeas.aestronglyMeasurable
+  · refine Eventually.of_forall fun n => ?_
+    filter_upwards [hne] with θ hθne hθ
+    rw [uIoc_of_le (by linarith [Real.pi_pos] : -Real.pi ≤ Real.pi)] at hθ
+    have hθoo : θ ∈ Ioo (-Real.pi) Real.pi := ⟨hθ.1, lt_of_le_of_ne hθ.2 hθne⟩
+    rw [Real.norm_of_nonneg (Real.rpow_nonneg (norm_nonneg _) _)]
+    exact norm_add_exp_I_rpow_le_dominating (hr_ge n) hθoo
+  · filter_upwards [hne] with θ hθne hθ
+    rw [uIoc_of_le (by linarith [Real.pi_pos] : -Real.pi ≤ Real.pi)] at hθ
+    have hθoo : θ ∈ Ioo (-Real.pi) Real.pi := ⟨hθ.1, lt_of_le_of_ne hθ.2 hθne⟩
+    have h1 : Tendsto (fun n : ℕ => ‖(r n : ℂ) + Complex.exp ((θ : ℂ) * Complex.I)‖)
+        atTop (nhds ‖((1 : ℝ) : ℂ) + Complex.exp ((θ : ℂ) * Complex.I)‖) :=
+      ((Complex.continuous_ofReal.tendsto 1).comp hr_tendsto |>.add tendsto_const_nhds).norm
+    have hnz : ‖((1 : ℝ) : ℂ) + Complex.exp ((θ : ℂ) * Complex.I)‖ ≠ 0 :=
+      norm_ne_zero_iff.mpr (norm_add_exp_I_ne_zero (by norm_num) (Or.inr hθoo))
+    exact h1.rpow_const (p := -(1 / 2 : ℝ)) (Or.inl hnz)
 
 /-- For every `a ≥ 0`, `lemniscateIntegral a ≤ lemniscateIntegral 1`. -/
 lemma lemniscateIntegral_le_one {a : ℝ} (ha : 0 ≤ a) :
