@@ -2771,4 +2771,41 @@ theorem sidon_exists_small_ratio (A : Set ℕ) (hA : IsSidon A) (N₀ : ℕ) :
 
 end
 
+/-- **Shifted Lindström bound on `(m, m + x]`.** Any Sidon set `A ⊆ ℕ` has at most
+`√x + x^(1/4) + 1` elements in `Set.Ioc m (m + x)`. Use it to get the sharp Lindström
+`√x + O(x^{1/4})` upper bound on a shifted half-open interval `(m, m + x]` (as `Set.ncard`)
+when a coarse `3 √x` bound (such as `sidon_card_Ioo_le_three_sqrt`) is too weak. -/
+theorem sidon_card_Ioc_le {A : Set ℕ} (hA : IsSidon A) (m x : ℕ) :
+    ((A ∩ Set.Ioc m (m + x)).ncard : ℝ) ≤ √(x : ℝ) + (x : ℝ) ^ (4⁻¹ : ℝ) + 1 := by
+  have hfin : (A ∩ Set.Ioc m (m + x)).Finite := (Set.finite_Ioc m (m + x)).inter_of_right A
+  let S : Finset ℕ := hfin.toFinset
+  have hS_mem : ∀ a, a ∈ S ↔ a ∈ A ∧ m < a ∧ a ≤ m + x := by
+    intro a
+    simp [S, Set.Finite.mem_toFinset, Set.mem_inter_iff, Set.mem_Ioc]
+  have hS_sidon : IsSidon (S : Set ℕ) := by
+    intro a ha b hb c hc d hd
+    rw [Finset.mem_coe, hS_mem] at ha hb hc hd
+    exact hA a ha.1 b hb.1 c hc.1 d hd.1
+  let T : Finset ℕ := S.image (· - m)
+  have hT_sidon : IsSidon (T : Set ℕ) :=
+    isSidon_image_sub S m hS_sidon fun a ha => by
+      rw [hS_mem] at ha
+      omega
+  have hT_sub : T ⊆ Finset.Icc 1 x := by
+    intro b hb
+    rw [Finset.mem_image] at hb
+    rcases hb with ⟨a, ha, rfl⟩
+    rw [hS_mem] at ha
+    rw [Finset.mem_Icc]
+    omega
+  have hcard : (A ∩ Set.Ioc m (m + x)).ncard = T.card := by
+    rw [Set.ncard_eq_toFinset_card _ hfin]
+    change S.card = T.card
+    symm
+    refine Finset.card_image_of_injOn fun a ha b hb hab => ?_
+    rw [Finset.mem_coe, hS_mem] at ha hb
+    omega
+  rw [hcard]
+  exact sidon_card_le_sqrt_add_rpow_add_one T x hT_sidon hT_sub
+
 end AquiferMemo

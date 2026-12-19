@@ -2,10 +2,6 @@ import FormalConjectures.ErdosProblems.«329»
 import AquiferMemo.Sidon
 
 /-!
-次: `dogfood/Erdos329Kruckeberg.lean` の 2 節（Section 1: `sidon_card_Ioc_le`・`ratio_upper_case1`・
-`ratio_upper_case2`・`ratio_lower`、Section 2: `extend_kruckeberg`・`exists_sidon_kruckeberg_bounds`）を
-`lean-worker` (`Model="flash"`) で埋めて Finish へ進める。
-
 Erdős 329 `variants.kruckeberg_1961` (Krückeberg 1961): there exists an infinite Sidon set
 `A ⊆ ℕ` with `sidonUpperDensity A = limsup |A ∩ [1, N]| / √N = 1 / √2`.
 
@@ -38,42 +34,7 @@ open Filter
 
 namespace Erdos329Kruckeberg
 
-/- ### Section 1: Shifted Lindström bound and asymptotic ratio inequalities -/
-
-/-- Shifted Lindström bound on `(m, m + x]`: any Sidon set `A ⊆ ℕ` satisfies
-`|A ∩ (m, m + x]| ≤ √x + x^(1/4) + 1`. -/
-lemma sidon_card_Ioc_le {A : Set ℕ} (hA : IsSidon A) (m x : ℕ) :
-    ((A ∩ Set.Ioc m (m + x)).ncard : ℝ) ≤ √(x : ℝ) + (x : ℝ) ^ (4⁻¹ : ℝ) + 1 := by
-  have hfin : (A ∩ Set.Ioc m (m + x)).Finite := (Set.finite_Ioc m (m + x)).inter_of_right A
-  let S : Finset ℕ := hfin.toFinset
-  have hS_mem : ∀ a, a ∈ S ↔ a ∈ A ∧ m < a ∧ a ≤ m + x := by
-    intro a
-    simp [S, Set.Finite.mem_toFinset, Set.mem_inter_iff, Set.mem_Ioc]
-  have hS_sidon : IsSidon (S : Set ℕ) := by
-    intro a ha b hb c hc d hd
-    rw [Finset.mem_coe, hS_mem] at ha hb hc hd
-    exact hA a ha.1 b hb.1 c hc.1 d hd.1
-  let T : Finset ℕ := S.image (· - m)
-  have hT_sidon : IsSidon (T : Set ℕ) :=
-    AquiferMemo.isSidon_image_sub S m hS_sidon fun a ha => by
-      rw [hS_mem] at ha
-      omega
-  have hT_sub : T ⊆ Finset.Icc 1 x := by
-    intro b hb
-    rw [Finset.mem_image] at hb
-    rcases hb with ⟨a, ha, rfl⟩
-    rw [hS_mem] at ha
-    rw [Finset.mem_Icc]
-    omega
-  have hcard : (A ∩ Set.Ioc m (m + x)).ncard = T.card := by
-    rw [Set.ncard_eq_toFinset_card _ hfin]
-    change S.card = T.card
-    symm
-    refine Finset.card_image_of_injOn fun a ha b hb hab => ?_
-    rw [Finset.mem_coe, hS_mem] at ha hb
-    omega
-  rw [hcard]
-  exact AquiferMemo.sidon_card_le_sqrt_add_rpow_add_one T x hT_sidon hT_sub
+/- ### Section 1: Asymptotic ratio inequalities -/
 
 /-- Upper ratio bound for the gap phase (`M_k < N ≤ m_{k+1}`):
 `(M + p) / √(2(p^2 - 1)) ≤ 1/√2 + 1/(k + 8)`. -/
@@ -585,7 +546,7 @@ lemma exists_sidon_kruckeberg_bounds :
         have hsub : (kruckebergState (t + 1)).A ⊆ Finset.Icc 1 (kruckebergState (t + 1)).M :=
           fun a ha => Finset.mem_Icc.mpr ((kruckebergState (t + 1)).hMem a ha)
         simpa using Finset.card_le_card hsub
-      have hIoc_le := sidon_card_Ioc_le hA m x
+      have hIoc_le := AquiferMemo.sidon_card_Ioc_le hA m x
       have hnum_le : ((A ∩ Set.Icc 1 N).ncard : ℝ) ≤
           ((kruckebergState (t + 1)).M : ℝ) + √(x : ℝ) + (x : ℝ) ^ (4⁻¹ : ℝ) + 1 := by
         have hcast : ((A ∩ Set.Icc 1 N).ncard : ℝ) ≤

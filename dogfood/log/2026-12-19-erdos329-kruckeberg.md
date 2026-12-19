@@ -1,6 +1,6 @@
 # Erdős 329 `variants.kruckeberg_1961` — `sidonUpperDensity A = 1 / √2` を満たす無限 Sidon 集合
 
-結果: **進行中（Plan 完了・骨組み `check` 通過）**（`dogfood/Erdos329Kruckeberg.lean`、6 補題 `sorry`・主定理 `erdos_329_kruckeberg_1961`＋型一致 `example` 証明済み）。
+結果: **証明完了（verify L1）**（`dogfood/Erdos329Kruckeberg.lean`、公理 `propext`・`Classical.choice`・`Quot.sound`、メモ 9 件再利用・1 件追加、開いた上流 PR #9555 があるため申請見送り）。
 
 仮説: 図書館（ADR 0031。3 問サイクル `[2/3 仮説: 図書館]`、`search(source="memo:targets:108")` から要の道具にメモが当たる番号順最初の主張を選ぶ）。
 
@@ -45,3 +45,39 @@
 - 再利用メモ（`memo:Sidon`）: `AquiferMemo.exists_sidon_card_prime`、`AquiferMemo.isSidon_image_add`、`AquiferMemo.isSidon_mono`、`AquiferMemo.sidon_card_close_le`、`AquiferMemo.isSidon_union_far`、`AquiferMemo.isSidon_iUnion`。
 - 主な検索・確認: `check(only=[...])` 3 回 ＋ 全体 `check(suggest=False)` 2 回、`search(source="memo:Sidon")` 2 回（`limit=50`, `offset=0/50`）、`search(name="Erdos329.sqrtPartialDensity" / "Nat.exists_infinite_primes" / "exists_nat_one_div_lt" / "Set.ncard_union_le Set.ncard_le_ncard Set.ncard_coe_finset")`（計 `check` 5・`search(query)` 0・`search(name)` 4・`search(source)` 2、`grep_outside` 0）。
 - friction: なし（0 件）。
+
+## Finish（メモ、subagent）
+
+- 移動した補題（1 件 → `AquiferMemo.Sidon`）:
+  - `AquiferMemo.sidon_card_Ioc_le`: 任意の Sidon 集合 `A ⊆ ℕ` と `m, x : ℕ` に対する平行移動 Lindström 上界 `((A ∩ Set.Ioc m (m + x)).ncard : ℝ) ≤ √x + x^(1/4) + 1`。`dogfood/Memo/Sidon.lean` へ移動し、`dogfood/Erdos329Kruckeberg.lean` は `AquiferMemo.sidon_card_Ioc_le` を呼ぶ形に更新（`check(Memo/Sidon.lean, only=["AquiferMemo.sidon_card_Ioc_le"], suggest=False)` 通過）。
+- 見送った補題:
+  - `ratio_upper_case1`・`ratio_upper_case2`・`ratio_lower`: `(k + 8)^2 + (k + 8)(M + 1) + 1 ≤ p` および `1 / √2 ± c / (k + 8)` という Krückeberg 構成固有の不等式のため。
+  - `extend_kruckeberg`・`exists_sidon_kruckeberg_bounds`・`private` 補助列 11 件（`KruckebergState`, `kruckebergState`, `kruckebergPrime`, `kruckebergState_succ_spec`, `kruckebergM_strictMono`, `k_le_kruckebergM`, `kruckebergA_mono`, `kruckebergA_mem_of_le`, `kruckeberg_iUnion_inter_Icc`, `kruckeberg_iUnion_inter_Icc_le_m`, `exists_index_between`）: 問題固有の再帰ブロック構成のため。
+- 親への残作業: `server/.venv/bin/python dogfood/memo_sync.py`、`check(dogfood/Erdos329Kruckeberg.lean, suggest=False)`、コミット、`server/.venv/bin/python dogfood/memo_sync.py --provenance`（サンドボックス内では `~/.elan` 作成不可のため `memo_sync.py` は未実行）。
+- friction: なし（0 件）。
+
+## 親の Finish
+
+- `dogfood/memo_sync.py`: 完了（`1 compiled+keyed`, `compile/keys 41.6 s`, `write/provenance 0.10 s`, `total 41.7 s`、`AquiferMemo.Sidon` 79 定理・81 項目）。
+- `check(dogfood/Erdos329Kruckeberg.lean, suggest=False)`: 通過（1m18s、`passed: true`、`L1: 32`、0 error / 0 warning）。
+- `verify(dogfood/Erdos329Kruckeberg.lean, declaration="Erdos329Kruckeberg.erdos_329_kruckeberg_1961")`: 単独コンパイル通過（1m44s、`trust: L1`、`compiled: true`、`uses_forbidden: false`、公理 `propext`・`Classical.choice`・`Quot.sound`）。
+- メモ再利用: 9 件（`AquiferMemo.Sidon`: `sidon_ncard_Icc_div_sqrt_le_three`, `isSidon_image_sub`, `sidon_card_le_sqrt_add_rpow_add_one`, `exists_sidon_card_prime`, `isSidon_image_add`, `isSidon_mono`, `sidon_card_close_le`, `isSidon_union_far`, `isSidon_iUnion`）。メモ追加: 1 件（`AquiferMemo.sidon_card_Ioc_le`、`AquiferMemo.Sidon` 80 → 81 件、メモ総数 746 → 747 件・22 分野）。
+- 仮説（図書館）の検証結果: Plan 時点で特定した `AquiferMemo.Sidon` の 9 補題をそのまま再利用し、Section 1・2 ともに `lean-worker` (`Model="flash"`) で friction 0・詰まり 0 で証明完了。
+- 投稿判断: 開いた上流 PR #9555（`synsis/CanonLeanBridge`、`Bridge_Erdos329_Kruckeberg.lean`）があるため、ルール 6 に従い Palomar 申請は見送り（`prior_art: before`）。
+- friction 振り分け: なし（0 件、費用: 0）。改修候補は 0 件のまま。
+
+## 数字
+check: ?
+verify: 1
+search_query: ?
+search_name: ?
+search_source: ?
+grep_outside: 0
+papers: 0
+memo_added: 1
+memo_reused: 9
+prior_art: before
+clears: 1
+friction: 0
+friction_cost: 0
+fixed_now: 0
