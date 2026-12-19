@@ -1,8 +1,8 @@
 import FormalConjectures.ErdosProblems.«116»
 
 /-!
-次: Work 節 3（`dogfood/Erdos116Log.lean` の `exists_holomorphic_log_on_ball`,
-`holomorphic_factorization_on_ball`, `argChange_and_im_osc_of_factorization`, `norm_deriv_le_of_im_osc`）を証明する。
+次: Work 節 4（`dogfood/Erdos116Log.lean` の `circle_pos_logDeriv_lower_bound`,
+`radial_rearrangement_inv_norm`, `nps_annulus_lower_bound`, `nps_osc_area_bound`）を証明する。
 
 Erdős 116 `variants.log`: Krishnapur–Lundberg–Ramachandran [KLR25] (arXiv:2503.18270) proved
 that for every degree `n ≥ 2` monic polynomial `p(w) = ∏ i, (w - z i)` with `‖z i‖ ≤ 1`,
@@ -827,7 +827,42 @@ lemma exists_holomorphic_log_on_ball {R : ℝ} (hR : 0 < R) {h : ℂ → ℂ}
     (hhnz : ∀ z ∈ Metric.ball (0 : ℂ) R, h z ≠ 0) :
     ∃ g : ℂ → ℂ, DifferentiableOn ℂ g (Metric.ball 0 R) ∧
       ∀ z ∈ Metric.ball (0 : ℂ) R, Complex.exp (g z) = h z := by
-  sorry
+  have hsc : IsSimplyConnected (Metric.ball (0 : ℂ) R) := by
+    have : ContractibleSpace (Metric.ball (0 : ℂ) R) :=
+      (convex_ball (0 : ℂ) R).contractibleSpace (Metric.nonempty_ball.mpr hR)
+    exact SimplyConnectedSpace.ofContractible _
+  have h0nmem : (0 : ℂ) ∉ h '' Metric.ball (0 : ℂ) R := by
+    rintro ⟨z, hz, hz0⟩
+    exact hhnz z hz hz0
+  obtain ⟨g, hg_cont, hg_exp⟩ :=
+    Complex.exists_continuousOn_eqOn_exp_comp hsc Metric.isOpen_ball hh.continuousOn h0nmem
+  refine ⟨g, ?_, fun z hz => hg_exp hz⟩
+  intro z₀ hz₀
+  have hball_nhds : Metric.ball (0 : ℂ) R ∈ nhds z₀ := Metric.isOpen_ball.mem_nhds hz₀
+  have hg_at : ContinuousAt g z₀ := hg_cont.continuousAt hball_nhds
+  have him_cont : ContinuousAt (fun z => (g z - g z₀).im) z₀ :=
+    Complex.continuous_im.continuousAt.comp (hg_at.sub continuousAt_const)
+  have him_ev : ∀ᶠ z in nhds z₀, |(g z - g z₀).im| < Real.pi :=
+    him_cont.abs.eventually_lt continuousAt_const (by simp [Real.pi_pos])
+  have hev_eq : ∀ᶠ z in nhds z₀, g z = g z₀ + Complex.log (h z / h z₀) := by
+    filter_upwards [hball_nhds, him_ev] with z hz hlt
+    have hgz : Complex.exp (g z) = h z := hg_exp hz
+    have hgz₀ : Complex.exp (g z₀) = h z₀ := hg_exp hz₀
+    have hexp : Complex.exp (g z - g z₀) = h z / h z₀ := by
+      rw [Complex.exp_sub, hgz, hgz₀]
+    have hlog : Complex.log (h z / h z₀) = g z - g z₀ := by
+      rw [← hexp]
+      exact Complex.log_exp (abs_lt.mp hlt).1 (abs_lt.mp hlt).2.le
+    rw [hlog]
+    ring
+  have hdiff_rhs : DifferentiableAt ℂ (fun z => g z₀ + Complex.log (h z / h z₀)) z₀ := by
+    have hh_at : DifferentiableAt ℂ h z₀ := hh.differentiableAt hball_nhds
+    have hdiv : DifferentiableAt ℂ (fun z => h z / h z₀) z₀ := hh_at.div_const (h z₀)
+    have hslit : h z₀ / h z₀ ∈ Complex.slitPlane := by
+      rw [div_self (hhnz z₀ hz₀)]
+      exact Complex.one_mem_slitPlane
+    exact (hdiv.clog hslit).const_add (g z₀)
+  exact (hdiff_rhs.congr_of_eventuallyEq hev_eq).differentiableWithinAt
 
 /-- Factorization of a holomorphic function `f` on `ball 0 R` (`R > 1`) nonvanishing on
 `sphere 0 1`: on a slightly smaller ball `ball 0 R'` (`1 < R' < R`), `f` factors as
@@ -839,7 +874,445 @@ lemma holomorphic_factorization_on_ball {R : ℝ} (hR : 1 < R) {f : ℂ → ℂ}
       (∀ ζ ∈ s, ‖ζ‖ < 1) ∧
       DifferentiableOn ℂ g (Metric.ball 0 R') ∧
       ∀ z ∈ Metric.ball (0 : ℂ) R', f z = Complex.exp (g z) * (s.map (fun ζ => z - ζ)).prod := by
-  sorry
+  let U : Set ℂ := {z ∈ Metric.ball (0 : ℂ) R | f z ≠ 0}
+  have hU_open : IsOpen U := by
+    rw [isOpen_iff_mem_nhds]
+    intro z ⟨hz_ball, hfz⟩
+    have hcont : ContinuousAt f z := hf.continuousOn.continuousAt (Metric.isOpen_ball.mem_nhds hz_ball)
+    exact Filter.inter_mem (Metric.isOpen_ball.mem_nhds hz_ball) (hcont.eventually_ne hfz)
+  have hsp_sub : Metric.sphere (0 : ℂ) 1 ⊆ U := by
+    intro z hz
+    refine ⟨?_, hfnz z hz⟩
+    rw [Metric.mem_sphere, dist_zero_right] at hz
+    rw [Metric.mem_ball, dist_zero_right, hz]
+    exact hR
+  obtain ⟨δ, hδ_pos, hthick⟩ :=
+    (isCompact_sphere (0 : ℂ) 1).exists_thickening_subset_open hU_open hsp_sub
+  let ε : ℝ := min (δ / 2) ((R - 1) / 2)
+  have hε_pos : 0 < ε := lt_min (half_pos hδ_pos) (half_pos (sub_pos.mpr hR))
+  have hε_lt_δ : ε < δ := (min_le_left _ _).trans_lt (half_lt_self hδ_pos)
+  have hε_lt_R : 1 + ε < R := by
+    have h1 : ε ≤ (R - 1) / 2 := min_le_right _ _
+    linarith
+  let R' : ℝ := 1 + ε
+  have hR'_mem : R' ∈ Set.Ioo 1 R := ⟨by linarith, hε_lt_R⟩
+  have hzero_lt : ∀ z ∈ Metric.ball (0 : ℂ) R', f z = 0 → ‖z‖ < 1 := by
+    intro z hz hfz
+    by_contra hge
+    have h1le : 1 ≤ ‖z‖ := le_of_not_gt hge
+    have hz_pos : 0 < ‖z‖ := by linarith
+    let w : ℂ := z / (‖z‖ : ℂ)
+    have hw_norm : ‖w‖ = 1 := by
+      dsimp [w]
+      rw [norm_div, Complex.norm_real, Real.norm_of_nonneg hz_pos.le, div_self hz_pos.ne']
+    have hw_sp : w ∈ Metric.sphere (0 : ℂ) 1 := by
+      rw [Metric.mem_sphere, dist_zero_right]
+      exact hw_norm
+    have hzw_dist : dist z w < δ := by
+      rw [dist_eq_norm]
+      have hsub : z - w = (((‖z‖ - 1) / ‖z‖ : ℝ) : ℂ) * z := by
+        dsimp [w]
+        have hnz : (‖z‖ : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hz_pos.ne'
+        push_cast
+        field_simp
+      rw [hsub, norm_mul, Complex.norm_real, Real.norm_of_nonneg (div_nonneg (sub_nonneg.mpr h1le) hz_pos.le),
+        div_mul_cancel₀ _ hz_pos.ne']
+      rw [Metric.mem_ball, dist_zero_right] at hz
+      have hlt : ‖z‖ - 1 < ε := by linarith
+      exact hlt.trans hε_lt_δ
+    have hz_thick : z ∈ Metric.thickening δ (Metric.sphere (0 : ℂ) 1) :=
+      Metric.mem_thickening_iff.mpr ⟨w, hw_sp, hzw_dist⟩
+    exact (hthick hz_thick).2 hfz
+  let Z : Set ℂ := {ζ ∈ Metric.ball (0 : ℂ) R' | f ζ = 0}
+  have hZ_sub : Z ⊆ Metric.closedBall (0 : ℂ) 1 := fun ζ hζ => by
+    rw [Metric.mem_closedBall, dist_zero_right]
+    exact (hzero_lt ζ hζ.1 hζ.2).le
+  have hanalytic : AnalyticOnNhd ℂ f (Metric.ball 0 R) :=
+    hf.analyticOnNhd Metric.isOpen_ball
+  have h1_ball : (1 : ℂ) ∈ Metric.ball (0 : ℂ) R := by
+    rw [Metric.mem_ball, dist_zero_right, norm_one]
+    exact hR
+  have hf1_ne : f 1 ≠ 0 := hfnz 1 (by simp)
+  have hZ_fin : Z.Finite := by
+    by_contra hZ_inf
+    obtain ⟨z₀, hz₀_cb, hz₀_acc⟩ :=
+      Set.Infinite.exists_accPt_of_subset_isCompact hZ_inf (isCompact_closedBall 0 1) hZ_sub
+    have hz₀_ball : z₀ ∈ Metric.ball (0 : ℂ) R := by
+      rw [Metric.mem_closedBall, dist_zero_right] at hz₀_cb
+      rw [Metric.mem_ball, dist_zero_right]
+      linarith
+    have hfreq : ∃ᶠ z in nhdsWithin z₀ {z₀}ᶜ, f z = 0 :=
+      (accPt_iff_frequently_nhdsNE.mp hz₀_acc).mono fun _ hz => hz.2
+    have heq0 := AnalyticOnNhd.eqOn_zero_of_preconnected_of_frequently_eq_zero
+      hanalytic Metric.isPreconnected_ball hz₀_ball hfreq
+    exact hf1_ne (heq0 h1_ball)
+  let Z_fin : Finset ℂ := hZ_fin.toFinset
+  have hZ_fin_iff : ∀ ζ : ℂ, ζ ∈ Z_fin ↔ ζ ∈ Metric.ball (0 : ℂ) R' ∧ f ζ = 0 := by
+    intro ζ
+    simp [Z_fin, Z]
+  have horder : ∀ ζ : ↥Z_fin, ∃ (m : ℕ) (q : ℂ → ℂ),
+      AnalyticAt ℂ q ζ.1 ∧ q ζ.1 ≠ 0 ∧ ∀ᶠ z in nhds ζ.1, f z = (z - ζ.1) ^ m * q z := by
+    intro ζ
+    have hζ_mem := (hZ_fin_iff ζ.1).mp ζ.2
+    have hζ_ball : ζ.1 ∈ Metric.ball (0 : ℂ) R := by
+      rw [Metric.mem_ball, dist_zero_right] at hζ_mem ⊢
+      linarith [hζ_mem.1]
+    have hfan : AnalyticAt ℂ f ζ.1 := hanalytic ζ.1 hζ_ball
+    have hnot0 : ¬ ∀ᶠ z in nhds ζ.1, f z = 0 := by
+      intro hev0
+      have hfreq : ∃ᶠ z in nhdsWithin ζ.1 {ζ.1}ᶜ, f z = 0 :=
+        (hev0.filter_mono nhdsWithin_le_nhds).frequently
+      have heq0 := AnalyticOnNhd.eqOn_zero_of_preconnected_of_frequently_eq_zero
+        hanalytic Metric.isPreconnected_ball hζ_ball hfreq
+      exact hf1_ne (heq0 h1_ball)
+    simpa [smul_eq_mul] using
+      (AnalyticAt.exists_eventuallyEq_pow_smul_ne_zero_iff hfan).mpr hnot0
+  choose m q hq_an hq_nz hq_eq using horder
+  let s : Multiset ℂ := ∑ ζ ∈ Z_fin.attach, Multiset.replicate (m ζ) (ζ : ℂ)
+  have hs_norm : ∀ ζ ∈ s, ‖ζ‖ < 1 := by
+    intro ζ hζ
+    dsimp only [s] at hζ
+    have hmem : ∃ η ∈ Z_fin.attach, ζ ∈ Multiset.replicate (m η) (η : ℂ) := by
+      clear hq_an hq_nz hq_eq
+      generalize hT : Z_fin.attach = T at hζ
+      clear hT
+      induction T using Finset.induction_on with
+      | empty => simp at hζ
+      | insert a t ha ih =>
+        rw [Finset.sum_insert ha, Multiset.mem_add] at hζ
+        rcases hζ with hζ | hζ
+        · exact ⟨a, Finset.mem_insert_self a t, hζ⟩
+        · obtain ⟨η, hη, hη'⟩ := ih hζ
+          exact ⟨η, Finset.mem_insert_of_mem hη, hη'⟩
+    obtain ⟨η, _, hη⟩ := hmem
+    rw [Multiset.mem_replicate] at hη
+    rw [hη.2]
+    have hη_mem := (hZ_fin_iff η.1).mp η.2
+    exact hzero_lt η.1 hη_mem.1 hη_mem.2
+  let P : ℂ → ℂ := fun z => (s.map (fun ζ => z - ζ)).prod
+  have hP_eq : ∀ z : ℂ, P z = ∏ ζ ∈ Z_fin.attach, (z - (ζ : ℂ)) ^ m ζ := by
+    intro z
+    dsimp [P, s]
+    induction Z_fin.attach using Finset.induction_on with
+    | empty => simp
+    | insert a t ha ih =>
+      rw [Finset.sum_insert ha, Multiset.map_add, Multiset.prod_add,
+        Multiset.map_replicate, Multiset.prod_replicate, Finset.prod_insert ha, ih]
+  have hP_an : ∀ z : ℂ, AnalyticAt ℂ P z := by
+    have hP_fun : P = fun z => ∏ ζ ∈ Z_fin.attach, (z - (ζ : ℂ)) ^ m ζ := funext hP_eq
+    rw [hP_fun]
+    intro z
+    convert Finset.analyticAt_prod Z_fin.attach fun ζ _ =>
+      show AnalyticAt ℂ (fun w => (w - (ζ : ℂ)) ^ m ζ) z from
+        (analyticAt_id.sub analyticAt_const).pow (m ζ) using 1
+    funext w
+    simp
+  have hlocal_u : ∀ z₀ ∈ Metric.ball (0 : ℂ) R', ∃ u : ℂ → ℂ,
+      AnalyticAt ℂ u z₀ ∧ u z₀ ≠ 0 ∧ ∀ᶠ z in nhds z₀, f z = u z * P z := by
+    intro z₀ hz₀
+    have hz₀_R : z₀ ∈ Metric.ball (0 : ℂ) R := by
+      rw [Metric.mem_ball, dist_zero_right] at hz₀ ⊢
+      linarith
+    by_cases hz₀_Z : z₀ ∈ Z_fin
+    · let z₀' : ↥Z_fin := ⟨z₀, hz₀_Z⟩
+      let P' : ℂ → ℂ := fun z => ∏ ζ ∈ Z_fin.attach.erase z₀', (z - (ζ : ℂ)) ^ m ζ
+      have hP'_an : AnalyticAt ℂ P' z₀ := by
+        convert Finset.analyticAt_prod (Z_fin.attach.erase z₀') fun ζ _ =>
+          show AnalyticAt ℂ (fun w => (w - (ζ : ℂ)) ^ m ζ) z₀ from
+            (analyticAt_id.sub analyticAt_const).pow (m ζ) using 1
+        funext w
+        dsimp [P']
+        simp
+      have hP'_nz : P' z₀ ≠ 0 := by
+        dsimp [P']
+        refine Finset.prod_ne_zero_iff.mpr fun ζ hζ => ?_
+        have hne : ζ ≠ z₀' := Finset.ne_of_mem_erase hζ
+        have hne_val : (ζ : ℂ) ≠ z₀ := fun h => hne (Subtype.ext h)
+        exact pow_ne_zero _ (sub_ne_zero.mpr (Ne.symm hne_val))
+      have hP_factor : ∀ z : ℂ, P z = (z - z₀) ^ m z₀' * P' z := by
+        intro z
+        rw [hP_eq z]
+        exact (Finset.mul_prod_erase Z_fin.attach (fun ζ => (z - (ζ : ℂ)) ^ m ζ)
+          (Finset.mem_attach Z_fin z₀')).symm
+      let u : ℂ → ℂ := fun z => q z₀' z / P' z
+      refine ⟨u, (hq_an z₀').div hP'_an hP'_nz, div_ne_zero (hq_nz z₀') hP'_nz, ?_⟩
+      filter_upwards [hq_eq z₀', hP'_an.continuousAt.eventually_ne hP'_nz] with z hfz hP'z
+      rw [hfz, hP_factor z]
+      dsimp [u, z₀']
+      field_simp
+    · have hf_nz : f z₀ ≠ 0 := fun h => hz₀_Z ((hZ_fin_iff z₀).mpr ⟨hz₀, h⟩)
+      have hP_nz : P z₀ ≠ 0 := by
+        rw [hP_eq z₀, Finset.prod_ne_zero_iff]
+        intro ζ _
+        have hne : z₀ ≠ (ζ : ℂ) := fun h => hz₀_Z (h ▸ ζ.2)
+        exact pow_ne_zero _ (sub_ne_zero.mpr hne)
+      let u : ℂ → ℂ := fun z => f z / P z
+      refine ⟨u, (hanalytic z₀ hz₀_R).div (hP_an z₀) hP_nz, div_ne_zero hf_nz hP_nz, ?_⟩
+      filter_upwards [(hP_an z₀).continuousAt.eventually_ne hP_nz] with z hPz
+      dsimp [u]
+      rw [div_mul_cancel₀ _ hPz]
+  let h : ℂ → ℂ := fun z => Filter.limUnder (nhdsWithin z {z}ᶜ) (fun w => f w / P w)
+  have hh_props : DifferentiableOn ℂ h (Metric.ball 0 R') ∧
+      (∀ z ∈ Metric.ball (0 : ℂ) R', h z ≠ 0) ∧
+      (∀ z ∈ Metric.ball (0 : ℂ) R', f z = h z * P z) := by
+    have hlocal : ∀ z₀ ∈ Metric.ball (0 : ℂ) R',
+        (∃ u : ℂ → ℂ, AnalyticAt ℂ u z₀ ∧ u z₀ ≠ 0 ∧ f z₀ = u z₀ * P z₀ ∧
+          ∀ᶠ z in nhds z₀, h z = u z) := by
+      intro z₀ hz₀
+      obtain ⟨u, hu_an, hu_nz, hu_eq⟩ := hlocal_u z₀ hz₀
+      have hZ_avoid : ∀ᶠ z in nhds z₀, ∀ ζ ∈ Z_fin, ζ ≠ z₀ → z ≠ ζ := by
+        rw [Filter.eventually_all_finset]
+        intro ζ _
+        by_cases hζ0 : ζ = z₀
+        · exact Filter.Eventually.of_forall fun _ h => absurd hζ0 h
+        · exact (eventually_ne_nhds (Ne.symm hζ0)).mono fun _ hz _ => hz
+      have hV_mem : {z | f z = u z * P z ∧ ContinuousAt u z ∧
+          ∀ ζ ∈ Z_fin, ζ ≠ z₀ → z ≠ ζ} ∈ nhds z₀ :=
+        Filter.inter_mem hu_eq (Filter.inter_mem hu_an.eventually_continuousAt hZ_avoid)
+      obtain ⟨ρ, hρ_pos, hρ_sub⟩ := Metric.mem_nhds_iff.mp hV_mem
+      refine ⟨u, hu_an, hu_nz, hu_eq.self_of_nhds, ?_⟩
+      refine Filter.mem_of_superset (Metric.ball_mem_nhds z₀ hρ_pos) ?_
+      intro z hz_ball
+      have hball_nhds : Metric.ball z₀ ρ ∈ nhds z := Metric.isOpen_ball.mem_nhds hz_ball
+      have hne_z₀ : ∀ᶠ w in nhdsWithin z {z}ᶜ, w ≠ z₀ := by
+        by_cases hzz₀ : z = z₀
+        · subst hzz₀; exact eventually_mem_nhdsWithin
+        · exact (eventually_ne_nhds hzz₀).filter_mono nhdsWithin_le_nhds
+      have hev_div : ∀ᶠ w in nhdsWithin z {z}ᶜ, f w / P w = u w := by
+        have hw_ball : ∀ᶠ w in nhdsWithin z {z}ᶜ, w ∈ Metric.ball z₀ ρ :=
+          Filter.Eventually.filter_mono nhdsWithin_le_nhds hball_nhds
+        filter_upwards [hw_ball, hne_z₀] with w hw_b hw_nez₀
+        have hwV := hρ_sub hw_b
+        have hPw_nz : P w ≠ 0 := by
+          rw [hP_eq w, Finset.prod_ne_zero_iff]
+          intro ζ _
+          have hne_wζ : w ≠ (ζ : ℂ) := by
+            by_cases hζ0 : (ζ : ℂ) = z₀
+            · rw [hζ0]; exact hw_nez₀
+            · exact hwV.2.2 ζ.1 ζ.2 hζ0
+          exact pow_ne_zero _ (sub_ne_zero.mpr hne_wζ)
+        rw [hwV.1, mul_div_cancel_right₀ _ hPw_nz]
+      have hu_cont : ContinuousAt u z := (hρ_sub hz_ball).2.1
+      have htend : Filter.Tendsto (fun w => f w / P w) (nhdsWithin z {z}ᶜ) (nhds (u z)) :=
+        (hu_cont.tendsto.mono_left nhdsWithin_le_nhds).congr' (Filter.EventuallyEq.symm hev_div)
+      have : (nhdsWithin z {z}ᶜ).NeBot :=
+        ConnectedSpace.neBot_nhdsWithin_compl_of_nontrivial_of_t1space z
+      exact htend.limUnder_eq
+    refine ⟨?_, ?_, ?_⟩
+    · intro z₀ hz₀
+      obtain ⟨u, hu_an, _, _, hu_ev⟩ := hlocal z₀ hz₀
+      exact (hu_an.differentiableAt.congr_of_eventuallyEq hu_ev).differentiableWithinAt
+    · intro z₀ hz₀
+      obtain ⟨u, _, hu_nz, _, hu_ev⟩ := hlocal z₀ hz₀
+      rw [hu_ev.self_of_nhds]
+      exact hu_nz
+    · intro z₀ hz₀
+      obtain ⟨u, _, _, hfz₀, hu_ev⟩ := hlocal z₀ hz₀
+      rw [hu_ev.self_of_nhds]
+      exact hfz₀
+  obtain ⟨g, hg_diff, hg_exp⟩ :=
+    exists_holomorphic_log_on_ball (by linarith : (0 : ℝ) < R') hh_props.1 hh_props.2.1
+  refine ⟨R', hR'_mem, s, g, hs_norm, hg_diff, fun z hz => ?_⟩
+  rw [hh_props.2.2 z hz, hg_exp z hz]
+
+private lemma multiset_prod_sub_hasDerivAt (s : Multiset ℂ) (z : ℂ)
+    (hz : ∀ ζ ∈ s, z - ζ ≠ 0) :
+    HasDerivAt (fun w => (s.map (fun ζ => w - ζ)).prod)
+      ((s.map (fun ζ => z - ζ)).prod * (s.map (fun ζ => (z - ζ)⁻¹)).sum) z := by
+  induction s using Multiset.induction_on with
+  | empty =>
+    simpa using hasDerivAt_const z (1 : ℂ)
+  | cons a t ih =>
+    have ha : z - a ≠ 0 := hz a (Multiset.mem_cons_self a t)
+    have ht : ∀ ζ ∈ t, z - ζ ≠ 0 := fun ζ hζ => hz ζ (Multiset.mem_cons_of_mem hζ)
+    have h1 : HasDerivAt (fun w => w - a) 1 z := (hasDerivAt_id z).sub_const a
+    have h2 := ih ht
+    have hmul := h1.mul h2
+    have hval : 1 * (t.map (fun ζ => z - ζ)).prod +
+        (z - a) * ((t.map (fun ζ => z - ζ)).prod * (t.map (fun ζ => (z - ζ)⁻¹)).sum) =
+        ((a ::ₘ t).map (fun ζ => z - ζ)).prod * ((a ::ₘ t).map (fun ζ => (z - ζ)⁻¹)).sum := by
+      simp only [Multiset.map_cons, Multiset.prod_cons, Multiset.sum_cons]
+      field_simp
+    have hfn : (fun w => (w - a) * (t.map (fun ζ => w - ζ)).prod) =
+        (fun w => ((a ::ₘ t).map (fun ζ => w - ζ)).prod) := by
+      ext w; simp
+    convert hmul using 1
+    · exact hfn.symm
+    · exact hval.symm
+
+private lemma multiset_sum_mul (s : Multiset ℂ) (F : ℂ → ℂ) (c : ℂ) :
+    (s.map F).sum * c = (s.map (fun ζ => F ζ * c)).sum := by
+  induction s using Multiset.induction_on with
+  | empty => simp
+  | cons a t ih => simp only [Multiset.map_cons, Multiset.sum_cons, add_mul, ih]
+
+private lemma multiset_sum_im (s : Multiset ℂ) (F : ℂ → ℂ) :
+    (s.map F).sum.im = (s.map (fun ζ => (F ζ).im)).sum := by
+  induction s using Multiset.induction_on with
+  | empty => simp
+  | cons a t ih => simp only [Multiset.map_cons, Multiset.sum_cons, Complex.add_im, ih]
+
+private lemma logDeriv_factorization {R' : ℝ} {s : Multiset ℂ} {g f : ℂ → ℂ}
+    (hg : DifferentiableOn ℂ g (Metric.ball 0 R'))
+    (hf : ∀ z ∈ Metric.ball (0 : ℂ) R',
+      f z = Complex.exp (g z) * (s.map (fun ζ => z - ζ)).prod)
+    {z : ℂ} (hz : z ∈ Metric.ball (0 : ℂ) R') (hfz : f z ≠ 0) :
+    deriv f z / f z = deriv g z + (s.map (fun ζ => (z - ζ)⁻¹)).sum := by
+  have hball_nhds : Metric.ball (0 : ℂ) R' ∈ nhds z := Metric.isOpen_ball.mem_nhds hz
+  have hfz_eq : f z = Complex.exp (g z) * (s.map (fun ζ => z - ζ)).prod := hf z hz
+  have hP_nz : (s.map (fun ζ => z - ζ)).prod ≠ 0 := by
+    intro h0
+    apply hfz
+    rw [hfz_eq, h0, mul_zero]
+  have hz_sub : ∀ ζ ∈ s, z - ζ ≠ 0 := by
+    intro ζ hζ h0
+    apply hP_nz
+    exact Multiset.prod_eq_zero (Multiset.mem_map.mpr ⟨ζ, hζ, h0⟩)
+  have hg_at : HasDerivAt g (deriv g z) z := hg.hasDerivAt hball_nhds
+  have hexp_at : HasDerivAt (fun w => Complex.exp (g w)) (Complex.exp (g z) * deriv g z) z :=
+    hg_at.cexp
+  have hP_at := multiset_prod_sub_hasDerivAt s z hz_sub
+  have hmul_at := hexp_at.mul hP_at
+  have hev_f : (fun w => Complex.exp (g w) * (s.map (fun ζ => w - ζ)).prod) =ᶠ[nhds z] f :=
+    Filter.eventually_of_mem hball_nhds fun w hw => (hf w hw).symm
+  have hf_at : HasDerivAt f
+      ((Complex.exp (g z) * deriv g z) * (s.map (fun ζ => z - ζ)).prod +
+        Complex.exp (g z) * ((s.map (fun ζ => z - ζ)).prod * (s.map (fun ζ => (z - ζ)⁻¹)).sum)) z :=
+    hmul_at.congr_of_eventuallyEq hev_f.symm
+  rw [hf_at.deriv, hfz_eq]
+  have hexp_nz : Complex.exp (g z) ≠ 0 := Complex.exp_ne_zero _
+  field_simp
+
+private lemma zeta_circle_integral_2pi {ζ : ℂ} (hζ : ‖ζ‖ < 1) :
+    let γ : ℝ → ℂ := fun θ => Complex.exp ((θ : ℂ) * Complex.I)
+    Continuous (fun θ => ((γ θ * Complex.I) / (γ θ - ζ)).im) ∧
+      (∀ θ : ℝ, 0 ≤ ((γ θ * Complex.I) / (γ θ - ζ)).im) ∧
+      ∫ θ in (0 : ℝ)..(2 * Real.pi), ((γ θ * Complex.I) / (γ θ - ζ)).im = 2 * Real.pi := by
+  dsimp only
+  let γ : ℝ → ℂ := fun θ => Complex.exp ((θ : ℂ) * Complex.I)
+  have hγ_norm : ∀ θ : ℝ, ‖γ θ‖ = 1 := fun θ => Complex.norm_exp_ofReal_mul_I θ
+  have hγ_sub_nz : ∀ θ : ℝ, γ θ - ζ ≠ 0 := by
+    intro θ h0
+    have heq : γ θ = ζ := sub_eq_zero.mp h0
+    have hlt : ‖γ θ‖ < 1 := heq ▸ hζ
+    rw [hγ_norm] at hlt
+    exact lt_irrefl 1 hlt
+  have hγ_cont : Continuous γ :=
+    Complex.continuous_exp.comp (Complex.continuous_ofReal.mul continuous_const)
+  have hcont : Continuous (fun θ => ((γ θ * Complex.I) / (γ θ - ζ)).im) :=
+    Complex.continuous_im.comp
+      ((hγ_cont.mul continuous_const).div (hγ_cont.sub continuous_const) hγ_sub_nz)
+  refine ⟨hcont, ?_, ?_⟩
+  · intro θ
+    have hmul_I : ((γ θ * Complex.I) / (γ θ - ζ)).im = (γ θ / (γ θ - ζ)).re := by
+      rw [show (γ θ * Complex.I) / (γ θ - ζ) = (γ θ / (γ θ - ζ)) * Complex.I by ring]
+      simp
+    rw [hmul_I]
+    have hdiv_eq : γ θ / (γ θ - ζ) =
+        (γ θ * starRingEnd ℂ (γ θ - ζ)) / ((‖γ θ - ζ‖ ^ 2 : ℝ) : ℂ) := by
+      have hnz : γ θ - ζ ≠ 0 := hγ_sub_nz θ
+      have hsq : (γ θ - ζ) * starRingEnd ℂ (γ θ - ζ) = ((‖γ θ - ζ‖ ^ 2 : ℝ) : ℂ) := by
+        rw [Complex.mul_conj, ← Complex.sq_norm]
+      rw [← hsq, mul_div_mul_right _ _ ((map_ne_zero (starRingEnd ℂ)).mpr hnz)]
+    have hre_num : (γ θ * starRingEnd ℂ (γ θ - ζ)).re = 1 - (γ θ * starRingEnd ℂ ζ).re := by
+      rw [map_sub, mul_sub, Complex.sub_re, Complex.mul_conj, ← Complex.sq_norm, hγ_norm θ]
+      norm_num
+    rw [hdiv_eq, Complex.div_ofReal_re, hre_num]
+    have hle1 : (γ θ * starRingEnd ℂ ζ).re < 1 := by
+      calc (γ θ * starRingEnd ℂ ζ).re
+          ≤ ‖γ θ * starRingEnd ℂ ζ‖ := Complex.re_le_norm _
+        _ = ‖γ θ‖ * ‖ζ‖ := by rw [norm_mul, Complex.norm_conj]
+        _ = ‖ζ‖ := by rw [hγ_norm θ, one_mul]
+        _ < 1 := hζ
+    exact div_nonneg (by linarith) (sq_nonneg _)
+  · let F : ℝ → ℂ := fun θ =>
+      (θ : ℂ) * Complex.I + Complex.log (1 - ζ * Complex.exp (-(θ : ℂ) * Complex.I))
+    have hF_deriv : ∀ θ : ℝ,
+        HasDerivAt (fun t => (F t).im) ((γ θ * Complex.I) / (γ θ - ζ)).im θ := by
+      intro θ
+      have hnorm : ‖-ζ * Complex.exp (-(θ : ℂ) * Complex.I)‖ < 1 := by
+        have hneg : -(θ : ℂ) * Complex.I = ((-θ : ℝ) : ℂ) * Complex.I := by push_cast; ring
+        rw [norm_mul, norm_neg, hneg, Complex.norm_exp_ofReal_mul_I, mul_one]
+        exact hζ
+      have hslit : 1 - ζ * Complex.exp (-(θ : ℂ) * Complex.I) ∈ Complex.slitPlane := by
+        rw [sub_eq_add_neg, ← neg_mul]
+        exact Complex.mem_slitPlane_of_norm_lt_one hnorm
+      have h1 : HasDerivAt (fun t : ℝ => (t : ℂ) * Complex.I) Complex.I θ := by
+        simpa using (Complex.ofRealCLM.hasDerivAt (x := θ)).mul_const Complex.I
+      have h2 : HasDerivAt (fun t : ℝ => -(t : ℂ) * Complex.I) (-Complex.I) θ := by
+        convert (Complex.ofRealCLM.hasDerivAt (x := θ)).const_mul (-Complex.I) using 1
+        · funext t; simp; ring
+        · simp
+      have h3 : HasDerivAt (fun t : ℝ => Complex.exp (-(t : ℂ) * Complex.I))
+          (Complex.exp (-(θ : ℂ) * Complex.I) * (-Complex.I)) θ := h2.cexp
+      have h4 : HasDerivAt (fun t : ℝ => 1 - ζ * Complex.exp (-(t : ℂ) * Complex.I))
+          (0 - ζ * (Complex.exp (-(θ : ℂ) * Complex.I) * (-Complex.I))) θ :=
+        (hasDerivAt_const θ (1 : ℂ)).sub (h3.const_mul ζ)
+      have h5 := h4.clog_real hslit
+      have h6 := h1.add h5
+      have hexp_mul : γ θ * Complex.exp (-(θ : ℂ) * Complex.I) = 1 := by
+        dsimp [γ]
+        rw [← Complex.exp_add]
+        simp
+      have h1_sub_nz : 1 - ζ * Complex.exp (-(θ : ℂ) * Complex.I) ≠ 0 :=
+        ne_of_mem_of_not_mem hslit Complex.zero_notMem_slitPlane
+      have hγ_nz : γ θ ≠ 0 := Complex.exp_ne_zero _
+      have hrel : γ θ * (1 - ζ * Complex.exp (-(θ : ℂ) * Complex.I)) = γ θ - ζ := by
+        calc γ θ * (1 - ζ * Complex.exp (-(θ : ℂ) * Complex.I))
+            = γ θ - ζ * (γ θ * Complex.exp (-(θ : ℂ) * Complex.I)) := by ring
+          _ = γ θ - ζ := by rw [hexp_mul, mul_one]
+      have hderiv_eq : Complex.I +
+          (0 - ζ * (Complex.exp (-(θ : ℂ) * Complex.I) * (-Complex.I))) /
+            (1 - ζ * Complex.exp (-(θ : ℂ) * Complex.I)) =
+          (γ θ * Complex.I) / (γ θ - ζ) := by
+        let w : ℂ := ζ * Complex.exp (-(θ : ℂ) * Complex.I)
+        have hw_ne : 1 - w ≠ 0 := h1_sub_nz
+        have hnum : (0 - ζ * (Complex.exp (-(θ : ℂ) * Complex.I) * (-Complex.I))) = w * Complex.I := by
+          dsimp [w]; ring
+        have hstep : Complex.I + (w * Complex.I) / (1 - w) = Complex.I / (1 - w) := by
+          field_simp; ring
+        calc Complex.I +
+              (0 - ζ * (Complex.exp (-(θ : ℂ) * Complex.I) * (-Complex.I))) /
+                (1 - ζ * Complex.exp (-(θ : ℂ) * Complex.I))
+            = Complex.I / (1 - ζ * Complex.exp (-(θ : ℂ) * Complex.I)) := by
+                rw [hnum]; exact hstep
+          _ = (γ θ * Complex.I) / (γ θ * (1 - ζ * Complex.exp (-(θ : ℂ) * Complex.I))) := by
+                rw [mul_div_mul_left _ _ hγ_nz]
+          _ = (γ θ * Complex.I) / (γ θ - ζ) := by rw [hrel]
+      rw [hderiv_eq] at h6
+      convert Complex.imCLM.hasFDerivAt.comp_hasDerivAt θ h6
+      all_goals rfl
+    have hint := intervalIntegral.integral_eq_sub_of_hasDerivAt (fun θ _ => hF_deriv θ)
+      (hcont.intervalIntegrable 0 (2 * Real.pi))
+    rw [hint]
+    have hF2pi : F (2 * Real.pi) = (2 * Real.pi : ℝ) * Complex.I + Complex.log (1 - ζ) := by
+      dsimp [F]
+      have hneg : -((2 * Real.pi : ℝ) : ℂ) * Complex.I = ((-1 : ℤ) : ℂ) * (2 * ↑Real.pi * Complex.I) := by
+        push_cast; ring
+      rw [hneg, Complex.exp_int_mul_two_pi_mul_I, mul_one]
+    have hF0 : F 0 = Complex.log (1 - ζ) := by simp [F]
+    rw [hF2pi, hF0]
+    simp
+
+private lemma multiset_map_sum_integral_props (s : Multiset ℂ) (F : ℂ → ℝ → ℝ)
+    (hF : ∀ ζ ∈ s, Continuous (F ζ)) (a b : ℝ) :
+    Continuous (fun θ => (s.map (fun ζ => F ζ θ)).sum) ∧
+      IntervalIntegrable (fun θ => (s.map (fun ζ => F ζ θ)).sum) volume a b ∧
+      ∫ θ in a..b, (s.map (fun ζ => F ζ θ)).sum =
+        (s.map (fun ζ => ∫ θ in a..b, F ζ θ)).sum := by
+  induction s using Multiset.induction_on with
+  | empty =>
+    refine ⟨by simp; exact continuous_const, by simp, by simp⟩
+  | cons c t ih =>
+    have hc : Continuous (F c) := hF c (Multiset.mem_cons_self c t)
+    obtain ⟨ht_cont, ht_int, ht_eq⟩ := ih (fun ζ hζ => hF ζ (Multiset.mem_cons_of_mem hζ))
+    have hc_int : IntervalIntegrable (F c) volume a b := hc.intervalIntegrable a b
+    refine ⟨?_, ?_, ?_⟩
+    · convert hc.add ht_cont using 1
+      funext θ; simp [Multiset.map_cons, Multiset.sum_cons]
+    · simpa only [Multiset.map_cons, Multiset.sum_cons] using hc_int.add ht_int
+    · simp only [Multiset.map_cons, Multiset.sum_cons]
+      rw [intervalIntegral.integral_add hc_int ht_int, ht_eq]
 
 /-- Consequences of the factorization `f = exp g * ∏_{ζ ∈ s} (z - ζ)`: the Argument Principle
 `argChange f 1 0 (2π) = 2π * s.card ≤ argOsc f 1`, oscillation bound
@@ -856,7 +1329,222 @@ lemma argChange_and_im_osc_of_factorization {R' : ℝ} (hR' : 1 < R')
         (g z₂).im - (g z₁).im ≤ argOsc f 1) ∧
       (∀ z ∈ Metric.ball (0 : ℂ) 1, f z ≠ 0 →
         ‖deriv f z / f z‖ ≤ ‖deriv g z‖ + (s.map (fun ζ => ‖z - ζ‖⁻¹)).sum) := by
-  sorry
+  have hlogDeriv : ∀ z ∈ Metric.ball (0 : ℂ) R', f z ≠ 0 →
+      deriv f z / f z = deriv g z + (s.map (fun ζ => (z - ζ)⁻¹)).sum :=
+    fun z hz hfz => logDeriv_factorization hg hf hz hfz
+  have hconj4 : ∀ z ∈ Metric.ball (0 : ℂ) 1, f z ≠ 0 →
+      ‖deriv f z / f z‖ ≤ ‖deriv g z‖ + (s.map (fun ζ => ‖z - ζ‖⁻¹)).sum := by
+    intro z hz hfz
+    have hz' : z ∈ Metric.ball (0 : ℂ) R' := by
+      rw [Metric.mem_ball, dist_zero_right] at hz ⊢; linarith
+    rw [hlogDeriv z hz' hfz]
+    refine (norm_add_le _ _).trans (add_le_add le_rfl ?_)
+    clear hz hz' hfz hlogDeriv hs hg hf
+    induction s using Multiset.induction_on with
+    | empty => simp
+    | cons a t ih =>
+      simp only [Multiset.map_cons, Multiset.sum_cons]
+      refine (norm_add_le _ _).trans (add_le_add ?_ ih)
+      rw [norm_inv]
+  let γ : ℝ → ℂ := fun θ => Complex.exp ((θ : ℂ) * Complex.I)
+  have hγ_norm : ∀ θ : ℝ, ‖γ θ‖ = 1 := fun θ => Complex.norm_exp_ofReal_mul_I θ
+  have hγ_ball : ∀ θ : ℝ, γ θ ∈ Metric.ball (0 : ℂ) R' := fun θ => by
+    rw [Metric.mem_ball, dist_zero_right, hγ_norm]; exact hR'
+  have hγ_sub_nz : ∀ ζ ∈ s, ∀ θ : ℝ, γ θ - ζ ≠ 0 := by
+    intro ζ hζ θ h0
+    have heq : γ θ = ζ := sub_eq_zero.mp h0
+    have hlt : ‖γ θ‖ < 1 := heq ▸ hs ζ hζ
+    rw [hγ_norm] at hlt
+    exact lt_irrefl 1 hlt
+  have hfγ_nz : ∀ θ : ℝ, f (γ θ) ≠ 0 := by
+    intro θ
+    rw [hf (γ θ) (hγ_ball θ)]
+    refine mul_ne_zero (Complex.exp_ne_zero _) ?_
+    intro h0
+    obtain ⟨ζ, hζ, hsub0⟩ := Multiset.mem_map.mp (Multiset.prod_eq_zero_iff.mp h0)
+    exact hγ_sub_nz ζ hζ θ hsub0
+  have hγ_deriv : ∀ θ : ℝ, HasDerivAt γ (γ θ * Complex.I) θ := by
+    intro θ
+    have h1 : HasDerivAt (fun t : ℝ => (t : ℂ) * Complex.I) Complex.I θ := by
+      simpa using (Complex.ofRealCLM.hasDerivAt (x := θ)).mul_const Complex.I
+    exact h1.cexp
+  have hγ_cont : Continuous γ :=
+    continuous_iff_continuousAt.mpr fun θ => (hγ_deriv θ).continuousAt
+  have hgγ_cont : Continuous (fun θ => (deriv g (γ θ) * (γ θ * Complex.I)).im) := by
+    have hdg : ContinuousOn (deriv g) (Metric.ball 0 R') :=
+      (hg.deriv Metric.isOpen_ball).continuousOn
+    exact Complex.continuous_im.comp
+      ((hdg.comp_continuous hγ_cont hγ_ball).mul (hγ_cont.mul continuous_const))
+  let Fζ : ℂ → ℝ → ℝ := fun ζ θ => ((γ θ * Complex.I) / (γ θ - ζ)).im
+  have hterm_cont : ∀ ζ ∈ s, Continuous (Fζ ζ) :=
+    fun ζ hζ => (zeta_circle_integral_2pi (hs ζ hζ)).1
+  have hzeta_nonneg : ∀ ζ ∈ s, ∀ θ : ℝ, 0 ≤ Fζ ζ θ :=
+    fun ζ hζ => (zeta_circle_integral_2pi (hs ζ hζ)).2.1
+  have hzeta_2pi : ∀ ζ ∈ s, ∫ θ in (0 : ℝ)..(2 * Real.pi), Fζ ζ θ = 2 * Real.pi :=
+    fun ζ hζ => (zeta_circle_integral_2pi (hs ζ hζ)).2.2
+  have hint_eq : (fun θ : ℝ =>
+      ((deriv f (((1 : ℝ) : ℂ) * Complex.exp ((θ : ℂ) * Complex.I)) *
+        (((1 : ℝ) : ℂ) * Complex.exp ((θ : ℂ) * Complex.I) * Complex.I)) /
+        f (((1 : ℝ) : ℂ) * Complex.exp ((θ : ℂ) * Complex.I))).im) =
+      fun θ : ℝ => (deriv g (γ θ) * (γ θ * Complex.I)).im +
+        (s.map (fun ζ => Fζ ζ θ)).sum := by
+    ext θ
+    have h1 : ((1 : ℝ) : ℂ) * Complex.exp ((θ : ℂ) * Complex.I) = γ θ := by simp [γ]
+    rw [h1]
+    have hld := hlogDeriv (γ θ) (hγ_ball θ) (hfγ_nz θ)
+    have hmul : deriv f (γ θ) * (γ θ * Complex.I) / f (γ θ) =
+        deriv g (γ θ) * (γ θ * Complex.I) +
+          (s.map (fun ζ => (γ θ * Complex.I) / (γ θ - ζ))).sum := by
+      calc deriv f (γ θ) * (γ θ * Complex.I) / f (γ θ)
+          = (deriv f (γ θ) / f (γ θ)) * (γ θ * Complex.I) := by ring
+        _ = (deriv g (γ θ) + (s.map (fun ζ => (γ θ - ζ)⁻¹)).sum) * (γ θ * Complex.I) := by
+            rw [hld]
+        _ = deriv g (γ θ) * (γ θ * Complex.I) +
+            (s.map (fun ζ => (γ θ - ζ)⁻¹)).sum * (γ θ * Complex.I) := by ring
+        _ = deriv g (γ θ) * (γ θ * Complex.I) +
+            (s.map (fun ζ => (γ θ * Complex.I) / (γ θ - ζ))).sum := by
+            congr 1
+            rw [multiset_sum_mul]
+            congr 1
+            exact Multiset.map_congr rfl fun ζ _ => by ring
+    rw [hmul, Complex.add_im, multiset_sum_im]
+  have harg_split : ∀ a b : ℝ,
+      argChange f 1 a b = ((g (γ b)).im - (g (γ a)).im) +
+        (s.map (fun ζ => ∫ θ in a..b, Fζ ζ θ)).sum := by
+    intro a b
+    change ∫ θ in a..b, _ = _
+    rw [hint_eq]
+    have hg_int : IntervalIntegrable (fun θ => (deriv g (γ θ) * (γ θ * Complex.I)).im) volume a b :=
+      hgγ_cont.intervalIntegrable a b
+    obtain ⟨_, hs_int, hs_eq⟩ := multiset_map_sum_integral_props s Fζ hterm_cont a b
+    rw [intervalIntegral.integral_add hg_int hs_int, hs_eq]
+    congr 1
+    have hg_deriv : ∀ θ : ℝ,
+        HasDerivAt (fun t : ℝ => (g (γ t)).im) (deriv g (γ θ) * (γ θ * Complex.I)).im θ := by
+      intro θ
+      have hg_at : HasDerivAt g (deriv g (γ θ)) (γ θ) :=
+        hg.hasDerivAt (Metric.isOpen_ball.mem_nhds (hγ_ball θ))
+      have hc : HasDerivAt (fun t : ℝ => g (γ t)) (deriv g (γ θ) * (γ θ * Complex.I)) θ := by
+        have hcomp := hg_at.scomp θ (hγ_deriv θ)
+        rwa [smul_eq_mul, mul_comm] at hcomp
+      convert Complex.imCLM.hasFDerivAt.comp_hasDerivAt θ hc
+      all_goals rfl
+    exact intervalIntegral.integral_eq_sub_of_hasDerivAt (fun θ _ => hg_deriv θ) hg_int
+  have hconj1 : argChange f 1 0 (2 * Real.pi) = 2 * Real.pi * (s.card : ℝ) := by
+    rw [harg_split 0 (2 * Real.pi)]
+    have hγ2pi : γ (2 * Real.pi) = 1 := by
+      dsimp [γ]; push_cast; exact Complex.exp_two_pi_mul_I
+    have hγ0 : γ 0 = 1 := by dsimp [γ]; simp
+    rw [hγ2pi, hγ0, sub_self, zero_add]
+    have hsum : (s.map (fun ζ => ∫ θ in (0 : ℝ)..(2 * Real.pi), Fζ ζ θ)).sum =
+        (s.map (fun _ => 2 * Real.pi)).sum := by
+      congr 1
+      exact Multiset.map_congr rfl fun ζ hζ => hzeta_2pi ζ hζ
+    rw [hsum, Multiset.map_const', Multiset.sum_replicate, nsmul_eq_mul, mul_comm]
+  have hS_bdd : BddAbove {x : ℝ | ∃ a b : ℝ, a ≤ b ∧ b ≤ a + 2 * Real.pi ∧ x = argChange f 1 a b} := by
+    let phi : ℝ → ℝ := fun θ =>
+      ((deriv f (((1 : ℝ) : ℂ) * Complex.exp ((θ : ℂ) * Complex.I)) *
+        (((1 : ℝ) : ℂ) * Complex.exp ((θ : ℂ) * Complex.I) * Complex.I)) /
+        f (((1 : ℝ) : ℂ) * Complex.exp ((θ : ℂ) * Complex.I))).im
+    have hphi_cont : Continuous phi := by
+      have heq_phi : phi = fun θ => (deriv g (γ θ) * (γ θ * Complex.I)).im +
+          (s.map (fun ζ => Fζ ζ θ)).sum := hint_eq
+      rw [heq_phi]
+      exact hgγ_cont.add (multiset_map_sum_integral_props s Fζ hterm_cont 0 0).1
+    have hphi_per : Function.Periodic phi (2 * Real.pi) := by
+      intro θ
+      dsimp [phi]
+      have hexp_per : Complex.exp (((θ + 2 * Real.pi : ℝ) : ℂ) * Complex.I) =
+          Complex.exp ((θ : ℂ) * Complex.I) := by
+        rw [show ((θ + 2 * Real.pi : ℝ) : ℂ) * Complex.I =
+            (θ : ℂ) * Complex.I + 2 * ↑Real.pi * Complex.I by push_cast; ring,
+          Complex.exp_add, Complex.exp_two_pi_mul_I, mul_one]
+      rw [hexp_per]
+    obtain ⟨C0, hC0⟩ := isCompact_Icc.bddAbove_image hphi_cont.continuousOn
+    let C : ℝ := max C0 0
+    have hphi_le : ∀ θ : ℝ, phi θ ≤ C := by
+      intro θ
+      let k : ℤ := ⌊θ / (2 * Real.pi)⌋
+      let θ' : ℝ := θ - (k : ℝ) * (2 * Real.pi)
+      have hθ'_mem : θ' ∈ Set.Icc 0 (2 * Real.pi) := by
+        have h1 : (k : ℝ) ≤ θ / (2 * Real.pi) := Int.floor_le _
+        have h2 : θ / (2 * Real.pi) < (k : ℝ) + 1 := Int.lt_floor_add_one _
+        have hmul1 : (k : ℝ) * (2 * Real.pi) ≤ θ := by
+          nlinarith [Real.pi_pos, (le_div_iff₀ Real.two_pi_pos).mp h1]
+        have hmul2 : θ < ((k : ℝ) + 1) * (2 * Real.pi) := by
+          exact (div_lt_iff₀ Real.two_pi_pos).mp h2
+        exact ⟨by linarith, by linarith⟩
+      have hper_k : phi θ = phi θ' := by
+        have heq : θ = θ' + (k : ℤ) • (2 * Real.pi) := by
+          dsimp [θ']; rw [zsmul_eq_mul]; ring
+        rw [heq, (hphi_per.zsmul k) θ']
+      rw [hper_k]
+      exact (hC0 ⟨θ', hθ'_mem, rfl⟩).trans (le_max_left _ _)
+    refine ⟨C * (2 * Real.pi), ?_⟩
+    rintro x ⟨a, b, hab, hba, rfl⟩
+    change ∫ θ in a..b, phi θ ≤ C * (2 * Real.pi)
+    have hint_le : ∫ θ in a..b, phi θ ≤ ∫ _θ in a..b, C :=
+      intervalIntegral.integral_mono_on hab (hphi_cont.intervalIntegrable a b)
+        intervalIntegrable_const (fun θ _ => hphi_le θ)
+    rw [intervalIntegral.integral_const, smul_eq_mul, mul_comm (b - a) C] at hint_le
+    have hC_nn : 0 ≤ C := le_max_right _ _
+    exact hint_le.trans (mul_le_mul_of_nonneg_left (by linarith) hC_nn)
+  have hconj2 : 2 * Real.pi * (s.card : ℝ) ≤ argOsc f 1 := by
+    rw [← hconj1]
+    exact le_csSup hS_bdd ⟨0, 2 * Real.pi, by positivity, by linarith, rfl⟩
+  have hconj3 : ∀ z₁ ∈ Metric.sphere (0 : ℂ) 1, ∀ z₂ ∈ Metric.sphere (0 : ℂ) 1,
+      (g z₂).im - (g z₁).im ≤ argOsc f 1 := by
+    intro z₁ hz₁ z₂ hz₂
+    rw [Metric.mem_sphere, dist_zero_right] at hz₁ hz₂
+    let a : ℝ := z₁.arg
+    let b : ℝ := if z₁.arg ≤ z₂.arg then z₂.arg else z₂.arg + 2 * Real.pi
+    have ha1 := Complex.neg_pi_lt_arg z₁
+    have ha2 := Complex.arg_le_pi z₁
+    have hb1 := Complex.neg_pi_lt_arg z₂
+    have hb2 := Complex.arg_le_pi z₂
+    have hab : a ≤ b := by
+      dsimp [a, b]
+      split_ifs with h
+      · exact h
+      · linarith
+    have hba : b ≤ a + 2 * Real.pi := by
+      dsimp [a, b]
+      split_ifs with h
+      · linarith
+      · linarith
+    have hγa : γ a = z₁ := by
+      have h := Complex.norm_mul_exp_arg_mul_I z₁
+      rw [hz₁, Complex.ofReal_one, one_mul] at h
+      exact h
+    have hγb : γ b = z₂ := by
+      have h := Complex.norm_mul_exp_arg_mul_I z₂
+      rw [hz₂, Complex.ofReal_one, one_mul] at h
+      dsimp [γ, b]
+      split_ifs
+      · exact h
+      · rw [show ((z₂.arg + 2 * Real.pi : ℝ) : ℂ) * Complex.I =
+            (z₂.arg : ℂ) * Complex.I + 2 * ↑Real.pi * Complex.I by push_cast; ring,
+          Complex.exp_add, Complex.exp_two_pi_mul_I, mul_one]
+        exact h
+    have hsum_nn : 0 ≤ (s.map (fun ζ => ∫ θ in a..b, Fζ ζ θ)).sum := by
+      clear harg_split hint_eq hconj1 hconj2 hS_bdd hlogDeriv hconj4 hzeta_2pi hterm_cont hγ_sub_nz hfγ_nz hγ_ball hgγ_cont hγ_deriv hγ_cont hg hf
+      induction s using Multiset.induction_on with
+      | empty => simp
+      | cons c t ih =>
+        simp only [Multiset.map_cons, Multiset.sum_cons]
+        have hc : 0 ≤ ∫ θ in a..b, Fζ c θ :=
+          intervalIntegral.integral_nonneg hab fun θ _ => hzeta_nonneg c (Multiset.mem_cons_self c t) θ
+        have ht := ih (fun ζ hζ => hs ζ (Multiset.mem_cons_of_mem hζ))
+          (fun ζ hζ θ => hzeta_nonneg ζ (Multiset.mem_cons_of_mem hζ) θ)
+        exact add_nonneg hc ht
+    calc (g z₂).im - (g z₁).im
+        = (g (γ b)).im - (g (γ a)).im := by rw [hγa, hγb]
+      _ ≤ ((g (γ b)).im - (g (γ a)).im) +
+            (s.map (fun ζ => ∫ θ in a..b, Fζ ζ θ)).sum :=
+          le_add_of_nonneg_right hsum_nn
+      _ = argChange f 1 a b := (harg_split a b).symm
+      _ ≤ argOsc f 1 := le_csSup hS_bdd ⟨a, b, hab, hba, rfl⟩
+  exact ⟨hconj1, hconj2, hconj3, hconj4⟩
 
 /-- Cauchy imaginary-part gradient bound: if `g` is holomorphic on `ball 0 R'` (`R' > 1`) and
 `Im g` has oscillation at most `M` on `sphere 0 1`, then `‖deriv g z‖ ≤ M / δ` for every
@@ -866,7 +1554,227 @@ lemma norm_deriv_le_of_im_osc {R' δ M : ℝ} (hR' : 1 < R') (hδ : 0 < δ) (hM 
     (hosc : ∀ w₁ ∈ Metric.sphere (0 : ℂ) 1, ∀ w₂ ∈ Metric.sphere (0 : ℂ) 1,
       (g w₂).im - (g w₁).im ≤ M) :
     ∀ z ∈ Metric.ball (0 : ℂ) (1 - δ), ‖deriv g z‖ ≤ M / δ := by
-  sorry
+  have _ := hM
+  have hsp_sub : Metric.sphere (0 : ℂ) 1 ⊆ Metric.ball (0 : ℂ) R' := by
+    intro w hw
+    rw [Metric.mem_sphere, dist_zero_right] at hw
+    rw [Metric.mem_ball, dist_zero_right, hw]
+    exact hR'
+  have hcb_sub : Metric.closedBall (0 : ℂ) 1 ⊆ Metric.ball (0 : ℂ) R' := by
+    intro w hw
+    rw [Metric.mem_closedBall, dist_zero_right] at hw
+    rw [Metric.mem_ball, dist_zero_right]
+    linarith
+  have him_cont : ContinuousOn (fun w => (g w).im) (Metric.sphere (0 : ℂ) 1) :=
+    Complex.continuous_im.comp_continuousOn (hg.continuousOn.mono hsp_sub)
+  have hsp_ne : (Metric.sphere (0 : ℂ) 1).Nonempty := ⟨1, by simp⟩
+  obtain ⟨w_min, hw_min_mem, hw_min⟩ :=
+    (isCompact_sphere (0 : ℂ) 1).exists_isMinOn hsp_ne him_cont
+  obtain ⟨w_max, hw_max_mem, hw_max⟩ :=
+    (isCompact_sphere (0 : ℂ) 1).exists_isMaxOn hsp_ne him_cont
+  let c : ℝ := ((g w_min).im + (g w_max).im) / 2
+  let h : ℂ → ℂ := fun w => g w - ((c : ℂ) * Complex.I)
+  have hh_diff : DifferentiableOn ℂ h (Metric.ball 0 R') :=
+    hg.sub (differentiableOn_const _)
+  have hh_im_sphere : ∀ w ∈ Metric.sphere (0 : ℂ) 1, |(h w).im| ≤ M / 2 := by
+    intro w hw
+    have him_eq : (h w).im = (g w).im - c := by
+      simp [h]
+    have h1 : (g w_min).im ≤ (g w).im := hw_min hw
+    have h2 : (g w).im ≤ (g w_max).im := hw_max hw
+    have hosc_mm : (g w_max).im - (g w_min).im ≤ M := hosc w_min hw_min_mem w_max hw_max_mem
+    rw [him_eq, abs_le]
+    constructor <;> dsimp [c] <;> linarith
+  have hh_im_cb : ∀ w ∈ Metric.closedBall (0 : ℂ) 1, |(h w).im| ≤ M / 2 := by
+    let E₁ : ℂ → ℂ := fun w => Complex.exp (-Complex.I * h w)
+    let E₂ : ℂ → ℂ := fun w => Complex.exp (Complex.I * h w)
+    have hE₁_diff : DiffContOnCl ℂ E₁ (Metric.ball 0 1) := by
+      have hball : Metric.ball (0 : ℂ) 1 ⊆ Metric.ball (0 : ℂ) R' :=
+        Metric.ball_subset_ball hR'.le
+      have hE₁_ball : DifferentiableOn ℂ E₁ (Metric.ball 0 R') :=
+        ((differentiableOn_const (-Complex.I)).mul hh_diff).cexp
+      refine ⟨hE₁_ball.mono hball, ?_⟩
+      rw [closure_ball 0 one_ne_zero]
+      exact hE₁_ball.continuousOn.mono hcb_sub
+    have hE₂_diff : DiffContOnCl ℂ E₂ (Metric.ball 0 1) := by
+      have hball : Metric.ball (0 : ℂ) 1 ⊆ Metric.ball (0 : ℂ) R' :=
+        Metric.ball_subset_ball hR'.le
+      have hE₂_ball : DifferentiableOn ℂ E₂ (Metric.ball 0 R') :=
+        ((differentiableOn_const Complex.I).mul hh_diff).cexp
+      refine ⟨hE₂_ball.mono hball, ?_⟩
+      rw [closure_ball 0 one_ne_zero]
+      exact hE₂_ball.continuousOn.mono hcb_sub
+    have hE₁_norm : ∀ w : ℂ, ‖E₁ w‖ = Real.exp ((h w).im) := by
+      intro w
+      have heq : -Complex.I * h w = (-h w) * Complex.I := by ring
+      dsimp [E₁]
+      rw [heq, Complex.norm_exp_mul_I, Complex.neg_im, neg_neg]
+    have hE₂_norm : ∀ w : ℂ, ‖E₂ w‖ = Real.exp (-(h w).im) := by
+      intro w
+      have heq : Complex.I * h w = h w * Complex.I := by ring
+      dsimp [E₂]
+      rw [heq, Complex.norm_exp_mul_I]
+    have hE₁_front : ∀ w ∈ frontier (Metric.ball (0 : ℂ) 1), ‖E₁ w‖ ≤ Real.exp (M / 2) := by
+      intro w hw
+      rw [frontier_ball 0 one_ne_zero] at hw
+      rw [hE₁_norm, Real.exp_le_exp]
+      exact (abs_le.mp (hh_im_sphere w hw)).2
+    have hE₂_front : ∀ w ∈ frontier (Metric.ball (0 : ℂ) 1), ‖E₂ w‖ ≤ Real.exp (M / 2) := by
+      intro w hw
+      rw [frontier_ball 0 one_ne_zero] at hw
+      rw [hE₂_norm, Real.exp_le_exp]
+      linarith [(abs_le.mp (hh_im_sphere w hw)).1]
+    intro w hw
+    have hw_cl : w ∈ closure (Metric.ball (0 : ℂ) 1) := by
+      rwa [closure_ball 0 one_ne_zero]
+    have hm1 := Complex.norm_le_of_forall_mem_frontier_norm_le Metric.isBounded_ball hE₁_diff hE₁_front hw_cl
+    have hm2 := Complex.norm_le_of_forall_mem_frontier_norm_le Metric.isBounded_ball hE₂_diff hE₂_front hw_cl
+    rw [hE₁_norm, Real.exp_le_exp] at hm1
+    rw [hE₂_norm, Real.exp_le_exp] at hm2
+    exact abs_le.mpr ⟨by linarith, hm1⟩
+  intro z hz
+  have hcb_z : Metric.closedBall z δ ⊆ Metric.closedBall (0 : ℂ) 1 := by
+    intro w hw
+    rw [Metric.mem_closedBall, dist_eq_norm] at hw
+    rw [Metric.mem_ball, dist_zero_right] at hz
+    rw [Metric.mem_closedBall, dist_zero_right]
+    calc ‖w‖ = ‖(w - z) + z‖ := by ring_nf
+      _ ≤ ‖w - z‖ + ‖z‖ := norm_add_le _ _
+      _ ≤ δ + ‖z‖ := add_le_add_left hw _
+      _ ≤ 1 := by linarith
+  have hh_cb_z : DifferentiableOn ℂ h (Metric.closedBall z δ) :=
+    hh_diff.mono (hcb_z.trans hcb_sub)
+  have hci_deriv := DifferentiableOn.deriv_eq_smul_circleIntegral hδ hh_cb_z
+  have hci_zero : ∮ w in C(z, δ), h w = 0 :=
+    Complex.circleIntegral_eq_zero_of_differentiable_on_off_countable hδ.le Set.countable_empty
+      hh_cb_z.continuousOn (fun w hw => hh_cb_z.differentiableAt (Metric.closedBall_mem_nhds_of_mem hw.1))
+  have hderiv_int : (2 * ↑Real.pi * Complex.I) * deriv h z =
+      (Complex.I / (δ : ℂ)) *
+        ∫ θ in (0 : ℝ)..(2 * Real.pi), h (circleMap z δ θ) * Complex.exp (-(θ : ℂ) * Complex.I) := by
+    have h1 : ∮ w in C(z, δ), (1 / (w - z) ^ 2) • h w =
+        (Complex.I / (δ : ℂ)) *
+          ∫ θ in (0 : ℝ)..(2 * Real.pi), h (circleMap z δ θ) * Complex.exp (-(θ : ℂ) * Complex.I) := by
+      simp only [circleIntegral, deriv_circleMap, smul_eq_mul]
+      rw [← intervalIntegral.integral_const_mul]
+      refine intervalIntegral.integral_congr fun θ _ => ?_
+      have hcm : circleMap z δ θ - z = (δ : ℂ) * Complex.exp ((θ : ℂ) * Complex.I) := by
+        simp [circleMap]
+      have hcm0 : circleMap 0 δ θ = (δ : ℂ) * Complex.exp ((θ : ℂ) * Complex.I) := by
+        simp [circleMap]
+      rw [hcm, hcm0]
+      have hδc : (δ : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hδ.ne'
+      have hexp_inv : Complex.exp (-(θ : ℂ) * Complex.I) = (Complex.exp ((θ : ℂ) * Complex.I))⁻¹ := by
+        rw [← Complex.exp_neg]; congr 1; ring
+      rw [hexp_inv]
+      have hexp_nz : Complex.exp ((θ : ℂ) * Complex.I) ≠ 0 := Complex.exp_ne_zero _
+      field_simp
+    rw [← h1, hci_deriv, smul_eq_mul]
+  have hzero_int :
+      ∫ θ in (0 : ℝ)..(2 * Real.pi), h (circleMap z δ θ) * Complex.exp ((θ : ℂ) * Complex.I) = 0 := by
+    simp only [circleIntegral, deriv_circleMap, smul_eq_mul] at hci_zero
+    have hpull : (∫ θ in (0 : ℝ)..(2 * Real.pi),
+        circleMap 0 δ θ * Complex.I * h (circleMap z δ θ)) =
+        ((δ : ℂ) * Complex.I) * ∫ θ in (0 : ℝ)..(2 * Real.pi),
+          h (circleMap z δ θ) * Complex.exp ((θ : ℂ) * Complex.I) := by
+      rw [← intervalIntegral.integral_const_mul]
+      refine intervalIntegral.integral_congr fun θ _ => ?_
+      simp only [circleMap, zero_add]
+      ring
+    rw [hpull] at hci_zero
+    have hc_nz : (δ : ℂ) * Complex.I ≠ 0 :=
+      mul_ne_zero (Complex.ofReal_ne_zero.mpr hδ.ne') Complex.I_ne_zero
+    exact (mul_eq_zero.mp hci_zero).resolve_left hc_nz
+  have hconj_int :
+      ∫ θ in (0 : ℝ)..(2 * Real.pi),
+        starRingEnd ℂ (h (circleMap z δ θ)) * Complex.exp (-(θ : ℂ) * Complex.I) = 0 := by
+    have hconj_comm := (Complex.conjCLE : ℂ →L[ℝ] ℂ).intervalIntegral_comp_comm
+      (a := (0 : ℝ)) (b := 2 * Real.pi)
+      (f := fun θ => h (circleMap z δ θ) * Complex.exp ((θ : ℂ) * Complex.I))
+      (μ := volume) ?_
+    · change (∫ x in (0 : ℝ)..(2 * Real.pi),
+          starRingEnd ℂ (h (circleMap z δ x) * Complex.exp ((x : ℂ) * Complex.I))) =
+          starRingEnd ℂ (∫ x in (0 : ℝ)..(2 * Real.pi),
+            h (circleMap z δ x) * Complex.exp ((x : ℂ) * Complex.I)) at hconj_comm
+      rw [hzero_int, map_zero] at hconj_comm
+      rw [← hconj_comm]
+      refine intervalIntegral.integral_congr fun θ _ => ?_
+      have hexp_conj : starRingEnd ℂ (Complex.exp ((θ : ℂ) * Complex.I)) =
+          Complex.exp (-(θ : ℂ) * Complex.I) := by
+        rw [← Complex.exp_conj, map_mul, Complex.conj_ofReal, Complex.conj_I]
+        congr 1; ring
+      rw [map_mul, hexp_conj]
+    · have hcont_cm : Continuous (fun θ => circleMap z δ θ) := continuous_circleMap z δ
+      have hsub_cm : ∀ θ : ℝ, circleMap z δ θ ∈ Metric.closedBall z δ := fun θ => by
+        rw [Metric.mem_closedBall, dist_eq_norm, show circleMap z δ θ - z = (δ : ℂ) * Complex.exp ((θ : ℂ) * Complex.I) by simp [circleMap],
+          norm_mul, Complex.norm_real, Real.norm_of_nonneg hδ.le, Complex.norm_exp_ofReal_mul_I, mul_one]
+      have hcont_h : Continuous (fun θ => h (circleMap z δ θ)) :=
+        hh_cb_z.continuousOn.comp_continuous hcont_cm hsub_cm
+      exact (hcont_h.mul ((Complex.continuous_exp.comp (Complex.continuous_ofReal.mul continuous_const)))).intervalIntegrable 0 (2 * Real.pi)
+  have hint_sub :
+      ∫ θ in (0 : ℝ)..(2 * Real.pi), h (circleMap z δ θ) * Complex.exp (-(θ : ℂ) * Complex.I) =
+      ∫ θ in (0 : ℝ)..(2 * Real.pi),
+        (((2 * (h (circleMap z δ θ)).im : ℝ) : ℂ) * Complex.I) * Complex.exp (-(θ : ℂ) * Complex.I) := by
+    have hcont_cm : Continuous (fun θ => circleMap z δ θ) := continuous_circleMap z δ
+    have hsub_cm : ∀ θ : ℝ, circleMap z δ θ ∈ Metric.closedBall z δ := fun θ => by
+      rw [Metric.mem_closedBall, dist_eq_norm, show circleMap z δ θ - z = (δ : ℂ) * Complex.exp ((θ : ℂ) * Complex.I) by simp [circleMap],
+        norm_mul, Complex.norm_real, Real.norm_of_nonneg hδ.le, Complex.norm_exp_ofReal_mul_I, mul_one]
+    have hcont_h : Continuous (fun θ => h (circleMap z δ θ)) :=
+      hh_cb_z.continuousOn.comp_continuous hcont_cm hsub_cm
+    have hcont_e : Continuous (fun θ : ℝ => Complex.exp (-(θ : ℂ) * Complex.I)) :=
+      Complex.continuous_exp.comp ((Complex.continuous_ofReal.neg).mul continuous_const)
+    have hint1 : IntervalIntegrable (fun θ => h (circleMap z δ θ) * Complex.exp (-(θ : ℂ) * Complex.I)) volume 0 (2 * Real.pi) :=
+      (hcont_h.mul hcont_e).intervalIntegrable 0 (2 * Real.pi)
+    have hint2 : IntervalIntegrable (fun θ => starRingEnd ℂ (h (circleMap z δ θ)) * Complex.exp (-(θ : ℂ) * Complex.I)) volume 0 (2 * Real.pi) :=
+      ((Complex.continuous_conj.comp hcont_h).mul hcont_e).intervalIntegrable 0 (2 * Real.pi)
+    have hsub := intervalIntegral.integral_sub hint1 hint2
+    rw [hconj_int, sub_zero] at hsub
+    rw [← hsub]
+    refine intervalIntegral.integral_congr fun θ _ => ?_
+    rw [← sub_mul, Complex.sub_conj]
+  rw [hint_sub] at hderiv_int
+  have hderiv_eq : deriv g z =
+      (((2 * Real.pi * δ : ℝ) : ℂ)⁻¹) *
+        ∫ θ in (0 : ℝ)..(2 * Real.pi),
+          (((2 * (h (circleMap z δ θ)).im : ℝ) : ℂ) * Complex.I) * Complex.exp (-(θ : ℂ) * Complex.I) := by
+    have hdh : deriv h z = deriv g z := by
+      dsimp [h]; exact deriv_sub_const _
+    rw [← hdh]
+    have h2piI : (2 * ↑Real.pi * Complex.I : ℂ) ≠ 0 := by
+      simp [Real.pi_ne_zero, Complex.I_ne_zero]
+    apply mul_left_cancel₀ h2piI
+    rw [hderiv_int]
+    have hδc : (δ : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hδ.ne'
+    have hpi : (Real.pi : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr Real.pi_ne_zero
+    push_cast
+    field_simp
+  rw [hderiv_eq, norm_mul, norm_inv, Complex.norm_real,
+    Real.norm_of_nonneg (by positivity : 0 ≤ 2 * Real.pi * δ)]
+  have hbound_int : ‖∫ θ in (0 : ℝ)..(2 * Real.pi),
+      (((2 * (h (circleMap z δ θ)).im : ℝ) : ℂ) * Complex.I) * Complex.exp (-(θ : ℂ) * Complex.I)‖ ≤
+      M * (2 * Real.pi) := by
+    have hle := intervalIntegral.norm_integral_le_of_norm_le_const (a := (0 : ℝ)) (b := 2 * Real.pi)
+      (C := M) (f := fun θ =>
+        (((2 * (h (circleMap z δ θ)).im : ℝ) : ℂ) * Complex.I) * Complex.exp (-(θ : ℂ) * Complex.I)) ?_
+    · simpa [abs_of_nonneg Real.two_pi_pos.le] using hle
+    · intro θ _
+      have hmem_cb : circleMap z δ θ ∈ Metric.closedBall (0 : ℂ) 1 := by
+        apply hcb_z
+        rw [Metric.mem_closedBall, dist_eq_norm,
+          show circleMap z δ θ - z = (δ : ℂ) * Complex.exp ((θ : ℂ) * Complex.I) by simp [circleMap],
+          norm_mul, Complex.norm_real, Real.norm_of_nonneg hδ.le, Complex.norm_exp_ofReal_mul_I, mul_one]
+      have him_bd := hh_im_cb _ hmem_cb
+      have hexp_n : ‖Complex.exp (-(θ : ℂ) * Complex.I)‖ = 1 := by
+        rw [show -(θ : ℂ) * Complex.I = ((-θ : ℝ) : ℂ) * Complex.I by push_cast; ring]
+        exact Complex.norm_exp_ofReal_mul_I _
+      rw [norm_mul, norm_mul, Complex.norm_real, Complex.norm_I, hexp_n, mul_one, mul_one,
+        Real.norm_eq_abs, abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 2)]
+      linarith
+  calc (2 * Real.pi * δ)⁻¹ *
+      ‖∫ θ in (0 : ℝ)..(2 * Real.pi),
+        (((2 * (h (circleMap z δ θ)).im : ℝ) : ℂ) * Complex.I) * Complex.exp (-(θ : ℂ) * Complex.I)‖
+      ≤ (2 * Real.pi * δ)⁻¹ * (M * (2 * Real.pi)) :=
+        mul_le_mul_of_nonneg_left hbound_int (by positivity)
+    _ = M / δ := by field_simp
 
 /- ### Section 4: Measure bounds and NPS05 induction (Lemma 2.6 & Theorem 2.3) -/
 
