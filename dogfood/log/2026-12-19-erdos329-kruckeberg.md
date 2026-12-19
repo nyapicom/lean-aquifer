@@ -38,3 +38,10 @@
 - 再利用メモ（`memo:Sidon`）: `AquiferMemo.isSidon_image_sub`、`AquiferMemo.sidon_card_le_sqrt_add_rpow_add_one`。
 - 主な検索・確認: `check(only=[Section 1])` 3 回（初回 `suggest=True`、修正時 `suggest=False`）＋全体 `check(suggest=False)` 1 回、`search(source="memo:Sidon")`（`limit=30`、および `name="isSidon_mono"`）、`search(name="ncard_image_of_injOn" / "rpow_le_rpow" / "Set.ncard_eq_toFinset_card Set.Finite.Ioc" / "Real.sqrt_mul Real.sqrt_sq Real.sqrt_le_sqrt" / "IsSidon")`（計 `check` 4・`search(query)` 0・`search(name)` 6・`search(source)` 2、`grep_outside` 0）。
 - friction: なし（0 件）。
+
+## Work 節 2
+
+- 証明完了（Section 2 本題 2 補題 + 帰納列用補助定義/補題 11 件、全体 `check(suggest=False)` で `L1: 33`・0 error・0 sorry・0 warning）: `Erdos329Kruckeberg.extend_kruckeberg`、`Erdos329Kruckeberg.exists_sidon_kruckeberg_bounds`（補助: `KruckebergState`, `kruckebergState`, `kruckebergPrime`, `kruckebergState_succ_spec`, `kruckebergM_strictMono`, `k_le_kruckebergM`, `kruckebergA_mono`, `kruckebergA_mem_of_le`, `kruckeberg_iUnion_inter_Icc`, `kruckeberg_iUnion_inter_Icc_le_m`, `exists_index_between`）。
+- 再利用メモ（`memo:Sidon`）: `AquiferMemo.exists_sidon_card_prime`、`AquiferMemo.isSidon_image_add`、`AquiferMemo.isSidon_mono`、`AquiferMemo.sidon_card_close_le`、`AquiferMemo.isSidon_union_far`、`AquiferMemo.isSidon_iUnion`。
+- 主な検索・確認: `check(only=[...])` 3 回 ＋ 全体 `check(suggest=False)` 2 回、`search(source="memo:Sidon")` 2 回（`limit=50`, `offset=0/50`）、`search(name="Erdos329.sqrtPartialDensity" / "Nat.exists_infinite_primes" / "exists_nat_one_div_lt" / "Set.ncard_union_le Set.ncard_le_ncard Set.ncard_coe_finset")`（計 `check` 5・`search(query)` 0・`search(name)` 4・`search(source)` 2、`grep_outside` 0）。
+- friction: なし（0 件）。
