@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-19（改修の周 30 完了: 改修候補 4 → 0 件。`verify` の `phase: audit` 単一プロセス化で 150s 超過→40–42s、大規模既存メモの `check(only=...)` `own_imports` 常駐再利用で 54s+再起動→23s/<1s、`search(name=...)` 複数語 0 件時案内、`search(module=..., name=...)` の `mathlib_renames` 連携。次は **`[1/3 規則]`** `erdos:unproven:115`）
+最終更新: 2026-12-19（Erdős 116 `variants.log` verify L1 完了・摩擦 0 件・新規メモ `AquiferMemo.ComplexAnalysis` +5 件。次は Erdős 116 `variants.log` の Palomar 申請、その後 **`[2/3 仮説: 図書館]`** `memo:targets:ComplexAnalysis` / `memo:targets`）
 
 ## 目標と今の進め方
 
@@ -14,12 +14,12 @@
 |---|---|---|
 | 段階 1（解析） | 主張の完全一致重複は小さい（0.3%）。別々の形式化は正規化ではほぼ一致せず出典で束ねられる | [ADR 0007](decisions/0007-stage1-findings-and-direction.md)〜[0009](decisions/0009-l2-minimal.md)、`bench/stage1/` |
 | 段階 2（読み取り専用 MCP） | 基盤補題は見つかれば効く（T4 で約 22% 短縮）。AI が自発的に検索するかが律速 | [ADR 0010](decisions/0010-stage2-read-only-mcp.md)〜[0014](decisions/0014-natural-language-search.md)、`bench/` |
-| ドッグフーディング（53 問） | すべて verify L1（幾何 3 問＋Erdős 46 主張: 16〜98・107・110・111・114・156・158・168・329・862）。問題横断のメモ再利用 31 / 46（`grep_outside` 28 問連続 0） | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
+| ドッグフーディング（54 問） | すべて verify L1（幾何 3 問＋Erdős 47 主張: 16〜98・107・110・111・114・116・156・158・168・329・862）。問題横断のメモ再利用 31 / 47（`grep_outside` 29 問連続 0） | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
 
 ## 現在地
 
 - 動いているもの: MCP の `search`（goal・出典・名前・言葉。`AQUIFER_NL_MATHLIB=on` で Mathlib も対象、ADR 0023。外部カタログ `source="catalog[:Topic]"` / `external_catalog` 21,731 件・Apache-2.0 6 ソース、ADR 0033）、`check`（候補・`did_you_mean`・`deprecated`・欠落インスタンス）、`verify`、`get`・`expand`・`resolve`、試行の記録
-- 証明済み: `dogfood/*.lean`（53 ファイル）。メモは `dogfood/Memo/*.lean` の 25 分野・計 800 件（`search(source="memo")`）
+- 証明済み: `dogfood/*.lean`（54 ファイル）。メモは `dogfood/Memo/*.lean` の 26 分野・計 805 件（`search(source="memo")`）
 - 進め方: [dogfood/README.md](../dogfood/README.md) 5a（1 セッション 1 仕事・Plan 後ハード停止 `/clear`・`lean-worker` は `flash` 既定・ADR 実装も `flash` 分割・メモ 1,000 行分割・`metrics.py` 監視）
 
 ## 次の作業
@@ -27,7 +27,8 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [16 回目](retro/2026-12-19-3.md)）。
 
 1. 次:
-   - **`[1/3 規則]`** `search(source="erdos:unproven:115")` から番号順で最初の未証明 `research solved` 主張を選ぶ（Plan 完了時はハード停止点に従い commit 後 `/clear`）
+   - Erdős 116 `variants.log` の Palomar 申請（[dogfood/PUBLISH.md](../dogfood/PUBLISH.md)。上流リンク・開いた PR・公開 Lean 証明なしを確認済み）
+   - 次の題材: **`[2/3 仮説: 図書館]`** `search(source="memo:targets:ComplexAnalysis")`（新規拡充トピック優先）または `search(source="memo:targets")` 上位から要の道具にメモが当たる最初の主張を選ぶ（Plan 完了時はハード停止点に従い commit 後 `/clear`）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
