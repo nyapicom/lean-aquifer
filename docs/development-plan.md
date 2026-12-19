@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-19（`Q-LIB-1` / ADR 0033 パイロット完了: 外部カタログ 6 ソース 21,731 件・`catalog` 検索統合＋第 2 層シード `Memo/AnalyticNT.lean` 19 定理・`Memo/AdditiveComb.lean` 24 定理を verify L1 収録、単体テスト 182/182・検索回帰 31/31 全通過。次は `[3/3 規則]` `erdos:unproven:112`→完了後 16 回目ふりかえり。91 `nine` は 16:52 JST 以降に再申請）
+最終更新: 2026-12-19（91 `nine` 再申請受理 `jq232vifzwe5`。次は `[3/3 規則]` `erdos:114` `variants.two`→完了後 16 回目ふりかえり）
 
 ## 目標と今の進め方
 
@@ -27,8 +27,7 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [15 回目](retro/2026-12-19-2.md)）。
 
 1. 次:
-   - **`[3/3 規則]`** `search(source="erdos:unproven:112")` から番号順で最初の未証明 `research solved` 主張を選ぶ（完了後、[16 回目のふりかえり](retro/README.md)で ADR 0033 パイロットの再利用効果と Palomar/`TauCeti` 拡張可否も確認）
-   - 2026-12-19 16:52 JST 以降（Palomar 429 レート制限解除後）: `submit.py nyapicom/erdos91-nine c8977ea12674f14c2ae00ed2601557576f638577` を実行して 91 `nine` を再申請（修正・CI・preflight `50435890327` `status: pass` 済み）
+   - **`[3/3 規則]`** Erdős 114 `variants.two`（`large_n` は Tao 2025 56p 論文の平面 Stokes/Riesz 再配列に依存し Mathlib 未整備のため Plan スキップ記録済み。完了後、[16 回目のふりかえり](retro/README.md)で ADR 0033 パイロットの再利用効果と Palomar/`TauCeti` 拡張可否も確認）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
@@ -38,8 +37,7 @@
 
 ### 投稿の進行
 
-- 再申請送信待ち（修正・CI・preflight `status: pass` 完了、Palomar 429 レート制限解除後 2026-12-19 16:52 JST 以降に `submit.py` 実行）: Erdős 91 `variants.nine`（[nyapicom/erdos91-nine](https://github.com/nyapicom/erdos91-nine) `c8977ea12674f14c2ae00ed2601557576f638577`、preflight `50435890327`、旧 `tn1id744bssq` の警告 1 件を修正）
-- 検証・審査待ち: Erdős 97 `variants.three_unit_distance`（再申請 `oqkkshkzeggs`、[nyapicom/erdos97-three-unit-distance](https://github.com/nyapicom/erdos97-three-unit-distance) `7b0c16f`、旧 `j8mpi64jtoyo` の警告 3 件を修正）、Erdős 91 `variants.eight`（再申請 `va7umo28iv31`、[nyapicom/erdos91-eight](https://github.com/nyapicom/erdos91-eight) `9871939`、`awaiting-review`）、Erdős 98 `variants.upper_bound`（`u89g2x67hdnf`、[nyapicom/erdos98-upper-bound](https://github.com/nyapicom/erdos98-upper-bound) `37b5e64`、`awaiting-review` レンダリング待ち）
+- 検証・審査待ち: Erdős 91 `variants.nine`（再申請 `jq232vifzwe5`、[nyapicom/erdos91-nine](https://github.com/nyapicom/erdos91-nine) `c8977ea12674f14c2ae00ed2601557576f638577`、旧 `tn1id744bssq` の警告 1 件を修正）、Erdős 97 `variants.three_unit_distance`（再申請 `oqkkshkzeggs`、[nyapicom/erdos97-three-unit-distance](https://github.com/nyapicom/erdos97-three-unit-distance) `7b0c16f`、旧 `j8mpi64jtoyo` の警告 3 件を修正）、Erdős 91 `variants.eight`（再申請 `va7umo28iv31`、[nyapicom/erdos91-eight](https://github.com/nyapicom/erdos91-eight) `9871939`、`awaiting-review`）、Erdős 98 `variants.upper_bound`（`u89g2x67hdnf`、[nyapicom/erdos98-upper-bound](https://github.com/nyapicom/erdos98-upper-bound) `37b5e64`、`awaiting-review` レンダリング待ち）
 - 登録発行待ち（審査通過・`POST /register` 送信済み、`registered_url` 発行後に上流 PR を自動作成）: Erdős 90 `sawin_lattice_reduction`（`exlpeeg5eoj0`、`0b35548`）、Erdős 82 `variants.F_upper_bound`（`lx1fnzvgw3zt`、`f7fbaf8`）
 - 完了（登録・上流 PR マージ済み）: 30（#9195）・53（#9196）・59（#9197）・61 `erha89`（#9198）・`bnss23`（#9957）・`p5`（#10054）・65 `parts.i`（#10438）・80 `parts.i`（#10665）。70 `erdos_rado` は登録済み（上流は別証明 #8518）
 
