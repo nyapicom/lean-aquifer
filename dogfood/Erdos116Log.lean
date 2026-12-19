@@ -1,8 +1,8 @@
 import FormalConjectures.ErdosProblems.«116»
 
 /-!
-次: Work 節 1（`dogfood/Erdos116Log.lean` の `radial_push_outer`, `blaschke_push_inner`,
-`zero_push_to_circle`）を `lean-worker`（`flash`）に委譲して証明する。
+次: Work 節 2（`dogfood/Erdos116Log.lean` の `circle_poly_holomorphic_log`,
+`circle_poly_re_zero_count`, `exists_smooth_arg_on_circle`, `argOsc_le_of_re_zeros`）を証明する。
 
 Erdős 116 `variants.log`: Krishnapur–Lundberg–Ramachandran [KLR25] (arXiv:2503.18270) proved
 that for every degree `n ≥ 2` monic polynomial `p(w) = ∏ i, (w - z i)` with `‖z i‖ ≤ 1`,
@@ -64,14 +64,236 @@ decrease `‖w - ·‖` for any `w` with `‖w‖ < 1/2`. -/
 lemma radial_push_outer {a w : ℂ} (ha1 : (1 / 2 : ℝ) < ‖a‖) (ha2 : ‖a‖ ≤ 1)
     (hw : ‖w‖ < 1 / 2) :
     ‖a / (‖a‖ : ℂ)‖ = 1 ∧ ‖w - a‖ ≤ ‖w - a / (‖a‖ : ℂ)‖ := by
-  sorry
+  have ha_pos : (0 : ℝ) < ‖a‖ := by linarith
+  have ha_ne : (‖a‖ : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr ha_pos.ne'
+  set u : ℂ := a / (‖a‖ : ℂ)
+  have hu : ‖u‖ = 1 := by
+    rw [norm_div, Complex.norm_real, Real.norm_of_nonneg ha_pos.le, div_self ha_pos.ne']
+  refine ⟨hu, ?_⟩
+  have ha_eq : a = (‖a‖ : ℂ) * u := (mul_div_cancel₀ a ha_ne).symm
+  have hre : (w * starRingEnd ℂ a).re = ‖a‖ * (w * starRingEnd ℂ u).re := by
+    conv_lhs => rw [ha_eq, map_mul, Complex.conj_ofReal]
+    have hmul : w * ((‖a‖ : ℂ) * starRingEnd ℂ u) = (‖a‖ : ℂ) * (w * starRingEnd ℂ u) := by ring
+    rw [hmul, Complex.re_ofReal_mul]
+  have hdiff : ‖w - u‖ ^ 2 - ‖w - a‖ ^ 2 =
+      (1 - ‖a‖) * (1 + ‖a‖ - 2 * (w * starRingEnd ℂ u).re) := by
+    rw [Complex.sq_norm, Complex.sq_norm, Complex.normSq_sub, Complex.normSq_sub,
+      ← Complex.sq_norm, ← Complex.sq_norm, ← Complex.sq_norm, hu, hre]
+    ring
+  have hre_bound : (w * starRingEnd ℂ u).re < 1 / 2 := by
+    calc (w * starRingEnd ℂ u).re
+        ≤ ‖w * starRingEnd ℂ u‖ := Complex.re_le_norm _
+      _ = ‖w‖ * ‖u‖ := by rw [norm_mul, Complex.norm_conj]
+      _ = ‖w‖ := by rw [hu, mul_one]
+      _ < 1 / 2 := hw
+  have hsq : ‖w - a‖ ^ 2 ≤ ‖w - u‖ ^ 2 := by
+    have h1 : 0 ≤ 1 - ‖a‖ := sub_nonneg.mpr ha2
+    have h2 : 0 ≤ 1 + ‖a‖ - 2 * (w * starRingEnd ℂ u).re := by linarith
+    linarith [mul_nonneg h1 h2]
+  exact le_of_sq_le_sq hsq (norm_nonneg _)
+
+/-- Helper: primitive 5th root of unity `ω = exp (2πi / 5)` satisfies the five-factor polynomial
+identities `∏ k : Fin 5, (x - ω ^ k) = x ^ 5 - 1` and `∏ k : Fin 5, (1 + c * ω ^ k) = 1 + c ^ 5`. -/
+private lemma five_roots_prod_identities :
+    ∃ ω : ℂ, ‖ω‖ = 1 ∧
+      (∀ x : ℂ, ∏ k : Fin 5, (x - ω ^ (k : ℕ)) = x ^ 5 - 1) ∧
+      (∀ c : ℂ, ∏ k : Fin 5, (1 + c * ω ^ (k : ℕ)) = 1 + c ^ 5) := by
+  let ω : ℂ := Complex.exp (2 * Real.pi * Complex.I / 5)
+  have hω_norm : ‖ω‖ = 1 := by
+    have harg : (2 * ↑Real.pi * Complex.I / 5 : ℂ) = ((2 * Real.pi / 5 : ℝ) : ℂ) * Complex.I := by
+      push_cast; ring
+    rw [show ω = Complex.exp (2 * Real.pi * Complex.I / 5) from rfl, harg]
+    exact Complex.norm_exp_ofReal_mul_I _
+  have hω_pow : ω ^ 5 = 1 := by
+    dsimp [ω]
+    rw [← Complex.exp_nat_mul]
+    have hmul : ((5 : ℕ) : ℂ) * (2 * ↑Real.pi * Complex.I / 5) = 2 * ↑Real.pi * Complex.I := by
+      push_cast; ring
+    rw [hmul, Complex.exp_two_pi_mul_I]
+  have hω_ne : ω ≠ 1 := by
+    dsimp [ω]
+    have h := Complex.exp_two_pi_mul_I_mul_div_eq_one_iff (k := 1) (N := 5) (by norm_num)
+    simp only [Nat.cast_one, mul_one, Nat.cast_ofNat] at h
+    rw [h]
+    norm_num
+  have hω_sum : 1 + ω + ω ^ 2 + ω ^ 3 + ω ^ 4 = 0 := by
+    have hmul : (ω - 1) * (1 + ω + ω ^ 2 + ω ^ 3 + ω ^ 4) = 0 := by
+      linear_combination hω_pow
+    exact (mul_eq_zero.mp hmul).resolve_left (sub_ne_zero.mpr hω_ne)
+  have hprod1 : ∀ x : ℂ, ∏ k : Fin 5, (x - ω ^ (k : ℕ)) = x ^ 5 - 1 := by
+    intro x
+    rw [Fin.prod_univ_five]
+    change (x - ω ^ 0) * (x - ω ^ 1) * (x - ω ^ 2) * (x - ω ^ 3) * (x - ω ^ 4) = x ^ 5 - 1
+    simp only [pow_zero, pow_one]
+    have h6 : ω ^ 6 = ω := by linear_combination ω * hω_pow
+    have h7 : ω ^ 7 = ω ^ 2 := by linear_combination ω ^ 2 * hω_pow
+    have h8 : ω ^ 8 = ω ^ 3 := by linear_combination ω ^ 3 * hω_pow
+    have h9 : ω ^ 9 = ω ^ 4 := by linear_combination ω ^ 4 * hω_pow
+    have h10 : ω ^ 10 = 1 := by linear_combination (ω ^ 5 + 1) * hω_pow
+    rw [← sub_eq_zero]
+    ring_nf
+    rw [h10, h9, h8, h7, h6, hω_pow]
+    linear_combination (-x ^ 4 + 2 * x ^ 3 - 2 * x ^ 2 + x) * hω_sum
+  have hprod2 : ∀ c : ℂ, ∏ k : Fin 5, (1 + c * ω ^ (k : ℕ)) = 1 + c ^ 5 := by
+    intro c
+    by_cases hc : c = 0
+    · subst hc; simp
+    · have hc5 : (-c) ^ 5 ≠ 0 := pow_ne_zero 5 (neg_ne_zero.mpr hc)
+      have hfactor : ∏ k : Fin 5, (1 + c * ω ^ (k : ℕ)) =
+          (-c) ^ 5 * ∏ k : Fin 5, ((-c⁻¹) - ω ^ (k : ℕ)) := by
+        rw [show (-c) ^ 5 = ∏ _k : Fin 5, (-c) from by simp, ← Finset.prod_mul_distrib]
+        refine Finset.prod_congr rfl fun k _ => ?_
+        field_simp
+        ring
+      rw [hfactor, hprod1 (-c⁻¹)]
+      field_simp
+      ring
+  exact ⟨ω, hω_norm, hprod1, hprod2⟩
 
 /-- Pushing an inner zero `a` (`‖a‖ ≤ 1/2`) to five Blaschke-rotated 5th roots of unity on the
 unit circle dominates `‖w - a‖ ^ 5` on `‖w‖ < 1/2`. -/
 lemma blaschke_push_inner {a : ℂ} (ha : ‖a‖ ≤ 1 / 2) :
     ∃ ξ : Fin 5 → ℂ, (∀ k, ‖ξ k‖ = 1) ∧
       ∀ w : ℂ, ‖w‖ < 1 / 2 → ‖w - a‖ ^ 5 ≤ ∏ k : Fin 5, ‖w - ξ k‖ := by
-  sorry
+  rcases five_roots_prod_identities with ⟨ω, hω_norm, hprod1, hprod2⟩
+  let ξ : Fin 5 → ℂ := fun k => (ω ^ (k : ℕ) + a) / (1 + starRingEnd ℂ a * ω ^ (k : ℕ))
+  have hdenom_unit : ∀ ζ : ℂ, ‖ζ‖ = 1 →
+      ‖1 + starRingEnd ℂ a * ζ‖ = ‖ζ + a‖ ∧ 1 + starRingEnd ℂ a * ζ ≠ 0 := by
+    intro ζ hζ
+    have hre : (1 * starRingEnd ℂ (starRingEnd ℂ a * ζ)).re = (ζ * starRingEnd ℂ a).re := by
+      simp only [one_mul, map_mul, RingHomCompTriple.comp_apply, RingHom.id_apply]
+      rw [← Complex.conj_re (a * starRingEnd ℂ ζ), map_mul, RingHomCompTriple.comp_apply,
+        RingHom.id_apply, mul_comm (starRingEnd ℂ a) ζ]
+    have hsq : ‖1 + starRingEnd ℂ a * ζ‖ ^ 2 = ‖ζ + a‖ ^ 2 := by
+      rw [Complex.sq_norm, Complex.sq_norm, Complex.normSq_add, Complex.normSq_add,
+        Complex.normSq_mul, Complex.normSq_conj, Complex.normSq_one,
+        ← Complex.sq_norm, ← Complex.sq_norm, hζ, one_pow, mul_one, hre]
+    have hnorm_eq : ‖1 + starRingEnd ℂ a * ζ‖ = ‖ζ + a‖ := by
+      nlinarith [norm_nonneg (1 + starRingEnd ℂ a * ζ), norm_nonneg (ζ + a)]
+    have hne : 1 + starRingEnd ℂ a * ζ ≠ 0 := by
+      intro h0
+      have htri := norm_add_le (1 + starRingEnd ℂ a * ζ) (-(starRingEnd ℂ a * ζ))
+      rw [add_neg_cancel_right, h0, norm_zero, norm_neg, norm_one, norm_mul, Complex.norm_conj, hζ,
+        mul_one] at htri
+      linarith
+    exact ⟨hnorm_eq, hne⟩
+  refine ⟨ξ, ?_, ?_⟩
+  · intro k
+    have hk_norm : ‖ω ^ (k : ℕ)‖ = 1 := by rw [norm_pow, hω_norm, one_pow]
+    have hdn := (hdenom_unit (ω ^ (k : ℕ)) hk_norm).1
+    have hne := (hdenom_unit (ω ^ (k : ℕ)) hk_norm).2
+    have hne' : ‖ω ^ (k : ℕ) + a‖ ≠ 0 := by
+      rw [← hdn]
+      exact norm_ne_zero_iff.mpr hne
+    rw [show ξ k = (ω ^ (k : ℕ) + a) / (1 + starRingEnd ℂ a * ω ^ (k : ℕ)) from rfl,
+      norm_div, hdn, div_self hne']
+  · intro w hw
+    let d : ℂ := 1 - starRingEnd ℂ a * w
+    let b : ℂ := (w - a) / d
+    have hdw_mul : ‖starRingEnd ℂ a * w‖ < 1 / 4 := by
+      rw [norm_mul, Complex.norm_conj]
+      nlinarith [norm_nonneg a, norm_nonneg w]
+    have hd_lower : 3 / 4 < ‖d‖ := by
+      have htri := norm_add_le d (starRingEnd ℂ a * w)
+      have hdadd : d + starRingEnd ℂ a * w = 1 := by dsimp [d]; ring
+      rw [hdadd, norm_one] at htri
+      linarith
+    have hd_upper : ‖d‖ ≤ 5 / 4 := by
+      have htri := norm_add_le (1 : ℂ) (-(starRingEnd ℂ a * w))
+      rw [← sub_eq_add_neg, norm_one, norm_neg] at htri
+      exact htri.trans (by linarith)
+    have hd_ne : d ≠ 0 := norm_ne_zero_iff.mp (by linarith)
+    have hb_norm : ‖b‖ ≤ 4 / 5 := by
+      have hre : (1 * starRingEnd ℂ (starRingEnd ℂ a * w)).re = (w * starRingEnd ℂ a).re := by
+        simp only [one_mul, map_mul, RingHomCompTriple.comp_apply, RingHom.id_apply]
+        rw [← Complex.conj_re (a * starRingEnd ℂ w), map_mul, RingHomCompTriple.comp_apply,
+          RingHom.id_apply, mul_comm (starRingEnd ℂ a) w]
+      have hdiff : ‖d‖ ^ 2 - ‖w - a‖ ^ 2 = (1 - ‖a‖ ^ 2) * (1 - ‖w‖ ^ 2) := by
+        dsimp [d]
+        rw [Complex.sq_norm, Complex.sq_norm, Complex.normSq_sub, Complex.normSq_sub,
+          Complex.normSq_mul, Complex.normSq_conj, Complex.normSq_one,
+          ← Complex.sq_norm, ← Complex.sq_norm, hre]
+        ring
+      have hdiff_ge : (9 / 16 : ℝ) ≤ ‖d‖ ^ 2 - ‖w - a‖ ^ 2 := by
+        rw [hdiff]
+        have ha2 : (3 / 4 : ℝ) ≤ 1 - ‖a‖ ^ 2 := by nlinarith [norm_nonneg a]
+        have hw2 : (3 / 4 : ℝ) ≤ 1 - ‖w‖ ^ 2 := by nlinarith [norm_nonneg w]
+        nlinarith
+      have hwa_sq : ‖w - a‖ ^ 2 ≤ (16 / 25 : ℝ) * ‖d‖ ^ 2 := by
+        have hd_sq_le : ‖d‖ ^ 2 ≤ (25 / 16 : ℝ) := by nlinarith [norm_nonneg d]
+        linarith
+      have hb_sq : ‖b‖ ^ 2 ≤ (4 / 5 : ℝ) ^ 2 := by
+        rw [show b = (w - a) / d from rfl, norm_div, div_pow]
+        rw [div_le_iff₀ (sq_pos_of_pos (by linarith : 0 < ‖d‖))]
+        linarith
+      exact le_of_sq_le_sq hb_sq (by norm_num)
+    have hfactor : ∀ k : Fin 5,
+        w - ξ k = (d / (1 + starRingEnd ℂ a * ω ^ (k : ℕ))) * (b - ω ^ (k : ℕ)) := by
+      intro k
+      have hk_norm : ‖ω ^ (k : ℕ)‖ = 1 := by rw [norm_pow, hω_norm, one_pow]
+      have hkne := (hdenom_unit (ω ^ (k : ℕ)) hk_norm).2
+      apply mul_right_cancel₀ hkne
+      have lhs_eq : (w - ξ k) * (1 + starRingEnd ℂ a * ω ^ (k : ℕ)) =
+          w * (1 + starRingEnd ℂ a * ω ^ (k : ℕ)) - (ω ^ (k : ℕ) + a) := by
+        dsimp [ξ]; rw [sub_mul, div_mul_cancel₀ _ hkne]
+      have rhs_eq : ((d / (1 + starRingEnd ℂ a * ω ^ (k : ℕ))) * (b - ω ^ (k : ℕ))) *
+          (1 + starRingEnd ℂ a * ω ^ (k : ℕ)) = d * b - d * ω ^ (k : ℕ) := by
+        rw [mul_right_comm, div_mul_cancel₀ _ hkne]; ring
+      rw [lhs_eq, rhs_eq, show d * b = w - a from mul_div_cancel₀ _ hd_ne]
+      dsimp [d]
+      ring
+    have hprod_eq : ∏ k : Fin 5, (w - ξ k) =
+        (d ^ 5 / (1 + starRingEnd ℂ a ^ 5)) * (b ^ 5 - 1) := by
+      calc ∏ k : Fin 5, (w - ξ k)
+          = ∏ k : Fin 5, ((d / (1 + starRingEnd ℂ a * ω ^ (k : ℕ))) * (b - ω ^ (k : ℕ))) :=
+              Finset.prod_congr rfl fun k _ => hfactor k
+        _ = (∏ k : Fin 5, (d / (1 + starRingEnd ℂ a * ω ^ (k : ℕ)))) *
+              ∏ k : Fin 5, (b - ω ^ (k : ℕ)) := Finset.prod_mul_distrib
+        _ = ((∏ _k : Fin 5, d) / ∏ k : Fin 5, (1 + starRingEnd ℂ a * ω ^ (k : ℕ))) *
+              (b ^ 5 - 1) := by
+              rw [Finset.prod_div_distrib, hprod1 b]
+        _ = (d ^ 5 / (1 + starRingEnd ℂ a ^ 5)) * (b ^ 5 - 1) := by
+              rw [Finset.prod_const, Finset.card_univ, Fintype.card_fin, hprod2 (starRingEnd ℂ a)]
+    have hprod_norm : ∏ k : Fin 5, ‖w - ξ k‖ =
+        (‖d‖ ^ 5 / ‖1 + starRingEnd ℂ a ^ 5‖) * ‖b ^ 5 - 1‖ := by
+      rw [← Complex.norm_prod, hprod_eq, norm_mul, norm_div, norm_pow]
+    have hden_pos : 0 < ‖1 + starRingEnd ℂ a ^ 5‖ := by
+      have ha5 : ‖starRingEnd ℂ a ^ 5‖ ≤ 1 / 32 := by
+        rw [norm_pow, Complex.norm_conj]
+        calc ‖a‖ ^ 5 ≤ (1 / 2) ^ 5 := pow_le_pow_left₀ (norm_nonneg a) ha 5
+          _ = 1 / 32 := by norm_num
+      have htri := norm_add_le (1 + starRingEnd ℂ a ^ 5) (-(starRingEnd ℂ a ^ 5))
+      rw [add_neg_cancel_right, norm_one, norm_neg] at htri
+      linarith
+    have hden_le : ‖1 + starRingEnd ℂ a ^ 5‖ ≤ 33 / 32 := by
+      have ha5 : ‖starRingEnd ℂ a ^ 5‖ ≤ 1 / 32 := by
+        rw [norm_pow, Complex.norm_conj]
+        calc ‖a‖ ^ 5 ≤ (1 / 2) ^ 5 := pow_le_pow_left₀ (norm_nonneg a) ha 5
+          _ = 1 / 32 := by norm_num
+      have htri := norm_add_le (1 : ℂ) (starRingEnd ℂ a ^ 5)
+      rw [norm_one] at htri
+      linarith
+    have hnum_ge : (2101 / 3125 : ℝ) ≤ ‖b ^ 5 - 1‖ := by
+      have hb5 : ‖b ^ 5‖ ≤ 1024 / 3125 := by
+        rw [norm_pow]
+        calc ‖b‖ ^ 5 ≤ (4 / 5) ^ 5 := pow_le_pow_left₀ (norm_nonneg b) hb_norm 5
+          _ = 1024 / 3125 := by norm_num
+      have htri := norm_add_le (1 - b ^ 5) (b ^ 5)
+      rw [sub_add_cancel, norm_one, norm_sub_rev] at htri
+      linarith
+    have hb5_le : ‖b‖ ^ 5 ≤ 1024 / 3125 := by
+      calc ‖b‖ ^ 5 ≤ (4 / 5) ^ 5 := pow_le_pow_left₀ (norm_nonneg b) hb_norm 5
+        _ = 1024 / 3125 := by norm_num
+    have hkey : ‖b‖ ^ 5 ≤ ‖b ^ 5 - 1‖ / ‖1 + starRingEnd ℂ a ^ 5‖ := by
+      rw [le_div_iff₀ hden_pos]
+      nlinarith [pow_nonneg (norm_nonneg b) 5, hden_le, hnum_ge, hb5_le]
+    have hwa_eq : ‖w - a‖ ^ 5 = ‖d‖ ^ 5 * ‖b‖ ^ 5 := by
+      rw [show b = (w - a) / d from rfl, norm_div, div_pow, mul_div_cancel₀ _ (pow_ne_zero 5 (by linarith : ‖d‖ ≠ 0))]
+    rw [hwa_eq, hprod_norm]
+    calc ‖d‖ ^ 5 * ‖b‖ ^ 5
+        ≤ ‖d‖ ^ 5 * (‖b ^ 5 - 1‖ / ‖1 + starRingEnd ℂ a ^ 5‖) :=
+          mul_le_mul_of_nonneg_left hkey (pow_nonneg (norm_nonneg d) 5)
+      _ = (‖d‖ ^ 5 / ‖1 + starRingEnd ℂ a ^ 5‖) * ‖b ^ 5 - 1‖ := by ring
 
 /-- Zero-pushing lemma (KLR25 Lemma 15 with `ε = 1/2`, `L = 5`): every monic polynomial of degree
 `n` with zeros in `closedBall 0 1` is dominated on `ball 0 (1/2)` (in 5th power) by a monic
@@ -79,7 +301,31 @@ polynomial of degree `5 * n` with all zeros on `sphere 0 1`. -/
 lemma zero_push_to_circle {n : ℕ} (z : Fin n → ℂ) (hz : ∀ i, ‖z i‖ ≤ 1) :
     ∃ ξ : Fin (5 * n) → ℂ, (∀ j, ‖ξ j‖ = 1) ∧
       ∀ w : ℂ, ‖w‖ < 1 / 2 → ‖∏ i, (w - z i)‖ ^ 5 ≤ ‖∏ j, (w - ξ j)‖ := by
-  sorry
+  have hper : ∀ i : Fin n, ∃ η : Fin 5 → ℂ, (∀ k, ‖η k‖ = 1) ∧
+      ∀ w : ℂ, ‖w‖ < 1 / 2 → ‖w - z i‖ ^ 5 ≤ ∏ k : Fin 5, ‖w - η k‖ := by
+    intro i
+    by_cases hi : ‖z i‖ ≤ 1 / 2
+    · exact blaschke_push_inner hi
+    · have hi1 : (1 / 2 : ℝ) < ‖z i‖ := lt_of_not_ge hi
+      refine ⟨fun _ => z i / (‖z i‖ : ℂ), fun _ => (radial_push_outer hi1 (hz i) (by norm_num : ‖(0 : ℂ)‖ < 1 / 2)).1, ?_⟩
+      intro w hw
+      have hle := (radial_push_outer hi1 (hz i) hw).2
+      rw [Finset.prod_const, Finset.card_univ, Fintype.card_fin]
+      exact pow_le_pow_left₀ (norm_nonneg _) hle 5
+  choose η hη_norm hη_dom using hper
+  let ξ : Fin (5 * n) → ℂ := fun j => η (finProdFinEquiv.symm j).2 (finProdFinEquiv.symm j).1
+  refine ⟨ξ, fun j => hη_norm _ _, ?_⟩
+  intro w hw
+  rw [norm_prod, ← Finset.prod_pow]
+  calc ∏ i : Fin n, ‖w - z i‖ ^ 5
+      ≤ ∏ i : Fin n, ∏ k : Fin 5, ‖w - η i k‖ :=
+        Finset.prod_le_prod₀ (fun i _ => pow_nonneg (norm_nonneg _) 5) (fun i _ => hη_dom i w hw)
+    _ = ∏ p : Fin 5 × Fin n, ‖w - η p.2 p.1‖ := (Fintype.prod_prod_type_right' _).symm
+    _ = ∏ j : Fin (5 * n), ‖w - ξ j‖ := by
+        refine Fintype.prod_equiv finProdFinEquiv _ _ fun p => ?_
+        dsimp [ξ]
+        rw [Equiv.symm_apply_apply]
+    _ = ‖∏ j : Fin (5 * n), (w - ξ j)‖ := (norm_prod _ _).symm
 
 /- ### Section 2: Circle polynomial logarithm and `argOsc` bound from `Re f` zeros -/
 
