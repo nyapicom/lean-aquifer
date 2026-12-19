@@ -572,27 +572,250 @@ lemma lemniscateLength_monic_deg_two_eq
     (p : ℂ[X]) (hp : p.Monic) (hdeg : p.natDegree = 2) :
     ∃ a : ℝ, 0 ≤ a ∧
       Erdos114.lemniscateLength p = Erdos114.lemniscateLength (X ^ 2 - C (a : ℂ)) := by
-  sorry
+  let b : ℂ := p.coeff 1
+  let c : ℂ := p.coeff 0
+  have hp_eval : ∀ z : ℂ, p.eval z = z ^ 2 + b * z + c := by
+    intro z
+    rw [Polynomial.eval_eq_sum_range, hdeg]
+    simp only [Finset.sum_range_succ, Finset.range_zero, Finset.sum_empty, zero_add]
+    have h2 : p.coeff 2 = 1 := by
+      rw [← hdeg]
+      exact hp.leadingCoeff
+    simp only [h2, pow_zero, mul_one, pow_one, one_mul, b, c]
+    ring
+  let w₀ : ℂ := -(b / 2)
+  let d : ℂ := b ^ 2 / 4 - c
+  let a : ℝ := ‖d‖
+  have hu_exists : ∃ u : ℂ, ‖u‖ = 1 ∧ u ^ 2 * (a : ℂ) = d := by
+    by_cases hd : d = 0
+    · refine ⟨1, norm_one, ?_⟩
+      simp [a, hd]
+    · refine ⟨Complex.exp (((Complex.arg d / 2 : ℝ) : ℂ) * Complex.I),
+        Complex.norm_exp_ofReal_mul_I _, ?_⟩
+      rw [sq, ← Complex.exp_add]
+      have hsum : ((Complex.arg d / 2 : ℝ) : ℂ) * Complex.I +
+          ((Complex.arg d / 2 : ℝ) : ℂ) * Complex.I = (Complex.arg d : ℂ) * Complex.I := by
+        push_cast
+        ring
+      rw [hsum, mul_comm]
+      exact Complex.norm_mul_exp_arg_mul_I d
+  obtain ⟨u, hu_norm, hu_sq⟩ := hu_exists
+  have hu_ne : u ≠ 0 := by
+    intro h
+    simp [h] at hu_norm
+  let e : ℂ → ℂ := fun z => u * z + w₀
+  have he_eval : ∀ z : ℂ, p.eval (e z) = u ^ 2 * (z ^ 2 - (a : ℂ)) := by
+    intro z
+    simp only [e, hp_eval, w₀]
+    have hd_def : d = b ^ 2 / 4 - c := rfl
+    linear_combination hu_sq + hd_def
+  have he_iso : Isometry e := by
+    rw [isometry_iff_dist_eq]
+    intro z₁ z₂
+    simp only [e, dist_eq_norm, add_sub_add_right_eq_sub, ← mul_sub, norm_mul, hu_norm, one_mul]
+  have he_img : e '' Erdos114.lemniscate (X ^ 2 - C (a : ℂ)) = Erdos114.lemniscate p := by
+    ext w
+    simp only [mem_image, Erdos114.lemniscate, Set.mem_ofPred_eq, eval_sub, eval_pow, eval_X, eval_C]
+    constructor
+    · rintro ⟨z, hz, rfl⟩
+      rw [he_eval, norm_mul, norm_pow, hu_norm, one_pow, one_mul, hz]
+    · intro hw
+      let z : ℂ := u⁻¹ * (w - w₀)
+      have hz_eq : e z = w := by
+        simp only [e, z]
+        rw [← mul_assoc, mul_inv_cancel₀ hu_ne, one_mul, sub_add_cancel]
+      refine ⟨z, ?_, hz_eq⟩
+      have hev := he_eval z
+      rw [hz_eq] at hev
+      rw [hev, norm_mul, norm_pow, hu_norm, one_pow, one_mul] at hw
+      exact hw
+  refine ⟨a, norm_nonneg d, ?_⟩
+  simp only [Erdos114.lemniscateLength, ← he_img]
+  exact he_iso.hausdorffMeasure_image (Or.inl zero_le_one) _
 
 /-- For `a ≥ 0` and `θ ∈ (-π, π)`, `a + exp (i θ)` lies in `Complex.slitPlane`. -/
 lemma mem_slitPlane_of_nonneg_add_exp_I {a θ : ℝ} (ha : 0 ≤ a)
     (hθ : θ ∈ Ioo (-Real.pi) Real.pi) :
     (a : ℂ) + Complex.exp (θ * Complex.I) ∈ Complex.slitPlane := by
-  sorry
+  rw [Complex.mem_slitPlane_iff]
+  have hre : ((a : ℂ) + Complex.exp (θ * Complex.I)).re = a + Real.cos θ := by
+    simp [Complex.exp_ofReal_mul_I_re]
+  have him : ((a : ℂ) + Complex.exp (θ * Complex.I)).im = Real.sin θ := by
+    simp [Complex.exp_ofReal_mul_I_im]
+  rw [hre, him]
+  rcases lt_trichotomy θ 0 with hneg | rfl | hpos
+  · right
+    have hsin : 0 < Real.sin (-θ) :=
+      Real.sin_pos_of_pos_of_lt_pi (by linarith) (by linarith [hθ.1])
+    rw [Real.sin_neg] at hsin
+    linarith
+  · left
+    simp only [Real.cos_zero]
+    linarith
+  · right
+    exact ne_of_gt (Real.sin_pos_of_pos_of_lt_pi hpos hθ.2)
 
 /-- The principal square-root parameterization of the right half of `{z | ‖z ^ 2 - a‖ = 1}`. -/
 noncomputable def lemniscateBranch (a : ℝ) (θ : ℝ) : ℂ :=
   ((a : ℂ) + Complex.exp (θ * Complex.I)) ^ (1 / 2 : ℂ)
 
-/-- Decomposition of `{z | ‖z ^ 2 - a‖ = 1}` into the right-half branch, its negation on the left
-half, and a finite set on the imaginary axis. -/
+/-- The map `θ ↦ exp (i θ)` is injective on `(-π, π)`. -/
+private lemma exp_ofReal_mul_I_injOn :
+    Set.InjOn (fun θ : ℝ => Complex.exp ((θ : ℂ) * Complex.I)) (Ioo (-Real.pi) Real.pi) := by
+  intro θ₁ hθ₁ θ₂ hθ₂ hexp
+  obtain ⟨n, hn⟩ := Complex.exp_eq_exp_iff_exists_int.mp hexp
+  have him := congr_arg Complex.im hn
+  simp only [Complex.add_im, Complex.mul_im, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im,
+    Complex.I_re, Complex.I_im, Complex.intCast_re, Complex.intCast_im,
+    Complex.re_ofNat, Complex.im_ofNat, mul_one, mul_zero, zero_mul, add_zero, sub_zero] at him
+  have hpi : 0 < Real.pi := Real.pi_pos
+  have hn_lt : (n : ℝ) < 1 := by nlinarith [hθ₁.2, hθ₂.1]
+  have hn_gt : (-1 : ℝ) < n := by nlinarith [hθ₁.1, hθ₂.2]
+  have hn1 : n < 1 := by exact_mod_cast hn_lt
+  have hn2 : -1 < n := by exact_mod_cast hn_gt
+  have hn0 : n = 0 := by omega
+  subst hn0
+  simpa using him
+
+/-- Squaring `lemniscateBranch a θ` recovers `a + exp (i θ)` for `a ≥ 0` and `θ ∈ (-π, π)`. -/
+private lemma lemniscateBranch_sq {a θ : ℝ} (ha : 0 ≤ a) (hθ : θ ∈ Ioo (-Real.pi) Real.pi) :
+    (lemniscateBranch a θ) ^ 2 = (a : ℂ) + Complex.exp (θ * Complex.I) := by
+  have hw_slit := mem_slitPlane_of_nonneg_add_exp_I ha hθ
+  have hw_ne : (a : ℂ) + Complex.exp (θ * Complex.I) ≠ 0 :=
+    (Complex.mem_slitPlane_iff_arg.mp hw_slit).2
+  simp only [lemniscateBranch, sq, Complex.cpow_def_of_ne_zero hw_ne, ← Complex.exp_add]
+  have hsum : Complex.log ((a : ℂ) + Complex.exp (θ * Complex.I)) * (1 / 2 : ℂ) +
+      Complex.log ((a : ℂ) + Complex.exp (θ * Complex.I)) * (1 / 2 : ℂ) =
+      Complex.log ((a : ℂ) + Complex.exp (θ * Complex.I)) := by ring
+  rw [hsum, Complex.exp_log hw_ne]
+
+/-- The real part of `lemniscateBranch a θ` is strictly positive for `a ≥ 0` and `θ ∈ (-π, π)`. -/
+private lemma lemniscateBranch_re_pos {a θ : ℝ} (ha : 0 ≤ a) (hθ : θ ∈ Ioo (-Real.pi) Real.pi) :
+    0 < (lemniscateBranch a θ).re := by
+  set w : ℂ := (a : ℂ) + Complex.exp (θ * Complex.I)
+  have hw_slit : w ∈ Complex.slitPlane := mem_slitPlane_of_nonneg_add_exp_I ha hθ
+  obtain ⟨hw_arg, hw_ne⟩ := Complex.mem_slitPlane_iff_arg.mp hw_slit
+  have harg_mem := Complex.arg_mem_Ioc w
+  have harg_lt : w.arg < Real.pi := lt_of_le_of_ne harg_mem.2 hw_arg
+  have harg_gt : -Real.pi < w.arg := harg_mem.1
+  rw [lemniscateBranch, Complex.cpow_def_of_ne_zero hw_ne, Complex.exp_re]
+  have him : (Complex.log w * (1 / 2 : ℂ)).im = w.arg / 2 := by
+    have hhalf : (1 / 2 : ℂ) = ((1 / 2 : ℝ) : ℂ) := by norm_num
+    rw [hhalf, Complex.mul_im, Complex.ofReal_re, Complex.ofReal_im, mul_zero, zero_add,
+      Complex.log_im]
+    ring
+  rw [him]
+  exact mul_pos (Real.exp_pos _) (Real.cos_pos_of_mem_Ioo ⟨by linarith, by linarith⟩)
+
+/-- Decomposition of `{z | ‖z ^ 2 - a‖ = 1}` outside the at most two points where `z ^ 2 - a = -1`
+into the right-half branch (`Re z > 0`) and its negation on the left half (`Re z < 0`). -/
 lemma lemniscate_real_decomp {a : ℝ} (ha : 0 ≤ a) :
-    Erdos114.lemniscate (X ^ 2 - C (a : ℂ)) ∩ {z : ℂ | 0 < z.re} =
+    (Erdos114.lemniscate (X ^ 2 - C (a : ℂ)) \ {z : ℂ | z ^ 2 - (a : ℂ) = -1}) ∩
+        {z : ℂ | 0 < z.re} =
       lemniscateBranch a '' Ioo (-Real.pi) Real.pi ∧
-    Erdos114.lemniscate (X ^ 2 - C (a : ℂ)) ∩ {z : ℂ | z.re < 0} =
+    (Erdos114.lemniscate (X ^ 2 - C (a : ℂ)) \ {z : ℂ | z ^ 2 - (a : ℂ) = -1}) ∩
+        {z : ℂ | z.re < 0} =
       (fun θ => -lemniscateBranch a θ) '' Ioo (-Real.pi) Real.pi ∧
-    (Erdos114.lemniscate (X ^ 2 - C (a : ℂ)) ∩ {z : ℂ | z.re = 0}).Finite := by
-  sorry
+    (Erdos114.lemniscate (X ^ 2 - C (a : ℂ)) \ {z : ℂ | z ^ 2 - (a : ℂ) = -1}) ∩
+        {z : ℂ | z.re = 0} = ∅ ∧
+    ({z : ℂ | z ^ 2 - (a : ℂ) = -1}).Finite := by
+  let L : Set ℂ := Erdos114.lemniscate (X ^ 2 - C (a : ℂ))
+  let E : Set ℂ := {z : ℂ | z ^ 2 - (a : ℂ) = -1}
+  have hexp_ne : ∀ θ ∈ Ioo (-Real.pi) Real.pi, Complex.exp ((θ : ℂ) * Complex.I) ≠ -1 := by
+    intro θ hθ heq
+    rw [← Complex.exp_pi_mul_I] at heq
+    obtain ⟨n, hn⟩ := Complex.exp_eq_exp_iff_exists_int.mp heq
+    have him := congr_arg Complex.im hn
+    simp only [Complex.add_im, Complex.mul_im, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im,
+      Complex.I_re, Complex.I_im, Complex.intCast_re, Complex.intCast_im,
+      Complex.re_ofNat, Complex.im_ofNat, mul_one, mul_zero, zero_mul, add_zero, sub_zero] at him
+    have hpi : 0 < Real.pi := Real.pi_pos
+    have hn_lt : (n : ℝ) < 0 := by nlinarith [hθ.2]
+    have hn_gt : (-1 : ℝ) < n := by nlinarith [hθ.1]
+    have hn1 : n < 0 := by exact_mod_cast hn_lt
+    have hn2 : -1 < n := by exact_mod_cast hn_gt
+    omega
+  have hbranch_mem : ∀ θ ∈ Ioo (-Real.pi) Real.pi, lemniscateBranch a θ ∈ L \ E := by
+    intro θ hθ
+    have hsq : (lemniscateBranch a θ) ^ 2 - (a : ℂ) = Complex.exp ((θ : ℂ) * Complex.I) := by
+      rw [lemniscateBranch_sq ha hθ]
+      ring
+    refine ⟨?_, ?_⟩
+    · simp only [L, Erdos114.lemniscate, Set.mem_ofPred_eq, eval_sub, eval_pow, eval_X, eval_C, hsq,
+        Complex.norm_exp_ofReal_mul_I]
+    · simp only [E, Set.mem_ofPred_eq, hsq]
+      exact hexp_ne θ hθ
+  have hneg_branch_mem : ∀ θ ∈ Ioo (-Real.pi) Real.pi, -lemniscateBranch a θ ∈ L \ E := by
+    intro θ hθ
+    have hmem := hbranch_mem θ hθ
+    simpa [L, E, Erdos114.lemniscate] using hmem
+  have hmem_decomp : ∀ z ∈ L \ E, ∃ θ ∈ Ioo (-Real.pi) Real.pi,
+      z = lemniscateBranch a θ ∨ z = -lemniscateBranch a θ := by
+    intro z ⟨hzL, hzE⟩
+    simp only [L, Erdos114.lemniscate, Set.mem_ofPred_eq, eval_sub, eval_pow, eval_X, eval_C] at hzL
+    simp only [E, Set.mem_ofPred_eq] at hzE
+    set v : ℂ := z ^ 2 - (a : ℂ)
+    set θ : ℝ := v.arg
+    have hθ_mem : θ ∈ Ioo (-Real.pi) Real.pi := by
+      have hIoc := Complex.arg_mem_Ioc v
+      refine ⟨hIoc.1, lt_of_le_of_ne hIoc.2 ?_⟩
+      intro hpi
+      apply hzE
+      have hv_eq := Complex.norm_mul_exp_arg_mul_I v
+      rw [hzL, show v.arg = Real.pi from hpi] at hv_eq
+      simpa [Complex.exp_pi_mul_I] using hv_eq.symm
+    have hv_exp : Complex.exp ((θ : ℂ) * Complex.I) = v := by
+      have hv_eq := Complex.norm_mul_exp_arg_mul_I v
+      rw [hzL] at hv_eq
+      simpa [θ] using hv_eq
+    have hz_sq : z ^ 2 = (lemniscateBranch a θ) ^ 2 := by
+      rw [lemniscateBranch_sq ha hθ_mem, hv_exp]
+      simp [v]
+    exact ⟨θ, hθ_mem, sq_eq_sq_iff_eq_or_eq_neg.mp hz_sq⟩
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · ext z
+    constructor
+    · rintro ⟨hz, hzre⟩
+      obtain ⟨θ, hθ, rfl | rfl⟩ := hmem_decomp z hz
+      · exact ⟨θ, hθ, rfl⟩
+      · exfalso
+        have hpos := lemniscateBranch_re_pos ha hθ
+        simp only [Set.mem_ofPred_eq, Complex.neg_re] at hzre
+        linarith
+    · rintro ⟨θ, hθ, rfl⟩
+      exact ⟨hbranch_mem θ hθ, lemniscateBranch_re_pos ha hθ⟩
+  · ext z
+    constructor
+    · rintro ⟨hz, hzre⟩
+      obtain ⟨θ, hθ, rfl | rfl⟩ := hmem_decomp z hz
+      · exfalso
+        have hpos := lemniscateBranch_re_pos ha hθ
+        simp only [Set.mem_ofPred_eq] at hzre
+        linarith
+      · exact ⟨θ, hθ, rfl⟩
+    · rintro ⟨θ, hθ, rfl⟩
+      refine ⟨hneg_branch_mem θ hθ, ?_⟩
+      have hpos := lemniscateBranch_re_pos ha hθ
+      simp only [Set.mem_ofPred_eq, Complex.neg_re]
+      linarith
+  · ext z
+    simp only [mem_inter_iff, Set.mem_ofPred_eq, mem_empty_iff_false, iff_false, not_and]
+    intro hz hzre
+    obtain ⟨θ, hθ, rfl | rfl⟩ := hmem_decomp z hz
+    · exact ne_of_gt (lemniscateBranch_re_pos ha hθ) hzre
+    · have hpos := lemniscateBranch_re_pos ha hθ
+      simp only [Complex.neg_re] at hzre
+      linarith
+  · change E.Finite
+    by_cases hE : E.Nonempty
+    · obtain ⟨z₀, hz₀⟩ := hE
+      refine (Set.toFinite ({z₀, -z₀} : Set ℂ)).subset fun z hz => ?_
+      have hsq : z ^ 2 = z₀ ^ 2 := by
+        simp only [E, Set.mem_ofPred_eq] at hz hz₀
+        linear_combination hz - hz₀
+      simpa [Set.mem_insert_iff, Set.mem_singleton_iff] using sq_eq_sq_iff_eq_or_eq_neg.mp hsq
+    · rw [Set.not_nonempty_iff_eq_empty.mp hE]
+      exact Set.finite_empty
 
 /-- For `a ≥ 0`, the lemniscate length of `X ^ 2 - a` equals `ENNReal.ofReal (lemniscateIntegral a)`,
 provided the integrand is interval-integrable on `(-π)..π`. -/
@@ -601,7 +824,109 @@ lemma lemniscateLength_sub_C_eq_ofReal_integral {a : ℝ} (ha : 0 ≤ a)
       (fun θ => ‖(a : ℂ) + Complex.exp (θ * Complex.I)‖ ^ (-(1 / 2 : ℝ)))
       volume (-Real.pi) Real.pi) :
     Erdos114.lemniscateLength (X ^ 2 - C (a : ℂ)) = ENNReal.ofReal (lemniscateIntegral a) := by
-  sorry
+  obtain ⟨hpos, hneg, hzero, hfin⟩ := lemniscate_real_decomp ha
+  let L : Set ℂ := Erdos114.lemniscate (X ^ 2 - C (a : ℂ))
+  let E : Set ℂ := {z : ℂ | z ^ 2 - (a : ℂ) = -1}
+  have : NullSingletonClass (μH[1] : Measure ℂ) :=
+    Measure.nullSingletonClass_hausdorff ℂ zero_lt_one
+  have hE_zero : μH[1] E = 0 := hfin.measure_zero (μH[1] : Measure ℂ)
+  have hL_sdiff : μH[1] (L \ E) = μH[1] L := MeasureTheory.measure_sdiff_null hE_zero
+  let S₁ : Set ℂ := (L \ E) ∩ {z : ℂ | 0 < z.re}
+  let S₂ : Set ℂ := (L \ E) ∩ {z : ℂ | z.re < 0}
+  have hunion : L \ E = S₁ ∪ S₂ := by
+    ext z
+    constructor
+    · intro hz
+      rcases lt_trichotomy z.re 0 with hlt | heq | hgt
+      · exact Or.inr ⟨hz, hlt⟩
+      · exfalso
+        have hmem : z ∈ (L \ E) ∩ {z : ℂ | z.re = 0} := ⟨hz, heq⟩
+        rw [hzero] at hmem
+        exact hmem
+      · exact Or.inl ⟨hz, hgt⟩
+    · rintro (⟨hz, _⟩ | ⟨hz, _⟩) <;> exact hz
+  have hdisj : Disjoint S₁ S₂ :=
+    Set.disjoint_left.mpr fun z hz₁ hz₂ => by
+      have h1 : 0 < z.re := hz₁.2
+      have h2 : z.re < 0 := hz₂.2
+      linarith
+  have hL_meas : MeasurableSet L := by
+    have hL_eq : L = {z : ℂ | ‖z ^ 2 - (a : ℂ)‖ = 1} := by
+      ext z
+      simp [L, Erdos114.lemniscate]
+    rw [hL_eq]
+    exact (isClosed_eq (((continuous_pow 2).sub continuous_const).norm) continuous_const).measurableSet
+  have hE_meas : MeasurableSet E := hfin.measurableSet
+  have hS₂_meas : MeasurableSet S₂ :=
+    (hL_meas.diff hE_meas).inter (isOpen_lt Complex.continuous_re continuous_const).measurableSet
+  have hmeas_split : Erdos114.lemniscateLength (X ^ 2 - C (a : ℂ)) =
+      μH[1] (lemniscateBranch a '' Ioo (-Real.pi) Real.pi) +
+        μH[1] (lemniscateBranch a '' Ioo (-Real.pi) Real.pi) := by
+    change μH[1] L = _
+    rw [← hL_sdiff, hunion, measure_union hdisj hS₂_meas]
+    simp only [S₁, S₂, L, E, hpos, hneg]
+    have hneg_img : (fun θ => -lemniscateBranch a θ) '' Ioo (-Real.pi) Real.pi =
+        Neg.neg '' (lemniscateBranch a '' Ioo (-Real.pi) Real.pi) := by
+      rw [Set.image_image]
+    rw [hneg_img, isometry_neg.hausdorffMeasure_image (Or.inl zero_le_one)]
+  let γ' : ℝ → ℂ := fun θ =>
+    (1 / 2 : ℂ) * ((a : ℂ) + Complex.exp ((θ : ℂ) * Complex.I)) ^ (-(1 / 2 : ℂ)) *
+      (Complex.exp ((θ : ℂ) * Complex.I) * Complex.I)
+  have hab : -Real.pi < Real.pi := by linarith [Real.pi_pos]
+  have hinj : Set.InjOn (lemniscateBranch a) (Ioo (-Real.pi) Real.pi) := by
+    intro θ₁ hθ₁ θ₂ hθ₂ heq
+    have hsq : (lemniscateBranch a θ₁) ^ 2 = (lemniscateBranch a θ₂) ^ 2 := by rw [heq]
+    rw [lemniscateBranch_sq ha hθ₁, lemniscateBranch_sq ha hθ₂] at hsq
+    exact exp_ofReal_mul_I_injOn hθ₁ hθ₂ (add_left_cancel hsq)
+  have hderiv : ∀ θ ∈ Ioo (-Real.pi) Real.pi, HasDerivAt (lemniscateBranch a) (γ' θ) θ := by
+    intro θ hθ
+    have hw1 : HasDerivAt (fun z : ℂ => z * Complex.I) Complex.I (θ : ℂ) := by
+      simpa using (hasDerivAt_id (θ : ℂ)).mul_const Complex.I
+    have hw2 : HasDerivAt (fun z : ℂ => Complex.exp (z * Complex.I))
+        (Complex.exp ((θ : ℂ) * Complex.I) * Complex.I) (θ : ℂ) := hw1.cexp
+    have hw3 : HasDerivAt (fun z : ℂ => (a : ℂ) + Complex.exp (z * Complex.I))
+        (Complex.exp ((θ : ℂ) * Complex.I) * Complex.I) (θ : ℂ) := hw2.const_add (a : ℂ)
+    have hpow := hw3.cpow_const (c := (1 / 2 : ℂ)) (mem_slitPlane_of_nonneg_add_exp_I ha hθ)
+    have hexp_eq : (1 / 2 : ℂ) - 1 = -(1 / 2 : ℂ) := by norm_num
+    rw [hexp_eq] at hpow
+    exact hpow.comp_ofReal
+  have hcont' : ContinuousOn γ' (Ioo (-Real.pi) Real.pi) := by
+    intro θ hθ
+    have hw_cont : ContinuousAt (fun t : ℝ => (a : ℂ) + Complex.exp ((t : ℂ) * Complex.I)) θ :=
+      (continuous_const.add
+        (Complex.continuous_exp.comp (Complex.continuous_ofReal.mul continuous_const))).continuousAt
+    have hcpow_cont : ContinuousAt
+        (fun t : ℝ => ((a : ℂ) + Complex.exp ((t : ℂ) * Complex.I)) ^ (-(1 / 2 : ℂ))) θ :=
+      ContinuousAt.comp' (f := fun t : ℝ => (a : ℂ) + Complex.exp ((t : ℂ) * Complex.I))
+        (continuousAt_cpow_const (mem_slitPlane_of_nonneg_add_exp_I ha hθ)) hw_cont
+    have hexp_cont : ContinuousAt
+        (fun t : ℝ => Complex.exp ((t : ℂ) * Complex.I) * Complex.I) θ :=
+      ((Complex.continuous_exp.comp
+        (Complex.continuous_ofReal.mul continuous_const)).mul continuous_const).continuousAt
+    exact ((continuousAt_const.mul hcpow_cont).mul hexp_cont).continuousWithinAt
+  have hnorm : ∀ θ : ℝ, ‖γ' θ‖ =
+      (1 / 2 : ℝ) * ‖(a : ℂ) + Complex.exp ((θ : ℂ) * Complex.I)‖ ^ (-(1 / 2 : ℝ)) := by
+    intro θ
+    simp only [γ', norm_mul, Complex.norm_exp_ofReal_mul_I, Complex.norm_I, mul_one]
+    have hhalf_norm : ‖(1 / 2 : ℂ)‖ = (1 / 2 : ℝ) := by norm_num
+    have hpow_norm : ‖((a : ℂ) + Complex.exp ((θ : ℂ) * Complex.I)) ^ (-(1 / 2 : ℂ))‖ =
+        ‖(a : ℂ) + Complex.exp ((θ : ℂ) * Complex.I)‖ ^ (-(1 / 2 : ℝ)) := by
+      have hcast : (-(1 / 2 : ℂ)) = ((-(1 / 2 : ℝ) : ℝ) : ℂ) := by norm_num
+      rw [hcast, Complex.norm_cpow_real]
+    rw [hhalf_norm, hpow_norm]
+  have hint' : IntervalIntegrable (fun θ => ‖γ' θ‖) volume (-Real.pi) Real.pi := by
+    simp_rw [hnorm]
+    exact hint.const_mul (1 / 2 : ℝ)
+  have hmeas := hausdorffMeasure_one_image_Ioo_eq_of_injOn hab hinj hderiv hcont' hint'
+  have hint_eq : ∫ θ in (-Real.pi)..Real.pi, ‖γ' θ‖ = (1 / 2 : ℝ) * lemniscateIntegral a := by
+    simp_rw [hnorm]
+    rw [intervalIntegral.integral_const_mul]
+    rfl
+  have hI_nonneg : 0 ≤ lemniscateIntegral a :=
+    intervalIntegral.integral_nonneg hab.le fun θ _ => Real.rpow_nonneg (norm_nonneg _) _
+  rw [hmeas_split, hmeas, hint_eq, ← ENNReal.ofReal_add (by positivity) (by positivity)]
+  congr 1
+  ring
 
 /- ### Section 3: Integral inequality `lemniscateIntegral a ≤ lemniscateIntegral 1` -/
 
