@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-19（Erdős 329 `variants.kruckeberg_1961` 証明完了・verify L1・メモ +1。次は `[3/3 規則]` `erdos:unproven:111`）
+最終更新: 2026-12-19（Erdős 111 `variants.lower_bound` 証明完了・verify L1・メモ再利用 1・メモ +2。3 問サイクル完了、次はふりかえり 15）
 
 ## 目標と今の進め方
 
@@ -14,12 +14,12 @@
 |---|---|---|
 | 段階 1（解析） | 主張の完全一致重複は小さい（0.3%）。別々の形式化は正規化ではほぼ一致せず出典で束ねられる | [ADR 0007](decisions/0007-stage1-findings-and-direction.md)〜[0009](decisions/0009-l2-minimal.md)、`bench/stage1/` |
 | 段階 2（読み取り専用 MCP） | 基盤補題は見つかれば効く（T4 で約 22% 短縮）。AI が自発的に検索するかが律速 | [ADR 0010](decisions/0010-stage2-read-only-mcp.md)〜[0014](decisions/0014-natural-language-search.md)、`bench/` |
-| ドッグフーディング（49 問） | すべて verify L1（幾何 3 問＋Erdős 42 主張: 16〜98・107・110・156・158・168・329）。問題横断のメモ再利用 29 / 42（`grep_outside` 24 問連続 0） | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
+| ドッグフーディング（50 問） | すべて verify L1（幾何 3 問＋Erdős 43 主張: 16〜98・107・110・111・156・158・168・329）。問題横断のメモ再利用 30 / 43（`grep_outside` 25 問連続 0） | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
 
 ## 現在地
 
 - 動いているもの: MCP の `search`（goal・出典・名前・言葉。`AQUIFER_NL_MATHLIB=on` で Mathlib も対象、ADR 0023）、`check`（候補・`did_you_mean`・`deprecated`・欠落インスタンス）、`verify`、`get`・`expand`・`resolve`、試行の記録
-- 証明済み: `dogfood/*.lean`（49 ファイル）。メモは `dogfood/Memo/*.lean` の 22 分野・計 747 件（`search(source="memo")`）
+- 証明済み: `dogfood/*.lean`（50 ファイル）。メモは `dogfood/Memo/*.lean` の 22 分野・計 749 件（`search(source="memo")`）
 - 進め方（ADR 0032・ふりかえり 12〜14）: 役割別 subagent とモデル階層（難所は最上位、探索反復・定型 Work・論文読み・メモ移動・改修バッチ・投稿構築＆レビューは軽量モデル: Claude `sonnet` / `agy` は `Model="flash"` 明示）、親探索上限 ~15 ターン／~100k・150 行超または親 >80k の Plan 後 `/clear`（小問題でも >80k は委譲か `/clear`）・Finish 後 >80k 投稿の fresh subagent 分離、並列呼び出し・`Edit` 差分編集・部分読込、`metrics.py` で前回ふりかえり以降の `p_max`・`nonTop`・`serial` を自動監視
 
 ## 次の作業
@@ -27,13 +27,14 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [14 回目](retro/2026-12-19.md)）。
 
 1. 次:
-   - 現行 3 問サイクル（1 問目 110 `variants.de_bruijn_erdos`・2 問目 329 `variants.kruckeberg_1961` 完了）: `[3/3 規則]` `erdos:unproven:111`（完了後、ふりかえり 15 は定期作り直し＋外部類似システム調査）
+   - **ふりかえり 15**（3 問サイクル完了: 110 `variants.de_bruijn_erdos`・329 `variants.kruckeberg_1961`・111 `variants.lower_bound`。定期作り直し＋外部類似システム調査）
+   - ふりかえり 15 の後: `[1/3 規則]` `erdos:unproven:111`（`variants.upper_bound_existence`〜）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
 周 19〜28 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)。
 
-（なし）
+- `[1|1]` `check(file=<import 行なしスニペット>, imports=[...])` で `imports` 上書きが効かず型クラス解決に失敗する（Erdős 111 `memo-mover`）
 
 ### 投稿の進行
 

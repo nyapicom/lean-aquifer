@@ -1,7 +1,8 @@
 /-
 Memo entries on simple graphs (Aquifer dogfooding, 2026-12).
-From Erdős 91 n = 8 (dogfood/Erdos91Eight.lean) and Erdős 110 de Bruijn–Erdős
-(dogfood/Erdos110DeBruijnErdos.lean). Apache-2.0.
+From Erdős 91 n = 8 (dogfood/Erdos91Eight.lean), Erdős 110 de Bruijn–Erdős
+(dogfood/Erdos110DeBruijnErdos.lean), and Erdős 111 lower bound
+(dogfood/Erdos111LowerBound.lean). Apache-2.0.
 -/
 import Mathlib.Combinatorics.SimpleGraph.Basic
 import Mathlib.Combinatorics.SimpleGraph.Coloring.Vertex
@@ -288,5 +289,124 @@ theorem exists_finite_subgraph_chromaticNumber_eq {V : Type*} (G : SimpleGraph V
   refine ⟨H, hfin, ?_⟩
   rw [Nat.cast_add, Nat.cast_one]
   exact SimpleGraph.chromaticNumber_eq_iff_colorable_not_colorable.mpr ⟨hcol, hnc⟩
+
+/-- If a vertex subset `U : Set V` is countable and the induced subgraph `G.induce Uᶜ` admits a
+coloring by a countable type `α`, then `G` admits a `ℕ`-coloring (`Nonempty (G.Coloring ℕ)`).
+Use to show a graph is countably colorable (or has `chromaticCardinal ≤ ℵ₀`) by covering a
+countable set of vertices with distinct colors and coloring the complement with countably many
+colors (e.g., `Fin k`). -/
+theorem coloring_nat_of_countable_compl {V : Type*} (G : SimpleGraph V)
+    (U : Set V) (hU : U.Countable) {α : Type*} [Countable α]
+    (hcol : Nonempty ((G.induce Uᶜ).Coloring α)) :
+    Nonempty (G.Coloring ℕ) := by
+  classical
+  have : Countable U := hU.to_subtype
+  obtain ⟨e, he⟩ := Countable.exists_injective_nat (U ⊕ α)
+  obtain ⟨c⟩ := hcol
+  refine ⟨SimpleGraph.Coloring.mk
+    (fun v => e (if hv : v ∈ U then Sum.inl ⟨v, hv⟩ else Sum.inr (c ⟨v, hv⟩)))
+    (fun {u v} huv => ?_)⟩
+  apply he.ne
+  by_cases hu : u ∈ U <;> by_cases hv : v ∈ U
+  · simp only [hu, hv, ↓reduceDIte, ne_eq, Sum.inl.injEq, Subtype.mk.injEq]
+    exact G.ne_of_adj huv
+  · simp [hu, hv]
+  · simp [hu, hv]
+  · simp only [hu, hv, ↓reduceDIte, ne_eq, Sum.inr.injEq]
+    exact c.valid huv
+
+/-- If a simple graph `G` is not countably colorable (`¬ Nonempty (G.Coloring ℕ)`), then for
+every `k : ℕ` there exists `m > 0` such that for every `q : ℕ` there are `q` pairwise disjoint
+finite vertex subsets of cardinality `m`, each inducing a subgraph that is not `k`-colorable.
+Use in Ramsey/Erdős–Hajnal–Szemerédi arguments to extract arbitrarily many disjoint copies of
+non-`k`-colorable (e.g., non-bipartite for `k = 2`) induced subgraphs of uniform finite size. -/
+theorem exists_arbitrarily_many_disjoint_not_colorable {V : Type*} (G : SimpleGraph V)
+    (hG : ¬ Nonempty (G.Coloring ℕ)) (k : ℕ) :
+    ∃ m : ℕ, 0 < m ∧ ∀ q : ℕ, ∃ f : Fin q → Finset V,
+      (∀ i, (f i).card = m) ∧
+      (∀ i, ¬ (G.induce (f i : Set V)).Colorable k) ∧
+      Pairwise (Function.onFun Disjoint f) := by
+  classical
+  let P (m q : ℕ) : Prop :=
+    ∃ f : Fin q → Finset V,
+      (∀ i, (f i).card = m) ∧
+      (∀ i, ¬ (G.induce (f i : Set V)).Colorable k) ∧
+      Pairwise (Function.onFun Disjoint f)
+  have hP0 : ∀ m, P m 0 := fun m =>
+    ⟨Fin.elim0, fun i => i.elim0, fun i => i.elim0, fun i => i.elim0⟩
+  have hex : ∃ m : ℕ, ∀ q : ℕ, P m q := by
+    by_contra hall
+    push Not at hall
+    let q : ℕ → ℕ := fun m => Nat.find (hall m)
+    have hq_spec : ∀ m, ¬ P m (q m) := fun m => Nat.find_spec (hall m)
+    have hq_pos : ∀ m, 0 < q m := fun m =>
+      Nat.pos_of_ne_zero (fun h0 => hq_spec m (h0 ▸ hP0 m))
+    have hP_prev : ∀ m, P m (q m - 1) := fun m =>
+      of_not_not (Nat.find_min (hall m) (Nat.sub_lt (hq_pos m) Nat.one_pos))
+    choose F hFcard hFnc hFdisj using hP_prev
+    let U : Set V := ⋃ m : ℕ, ⋃ i : Fin (q m - 1), (F m i : Set V)
+    have hU : U.Countable :=
+      Set.countable_iUnion fun m => Set.countable_iUnion fun i => (F m i).finite_toSet.countable
+    have hcol : (G.induce Uᶜ).Colorable k := by
+      by_contra hnot
+      obtain ⟨H, hHfin, hHnot⟩ :=
+        exists_finite_subgraph_not_colorable (G.induce Uᶜ) k hnot
+      let A : Finset V := hHfin.toFinset.image Subtype.val
+      have hAsub : (A : Set V) ⊆ Uᶜ := by
+        intro x hx
+        rcases Finset.mem_image.mp (Finset.mem_coe.mp hx) with ⟨y, _, rfl⟩
+        exact y.2
+      have hAnc : ¬ (G.induce (A : Set V)).Colorable k := by
+        rintro ⟨c⟩
+        refine hHnot ⟨SimpleGraph.Coloring.mk
+          (fun x => c ⟨x.1.1, Finset.mem_coe.mpr (Finset.mem_image.mpr
+            ⟨x.1, hHfin.mem_toFinset.mpr x.2, rfl⟩)⟩)
+          (fun {x y} hxy => c.valid (H.adj_sub hxy))⟩
+      let m := A.card
+      have hAdisj : ∀ j : Fin (q m - 1), Disjoint (F m j) A := by
+        intro j
+        rw [Finset.disjoint_left]
+        intro x hxj hxA
+        exact hAsub hxA (Set.mem_iUnion.mpr ⟨m, Set.mem_iUnion.mpr ⟨j, hxj⟩⟩)
+      let g : Fin (q m) → Finset V := fun i =>
+        if hi : i.1 < q m - 1 then F m ⟨i.1, hi⟩ else A
+      refine hq_spec m ⟨g, ?_, ?_, ?_⟩
+      · intro i
+        dsimp only [g]
+        split_ifs with hi
+        · exact hFcard m ⟨i.1, hi⟩
+        · rfl
+      · intro i
+        by_cases hi : i.1 < q m - 1
+        · have hgi : g i = F m ⟨i.1, hi⟩ := by simp [g, hi]
+          rw [hgi]
+          exact hFnc m ⟨i.1, hi⟩
+        · have hgi : g i = A := by simp [g, hi]
+          rw [hgi]
+          exact hAnc
+      · intro i j hij
+        change Disjoint (g i) (g j)
+        dsimp only [g]
+        by_cases hi : i.1 < q m - 1 <;> by_cases hj : j.1 < q m - 1
+        · simp only [hi, hj, ↓reduceDIte]
+          exact hFdisj m (fun h => hij (Fin.ext (Fin.mk.inj h)))
+        · simp only [hi, hj, ↓reduceDIte]
+          exact hAdisj ⟨i.1, hi⟩
+        · simp only [hi, hj, ↓reduceDIte]
+          exact (hAdisj ⟨j.1, hj⟩).symm
+        · exfalso
+          apply hij
+          exact Fin.ext (by omega)
+    exact hG (coloring_nat_of_countable_compl G U hU hcol)
+  obtain ⟨m, hm⟩ := hex
+  refine ⟨m, ?_, hm⟩
+  by_contra hm0
+  have hmz : m = 0 := by omega
+  obtain ⟨f, hcard, hnc, _⟩ := hm 1
+  have hf0 : f 0 = ∅ := Finset.card_eq_zero.mp (by rw [hcard 0, hmz])
+  have hx0 : ∀ x : (f 0 : Set V), False := fun ⟨v, hv⟩ => by
+    rw [hf0] at hv
+    simp at hv
+  exact hnc 0 ⟨SimpleGraph.Coloring.mk (fun x => (hx0 x).elim) (fun {x} => (hx0 x).elim)⟩
 
 end AquiferMemo
