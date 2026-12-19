@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-19（Erdős 862 `variants.lower_bound` 完了・verify L1・メモ 4 再利用・2 追加・friction 1 [費用 1]。36 `white_2022` は Plan でスキップ。次は `[3/3 規則]` `erdos:unproven:112`→完了後 16 回目ふりかえり。91 `nine` は 16:52 JST 以降に再申請）
+最終更新: 2026-12-19（`Q-LIB-1` / ADR 0033 パイロット完了: 外部カタログ 6 ソース 21,731 件・`catalog` 検索統合＋第 2 層シード `Memo/AnalyticNT.lean` 19 定理・`Memo/AdditiveComb.lean` 24 定理を verify L1 収録、単体テスト 182/182・検索回帰 31/31 全通過。次は `[3/3 規則]` `erdos:unproven:112`→完了後 16 回目ふりかえり。91 `nine` は 16:52 JST 以降に再申請）
 
 ## 目標と今の進め方
 
@@ -18,8 +18,8 @@
 
 ## 現在地
 
-- 動いているもの: MCP の `search`（goal・出典・名前・言葉。`AQUIFER_NL_MATHLIB=on` で Mathlib も対象、ADR 0023）、`check`（候補・`did_you_mean`・`deprecated`・欠落インスタンス）、`verify`、`get`・`expand`・`resolve`、試行の記録
-- 証明済み: `dogfood/*.lean`（52 ファイル）。メモは `dogfood/Memo/*.lean` の 22 分野・計 752 件（`search(source="memo")`）
+- 動いているもの: MCP の `search`（goal・出典・名前・言葉。`AQUIFER_NL_MATHLIB=on` で Mathlib も対象、ADR 0023。外部カタログ `source="catalog[:Topic]"` / `external_catalog` 21,731 件・Apache-2.0 6 ソース、ADR 0033）、`check`（候補・`did_you_mean`・`deprecated`・欠落インスタンス）、`verify`、`get`・`expand`・`resolve`、試行の記録
+- 証明済み: `dogfood/*.lean`（52 ファイル）。メモは `dogfood/Memo/*.lean` の 24 分野・計 795 件（`search(source="memo")`）
 - 進め方: [dogfood/README.md](../dogfood/README.md) 5a（役割別 subagent とモデル階層・Finish の `memo_sync.py` → 直接 `verify`・`memo:targets` 関連度順化・`metrics.py` 監視）
 
 ## 次の作業
@@ -27,8 +27,7 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [15 回目](retro/2026-12-19-2.md)）。
 
 1. 次:
-   - **新設検討（ユーザー起案、`Q-LIB-1`）**: Palomar / `formal-papers` 等の Apache-2.0・MIT 公開証明から汎用補題を抽出する初期 DB（読み取り専用カタログ案 A / 少数精鋭シード抽出案 B の設計・ソース調査・ADR・小規模パイロット）。詳細は [docs/open-questions.md](open-questions.md) `Q-LIB-1`
-   - **`[3/3 規則]`** `search(source="erdos:unproven:112")` から番号順で最初の未証明 `research solved` 主張を選ぶ（完了後、[16 回目のふりかえり](retro/README.md)）
+   - **`[3/3 規則]`** `search(source="erdos:unproven:112")` から番号順で最初の未証明 `research solved` 主張を選ぶ（完了後、[16 回目のふりかえり](retro/README.md)で ADR 0033 パイロットの再利用効果と Palomar/`TauCeti` 拡張可否も確認）
    - 2026-12-19 16:52 JST 以降（Palomar 429 レート制限解除後）: `submit.py nyapicom/erdos91-nine c8977ea12674f14c2ae00ed2601557576f638577` を実行して 91 `nine` を再申請（修正・CI・preflight `50435890327` `status: pass` 済み）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）

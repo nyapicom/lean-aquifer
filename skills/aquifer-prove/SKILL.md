@@ -24,6 +24,7 @@ Adapted from `lean4-skills` for Aquifer. Operational loop rules live in [dogfood
 | Half-remembered Mathlib/memo name | `search(name="IsEquivalent tendsto_div")` |
 | API of one module or namespace | `search(module="StieltjesFunction", name="measure")` |
 | Memo topics / entries & append point | `search(source="memo")` / `search(source="memo:<Topic>", name=...)` |
+| External Apache-2.0/MIT catalog (unverified; port & `verify L1` to promote) | `search(source="catalog")` / `search(source="catalog:<Topic>", name=...)` (also attached as `external_catalog` on `search(query=...)`) |
 | Problem prior art & statements | `search(source="erdos:90")` (compact) → `search(source="erdos:90", name="<tail>")` for 1 row's details |
 | Target selection | `search(source="erdos:unproven:<N>")` / `search(source="memo:targets:<N>")` |
 | Full type / definition / proof body | `get(id_or_name=...)` / `get(id_or_name=..., fields=["proof_body"])` |

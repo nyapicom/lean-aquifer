@@ -49,6 +49,7 @@
 | [0030](0030-finish-memo-subagent-size-normalized-metrics.md) | Finish のメモの移動を subagent に任せ、問題ごとの数を証明の大きさで割る | Accepted |
 | [0031](0031-fix-cycle-subagents-compact-source-search-library-topic.md) | 改修の周を subagent に任せ、出典検索を既定で小さくし、3 問に 1 問は図書館を試す題材にする | Accepted（決定 1 は 0032 で置き換え） |
 | [0032](0032-token-efficient-workflow.md) | パフォーマンスを保ちつつ総トークン消費を抑えるワークフロー再設計（総トークン計測、役割別 subagent とモデル階層、改修バッチ化、MCP スキーマ・文書圧縮、PDF テキスト優先） | Accepted |
+| [0033](0033-external-library-two-layer-bootstrap.md) | 外部公開証明からの図書館 2 層ブートストラップ（読み取り専用外部カタログ `corpus="catalog"`＋未開拓分野の少数精鋭 `verify L1` シード） | Accepted |
 
 ## 雛形
 

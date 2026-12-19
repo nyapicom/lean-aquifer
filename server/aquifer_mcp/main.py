@@ -24,6 +24,7 @@ from mcp.types import TextContent
 
 from .attempts import Attempts
 from . import calls, hot
+from .catalog import CatalogIndex
 from . import memo, partial, targets, terms
 from .prior_art import attach as attach_prior_art, mark_work, prior_art
 from .renames import renames
@@ -47,7 +48,7 @@ uses, and `check` to verify your file. Results are only as good as their verific
 
 INSTRUCTIONS = """Aquifer connects Lean 4 + Mathlib results, your memo library, and prior art to the proof you are working on.
 - `check(file, only=…, imports=…)`: fast resident elaboration; errors carry actionable notes (`did_you_mean`, `differs`, `signatures`, `library_fixes`, `note_*`), open goals carry `suggestions` and `related_by_meaning`.
-- `search`: find by `query=` (plain English/formula), `name=`, `module=`, or `source=` (`erdos:N`, `erdos:unproven:N`, `memo`, `memo:<Topic>`, `memo:targets`). Prefer compact calls (`name=` over `detail=True`; `detail` is a bool `True`/`False`).
+- `search`: find by `query=` (plain English/formula), `name=`, `module=`, or `source=` (`erdos:N`, `erdos:unproven:N`, `memo`, `memo:<Topic>`, `memo:targets`, `catalog`, `catalog:<Topic>`). Prefer compact calls (`name=` over `detail=True`; `detail` is a bool `True`/`False`).
 - `get(id_or_name=..., fields=...)`: full type, axioms, and definition/proof source (`fields=["proof_body"]`).
 - `verify(file, declaration)`: fresh standalone compile and axiom audit before finishing."""
 
@@ -57,6 +58,7 @@ mcp = FastMCP("aquifer", instructions=None if instruction_mode == "off" else
               LEGACY_INSTRUCTIONS if instruction_mode == "legacy" else INSTRUCTIONS)
 lexical = LexicalIndex()
 nl_index = NLIndex()
+catalog_index = CatalogIndex()
 lean: LeanServer
 attempts: Attempts
 source_roots: dict[str, str] = {}  # corpus -> directory of its Lean sources
@@ -187,7 +189,7 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
     - `module`: module ("Mathlib.Order.LeftRightLim") or namespace ("StieltjesFunction") listing; add `name` (≤50 matches) or `detail=True` (≤100) to include types/values.
     - `source`:
       - Problem ID ("erdos:90", "imo:2024:2"): compact summary by default (counts/flags for `prior_art`, `palomar`, `upstream_pr`, `upstream_formal_proof`, `public_proofs*`, `work_proof`). Pass `name="<tail>"` for one row's full details (doc, statement, definitions, links) instead of `detail=True`.
-      - Memo: `"memo"` (topics), `"memo:<Topic>"` (entries with types/values + `layout`; filter with `name`, page with `limit`/`offset`).
+      - Memo / External catalog: `"memo"` / `"memo:<Topic>"` (verified memo entries + `layout`), `"catalog"` / `"catalog:<Topic>"` (read-only external Apache-2.0/MIT catalog, unverified; filter with `name`, page with `limit`/`offset`).
       - Targets (unproven `research solved`): `"erdos:unproven[:N[..M]]"`, `"memo:targets[:Topic][:N[..M]]"`.
     - `goal`: closed Lean proposition (`opens`, `mode`: auto/type/lexical); unifies conclusion (`hint`, `new_goals`).
     - `limit` (default 10), `offset`, `detail` (bool `True`/`False`, not a string; full text/links, keep `False` by default).
@@ -196,7 +198,7 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
         return finish({"ok": False, "error": "cannot set both proved_only and unproven_only"})
     unproven_spec = targets.parse_unproven_source(source) if source else None
     memo_target_spec = targets.parse_memo_targets_source(source) if source else None
-    paged_source = bool(source and not module and source != "memo")
+    paged_source = bool(source and not module and source not in ("memo", "catalog"))
     if offset < 0 or (offset and not paged_source):
         return finish({"ok": False, "error": "offset must be nonnegative and is only used for source listings"})
     if module:
@@ -221,6 +223,10 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
             nl_index, lean, source_roots["memo"], memo_target_spec, categories, external_proofs, prior_art,
             source, limit, offset=offset, name=name, detail=detail, category=category,
             source_roots=source_roots))
+    if source and (source == "catalog" or source.startswith("catalog:")):
+        if not 1 <= limit <= 200:
+            return finish({"ok": False, "error": "limit between 1 and 200 for source search"})
+        return finish(catalog_index.listing(source, limit=limit, name=name, detail=detail, offset=offset))
     if source and (source == "memo" or source.startswith("memo:")) and "memo" in source_roots:
         if not 1 <= limit <= 200:
             return finish({"ok": False, "error": "limit between 1 and 200 for source search"})
@@ -554,7 +560,13 @@ async def search_inner(goal, source, query, opens, limit, mode, proved_only, nam
             if unproven_only:
                 options["unproven_only"] = True
                 options["external_proofs"] = external_proofs
-            return {"ok": True, "results": await nl_index.search(lean, query, limit, proved_only, **options)}
+            res = await nl_index.search(lean, query, limit, proved_only, **options)
+            out: dict = {"ok": True, "results": res}
+            if category is None and not unproven_only:
+                ext_hits = catalog_index.search(query, limit=min(3, limit))
+                if ext_hits:
+                    out["external_catalog"] = ext_hits
+            return out
         except (ValueError, sqlite3.Error) as exc:
             return {"ok": False, "error": str(exc)}
     if goal:
@@ -2309,6 +2321,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--work-dir", help="proof work files (dogfood/*.lean) shown as `work_proof`")
     p.add_argument("--prior-art", help="public repositories by problem (ingest/prior_art_sync.py)")
     p.add_argument("--prior-art-cache", help="cache of GitHub code searches; without it none are run")
+    p.add_argument("--external-catalog", help="read-only external lemma catalog NDJSON (ingest/external_catalog_sync.py)")
     p.add_argument("--attempts", required=True)
     return p.parse_args(argv)
 
@@ -2350,6 +2363,7 @@ def setup(a: argparse.Namespace, keep=None) -> None:
     renames.configure(os.path.dirname(prior_art.index_path) if prior_art.index_path else None)
     nl_index.denied = set(a.deny_source)
     nl_index.summaries = load_summaries(a.nl_summaries)
+    catalog_index.configure(getattr(a, "external_catalog", None))
     # Mathlib's docstrings in the natural-language search; off by default so that the recorded
     # benchmark conditions (ADR 0011/0014) stay as they were
     nl_index.mathlib = os.environ.get("AQUIFER_NL_MATHLIB", "off") == "on" and \

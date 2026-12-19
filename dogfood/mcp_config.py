@@ -50,6 +50,9 @@ j = args.index("--attempts")
 args[j:j] = ["--work-dir", HERE, "--prior-art-cache", os.path.abspath(os.path.join(serve, "prior-art-cache.json"))]
 if os.path.exists(os.path.join(serve, "prior-art.ndjson")):
     args[j:j] = ["--prior-art", os.path.abspath(os.path.join(serve, "prior-art.ndjson"))]
+# read-only external lemma catalog (ADR 0033, Layer 1)
+if os.path.exists(os.path.join(serve, "external-catalog.ndjson")):
+    args[j:j] = ["--external-catalog", os.path.abspath(os.path.join(serve, "external-catalog.ndjson"))]
 if sys.argv[1:2] == ["--codex"]:
     # Use the installed server environment directly so Codex does not need uv's cache.
     server_dir = os.path.join(os.path.dirname(HERE), "server")
