@@ -390,3 +390,64 @@ class MemoAndAliasTests(unittest.IsolatedAsyncioTestCase):
         idx.load(DOCS + other + [one])
         res = [r["name"] for r in await idx.search(None, "erdos 16 variant six primes of the covering", 5)]
         self.assertEqual(res[:3], ["Covering.prime_0", "Covering.prime_1", "Covering.prime_2"])
+
+    async def test_memo_boost_requires_idf_coverage(self):
+        # Generic/high-DF words shared across many docs must not boost an off-topic memo above
+        # a Mathlib theorem matching the query's rare/specific terms, while a genuine memo
+        # covering the specific terms still gets boosted.
+        filler = [
+            {"name": f"Filler.gen_{i}", "corpus": "compfiles", "status": "proved", "module": "M",
+             "doc": "Finite set property over intervals equals product with epsilon, delta, and prime factors."}
+            for i in range(25)
+        ]
+        mathlib_measure = {
+            "name": "MeasureTheory.exists_pos_setLIntegral_lt_of_measure_lt",
+            "corpus": "compfiles", "status": "proved", "module": "Mathlib.MeasureTheory.Integral",
+            "doc": "Absolutely continuous finite measure of a set in terms of epsilon and delta.",
+        }
+        generic_memo = {
+            "name": "AquiferMemo.flatten_translate",
+            "corpus": "memo", "status": "proved", "module": "AquiferMemo.Plane",
+            "doc": "Affine flattening of any finite set with pairwise slopes within epsilon and delta.",
+        }
+        mathlib_totient = {
+            "name": "Nat.totient_mul_prod_primeFactors",
+            "corpus": "compfiles", "status": "proved", "module": "Mathlib.Data.Nat.Totient",
+            "doc": "Totient formula as a product over prime factors.",
+        }
+        generic_nt_memo = {
+            "name": "AquiferMemo.AnalyticNT.sum_Icc_card_primeFactors_eq",
+            "corpus": "memo", "status": "proved", "module": "AquiferMemo.AnalyticNT",
+            "doc": "First moment of prime factors count over finite intervals.",
+        }
+        specific_totient_memo = {
+            "name": "AquiferMemo.totient_eq_mul_prod",
+            "corpus": "memo", "status": "proved", "module": "AquiferMemo.Totient",
+            "doc": "Euler totient divided by n equals the product over prime factors. "
+                   "Longer reusable note describing how to rewrite the ratio cleanly in proofs "
+                   "with multiple extra sentences so BM25 length normalization penalizes it.",
+        }
+        idx = NLIndex()
+        idx.load(filler + [mathlib_measure, generic_memo, mathlib_totient, generic_nt_memo])
+        res_m = [r["name"] for r in await idx.search(
+            None, "absolutely continuous finite measure: Lebesgue measure of a set is small (epsilon delta)", 5)]
+        self.assertEqual(res_m[0], "MeasureTheory.exists_pos_setLIntegral_lt_of_measure_lt")
+        self.assertNotIn("AquiferMemo.flatten_translate", res_m[:2])
+
+        # (a) Off-topic memo matching only generic "prime"/"factors" does not outrank Mathlib totient
+        res_t1 = [r["name"] for r in await idx.search(
+            None, "totient of n divided by n equals product over prime factors", 5)]
+        self.assertEqual(res_t1[0], "Nat.totient_mul_prod_primeFactors")
+        self.assertLess(res_t1.index("Nat.totient_mul_prod_primeFactors"),
+                        res_t1.index("AquiferMemo.AnalyticNT.sum_Icc_card_primeFactors_eq")
+                        if "AquiferMemo.AnalyticNT.sum_Icc_card_primeFactors_eq" in res_t1 else 99)
+
+        # (b) Genuine memo matching specific query terms ("totient", "divided", "product", "prime", "factors")
+        # still receives the boost despite a longer docstring
+        idx.load(filler + [mathlib_totient, generic_nt_memo, specific_totient_memo])
+        res_t2 = [r["name"] for r in await idx.search(
+            None, "totient of n divided by n equals product over prime factors", 5)]
+        self.assertIn("AquiferMemo.totient_eq_mul_prod", res_t2[:2])
+        self.assertLess(res_t2.index("AquiferMemo.totient_eq_mul_prod"),
+                        res_t2.index("AquiferMemo.AnalyticNT.sum_Icc_card_primeFactors_eq")
+                        if "AquiferMemo.AnalyticNT.sum_Icc_card_primeFactors_eq" in res_t2 else 99)

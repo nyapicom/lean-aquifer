@@ -13,9 +13,12 @@ Ranking is BM25 (SQLite FTS5, English stemming), with per-field weights. No mode
 cost; embeddings or AI-written summaries can be added later without changing the tool.
 """
 import asyncio
+import functools
 import json
+import math
 import re
 import sqlite3
+import threading
 import unicodedata
 
 from .lexical import terms
@@ -47,9 +50,14 @@ MEMO_WEIGHT = 2.0
 MEMO_POOL = 200
 MEMO_DEPTH = 3
 MEMO_COLUMNS = "{words summary uses doc type}"
-# and only an entry whose own text matches at least this many distinct words of the query: the
-# Bose–Chowla entries matched only "prime" of a covering-congruence goal and took the top 3
+# and only an entry whose own text matches at least `MEMO_MIN_TERMS` distinct words,
+# `MEMO_MIN_COV` of the query's IDF weight, and `MEMO_MIN_REL_COV` of the best match's
+# coverage: entries matching only generic terms ("finite", "set", "prime", "factors") must not
+# displace theorems that cover much more of the query, while synonyms/phrasing differences
+# ("orthonormal basis" vs "unit vector orthogonal") keep `rel_cov` near 1.0
 MEMO_MIN_TERMS = 2
+MEMO_MIN_COV = 0.25
+MEMO_MIN_REL_COV = 0.70
 # adjacent word pairs of the query found adjacent in a document: usual names are phrases
 # ("incenter-excenter lemma", "angle bisector", "sum of two squares")
 PHRASE_WEIGHT = 1.0
@@ -273,6 +281,24 @@ def mathlib_doc(d: dict) -> dict:
             "sym_type": d.get("tokens") or ""} | extra
 
 
+_STEM_LOCK = threading.Lock()
+_STEM_CONN: sqlite3.Connection | None = None
+
+
+@functools.lru_cache(maxsize=4096)
+def _fts_stems(word: str) -> tuple[str, ...]:
+    """Tokenize and stem one query word with the same FTS5 tokenizer as `nl`."""
+    global _STEM_CONN
+    with _STEM_LOCK:
+        if _STEM_CONN is None:
+            _STEM_CONN = sqlite3.connect(":memory:", check_same_thread=False)
+            _STEM_CONN.execute("CREATE VIRTUAL TABLE s USING fts5(x, tokenize='porter unicode61 remove_diacritics 2')")
+            _STEM_CONN.execute("CREATE VIRTUAL TABLE sv USING fts5vocab(s, row)")
+        _STEM_CONN.execute("DELETE FROM s")
+        _STEM_CONN.execute("INSERT INTO s VALUES (?)", (word,))
+        return tuple(r[0] for r in _STEM_CONN.execute("SELECT term FROM sv"))
+
+
 class NLIndex:
     def __init__(self, denied_sources: set[str] | None = None, summaries: dict | None = None,
                  mathlib: bool = False):
@@ -312,6 +338,7 @@ class NLIndex:
         db.execute("CREATE VIRTUAL TABLE sym USING fts5(name UNINDEXED, tokens)")
         db.execute("CREATE VIRTUAL TABLE nm USING fts5(name UNINDEXED, words, type_words, "
                    "tokenize='porter unicode61 remove_diacritics 2')")
+        db.execute("CREATE VIRTUAL TABLE nl_vocab USING fts5vocab(nl, row)")
         for d in docs:
             desc = self.summaries.get(d["name"], "")
             if isinstance(desc, str):
@@ -401,19 +428,50 @@ class NLIndex:
         self.served_version = version
         self.memo_modules = {d["name"]: d.get("module") or "" for d in served_docs if d.get("corpus") == "memo"}
 
-    def memo_matches(self, memo: list[str], q: str, db=None) -> list[str]:
-        """The memo entries among `memo` whose own text (`MEMO_COLUMNS`) matches at least
-        `MEMO_MIN_TERMS` distinct terms of the word query `q`."""
-        if not memo:
-            return []
+    def memo_coverage(self, memo: list[str], q: str, db=None,
+                      refs: list[str] | None = None) -> tuple[dict[str, float], float]:
+        """IDF-weighted query coverage in `[0, 1]` for each memo entry whose own text
+        (`MEMO_COLUMNS`) matches at least `MEMO_MIN_TERMS` distinct terms of `q`, together with
+        the maximum coverage seen across `memo` and `refs`."""
+        if not memo or not q:
+            return {}, 0.0
         conn = self.db if db is None else db
-        marks = ", ".join("?" * len(memo))
-        count = dict.fromkeys(memo, 0)
+        n_docs = conn.execute("SELECT max(rowid) FROM nl").fetchone()[0] or 1
+        has_vocab = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE name = 'nl_vocab'").fetchone() is not None
+        weights: dict[str, float] = {}
         for term in q.split(" OR "):
+            word = term.strip('"')
+            if has_vocab:
+                df = max((r[0] for st in _fts_stems(word)
+                          for r in conn.execute("SELECT doc FROM nl_vocab WHERE term = ?", (st,))), default=0)
+            else:
+                df = conn.execute("SELECT count(*) FROM nl WHERE nl MATCH ?", (term,)).fetchone()[0]
+            if df > 0:
+                weights[term] = math.log1p(n_docs / df)
+        total_idf = sum(weights.values())
+        if total_idf <= 0:
+            return {}, 0.0
+        candidates = list(dict.fromkeys([*memo, *(refs or ())]))
+        marks = ", ".join("?" * len(candidates))
+        count = dict.fromkeys(candidates, 0)
+        matched_idf = dict.fromkeys(candidates, 0.0)
+        for term, w in weights.items():
             for (name,) in conn.execute(f"SELECT name FROM nl WHERE nl MATCH ? AND name IN ({marks})",
-                                        (f"{MEMO_COLUMNS} : {term}", *memo)):
+                                        (f"{MEMO_COLUMNS} : {term}", *candidates)):
                 count[name] += 1
-        return [m for m in memo if count[m] >= MEMO_MIN_TERMS]
+                matched_idf[name] += w
+        best_cov = max((matched_idf[c] / total_idf for c in candidates), default=0.0)
+        covs = {m: matched_idf[m] / total_idf for m in memo if count[m] >= MEMO_MIN_TERMS}
+        return covs, best_cov
+
+    def memo_matches(self, memo: list[str], q: str, db=None,
+                     refs: list[str] | None = None) -> list[str]:
+        """The memo entries among `memo` whose own text (`MEMO_COLUMNS`) meets `MEMO_MIN_TERMS`,
+        `MEMO_MIN_COV`, and `MEMO_MIN_REL_COV` of the best match's coverage."""
+        covs, best_cov = self.memo_coverage(memo, q, db=db, refs=refs)
+        floor = max(MEMO_MIN_COV, MEMO_MIN_REL_COV * best_cov)
+        return [m for m, cov in covs.items() if cov >= floor]
 
     async def search(self, lean, query: str, limit: int, proved_only: bool = False,
                      parts: tuple[str, ...] = ("words", "symbols", "phrases"),
@@ -445,23 +503,6 @@ class NLIndex:
                 (q, max(depth, PHRASE_AMONG, MEMO_POOL)))]
             for r, name in enumerate(word_ranked[:depth]):
                 scores[name] = scores.get(name, 0) + WORD_WEIGHT / (RRF_K + r + 1)
-            if not scoped:
-                pool = set(word_ranked[:MEMO_POOL])
-                preferred = set(imports or [])
-                imported = {name for name, module in self.memo_modules.items() if module in preferred}
-                eligible = self.memo_matches(
-                    [name for name in self.memo_modules if name in pool or name in imported], q, db=db)
-                # An explicitly imported memo can score even outside the global word ranking.
-                for scope in (pool, imported):
-                    matches = [name for name in eligible if name in scope]
-                    if not matches:
-                        continue
-                    marks = ", ".join("?" * len(matches))
-                    for r, (name,) in enumerate(db.execute(
-                            f"SELECT name FROM nl WHERE nl MATCH ? AND name IN ({marks}) "
-                            f"ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?",
-                            (f"{MEMO_COLUMNS} : ({q})", *matches, MEMO_DEPTH))):
-                        scores[name] = scores.get(name, 0) + MEMO_WEIGHT / (RRF_K + r + 1)
         nm_ranked: list[str] = []
         if q and NAME_WEIGHT and not scoped:
             nm_ranked = [name for (name,) in db.execute(
@@ -469,6 +510,26 @@ class NLIndex:
                 (q, max(depth, PHRASE_AMONG)))]
             for r, name in enumerate(nm_ranked[:depth]):
                 scores[name] = scores.get(name, 0) + NAME_WEIGHT / (RRF_K + r + 1)
+        if q and not scoped:
+            pool = set(word_ranked[:MEMO_POOL])
+            preferred = set(imports or [])
+            imported = {name for name, module in self.memo_modules.items() if module in preferred}
+            covs, best_cov = self.memo_coverage(
+                [name for name in self.memo_modules if name in pool or name in imported],
+                q, db=db, refs=word_ranked[:20] + nm_ranked[:10])
+            pool_floor = max(MEMO_MIN_COV, MEMO_MIN_REL_COV * best_cov)
+            # An explicitly imported memo can score even outside the global word ranking.
+            for scope, min_cov in ((pool, pool_floor), (imported, MEMO_MIN_COV)):
+                matches = [name for name, cov in covs.items() if name in scope and cov >= min_cov]
+                if not matches:
+                    continue
+                marks = ", ".join("?" * len(matches))
+                for r, (name,) in enumerate(db.execute(
+                        f"SELECT name FROM nl WHERE nl MATCH ? AND name IN ({marks}) "
+                        f"ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?",
+                        (f"{MEMO_COLUMNS} : ({q})", *matches, MEMO_DEPTH))):
+                    rel = min(1.0, covs[name] / best_cov) if best_cov > 0 else 1.0
+                    scores[name] = scores.get(name, 0) + MEMO_WEIGHT * (rel ** 2) / (RRF_K + r + 1)
         pq = phrase_query(query) if "phrases" in parts else ""
         if pq and (q == "" or word_ranked):
             # among the word matches only: a document that matches one phrase of the query and
