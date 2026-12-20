@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-20（ふりかえり 18 完了・[related-systems.md](related-systems.md) 3 回周期更新・`aquifer-fixer` 分割規則と `metrics.py` `s_max>180k` 監視を追加。次は改修の周 33 → `[1/3 規則]`）
+最終更新: 2026-12-20（改修の周 33 完了: `nl.py` `MEMO_BOOST` の IDF 被覆率補正で `search_regress.py` 33/33 回復・候補 0 件。次は `[1/3 規則]`）
 
 ## 目標と今の進め方
 
@@ -27,14 +27,11 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [18 回目](retro/2026-12-20-2.md)）。
 
 1. 次（1 セッション 1 仕事）:
-   - **改修の周 33**（`aquifer-fixer` 1 バッチ・`Model="flash"`）：下の `[2|4] [Try]`（`search(query=...)` の `MEMO_BOOST` による Mathlib 定番定理押し出し・`search_regress.py` 31/33 回復）を直す。
-   - **その後**: **`[1/3 規則]`** `search(source="erdos:unproven:122")`（番号順で次未証明主張を選定して Plan）。
+   - **`[1/3 規則]`** `search(source="erdos:unproven:122")`（番号順で次未証明主張を選定して Plan）。
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
-- `[2|4]` `[Try]` `search(query=...)` の `MEMO_BOOST`（2.0×）が 821 件規模のメモの汎用語（`"finite"`・`"set"`・`"epsilon"`・`"delta"`・`"prime"`・`"factors"` 等）を押し上げ、Mathlib 定番定理を追い出している（`search_regress.py` 33/33 → 32/33 → **31/33**。測度論クエリで平面幾何 `AquiferMemo.flatten_translate` が 1 位、totient クエリで `sum_Icc_card_primeFactors_eq` が 3 位。`server/aquifer_mcp/nl.py` のメモ押し上げ条件・倍率・広義語判定を見直し 33/33 回復、ふりかえり 18）
-
-（周 19〜32 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)）。
+（なし。周 19〜33 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)）。
 
 ### 投稿の進行
 
