@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-20（**`[1/3 規則]`** `Erdos121.erdos_121.variants.three` Finish 完了・`verify L1` 通過（メモ 2 件再利用・12 件追加、`AnalyticNT` + 新規 `Squarefree`、既存公開証明ありのため投稿見送り）。次は `[2/3 仮説: 図書館]`）
+最終更新: 2026-12-20（**`[2/3 仮説: 図書館]`** `Erdos864.erdos_864.variants.lower_bound` Plan 完了・`dogfood/Erdos864Lower.lean` 1 節 3 `sorry` 骨格 `check` 通過。次は Work + Finish）
 
 ## 目標と今の進め方
 
@@ -27,7 +27,7 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [17 回目](retro/2026-12-20.md)）。
 
 1. 次（1 セッション 1 仕事）:
-   - **`[2/3 仮説: 図書館]`**: 改修後の `memo:targets`（および新規・拡充トピック `Squarefree` / `AnalyticNT` / `AdditiveComb` / `SidonSumset` / `LebesgueDensity`）上位から要の道具にメモが当たる未証明主張を 1 件選定して Plan（5 件超の精査は `flash` subagent へ委譲）。
+   - **`[2/3 仮説: 図書館]`**: `dogfood/Erdos864Lower.lean`（`Erdos864.erdos_864.variants.lower_bound`、Section 1 の 3 補題）の Work + Finish（`memo-mover` + `memo_sync.py` + `verify L1`、開いた `upstream_pr` #8281 ありのため投稿見送り）。
    - **その後**: `[3/3 規則]` → ふりかえり 18 回目。
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
