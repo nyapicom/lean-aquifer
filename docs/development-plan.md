@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-21（**Erdős 124 `erdos124.zero` 完了**（`[1/3 規則]`・`verify L1`・新規メモ `CompleteSeq` 3 件追加、合計 30 分野・824 件）。次は `[2/3 仮説: 図書館]` Plan）
+最終更新: 2026-12-21（**Erdős 348 `erdos_348` Plan 完了**（`[2/3 仮説: 図書館]`、`search(source="memo:targets:CompleteSeq")` 1 位、`dogfood/Erdos348.lean` 4 節・18 `sorry`、主定理は骨組みから証明済み）。次は `[2/3 仮説: 図書館]` Work 節 1〜4 + Finish）
 
 ## 目標と今の進め方
 
@@ -27,8 +27,8 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [18 回目](retro/2026-12-20-2.md)）。
 
 1. 次（1 セッション 1 仕事）:
-   - **`[2/3 仮説: 図書館]` Plan**: `search(source="memo:targets:<Topic>")`（新規 `CompleteSeq` 等の拡充トピック優先、5 件超の精査は `flash` subagent に委譲）から次問を選定し Plan まで完了する（Plan 後ハード停止）。
-   - **その後**: `[2/3 仮説: 図書館]` Work + Finish → `[3/3 規則]` → ふりかえり 19。
+   - **`[2/3 仮説: 図書館]` Work + Finish**: `dogfood/Erdos348.lean`（4 節・18 `sorry`）を `lean-worker`（`Model="flash"` 既定; 節 3 の `state_transition` / `central_interval_of_unbounded` は必要に応じ分割または `inherit`）で証明し、Finish（`memo-mover` で一般補題を `Memo/CompleteSeq.lean` 等へ抽出 → `memo_sync.py` → `verify L1` → 記録・投稿判断）まで完了する。
+   - **その後**: `[3/3 規則]` → ふりかえり 19。
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
