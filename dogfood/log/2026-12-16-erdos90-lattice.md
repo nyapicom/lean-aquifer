@@ -225,3 +225,4 @@ fixed_now: 0
 ### 2026-12-19 上流へのリンク
 
 - `registered_url` は `PALOMAR-2026-12-19-000138`（`https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-19-000138&version=1`、2026-12-19 11:02 UTC 登録）。上流 `main`（`ea085ee`）の `90.lean` および `unitDistNum`/`ℝ²` 定義に変更・競合 PR ともないことを確認し、`sawin_lattice_reduction` に `formal_proof using lean4 at` を足してローカルビルド（`lake build FormalConjectures/ErdosProblems/90.lean`）を通したうえで PR [#10831](https://github.com/google-deepmind/formal-conjectures/pull/10831)（ブランチ `nyapicom:erdos90-palomar`、commit `9f6902b`）を作成した
+- 2026-12-19 21:51 UTC: PR [#10831](https://github.com/google-deepmind/formal-conjectures/pull/10831) がマージされた（2026-12-20 ふりかえり 17 で確認）。

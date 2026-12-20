@@ -63,6 +63,7 @@
   - 修正（`Model="flash"` subagent）: `formalization.yaml`・`README.md`・`Challenge.lean`・`Solution.lean`・`Erdos97ThreeUnitDistance/Proof.lean` の docstring/記述のみを更新し（Lean の宣言・型・証明本体は変更なし）、選択定理（点数未指定）と 20 点 witness の分離、`sources[0].relationship: "independently-proves"`、および 30 辺全域部分グラフ（最小次数 ≥3、残余ペア未検証）の正確な表現へ統一。ローカル `lake build`・`check-lean-sources.py`・Ruby 検証（16 runs / 83 assertions）・`formalization.yaml` v0.4 スキーマ検証を全通過。
   - `publish-reviewer`（`Model="flash"`・読み取り専用）: blocking 不一致 0 件（`"No mismatches found."`）。
   - CI（4m14s）および Palomar 事前検査（run `50435916555`、6m18s、`status: pass`、エラー 0・警告 0）通過後、再申請完了: submission `oqkkshkzeggs`（トークンは `/Users/admin/g/erdos30-preflight/secret/access_token.oqkkshkzeggs` に保存・非表示、検証用タグと秘密 gist は削除済み）。
+- Palomar 審査通過・自動登録申請（2026-12-20 ふりかえり 17 で確認、`PUBLISH.md` §3 包括了承）: `oqkkshkzeggs` は `review-ready`（2026-12-19 15:56 UTC、`codex:gpt-6.2-sol`、`blocking_problems_identified: false`・`has_nonblocking_warnings: false`・コメントなし）。直前に `GET /api/review` の `review_sha256`（`6761217f…`）を確認して `POST /register` 送信（`{"ok":true}`）。`registered_url` 発行待ち（発行後に上流 PR を自動作成する）。
 - 投稿時の friction: なし（上流定義・メモの転写は `# aquifer-copy:` で通過）。
 
 ## 数字

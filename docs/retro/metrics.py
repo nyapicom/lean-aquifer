@@ -303,14 +303,14 @@ def parse_jsonl_metrics(f: Path) -> dict:
 
 def merge_metrics(items: list[dict]) -> dict:
     merged: dict = {
-        "turns": 0, "in": 0, "cc": 0, "cr": 0, "out": 0, "peak": 0, "eff": 0.0,
+        "turns": 0, "in": 0, "cc": 0, "cr": 0, "out": 0, "peak": 0, "eff": 0.0, "top_eff": 0.0,
         "models": Counter(), "chars": {}, "images": 0,
         "tool_turns": 0, "serial_turns": 0, "spikes": 0, "spike_cc": 0,
     }
     for it in items:
-        for k in ("turns", "in", "cc", "cr", "out", "eff", "images",
+        for k in ("turns", "in", "cc", "cr", "out", "eff", "top_eff", "images",
                   "tool_turns", "serial_turns", "spikes", "spike_cc"):
-            merged[k] += it[k]
+            merged[k] += it.get(k, 0)
         merged["peak"] = max(merged["peak"], it["peak"])
         merged["models"].update(it["models"])
         for tk, (ch, cnt) in it["chars"].items():
@@ -441,9 +441,10 @@ def parse_agy_transcript(f: Path, conv_id: str) -> tuple[dict, str, list[str]]:
                             if cid != conv_id and cid not in subs:
                                 subs.append(cid)
     eff = inp + 0.1 * cr + 5.0 * out
+    top_eff = eff if any(is_top_tier_model(mdl) for mdl in models) else 0.0
     m = {
         "turns": turns, "in": inp, "cc": 0, "cr": cr, "out": out, "peak": peak, "eff": eff,
-        "models": models, "chars": chars, "images": 0,
+        "top_eff": top_eff, "models": models, "chars": chars, "images": 0,
         "tool_turns": tool_turns, "serial_turns": serial_turns, "spikes": 0, "spike_cc": 0,
     }
     return m, first_type, subs
@@ -542,7 +543,8 @@ def agy_part(n: int) -> None:
         top_t = sum(cnt for mdl, cnt in gt["models"].items() if is_top_tier_model(mdl))
         non_top_pct = 100.0 * (gt["turns"] - top_t) / gt["turns"] if gt["turns"] else 0.0
         print(f"summary ({len(all_parent)} sessions): eff={gt['eff'] / 1e6:.2f}M "
-              f"(parent {gp['eff'] / 1e6:.2f}M, subs {gs['eff'] / 1e6:.2f}M / {100 * gs['eff'] / ge:.0f}%)")
+              f"(parent {gp['eff'] / 1e6:.2f}M, subs {gs['eff'] / 1e6:.2f}M / {100 * gs['eff'] / ge:.0f}%; "
+              f"top {gt['top_eff'] / 1e6:.2f}M, nonTop {(gt['eff'] - gt['top_eff']) / 1e6:.2f}M / {100 * (gt['eff'] - gt['top_eff']) / ge:.0f}%)")
         print(f"  cost mix: input {100 * gt['in'] / ge:.0f}%, "
               f"cache_read {100 * 0.1 * gt['cr'] / ge:.0f}%, "
               f"output {100 * 5.0 * gt['out'] / ge:.0f}%")
@@ -555,7 +557,9 @@ def agy_part(n: int) -> None:
             s_top = sum(cnt for mdl, cnt in st["models"].items() if is_top_tier_model(mdl))
             s_non = 100.0 * (st["turns"] - s_top) / st["turns"] if st["turns"] else 0.0
             s_ser = 100.0 * st["serial_turns"] / st["tool_turns"] if st["tool_turns"] else 0.0
-            print(f"  since {last_retro.name} ({len(since_parent)} sessions): eff={st['eff'] / 1e6:.2f}M, "
+            ste = st["eff"] or 1.0
+            print(f"  since {last_retro.name} ({len(since_parent)} sessions): eff={st['eff'] / 1e6:.2f}M "
+                  f"(top {st['top_eff'] / 1e6:.2f}M, nonTop {(st['eff'] - st['top_eff']) / 1e6:.2f}M / {100 * (st['eff'] - st['top_eff']) / ste:.0f}%), "
                   f"non-top {s_non:.1f}%, serial {s_ser:.1f}%")
             alerts = []
             if over_pmax:
