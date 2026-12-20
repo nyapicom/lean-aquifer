@@ -26,3 +26,19 @@
     2. `exists_closedBall_sdiff_lt`: 密度 1 点 `x₀` と任意の `c > 0` に対し `volume (closedBall x₀ r \ E) < ENNReal.ofReal (c * r)` を満たす `r > 0` を得る。
     3. `exists_homothety_finset_subset_of_pos_volume`: 非空有限集合 `s : Finset ℝ` に対し `M = (∑ x ∈ s, |x|) + 1`、`c = 1 / s.card` の `r > 0`、`a = r / (2 * M) > 0` と取り、`J = closedBall x₀ (r / 2)` 上の不良集合 `B x = {b ∈ J | a * x + b ∉ E}` が `(· + a * x) ⁻¹' (closedBall x₀ r \ E)` に含まれることから `volume (⋃ x ∈ s, B x) ≤ s.card * volume (closedBall x₀ r \ E) < ENNReal.ofReal r = volume J` を導き、`b ∈ J` を得る。
 - Plan 時点の累計呼び出し: `check: 1`, `search_source: 9`, `search_query: 2`, `search_name: 8`（うち `module=` 1）, `get: 1`, `attempt_list: 3`, `attempt_record: 2`, `papers: 0`, `grep_outside: 0`, `friction: 0`（親ツール呼出 ≥15 回のハード停止点に従い Work を起動せず commit・`/clear`）。
+
+
+## Work 節 1
+
+- 結果: **節 1 全 3 補題証明完了**（`dogfood/Erdos120Finite.lean` 全 4 宣言が `check(..., suggest=False)` でエラー 0・警告 0・`sorry` 0、L1 通過、`次:` を Finish へ更新）。
+- 証明した補題（追加ヘルパー 0）:
+  - `Erdos120Finite.exists_density_one_point`: `MeasureTheory.ae_restrict_neBot` から `ae (volume.restrict E)` の `NeBot` を得て、`Besicovitch.ae_tendsto_measure_inter_div` と `Filter.Eventually.exists` で密度 1 点 `x₀` を導出。
+  - `Erdos120Finite.exists_closedBall_sdiff_lt`: `δ := min (c / 2) (1 / 2)`, `ε := ENNReal.ofReal δ` を取り、極限から `r > 0` と `1 - ε < volume (E ∩ closedBall x₀ r) / volume (closedBall x₀ r)` を抽出。`ENNReal.lt_div_iff_mul_lt`・`Real.volume_closedBall`・`MeasureTheory.measure_inter_add_sdiff`・`ENNReal.add_lt_add_iff_left` で `volume (closedBall x₀ r \ E) < ε * volume (closedBall x₀ r) ≤ ENNReal.ofReal (c * r)` を証明。
+  - `Erdos120Finite.exists_homothety_finset_subset_of_pos_volume`: 空集合を自明処理し、非空 `s` に対し `M = (∑ x ∈ s, |x|) + 1`、`c = 1 / s.card`、上記 2 補題の `x₀, r`、`a = r / (2 * M)` を設定。不良集合 `B x = {b ∈ closedBall x₀ (r / 2) | a * x + b ∉ E}` が `(· + a * x) ⁻¹' (closedBall x₀ r \ E)` に含まれることを示し、`MeasureTheory.measure_preimage_add_right` と `MeasureTheory.measure_biUnion_finset_le` より `volume (⋃ x ∈ s, B x) < volume (closedBall x₀ (r / 2))` を得て `b` を構成。
+- 再利用したメモ項目: なし（`memo_reused: 0`）。
+- 重要クエリと結果:
+  - `search(name="ae_neBot")` / `search(name="Eventually.exists")`: `MeasureTheory.ae_restrict_neBot`・`Filter.Eventually.exists` を取得。
+  - `search(name="ENNReal.div_lt_iff")`: `ENNReal.lt_div_iff_mul_lt` を取得。
+  - `get(id_or_name="Besicovitch.ae_tendsto_measure_inter_div")`: `Besicovitch.ae_tendsto_measure_inter_div` の完全な型と `𝓝[>] 0` フィルタを確認。
+- 摩擦: なし（`friction: 0`、費用: なし）。
+- 節 1 呼び出し数: `check: 4`, `search_query: 0`, `search_name: 9`, `search_source: 0`, `get: 2`（うち引数検証エラー 1）, `grep_outside: 0`, `friction: 0`（費用: なし）。
