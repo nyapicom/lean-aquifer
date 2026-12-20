@@ -503,12 +503,13 @@ def agy_part(n: int) -> None:
     if not parents:
         return
     print("## agy sessions (newest last; parent + subagents, ADR 0032)")
-    print(f"{'session':8} {'subs':>4} {'turns':>6} {'p_max':>7} {'eff_M':>6} {'sub%':>5} {'out':>7} {'nonTop':>6} {'ser%':>5}")
+    print(f"{'session':8} {'subs':>4} {'turns':>6} {'p_max':>7} {'s_max':>7} {'eff_M':>6} {'sub%':>5} {'out':>7} {'nonTop':>6} {'ser%':>5}")
     all_parent: list[dict] = []
     all_sub: list[dict] = []
     since_parent: list[dict] = []
     since_sub: list[dict] = []
     over_pmax: list[str] = []
+    over_smax: list[str] = []
     last_retro = last_retro_file()
     last_mtime = last_retro.stat().st_mtime if last_retro else 0.0
     heaviest_lbl, heaviest_eff, heaviest_m = "", 0.0, None
@@ -525,11 +526,13 @@ def agy_part(n: int) -> None:
             since_sub.extend(sub_ms)
             if pm["peak"] > 150000:
                 over_pmax.append(f"{pid[:8]}({pm['peak'] // 1000}k)")
+            if sm["peak"] > 180000:
+                over_smax.append(f"{pid[:8]}({sm['peak'] // 1000}k)")
         sub_pct = 100.0 * sm["eff"] / tot["eff"] if tot["eff"] else 0.0
         top_t = sum(cnt for mdl, cnt in tot["models"].items() if is_top_tier_model(mdl))
         non_top_pct = 100.0 * (tot["turns"] - top_t) / tot["turns"] if tot["turns"] else 0.0
         ser_pct = 100.0 * tot["serial_turns"] / tot["tool_turns"] if tot["tool_turns"] else 0.0
-        print(f"{pid[:8]} {len(sub_ms):4d} {tot['turns']:6d} {pm['peak']:7d} "
+        print(f"{pid[:8]} {len(sub_ms):4d} {tot['turns']:6d} {pm['peak']:7d} {sm['peak']:7d} "
               f"{tot['eff'] / 1e6:6.2f} {sub_pct:4.0f}% {tot['out']:7d} {non_top_pct:5.0f}% {ser_pct:4.0f}%")
         if tot["eff"] > heaviest_eff:
             heaviest_lbl, heaviest_eff, heaviest_m = pid[:8], tot["eff"], tot
@@ -564,6 +567,8 @@ def agy_part(n: int) -> None:
             alerts = []
             if over_pmax:
                 alerts.append(f"p_max>150k: {', '.join(over_pmax)}")
+            if over_smax:
+                alerts.append(f"s_max>180k: {', '.join(over_smax)}")
             if s_non < 30.0:
                 alerts.append(f"non-top {s_non:.1f}% < 30%")
             if s_ser > 75.0:

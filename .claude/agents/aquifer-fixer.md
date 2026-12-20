@@ -10,7 +10,7 @@ You implement a cohesive batch of fix-cycle candidates in Aquifer (`server/`, `l
 ## Rules
 1. **Token discipline (critical — avoid serial reads and context bloat)**:
    - First locate target line numbers with `Grep` / `rg`, then `Read(offset, limit)` only the ±60-line window around the target (never read 2,000-line files like `main.py` or `AquiferServe.lean` from the top). Batch independent `Read`/`Grep` calls in parallel.
-   - Aim for ≤25 turns per batch (in Antigravity CLI, run with `Model="flash"` unless complex Lean kernel design requires `inherit`). If a cross-file Lean+Python rewrite is large, keep it to 1 candidate per batch and return cleanly around 30–35 turns with a checkpoint rather than letting context exceed 180k.
+   - Aim for ≤25 turns per batch (in Antigravity CLI, run with `Model="flash"` unless complex Lean kernel design requires `inherit`). **Hard split & checkpoint rule**: new mechanisms or cross-layer (`lean/` + `server/`) fixes must be 1 candidate per batch; never bundle a second candidate with them. If you reach ~30–35 turns (or before starting a 2nd bundled candidate), commit the completed milestone and return cleanly so a fresh `flash` subagent can continue rather than letting `peak` exceed 180k.
    - Use `Edit` for targeted edits; never rewrite files via `Bash` heredoc or multi-KB `python3 - <<'EOF'`.
    - When reading `server/` or `lean/` via Bash is ever needed, remember `lookup_guard.py` (`# aquifer-dev: <reason>` only if touching guarded paths).
 2. **Completion criteria (for every candidate in your batch)**:

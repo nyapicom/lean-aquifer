@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-20（**`[3/3 規則]`** `Erdos121.erdos_121.variants.two` 完了・`verify L1`・`AquiferMemo.Squarefree` へ +6 メモ・3 メモ再利用。次はふりかえり 18 回目）
+最終更新: 2026-12-20（ふりかえり 18 完了・[related-systems.md](related-systems.md) 3 回周期更新・`aquifer-fixer` 分割規則と `metrics.py` `s_max>180k` 監視を追加。次は改修の周 33 → `[1/3 規則]`）
 
 ## 目標と今の進め方
 
@@ -24,21 +24,21 @@
 
 ## 次の作業
 
-進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [17 回目](retro/2026-12-20.md)）。
+進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [18 回目](retro/2026-12-20-2.md)）。
 
 1. 次（1 セッション 1 仕事）:
-   - **ふりかえり 18 回目**（[docs/retro/README.md](retro/README.md)）：直近 3 問（Erdős 121 `variants.three`・Erdős 864 `variants.lower_bound`・Erdős 121 `variants.two`）の集計とやり方の見直し。
-   - **その後**: `[1/3 規則]`（ふりかえりで改修が出れば先に改修の周）。
+   - **改修の周 33**（`aquifer-fixer` 1 バッチ・`Model="flash"`）：下の `[2|4] [Try]`（`search(query=...)` の `MEMO_BOOST` による Mathlib 定番定理押し出し・`search_regress.py` 31/33 回復）を直す。
+   - **その後**: **`[1/3 規則]`** `search(source="erdos:unproven:122")`（番号順で次未証明主張を選定して Plan）。
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
-- `[1|1]` `search(source="erdos:N", name=...)` が問題ファイル内の補助定義（`def`、例: `Erdos121.F`）を返さない（Erdős 121 `variants.two` Work 節 1）
+- `[2|4]` `[Try]` `search(query=...)` の `MEMO_BOOST`（2.0×）が 821 件規模のメモの汎用語（`"finite"`・`"set"`・`"epsilon"`・`"delta"`・`"prime"`・`"factors"` 等）を押し上げ、Mathlib 定番定理を追い出している（`search_regress.py` 33/33 → 32/33 → **31/33**。測度論クエリで平面幾何 `AquiferMemo.flatten_translate` が 1 位、totient クエリで `sum_Icc_card_primeFactors_eq` が 3 位。`server/aquifer_mcp/nl.py` のメモ押し上げ条件・倍率・広義語判定を見直し 33/33 回復、ふりかえり 18）
 
 （周 19〜32 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)）。
 
 ### 投稿の進行
 
-- 検証・審査待ち: Erdős 116 `variants.log`（再申請 `aj9bjvngpg3m`、[nyapicom/erdos116-log](https://github.com/nyapicom/erdos116-log) `0db82ce`、`verifying`）
+- 検証・審査待ち: Erdős 116 `variants.log`（再申請 `aj9bjvngpg3m`、[nyapicom/erdos116-log](https://github.com/nyapicom/erdos116-log) `0db82ce`、機械検証通過・`awaiting-review`）
 - 登録済み・上流 PR マージ待ち: Erdős 91 `variants.eight` / `variants.nine`（`PALOMAR-2026-12-19-000229`・`PALOMAR-2026-12-20-000047`、[#10916](https://github.com/google-deepmind/formal-conjectures/pull/10916)）、Erdős 97 `variants.three_unit_distance`（`PALOMAR-2026-12-20-000048`、[#10917](https://github.com/google-deepmind/formal-conjectures/pull/10917)）、Erdős 98 `variants.upper_bound`（`PALOMAR-2026-12-19-000230`、[#10918](https://github.com/google-deepmind/formal-conjectures/pull/10918)）
 - 完了（登録・上流 PR マージ済み）: 30（#9195）・53（#9196）・59（#9197）・61 `erha89`（#9198）・`bnss23`（#9957）・`p5`（#10054）・65 `parts.i`（#10438）・80 `parts.i`（#10665）・82 `F_upper_bound`（#10830）・90 `sawin_lattice_reduction`（#10831）。70 `erdos_rado` は登録済み（上流は別証明 #8518）
 

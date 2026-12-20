@@ -2,7 +2,7 @@
 
 AI に難しい数学を解かせる外部のシステムから、Aquifer の設計に効く知見を拾う置き場所。ふりかえり（[README](retro/README.md) 層 1）で 3 回ごとに新しい公開を調べ、ここを書き換える。各項目は「何をしているか → Aquifer との対応 → 取り入れる候補」の順で、論文に書かれていないことは書かない。
 
-最終更新: 2026-12-19（Gemini 4 Neon、ふりかえり 15）
+最終更新: 2026-12-20（ふりかえり 18）
 
 ## AlphaProof Nexus（Google DeepMind、arXiv 2605.22763、2026-05／*Science* 2026-10）
 
@@ -49,7 +49,7 @@ AI に難しい数学を解かせる外部のシステムから、Aquifer の設
 ## DAPS: Dependency-Aware Premise Selection（arXiv 2610.41536、2026-10）
 
 - 構成: Mathlib4 の型付き多段依存と 53 件の Lean Blueprint（3,805 節点）から、構造近傍エンコーダ＋group-level contrastive 学習で前提選択を訓練。従来の意味検索が持つ頻度偏り（定番補題ばかり出て希少な研究補題が埋もれる）と孤立ランキングを抑え、Mathlib4-Heldout Recall@32 で 89.25（LeanHammer 比 +11.41）、miniF2F・IMO-ProofBench の成功率も向上
-- Aquifer との対応: 中核 C（図書館）のメモ（633 件）が増えたときに Mathlib 23 万件の定番補題に希少なメモ補題が埋もれる課題。現状は `search(source="memo:<Topic>")` と `memo:targets` の明示分離で回避している
+- Aquifer との対応: 中核 C（図書館）のメモ（821 件）が増えたときに Mathlib 23 万件の定番補題に希少なメモ補題が埋もれる課題（逆向きの課題として、800 件超のメモへの一律 `MEMO_BOOST` が Mathlib 定番補題を押し出す現象もふりかえり 18 で確認）。現状は `search(source="memo:<Topic>")` と `memo:targets` の明示分離で回避している
 - 取り入れる候補: メモが 1,000 件を超えてトピック単位の一覧が重くなったら、メモ内の依存近傍スコアや頻度補正を候補に入れる
 
 ## HyperLean（*Beyond Isolated Proofs via Multi-Corpus Proof Hypergraphs*、2026-12）
@@ -83,6 +83,20 @@ AI に難しい数学を解かせる外部のシステムから、Aquifer の設
 - 構成: 予想レベルの自動形式化向けに、2 段階 Graph-of-Thought（トップダウンで非形式的主張を概念の依存グラフに分解→`LeanSearch` で Mathlib 定義へ接地→見つからない定義をボトムアップ合成）と、語レベルの接地検証器 `AriaScorer` を組み合わせる。ProofNet 68.5%（コンパイル 91.6%）・FATE-X 44.0%（既存 24.0%）・Homological Conjectures 42.9%（既存 0%）
 - Aquifer との対応: Plan で未定義概念を Mathlib・メモから引き、無い定義だけを自前導入する段に対応
 - 取り入れる候補: 自前定義を導入する問題で Mathlib 既存定義の見落とし・再定義 friction が 2 回以上出たら、Plan の定義確認手順に「概念分解→`search` 接地」のチェックを入れる
+
+## AutoformBench（Meta AI (FAIR) ほか、arXiv 2611.33165、2026-11）
+
+- 構成: 代数幾何・数論・位相・グラフ理論など 24 の大学院〜研究水準ソースから 341 件の Lean 4 形式化課題を収録（`facebookresearch/autoformbench`）。主張は専門家が形式化・監査済みで、エージェントには非形式証明と主張を与え、Mathlib にない定義・中間補題・周辺インフラを自前で構築してコンパイルを通す力を測る
+- 知見: フロンティアモデルの成否は数学分野そのものより、欠落した形式インフラ（定義と橋渡し補題群）を設計・構築できるかに強く依存する
+- Aquifer との対応: 中核 C（図書館: `AquiferMemo.*` の漸進的インフラ蓄積）と Plan の骨組み設計を裏付ける。直近サイクルでも `AnalyticNT` シード→`Squarefree` 新設→次問題での即再利用というインフラ蓄積が機能した
+- 取り入れる候補: 外部ベンチマーク評価を再開する際（Q-EVAL-1）に、単発主張だけでなくインフラ構築・再利用の測定題材候補として参照する
+
+## Lean Refactor（arXiv 2605.20244、2026-05）
+
+- 構成: 凍結 LLM に検索と Lean コンパイラフィードバックを組み合わせ、生成済み Lean 証明を**多目的（証明長・コンパイル費用・Mathlib 版互換性）**に制御可能リファクタリングするエージェント枠組み
+- 知見: LLM が通した証明は正しくても冗長かつ Mathlib 更新に脆く、検索付きの反復リファクタリングで長さとコンパイル費用を削れる
+- Aquifer との対応: `memo-mover` の一般化抽出と、1,000 行上限に近づくメモファイル（`Squarefree` 936 行・`AnalyticNT` 892 行）の保守に対応
+- 取り入れる候補: メモ総数が 1,000 件を超える段階や Mathlib 版上げ時に、重複・冗長なメモ証明の整理手順（DreamProver・compression debt と同系統）として参照する
 
 ## その他（2026-12 の検索で見つけたもの）
 
