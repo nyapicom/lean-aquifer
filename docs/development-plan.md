@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-19（Erdős 116 `variants.log` Palomar 申請完了 `mwwwl4dkqbrp`、[nyapicom/erdos116-log](https://github.com/nyapicom/erdos116-log) `b76662a`。次は **`[2/3 仮説: 図書館]`** `memo:targets:ComplexAnalysis` / `memo:targets`）
+最終更新: 2026-12-20（Erdős 840 `variants.erdos_freud_lower` Plan 完了・`dogfood/Erdos840Lower.lean` 骨組み 1 節 5 `sorry`、`[2/3 仮説: 図書館]`。次は Work 節 1 → Finish）
 
 ## 目標と今の進め方
 
@@ -27,7 +27,7 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [16 回目](retro/2026-12-19-3.md)）。
 
 1. 次:
-   - 次の題材: **`[2/3 仮説: 図書館]`** `search(source="memo:targets:ComplexAnalysis")`（新規拡充トピック優先）または `search(source="memo:targets")` 上位から要の道具にメモが当たる最初の主張を選ぶ（Plan 完了時はハード停止点に従い commit 後 `/clear`）
+   - 進行中（**`[2/3 仮説: 図書館]`**）: `dogfood/Erdos840Lower.lean`（Erdős 840 `variants.erdos_freud_lower`、`IsQuasiSidonConstant (2 / Real.sqrt 3)`）の Work 節 1（5 `sorry`、`lean-worker` `flash` 委譲）→ Finish（メモ移動・`verify L1`・記録。開いた上流 PR #8281 があるため Palomar 投稿は見送り）。次は **`[3/3 規則]`**。
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
