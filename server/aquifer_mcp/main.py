@@ -2241,10 +2241,10 @@ async def check(file: str, suggest: bool = True, details: bool = False,
     file, error = lean_source(file)
     if error:
         return error
-    skipped, unknown, included_private = {}, [], []
+    skipped, unknown, included_private, clean_skipped = {}, [], [], {}
     sent = file
     if only:
-        sent, skipped, unknown, included_private = partial.skip_proofs_with_private(file, only)
+        sent, skipped, unknown, included_private, clean_skipped = partial.skip_proofs_detailed(file, only)
     body_sent = sent
     import_offset = 0
     if imports and not _has_lean_imports(sent):
@@ -2252,9 +2252,15 @@ async def check(file: str, suggest: bool = True, details: bool = False,
         if import_lines:
             sent = "\n".join(import_lines) + "\n" + sent
             import_offset = len(import_lines)
+    clean_entries = (
+        [{"line": ln + import_offset, "name": nm} for ln, nm in clean_skipped.items()]
+        if clean_skipped else None
+    )
     req = {"op": "check", "file": sent, "suggest": enabled, "goal_text": by_meaning}
     if imports is not None:
         req["reach_imports"] = list(imports)
+    if clean_entries:
+        req["clean_skipped"] = clean_entries
 
     resolved_key = str(orig_path.resolve()) if orig_path and orig_path.exists() else None
     pre_clashes: tuple[str, ...] | None = None
@@ -2268,6 +2274,8 @@ async def check(file: str, suggest: bool = True, details: bool = False,
             own_req = {"op": "check", "file": sent, "suggest": False, "goal_text": False}
             if imports is not None:
                 own_req["reach_imports"] = list(imports)
+            if clean_entries:
+                own_req["clean_skipped"] = clean_entries
             res = await lean.request_own_imports(own_req, _parse_lean_imports(sent), tuple(clash_list))
             if not (isinstance(res, dict) and res.get("exit_early")):
                 return res
@@ -2325,6 +2333,13 @@ async def check(file: str, suggest: bool = True, details: bool = False,
         opens_in_effect(r, file, only)
     if isinstance(r, dict) and only:
         partial.drop_skipped(r, skipped, body_sent)
+        if isinstance(r.get("decls"), list):
+            used_skipped: set[str] = set()
+            for d in r["decls"]:
+                if isinstance(d, dict) and isinstance(d.get("skipped_deps"), list):
+                    used_skipped.update(d.pop("skipped_deps"))
+            if used_skipped:
+                r["skipped_deps"] = sorted(used_skipped)
         r["skipped_proofs"] = len(skipped)
         if included_private:
             r["included_private"] = included_private

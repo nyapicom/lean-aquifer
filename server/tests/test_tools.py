@@ -1154,6 +1154,57 @@ class PartialCheckTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r["skipped_proofs"], 2)
         self.assertIn(":= rfl -- inline comment", sent["file"])
 
+    async def test_clean_skipped_tracks_clean_vs_tainted_and_hoists_skipped_deps(self):
+        from aquifer_mcp.partial import skip_proofs_detailed
+        src = (
+            "namespace NS\n"
+            "theorem clean_pub : 1 = 1 := by\n  omega\n\n"
+            "theorem dirty_multiline : 1 = 2 := by\n  have h : True := trivial\n  sorry\n\n"
+            "theorem dirty_wrapper : 1 = 2 := by\n  exact dirty_multiline\n\n"
+            "theorem admit_pub : 1 = 2 := by\n  admit\n\n"
+            "axiom bad_ax : False\n"
+            "theorem ax_pub : False := by\n  exact bad_ax\n\n"
+            "theorem target : 1 = 1 := by\n  exact clean_pub\n"
+            "end NS\n"
+        )
+        new, skipped, unknown, inc, clean = skip_proofs_detailed(src, ["target"])
+        self.assertEqual(unknown, [])
+        self.assertEqual(inc, [])
+        self.assertEqual(clean, {2: "clean_pub"})
+        self.assertEqual(set(skipped.values()),
+                         {"clean_pub", "dirty_multiline", "dirty_wrapper", "admit_pub", "ax_pub"})
+        self.assertIn("theorem dirty_multiline : 1 = 2 := sorry", new)
+
+        sent = {}
+        def answer(req):
+            sent.update(req)
+            return {
+                "ok": True, "passed": True,
+                "decls": [
+                    {"name": "NS.clean_pub", "line": 3, "trust": "rejected", "axioms": ["sorryAx"]},
+                    {"name": "NS.target", "line": 18, "trust": "L1", "axioms": [],
+                     "skipped_deps": ["NS.clean_pub"]},
+                ],
+                "messages": [{"severity": "warning", "line": 3, "text": "declaration uses `sorry`"}],
+            }
+        server = SimpleNamespace(request=AsyncMock(side_effect=answer))
+        with patch.object(main, "lean", server, create=True):
+            r = await main.check(src, suggest=False, only=["target"], imports=["Mathlib"])
+        # Line 2 in `src` shifts to line 3 after prepending `import Mathlib`.
+        self.assertEqual(sent["clean_skipped"], [{"line": 3, "name": "clean_pub"}])
+        self.assertEqual(r["skipped_deps"], ["NS.clean_pub"])
+        self.assertEqual(r["decl_counts"], {"L1": 1})
+        self.assertNotIn("skipped_deps", r["decls"])
+
+        # A macro/elab using `sorry` disables `clean_skipped` conservatively.
+        macro_src = (
+            "macro \"todo\" : tactic => `(tactic| sorry)\n"
+            "theorem h : True := by todo\n"
+            "theorem t : True := h\n"
+        )
+        _, _, _, _, macro_clean = skip_proofs_detailed(macro_src, ["t"])
+        self.assertEqual(macro_clean, {})
+
 
 class MissingImportsTests(unittest.IsolatedAsyncioTestCase):
     async def test_imports_are_sent_and_outside_uses_become_missing_imports(self):

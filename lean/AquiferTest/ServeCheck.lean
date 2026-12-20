@@ -239,3 +239,40 @@ end AqScopeTest
       throwError "expected Lean.instToJsonNat instance report for {d}, got: {out}"
   if hasInst "cleanDecl" then
     throwError "spurious outside instance report for cleanDecl: {out}"
+
+-- `cleanSkipped` excludes synthetic `sorryAx` from clean skipped same-file theorems while
+-- preserving real `sorryAx` from unskipped `sorry` lemmas, `sorry` in statements, and reporting
+-- `skipped_deps`.
+#guard_msgs in
+#eval show CoreM Unit from do
+  let env ← getEnv
+  let src :=
+    "namespace CleanOnly\n" ++
+    "theorem clean_helper : True := sorry\n" ++
+    "theorem dirty_helper : False := sorry\n" ++
+    "theorem stmt_sorry : (sorry : Prop) := sorry\n" ++
+    "theorem target_clean : True := clean_helper\n" ++
+    "theorem target_dirty : False := dirty_helper\n" ++
+    "theorem target_stmt_sorry : (sorry : Prop) := stmt_sorry\n" ++
+    "end CleanOnly\n"
+  let cleanSkipped := #[(2, "clean_helper"), (4, "stmt_sorry")]
+  let .ok r ← checkFile env src (cleanSkipped := cleanSkipped) | throwError "check failed"
+  let findDecl (nm : String) : Except String Json :=
+    match r.decls.find? (fun d => (d.getObjValAs? String "name").toOption == some nm) with
+    | some d => .ok d
+    | none => .error s!"missing decl {nm}: {r.decls}"
+  let dClean ← IO.ofExcept (findDecl "CleanOnly.target_clean")
+  let dDirty ← IO.ofExcept (findDecl "CleanOnly.target_dirty")
+  let dStmt ← IO.ofExcept (findDecl "CleanOnly.target_stmt_sorry")
+  unless (dClean.getObjValAs? String "trust").toOption == some "L1" do
+    throwError "expected CleanOnly.target_clean L1, got: {dClean}"
+  if ((dClean.getObjValAs? (Array String) "axioms").toOption.getD #[]).contains "sorryAx" then
+    throwError "spurious sorryAx on CleanOnly.target_clean: {dClean}"
+  unless (dClean.getObjValAs? (Array String) "skipped_deps").toOption == some #["CleanOnly.clean_helper"] do
+    throwError "expected skipped_deps on CleanOnly.target_clean, got: {dClean}"
+  unless (dDirty.getObjValAs? String "trust").toOption == some "rejected" &&
+      ((dDirty.getObjValAs? (Array String) "axioms").toOption.getD #[]).contains "sorryAx" do
+    throwError "expected sorryAx/rejected on CleanOnly.target_dirty, got: {dDirty}"
+  unless (dStmt.getObjValAs? String "trust").toOption == some "rejected" &&
+      ((dStmt.getObjValAs? (Array String) "axioms").toOption.getD #[]).contains "sorryAx" do
+    throwError "expected sorryAx/rejected on CleanOnly.target_stmt_sorry, got: {dStmt}"

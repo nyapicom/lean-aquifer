@@ -13,7 +13,12 @@ import re
 THEOREM = re.compile(r"^(?:@\[[^\]]*\]\s*)?(?P<mods>(?:(?:private|protected|noncomputable|nonrec)\s+)*)"
                      r"(?:theorem|lemma)\s+(?P<name>[^\s:({\[]+)")
 NON_THEOREM = re.compile(r"^(?:@\[[^\]]*\]\s*)?(?:(?:private|protected|noncomputable|nonrec|scoped|local)\s+)*"
-                         r"(?:def|abbrev|instance|structure|inductive|class)\s+([^\s:({\[]+)")
+                         r"(?:def|abbrev|instance|structure|inductive|class|axiom)\s+([^\s:({\[]+)")
+MACRO_ELAB = re.compile(r"^(?:(?:private|local|scoped)\s+)*(?:macro|elab)\b")
+TAINT_TOKENS = frozenset({
+    "sorry", "admit", "sorryAx", "native_decide", "bv_decide",
+    "ofReduceBool", "trustCompiler", "Lean.ofReduceBool", "Lean.trustCompiler",
+})
 IDENT_TOK = re.compile(r"(?<![\w.'])([A-Za-z_][\w'.]*)(?![\w'])")
 # a line at column 0 that starts the next command (the end of a declaration's text)
 NEXT = re.compile(r"^(?:@\[|/--|/-!|private |protected |noncomputable |nonrec |theorem |lemma |def |abbrev |"
@@ -144,25 +149,38 @@ def _is_rfl_proof(tail: str) -> bool:
     return False
 
 
-def skip_proofs_with_private(source: str, only: list[str]) -> tuple[str, dict[int, str], list[str], list[str]]:
+def skip_proofs_detailed(
+    source: str, only: list[str]
+) -> tuple[str, dict[int, str], list[str], list[str], dict[int, str]]:
     """Replace the proofs of the theorems not in `only` (nor same-file `private` lemmas/theorems
     transitively referenced by `only`) by `sorry` (keeping `rfl` proofs intact so `dsimp` behaves
-    the same as in a full check). A name in `only` matches a declaration written with that name
-    or ending in `.name`. Returns `(new_source, skipped_by_line, unknown, included_private)`."""
+    the same as in a full check).
+
+    Also computes `clean_skipped` (`line -> name` subset of `skipped`): skipped theorems whose
+    original text and transitive same-file dependencies contain no `sorry`/`admit`/non-L1 tokens
+    or same-file `axiom`s. Returns `(new_source, skipped_by_line, unknown, included_private, clean_skipped)`."""
     lines = source.split("\n")
     wanted = {o.strip() for o in only if o.strip()}
     found: set[str] = set()
     decls: list[tuple[int, int, str, str, bool]] = []  # (start, end, name, kind, is_private)
+    macro_tainted = False
     for i, line in enumerate(lines):
         if (m := THEOREM.match(line)):
             name = m.group("name")
             is_priv = "private" in (m.group("mods") or "").split()
             decls.append((i, _decl_end(lines, i), name, "theorem", is_priv))
         elif (m := NON_THEOREM.match(line)):
-            decls.append((i, _decl_end(lines, i), m.group(1), "other", False))
+            name = m.group(1)
+            kind = "axiom" if re.search(r"\baxiom\s+" + re.escape(name) + r"\b", line) else "other"
+            decls.append((i, _decl_end(lines, i), name, kind, False))
+        elif not macro_tainted and MACRO_ELAB.match(line):
+            end = _decl_end(lines, i)
+            toks = set(IDENT_TOK.findall(_strip_comments_and_strings("\n".join(lines[i:end]))))
+            if toks & TAINT_TOKENS:
+                macro_tainted = True
 
     direct_kept: set[int] = set()
-    for idx, (_i, _j, name, kind, _is_priv) in enumerate(decls):
+    for idx, (_i, _j, name, _kind, _is_priv) in enumerate(decls):
         hit = {w for w in wanted if name == w or name.endswith("." + w) or w.endswith("." + name)}
         if hit:
             found |= hit
@@ -171,18 +189,25 @@ def skip_proofs_with_private(source: str, only: list[str]) -> tuple[str, dict[in
     # Same-file `private` theorems/lemmas (and defs/abbrevs/instances that may call them) indexed
     # by last name component for fast transitive dependency lookup.
     by_tail: dict[str, list[int]] = {}
-    for idx, (_i, _j, name, kind, is_priv) in enumerate(decls):
-        if (kind == "theorem" and is_priv and idx not in direct_kept) or kind == "other":
-            by_tail.setdefault(name.rsplit(".", 1)[-1], []).append(idx)
+    all_by_tail: dict[str, list[int]] = {}
+    decl_toks: list[set[str]] = []
+    tainted: set[int] = set()
+    for idx, (i, j, name, kind, is_priv) in enumerate(decls):
+        tail_name = name.rsplit(".", 1)[-1]
+        all_by_tail.setdefault(tail_name, []).append(idx)
+        if (kind == "theorem" and is_priv and idx not in direct_kept) or kind in ("other", "axiom"):
+            by_tail.setdefault(tail_name, []).append(idx)
+        toks = set(IDENT_TOK.findall(_strip_comments_and_strings("\n".join(lines[i:j]))))
+        decl_toks.append(toks)
+        if kind == "axiom" or (toks & TAINT_TOKENS):
+            tainted.add(idx)
 
     kept_private: set[int] = set()
     visited = set(direct_kept)
     queue = list(direct_kept)
     while queue:
         cur = queue.pop()
-        ci, cj, _cname, _ckind, _cpriv = decls[cur]
-        stripped = _strip_comments_and_strings("\n".join(lines[ci:cj]))
-        for tok in set(IDENT_TOK.findall(stripped)):
+        for tok in decl_toks[cur]:
             for dep in by_tail.get(tok.rsplit(".", 1)[-1], ()):
                 if dep >= cur or dep in visited:
                     continue
@@ -192,8 +217,26 @@ def skip_proofs_with_private(source: str, only: list[str]) -> tuple[str, dict[in
                     if decls[dep][3] == "theorem" and decls[dep][4]:
                         kept_private.add(dep)
 
+    # Propagate taint forward from callees to callers so any skipped theorem that transitively
+    # depends on a same-file `sorry`/`admit`/axiom/native_decide is NOT treated as clean-skipped.
+    if tainted and not macro_tainted:
+        dependents: dict[int, list[int]] = {}
+        for cur, toks in enumerate(decl_toks):
+            for tok in toks:
+                for dep in all_by_tail.get(tok.rsplit(".", 1)[-1], ()):
+                    if dep != cur and _token_matches_decl(tok, decls[dep][2]):
+                        dependents.setdefault(dep, []).append(cur)
+        taint_q = list(tainted)
+        while taint_q:
+            dep = taint_q.pop()
+            for cur in dependents.get(dep, ()):
+                if cur not in tainted:
+                    tainted.add(cur)
+                    taint_q.append(cur)
+
     out = list(lines)
     skipped: dict[int, str] = {}
+    clean_skipped: dict[int, str] = {}
     for idx, (i, j, name, kind, _is_priv) in enumerate(decls):
         if kind != "theorem" or idx in direct_kept or idx in kept_private:
             continue
@@ -207,8 +250,19 @@ def skip_proofs_with_private(source: str, only: list[str]) -> tuple[str, dict[in
         new = (head + " sorry" + "\n" * tail.count("\n")).split("\n")
         out[i:j] = new
         skipped[i + 1] = name
+        if not macro_tainted and idx not in tainted:
+            clean_skipped[i + 1] = name
     included_private = [decls[idx][2] for idx in sorted(kept_private)]
-    return "\n".join(out), skipped, sorted(wanted - found), included_private
+    return "\n".join(out), skipped, sorted(wanted - found), included_private, clean_skipped
+
+
+def skip_proofs_with_private(source: str, only: list[str]) -> tuple[str, dict[int, str], list[str], list[str]]:
+    """Replace the proofs of the theorems not in `only` (nor same-file `private` lemmas/theorems
+    transitively referenced by `only`) by `sorry` (keeping `rfl` proofs intact so `dsimp` behaves
+    the same as in a full check). A name in `only` matches a declaration written with that name
+    or ending in `.name`. Returns `(new_source, skipped_by_line, unknown, included_private)`."""
+    new, skipped, unknown, included_private, _ = skip_proofs_detailed(source, only)
+    return new, skipped, unknown, included_private
 
 
 def skip_proofs(source: str, only: list[str]) -> tuple[str, dict[int, str], list[str]]:

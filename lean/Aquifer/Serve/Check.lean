@@ -40,6 +40,68 @@ def auditAxioms (collect : IO (Array Name)) : IO (Except String (Array Name)) :=
   try return .ok (← collect)
   catch e => return .error s!"axiom collection failed: {e}"
 
+private structure CleanCollectState where
+  seen : NameMap (Array Name × Array Name) := {}
+
+/-- Collect axioms of `c` without traversing the synthetic `sorry` proof bodies of
+same-file theorems in `cleanSet` (whose original bodies had no `sorry`). Their types are still
+traversed, imported constants still use `Lean.collectAxioms`, and any `cleanSet` dependencies
+encountered are returned alongside the axioms so callers can report `skipped_deps`. -/
+private partial def collectAxiomsCleanAux (privateEnv : Environment) (ctx : Core.Context)
+    (cleanSet : NameSet) (c : Name) :
+    StateT CleanCollectState IO (Array Name × Array Name) := do
+  if let some cached := (← get).seen.find? c then
+    return cached
+  if (privateEnv.getModuleIdxFor? c).isSome then
+    let (axs, _) ← (collectAxioms (m := CoreM) c).toIO ctx { env := privateEnv }
+    let res := (axs, #[])
+    modify fun s => { s with seen := s.seen.insert c res }
+    return res
+  -- Sentinel prevents infinite recursion on mutual or inductive declarations.
+  modify fun s => { s with seen := s.seen.insert c (#[], #[]) }
+  let mut axs : NameSet := {}
+  let mut deps : NameSet := {}
+  let merge (sub : Array Name × Array Name) (axs : NameSet) (deps : NameSet) :
+      NameSet × NameSet :=
+    (sub.1.foldl (init := axs) (·.insert ·), sub.2.foldl (init := deps) (·.insert ·))
+  let visitExpr (e : Expr) (acc : NameSet × NameSet) :
+      StateT CleanCollectState IO (NameSet × NameSet) := do
+    let mut (axs, deps) := acc
+    for d in e.getUsedConstants do
+      let sub ← collectAxiomsCleanAux privateEnv ctx cleanSet d
+      (axs, deps) := merge sub axs deps
+    return (axs, deps)
+  match privateEnv.checked.get.find? c with
+  | some (.axiomInfo v) =>
+    axs := axs.insert c
+    (axs, deps) ← visitExpr v.type (axs, deps)
+  | some (.defnInfo v) =>
+    (axs, deps) ← visitExpr v.type (axs, deps)
+    (axs, deps) ← visitExpr v.value (axs, deps)
+  | some (.thmInfo v) =>
+    (axs, deps) ← visitExpr v.type (axs, deps)
+    if cleanSet.contains c then
+      deps := deps.insert c
+    else
+      (axs, deps) ← visitExpr v.value (axs, deps)
+  | some (.opaqueInfo v) =>
+    (axs, deps) ← visitExpr v.type (axs, deps)
+    (axs, deps) ← visitExpr v.value (axs, deps)
+  | some (.quotInfo _) => pure ()
+  | some (.ctorInfo v) =>
+    (axs, deps) ← visitExpr v.type (axs, deps)
+  | some (.recInfo v) =>
+    (axs, deps) ← visitExpr v.type (axs, deps)
+  | some (.inductInfo v) =>
+    (axs, deps) ← visitExpr v.type (axs, deps)
+    for ctor in v.ctors do
+      let sub ← collectAxiomsCleanAux privateEnv ctx cleanSet ctor
+      (axs, deps) := merge sub axs deps
+  | none => pure ()
+  let res := (axs.toArray.qsort Name.lt, deps.toArray.qsort Name.lt)
+  modify fun s => { s with seen := s.seen.insert c res }
+  return res
+
 /-- An open goal in a checked file: its type (possibly with metavariables of `ctx.mctx`) in the
 local context `lctx`. -/
 structure GoalSite where
@@ -570,7 +632,7 @@ def scopedTokensAt (table : Std.HashMap String (Array Name)) (line : String) (co
 
 def checkFile (env : Environment) (src : String) (opts : Options := {})
     (forbidden : NameSet := {}) (profileTimeouts := false) (fixes : Bool := false)
-    (restrict : Option NameSet := none) :
+    (restrict : Option NameSet := none) (cleanSkipped : Array (Nat × String) := #[]) :
     IO (Except String CheckResult) := do
   let env := match restrict with
     | some reach => restrictToImports env reach
@@ -715,6 +777,22 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
       let found ← libraryFixes cmd.infoState.trees.toArray src (inputCtx.fileMap.ofPosition m.pos) mismatch
       unless found.isEmpty do message := message.setObjVal! "library_fixes" (Json.arr found)
     messages := messages.push message
+  let cleanSet : NameSet := Id.run do
+    if cleanSkipped.isEmpty then return {}
+    let mut s : NameSet := {}
+    for (n, ci) in cmd.env.constants.map₂.toList do
+      unless ci matches .thmInfo _ do continue
+      let user := (privateToUserName? n).getD n
+      if user.isInternal then continue
+      let some r := declRangeExt.find? cmd.env n | continue
+      let uStr := user.toString
+      let matchesEntry := cleanSkipped.any fun (ln, nm) =>
+        r.range.pos.line ≤ ln && ln ≤ r.selectionRange.pos.line &&
+        (uStr == nm || uStr.endsWith ("." ++ nm) || nm.endsWith ("." ++ uStr))
+      if matchesEntry then s := s.insert n
+    return s
+  let privateEnv := cmd.env.setExporting false
+  let mut cleanState : CleanCollectState := {}
   let mut decls := #[]
   for (n, ci) in cmd.env.constants.map₂.toList do
     -- a private declaration is listed by its user name: `check(only)` reported the file's private
@@ -724,15 +802,31 @@ def checkFile (env : Environment) (src : String) (opts : Options := {})
     unless ci matches .thmInfo _ || ci matches .defnInfo _ ||
         ci matches .opaqueInfo _ || ci matches .axiomInfo _ || ci matches .inductInfo _ do continue
     let ctx : Core.Context := { fileName := "<check>", fileMap := default }
-    let axs ← match ← auditAxioms (do
-        let (a, _) ← (collectAxioms (m := CoreM) n).toIO ctx { env := cmd.env }
-        pure a) with
-      | .ok a => pure a
-      | .error e => return .error s!"{n}: {e}"
+    let (axs, skippedDeps) ←
+      if cleanSet.isEmpty then
+        match ← auditAxioms (do
+            let (a, _) ← (collectAxioms (m := CoreM) n).toIO ctx { env := cmd.env }
+            pure a) with
+        | .ok a => pure (a, #[])
+        | .error e => return .error s!"{n}: {e}"
+      else
+        let collectRes : IO (Except String ((Array Name × Array Name) × CleanCollectState)) := do
+          try
+            return .ok (← (collectAxiomsCleanAux privateEnv ctx cleanSet n).run cleanState)
+          catch e =>
+            return .error s!"axiom collection failed: {e}"
+        match ← collectRes with
+        | .ok (res, st) =>
+          cleanState := st
+          pure res
+        | .error e => return .error s!"{n}: {e}"
     let trust := axiomTrust cmd.env axs
     unless trust == "L1" || trust == "L2" do ok := false
-    let extra : List (String × Json) := if forbidden.isEmpty then [] else
-      [("uses_forbidden", Json.bool (usesForbidden cmd.env forbidden n))]
+    let skippedDepNames := skippedDeps.filter (· != n) |>.map fun d =>
+      toString ((privateToUserName? d).getD d)
+    let extra : List (String × Json) :=
+      (if forbidden.isEmpty then [] else [("uses_forbidden", Json.bool (usesForbidden cmd.env forbidden n))]) ++
+      (if skippedDepNames.isEmpty then [] else [("skipped_deps", toJson skippedDepNames)])
     let base : List (String × Json) := [
       ("name", Json.str (toString user)),
       ("kind", Json.str (if ci matches .thmInfo _ then "theorem" else if ci matches .axiomInfo _ then "axiom"
