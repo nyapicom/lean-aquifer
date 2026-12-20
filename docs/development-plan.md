@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-20（**`[2/3 仮説: 図書館]`** `Erdos864.erdos_864.variants.lower_bound` Plan 完了・`dogfood/Erdos864Lower.lean` 1 節 3 `sorry` 骨格 `check` 通過。次は Work + Finish）
+最終更新: 2026-12-20（**`[2/3 仮説: 図書館]`** `Erdos864.erdos_864.variants.lower_bound` 完了・`verify L1`・`AquiferMemo.SidonSumset` へ +2 メモ・3 メモ再利用。`memo-mover` ラッパーミスが `[2|2]` に達したため次は改修の周）
 
 ## 目標と今の進め方
 
@@ -14,12 +14,12 @@
 |---|---|---|
 | 段階 1（解析） | 主張の完全一致重複は小さい（0.3%）。別々の形式化は正規化ではほぼ一致せず出典で束ねられる | [ADR 0007](decisions/0007-stage1-findings-and-direction.md)〜[0009](decisions/0009-l2-minimal.md)、`bench/stage1/` |
 | 段階 2（読み取り専用 MCP） | 基盤補題は見つかれば効く（T4 で約 22% 短縮）。AI が自発的に検索するかが律速 | [ADR 0010](decisions/0010-stage2-read-only-mcp.md)〜[0014](decisions/0014-natural-language-search.md)、`bench/` |
-| ドッグフーディング（57 問） | すべて verify L1（幾何 3 問＋Erdős 50 主張: 16〜98・107・110・111・114・116・120・121・156・158・168・329・840・862）。問題横断のメモ再利用 33 / 50（`grep_outside` 32 問連続 0） | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
+| ドッグフーディング（58 問） | すべて verify L1（幾何 3 問＋Erdős 51 主張: 16〜98・107・110・111・114・116・120・121・156・158・168・329・840・862・864）。問題横断のメモ再利用 34 / 51（`grep_outside` 33 問連続 0） | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
 
 ## 現在地
 
 - 動いているもの: MCP の `search`（goal・出典・名前・言葉。`AQUIFER_NL_MATHLIB=on` で Mathlib も対象、ADR 0023。外部カタログ `source="catalog[:Topic]"` / `external_catalog` 21,731 件・Apache-2.0 6 ソース、ADR 0033）、`check`（候補・`did_you_mean`・`deprecated`・欠落インスタンス）、`verify`、`get`・`expand`・`resolve`、試行の記録
-- 証明済み: `dogfood/*.lean`（57 ファイル）。メモは `dogfood/Memo/*.lean` の 29 分野・計 813 件（`search(source="memo")`）
+- 証明済み: `dogfood/*.lean`（58 ファイル）。メモは `dogfood/Memo/*.lean` の 29 分野・計 815 件（`search(source="memo")`）
 - 進め方: [dogfood/README.md](../dogfood/README.md) 5a（1 セッション 1 仕事・Plan 後ハード停止 `/clear`・`lean-worker` は `flash` 既定・ADR 実装も `flash` 分割・メモ 1,000 行分割・`metrics.py` 監視）
 
 ## 次の作業
@@ -27,13 +27,14 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [17 回目](retro/2026-12-20.md)）。
 
 1. 次（1 セッション 1 仕事）:
-   - **`[2/3 仮説: 図書館]`**: `dogfood/Erdos864Lower.lean`（`Erdos864.erdos_864.variants.lower_bound`、Section 1 の 3 補題）の Work + Finish（`memo-mover` + `memo_sync.py` + `verify L1`、開いた `upstream_pr` #8281 ありのため投稿見送り）。
+   - **改修の周（回数 2 到達、`aquifer-fixer` へ 1 バッチ委譲）**: `memo-mover` 系の 3 候補（ラッパー 1 行ミス `[2|2]`・既存メモの import/`open` 反映漏れ `[1|2]`・`check(only=...)` の同ファイル内既存補題 `sorryAx` 伝播 `[1|2]`）をまとめて解消。
    - **その後**: `[3/3 規則]` → ふりかえり 18 回目。
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
+- `[2|2]` `memo-mover` が更新した作業ファイル内ラッパーの 1 行ミス（121: `norm_num` → `ring`、864: 暗黙引数 `(N := N)` 欠落）が親の初回 `verify` まで残存
 - `[1|2]` `memo-mover` が既存メモへ補題を移す際の最小 import / `open scoped` 反映漏れ（`AnalyticNT.lean` で `Mathlib.NumberTheory.SumPrimeReciprocals`・`Filter.` 調整）
-- `[1|1]` `memo-mover` が更新した作業ファイル内ラッパーの 1 行ミス（`norm_num` → `ring`）が親の初回 `verify` まで残存
+- `[1|2]` `check(Memo, only=[新規補題])` で同ファイル内既存補題が `sorry` 化され `sorryAx` が伝播（`SidonSumset.lean` で `only` 拡張の再確認が発生）
 
 （周 19〜31 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)）。
 

@@ -3,9 +3,6 @@ import AquiferMemo.Sidon
 import AquiferMemo.SidonSumset
 
 /-!
-次: Section 1 の 3 補題（`erdosFreud_subset_and_card`, `erdosFreud_hasAtMostOneRepeatedSum`,
-`eventually_erdosFreud_card_lower_bound`）を証明し、Finish（`memo-mover` + `memo_sync.py` + `verify L1`）を完了する。
-
 Erdős 864 `variants.lower_bound`: Erdős–Freud [ErFr91] [Er92c] lower bound
 `|A| ≥ (1 - ε) * (2 / √3) * √N` for `A ⊆ {1, …, N}` with at most one repeated sum.
 
@@ -34,20 +31,29 @@ namespace Erdos864Lower
 
 /- ### Section 1: Erdős–Freud reflected Sidon construction and lower bound -/
 
-/-- For `B ⊆ Finset.Icc 1 (N / 3)`, the Erdős–Freud union `A = B ∪ (N - B)` satisfies
-`A ⊆ Finset.Icc 1 N` and `A.card = 2 * B.card`. -/
-lemma erdosFreud_subset_and_card {N : ℕ} {B : Finset ℕ}
-    (hB_sub : B ⊆ Finset.Icc 1 (N / 3)) :
-    let A := B ∪ B.image (fun b => N - b)
-    A ⊆ Finset.Icc 1 N ∧ A.card = 2 * B.card := by
-  sorry
-
 /-- For a Sidon set `B ⊆ Finset.Icc 1 (N / 3)`, the Erdős–Freud union `B ∪ (N - B)` has at most
 one repeated sum (only `N` can have more than one representation `a + b` with `a ≤ b`). -/
 lemma erdosFreud_hasAtMostOneRepeatedSum {N : ℕ} {B : Finset ℕ}
     (hB_sub : B ⊆ Finset.Icc 1 (N / 3)) (hB_sid : IsSidon (B : Set ℕ)) :
     Erdos864.HasAtMostOneRepeatedSum (B ∪ B.image (fun b => N - b)) := by
-  sorry
+  have hq : 3 * (N / 3) ≤ N := Nat.mul_div_le N 3
+  have hB_bound : ∀ b ∈ B, 1 ≤ b ∧ 3 * b ≤ N := fun b hb => by
+    have hb' := Finset.mem_Icc.mp (hB_sub hb)
+    omega
+  have h_eq_N : ∀ n : ℕ,
+      1 < (Erdos864.sumRepresentations (B ∪ B.image (fun b => N - b)) n).card → n = N := by
+    intro n hn
+    obtain ⟨p, hp, q, hq_mem, hpq⟩ := Finset.one_lt_card.1 hn
+    simp only [Erdos864.sumRepresentations, Finset.mem_filter, Finset.mem_product] at hp hq_mem
+    obtain ⟨⟨hp1, hp2⟩, hp_le, hp_sum⟩ := hp
+    obtain ⟨⟨hq1, hq2⟩, hq_le, hq_sum⟩ := hq_mem
+    rcases AquiferMemo.sum_eq_const_or_eq_of_union_reflect_of_isSidon hB_bound hB_sid
+        hp1 hp2 hq1 hq2 (by omega) with hN | ⟨h1, h2⟩ | ⟨h1, h2⟩
+    · omega
+    · exact False.elim (hpq (Prod.ext h1 h2))
+    · exact False.elim (hpq (Prod.ext (by omega) (by omega)))
+  intro n m hn hm
+  rw [h_eq_N n hn, h_eq_N m hm]
 
 /-- Asymptotic cardinality bound: for any `ε > 0`, eventually
 `(1 - ε) * (2 / √3) * √N ≤ 2 * (Finset.Icc 1 (N / 3)).maxSidonSubsetCard`. -/
@@ -55,7 +61,58 @@ lemma eventually_erdosFreud_card_lower_bound {ε : ℝ} (hε : 0 < ε) :
     ∀ᶠ N : ℕ in atTop,
       (1 - ε) * (2 / Real.sqrt 3) * Real.sqrt (N : ℝ) ≤
         2 * ((Finset.Icc 1 (N / 3)).maxSidonSubsetCard : ℝ) := by
-  sorry
+  by_cases hε1 : 1 ≤ ε
+  · refine Filter.Eventually.of_forall fun N => ?_
+    have h_lhs : (1 - ε) * (2 / Real.sqrt 3) * Real.sqrt (N : ℝ) ≤ 0 :=
+      mul_nonpos_of_nonpos_of_nonneg
+        (mul_nonpos_of_nonpos_of_nonneg (sub_nonpos.mpr hε1) (by positivity))
+        (Real.sqrt_nonneg _)
+    have h_rhs : 0 ≤ 2 * ((Finset.Icc 1 (N / 3)).maxSidonSubsetCard : ℝ) := by positivity
+    linarith
+  · have hε1 : ε < 1 := lt_of_not_ge hε1
+    have h_tendsto : Filter.Tendsto (fun N : ℕ => N / 3) atTop atTop :=
+      Filter.tendsto_atTop_atTop.2 fun b => ⟨3 * b, fun n hn => by omega⟩
+    have h_sidon : ∀ᶠ N : ℕ in atTop,
+        (1 - ε / 2) * Real.sqrt ((N / 3 : ℕ) : ℝ) ≤
+          ((Finset.Icc 1 (N / 3)).maxSidonSubsetCard : ℝ) :=
+      h_tendsto.eventually (AquiferMemo.eventually_le_maxSidonSubsetCard_Icc (by linarith))
+    obtain ⟨N₀, hN₀⟩ := exists_nat_ge (8 / ε)
+    have h_large : ∀ᶠ N : ℕ in atTop, N₀ ≤ N := eventually_ge_atTop N₀
+    filter_upwards [h_sidon, h_large] with N hN_sid hN_ge
+    have hN_real : 8 / ε ≤ (N : ℝ) := le_trans hN₀ (Nat.cast_le.mpr hN_ge)
+    have hεN : 8 ≤ ε * (N : ℝ) := by
+      rw [mul_comm]
+      exact (div_le_iff₀ hε).mp hN_real
+    have hdiv_nat : N ≤ 3 * (N / 3) + 2 := by
+      have h1 := Nat.div_add_mod N 3
+      have h2 := Nat.mod_lt N (by decide : 0 < 3)
+      omega
+    have hdiv : (N : ℝ) ≤ ((3 * (N / 3) : ℕ) : ℝ) + 2 := by exact_mod_cast hdiv_nat
+    have h_prod : 2 ≤ ε * (1 - 3 * ε / 4) * (N : ℝ) := by nlinarith
+    have h_sq_ineq : (1 - ε) ^ 2 * (N : ℝ) ≤
+        (1 - ε / 2) ^ 2 * ((3 * (N / 3) : ℕ) : ℝ) := by
+      have h1 : (1 - ε / 2) ^ 2 ≤ 1 := by nlinarith
+      nlinarith [sq_nonneg (1 - ε / 2)]
+    have h_sqrt_ineq : (1 - ε) * Real.sqrt (N : ℝ) ≤
+        (1 - ε / 2) * Real.sqrt ((3 * (N / 3) : ℕ) : ℝ) := by
+      have h12 : 0 ≤ 1 - ε / 2 := by linarith
+      rw [← Real.sqrt_sq h12, ← Real.sqrt_mul (sq_nonneg _)]
+      apply Real.le_sqrt_of_sq_le
+      rw [mul_pow, Real.sq_sqrt (Nat.cast_nonneg _)]
+      exact h_sq_ineq
+    have h_mul : (1 - ε) * (2 / Real.sqrt 3) * Real.sqrt (N : ℝ) ≤
+        2 * ((1 - ε / 2) * Real.sqrt ((N / 3 : ℕ) : ℝ)) := by
+      rw [show (1 - ε) * (2 / Real.sqrt 3) * Real.sqrt (N : ℝ) =
+          2 * ((1 - ε) * Real.sqrt (N : ℝ)) / Real.sqrt 3 by ring]
+      rw [div_le_iff₀ (Real.sqrt_pos.mpr (by norm_num))]
+      have h_sq_eq : 2 * ((1 - ε / 2) * Real.sqrt ((N / 3 : ℕ) : ℝ)) * Real.sqrt 3 =
+          2 * ((1 - ε / 2) * Real.sqrt ((3 * (N / 3) : ℕ) : ℝ)) := by
+        push_cast
+        rw [Real.sqrt_mul (by norm_num) ((N / 3 : ℕ) : ℝ)]
+        ring
+      rw [h_sq_eq]
+      linarith
+    linarith
 
 /-- Erdős–Freud lower bound for Erdős Problem 864: for every `ε > 0` and all sufficiently large
 `N`, there exists `A ⊆ {1, …, N}` with at most one repeated sum and
@@ -68,7 +125,10 @@ theorem erdos_864_variants_lower_bound :
   filter_upwards [eventually_erdosFreud_card_lower_bound hε] with N hN
   obtain ⟨B, hB_sub, hB_sid, hB_card⟩ :=
     AquiferMemo.exists_isSidon_card_eq_maxSidonSubsetCard (Finset.Icc 1 (N / 3))
-  obtain ⟨hA_sub, hA_card⟩ := erdosFreud_subset_and_card hB_sub
+  have hq : 3 * (N / 3) ≤ N := Nat.mul_div_le N 3
+  obtain ⟨hA_sub, hA_card⟩ := AquiferMemo.union_reflect_subset_Icc_and_card (N := N) fun b hb => by
+    have hb' := Finset.mem_Icc.mp (hB_sub hb)
+    omega
   refine ⟨B ∪ B.image (fun b => N - b), hA_sub,
     erdosFreud_hasAtMostOneRepeatedSum hB_sub hB_sid, ?_⟩
   have hcard : ((B ∪ B.image (fun b => N - b)).card : ℝ) =
