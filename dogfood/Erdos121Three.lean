@@ -49,6 +49,18 @@ noncomputable def primeInvSum (N : ℕ) : ℝ :=
 
 /- ### Section 1: Squarefree-square decomposition, triple factorization, and `B₁`/`B₂` bounds -/
 
+/-- The product of a finite set of primes is squarefree. -/
+private lemma squarefree_prod_primes {s : Finset ℕ} (hs : ∀ p ∈ s, Nat.Prime p) :
+    Squarefree (∏ p ∈ s, p) := by
+  have hne : ∏ p ∈ s, p ≠ 0 := Finset.prod_ne_zero_iff.mpr fun p hp => (hs p hp).ne_zero
+  refine Nat.squarefree_of_factorization_le_one hne fun q => ?_
+  rw [Nat.factorization_prod_apply fun p hp => (hs p hp).ne_zero]
+  have hcongr : ∑ p ∈ s, p.factorization q = ∑ p ∈ s, (if p = q then 1 else 0) :=
+    Finset.sum_congr rfl fun p hp => by
+      rw [(hs p hp).factorization, Finsupp.single_apply]
+  rw [hcongr, Finset.sum_ite_eq']
+  split_ifs <;> omega
+
 /-- Canonical decomposition `n = sqRootPart n ^ 2 * sqfreePart n` for `n ≠ 0`, together with
 `Squarefree (sqfreePart n)`, prime-factor inclusion, and positivity of both parts. -/
 lemma sqRootPart_sq_mul_sqfreePart {n : ℕ} (hn : n ≠ 0) :
@@ -57,7 +69,56 @@ lemma sqRootPart_sq_mul_sqfreePart {n : ℕ} (hn : n ≠ 0) :
       (sqfreePart n).primeFactors ⊆ n.primeFactors ∧
       1 ≤ sqRootPart n ∧
       1 ≤ sqfreePart n := by
-  sorry
+  have h_prime : ∀ p ∈ n.primeFactors, Nat.Prime p := fun _ hp => Nat.prime_of_mem_primeFactors hp
+  have hsr_ne : sqRootPart n ≠ 0 :=
+    Finset.prod_ne_zero_iff.mpr fun p hp => pow_ne_zero _ (h_prime p hp).ne_zero
+  have hsf_ne : sqfreePart n ≠ 0 :=
+    Finset.prod_ne_zero_iff.mpr fun p hp => (h_prime p (Finset.mem_filter.mp hp).1).ne_zero
+  have hsf_sq : Squarefree (sqfreePart n) :=
+    squarefree_prod_primes fun p hp => h_prime p (Finset.mem_filter.mp hp).1
+  have hsf_pf : (sqfreePart n).primeFactors ⊆ n.primeFactors := by
+    rw [sqfreePart, Nat.primeFactors_prod fun p hp => h_prime p (Finset.mem_filter.mp hp).1]
+    exact Finset.filter_subset _ _
+  have h_eq : sqRootPart n ^ 2 * sqfreePart n = n := by
+    refine Nat.factorization_inj (mul_ne_zero (pow_ne_zero 2 hsr_ne) hsf_ne) hn ?_
+    ext q
+    rw [Nat.factorization_mul (pow_ne_zero 2 hsr_ne) hsf_ne, Nat.factorization_pow]
+    simp only [Finsupp.coe_add, Finsupp.coe_smul, Pi.add_apply, Pi.smul_apply, smul_eq_mul]
+    have h1 : (sqRootPart n).factorization q = n.factorization q / 2 := by
+      rw [sqRootPart, Nat.factorization_prod_apply fun p hp => pow_ne_zero _ (h_prime p hp).ne_zero]
+      have hcongr : ∑ p ∈ n.primeFactors, (p ^ (n.factorization p / 2)).factorization q =
+          ∑ p ∈ n.primeFactors, (if p = q then n.factorization p / 2 else 0) :=
+        Finset.sum_congr rfl fun p hp => by
+          rw [(h_prime p hp).factorization_pow, Finsupp.single_apply]
+      rw [hcongr, Finset.sum_ite_eq']
+      split_ifs with hq
+      · rfl
+      · have hzero : n.factorization q = 0 := by
+          by_contra hne
+          exact hq (Nat.support_factorization n ▸ Finsupp.mem_support_iff.mpr hne)
+        simp [hzero]
+    have h2 : (sqfreePart n).factorization q = n.factorization q % 2 := by
+      rw [sqfreePart,
+        Nat.factorization_prod_apply fun p hp => (h_prime p (Finset.mem_filter.mp hp).1).ne_zero]
+      have hcongr : ∑ p ∈ n.primeFactors with Odd (n.factorization p), p.factorization q =
+          ∑ p ∈ n.primeFactors with Odd (n.factorization p), (if p = q then 1 else 0) :=
+        Finset.sum_congr rfl fun p hp => by
+          rw [(h_prime p (Finset.mem_filter.mp hp).1).factorization, Finsupp.single_apply]
+      rw [hcongr, Finset.sum_ite_eq']
+      simp only [Finset.mem_filter]
+      split_ifs with hq
+      · exact (Nat.odd_iff.mp hq.2).symm
+      · by_cases hmem : q ∈ n.primeFactors
+        · have hev : ¬ Odd (n.factorization q) := fun hodd => hq ⟨hmem, hodd⟩
+          rw [Nat.not_odd_iff_even] at hev
+          exact (Nat.even_iff.mp hev).symm
+        · have hzero : n.factorization q = 0 := by
+            by_contra hne
+            exact hmem (Nat.support_factorization n ▸ Finsupp.mem_support_iff.mpr hne)
+          simp [hzero]
+    rw [h1, h2]
+    exact Nat.div_add_mod (n.factorization q) 2
+  exact ⟨h_eq, hsf_sq, hsf_pf, Nat.one_le_iff_ne_zero.mpr hsr_ne, Nat.one_le_iff_ne_zero.mpr hsf_ne⟩
 
 /-- If `a * b * c` is a square for positive `a, b, c`, then their squarefree parts decompose as
 `u * w`, `u * v`, `v * w` for squarefree `u, v, w` with `u` and `w` coprime. -/
@@ -65,17 +126,211 @@ lemma exists_coprime_triple_of_isSquare_mul {a b c : ℕ}
     (ha : a ≠ 0) (hb : b ≠ 0) (hc : c ≠ 0) (hsq : IsSquare (a * b * c)) :
     ∃ u v w : ℕ, Squarefree u ∧ Squarefree v ∧ Squarefree w ∧ u.Coprime w ∧
       sqfreePart a = u * w ∧ sqfreePart b = u * v ∧ sqfreePart c = v * w := by
-  sorry
+  obtain ⟨ha_eq, hsf_a, _, _, h1a⟩ := sqRootPart_sq_mul_sqfreePart ha
+  obtain ⟨hb_eq, hsf_b, _, _, h1b⟩ := sqRootPart_sq_mul_sqfreePart hb
+  obtain ⟨hc_eq, hsf_c, _, _, h1c⟩ := sqRootPart_sq_mul_sqfreePart hc
+  have hsa_ne : sqfreePart a ≠ 0 := by omega
+  have hsb_ne : sqfreePart b ≠ 0 := by omega
+  have hsc_ne : sqfreePart c ≠ 0 := by omega
+  have hprod_eq : a * b * c =
+      (sqRootPart a * sqRootPart b * sqRootPart c) ^ 2 *
+        (sqfreePart a * sqfreePart b * sqfreePart c) := by
+    conv_lhs => rw [← ha_eq, ← hb_eq, ← hc_eq]
+    ring
+  have habc_ne : a * b * c ≠ 0 := mul_ne_zero (mul_ne_zero ha hb) hc
+  have hsq_part_ne : (sqRootPart a * sqRootPart b * sqRootPart c) ^ 2 ≠ 0 := by
+    intro h; rw [h, zero_mul] at hprod_eq; exact habc_ne hprod_eq
+  have hsf_prod_ne : sqfreePart a * sqfreePart b * sqfreePart c ≠ 0 :=
+    mul_ne_zero (mul_ne_zero hsa_ne hsb_ne) hsc_ne
+  have h_even_sum : ∀ p, Nat.Prime p →
+      Even ((sqfreePart a).factorization p + (sqfreePart b).factorization p +
+        (sqfreePart c).factorization p) := by
+    intro p hp
+    have hev := (Nat.isSquare_iff_even_factorization.mp hsq) p hp
+    rw [hprod_eq, Nat.factorization_mul hsq_part_ne hsf_prod_ne,
+      Nat.factorization_pow, Nat.factorization_mul (mul_ne_zero hsa_ne hsb_ne) hsc_ne,
+      Nat.factorization_mul hsa_ne hsb_ne] at hev
+    simp only [Finsupp.coe_add, Finsupp.coe_smul, Pi.add_apply, Pi.smul_apply, smul_eq_mul] at hev
+    obtain ⟨k, hk⟩ := hev
+    rw [Nat.even_iff]
+    omega
+  have h_fac_eq : ∀ {m : ℕ}, Squarefree m → ∀ p,
+      m.factorization p = if p ∈ m.primeFactors then 1 else 0 := by
+    intro m hm p
+    have hle := hm.natFactorization_le_one p
+    split_ifs with hp
+    · have hne : m.factorization p ≠ 0 := Finsupp.mem_support_iff.mp (Nat.support_factorization m ▸ hp)
+      omega
+    · by_contra hne
+      exact hp (Nat.support_factorization m ▸ Finsupp.mem_support_iff.mpr hne)
+  set Pa := (sqfreePart a).primeFactors
+  set Pb := (sqfreePart b).primeFactors
+  set Pc := (sqfreePart c).primeFactors
+  have hPc_eq : Pc = (Pb \ Pa) ∪ (Pa \ Pb) := by
+    ext p
+    simp only [Finset.mem_union, Finset.mem_sdiff]
+    constructor
+    · intro hpc
+      have hp : Nat.Prime p := Nat.prime_of_mem_primeFactors hpc
+      have hev := h_even_sum p hp
+      rw [h_fac_eq hsf_a p, h_fac_eq hsf_b p, h_fac_eq hsf_c p, Nat.even_iff] at hev
+      change ((if p ∈ Pa then 1 else 0) + (if p ∈ Pb then 1 else 0) +
+        (if p ∈ Pc then 1 else 0)) % 2 = 0 at hev
+      by_cases hpa : p ∈ Pa <;> by_cases hpb : p ∈ Pb
+      · simp [hpa, hpb, hpc] at hev
+      · exact Or.inr ⟨hpa, hpb⟩
+      · exact Or.inl ⟨hpb, hpa⟩
+      · simp [hpa, hpb, hpc] at hev
+    · intro hmem
+      have hp : Nat.Prime p := by
+        rcases hmem with ⟨hpb, _⟩ | ⟨hpa, _⟩
+        · exact Nat.prime_of_mem_primeFactors hpb
+        · exact Nat.prime_of_mem_primeFactors hpa
+      have hev := h_even_sum p hp
+      rw [h_fac_eq hsf_a p, h_fac_eq hsf_b p, h_fac_eq hsf_c p, Nat.even_iff] at hev
+      change ((if p ∈ Pa then 1 else 0) + (if p ∈ Pb then 1 else 0) +
+        (if p ∈ Pc then 1 else 0)) % 2 = 0 at hev
+      by_cases hpc : p ∈ Pc
+      · exact hpc
+      · rcases hmem with ⟨hpb, hpa⟩ | ⟨hpa, hpb⟩ <;> simp [hpa, hpb, hpc] at hev
+  have hdisj_uw : Disjoint (Pa ∩ Pb) (Pa \ Pb) :=
+    Finset.disjoint_left.mpr fun _ h1 h2 => (Finset.mem_sdiff.mp h2).2 (Finset.mem_inter.mp h1).2
+  have hdisj_uv : Disjoint (Pa ∩ Pb) (Pb \ Pa) :=
+    Finset.disjoint_left.mpr fun _ h1 h2 => (Finset.mem_sdiff.mp h2).2 (Finset.mem_inter.mp h1).1
+  have hdisj_vw : Disjoint (Pb \ Pa) (Pa \ Pb) :=
+    Finset.disjoint_left.mpr fun _ h1 h2 => (Finset.mem_sdiff.mp h1).2 (Finset.mem_sdiff.mp h2).1
+  refine ⟨∏ p ∈ Pa ∩ Pb, p, ∏ p ∈ Pb \ Pa, p, ∏ p ∈ Pa \ Pb, p, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · exact squarefree_prod_primes fun p hp => Nat.prime_of_mem_primeFactors (Finset.mem_inter.mp hp).1
+  · exact squarefree_prod_primes fun p hp => Nat.prime_of_mem_primeFactors (Finset.mem_sdiff.mp hp).1
+  · exact squarefree_prod_primes fun p hp => Nat.prime_of_mem_primeFactors (Finset.mem_sdiff.mp hp).1
+  · have hu_ne : ∏ p ∈ Pa ∩ Pb, p ≠ 0 :=
+      Finset.prod_ne_zero_iff.mpr fun p hp => (Nat.prime_of_mem_primeFactors (Finset.mem_inter.mp hp).1).ne_zero
+    have hw_ne : ∏ p ∈ Pa \ Pb, p ≠ 0 :=
+      Finset.prod_ne_zero_iff.mpr fun p hp => (Nat.prime_of_mem_primeFactors (Finset.mem_sdiff.mp hp).1).ne_zero
+    rw [← Nat.disjoint_primeFactors hu_ne hw_ne,
+      Nat.primeFactors_prod fun p hp => Nat.prime_of_mem_primeFactors (Finset.mem_inter.mp hp).1,
+      Nat.primeFactors_prod fun p hp => Nat.prime_of_mem_primeFactors (Finset.mem_sdiff.mp hp).1]
+    exact hdisj_uw
+  · rw [← Nat.prod_primeFactors_of_squarefree hsf_a]
+    change ∏ p ∈ Pa, p = _
+    rw [← Finset.prod_union hdisj_uw]
+    congr 1
+    ext x; simp only [Finset.mem_union, Finset.mem_inter, Finset.mem_sdiff]; tauto
+  · rw [← Nat.prod_primeFactors_of_squarefree hsf_b]
+    change ∏ p ∈ Pb, p = _
+    rw [← Finset.prod_union hdisj_uv]
+    congr 1
+    ext x; simp only [Finset.mem_union, Finset.mem_inter, Finset.mem_sdiff]; tauto
+  · rw [← Nat.prod_primeFactors_of_squarefree hsf_c]
+    change ∏ p ∈ Pc, p = _
+    rw [hPc_eq, Finset.prod_union hdisj_vw]
 
 /-- Cardinality of `{n ∈ [1, N] : n < η * N}` is at most `η * N`. -/
 lemma card_filter_lt_le (N : ℕ) {η : ℝ} (hη : 0 ≤ η) :
     (((Finset.Icc 1 N).filter (fun n : ℕ => (n : ℝ) < η * (N : ℝ))).card : ℝ) ≤ η * (N : ℝ) := by
-  sorry
+  have hsub : (Finset.Icc 1 N).filter (fun n : ℕ => (n : ℝ) < η * (N : ℝ)) ⊆
+      Finset.Icc 1 ⌊η * (N : ℝ)⌋₊ := by
+    intro n hn
+    rw [Finset.mem_filter, Finset.mem_Icc] at hn
+    rw [Finset.mem_Icc]
+    exact ⟨hn.1.1, Nat.le_floor hn.2.le⟩
+  have hcard : ((Finset.Icc 1 N).filter (fun n : ℕ => (n : ℝ) < η * (N : ℝ))).card ≤
+      ⌊η * (N : ℝ)⌋₊ := by
+    calc
+      ((Finset.Icc 1 N).filter (fun n : ℕ => (n : ℝ) < η * (N : ℝ))).card
+        ≤ (Finset.Icc 1 ⌊η * (N : ℝ)⌋₊).card := Finset.card_le_card hsub
+      _ = ⌊η * (N : ℝ)⌋₊ := by simp
+  calc
+    (((Finset.Icc 1 N).filter (fun n : ℕ => (n : ℝ) < η * (N : ℝ))).card : ℝ)
+      ≤ (⌊η * (N : ℝ)⌋₊ : ℝ) := Nat.cast_le.mpr hcard
+    _ ≤ η * (N : ℝ) := Nat.floor_le (mul_nonneg hη (Nat.cast_nonneg N))
+
+/-- Telescoping bound on `∑ r ∈ Icc (K + 1) N, 1 / r ^ 2 ≤ 1 / K` for `K ≥ 1`. -/
+private lemma sum_Icc_inv_sq_le (K N : ℕ) (hK : 1 ≤ K) :
+    ∑ r ∈ Finset.Icc (K + 1) N, (1 : ℝ) / (r : ℝ) ^ 2 ≤ 1 / (K : ℝ) := by
+  have htel : ∀ M : ℕ,
+      ∑ r ∈ Finset.Icc (K + 1) M, ((1 : ℝ) / ((r : ℝ) - 1) - 1 / (r : ℝ)) ≤ 1 / (K : ℝ) := by
+    have h_exact : ∀ M : ℕ, K ≤ M →
+        ∑ r ∈ Finset.Icc (K + 1) M, ((1 : ℝ) / ((r : ℝ) - 1) - 1 / (r : ℝ)) =
+          1 / (K : ℝ) - 1 / (M : ℝ) := by
+      intro M hKM
+      induction M with
+      | zero =>
+        have : K = 0 := by omega
+        omega
+      | succ M ih =>
+        rcases eq_or_lt_of_le hKM with h_eq | h_lt
+        · rw [← h_eq, Finset.Icc_eq_empty (by omega), Finset.sum_empty, sub_self]
+        · have hKM' : K ≤ M := by omega
+          rw [Finset.sum_Icc_succ_top (by omega), ih hKM']
+          push_cast
+          ring
+    intro M
+    by_cases hKM : K ≤ M
+    · rw [h_exact M hKM]
+      have hM_nonneg : (0 : ℝ) ≤ 1 / (M : ℝ) := by positivity
+      linarith
+    · have hEmpty : Finset.Icc (K + 1) M = ∅ := Finset.Icc_eq_empty (by omega)
+      rw [hEmpty, Finset.sum_empty]
+      positivity
+  refine le_trans (Finset.sum_le_sum fun r hr => ?_) (htel N)
+  rw [Finset.mem_Icc] at hr
+  have hr2 : (2 : ℝ) ≤ (r : ℝ) := by exact_mod_cast (by omega : 2 ≤ r)
+  have hr_pos : (0 : ℝ) < (r : ℝ) := by linarith
+  have hr1_pos : (0 : ℝ) < (r : ℝ) - 1 := by linarith
+  rw [div_sub_div _ _ hr1_pos.ne' hr_pos.ne']
+  rw [div_le_div_iff₀ (pow_pos hr_pos 2) (mul_pos hr1_pos hr_pos)]
+  nlinarith
 
 /-- Cardinality of `{n ∈ [1, N] : K < sqRootPart n}` is at most `N / K` for `K ≥ 1`. -/
 lemma card_filter_sqRootPart_gt_le (N : ℕ) {K : ℕ} (hK : 1 ≤ K) :
     (((Finset.Icc 1 N).filter (fun n => K < sqRootPart n)).card : ℝ) ≤ (N : ℝ) / (K : ℝ) := by
-  sorry
+  have hsub : (Finset.Icc 1 N).filter (fun n => K < sqRootPart n) ⊆
+      (Finset.Icc (K + 1) N).biUnion (fun r => (Finset.Icc 1 N).filter (fun n => r ^ 2 ∣ n)) := by
+    intro n hn
+    rw [Finset.mem_filter, Finset.mem_Icc] at hn
+    have hn_ne : n ≠ 0 := by omega
+    obtain ⟨hn_eq, _, _, h1sr, h1sf⟩ := sqRootPart_sq_mul_sqfreePart hn_ne
+    have hdvd : sqRootPart n ^ 2 ∣ n := ⟨sqfreePart n, hn_eq.symm⟩
+    have hsr_le_sq : sqRootPart n ≤ sqRootPart n ^ 2 := by
+      rw [sq]; exact Nat.le_mul_self _
+    have hsq_le_n : sqRootPart n ^ 2 ≤ n := by
+      calc
+        sqRootPart n ^ 2 = sqRootPart n ^ 2 * 1 := (mul_one _).symm
+        _ ≤ sqRootPart n ^ 2 * sqfreePart n := Nat.mul_le_mul_left _ h1sf
+        _ = n := hn_eq
+    have hsr_le_N : sqRootPart n ≤ N := hsr_le_sq.trans (hsq_le_n.trans hn.1.2)
+    refine Finset.mem_biUnion.mpr ⟨sqRootPart n, Finset.mem_Icc.mpr ⟨hn.2, hsr_le_N⟩, ?_⟩
+    exact Finset.mem_filter.mpr ⟨Finset.mem_Icc.mpr hn.1, hdvd⟩
+  have hcard : (((Finset.Icc 1 N).filter (fun n => K < sqRootPart n)).card : ℝ) ≤
+      ∑ r ∈ Finset.Icc (K + 1) N, (N : ℝ) / (r : ℝ) ^ 2 := by
+    have h1 : ((Finset.Icc 1 N).filter (fun n => K < sqRootPart n)).card ≤
+        ∑ r ∈ Finset.Icc (K + 1) N, ((Finset.Icc 1 N).filter (fun n => r ^ 2 ∣ n)).card :=
+      (Finset.card_le_card hsub).trans Finset.card_biUnion_le
+    calc
+      (((Finset.Icc 1 N).filter (fun n => K < sqRootPart n)).card : ℝ)
+        ≤ ∑ r ∈ Finset.Icc (K + 1) N, (((Finset.Icc 1 N).filter (fun n => r ^ 2 ∣ n)).card : ℝ) := by
+          exact_mod_cast h1
+      _ = ∑ r ∈ Finset.Icc (K + 1) N, ((N / r ^ 2 : ℕ) : ℝ) := by
+          refine Finset.sum_congr rfl fun r _ => ?_
+          have hIcc : Finset.Icc 1 N = Finset.Ioc 0 N := by
+            ext x; simp only [Finset.mem_Icc, Finset.mem_Ioc]; omega
+          have hflt : (Finset.Icc 1 N).filter (fun n => r ^ 2 ∣ n) =
+              (Finset.Ioc 0 N).filter (fun n => r ^ 2 ∣ n) := by
+            rw [hIcc]
+          rw [hflt, Nat.Ioc_filter_dvd_card_eq_div N (r ^ 2)]
+      _ ≤ ∑ r ∈ Finset.Icc (K + 1) N, (N : ℝ) / (r : ℝ) ^ 2 := by
+          refine Finset.sum_le_sum fun r _ => ?_
+          exact_mod_cast (Nat.cast_div_le (α := ℝ) (m := N) (n := r ^ 2))
+  calc
+    (((Finset.Icc 1 N).filter (fun n => K < sqRootPart n)).card : ℝ)
+      ≤ ∑ r ∈ Finset.Icc (K + 1) N, (N : ℝ) / (r : ℝ) ^ 2 := hcard
+    _ = (N : ℝ) * ∑ r ∈ Finset.Icc (K + 1) N, (1 : ℝ) / (r : ℝ) ^ 2 := by
+        rw [Finset.mul_sum]
+        refine Finset.sum_congr rfl fun r _ => by ring
+    _ ≤ (N : ℝ) * (1 / (K : ℝ)) :=
+        mul_le_mul_of_nonneg_left (sum_Icc_inv_sq_le K N hK) (Nat.cast_nonneg N)
+    _ = (N : ℝ) / (K : ℝ) := by ring
 
 /- ### Section 2: Turán variance, weighted squarefree sum, and Rankin/Mertens `B₄` bound -/
 
