@@ -34,6 +34,12 @@ BROAD_WORDS = HEADER_STOP | {
     "length", "lengths", "path", "vertex", "degree", "family", "families", "space", "measure",
     "measures", "distribution", "independent", "coordinates", "averages", "balls", "separated",
     "plane", "geometry", "phi",
+    "complex", "analysis", "potential", "estimates", "estimate", "analytic", "comb",
+    "distance", "distances", "inequality", "inequalities", "union", "direct", "product",
+    "products", "type", "patterns", "pattern", "dimensional", "dimension",
+    "continuous", "continuity", "positive", "negative", "nonnegative", "convex", "linear",
+    "constant", "constants", "value", "values", "case", "cases", "class", "classes",
+    "method", "methods", "criterion", "property", "properties",
 }
 # Any phrase containing one of these noise words is dropped (e.g. "many primes", "small primes").
 PHRASE_NOISE = {
@@ -47,6 +53,7 @@ LEMMA_STOP = nl.STOP | {
     "eq", "ne", "mem", "card", "ncard", "sum", "prod", "add", "sub", "mul", "div", "pow",
     "pos", "nonneg", "zero", "one", "two", "exists", "forall", "fin", "filter", "at", "top",
     "erdos", "variants", "variant", "parts", "part", "bound", "bounds", "upper", "lower",
+    "function", "functions", "number", "numbers", "finite", "infinite", "true", "false", "iff",
 }
 
 
@@ -427,28 +434,31 @@ def _best_memo_lemmas(mm_db: sqlite3.Connection, topic: str, doc: dict, limit: i
     return [r[0] for r in rows], (rows[0][1] if rows else 0.0)
 
 
+def _doc_blob(doc: dict) -> str:
+    return nl.fold(" ".join([
+        doc.get("name") or "", doc.get("doc") or "", doc.get("type") or "",
+    ]))
+
+
+def _word_in_blob(w: str, blob: str) -> bool:
+    if w.endswith("ity") or (w.endswith("al") and len(w) >= 7):
+        return w in blob
+    return bool(re.search(r"(?<![a-z])" + re.escape(w[:max(4, len(w) - 2)]), blob))
+
+
 # Stemmer-collision guard: e.g. Porter stems "regularity" -> "regular" (matching "regular pentagon")
-# and "extremal" -> "extrem" (matching "extreme"). Require a true prefix match when no phrase matched.
-def _passes_stem_guard(doc: dict, profile: dict, phrase_hit: bool) -> bool:
+# and "extremal" -> "extrem" (matching "extreme"). Also suppress candidates that only match a single
+# broad word when a topic has no specific terms or phrases.
+def _passes_stem_guard(doc: dict, profile: dict, phrase_hit: bool, broad_only: bool = False) -> bool:
     if phrase_hit:
         return True
+    blob = _doc_blob(doc)
+    if broad_only:
+        return sum(1 for w in profile["words"] if _word_in_blob(w, blob)) >= 2
     spec = profile["specific"]
     if not spec:
         return True
-    blob = nl.fold(" ".join([
-        doc["name"], doc.get("doc") or "", doc.get("type") or ""
-    ]))
-    for w in spec:
-        if w.endswith("ity"):
-            if w in blob:
-                return True
-        elif w.endswith("al") and len(w) >= 7:
-            if w in blob:
-                return True
-        else:
-            if re.search(r"(?<![a-z])" + re.escape(w[:max(4, len(w) - 2)]), blob):
-                return True
-    return False
+    return any(_word_in_blob(w, blob) for w in spec)
 
 
 async def memo_targets(nl_index, lean, memo_root: str, spec: dict, categories: dict[str, str],
@@ -517,7 +527,8 @@ async def memo_targets(nl_index, lean, memo_root: str, spec: dict, categories: d
 
         for topic, prof in profiles.items():
             clauses = list(prof["phrases"]) + [f'"{w}"' for w in prof["specific"]]
-            if not clauses:
+            broad_only = not clauses
+            if broad_only:
                 clauses = [f'"{w}"' for w in prof["words"]]
             if not clauses:
                 continue
@@ -541,7 +552,7 @@ async def memo_targets(nl_index, lean, memo_root: str, spec: dict, categories: d
                     continue
                 doc, _, w = eligible[nm]
                 ph = nm in pbonus
-                if not _passes_stem_guard(doc, prof, ph):
+                if not _passes_stem_guard(doc, prof, ph, broad_only=broad_only):
                     continue
                 if isinstance(w, dict) and w.get("sorry_free") and not detail:
                     per_stmt.setdefault(nm, [])  # record worked match for accurate skipped count
@@ -558,10 +569,14 @@ async def memo_targets(nl_index, lean, memo_root: str, spec: dict, categories: d
             topics_matched[topic] = len(topic_hits)
             top_s = topic_hits[0][0] or 1.0
             for rank, (raw_s, nm, ph) in enumerate(topic_hits):
-                # Blend within-topic relative quality and rank so no single verbose topic dominates.
-                norm = (raw_s / top_s) * 0.6 + (1.0 / (1.0 + 0.15 * rank)) * 0.4
+                # Combine within-topic rank/relative score with saturated absolute BM25 quality
+                # so weak-match topics do not tie with strong-match topics across topics.
+                rel = (raw_s / top_s) * 0.6 + (1.0 / (1.0 + 0.15 * rank)) * 0.4
+                pos_s = max(raw_s, 0.0)
+                abs_q = pos_s / (pos_s + 6.0)
+                norm = rel * 0.45 + abs_q * 0.55
                 if ph:
-                    norm += 0.25
+                    norm += 0.15
                 if topic_counts.get(topic, 0) <= 2:
                     norm *= 0.5
                 per_stmt.setdefault(nm, []).append((norm, raw_s, topic, ph))
@@ -573,13 +588,22 @@ async def memo_targets(nl_index, lean, memo_root: str, spec: dict, categories: d
                 skipped_work += 1
                 continue
             hits.sort(key=lambda x: (-x[0], -x[1], x[2]))
-            top_topics = [t for _, _, t, _ in hits[:3]]
             doc, en, _ = eligible[nm]
-            lemmas, lem_score = _best_memo_lemmas(mm_db, top_topics[0], doc, limit=3)
-            # Combine topic match with concrete lemma overlap; drop tiny-topic hits with zero lemma overlap.
-            if topic_counts.get(top_topics[0], 0) <= 2 and lem_score <= 0.0 and len(top_topics) == 1:
+            scored_hits: list[tuple[float, float, str, list[str], float]] = []
+            for h_norm, _, t, _ in hits[:3]:
+                t_lemmas, t_lem_score = _best_memo_lemmas(mm_db, t, doc, limit=3)
+                lem_bonus = min(t_lem_score, 25.0) * 0.05
+                scored_hits.append((h_norm + lem_bonus, h_norm, t, t_lemmas, t_lem_score))
+            scored_hits.sort(key=lambda x: (-x[0], -x[1], x[2]))
+            best_score, _, primary_topic, lemmas, lem_score = scored_hits[0]
+            top_topics = [x[2] for x in scored_hits]
+            # Drop tiny-topic hits with zero lemma overlap.
+            if topic_counts.get(primary_topic, 0) <= 2 and lem_score <= 0.0 and len(top_topics) == 1:
                 continue
-            combined = hits[0][0] + min(lem_score, 15.0) * 0.02 + 0.1 * (len(top_topics) - 1)
+            combined = best_score + 0.02 * (len(top_topics) - 1)
+            sib = sibs.get(doc.get("module") or "")
+            if sib and sib.get("external_proof", 0) >= 1:
+                combined *= 0.5
             num_key = en[0] if en is not None else 10**9
             ranked.append((combined, num_key, nm, top_topics, lemmas))
     finally:

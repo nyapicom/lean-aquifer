@@ -323,6 +323,123 @@ class TargetSearchTests(unittest.IsolatedAsyncioTestCase):
             "Erdos92.erdos_92.variants.weak",
         ])
 
+    async def test_memo_targets_suppresses_broad_single_word_hits(self):
+        # (a) Broad words in topic headers (complex/analysis/potential/estimates) do not trigger
+        # single-word false positives; broad-only topics without phrases require >=2 word hits.
+        with open(os.path.join(self.memo_root, "AquiferMemo", "ComplexAnalysis.lean"), "w") as f:
+            f.write("/-\nMemo entries on complex analysis and 2D potential estimates.\n-/\n"
+                    "namespace AquiferMemo\n"
+                    "theorem radial_push_outer : True := trivial\n"
+                    "theorem radial_rearrangement : True := trivial\n"
+                    "theorem holomorphic_log_ball : True := trivial\n"
+                    "end AquiferMemo\n")
+        with open(os.path.join(self.memo_root, "AquiferMemo", "Counting.lean"), "w") as f:
+            f.write("/-\nMemo entries on counting and averages.\n-/\n"
+                    "namespace AquiferMemo\n"
+                    "theorem exists_subset_avg : True := trivial\n"
+                    "theorem card_lattice_le : True := trivial\n"
+                    "theorem sum_sq_sum_eq : True := trivial\n"
+                    "end AquiferMemo\n")
+        extra_docs = [
+            _doc("Misc.tensor_complex_rank", module="FormalConjectures.Misc.Tensor",
+                 sources=["arxiv:1"], doc="Maximal rank of a complex cubic tensor."),
+            _doc("Misc.maxwell_potential", module="FormalConjectures.Misc.Maxwell",
+                 sources=["arxiv:2"], doc="Potential of five point charges in R^3."),
+            _doc("Misc.volume_estimates", module="FormalConjectures.Misc.Kakeya",
+                 sources=["arxiv:3"], doc="Volume estimates for convex sets."),
+            _doc("Misc.complex_analysis_thm", module="FormalConjectures.Misc.CA",
+                 sources=["arxiv:4"], doc="A problem in complex analysis on the unit disc."),
+            _doc("Misc.only_averages", module="FormalConjectures.Misc.Avg",
+                 sources=["arxiv:5"], doc="Graphs with large average degree."),
+            _doc("Misc.counting_and_averages", module="FormalConjectures.Misc.CountAvg",
+                 sources=["arxiv:6"], doc="Counting lattice points using averages."),
+            _doc("AquiferMemo.radial_push_outer", corpus="memo", module="AquiferMemo.ComplexAnalysis",
+                 status="proved", doc="Radial push for holomorphic functions on a ball."),
+            _doc("AquiferMemo.exists_subset_avg", corpus="memo", module="AquiferMemo.Counting",
+                 status="proved", doc="Counting subset with above-average sum."),
+        ]
+        self.docs.extend(extra_docs)
+        for d in extra_docs:
+            if d["corpus"] == "formal-conjectures":
+                self.categories[d["name"]] = "research solved"
+
+        with self._patches()[0], self._patches()[1], self._patches()[2], \
+                self._patches()[3], self._patches()[4], self._patches()[5]:
+            ca = await main.search(source="memo:targets:ComplexAnalysis", limit=20)
+            cnt = await main.search(source="memo:targets:Counting", limit=20)
+        self.assertTrue(ca["ok"], ca)
+        self.assertEqual([s["name"] for s in ca["statements"]], ["Misc.complex_analysis_thm"])
+        self.assertTrue(cnt["ok"], cnt)
+        self.assertEqual([s["name"] for s in cnt["statements"]], ["Misc.counting_and_averages"])
+
+    async def test_memo_targets_penalizes_external_proof_siblings_and_favors_lemma_overlap(self):
+        # (b) Concrete lemma overlap outranks weak multi-topic overlap;
+        # (c) modules with siblings.external_proof >= 1 rank below clean files without being dropped.
+        with open(os.path.join(self.memo_root, "AquiferMemo", "InducedA.lean"), "w") as f:
+            f.write("/-\nMemo entries on induced subgraphs.\n-/\n"
+                    "namespace AquiferMemo\n"
+                    "theorem induced_helper : True := trivial\n"
+                    "end AquiferMemo\n")
+        with open(os.path.join(self.memo_root, "AquiferMemo", "InducedB.lean"), "w") as f:
+            f.write("/-\nMemo entries on induced copies.\n-/\n"
+                    "namespace AquiferMemo\n"
+                    "theorem induced_copy_helper : True := trivial\n"
+                    "end AquiferMemo\n")
+        extra_docs = [
+            _doc("Erdos156.erdos_156.variants.ext_sib_proved",
+                 module="FormalConjectures.ErdosProblems.«156»",
+                 sources=["erdos:156"], status="unproven",
+                 doc="Another Sidon set theorem in the same file."),
+            _doc("Erdos1191.erdos_1191.variants.clean_sidon",
+                 module="FormalConjectures.ErdosProblems.«1191»",
+                 sources=["erdos:1191"],
+                 doc="Bose-Chowla construction of a Sidon set of size p with sqrt N upper bound.",
+                 typ="IsSidon A → card ≤ Real.sqrt N"),
+            _doc("Erdos146.erdos_146.variants.ext_target",
+                 module="FormalConjectures.ErdosProblems.«146»",
+                 sources=["erdos:146"],
+                 doc="Sidon set variant in a file with an external proof.",
+                 typ="IsSidon A"),
+            _doc("Erdos1036.erdos_1036.variants.weak_multi",
+                 module="FormalConjectures.ErdosProblems.«1036»",
+                 sources=["erdos:1036"],
+                 doc="Induced subgraphs and induced copies of trees."),
+            _doc("AquiferMemo.induced_helper", corpus="memo", module="AquiferMemo.InducedA",
+                 status="proved", doc="Blowup lemma for dense pairs."),
+            _doc("AquiferMemo.induced_copy_helper", corpus="memo", module="AquiferMemo.InducedB",
+                 status="proved", doc="Counting lemma for blowups."),
+        ]
+        self.docs.extend(extra_docs)
+        for d in extra_docs:
+            if d["corpus"] == "formal-conjectures":
+                self.categories[d["name"]] = "research solved"
+        self.external_proofs["Erdos146.erdos_146.variants.ext_sib"] = [
+            {"kind": "lean4", "link": "https://example.com/146"}
+        ]
+        self.docs.append(_doc("Erdos146.erdos_146.variants.ext_sib",
+                              module="FormalConjectures.ErdosProblems.«146»",
+                              sources=["erdos:146"], doc="Sibling with external proof."))
+        self.categories["Erdos146.erdos_146.variants.ext_sib"] = "research solved"
+
+        with self._patches()[0], self._patches()[1], self._patches()[2], \
+                self._patches()[3], self._patches()[4], self._patches()[5]:
+            r = await main.search(source="memo:targets", limit=20)
+            sidon = await main.search(source="memo:targets:Sidon", limit=20)
+        self.assertTrue(r["ok"], r)
+        names = [s["name"] for s in r["statements"]]
+        self.assertIn("Erdos1191.erdos_1191.variants.clean_sidon", names)
+        self.assertIn("Erdos1036.erdos_1036.variants.weak_multi", names)
+        self.assertLess(
+            names.index("Erdos1191.erdos_1191.variants.clean_sidon"),
+            names.index("Erdos1036.erdos_1036.variants.weak_multi"),
+        )
+        sidon_names = [s["name"] for s in sidon["statements"]]
+        self.assertIn("Erdos146.erdos_146.variants.ext_target", sidon_names)
+        self.assertLess(
+            sidon_names.index("Erdos1191.erdos_1191.variants.clean_sidon"),
+            sidon_names.index("Erdos146.erdos_146.variants.ext_target"),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
