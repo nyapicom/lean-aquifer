@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-20（Erdős 116 `variants.log` の非ブロッキング警告 2 件を修正・Palomar 再申請 `aj9bjvngpg3m` 完了、`nyapicom/erdos116-log` `0db82ce`。次は **`[1/3 規則]`** `erdos:unproven:121` から再開）
+最終更新: 2026-12-20（**`[1/3 規則]`** `Erdos121.erdos_121.variants.three` Plan 完了・骨組み `dogfood/Erdos121Three.lean` 検証済み（2 節・10 `sorry`、主組立 `sorry` なし）。次は Work 節 1 → 節 2 → Finish）
 
 ## 目標と今の進め方
 
@@ -27,7 +27,8 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [17 回目](retro/2026-12-20.md)）。
 
 1. 次（1 セッション 1 仕事）:
-   - **次問題サイクル**: **`[1/3 規則]`** `search(source="erdos:unproven:121")` から再開（`[2/3 仮説: 図書館]` では改修後の `memo:targets` と `AdditiveComb` / `AnalyticNT` / `SidonSumset` / `LebesgueDensity` を検証）。
+   - **進行中 `[1/3 規則]`**: `Erdos121.erdos_121.variants.three`（`dogfood/Erdos121Three.lean`、Plan 完了・`sorry` 10 件）。次セッションは Work 節 1（`lean-worker`, `Model="flash"`）→ Work 節 2（`lean-worker`, `Model="flash"`）→ Finish（`memo-mover` + `memo_sync` + `verify`）。
+   - **その後**: `[2/3 仮説: 図書館]`（改修後の `memo:targets` と `AdditiveComb` / `AnalyticNT` / `SidonSumset` / `LebesgueDensity` を検証）。
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
