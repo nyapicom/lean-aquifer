@@ -1,6 +1,6 @@
 # 2026-12-20 Erdős 120 `variants.finite_set`（Gemini Neon High）
 
-- 結果: **Plan 完了**（骨組み `dogfood/Erdos120Finite.lean` 1 節・3 `sorry`、`check(..., suggest=False)` エラー 0・警告 0。ハード停止点に従い Work を起動せず commit・`/clear`）
+- 結果: **verify L1 通過**（`Erdos120Finite.erdos_120_finite_set`、公理 `propext` / `Classical.choice` / `Quot.sound`、`uses_forbidden: false`、52 秒。新規メモ `AquiferMemo.LebesgueDensity` +3 件、摩擦 0 件）
 - 選び方: **規則**（`[3/3 規則]`、`search(source="erdos:unproven:117")` から番号順で選定）
 - 対象: `Erdos120.erdos_120.variants.finite_set`（Steinhaus [St20]: 任意の有限集合 $A \subseteq \mathbb{R}$ に対し `¬ Erdos120.Erdos120For A`、すなわち正の Lebesgue 測度をもつ任意の可測集合 $E \subseteq \mathbb{R}$ は $a \neq 0$ なるアフィン相似像 $a \cdot A + b$ を含む）
 - 作業ファイル: `dogfood/Erdos120Finite.lean`
@@ -42,3 +42,42 @@
   - `get(id_or_name="Besicovitch.ae_tendsto_measure_inter_div")`: `Besicovitch.ae_tendsto_measure_inter_div` の完全な型と `𝓝[>] 0` フィルタを確認。
 - 摩擦: なし（`friction: 0`、費用: なし）。
 - 節 1 呼び出し数: `check: 4`, `search_query: 0`, `search_name: 9`, `search_source: 0`, `get: 2`（うち引数検証エラー 1）, `grep_outside: 0`, `friction: 0`（費用: なし）。
+
+
+## Finish（メモ、subagent）
+
+- 新規トピック `LebesgueDensity`（`dogfood/Memo/LebesgueDensity.lean`、`AquiferMemo.LebesgueDensity`）を作成（既存 27 メモトピックに Lebesgue 密度点・Steinhaus 有限パターンの該当先がなく、最小 import 4 本で分離）。
+- 移動した汎用補題（`memo_added: 3`）:
+  - `AquiferMemo.exists_density_one_point`: `Besicovitch.HasBesicovitchCovering β` 上の局所有限測度 `μ` と `0 < μ E` に一般化し、密度 1 点 `x₀` の存在を抽出。
+  - `AquiferMemo.exists_closedBall_sdiff_lt`: 密度 1 点 `x₀` と任意の `c > 0` に対する `volume (Metric.closedBall x₀ r \ E) < ENNReal.ofReal (c * r)`。
+  - `AquiferMemo.exists_homothety_finset_subset_of_pos_volume`: 正測度可測集合 `E ⊆ ℝ` が任意の有限集合 `s : Finset ℝ` の正の相似拡大 `a * s + b`（`a > 0`）を含む Steinhaus 型有限パターン定理。
+- 見送った補題: なし（`erdos_120_finite_set` は主定理本体につき `dogfood/Erdos120Finite.lean` に残置し、定理文を変えず `AquiferMemo.exists_homothety_finset_subset_of_pos_volume` 呼び出しへ更新）。
+- メモ検査（`check("dogfood/Memo/LebesgueDensity.lean", only=[...], suggest=False)`）: `passed: true`, エラー 0・警告 0・`skipped_proofs: 0`（L1: 3 宣言）。
+- 摩擦: なし（`friction: 0`、費用: なし）。
+- Finish subagent 呼び出し数: `check: 2`, `search_query: 2`, `search_name: 0`, `search_source: 1`, `get: 0`, `grep_outside: 0`。
+
+## Finish（親）
+
+- `dogfood/memo_sync.py`: 新規トピック `AquiferMemo.LebesgueDensity`（3 定理・3 L1 key・計 28 モジュール）を 9.5 秒で増分ビルド・索引同期。
+- `verify("/Users/admin/g/lean-aquifer/dogfood/Erdos120Finite.lean", "Erdos120Finite.erdos_120_finite_set")`: 52 秒で `passed: true`, `trust: "L1"`, `axioms: ["propext", "Classical.choice", "Quot.sound"]`, `uses_forbidden: false` を一発確認。
+- 投稿判断（ルール 6）: 上流に `PALOMAR-2026-12-04-000053`（`ChironTheCentaur/formal-conjectures-proofs`）があるため Palomar 投稿は見送り。
+
+## friction まとめ
+
+摩擦 0 件（`friction: 0`, `friction_cost: 0`。Plan〜Work 節 1〜Finish メモ〜`verify L1` の全工程が `flash` subagent 含め一発通過。Work 節 1 は `check` 4 回で 3 補題すべて完走、`AquiferMemo.LebesgueDensity` への一般化・分離もスムーズに完了）。
+
+## 数字
+check: 7
+verify: 1
+search_query: 4
+search_name: 17
+search_source: 10
+grep_outside: 0
+papers: 0
+memo_added: 3
+memo_reused: 0
+prior_art: before
+clears: 1
+friction: 0
+friction_cost: 0
+fixed_now: 0

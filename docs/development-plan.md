@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-20（`[3/3 規則]` Erdős 120 `variants.finite_set` Plan 完了・骨組み 1 節 3 `sorry`、`Erdos118` は順序数分割定理不在のため Plan スキップ＋`attempt_record` 記録。次は `dogfood/Erdos120Finite.lean` の Work＋Finish、完了後にふりかえり 17）
+最終更新: 2026-12-20（Erdős 120 `variants.finite_set` verify L1 完了・摩擦 0 件・新規トピック `AquiferMemo.LebesgueDensity` +3 件。3 問サイクル完了のため、次は別セッションで[ふりかえり](retro/README.md) 17 回目を実施）
 
 ## 目標と今の進め方
 
@@ -14,12 +14,12 @@
 |---|---|---|
 | 段階 1（解析） | 主張の完全一致重複は小さい（0.3%）。別々の形式化は正規化ではほぼ一致せず出典で束ねられる | [ADR 0007](decisions/0007-stage1-findings-and-direction.md)〜[0009](decisions/0009-l2-minimal.md)、`bench/stage1/` |
 | 段階 2（読み取り専用 MCP） | 基盤補題は見つかれば効く（T4 で約 22% 短縮）。AI が自発的に検索するかが律速 | [ADR 0010](decisions/0010-stage2-read-only-mcp.md)〜[0014](decisions/0014-natural-language-search.md)、`bench/` |
-| ドッグフーディング（55 問） | すべて verify L1（幾何 3 問＋Erdős 48 主張: 16〜98・107・110・111・114・116・156・158・168・329・840・862）。問題横断のメモ再利用 32 / 48（`grep_outside` 30 問連続 0） | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
+| ドッグフーディング（56 問） | すべて verify L1（幾何 3 問＋Erdős 49 主張: 16〜98・107・110・111・114・116・120・156・158・168・329・840・862）。問題横断のメモ再利用 32 / 49（`grep_outside` 31 問連続 0） | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
 
 ## 現在地
 
 - 動いているもの: MCP の `search`（goal・出典・名前・言葉。`AQUIFER_NL_MATHLIB=on` で Mathlib も対象、ADR 0023。外部カタログ `source="catalog[:Topic]"` / `external_catalog` 21,731 件・Apache-2.0 6 ソース、ADR 0033）、`check`（候補・`did_you_mean`・`deprecated`・欠落インスタンス）、`verify`、`get`・`expand`・`resolve`、試行の記録
-- 証明済み: `dogfood/*.lean`（55 ファイル）。メモは `dogfood/Memo/*.lean` の 27 分野・計 808 件（`search(source="memo")`）
+- 証明済み: `dogfood/*.lean`（56 ファイル）。メモは `dogfood/Memo/*.lean` の 28 分野・計 811 件（`search(source="memo")`）
 - 進め方: [dogfood/README.md](../dogfood/README.md) 5a（1 セッション 1 仕事・Plan 後ハード停止 `/clear`・`lean-worker` は `flash` 既定・ADR 実装も `flash` 分割・メモ 1,000 行分割・`metrics.py` 監視）
 
 ## 次の作業
@@ -27,7 +27,8 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [16 回目](retro/2026-12-19-3.md)）。
 
 1. 次:
-   - **`[3/3 規則]`** `dogfood/Erdos120Finite.lean`（Erdős 120 `variants.finite_set`、Plan 完了・1 節 3 `sorry`）の Work（`lean-worker` `flash`）＋Finish（`memo-mover` `flash` → `memo_sync.py` → `verify L1` → 記録・計画更新）。完了後に 3 問サイクル完了のため別セッションで [ふりかえり](retro/README.md) 17 回目を実施（上流 `PALOMAR-2026-12-04-000053` ありのため Palomar 投稿は見送り）
+   - 3 問サイクル（Erdős 116 `variants.log`・Erdős 840 `variants.erdos_freud_lower`・Erdős 120 `variants.finite_set`）完了のため、別セッションで [ふりかえり](retro/README.md) 17 回目を実施する。
+   - ふりかえり 17 後の次の問題サイクルは **`[1/3 規則]`** `search(source="erdos:unproven:121")` から再開（Erdős 120 `variants.finite_set` は上流 `PALOMAR-2026-12-04-000053` ありのため Palomar 投稿は見送り）。
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
