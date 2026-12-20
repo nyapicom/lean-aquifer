@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-20（**`[2/3 仮説: 図書館]`** `Erdos864.erdos_864.variants.lower_bound` 完了・`verify L1`・`AquiferMemo.SidonSumset` へ +2 メモ・3 メモ再利用。`memo-mover` ラッパーミスが `[2|2]` に達したため次は改修の周）
+最終更新: 2026-12-20（**改修の周 32 回目完了**: `memo-mover` 系 3 候補を 2 バッチで解消・候補 3 → 0 件。次は **`[3/3 規則]`** → ふりかえり 18 回目）
 
 ## 目標と今の進め方
 
@@ -27,16 +27,12 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [17 回目](retro/2026-12-20.md)）。
 
 1. 次（1 セッション 1 仕事）:
-   - **改修の周（回数 2 到達、`aquifer-fixer` へ 1 バッチ委譲）**: `memo-mover` 系の 3 候補（ラッパー 1 行ミス `[2|2]`・既存メモの import/`open` 反映漏れ `[1|2]`・`check(only=...)` の同ファイル内既存補題 `sorryAx` 伝播 `[1|2]`）をまとめて解消。
-   - **その後**: `[3/3 規則]` → ふりかえり 18 回目。
+   - **`[3/3 規則]`**: `search(source="erdos:unproven:<N>")` から番号順で未着手の研究問題を 1 問選定して Plan（ハード停止条件に当たれば Plan コミットで `/clear`）。
+   - **その後**: ふりかえり 18 回目。
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
-- `[2|2]` `memo-mover` が更新した作業ファイル内ラッパーの 1 行ミス（121: `norm_num` → `ring`、864: 暗黙引数 `(N := N)` 欠落）が親の初回 `verify` まで残存
-- `[1|2]` `memo-mover` が既存メモへ補題を移す際の最小 import / `open scoped` 反映漏れ（`AnalyticNT.lean` で `Mathlib.NumberTheory.SumPrimeReciprocals`・`Filter.` 調整）
-- `[1|2]` `check(Memo, only=[新規補題])` で同ファイル内既存補題が `sorry` 化され `sorryAx` が伝播（`SidonSumset.lean` で `only` 拡張の再確認が発生）
-
-（周 19〜31 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)）。
+（開いている候補なし。周 19〜32 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)）。
 
 ### 投稿の進行
 
