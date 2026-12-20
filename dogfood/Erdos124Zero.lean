@@ -1,11 +1,8 @@
 import Mathlib
 import FormalConjectures.ErdosProblems.«124»
+import AquiferMemo.CompleteSeq
 
 /-!
-次: Work 節 1（4 `sorry`: `subsetSum_insert_covers`, `exists_subset_sum_of_brown_condition`,
-`sub_one_mul_inv_le_sum_pow_range_clog`, `pred_le_sum_powerPairs_filter_lt`）を
-`lean-worker`（`flash`）で埋め、Finish（`memo-mover`・`memo_sync.py`・`verify L1`・記録・開発計画更新）まで完了する。
-
 # Erdős Problem 124 (`erdos124.zero`)
 
 Let $D$ be a finite set of integers $d \ge 3$ with $\sum_{d \in D} \frac{1}{d - 1} \ge 1$.
@@ -34,33 +31,7 @@ open scoped Pointwise Classical
 
 namespace Erdos124Zero
 
-/- ### Section 1: Finite Brown's criterion and base-`d` power-sum lower bound -/
-
-/-- Single-element interval extension for subset sums: if subset sums of `s` with weights `w`
-cover every natural number up to `∑ i ∈ s, w i`, and `a ∉ s` has weight at most
-`(∑ i ∈ s, w i) + 1`, then subset sums of `insert a s` cover every natural number up to
-`∑ i ∈ insert a s, w i`. -/
-lemma subsetSum_insert_covers {ι : Type*} [DecidableEq ι] {s : Finset ι} {a : ι}
-    (ha : a ∉ s) (w : ι → ℕ)
-    (hs : ∀ n ≤ ∑ i ∈ s, w i, ∃ t ⊆ s, ∑ i ∈ t, w i = n)
-    (hwa : w a ≤ (∑ i ∈ s, w i) + 1) :
-    ∀ n ≤ ∑ i ∈ insert a s, w i, ∃ t ⊆ insert a s, ∑ i ∈ t, w i = n := by
-  sorry
-
-/-- Finite Brown's criterion for subset-sum completeness: if a finite weighted family `(U, w)`
-satisfies `w x ≤ 1 + ∑_{y ∈ U, w y < w x} w y` for every `x ∈ U`, then every natural number
-up to `∑ x ∈ U, w x` is a subset sum of `U`. -/
-lemma exists_subset_sum_of_brown_condition {ι : Type*} [DecidableEq ι]
-    (U : Finset ι) (w : ι → ℕ)
-    (hbrown : ∀ x ∈ U, w x ≤ (∑ y ∈ U.filter (fun y => w y < w x), w y) + 1) :
-    ∀ n ≤ ∑ x ∈ U, w x, ∃ T ⊆ U, ∑ x ∈ T, w x = n := by
-  sorry
-
-/-- Geometric-series lower bound for powers strictly below `X`: for `d ≥ 2` and `X ≥ 1`,
-`(X - 1) / (d - 1) ≤ ∑_{i < clog d X} d^i` in `ℚ`. -/
-lemma sub_one_mul_inv_le_sum_pow_range_clog {d X : ℕ} (hd : 2 ≤ d) (hX : 1 ≤ X) :
-    ((X : ℚ) - 1) * ((d : ℚ) - 1)⁻¹ ≤ ∑ i ∈ Finset.range (Nat.clog d X), ((d ^ i : ℕ) : ℚ) := by
-  sorry
+/- ### Section 1: Base-`d` power-sum lower bound -/
 
 /-- All pairs `(d, i)` with base `d ∈ D`, exponent `i < M`, and `d ^ i < M`. -/
 def powerPairs (D : Finset ℕ) (M : ℕ) : Finset (ℕ × ℕ) :=
@@ -73,7 +44,52 @@ lemma pred_le_sum_powerPairs_filter_lt {D : Finset ℕ}
     (hD : ∀ d ∈ D, 2 ≤ d) (hsum : 1 ≤ ∑ d ∈ D, ((d : ℚ) - 1)⁻¹)
     {M X : ℕ} (hX1 : 1 ≤ X) (hXM : X ≤ M) :
     X - 1 ≤ ∑ p ∈ (powerPairs D M).filter (fun p => p.1 ^ p.2 < X), p.1 ^ p.2 := by
-  sorry
+  have hsum_eq :
+      ∑ p ∈ (powerPairs D M).filter (fun p => p.1 ^ p.2 < X), p.1 ^ p.2 =
+        ∑ d ∈ D, ∑ i ∈ Finset.range (Nat.clog d X), d ^ i := by
+    have hfilt_eq :
+        (powerPairs D M).filter (fun p => p.1 ^ p.2 < X) =
+          (D ×ˢ Finset.range M).filter (fun p => p.1 ^ p.2 < X) := by
+      ext p
+      simp only [powerPairs, Finset.mem_filter, Finset.mem_product, Finset.mem_range]
+      constructor
+      · rintro ⟨⟨hp, _⟩, hpX⟩
+        exact ⟨hp, hpX⟩
+      · rintro ⟨hp, hpX⟩
+        exact ⟨⟨hp, lt_of_lt_of_le hpX hXM⟩, hpX⟩
+    rw [hfilt_eq, Finset.sum_filter, Finset.sum_product]
+    refine Finset.sum_congr rfl fun d hd => ?_
+    rw [← Finset.sum_filter]
+    congr 1
+    ext i
+    simp only [Finset.mem_filter, Finset.mem_range]
+    have hd1 : 1 < d := by have := hD d hd; omega
+    constructor
+    · rintro ⟨_, hlt⟩
+      exact (Nat.lt_clog_iff_pow_lt hd1).mpr hlt
+    · intro hlog
+      have hlt : d ^ i < X := (Nat.lt_clog_iff_pow_lt hd1).mp hlog
+      have hi : i < d ^ i := Nat.lt_pow_self hd1
+      exact ⟨by omega, hlt⟩
+  rw [hsum_eq]
+  have hq :
+      ((X - 1 : ℕ) : ℚ) ≤ ((∑ d ∈ D, ∑ i ∈ Finset.range (Nat.clog d X), d ^ i : ℕ) : ℚ) := by
+    calc
+      ((X - 1 : ℕ) : ℚ)
+          = (X : ℚ) - 1 := by rw [Nat.cast_sub hX1, Nat.cast_one]
+      _ = ((X : ℚ) - 1) * 1 := (mul_one _).symm
+      _ ≤ ((X : ℚ) - 1) * ∑ d ∈ D, ((d : ℚ) - 1)⁻¹ := by
+          gcongr
+          have : (1 : ℚ) ≤ (X : ℚ) := by exact_mod_cast hX1
+          linarith
+      _ = ∑ d ∈ D, ((X : ℚ) - 1) * ((d : ℚ) - 1)⁻¹ := Finset.mul_sum _ _ _
+      _ ≤ ∑ d ∈ D, ∑ i ∈ Finset.range (Nat.clog d X), ((d ^ i : ℕ) : ℚ) := by
+          refine Finset.sum_le_sum fun d hd => ?_
+          exact AquiferMemo.sub_one_mul_inv_le_sum_pow_range_clog (hD d hd) hX1
+      _ = ((∑ d ∈ D, ∑ i ∈ Finset.range (Nat.clog d X), d ^ i : ℕ) : ℚ) := by
+          push_cast
+          rfl
+  exact_mod_cast hq
 
 /-- Every natural number `n` lies in `∑ d ∈ D, sumsOfDistinctPowers d 0` whenever
 `∀ d ∈ D, 2 ≤ d` and `1 ≤ ∑ d ∈ D, (d - 1 : ℚ)⁻¹`. -/
@@ -98,7 +114,7 @@ theorem erdos124_zero_all (D : Finset ℕ) (hD : ∀ d ∈ D, 2 ≤ d)
       Finset.filter_true_of_mem fun p hp => (Finset.mem_filter.mp hp).2
     rw [hfilt] at hpred
     simpa [M, w] using hpred
-  obtain ⟨T, hT, hTsum⟩ := exists_subset_sum_of_brown_condition U w hbrown n htotal
+  obtain ⟨T, hT, hTsum⟩ := AquiferMemo.exists_subset_sum_of_brown_condition U w hbrown n htotal
   let s : ℕ → Finset ℕ := fun d => (Finset.range M).filter (fun i => (d, i) ∈ T)
   let g : ℕ → ℕ := fun d => ∑ i ∈ s d, d ^ i
   have hg : ∀ d ∈ D, g d ∈ Erdos124.sumsOfDistinctPowers d 0 := fun d _ =>
