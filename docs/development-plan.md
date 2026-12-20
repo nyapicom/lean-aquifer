@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-20（Erdős 840 `variants.erdos_freud_lower` verify L1 完了・摩擦 0 件・既存メモ `AquiferMemo.Sidon` 再利用 2 件・新規サブトピック `AquiferMemo.SidonSumset` +3 件。次は **`[3/3 規則]`** `search(source="erdos:unproven:117")`、完了後にふりかえり 17）
+最終更新: 2026-12-20（`[3/3 規則]` Erdős 120 `variants.finite_set` Plan 完了・骨組み 1 節 3 `sorry`、`Erdos118` は順序数分割定理不在のため Plan スキップ＋`attempt_record` 記録。次は `dogfood/Erdos120Finite.lean` の Work＋Finish、完了後にふりかえり 17）
 
 ## 目標と今の進め方
 
@@ -27,7 +27,7 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [16 回目](retro/2026-12-19-3.md)）。
 
 1. 次:
-   - **`[3/3 規則]`** `search(source="erdos:unproven:117")` から番号順で最初の未証明 `research solved` 主張を選ぶ（Plan 完了時はハード停止点に従い commit 後 `/clear`。この 1 問の Finish 後に 3 問サイクル完了のため [ふりかえり](retro/README.md) 17 回目を実施）
+   - **`[3/3 規則]`** `dogfood/Erdos120Finite.lean`（Erdős 120 `variants.finite_set`、Plan 完了・1 節 3 `sorry`）の Work（`lean-worker` `flash`）＋Finish（`memo-mover` `flash` → `memo_sync.py` → `verify L1` → 記録・計画更新）。完了後に 3 問サイクル完了のため別セッションで [ふりかえり](retro/README.md) 17 回目を実施（上流 `PALOMAR-2026-12-04-000053` ありのため Palomar 投稿は見送り）
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
