@@ -54,7 +54,8 @@ class LeanServer:
         return []
 
     def own_imports_cmd(self, mods: tuple[str, ...]) -> list[str]:
-        return ["lake", "env", self.serve_bin, "--modules", ",".join(mods)]
+        clean = [".".join(c.strip("«»") for c in m.split(".")) for m in mods]
+        return ["lake", "env", self.serve_bin, "--modules", ",".join(clean)]
 
     def _stamp(self) -> tuple:
         return tuple(os.stat(p).st_mtime_ns if os.path.exists(p) else None for p in self.watch)

@@ -25,7 +25,7 @@
      |---|---|---|---|---|
      | Plan 探索 | `paper-reader` / 探索 | `sonnet`/`flash` | なし/最小 | 論文（テキスト優先）、`search_web` >5・`memo:targets` >5・数値探索を分離 |
      | Work 節 | `lean-worker` | **既定 `sonnet`/`flash`**・難所 `inherit` | 最小 5 | 3〜6 補題（100〜300 行）。`inherit` は核心難所か `flash` Stuck 後のみ。≤150 行・`sorry` ≤4・親 ≤80k のみ親完結可 |
-     | Finish メモ | `memo-mover` | `sonnet`/`flash` | 最小 3 | メモ・作業編集＋`check(Memo, only=)`＋ログ（`work_file` `check`・`memo_sync`・commit 禁止、>1,000 行は新トピック分割） |
+     | Finish メモ | `memo-mover` | `sonnet`/`flash` | 最小 3 | メモ・作業編集＋`check(Memo, only=)`＋`check(work_file, only=)`＋ログ（全体 `check`・`memo_sync`・commit 禁止、>1,000 行は新トピック分割） |
      | 改修の周 | `aquifer-fixer` | `sonnet`/`flash` | 最小 4 | 同領域 1〜3 件（≤25 ターン、`grep` 後 ±60 行読込） |
      | ADR/実装 | 実装 subagent | `sonnet`/`flash` | 最小 | 設計・ADR・最終テストは親、調査・モジュール/テスト/シード作成は `flash` へ並列委譲 |
      | 投稿 | 構築 / `publish-reviewer` | `sonnet`/`flash`（難所のみ親） | 最小/なし | 構築・移植・ビルド・照合を `flash` 委譲。親は最終確認・CI/申請・記録のみ |

@@ -15,12 +15,29 @@ class LayoutTests(unittest.TestCase):
         out = memo.layout(text)
         self.assertEqual(out["imports"], ["Mathlib.Tactic", "AquiferMemo.Counting"])
         self.assertEqual(out["lines"], 19)
+        self.assertEqual(out["namespace"], "AquiferMemo")
+        self.assertEqual(out["opens"], ["open Filter", "open scoped Classical"])
         self.assertEqual(out["append"], {"before_line": 19, "closing": "end AquiferMemo",
                                          "scopes": ["namespace AquiferMemo"],
                                          "open": ["open Filter", "open scoped Classical"], "variable": []})
         self.assertNotIn("open_at_end", out)
         # Erdős 70 friction 8: the header of a file, to start a new topic like it
         self.assertEqual(out["header"], "\n".join(text.split("\n")[:11]))
+
+    def test_layout_exposes_indented_scoped_opens_and_dotted_namespace(self):
+        text = "\n".join([
+            "import Mathlib.Tactic",
+            "namespace AquiferMemo.AnalyticNT",
+            "  open scoped BigOperators",
+            "  open Filter",
+            "theorem a : True := trivial",
+            "end AquiferMemo.AnalyticNT",
+            "",
+        ])
+        out = memo.layout(text)
+        self.assertEqual(out["namespace"], "AquiferMemo.AnalyticNT")
+        self.assertEqual(out["opens"], ["open scoped BigOperators", "open Filter"])
+        self.assertEqual(memo.opens_at(text, ["a"]), {"a": ["open scoped BigOperators", "open Filter"]})
 
     def test_unclosed_scope_is_reported(self):
         out = memo.layout("import Mathlib\nnamespace AquiferMemo\nsection T\ntheorem a : True := trivial\n")

@@ -2035,7 +2035,8 @@ def opens_in_effect(r: dict, file: str, only: list[str] | None) -> None:
     if any("Classical" in o for o in lines):
         r["note_opens"] = ("these declarations are elaborated under `open … Classical`: a `decide`, `if` or "
                            "`Finset.filter` in them may use its instances. In a file without it (a memo), put "
-                           "`open scoped Classical in` before each moved declaration")
+                           "`open scoped Classical in` before each moved declaration (before any `/-- ... -/` "
+                           "docstring, never between `/-- ... -/` and `theorem`), or use `classical` inside the proof")
 
 
 MEMO_DIR = str(Path(REPO_ROOT) / "dogfood" / "Memo")
@@ -2135,10 +2136,11 @@ def _has_lean_imports(src: str) -> bool:
     return False
 
 
-def _parse_lean_imports(src: str) -> list[str]:
-    """Extract module names from the Lean header `import` statements of `src`."""
+def _split_lean_header(src: str) -> tuple[list[str], int, str]:
+    """Split `src` at the end of its Lean `import` header into `(imports, header_line_count, body)`."""
     imports: list[str] = []
     i, n = 0, len(src)
+    last_end = 0
     import_re = re.compile(r"(?:(?:public|meta)\s+)*import(?:\s+all)?\s+((?:«[^»]*»|[^\s;])+)")
     while i < n:
         if src[i].isspace():
@@ -2157,6 +2159,7 @@ def _parse_lean_imports(src: str) -> list[str]:
                     i += 1
         elif m := re.match(r"prelude(?:\s|$)", src[i:]):
             i += m.end()
+            last_end = i
         elif m := import_re.match(src[i:]):
             mod = m.group(1)
             for comment in ("--", "/-"):
@@ -2165,9 +2168,261 @@ def _parse_lean_imports(src: str) -> list[str]:
             if mod and mod not in imports:
                 imports.append(mod)
             i += m.end()
+            last_end = i
         else:
             break
-    return imports
+    if not imports and last_end == 0:
+        return [], 0, src
+    j = src.rfind("\n", last_end, i)
+    if j >= 0:
+        split_at = j + 1
+    else:
+        nl = src.find("\n", last_end)
+        split_at = n if nl < 0 else nl + 1
+    return imports, src[:split_at].count("\n"), src[split_at:]
+
+
+def _parse_lean_imports(src: str) -> list[str]:
+    """Extract module names from the Lean header `import` statements of `src`."""
+    return _split_lean_header(src)[0]
+
+
+def _memo_source_dir() -> Path:
+    if "memo" in source_roots:
+        return Path(source_roots["memo"]) / "AquiferMemo"
+    return Path(MEMO_DIR)
+
+
+def _memo_file_for_module(mod: str, memo_dir: Path) -> Path | None:
+    if not mod.startswith("AquiferMemo."):
+        return None
+    p = memo_dir / Path(*mod.split(".")[1:]).with_suffix(".lean")
+    return p if p.is_file() else None
+
+
+def _memo_overlay_status(mod: str, lean_path: Path, project: Path) -> tuple[bool, bool]:
+    """Return `(in_served_env, needs_overlay)` for a local `AquiferMemo.*` module."""
+    rel = Path(*mod.split("."))
+    olean = project / ".lake" / "build" / "lib" / "lean" / rel.with_suffix(".olean")
+    if not olean.is_file():
+        return False, True
+    umbrella = project / "AquiferMemo.lean"
+    if umbrella.is_file():
+        text = umbrella.read_text(encoding="utf-8", errors="ignore")
+        if not re.search(rf"\bimport\s+{re.escape(mod)}\b", text):
+            return False, True
+    try:
+        stale = lean_path.stat().st_mtime_ns > olean.stat().st_mtime_ns
+    except OSError:
+        stale = False
+    return True, stale
+
+
+def _close_open_scopes(open_at_end: list[str]) -> list[str]:
+    closers = []
+    for entry in reversed(open_at_end):
+        head = re.sub(r"\s*\(line \d+\)$", "", entry).strip()
+        parts = head.split(None, 1)
+        closers.append(f"end {parts[1]}" if len(parts) == 2 and parts[1] else "end")
+    return closers
+
+
+def _prepare_memo_overlay(
+    work_sent: str,
+    orig_path: Path | None,
+    imports_override: list[str] | None,
+    work_skipped: dict[int, str],
+    work_clean_skipped: dict[int, str],
+) -> dict | None:
+    """If `work_sent` imports new unserved or locally modified `AquiferMemo.*` files before
+    `memo_sync.py`, inline their proof-skipped bodies (using `clean_skipped`) so `check` works
+    without waiting for `memo_sync.py`."""
+    project_str = getattr(lean, "project", None)
+    if not project_str:
+        return None
+    project = Path(project_str)
+    memo_dir = _memo_source_dir()
+    work_imports, header_lines, work_body = _split_lean_header(work_sent)
+    if imports_override and not _has_lean_imports(work_sent):
+        work_imports = [m.strip() for m in imports_override if m and m.strip()]
+        header_lines = 0
+        work_body = work_sent
+    if not any(m.startswith("AquiferMemo.") for m in work_imports):
+        return None
+
+    self_mod: str | None = None
+    if orig_path is not None:
+        try:
+            resolved_orig = orig_path.resolve()
+            resolved_memo = memo_dir.resolve()
+            if resolved_orig.is_relative_to(resolved_memo):
+                rel = resolved_orig.relative_to(resolved_memo).with_suffix("")
+                self_mod = "AquiferMemo." + ".".join(rel.parts)
+        except OSError:
+            pass
+
+    graph: dict[str, dict] = {}
+    queue = [m for m in work_imports if m.startswith("AquiferMemo.") and m != self_mod]
+    while queue:
+        mod = queue.pop(0)
+        if mod in graph:
+            continue
+        lean_path = _memo_file_for_module(mod, memo_dir)
+        if lean_path is None:
+            continue
+        text = lean_path.read_text(encoding="utf-8", errors="ignore")
+        m_imports, m_hdr_lines, m_body = _split_lean_header(text)
+        in_served, needs_overlay = _memo_overlay_status(mod, lean_path, project)
+        graph[mod] = {
+            "path": str(lean_path.resolve()),
+            "imports": m_imports,
+            "hdr_lines": m_hdr_lines,
+            "body": m_body,
+            "in_served": in_served,
+            "needs_overlay": needs_overlay,
+        }
+        for im in m_imports:
+            if im.startswith("AquiferMemo.") and im != self_mod and im not in graph:
+                queue.append(im)
+
+    changed = True
+    while changed:
+        changed = False
+        for mod, info in graph.items():
+            if not info["needs_overlay"] and any(
+                im in graph and graph[im]["needs_overlay"] for im in info["imports"]
+            ):
+                info["needs_overlay"] = True
+                changed = True
+
+    overlaid_set = {mod for mod, info in graph.items() if info["needs_overlay"]}
+    if not overlaid_set:
+        return None
+
+    topo_overlaid: list[str] = []
+    seen_topo: set[str] = set()
+
+    def visit(mod: str) -> None:
+        if mod in seen_topo or mod not in overlaid_set:
+            return
+        seen_topo.add(mod)
+        for im in graph[mod]["imports"]:
+            visit(im)
+        topo_overlaid.append(mod)
+
+    for m in work_imports:
+        visit(m)
+
+    merged_imports: list[str] = []
+    for m in work_imports:
+        if m not in overlaid_set and m not in merged_imports:
+            merged_imports.append(m)
+    for mod in topo_overlaid:
+        for im in graph[mod]["imports"]:
+            if im not in overlaid_set and im not in merged_imports:
+                merged_imports.append(im)
+
+    lines_out = [f"import {m}" for m in merged_imports]
+    memo_skipped: dict[int, str] = {}
+    clean_entries: list[dict] = []
+    block_map: list[tuple[int, int, str, str, int]] = []
+
+    for mod in topo_overlaid:
+        info = graph[mod]
+        m_body_skipped, m_skipped, _, _, m_clean = partial.skip_proofs_detailed(info["body"], [])
+        m_layout = memo.layout(m_body_skipped)
+        closing_lines = _close_open_scopes(m_layout["open_at_end"]) if m_layout.get("open_at_end") else []
+        lines_out.append("section")
+        body_start = len(lines_out) + 1
+        lines_out.extend(m_body_skipped.split("\n"))
+        body_end = len(lines_out)
+        lines_out.extend(closing_lines)
+        lines_out.append("end")
+        block_map.append((body_start, body_end, mod, info["path"], info["hdr_lines"] + 1))
+        off = body_start - 1
+        for ln, nm in m_skipped.items():
+            memo_skipped[ln + off] = nm
+        for ln, nm in m_clean.items():
+            clean_entries.append({"line": ln + off, "name": nm})
+
+    prefix_lines = len(lines_out)
+    work_off = prefix_lines - header_lines
+    combined = ("\n".join(lines_out) + "\n" + work_body) if lines_out else work_body
+    work_skipped_combined = {ln + work_off: nm for ln, nm in work_skipped.items()}
+    for ln, nm in work_clean_skipped.items():
+        clean_entries.append({"line": ln + work_off, "name": nm})
+    clash_modules = [mod for mod in topo_overlaid if graph[mod]["in_served"]]
+    return {
+        "combined": combined,
+        "prefix_lines": prefix_lines,
+        "header_lines": header_lines,
+        "block_map": block_map,
+        "memo_skipped": memo_skipped,
+        "work_skipped": work_skipped_combined,
+        "clean_entries": clean_entries,
+        "overlaid_mods": topo_overlaid,
+        "clash_modules": clash_modules,
+        "merged_imports": merged_imports,
+    }
+
+
+def _strip_overlay_results(r: dict, overlay: dict) -> None:
+    """Drop skipped warnings/goals and overlaid memo decls before shifting lines back to `work_file`."""
+    prefix_lines = overlay["prefix_lines"]
+    memo_skipped = overlay["memo_skipped"]
+    if memo_skipped:
+        tmp = {k: v for k, v in r.items() if k in ("messages", "open_goals", "suggestions")}
+        partial.drop_skipped(tmp, memo_skipped, overlay["combined"])
+        for k, v in tmp.items():
+            r[k] = v
+    if isinstance(r.get("decls"), list):
+        memo_names = set(memo_skipped.values())
+        kept_decls = []
+        for d in r["decls"]:
+            if isinstance(d, dict) and d.get("line", prefix_lines + 1) <= prefix_lines:
+                if d.get("line") in memo_skipped or d.get("trust") == "L1":
+                    continue
+            if isinstance(d, dict) and isinstance(d.get("skipped_deps"), list) and memo_names:
+                deps = [n for n in d["skipped_deps"] if not any(n == s or n.endswith("." + s) for s in memo_names)]
+                if deps:
+                    d["skipped_deps"] = deps
+                else:
+                    d.pop("skipped_deps", None)
+            kept_decls.append(d)
+        r["decls"] = kept_decls
+
+
+def _remap_overlay_lines(obj, overlay: dict) -> None:
+    """Map combined-buffer line numbers back to `work_file` (or the overlaid memo file)."""
+    prefix_lines = overlay["prefix_lines"]
+    header_lines = overlay["header_lines"]
+    block_map = overlay["block_map"]
+
+    def map_line(v: int) -> tuple[int, tuple[str, str] | None]:
+        if v > prefix_lines:
+            return max(1, v - prefix_lines + header_lines), None
+        for b_start, b_end, mod, m_path, m_body_start in block_map:
+            if b_start <= v <= b_end:
+                return (v - b_start) + m_body_start, (mod, m_path)
+        return 1, None
+
+    def walk(node, msg_dict: dict | None = None) -> None:
+        if isinstance(node, list):
+            for item in node:
+                walk(item, None)
+        elif isinstance(node, dict):
+            cur_msg = node if "severity" in node and "text" in node else msg_dict
+            for k, v in list(node.items()):
+                if k in ("line", "command_line") and isinstance(v, int) and not isinstance(v, bool):
+                    new_v, memo_hit = map_line(v)
+                    node[k] = new_v
+                    if memo_hit and cur_msg is not None and k == "line":
+                        cur_msg.setdefault("module", memo_hit[0])
+                        cur_msg.setdefault("memo_file", memo_hit[1])
+                else:
+                    walk(v, cur_msg)
+
+    walk(obj)
 
 
 _known_served_files: dict[str, tuple[str, ...]] = {}
@@ -2246,19 +2501,24 @@ async def check(file: str, suggest: bool = True, details: bool = False,
     if only:
         sent, skipped, unknown, included_private, clean_skipped = partial.skip_proofs_detailed(file, only)
     body_sent = sent
+    overlay = _prepare_memo_overlay(sent, orig_path, imports, skipped, clean_skipped)
     import_offset = 0
-    if imports and not _has_lean_imports(sent):
-        import_lines = [f"import {m.strip()}" for m in imports if m and m.strip()]
-        if import_lines:
-            sent = "\n".join(import_lines) + "\n" + sent
-            import_offset = len(import_lines)
-    clean_entries = (
-        [{"line": ln + import_offset, "name": nm} for ln, nm in clean_skipped.items()]
-        if clean_skipped else None
-    )
+    if overlay is not None:
+        sent = overlay["combined"]
+        clean_entries = overlay["clean_entries"] or None
+    else:
+        if imports and not _has_lean_imports(sent):
+            import_lines = [f"import {m.strip()}" for m in imports if m and m.strip()]
+            if import_lines:
+                sent = "\n".join(import_lines) + "\n" + sent
+                import_offset = len(import_lines)
+        clean_entries = (
+            [{"line": ln + import_offset, "name": nm} for ln, nm in clean_skipped.items()]
+            if clean_skipped else None
+        )
     req = {"op": "check", "file": sent, "suggest": enabled, "goal_text": by_meaning}
     if imports is not None:
-        req["reach_imports"] = list(imports)
+        req["reach_imports"] = list(overlay["merged_imports"]) if overlay is not None else list(imports)
     if clean_entries:
         req["clean_skipped"] = clean_entries
 
@@ -2268,20 +2528,31 @@ async def check(file: str, suggest: bool = True, details: bool = False,
         pre_clashes = (served_mod,)
     elif resolved_key and resolved_key in _known_served_files:
         pre_clashes = _known_served_files[resolved_key]
+    elif overlay is not None and overlay["clash_modules"]:
+        pre_clashes = tuple(overlay["clash_modules"])
 
     async def run_own_imports(clash_list: list[str]) -> dict:
         if hasattr(lean, "request_own_imports"):
             own_req = {"op": "check", "file": sent, "suggest": False, "goal_text": False}
             if imports is not None:
-                own_req["reach_imports"] = list(imports)
+                own_req["reach_imports"] = list(overlay["merged_imports"]) if overlay is not None else list(imports)
             if clean_entries:
                 own_req["clean_skipped"] = clean_entries
-            res = await lean.request_own_imports(own_req, _parse_lean_imports(sent), tuple(clash_list))
+            own_mods = [".".join(c.strip("«»") for c in m.split(".")) for m in _parse_lean_imports(sent)]
+            res = await lean.request_own_imports(own_req, own_mods, tuple(clash_list))
             if not (isinstance(res, dict) and res.get("exit_early")):
                 return res
         async with lean.lock:
             await lean.stop()
             return await compile_messages(lean.project, sent)
+
+    def adjust_result(res: dict) -> None:
+        if overlay is not None:
+            if res.get("ok"):
+                _strip_overlay_results(res, overlay)
+            _remap_overlay_lines(res, overlay)
+        elif import_offset:
+            _shift_lines(res, import_offset)
 
     used_own_imports = False
     clashes: list[str] = []
@@ -2291,8 +2562,8 @@ async def check(file: str, suggest: bool = True, details: bool = False,
         used_own_imports = True
     else:
         r = await lean.request(req)
-    if isinstance(r, dict) and import_offset:
-        _shift_lines(r, import_offset)
+    if isinstance(r, dict):
+        adjust_result(r)
     if isinstance(r, dict) and str(r.get("error", "")).startswith("could not parse the file header"):
         if (opened := unclosed_comments(file)):
             r["unclosed_comments"] = opened
@@ -2315,8 +2586,8 @@ async def check(file: str, suggest: bool = True, details: bool = False,
             _known_served_files[resolved_key] = tuple(clashes)
         r = await run_own_imports(clashes)
         used_own_imports = True
-        if isinstance(r, dict) and import_offset:
-            _shift_lines(r, import_offset)
+        if isinstance(r, dict):
+            adjust_result(r)
         if isinstance(r, dict) and not r.get("ok"):
             return finish(r)
     if isinstance(r, dict) and used_own_imports and "decls" not in r:
@@ -2385,10 +2656,17 @@ async def check(file: str, suggest: bool = True, details: bool = False,
         await suggest_names(r, file, own, ask=ask)
         await explain_not_function(r, ask=ask)
         explain_projection_on_function(r, file)
+    if isinstance(r, dict) and overlay is not None:
+        r["memo_overlay"] = overlay["overlaid_mods"]
     if isinstance(r, dict) and used_own_imports:
         r["environment"] = "own_imports"
-        r["note"] = ("the file redeclares constants of served modules " + ", ".join(clashes) +
-                     ", so it was checked against its own imports; no corpus suggestions")
+        r["note"] = (
+            ("overlaid unsynced/modified memo module(s) " + ", ".join(overlay["overlaid_mods"]) +
+             " against own imports; no corpus suggestions")
+            if overlay is not None else
+            ("the file redeclares constants of served modules " + ", ".join(clashes) +
+             ", so it was checked against its own imports; no corpus suggestions")
+        )
         r.pop("open_goals", None)
         return finish(r)
     goals = r.pop("open_goals", None) if isinstance(r, dict) else None

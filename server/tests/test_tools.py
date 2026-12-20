@@ -2178,3 +2178,151 @@ class FixCycle26Tests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(bad["messages"][0]["did_you_mean"][0]["name"], "Nat.add_comm")
             finally:
                 await lean.stop()
+
+
+class MemoOverlayTests(unittest.IsolatedAsyncioTestCase):
+    async def test_note_opens_warns_not_to_place_open_between_docstring_and_theorem(self):
+        src = "\n".join([
+            "import Mathlib",
+            "open scoped Classical",
+            "theorem moved_thm : True := trivial",
+        ])
+        server = SimpleNamespace(request=AsyncMock(return_value={"ok": True, "passed": True, "messages": [], "decls": []}))
+        with patch.object(main, "lean", server, create=True):
+            r = await main.check(src, suggest=False, only=["moved_thm"], imports=["Mathlib.Tactic"])
+        self.assertIn("before any `/-- ... -/` docstring", r["note_opens"])
+
+    async def test_check_overlays_unserved_new_memo_and_remaps_lines(self):
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            proj = Path(d) / "served"
+            memo_src = Path(d) / "Memo"
+            proj.mkdir()
+            memo_src.mkdir()
+            os.symlink(memo_src, proj / "AquiferMemo")
+            (memo_src / "NewTopic.lean").write_text(
+                "import Mathlib.Tactic\n"
+                "namespace AquiferMemo\n"
+                "open scoped BigOperators\n"
+                "def helperVal (n : ℕ) : ℕ := n + 1\n"
+                "theorem helper_thm : True := by\n"
+                "  trivial\n"
+                "end AquiferMemo\n",
+                encoding="utf-8",
+            )
+            work = Path(d) / "Work.lean"
+            work.write_text(
+                "import Mathlib\n"
+                "import AquiferMemo.NewTopic\n\n"
+                "theorem skipped_thm : True := trivial\n\n"
+                "theorem caller_thm : True := by\n"
+                "  norm_num\n",
+                encoding="utf-8",
+            )
+            captured = {}
+
+            def answer(req):
+                captured.update(req)
+                lines = req["file"].split("\n")
+                # Locate where caller_thm's `norm_num` ended up in the overlaid buffer
+                norm_ln = next(i + 1 for i, l in enumerate(lines) if "norm_num" in l)
+                skip_memo_ln = next(i + 1 for i, l in enumerate(lines) if "theorem helper_thm" in l)
+                skip_work_ln = next(i + 1 for i, l in enumerate(lines) if "theorem skipped_thm" in l)
+                return {
+                    "ok": True,
+                    "passed": False,
+                    "messages": [
+                        {"severity": "warning", "line": skip_memo_ln, "column": 8, "text": "declaration uses `sorry`"},
+                        {"severity": "warning", "line": skip_work_ln, "column": 8, "text": "declaration uses `sorry`"},
+                        {"severity": "error", "line": norm_ln, "column": 2, "text": "unsolved goals"},
+                    ],
+                    "decls": [
+                        {"name": "AquiferMemo.helperVal", "kind": "def", "line": skip_memo_ln - 1, "trust": "L1", "axioms": []},
+                        {"name": "AquiferMemo.helper_thm", "kind": "theorem", "line": skip_memo_ln, "trust": "rejected", "axioms": ["sorryAx"]},
+                        {"name": "skipped_thm", "kind": "theorem", "line": skip_work_ln, "trust": "rejected", "axioms": ["sorryAx"]},
+                        {"name": "caller_thm", "kind": "theorem", "line": norm_ln - 1, "trust": "rejected", "axioms": [], "skipped_deps": ["AquiferMemo.helper_thm"]},
+                    ],
+                }
+
+            srv = SimpleNamespace(project=str(proj), served_modules=["Mathlib", "AquiferMemo"], request=AsyncMock(side_effect=answer))
+            with patch.object(main, "lean", srv, create=True), \
+                    patch.dict(main.source_roots, {"memo": str(proj)}), \
+                    patch.dict("os.environ", {"AQUIFER_CHECK_SUGGESTIONS": "off"}):
+                r = await main.check(str(work), only=["caller_thm"], suggest=False)
+            self.assertEqual(r["memo_overlay"], ["AquiferMemo.NewTopic"])
+            self.assertIn("import Mathlib.Tactic", captured["file"])
+            self.assertNotIn("import AquiferMemo.NewTopic", captured["file"])
+            self.assertIn("section\n", captured["file"])
+            self.assertTrue(any(e["name"] == "helper_thm" for e in captured["clean_skipped"]))
+            self.assertEqual(r["skipped_proofs"], 1)
+            self.assertEqual([m["line"] for m in r["messages"]], [7])
+            self.assertEqual(r["decl_counts"], {"rejected": 1})
+            self.assertNotIn("skipped_deps", r)
+
+    async def test_check_overlays_modified_memo_and_transitive_dependents_in_own_imports(self):
+        from pathlib import Path
+        from aquifer_mcp.lean import LeanServer
+        with tempfile.TemporaryDirectory() as d:
+            proj = Path(d) / "served"
+            memo_src = Path(d) / "Memo"
+            proj.mkdir()
+            memo_src.mkdir()
+            os.symlink(memo_src, proj / "AquiferMemo")
+            olean_dir = proj / ".lake" / "build" / "lib" / "lean" / "AquiferMemo"
+            olean_dir.mkdir(parents=True)
+            (proj / "AquiferMemo.lean").write_text("import AquiferMemo.Child\nimport AquiferMemo.Parent\n", encoding="utf-8")
+            (olean_dir / "Child.olean").write_bytes(b"")
+            (olean_dir / "Parent.olean").write_bytes(b"")
+            (memo_src / "Child.lean").write_text(
+                "import Mathlib\nnamespace AquiferMemo\ntheorem child_new : True := trivial\nend AquiferMemo\n",
+                encoding="utf-8",
+            )
+            (memo_src / "Parent.lean").write_text(
+                "import AquiferMemo.Child\nnamespace AquiferMemo\ntheorem parent_thm : True := child_new\nend AquiferMemo\n",
+                encoding="utf-8",
+            )
+            # Ensure Child.lean is strictly newer than Child.olean while Parent.olean is newer than Parent.lean
+            old_ns = (olean_dir / "Child.olean").stat().st_mtime_ns
+            os.utime(memo_src / "Parent.lean", ns=(old_ns - 10_000_000, old_ns - 10_000_000))
+            os.utime(memo_src / "Child.lean", ns=(old_ns + 50_000_000, old_ns + 50_000_000))
+
+            work = Path(d) / "Work.lean"
+            work.write_text(
+                "import FormalConjectures.ErdosProblems.«864»\n"
+                "import AquiferMemo.Parent\n\n"
+                "theorem target_thm : True := AquiferMemo.parent_thm\n",
+                encoding="utf-8",
+            )
+
+            seen_mods: list[tuple[str, ...]] = []
+            seen_files: list[str] = []
+
+            async def fake_own(req, imports, clash_modules=()):
+                seen_mods.append(tuple(imports))
+                seen_files.append(req["file"])
+                lines = req["file"].split("\n")
+                target_ln = next(i + 1 for i, l in enumerate(lines) if "theorem target_thm" in l)
+                return {
+                    "ok": True,
+                    "passed": True,
+                    "messages": [],
+                    "decls": [{"name": "target_thm", "kind": "theorem", "line": target_ln, "trust": "L1", "axioms": []}],
+                }
+
+            srv = LeanServer(str(proj), "serve", ["--modules", "Mathlib,AquiferMemo"])
+            srv.request = AsyncMock(side_effect=AssertionError("resident server must not run"))
+            srv.request_own_imports = AsyncMock(side_effect=fake_own)
+            self.assertEqual(
+                srv.own_imports_cmd(("FormalConjectures.ErdosProblems.«864»", "Mathlib")),
+                ["lake", "env", "serve", "--modules", "FormalConjectures.ErdosProblems.864,Mathlib"],
+            )
+            with patch.object(main, "lean", srv, create=True), \
+                    patch.dict(main.source_roots, {"memo": str(proj)}), \
+                    patch.dict("os.environ", {"AQUIFER_CHECK_SUGGESTIONS": "off"}):
+                r = await main.check(str(work), only=["target_thm"], suggest=False)
+            self.assertTrue(r["passed"], r)
+            self.assertEqual(r["environment"], "own_imports")
+            self.assertEqual(r["memo_overlay"], ["AquiferMemo.Child", "AquiferMemo.Parent"])
+            self.assertEqual(seen_mods[0], ("FormalConjectures.ErdosProblems.864", "Mathlib"))
+            self.assertLess(seen_files[0].index("theorem child_new"), seen_files[0].index("theorem parent_thm"))
+            self.assertEqual(r["decl_counts"], {"L1": 1})

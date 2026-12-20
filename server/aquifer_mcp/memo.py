@@ -48,9 +48,9 @@ def layout(text: str) -> dict:
                           "open": top_open + stack[0]["open"], "variable": stack[0]["variable"]}
             stack.pop()
             continue
-        if line.startswith("open ") and not line.rstrip().endswith(" in"):
+        if line.lstrip().startswith("open ") and not re.search(r"\bin\s*(?:--.*)?$", line):
             (stack[-1]["open"] if stack else top_open).append(line.strip())
-        elif line.startswith("variable ") and stack:
+        elif line.lstrip().startswith("variable ") and stack:
             stack[-1]["variable"].append(line.strip())
     out = {"imports": imports, "lines": len(lines) - (1 if lines and lines[-1] == "" else 0)}
     first = next((i for i, l in enumerate(lines) if l.startswith("/--") or DECL.match(l)), None)
@@ -60,6 +60,16 @@ def layout(text: str) -> dict:
         out["open_at_end"] = [f'{s["kind"]} {s["name"]} (line {s["line"]})'.strip() for s in stack]
     if append:
         out["append"] = append
+        ns_parts = [s.removeprefix("namespace ").strip() for s in append["scopes"] if s.startswith("namespace ")]
+        ns = ".".join(p for p in ns_parts if p)
+        if ns:
+            out["namespace"] = ns
+        out["opens"] = list(append["open"])
+    else:
+        ns_parts = [s["name"] for s in stack if s["kind"] == "namespace" and s["name"]]
+        if ns_parts:
+            out["namespace"] = ".".join(ns_parts)
+        out["opens"] = list(top_open)
     return out
 
 
@@ -95,7 +105,7 @@ def opens_at(text: str, names: list[str]) -> dict[str, list[str]]:
             if len(stack) > 1:
                 stack.pop()
             continue
-        if line.startswith("open ") and not line.rstrip().endswith(" in"):
+        if line.lstrip().startswith("open ") and not re.search(r"\bin\s*(?:--.*)?$", line):
             stack[-1].append(line.strip())
             continue
         m = DECL.match(line)

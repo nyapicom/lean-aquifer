@@ -799,6 +799,11 @@ unsafe def runVerify (args : List String) (heartbeats : Nat) : IO UInt32 := do
   IO.FS.writeFile auditPath res.compress
   return 0
 
+def parseModuleName (s : String) : Name :=
+  s.splitOn "." |>.foldl (init := .anonymous) fun acc part =>
+    let clean := (part.dropPrefix "«" |>.dropSuffix "»").toString
+    if clean.isEmpty then acc else .str acc clean
+
 unsafe def main (args : List String) : IO UInt32 := do
   let t0 ← IO.monoMsNow
   let heartbeats := ((argValues args "--heartbeats").head? >>= String.toNat?).getD 200000
@@ -807,7 +812,7 @@ unsafe def main (args : List String) : IO UInt32 := do
   let modules := (argValues args "--modules").headD "Mathlib" |>.splitOn ","
   initSearchPath (← findSysroot)
   enableInitializersExecution
-  let env ← importModules (modules.toArray.map fun m => { module := m.toName }) {} (loadExts := true)
+  let env ← importModules (modules.toArray.map fun m => { module := parseModuleName m }) {} (loadExts := true)
   -- corpora: --corpus <name> <keys.ndjson> <sources.ndjson>
   let rec corpora : List String → List (String × String × String)
     | "--corpus" :: c :: k :: src :: rest => (c, k, src) :: corpora rest
