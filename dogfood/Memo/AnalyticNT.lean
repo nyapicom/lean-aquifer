@@ -19,6 +19,7 @@ import Mathlib.Data.Finset.NatDivisors
 import Mathlib.Data.Nat.Squarefree
 import Mathlib.NumberTheory.Chebyshev
 import Mathlib.NumberTheory.PrimeCounting
+import Mathlib.NumberTheory.SumPrimeReciprocals
 
 /-! Analytic number theory workhorses: dyadic shell bounds, Mertens prime reciprocal and
 logarithmic sum upper bounds, squarefree Euler product expansion, harmonic and divisor moment
@@ -579,5 +580,311 @@ theorem card_divisors_le_divisorRpowBoundConst_mul_rpow {ε : ℝ} (hε : 0 < ε
     _ = (∏ p ∈ n.primeFactors, (if p < P then A else 1)) * (n : ℝ) ^ ε := by
       rw [Finset.prod_mul_distrib, hfactor]
     _ ≤ A ^ P * (n : ℝ) ^ ε := mul_le_mul_of_nonneg_right hprod (by positivity)
+
+/-! ### Prime Reciprocal Divergence, Turán's Second Moment, and Mertens–Log Decay -/
+
+/-- The sum of reciprocals of primes `≤ N` diverges to `+∞`:
+`Tendsto (fun N : ℕ => ∑ p ∈ N.primesLE, (p : ℝ)⁻¹) atTop atTop`.
+Use when an asymptotic argument needs `∑_{p ≤ N} 1/p` to exceed an arbitrary threshold. -/
+theorem tendsto_sum_primesLE_inv_atTop :
+    Filter.Tendsto (fun N : ℕ => ∑ p ∈ N.primesLE, (p : ℝ)⁻¹) Filter.atTop Filter.atTop := by
+  let f : ℕ → ℝ := {p : ℕ | Nat.Prime p}.indicator (fun n => (1 : ℝ) / n)
+  have hf_nonneg : ∀ n, 0 ≤ f n := fun n =>
+    Set.indicator_nonneg (fun _ _ => by positivity) n
+  have hnot : ¬ Summable f := not_summable_one_div_on_primes
+  have htend : Filter.Tendsto (fun N : ℕ => ∑ i ∈ Finset.range N, f i)
+      Filter.atTop Filter.atTop :=
+    (not_summable_iff_tendsto_nat_atTop_of_nonneg hf_nonneg).mp hnot
+  have h_eq : ∀ N : ℕ, ∑ p ∈ N.primesLE, (p : ℝ)⁻¹ = ∑ i ∈ Finset.range (N + 1), f i := by
+    intro N
+    rw [Nat.primesLE_eq_filter_range, Finset.sum_filter]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    by_cases hi : Nat.Prime i
+    · simp [f, hi, one_div]
+    · simp [f, hi]
+  have h_fn : (fun N : ℕ => ∑ p ∈ N.primesLE, (p : ℝ)⁻¹) =
+      fun N : ℕ => ∑ i ∈ Finset.range (N + 1), f i := funext h_eq
+  rw [h_fn]
+  exact htend.comp (Filter.tendsto_add_atTop_nat 1)
+
+/-- First moment of the distinct prime-factor count `ω(n)` over `1 ≤ n ≤ N`:
+`∑ n ∈ Icc 1 N, (n.primeFactors.card : ℝ) = ∑ p ∈ N.primesLE, ((N / p : ℕ) : ℝ)`.
+Use when swapping the sum over integers `1 ≤ n ≤ N` with the sum over primes `p ≤ N`. -/
+theorem sum_Icc_card_primeFactors_eq (N : ℕ) :
+    ∑ n ∈ Finset.Icc 1 N, (n.primeFactors.card : ℝ) =
+      ∑ p ∈ N.primesLE, ((N / p : ℕ) : ℝ) := by
+  classical
+  have h1 : ∀ n ∈ Finset.Icc 1 N,
+      (n.primeFactors.card : ℝ) =
+        ∑ p ∈ N.primesLE, (if p ∣ n then (1 : ℝ) else 0) := by
+    intro n hn
+    rcases Finset.mem_Icc.mp hn with ⟨hn1, hnN⟩
+    have hn0 : n ≠ 0 := by omega
+    have hflt : N.primesLE.filter (fun p => p ∣ n) = n.primeFactors := by
+      ext p
+      simp only [Finset.mem_filter, Nat.mem_primesLE, Nat.mem_primeFactors]
+      exact ⟨fun h => ⟨h.1.2, h.2, hn0⟩,
+        fun h => ⟨⟨(Nat.le_of_dvd hn0.bot_lt h.2.1).trans hnN, h.1⟩, h.2.1⟩⟩
+    rw [← hflt, Finset.card_filter, Nat.cast_sum]
+    refine Finset.sum_congr rfl fun p _ => by split_ifs <;> simp
+  rw [Finset.sum_congr rfl h1, Finset.sum_comm]
+  refine Finset.sum_congr rfl fun p _ => ?_
+  have hIcc : Finset.Icc 1 N = Finset.Ioc 0 N := by
+    ext x; simp only [Finset.mem_Icc, Finset.mem_Ioc]; omega
+  have hsum : (∑ n ∈ Finset.Icc 1 N, (if p ∣ n then (1 : ℝ) else 0)) =
+      (((Finset.Ioc 0 N).filter (fun n => p ∣ n)).card : ℝ) := by
+    rw [hIcc, Finset.card_filter, Nat.cast_sum]
+    refine Finset.sum_congr rfl fun n _ => by split_ifs <;> simp
+  rw [hsum, Nat.Ioc_filter_dvd_card_eq_div]
+
+/-- Turán's second-moment variance bound for `ω(n)`:
+`∑ n ∈ Icc 1 N, (ω(n) - ∑_{p ≤ N} 1/p)^2 ≤ 3 N ∑_{p ≤ N} 1/p`.
+Use together with Chebyshev's inequality to bound the number of integers `n ∈ [1, N]`
+whose `ω(n)` deviates from `∑_{p ≤ N} 1/p`. -/
+theorem turan_variance_bound (N : ℕ) :
+    ∑ n ∈ Finset.Icc 1 N, ((n.primeFactors.card : ℝ) - ∑ p ∈ N.primesLE, (p : ℝ)⁻¹) ^ 2 ≤
+      3 * (N : ℝ) * ∑ p ∈ N.primesLE, (p : ℝ)⁻¹ := by
+  classical
+  let S : ℝ := ∑ p ∈ N.primesLE, (p : ℝ)⁻¹
+  have hS_nonneg : 0 ≤ S := Finset.sum_nonneg fun p _ => by positivity
+  have h_first : ∑ n ∈ Finset.Icc 1 N, (n.primeFactors.card : ℝ) =
+      ∑ p ∈ N.primesLE, ((N / p : ℕ) : ℝ) := sum_Icc_card_primeFactors_eq N
+  have h_first_upper : ∑ n ∈ Finset.Icc 1 N, (n.primeFactors.card : ℝ) ≤ (N : ℝ) * S := by
+    rw [h_first, Finset.mul_sum]
+    refine Finset.sum_le_sum fun p _ => ?_
+    have hle : ((N / p : ℕ) : ℝ) ≤ (N : ℝ) / (p : ℝ) := Nat.cast_div_le
+    linarith [show (N : ℝ) / (p : ℝ) = (N : ℝ) * (p : ℝ)⁻¹ by ring]
+  have h_primes_card : (N.primesLE.card : ℝ) ≤ (N : ℝ) := by
+    have hsub : N.primesLE ⊆ Finset.Icc 1 N := by
+      intro p hp
+      rw [Nat.mem_primesLE] at hp
+      exact Finset.mem_Icc.mpr ⟨hp.2.one_lt.le, hp.1⟩
+    have hc : N.primesLE.card ≤ (Finset.Icc 1 N).card := Finset.card_le_card hsub
+    rw [Nat.card_Icc] at hc
+    exact_mod_cast (by omega : N.primesLE.card ≤ N)
+  have h_first_lower : (N : ℝ) * S - (N : ℝ) ≤
+      ∑ n ∈ Finset.Icc 1 N, (n.primeFactors.card : ℝ) := by
+    rw [h_first]
+    have hterm : ∀ p ∈ N.primesLE, (N : ℝ) * (p : ℝ)⁻¹ - 1 ≤ ((N / p : ℕ) : ℝ) := by
+      intro p hp
+      have hp_prime : Nat.Prime p := Nat.prime_of_mem_primesLE hp
+      have hp_pos : (0 : ℝ) < (p : ℝ) := Nat.cast_pos.mpr hp_prime.pos
+      have hlt : N < p * (N / p + 1) := Nat.lt_mul_div_succ N hp_prime.pos
+      have hltR : (N : ℝ) < (p : ℝ) * (((N / p : ℕ) : ℝ) + 1) := by exact_mod_cast hlt
+      rw [sub_le_iff_le_add]
+      have hdiv : (N : ℝ) * (p : ℝ)⁻¹ < ((N / p : ℕ) : ℝ) + 1 := by
+        rw [← div_eq_mul_inv, div_lt_iff₀ hp_pos]
+        linarith
+      exact hdiv.le
+    calc
+      (N : ℝ) * S - (N : ℝ)
+        ≤ (N : ℝ) * S - (N.primesLE.card : ℝ) := by linarith
+      _ = ∑ p ∈ N.primesLE, ((N : ℝ) * (p : ℝ)⁻¹ - 1) := by
+          rw [Finset.sum_sub_distrib, Finset.sum_const, nsmul_eq_mul, mul_one,
+            ← Finset.mul_sum]
+      _ ≤ ∑ p ∈ N.primesLE, ((N / p : ℕ) : ℝ) := Finset.sum_le_sum hterm
+  have h_second : ∑ n ∈ Finset.Icc 1 N, (n.primeFactors.card : ℝ) ^ 2 ≤
+      (N : ℝ) * S + (N : ℝ) * S ^ 2 := by
+    have hsq_term : ∀ n ∈ Finset.Icc 1 N, (n.primeFactors.card : ℝ) ^ 2 =
+        ∑ p ∈ N.primesLE, ∑ q ∈ N.primesLE,
+          (if p ∣ n ∧ q ∣ n then (1 : ℝ) else 0) := by
+      intro n hn
+      rcases Finset.mem_Icc.mp hn with ⟨hn1, hnN⟩
+      have hn0 : n ≠ 0 := by omega
+      have hcard : (n.primeFactors.card : ℝ) =
+          ∑ p ∈ N.primesLE, (if p ∣ n then (1 : ℝ) else 0) := by
+        have hsub : n.primeFactors ⊆ N.primesLE := by
+          intro p hp
+          rw [Nat.mem_primeFactors] at hp
+          exact Nat.mem_primesLE.mpr ⟨(Nat.le_of_dvd hn0.bot_lt hp.2.1).trans hnN, hp.1⟩
+        have hflt : N.primesLE.filter (fun p => p ∣ n) = n.primeFactors := by
+          ext p
+          simp only [Finset.mem_filter, Nat.mem_primesLE, Nat.mem_primeFactors]
+          exact ⟨fun h => ⟨h.1.2, h.2, hn0⟩,
+            fun h => ⟨⟨(Nat.le_of_dvd hn0.bot_lt h.2.1).trans hnN, h.1⟩, h.2.1⟩⟩
+        rw [← hflt, Finset.card_filter, Nat.cast_sum]
+        refine Finset.sum_congr rfl fun p _ => by split_ifs <;> simp
+      rw [hcard, sq, Finset.sum_mul]
+      refine Finset.sum_congr rfl fun p _ => ?_
+      rw [Finset.mul_sum]
+      refine Finset.sum_congr rfl fun q _ => ?_
+      by_cases hp : p ∣ n <;> by_cases hq : q ∣ n <;> simp [hp, hq]
+    rw [Finset.sum_congr rfl hsq_term, Finset.sum_comm]
+    have hswap : (∑ p ∈ N.primesLE, ∑ n ∈ Finset.Icc 1 N, ∑ q ∈ N.primesLE,
+          (if p ∣ n ∧ q ∣ n then (1 : ℝ) else 0)) =
+        ∑ p ∈ N.primesLE, ∑ q ∈ N.primesLE,
+          ∑ n ∈ Finset.Icc 1 N, (if p ∣ n ∧ q ∣ n then (1 : ℝ) else 0) :=
+      Finset.sum_congr rfl fun p _ => Finset.sum_comm
+    rw [hswap]
+    have h_pair : ∀ p ∈ N.primesLE, ∀ q ∈ N.primesLE,
+        ∑ n ∈ Finset.Icc 1 N, (if p ∣ n ∧ q ∣ n then (1 : ℝ) else 0) ≤
+          (if p = q then (N : ℝ) * (p : ℝ)⁻¹ else 0) +
+            (N : ℝ) * (p : ℝ)⁻¹ * (q : ℝ)⁻¹ := by
+      intro p hp q hq
+      have hIcc : Finset.Icc 1 N = Finset.Ioc 0 N := by
+        ext x; simp only [Finset.mem_Icc, Finset.mem_Ioc]; omega
+      have hsum_eq : ∑ n ∈ Finset.Icc 1 N, (if p ∣ n ∧ q ∣ n then (1 : ℝ) else 0) =
+          (((Finset.Ioc 0 N).filter (fun n => p ∣ n ∧ q ∣ n)).card : ℝ) := by
+        rw [hIcc, Finset.card_filter, Nat.cast_sum]
+        refine Finset.sum_congr rfl fun n _ => by split_ifs <;> simp
+      rw [hsum_eq]
+      by_cases hpq : p = q
+      · subst hpq
+        have hflt : (Finset.Ioc 0 N).filter (fun n => p ∣ n ∧ p ∣ n) =
+            (Finset.Ioc 0 N).filter (fun n => p ∣ n) := by
+          ext n; simp [and_self]
+        rw [hflt, Nat.Ioc_filter_dvd_card_eq_div]
+        simp only [↓reduceIte]
+        have hle : ((N / p : ℕ) : ℝ) ≤ (N : ℝ) * (p : ℝ)⁻¹ := by
+          rw [← div_eq_mul_inv]
+          exact Nat.cast_div_le
+        have hnn : 0 ≤ (N : ℝ) * (p : ℝ)⁻¹ * (p : ℝ)⁻¹ := by positivity
+        linarith
+      · have hcop : p.Coprime q :=
+          (Nat.coprime_primes (Nat.prime_of_mem_primesLE hp) (Nat.prime_of_mem_primesLE hq)).mpr hpq
+        have hflt : (Finset.Ioc 0 N).filter (fun n => p ∣ n ∧ q ∣ n) =
+            (Finset.Ioc 0 N).filter (fun n => p * q ∣ n) := by
+          ext n
+          simp only [Finset.mem_filter]
+          exact ⟨fun ⟨hn, hp1, hq1⟩ => ⟨hn, hcop.mul_dvd_of_dvd_of_dvd hp1 hq1⟩,
+            fun ⟨hn, hpq1⟩ => ⟨hn, (dvd_mul_right p q).trans hpq1, (dvd_mul_left q p).trans hpq1⟩⟩
+        rw [hflt, Nat.Ioc_filter_dvd_card_eq_div]
+        simp only [hpq, ↓reduceIte, zero_add]
+        have hle : ((N / (p * q) : ℕ) : ℝ) ≤ (N : ℝ) / ((p * q : ℕ) : ℝ) := Nat.cast_div_le
+        calc
+          ((N / (p * q) : ℕ) : ℝ) ≤ (N : ℝ) / ((p * q : ℕ) : ℝ) := hle
+          _ = (N : ℝ) * (p : ℝ)⁻¹ * (q : ℝ)⁻¹ := by push_cast; ring
+    calc
+      ∑ p ∈ N.primesLE, ∑ q ∈ N.primesLE,
+          ∑ n ∈ Finset.Icc 1 N, (if p ∣ n ∧ q ∣ n then (1 : ℝ) else 0)
+        ≤ ∑ p ∈ N.primesLE, ∑ q ∈ N.primesLE,
+            ((if p = q then (N : ℝ) * (p : ℝ)⁻¹ else 0) +
+              (N : ℝ) * (p : ℝ)⁻¹ * (q : ℝ)⁻¹) :=
+          Finset.sum_le_sum fun p hp => Finset.sum_le_sum fun q hq => h_pair p hp q hq
+      _ = (∑ p ∈ N.primesLE, ∑ q ∈ N.primesLE, if p = q then (N : ℝ) * (p : ℝ)⁻¹ else 0) +
+            (∑ p ∈ N.primesLE, ∑ q ∈ N.primesLE, (N : ℝ) * (p : ℝ)⁻¹ * (q : ℝ)⁻¹) := by
+          simp only [Finset.sum_add_distrib]
+      _ = (N : ℝ) * S + (N : ℝ) * S ^ 2 := by
+          have hdiag : (∑ p ∈ N.primesLE, ∑ q ∈ N.primesLE,
+              if p = q then (N : ℝ) * (p : ℝ)⁻¹ else 0) = (N : ℝ) * S := by
+            rw [Finset.mul_sum]
+            refine Finset.sum_congr rfl fun p hp => ?_
+            rw [Finset.sum_ite_eq]
+            simp only [hp, ↓reduceIte]
+          have hoff : (∑ p ∈ N.primesLE, ∑ q ∈ N.primesLE,
+              (N : ℝ) * (p : ℝ)⁻¹ * (q : ℝ)⁻¹) = (N : ℝ) * S ^ 2 := by
+            dsimp only [S]
+            rw [sq, Finset.sum_mul]
+            simp_rw [Finset.mul_sum]
+            refine Finset.sum_congr rfl fun p _ => Finset.sum_congr rfl fun q _ => by ring
+          rw [hdiag, hoff]
+  have h_expand :
+      ∑ n ∈ Finset.Icc 1 N, ((n.primeFactors.card : ℝ) - S) ^ 2 =
+        (∑ n ∈ Finset.Icc 1 N, (n.primeFactors.card : ℝ) ^ 2) -
+          2 * S * (∑ n ∈ Finset.Icc 1 N, (n.primeFactors.card : ℝ)) +
+          (N : ℝ) * S ^ 2 := by
+    have hterm : ∀ n ∈ Finset.Icc 1 N,
+        ((n.primeFactors.card : ℝ) - S) ^ 2 =
+          (n.primeFactors.card : ℝ) ^ 2 - 2 * S * (n.primeFactors.card : ℝ) + S ^ 2 :=
+      fun _ _ => by ring
+    rw [Finset.sum_congr rfl hterm, Finset.sum_add_distrib, Finset.sum_sub_distrib,
+      ← Finset.mul_sum, Finset.sum_const, Nat.card_Icc, nsmul_eq_mul]
+    have hN : N + 1 - 1 = N := by omega
+    rw [hN]
+  change ∑ n ∈ Finset.Icc 1 N, ((n.primeFactors.card : ℝ) - S) ^ 2 ≤ 3 * (N : ℝ) * S
+  rw [h_expand]
+  have hmul : 2 * S * ((N : ℝ) * S - (N : ℝ)) ≤
+      2 * S * ∑ n ∈ Finset.Icc 1 N, (n.primeFactors.card : ℝ) :=
+    mul_le_mul_of_nonneg_left h_first_lower (by positivity)
+  linarith
+
+section
+open scoped Classical
+
+/-- Chebyshev–Turán upper tail bound on `ω(n)`: for any `δ > 0`, at most
+`3 N / (δ^2 * ∑_{p ≤ N} 1/p)` integers `n ∈ [1, N]` satisfy `ω(n) > (1 + δ) ∑_{p ≤ N} 1/p`.
+Use to discard integers with unusually many distinct prime factors. -/
+theorem card_filter_card_primeFactors_gt_le (N : ℕ) {δ : ℝ} (hδ : 0 < δ)
+    (hS : 0 < ∑ p ∈ N.primesLE, (p : ℝ)⁻¹) :
+    (((Finset.Icc 1 N).filter
+      (fun n => (1 + δ) * ∑ p ∈ N.primesLE, (p : ℝ)⁻¹ < (n.primeFactors.card : ℝ))).card : ℝ) ≤
+      3 * (N : ℝ) / (δ ^ 2 * ∑ p ∈ N.primesLE, (p : ℝ)⁻¹) := by
+  let S : ℝ := ∑ p ∈ N.primesLE, (p : ℝ)⁻¹
+  let F := (Finset.Icc 1 N).filter (fun n => (1 + δ) * S < (n.primeFactors.card : ℝ))
+  have hF_le : (F.card : ℝ) * (δ * S) ^ 2 ≤
+      ∑ n ∈ F, ((n.primeFactors.card : ℝ) - S) ^ 2 := by
+    rw [← nsmul_eq_mul, ← Finset.sum_const]
+    refine Finset.sum_le_sum fun n hn => ?_
+    have hn' : (1 + δ) * S < (n.primeFactors.card : ℝ) := (Finset.mem_filter.mp hn).2
+    have hdiff : δ * S < (n.primeFactors.card : ℝ) - S := by linarith
+    have hnn : 0 ≤ δ * S := mul_nonneg hδ.le hS.le
+    exact pow_le_pow_left₀ hnn hdiff.le 2
+  have hF_sum : ∑ n ∈ F, ((n.primeFactors.card : ℝ) - S) ^ 2 ≤
+      ∑ n ∈ Finset.Icc 1 N, ((n.primeFactors.card : ℝ) - S) ^ 2 :=
+    Finset.sum_le_sum_of_subset_of_nonneg (Finset.filter_subset _ _) fun _ _ _ => sq_nonneg _
+  have h_tot : (F.card : ℝ) * (δ * S) ^ 2 ≤ 3 * (N : ℝ) * S :=
+    hF_le.trans (hF_sum.trans (turan_variance_bound N))
+  have hden : 0 < δ ^ 2 * S := mul_pos (sq_pos_of_pos hδ) hS
+  change (F.card : ℝ) ≤ 3 * (N : ℝ) / (δ ^ 2 * S)
+  rw [le_div_iff₀ hden]
+  have h1 : (F.card : ℝ) * (δ ^ 2 * S) * S ≤ 3 * (N : ℝ) * S := by
+    calc (F.card : ℝ) * (δ ^ 2 * S) * S = (F.card : ℝ) * (δ * S) ^ 2 := by ring
+      _ ≤ 3 * (N : ℝ) * S := h_tot
+  exact le_of_mul_le_mul_right h1 hS
+
+end
+
+/-- Mertens exponential vs. logarithmic power decay: if `0 ≤ E < k`, then
+`exp(E * ∑_{p ≤ N} 1/p) / (log N)^k → 0` as `N → ∞`.
+Use after combining Mertens' second bound (`sum_primesLE_inv_le`) with a `(log N)^(-k)` factor. -/
+theorem tendsto_exp_mul_sum_primesLE_inv_div_rpow_log {E k : ℝ} (hE0 : 0 ≤ E) (hEk : E < k) :
+    Filter.Tendsto
+      (fun N : ℕ => Real.exp (E * ∑ p ∈ N.primesLE, (p : ℝ)⁻¹) / (Real.log (N : ℝ)) ^ k)
+      Filter.atTop (nhds 0) := by
+  have hbound : ∀ᶠ N : ℕ in Filter.atTop,
+      Real.exp (E * ∑ p ∈ N.primesLE, (p : ℝ)⁻¹) / (Real.log (N : ℝ)) ^ k ≤
+        Real.exp (6 * E) * (Real.log (N : ℝ)) ^ (E - k) := by
+    filter_upwards [Filter.eventually_ge_atTop 3] with N hN
+    have hN2 : 2 ≤ N := by omega
+    have hN_real : (3 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
+    have hlogN_gt1 : 1 < Real.log (N : ℝ) := by
+      have h3 : (1 : ℝ) < Real.log 3 := by
+        rw [← Real.exp_lt_exp, Real.exp_log (by norm_num)]
+        exact Real.exp_one_lt_d9.trans (by norm_num)
+      exact h3.trans_le (Real.log_le_log (by norm_num) hN_real)
+    have hlogN_pos : 0 < Real.log (N : ℝ) := by linarith
+    have hmertens : ∑ p ∈ N.primesLE, (p : ℝ)⁻¹ ≤ Real.log (Real.log (N : ℝ)) + 6 :=
+      sum_primesLE_inv_le hN2
+    have hexp_le : Real.exp (E * ∑ p ∈ N.primesLE, (p : ℝ)⁻¹) ≤
+        Real.exp (6 * E) * (Real.log (N : ℝ)) ^ E := by
+      have h1 : E * ∑ p ∈ N.primesLE, (p : ℝ)⁻¹ ≤ 6 * E + E * Real.log (Real.log (N : ℝ)) := by
+        calc E * ∑ p ∈ N.primesLE, (p : ℝ)⁻¹
+            ≤ E * (Real.log (Real.log (N : ℝ)) + 6) :=
+              mul_le_mul_of_nonneg_left hmertens hE0
+          _ = 6 * E + E * Real.log (Real.log (N : ℝ)) := by ring
+      calc Real.exp (E * ∑ p ∈ N.primesLE, (p : ℝ)⁻¹)
+          ≤ Real.exp (6 * E + E * Real.log (Real.log (N : ℝ))) := Real.exp_le_exp.mpr h1
+        _ = Real.exp (6 * E) * Real.exp (Real.log (Real.log (N : ℝ)) * E) := by
+            rw [Real.exp_add, mul_comm E]
+        _ = Real.exp (6 * E) * (Real.log (N : ℝ)) ^ E := by
+            rw [Real.rpow_def_of_pos hlogN_pos]
+    calc Real.exp (E * ∑ p ∈ N.primesLE, (p : ℝ)⁻¹) / (Real.log (N : ℝ)) ^ k
+        ≤ (Real.exp (6 * E) * (Real.log (N : ℝ)) ^ E) / (Real.log (N : ℝ)) ^ k :=
+          div_le_div_of_nonneg_right hexp_le (Real.rpow_nonneg hlogN_pos.le _)
+      _ = Real.exp (6 * E) * ((Real.log (N : ℝ)) ^ E / (Real.log (N : ℝ)) ^ k) := by ring
+      _ = Real.exp (6 * E) * (Real.log (N : ℝ)) ^ (E - k) := by
+          rw [← Real.rpow_sub hlogN_pos]
+  have hzero : Filter.Tendsto (fun N : ℕ => Real.exp (6 * E) * (Real.log (N : ℝ)) ^ (E - k))
+      Filter.atTop (nhds 0) := by
+    have h1 : Filter.Tendsto (fun x : ℝ => x ^ (-(k - E))) Filter.atTop (nhds 0) :=
+      tendsto_rpow_neg_atTop (by linarith)
+    have h1' : Filter.Tendsto (fun x : ℝ => x ^ (E - k)) Filter.atTop (nhds 0) := by
+      simpa [show -(k - E) = E - k by ring] using h1
+    have h2 : Filter.Tendsto (fun N : ℕ => (Real.log (N : ℝ)) ^ (E - k)) Filter.atTop (nhds 0) :=
+      h1'.comp (Real.tendsto_log_atTop.comp tendsto_natCast_atTop_atTop)
+    simpa using (tendsto_const_nhds (x := Real.exp (6 * E))).mul h2
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hzero ?_ hbound
+  filter_upwards with N
+  positivity
 
 end AquiferMemo.AnalyticNT
