@@ -8,6 +8,8 @@ import Mathlib.Analysis.SpecialFunctions.Log.Base
 import Mathlib.Data.Finset.NatDivisors
 import Mathlib.Data.Nat.Squarefree
 import Mathlib.NumberTheory.Chebyshev
+import Mathlib.NumberTheory.LSeries.Dirichlet
+import Mathlib.NumberTheory.LSeries.HurwitzZetaValues
 import AquiferMemo.AnalyticNT
 
 /-! Squarefree decompositions and weighted sums: canonical `n = sqRootPart n ^ 2 * sqfreePart n`,
@@ -594,5 +596,341 @@ theorem sum_squarefree_pow_omega_le {M : ℕ} {α : ℝ} (hM : 4 ≤ M) (hα0 : 
         add_le_add h_small h_large
     _ = (2 + 4 * α * Real.log 2) * (M : ℝ) / Real.log (M : ℝ) * Real.exp (α * S) := by
         ring
+
+/-- For nonzero naturals `a, b`, their product `a * b` is a square iff they have the same
+canonical squarefree part `sqfreePart a = sqfreePart b`. Use to reduce square-product avoidance
+or equivalence problems to injectivity/equality of `sqfreePart`. -/
+theorem isSquare_mul_iff_sqfreePart_eq {a b : ℕ} (ha : a ≠ 0) (hb : b ≠ 0) :
+    IsSquare (a * b) ↔ sqfreePart a = sqfreePart b := by
+  obtain ⟨ha_eq, ha_sq, _, ha_rpos, _⟩ := sqRootPart_sq_mul_sqfreePart ha
+  obtain ⟨hb_eq, hb_sq, _, hb_rpos, _⟩ := sqRootPart_sq_mul_sqfreePart hb
+  constructor
+  · rintro ⟨r, hr⟩
+    have hmul : (sqRootPart a * sqRootPart b) ^ 2 * (sqfreePart a * sqfreePart b) = r ^ 2 := by
+      calc (sqRootPart a * sqRootPart b) ^ 2 * (sqfreePart a * sqfreePart b)
+          = (sqRootPart a ^ 2 * sqfreePart a) * (sqRootPart b ^ 2 * sqfreePart b) := by ring
+        _ = a * b := by rw [ha_eq, hb_eq]
+        _ = r ^ 2 := by rw [hr, sq]
+    have hdvd : sqRootPart a * sqRootPart b ∣ r := by
+      rw [← Nat.pow_dvd_pow_iff (by norm_num : 2 ≠ 0)]
+      exact ⟨sqfreePart a * sqfreePart b, hmul.symm⟩
+    rcases hdvd with ⟨s, rfl⟩
+    have hk0 : 0 < (sqRootPart a * sqRootPart b) ^ 2 := by
+      have : 1 ≤ sqRootPart a * sqRootPart b := one_le_mul ha_rpos hb_rpos
+      positivity
+    have hxy : sqfreePart a * sqfreePart b = s * s := by
+      apply Nat.mul_left_cancel hk0
+      calc (sqRootPart a * sqRootPart b) ^ 2 * (sqfreePart a * sqfreePart b)
+          = (sqRootPart a * sqRootPart b * s) ^ 2 := hmul
+        _ = (sqRootPart a * sqRootPart b) ^ 2 * (s * s) := by ring
+    exact associated_iff_eq.mp (ha_sq.associated_of_isSquare_mul hb_sq ⟨s, hxy⟩)
+  · intro h
+    refine ⟨sqRootPart a * sqRootPart b * sqfreePart a, ?_⟩
+    calc a * b = (sqRootPart a ^ 2 * sqfreePart a) * (sqRootPart b ^ 2 * sqfreePart b) := by
+          rw [ha_eq, hb_eq]
+      _ = (sqRootPart a * sqRootPart b * sqfreePart a) *
+            (sqRootPart a * sqRootPart b * sqfreePart a) := by
+          rw [h]; ring
+
+/-- Exact Möbius inversion formula for the count of squarefree integers in `{1, …, N}`:
+`((Finset.Icc 1 N).filter Squarefree).card = ∑ d ∈ Finset.Icc 1 (Nat.sqrt N), μ(d) * ⌊N / d^2⌋`.
+Use when estimating or computing the number of squarefree integers up to `N`. -/
+theorem card_squarefree_Icc_eq_sum_moebius (N : ℕ) :
+    (((Finset.Icc 1 N).filter Squarefree).card : ℤ) =
+      ∑ d ∈ Finset.Icc 1 (Nat.sqrt N),
+        ArithmeticFunction.moebius d * ((N / d ^ 2 : ℕ) : ℤ) := by
+  classical
+  have hdvd_iff : ∀ {n d : ℕ}, n ≠ 0 → (d ^ 2 ∣ n ↔ d ∣ sqRootPart n) := by
+    intro n d hn0
+    obtain ⟨hn_eq, hsq, _, hrpos, hspos⟩ := sqRootPart_sq_mul_sqfreePart hn0
+    have hr0 : sqRootPart n ≠ 0 := by omega
+    have hs0 : sqfreePart n ≠ 0 := by omega
+    constructor
+    · intro hd2
+      have hd0 : d ≠ 0 := by rintro rfl; simp at hd2; exact hn0 hd2
+      rw [← Nat.factorization_prime_le_iff_dvd hd0 hr0]
+      intro p hp
+      have hle := (Nat.factorization_prime_le_iff_dvd (pow_ne_zero 2 hd0) hn0).mpr hd2 p hp
+      rw [← hn_eq, Nat.factorization_mul (pow_ne_zero 2 hr0) hs0,
+        Nat.factorization_pow, Nat.factorization_pow] at hle
+      have hsp : (sqfreePart n).factorization p ≤ 1 := hsq.natFactorization_le_one p
+      simp only [Finsupp.coe_add, Pi.add_apply, Finsupp.coe_smul, Pi.smul_apply,
+        smul_eq_mul] at hle
+      omega
+    · rintro ⟨k, hk⟩
+      refine ⟨k ^ 2 * sqfreePart n, ?_⟩
+      calc n = sqRootPart n ^ 2 * sqfreePart n := hn_eq.symm
+        _ = (d * k) ^ 2 * sqfreePart n := by rw [hk]
+        _ = d ^ 2 * (k ^ 2 * sqfreePart n) := by ring
+  have h_ind : ∀ n ∈ Finset.Icc 1 N,
+      (if Squarefree n then (1 : ℤ) else 0) =
+        ∑ d ∈ Finset.Icc 1 (Nat.sqrt N),
+          if d ^ 2 ∣ n then ArithmeticFunction.moebius d else 0 := by
+    intro n hn
+    have hn1 : 1 ≤ n := (Finset.mem_Icc.mp hn).1
+    have hnN : n ≤ N := (Finset.mem_Icc.mp hn).2
+    have hn0 : n ≠ 0 := by omega
+    obtain ⟨hn_eq, hsq, _, hrpos, _⟩ := sqRootPart_sq_mul_sqfreePart hn0
+    have hr0 : sqRootPart n ≠ 0 := by omega
+    have h_sq_iff : Squarefree n ↔ sqRootPart n = 1 := by
+      constructor
+      · intro hn_sq
+        have hunit : IsUnit (sqRootPart n) :=
+          hn_sq (sqRootPart n) ⟨sqfreePart n, by rw [← sq, hn_eq]⟩
+        exact Nat.isUnit_iff.mp hunit
+      · intro hr1
+        rw [← hn_eq, hr1, one_pow, one_mul]
+        exact hsq
+    have h_mob : (∑ d ∈ (sqRootPart n).divisors, ArithmeticFunction.moebius d) =
+        if sqRootPart n = 1 then 1 else 0 := by
+      rw [← ArithmeticFunction.coe_mul_zeta_apply, ArithmeticFunction.moebius_mul_coe_zeta,
+        ArithmeticFunction.one_apply]
+    have h_set : (Finset.Icc 1 (Nat.sqrt N)).filter (fun d => d ^ 2 ∣ n) =
+        (sqRootPart n).divisors := by
+      ext d
+      simp only [Finset.mem_filter, Finset.mem_Icc, Nat.mem_divisors]
+      constructor
+      · rintro ⟨_, hd2⟩
+        exact ⟨(hdvd_iff hn0).mp hd2, hr0⟩
+      · rintro ⟨hd_dvd, _⟩
+        have hd2 : d ^ 2 ∣ n := (hdvd_iff hn0).mpr hd_dvd
+        have hd1 : 1 ≤ d := Nat.pos_of_dvd_of_pos hd_dvd hrpos
+        have hd_le : d ≤ Nat.sqrt N :=
+          Nat.le_sqrt.mpr (by simpa [sq] using (Nat.le_of_dvd hn1 hd2).trans hnN)
+        exact ⟨⟨hd1, hd_le⟩, hd2⟩
+    simp only [h_sq_iff, ← h_mob, ← h_set, Finset.sum_filter]
+  calc (((Finset.Icc 1 N).filter Squarefree).card : ℤ)
+      = ∑ n ∈ Finset.Icc 1 N, if Squarefree n then (1 : ℤ) else 0 := by
+          rw [Finset.card_filter, Nat.cast_sum]
+          simp only [Nat.cast_ite, Nat.cast_one, Nat.cast_zero]
+    _ = ∑ n ∈ Finset.Icc 1 N, ∑ d ∈ Finset.Icc 1 (Nat.sqrt N),
+          if d ^ 2 ∣ n then ArithmeticFunction.moebius d else 0 :=
+          Finset.sum_congr rfl h_ind
+    _ = ∑ d ∈ Finset.Icc 1 (Nat.sqrt N), ∑ n ∈ Finset.Icc 1 N,
+          if d ^ 2 ∣ n then ArithmeticFunction.moebius d else 0 :=
+          Finset.sum_comm
+    _ = ∑ d ∈ Finset.Icc 1 (Nat.sqrt N),
+          ArithmeticFunction.moebius d * ((N / d ^ 2 : ℕ) : ℤ) := by
+          refine Finset.sum_congr rfl fun d hd => ?_
+          have hd1 : 1 ≤ d := (Finset.mem_Icc.mp hd).1
+          have hd2_pos : 0 < d ^ 2 := by positivity
+          have hcard : ((Finset.Icc 1 N).filter (fun n => d ^ 2 ∣ n)).card = N / d ^ 2 := by
+            trans (Finset.Icc 1 (N / d ^ 2)).card
+            · refine Finset.card_bij (fun n _ => n / d ^ 2) ?_ ?_ ?_
+              · intro n hn
+                simp only [Finset.mem_filter, Finset.mem_Icc] at hn ⊢
+                rcases hn with ⟨⟨hn1, hnN⟩, hdvd⟩
+                have hk_pos : 0 < n / d ^ 2 := Nat.div_pos (Nat.le_of_dvd hn1 hdvd) hd2_pos
+                exact ⟨hk_pos, Nat.div_le_div_right hnN⟩
+              · intro a ha b hb hab
+                simp only [Finset.mem_filter] at ha hb
+                rw [← Nat.mul_div_cancel' ha.2, ← Nat.mul_div_cancel' hb.2, hab]
+              · intro k hk
+                simp only [Finset.mem_Icc] at hk
+                refine ⟨d ^ 2 * k, ?_, Nat.mul_div_right k hd2_pos⟩
+                simp only [Finset.mem_filter, Finset.mem_Icc]
+                refine ⟨⟨one_le_mul hd2_pos hk.1, ?_⟩, dvd_mul_right _ _⟩
+                exact (Nat.mul_le_mul_left _ hk.2).trans (Nat.mul_div_le N (d ^ 2))
+            · simp
+          rw [← Finset.sum_filter, Finset.sum_const, nsmul_eq_mul, mul_comm, hcard]
+
+/-- The Dirichlet series of the Möbius function at `s = 2` sums to `6 / π^2`:
+`HasSum (fun d : ℕ => (μ d : ℝ) / d^2) (6 / Real.pi ^ 2)`.
+Use for the asymptotic density of squarefree integers or coprime pairs. -/
+theorem hasSum_moebius_div_sq :
+    HasSum (fun d : ℕ => (ArithmeticFunction.moebius d : ℝ) / (d : ℝ) ^ 2)
+      (6 / Real.pi ^ 2) := by
+  have hre : (1 : ℝ) < (2 : ℂ).re := by norm_num
+  have hsum : LSeriesSummable (fun n => (ArithmeticFunction.moebius n : ℂ)) 2 :=
+    ArithmeticFunction.LSeriesSummable_moebius_iff.mpr hre
+  have hhas : HasSum (LSeries.term (fun n => (ArithmeticFunction.moebius n : ℂ)) 2)
+      (LSeries (fun n => (ArithmeticFunction.moebius n : ℂ)) 2) :=
+    hsum.LSeriesHasSum
+  have hprod : LSeries 1 2 * LSeries (fun n => (ArithmeticFunction.moebius n : ℂ)) 2 = 1 :=
+    LSeries_one_mul_Lseries_moebius hre
+  rw [LSeries_one_eq_riemannZeta hre, riemannZeta_two] at hprod
+  have hval : LSeries (fun n => (ArithmeticFunction.moebius n : ℂ)) 2 = 6 / (Real.pi : ℂ) ^ 2 := by
+    have hpi : (Real.pi : ℂ) ^ 2 / 6 ≠ 0 := by simp [Real.pi_ne_zero]
+    rw [mul_comm] at hprod
+    calc LSeries (fun n => (ArithmeticFunction.moebius n : ℂ)) 2
+        = 1 / ((Real.pi : ℂ) ^ 2 / 6) := eq_div_of_mul_eq hpi hprod
+      _ = 6 / (Real.pi : ℂ) ^ 2 := by ring
+  rw [hval] at hhas
+  have hre_has := Complex.hasSum_re hhas
+  convert hre_has using 1
+  · ext d
+    by_cases hd : d = 0
+    · subst hd
+      simp
+    · simp only [LSeries.term_def, hd, ↓reduceIte, Complex.cpow_ofNat]
+      have hterm : (ArithmeticFunction.moebius d : ℂ) / (d : ℂ) ^ 2 =
+          (((ArithmeticFunction.moebius d : ℝ) / (d : ℝ) ^ 2 : ℝ) : ℂ) := by
+        push_cast
+        rfl
+      rw [hterm, Complex.ofReal_re]
+  · have h6 : (6 / (Real.pi : ℂ) ^ 2) = ((6 / Real.pi ^ 2 : ℝ) : ℂ) := by
+      push_cast
+      rfl
+    rw [h6, Complex.ofReal_re]
+
+/-- Explicit `O(√N)` error bound between the number of squarefree integers in `{1, …, N}` and
+the truncated Möbius main term `N * ∑_{1 ≤ d ≤ ⌊√N⌋} μ(d) / d^2`.
+Use to derive the `6 / π^2` density of squarefree numbers. -/
+theorem abs_card_squarefree_sub_mul_sum_moebius_le (N : ℕ) :
+    |(((Finset.Icc 1 N).filter Squarefree).card : ℝ) -
+        (N : ℝ) * ∑ d ∈ Finset.Icc 1 (Nat.sqrt N),
+          (ArithmeticFunction.moebius d : ℝ) / (d : ℝ) ^ 2| ≤
+      (Nat.sqrt N : ℝ) := by
+  classical
+  have hcast :
+      (((Finset.Icc 1 N).filter Squarefree).card : ℝ) =
+        ∑ d ∈ Finset.Icc 1 (Nat.sqrt N),
+          (ArithmeticFunction.moebius d : ℝ) * ((N / d ^ 2 : ℕ) : ℝ) := by
+    have h := congrArg (Int.cast (R := ℝ)) (card_squarefree_Icc_eq_sum_moebius N)
+    simp only [Int.cast_natCast, Int.cast_sum, Int.cast_mul] at h
+    exact h
+  have hdiff :
+      (((Finset.Icc 1 N).filter Squarefree).card : ℝ) -
+        (N : ℝ) * ∑ d ∈ Finset.Icc 1 (Nat.sqrt N),
+          (ArithmeticFunction.moebius d : ℝ) / (d : ℝ) ^ 2 =
+      ∑ d ∈ Finset.Icc 1 (Nat.sqrt N),
+        (ArithmeticFunction.moebius d : ℝ) *
+          (((N / d ^ 2 : ℕ) : ℝ) - (N : ℝ) / (d : ℝ) ^ 2) := by
+    rw [hcast, Finset.mul_sum, ← Finset.sum_sub_distrib]
+    refine Finset.sum_congr rfl fun d _ => ?_
+    ring
+  rw [hdiff]
+  calc
+    |∑ d ∈ Finset.Icc 1 (Nat.sqrt N),
+        (ArithmeticFunction.moebius d : ℝ) *
+          (((N / d ^ 2 : ℕ) : ℝ) - (N : ℝ) / (d : ℝ) ^ 2)|
+      ≤ ∑ d ∈ Finset.Icc 1 (Nat.sqrt N),
+          |(ArithmeticFunction.moebius d : ℝ) *
+            (((N / d ^ 2 : ℕ) : ℝ) - (N : ℝ) / (d : ℝ) ^ 2)| :=
+        Finset.abs_sum_le_sum_abs _ _
+    _ ≤ ∑ _d ∈ Finset.Icc 1 (Nat.sqrt N), (1 : ℝ) := by
+        refine Finset.sum_le_sum fun d hd => ?_
+        have hd1 : 1 ≤ d := (Finset.mem_Icc.mp hd).1
+        have hd_pos : (0 : ℝ) < (d : ℝ) ^ 2 := by positivity
+        rw [abs_mul]
+        have hmu : |(ArithmeticFunction.moebius d : ℝ)| ≤ 1 := by
+          by_cases hsq : Squarefree d
+          · have h1 : |ArithmeticFunction.moebius d| = 1 :=
+              ArithmeticFunction.abs_moebius_eq_one_of_squarefree hsq
+            have h2 : |(ArithmeticFunction.moebius d : ℝ)| = 1 := by
+              exact_mod_cast h1
+            linarith
+          · rw [ArithmeticFunction.moebius_eq_zero_of_not_squarefree hsq]
+            simp
+        have hfrac_le : ((N / d ^ 2 : ℕ) : ℝ) ≤ (N : ℝ) / (d : ℝ) ^ 2 := by
+          have h := Nat.cast_div_le (m := N) (n := d ^ 2) (α := ℝ)
+          rw [Nat.cast_pow] at h
+          exact h
+        have hfrac_ge : (N : ℝ) / (d : ℝ) ^ 2 - 1 ≤ ((N / d ^ 2 : ℕ) : ℝ) := by
+          have hd2_pos : 0 < d ^ 2 := by positivity
+          have hlt : N < d ^ 2 * (N / d ^ 2 + 1) :=
+            Nat.lt_mul_div_succ N hd2_pos
+          have hlt' : (N : ℝ) < (d : ℝ) ^ 2 * (((N / d ^ 2 : ℕ) : ℝ) + 1) := by
+            exact_mod_cast hlt
+          rw [sub_le_iff_le_add, div_le_iff₀ hd_pos]
+          linarith
+        have hfrac : |((N / d ^ 2 : ℕ) : ℝ) - (N : ℝ) / (d : ℝ) ^ 2| ≤ 1 := by
+          rw [abs_le]
+          constructor <;> linarith
+        calc
+          |(ArithmeticFunction.moebius d : ℝ)| *
+              |((N / d ^ 2 : ℕ) : ℝ) - (N : ℝ) / (d : ℝ) ^ 2|
+            ≤ 1 * 1 := mul_le_mul hmu hfrac (abs_nonneg _) zero_le_one
+          _ = 1 := one_mul 1
+    _ = (Nat.sqrt N : ℝ) := by simp
+
+/-- `(Nat.sqrt N : ℝ) / (N : ℝ) → 0` as `N → ∞`.
+Use to show `O(√N)` error terms are `o(N)`. -/
+theorem tendsto_nat_sqrt_div_atTop :
+    Filter.Tendsto (fun N : ℕ => (Nat.sqrt N : ℝ) / (N : ℝ)) Filter.atTop (nhds 0) := by
+  rw [Metric.tendsto_atTop]
+  intro ε hε
+  obtain ⟨K, hK⟩ := exists_nat_gt (1 / ε)
+  refine ⟨(K + 1) ^ 2, fun N hN => ?_⟩
+  rw [Real.dist_eq, sub_zero, abs_of_nonneg (by positivity)]
+  have hK1 : K + 1 ≤ Nat.sqrt N := Nat.le_sqrt.mpr (by simpa [sq] using hN)
+  have hsq_pos : (0 : ℝ) < (Nat.sqrt N : ℝ) := by
+    have : 1 ≤ Nat.sqrt N := by omega
+    positivity
+  have hN_ge : (Nat.sqrt N : ℝ) ^ 2 ≤ (N : ℝ) := by
+    rw [sq]
+    exact_mod_cast Nat.sqrt_le N
+  have hN_pos : (0 : ℝ) < (N : ℝ) := by
+    have : 1 ≤ N := by nlinarith
+    positivity
+  have hinv : (Nat.sqrt N : ℝ) / (N : ℝ) ≤ 1 / (Nat.sqrt N : ℝ) := by
+    rw [div_le_div_iff₀ hN_pos hsq_pos]
+    nlinarith
+  have hlt : 1 / (Nat.sqrt N : ℝ) < ε := by
+    rw [div_lt_iff₀ hsq_pos]
+    have hK_lt : 1 / ε < (Nat.sqrt N : ℝ) := by
+      have : (K : ℝ) < (Nat.sqrt N : ℝ) := by
+        exact_mod_cast (by omega : K < Nat.sqrt N)
+      linarith
+    have := (div_lt_iff₀ hε).mp hK_lt
+    linarith
+  linarith
+
+/-- The natural density of squarefree integers in `{1, …, N}` tends to `6 / π^2` as `N → ∞`.
+Use for asymptotic results involving the count of squarefree integers up to `N`. -/
+theorem tendsto_card_squarefree_div_atTop :
+    Filter.Tendsto (fun N : ℕ => (((Finset.Icc 1 N).filter Squarefree).card : ℝ) / (N : ℝ))
+      Filter.atTop (nhds (6 / Real.pi ^ 2)) := by
+  classical
+  have h_sum_lim :
+      Filter.Tendsto (fun N : ℕ =>
+          ∑ d ∈ Finset.Icc 1 (Nat.sqrt N),
+            (ArithmeticFunction.moebius d : ℝ) / (d : ℝ) ^ 2)
+        Filter.atTop (nhds (6 / Real.pi ^ 2)) := by
+    have h_range :
+        Filter.Tendsto (fun m : ℕ =>
+            ∑ d ∈ Finset.range m,
+              (ArithmeticFunction.moebius d : ℝ) / (d : ℝ) ^ 2)
+          Filter.atTop (nhds (6 / Real.pi ^ 2)) := hasSum_moebius_div_sq.tendsto_sum_nat
+    have h_sqrt_top : Filter.Tendsto (fun N : ℕ => Nat.sqrt N + 1) Filter.atTop Filter.atTop := by
+      rw [Filter.tendsto_atTop_atTop]
+      intro b
+      refine ⟨b ^ 2, fun N hN => ?_⟩
+      have hle : b ≤ Nat.sqrt N := Nat.le_sqrt.mpr (by simpa [sq] using hN)
+      omega
+    refine (h_range.comp h_sqrt_top).congr fun N => ?_
+    change ∑ d ∈ Finset.range (Nat.sqrt N + 1),
+        (ArithmeticFunction.moebius d : ℝ) / (d : ℝ) ^ 2 =
+      ∑ d ∈ Finset.Icc 1 (Nat.sqrt N),
+        (ArithmeticFunction.moebius d : ℝ) / (d : ℝ) ^ 2
+    rw [Finset.range_eq_Ico]
+    have hsplit : Finset.Ico 0 (Nat.sqrt N + 1) = insert 0 (Finset.Icc 1 (Nat.sqrt N)) := by
+      ext d
+      simp only [Finset.mem_Ico, Finset.mem_insert, Finset.mem_Icc]
+      omega
+    rw [hsplit, Finset.sum_insert (by simp)]
+    simp
+  have h_err :
+      Filter.Tendsto (fun N : ℕ =>
+          (((Finset.Icc 1 N).filter Squarefree).card : ℝ) / (N : ℝ) -
+            ∑ d ∈ Finset.Icc 1 (Nat.sqrt N),
+              (ArithmeticFunction.moebius d : ℝ) / (d : ℝ) ^ 2)
+        Filter.atTop (nhds 0) := by
+    refine squeeze_zero_norm' (a := fun N : ℕ => (Nat.sqrt N : ℝ) / (N : ℝ)) ?_
+      tendsto_nat_sqrt_div_atTop
+    filter_upwards [Filter.eventually_ge_atTop 1] with N hN
+    have hN_pos : (0 : ℝ) < (N : ℝ) := by positivity
+    have hrew :
+        (((Finset.Icc 1 N).filter Squarefree).card : ℝ) / (N : ℝ) -
+          ∑ d ∈ Finset.Icc 1 (Nat.sqrt N),
+            (ArithmeticFunction.moebius d : ℝ) / (d : ℝ) ^ 2 =
+        ((((Finset.Icc 1 N).filter Squarefree).card : ℝ) -
+          (N : ℝ) * ∑ d ∈ Finset.Icc 1 (Nat.sqrt N),
+            (ArithmeticFunction.moebius d : ℝ) / (d : ℝ) ^ 2) / (N : ℝ) := by
+      field_simp [hN_pos.ne']
+    rw [hrew, Real.norm_eq_abs, abs_div, abs_of_pos hN_pos]
+    exact div_le_div_of_nonneg_right (abs_card_squarefree_sub_mul_sum_moebius_le N) hN_pos.le
+  have h := h_err.add h_sum_lim
+  simpa using h
 
 end AquiferMemo

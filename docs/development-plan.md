@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-20（**Erdős 121 `variants.two` Plan 完了**（`[3/3 規則]`・218 行・1 節 4 `sorry`、主定理＋誤差評価・極限は `sorry` なし）。次は Work 節 1 + Finish → ふりかえり 18 回目）
+最終更新: 2026-12-20（**`[3/3 規則]`** `Erdos121.erdos_121.variants.two` 完了・`verify L1`・`AquiferMemo.Squarefree` へ +6 メモ・3 メモ再利用。次はふりかえり 18 回目）
 
 ## 目標と今の進め方
 
@@ -14,12 +14,12 @@
 |---|---|---|
 | 段階 1（解析） | 主張の完全一致重複は小さい（0.3%）。別々の形式化は正規化ではほぼ一致せず出典で束ねられる | [ADR 0007](decisions/0007-stage1-findings-and-direction.md)〜[0009](decisions/0009-l2-minimal.md)、`bench/stage1/` |
 | 段階 2（読み取り専用 MCP） | 基盤補題は見つかれば効く（T4 で約 22% 短縮）。AI が自発的に検索するかが律速 | [ADR 0010](decisions/0010-stage2-read-only-mcp.md)〜[0014](decisions/0014-natural-language-search.md)、`bench/` |
-| ドッグフーディング（58 問） | すべて verify L1（幾何 3 問＋Erdős 51 主張: 16〜98・107・110・111・114・116・120・121・156・158・168・329・840・862・864）。問題横断のメモ再利用 34 / 51（`grep_outside` 33 問連続 0） | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
+| ドッグフーディング（59 問） | すべて verify L1（幾何 3 問＋Erdős 52 主張: 16〜98・107・110・111・114・116・120・121・156・158・168・329・840・862・864）。問題横断のメモ再利用 35 / 52（`grep_outside` 34 問連続 0） | `dogfood/log/`、[ADR 0024](decisions/0024-workbench-prior-art-library.md) |
 
 ## 現在地
 
 - 動いているもの: MCP の `search`（goal・出典・名前・言葉。`AQUIFER_NL_MATHLIB=on` で Mathlib も対象、ADR 0023。外部カタログ `source="catalog[:Topic]"` / `external_catalog` 21,731 件・Apache-2.0 6 ソース、ADR 0033）、`check`（候補・`did_you_mean`・`deprecated`・欠落インスタンス）、`verify`、`get`・`expand`・`resolve`、試行の記録
-- 証明済み: `dogfood/*.lean`（58 ファイル）。メモは `dogfood/Memo/*.lean` の 29 分野・計 815 件（`search(source="memo")`）
+- 証明済み: `dogfood/*.lean`（59 ファイル）。メモは `dogfood/Memo/*.lean` の 29 分野・計 821 件（`search(source="memo")`）
 - 進め方: [dogfood/README.md](../dogfood/README.md) 5a（1 セッション 1 仕事・Plan 後ハード停止 `/clear`・`lean-worker` は `flash` 既定・ADR 実装も `flash` 分割・メモ 1,000 行分割・`metrics.py` 監視）
 
 ## 次の作業
@@ -27,12 +27,14 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [17 回目](retro/2026-12-20.md)）。
 
 1. 次（1 セッション 1 仕事）:
-   - **`[3/3 規則]` Work + Finish**: `dogfood/Erdos121Two.lean` の 1 節（4 `sorry`）を `lean-worker`（`flash`）で埋め、Finish（`memo-mover`・`memo_sync.py`・`verify L1`・記録・開発計画更新。既存公開証明 `PALOMAR-2026-12-15-000013` / PR #9595 ありのため投稿見送り）まで完了する。
-   - **その後**: ふりかえり 18 回目。
+   - **ふりかえり 18 回目**（[docs/retro/README.md](retro/README.md)）：直近 3 問（Erdős 121 `variants.three`・Erdős 864 `variants.lower_bound`・Erdős 121 `variants.two`）の集計とやり方の見直し。
+   - **その後**: `[1/3 規則]`（ふりかえりで改修が出れば先に改修の周）。
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
-（開いている候補なし。周 19〜32 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)）。
+- `[1|1]` `search(source="erdos:N", name=...)` が問題ファイル内の補助定義（`def`、例: `Erdos121.F`）を返さない（Erdős 121 `variants.two` Work 節 1）
+
+（周 19〜32 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)）。
 
 ### 投稿の進行
 
