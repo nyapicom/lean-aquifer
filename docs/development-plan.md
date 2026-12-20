@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-20（ふりかえり 17 完了: 116・840・120 は 3 問連続摩擦 0・`p_max>150k` 0 件・`top_eff` 43% 減。Palomar 82/90 上流 PR マージ、91 `eight`・98 登録発行、91 `nine`・97u `POST /register` 送信、116 `log` メタデータ警告 2 件修正待ち）
+最終更新: 2026-12-20（Palomar 登録済み 4 件の上流 PR 3 本を作成: 91 `eight`・`nine` #10916、97 `three_unit_distance` #10917、98 `upper_bound` #10918。残る投稿後処理は 116 `log` 警告修正・再申請のみ）
 
 ## 目標と今の進め方
 
@@ -28,8 +28,7 @@
 
 1. 次（1 セッション 1 仕事）:
    - **改修の周 31**（`aquifer-fixer` 1 バッチ・`Model="flash"`）: 下の `[Try]` 候補 1 件（`targets.py` の `memo:targets` 精度改善）を直し、候補 1 → 0 件にする。
-   - **投稿後処理**（各独立セッション）:
-     - 登録済み 2 件（Erdős 91 `variants.eight` `PALOMAR-2026-12-19-000229`・Erdős 98 `variants.upper_bound` `PALOMAR-2026-12-19-000230`）の上流 `formal-conjectures` PR 作成。
+   - **投稿後処理**（独立セッション）:
      - Erdős 116 `variants.log`（`mwwwl4dkqbrp`）の `formalization.yaml` 非ブロッキング警告 2 件修正・再申請。
    - 改修の周 31 後の次問題サイクルは **`[1/3 規則]`** `search(source="erdos:unproven:121")` から再開（`[2/3 仮説: 図書館]` では `memo:targets:AdditiveComb` / `AnalyticNT` / `SidonSumset` / `LebesgueDensity` を検証）。
 
@@ -40,8 +39,7 @@
 ### 投稿の進行
 
 - 警告修正・再申請待ち: Erdős 116 `variants.log`（`mwwwl4dkqbrp`、[nyapicom/erdos116-log](https://github.com/nyapicom/erdos116-log) `b76662a`、`formalization.yaml` 非ブロッキング警告 2 件: `review` 欄と NPS05 `adapts`）
-- 登録発行待ち（審査通過・警告 0・`POST /register` 送信済み、`registered_url` 発行後に上流 PR 作成）: Erdős 91 `variants.nine`（`jq232vifzwe5`、`c8977ea`）、Erdős 97 `variants.three_unit_distance`（`oqkkshkzeggs`、`7b0c16f`）
-- 登録済み・上流 PR 作成待ち: Erdős 91 `variants.eight`（`PALOMAR-2026-12-19-000229`、`va7umo28iv31`）、Erdős 98 `variants.upper_bound`（`PALOMAR-2026-12-19-000230`、`u89g2x67hdnf`）
+- 登録済み・上流 PR マージ待ち: Erdős 91 `variants.eight` / `variants.nine`（`PALOMAR-2026-12-19-000229`・`PALOMAR-2026-12-20-000047`、[#10916](https://github.com/google-deepmind/formal-conjectures/pull/10916)）、Erdős 97 `variants.three_unit_distance`（`PALOMAR-2026-12-20-000048`、[#10917](https://github.com/google-deepmind/formal-conjectures/pull/10917)）、Erdős 98 `variants.upper_bound`（`PALOMAR-2026-12-19-000230`、[#10918](https://github.com/google-deepmind/formal-conjectures/pull/10918)）
 - 完了（登録・上流 PR マージ済み）: 30（#9195）・53（#9196）・59（#9197）・61 `erha89`（#9198）・`bnss23`（#9957）・`p5`（#10054）・65 `parts.i`（#10438）・80 `parts.i`（#10665）・82 `F_upper_bound`（#10830）・90 `sawin_lattice_reduction`（#10831）。70 `erdos_rado` は登録済み（上流は別証明 #8518）
 
 ## 保留中（測定）
