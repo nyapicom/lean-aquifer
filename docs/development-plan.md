@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-20（Palomar 登録済み 4 件の上流 PR 3 本を作成: 91 `eight`・`nine` #10916、97 `three_unit_distance` #10917、98 `upper_bound` #10918。残る投稿後処理は 116 `log` 警告修正・再申請のみ）
+最終更新: 2026-12-20（改修の周 31 完了: `targets.py` の `memo:targets` 精度改善、改修候補 1 → 0 件。残る投稿後処理は 116 `log` 警告修正・再申請、次問題サイクルは `[1/3 規則]` `erdos:unproven:121` から再開）
 
 ## 目標と今の進め方
 
@@ -27,14 +27,13 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [17 回目](retro/2026-12-20.md)）。
 
 1. 次（1 セッション 1 仕事）:
-   - **改修の周 31**（`aquifer-fixer` 1 バッチ・`Model="flash"`）: 下の `[Try]` 候補 1 件（`targets.py` の `memo:targets` 精度改善）を直し、候補 1 → 0 件にする。
    - **投稿後処理**（独立セッション）:
      - Erdős 116 `variants.log`（`mwwwl4dkqbrp`）の `formalization.yaml` 非ブロッキング警告 2 件修正・再申請。
-   - 改修の周 31 後の次問題サイクルは **`[1/3 規則]`** `search(source="erdos:unproven:121")` から再開（`[2/3 仮説: 図書館]` では `memo:targets:AdditiveComb` / `AnalyticNT` / `SidonSumset` / `LebesgueDensity` を検証）。
+   - **次問題サイクル**: **`[1/3 規則]`** `search(source="erdos:unproven:121")` から再開（`[2/3 仮説: 図書館]` では改修後の `memo:targets` と `AdditiveComb` / `AnalyticNT` / `SidonSumset` / `LebesgueDensity` を検証）。
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
-1. `[2|10]` **`[Try]` `memo:targets` / `memo:targets:<Topic>` の偽陽性ノイズとランキング偏り**（Erdős 862・840 で 2 サイクル連続発生。840 で `ComplexAnalysis` が 0/29・全体上位 0/20 非該当、`search_source=55`・親 `p_max=111.3k`）: `server/aquifer_mcp/targets.py` で (a) `BROAD_WORDS` 拡充（`complex`/`analysis`/`potential`/`estimates` 等）と単一広義語ヒット抑制、(b) トピック内正規化・多トピック加点の抑制と補題一致 `lem_score` 重み引き上げ、(c) `siblings.external_proof ≥ 1` の減点を入れる（周 19〜30 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)）。
+なし（周 31 で 1 → 0 件。周 19〜31 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)）。
 
 ### 投稿の進行
 
