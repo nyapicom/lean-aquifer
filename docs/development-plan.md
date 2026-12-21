@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-21（改修の周 35 完了: `memo_overlay` 冒頭 `/-! ... -/` の `style_warnings: 1` 偽陽性 `[2|0]` を修正・テスト 205 件・`smoke_mcp`・`search_regress` 33/33 通過。改修候補 2 件・回数 2 以上 0 件・費用 0。次は `[3/3 規則]` → ふりかえり 20）
+最終更新: 2026-12-21（`[3/3 規則]` Erdős 131 `erdos_131.variants.elrss` Plan 完了: `pham_zakharov` を arXiv:2410.14624 精読＋`attempt_record` のうえスキップし、`elrss` を Olson 1975 帰着で骨組み作成・4 節 16 `sorry`・エラー 0。ハード停止 `/clear` → 次は Work + Finish → ふりかえり 20）
 
 ## 目標と今の進め方
 
@@ -26,7 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [19 回目](retro/2026-12-21.md)）。
 
-1. 次（1 セッション 1 仕事）: **`[3/3 規則]`**（`search(source="erdos:unproven:128")` 以降で最初の対象を Plan、ハード停止 `/clear` → Work + Finish）→ **ふりかえり 20**。
+1. 次（1 セッション 1 仕事）: **`[3/3 規則]` Erdős 131 `erdos_131.variants.elrss` の Work（節 1〜4）+ Finish**（`dogfood/Erdos131Elrss.lean`、骨組み 4 節 16 `sorry`）→ **ふりかえり 20**。
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
