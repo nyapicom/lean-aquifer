@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-21（**Erdős 348 `erdos_348` 証明完了**（`[2/3 仮説: 図書館]`、全 4 節 `flash` で摩擦 0・`verify L1`、既存メモ `subsetSum_insert_covers` を 3 箇所で再利用、Central-Interval Theorem 含む一般補題 5 件を `Memo/CompleteSeq.lean` へ抽出、公開 Lean 証明ありのため投稿見送り）。次は `[3/3 規則]`）
+最終更新: 2026-12-21（**Erdős 126 `erdos_126.variants.IsBigO` Plan 完了**（`[3/3 規則]`、2 節・9 `sorry` の骨組み作成、`check` エラー 0、ハード停止点で中断）。直前は Erdős 348 `erdos_348` 完了）
 
 ## 目標と今の進め方
 
@@ -27,7 +27,7 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [18 回目](retro/2026-12-20-2.md)）。
 
 1. 次（1 セッション 1 仕事）:
-   - **`[3/3 規則]`**: `search(source="erdos:unproven:125")` 等から番号順の次の主張を選び Plan（ハード停止基準該当なら Plan 後に commit・`/clear`）。
+   - **`[3/3 規則]` Work＋Finish（Erdős 126 `erdos_126.variants.IsBigO`）**: `dogfood/Erdos126IsBigO.lean` の節 1・節 2 を `lean-worker`（`flash`）で順に証明し、Finish（`memo-mover` → `memo_sync.py` → `verify L1` → 記録・計画更新。上流登録済みのため投稿見送り）。
    - **その後**: ふりかえり 19。
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
