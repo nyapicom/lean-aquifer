@@ -37,9 +37,9 @@ Query tip: describe *what you want to show* in mathematical English or as a Lean
 
 ### 1. Plan (parent)
 - **Prior art first**: `search(source="erdos:N")` then `name="<tail>"` for the candidate row only (avoid `detail=True` on whole files; `detail` is a bool `True`/`False`). Check `external_proof`, `upstream_formal_proof`, `upstream_pr`, `work_proof`, `public_proofs*`, `palomar`, `prior_art`.
-- **Paper reading (if needed)**: delegate to `paper-reader` (`sonnet` / `agy`: `Model="flash"`, no MCP). It extracts text first (`render_pdf.swift --text`) and renders only needed pages as JPEG, returning notes path + ≤15-line summary.
+- **Paper reading first (if a paper exists)**: as soon as a paper proving the claim (arXiv / PDF / TeX) is identified, fetch it immediately and delegate to `paper-reader` (`sonnet` / `agy`: `Model="flash"`, no MCP) **before** reconstructing proofs from snippets or running numerical experiments. It extracts text first (`render_pdf.swift --text`) and renders only needed pages as JPEG, returning notes path + ≤15-line summary.
 - **Discovery**: call `attempt_list` and 2–3 `search(query=...)` in parallel on the main proof ideas.
-- **Sketch & verify numerically**: write a 5–15 line informal proof sketch at the top of the work file; for inequalities/constants, sanity-check with a short Python script before writing Lean. Offload web searches (>5 calls), `memo:targets` triage (>5 candidates), or heavy numerical search to a `flash` subagent.
+- **Sketch & verify numerically**: write a 5–15 line informal proof sketch at the top of the work file; for inequalities/constants, sanity-check with a short Python script before writing Lean. Cap direct parent exploration at **≤2 numerical scripts and ≤3 `search_web` calls**; offload further numerical search, `search_web`, or `memo:targets` triage (>5 candidates) to a `flash` subagent.
 - **Skeleton & hard stop**: turn the sketch into top-level `lemma`s with docstrings + `sorry`, prove the target from them, and confirm with `check`. Group helpers into cohesive sections (3–6 lemmas, ~100–300 lines per section). **Hard stop**: if the proof is >150 lines, >4 `sorry`s, ≥2 sections, or Plan took ≥15 parent tool calls, commit the skeleton with a 1–3 line `次:` note and **stop immediately** (do NOT launch Work in the same turn; tell the user to `/clear`).
 
 ### 2. Work (per section)

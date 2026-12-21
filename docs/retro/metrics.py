@@ -392,7 +392,7 @@ def parse_agy_transcript(f: Path, conv_id: str) -> tuple[dict, str, list[str]]:
     chars: dict[str, list[int]] = {}
     models: Counter[str] = Counter()
     subs: list[str] = []
-    turns = inp = cr = out = peak = tool_turns = serial_turns = 0
+    turns = inp = cr = out = peak = tool_turns = serial_turns = polls = 0
     first_type = ""
     lines: list[dict] = []
     for raw in f.open(errors="replace"):
@@ -422,6 +422,8 @@ def parse_agy_transcript(f: Path, conv_id: str) -> tuple[dict, str, list[str]]:
             for k, tc in enumerate(tcs):
                 nm = str(tc.get("name") or "?")
                 args = tc.get("args") or {}
+                if nm in ("manage_task", "schedule"):
+                    polls += 1
                 if nm == "call_mcp_tool":
                     tn = str(args.get("ToolName") or "?").strip('"')
                     nm = "aq:" + tn
@@ -445,7 +447,7 @@ def parse_agy_transcript(f: Path, conv_id: str) -> tuple[dict, str, list[str]]:
     m = {
         "turns": turns, "in": inp, "cc": 0, "cr": cr, "out": out, "peak": peak, "eff": eff,
         "top_eff": top_eff, "models": models, "chars": chars, "images": 0,
-        "tool_turns": tool_turns, "serial_turns": serial_turns, "spikes": 0, "spike_cc": 0,
+        "tool_turns": tool_turns, "serial_turns": serial_turns, "polls": polls, "spikes": 0, "spike_cc": 0,
     }
     return m, first_type, subs
 
@@ -503,13 +505,15 @@ def agy_part(n: int) -> None:
     if not parents:
         return
     print("## agy sessions (newest last; parent + subagents, ADR 0032)")
-    print(f"{'session':8} {'subs':>4} {'turns':>6} {'p_max':>7} {'s_max':>7} {'eff_M':>6} {'sub%':>5} {'out':>7} {'nonTop':>6} {'ser%':>5}")
+    print(f"{'session':8} {'subs':>4} {'turns':>6} {'p_max':>7} {'s_max':>7} {'s_t':>4} {'eff_M':>6} {'sub%':>5} {'out':>7} {'nonTop':>6} {'ser%':>5}")
     all_parent: list[dict] = []
     all_sub: list[dict] = []
     since_parent: list[dict] = []
     since_sub: list[dict] = []
     over_pmax: list[str] = []
     over_smax: list[str] = []
+    over_sturns: list[str] = []
+    over_polls: list[str] = []
     last_retro = last_retro_file()
     last_mtime = last_retro.stat().st_mtime if last_retro else 0.0
     heaviest_lbl, heaviest_eff, heaviest_m = "", 0.0, None
@@ -519,6 +523,8 @@ def agy_part(n: int) -> None:
         sub_ms = [parsed[s][0] for s in subs if s in parsed]
         sm = merge_metrics(sub_ms)
         tot = merge_metrics([pm, sm])
+        max_st = max((s["turns"] for s in sub_ms), default=0)
+        tot_polls = pm.get("polls", 0) + sum(s.get("polls", 0) for s in sub_ms)
         all_parent.append(pm)
         all_sub.extend(sub_ms)
         if mtime > last_mtime + 60:
@@ -528,11 +534,15 @@ def agy_part(n: int) -> None:
                 over_pmax.append(f"{pid[:8]}({pm['peak'] // 1000}k)")
             if sm["peak"] > 180000:
                 over_smax.append(f"{pid[:8]}({sm['peak'] // 1000}k)")
+            if max_st > 40:
+                over_sturns.append(f"{pid[:8]}({max_st}t)")
+            if tot_polls >= 5:
+                over_polls.append(f"{pid[:8]}({tot_polls})")
         sub_pct = 100.0 * sm["eff"] / tot["eff"] if tot["eff"] else 0.0
         top_t = sum(cnt for mdl, cnt in tot["models"].items() if is_top_tier_model(mdl))
         non_top_pct = 100.0 * (tot["turns"] - top_t) / tot["turns"] if tot["turns"] else 0.0
         ser_pct = 100.0 * tot["serial_turns"] / tot["tool_turns"] if tot["tool_turns"] else 0.0
-        print(f"{pid[:8]} {len(sub_ms):4d} {tot['turns']:6d} {pm['peak']:7d} {sm['peak']:7d} "
+        print(f"{pid[:8]} {len(sub_ms):4d} {tot['turns']:6d} {pm['peak']:7d} {sm['peak']:7d} {max_st:4d} "
               f"{tot['eff'] / 1e6:6.2f} {sub_pct:4.0f}% {tot['out']:7d} {non_top_pct:5.0f}% {ser_pct:4.0f}%")
         if tot["eff"] > heaviest_eff:
             heaviest_lbl, heaviest_eff, heaviest_m = pid[:8], tot["eff"], tot
@@ -569,6 +579,10 @@ def agy_part(n: int) -> None:
                 alerts.append(f"p_max>150k: {', '.join(over_pmax)}")
             if over_smax:
                 alerts.append(f"s_max>180k: {', '.join(over_smax)}")
+            if over_sturns:
+                alerts.append(f"s_turns>40: {', '.join(over_sturns)}")
+            if over_polls:
+                alerts.append(f"poll>=5: {', '.join(over_polls)}")
             if s_non < 30.0:
                 alerts.append(f"non-top {s_non:.1f}% < 30%")
             if s_ser > 75.0:
