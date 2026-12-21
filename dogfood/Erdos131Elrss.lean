@@ -942,10 +942,63 @@ lemma exists_boundaryCard_ge {G : Type*} [AddCommGroup G] [DecidableEq G] [Finty
 
 /- ### Section 3: Olson's recursion and greedy subset-sum growth (Olson Thm 3.1) -/
 
+/-- Unfolding of `olsonY s (t + 1)` for `t ≥ 2`. -/
+lemma olsonY_succ (s t : ℕ) (ht : 2 ≤ t) :
+    olsonY s (t + 1) =
+      olsonY s t + min ((olsonY s t + 1) / 2) (((s : ℝ) - (t + 1 : ℝ) + 3) / 4) := by
+  rcases t with _ | _ | k
+  · omega
+  · omega
+  · rfl
+
+/-- For `2 ≤ t ≤ s`, `olsonY s t ≥ 4`. -/
+lemma olsonY_ge_four {s t : ℕ} (ht : 2 ≤ t) (hts : t ≤ s) : 4 ≤ olsonY s t := by
+  induction t, ht using Nat.le_induction with
+  | base => simp [olsonY]
+  | succ k hk ih =>
+    rw [olsonY_succ s k hk]
+    have h4 := ih (Nat.le_of_succ_le hts)
+    have hmin : 0 ≤ min ((olsonY s k + 1) / 2) (((s : ℝ) - (k + 1 : ℝ) + 3) / 4) := by
+      refine le_min (by linarith) ?_
+      have hks : (k : ℝ) + 1 ≤ (s : ℝ) := by exact_mod_cast hts
+      linarith
+    linarith
+
+/-- `olsonY s` is nondecreasing on `[2, s]`. -/
+lemma olsonY_mono {s t k : ℕ} (ht : 2 ≤ t) (htk : t ≤ k) (hks : k ≤ s) :
+    olsonY s t ≤ olsonY s k := by
+  induction k, htk using Nat.le_induction with
+  | base => exact le_rfl
+  | succ m hm ih =>
+    have h1 := ih (Nat.le_of_succ_le hks)
+    rw [olsonY_succ s m (le_trans ht hm)]
+    have h4 := olsonY_ge_four (le_trans ht hm) (Nat.le_of_succ_le hks)
+    have hmin : 0 ≤ min ((olsonY s m + 1) / 2) (((s : ℝ) - (m + 1 : ℝ) + 3) / 4) := by
+      refine le_min (by linarith) ?_
+      have hms : (m : ℝ) + 1 ≤ (s : ℝ) := by exact_mod_cast hks
+      linarith
+    linarith
+
+/-- Exponential growth helper for the `u ≥ 10` regime of `olsonY_lower_bound`. -/
+lemma olsonY_large_u_helper {u : ℕ} (hu : 10 ≤ u) :
+    18 * ((u : ℝ) - 2) < 10 * (3 / 2 : ℝ) ^ (u - 3) + ((u : ℝ) - 3) := by
+  induction u, hu using Nat.le_induction with
+  | base => norm_num
+  | succ k hk ih =>
+    have hpow7 : (3 / 2 : ℝ) ^ 7 ≤ (3 / 2 : ℝ) ^ (k - 3) :=
+      pow_le_pow_right₀ (by norm_num) (by omega)
+    have hpow4 : (4 : ℝ) ≤ (3 / 2 : ℝ) ^ (k - 3) := by
+      have : (4 : ℝ) ≤ (3 / 2 : ℝ) ^ 7 := by norm_num
+      linarith
+    have hk_eq : k + 1 - 3 = (k - 3) + 1 := by omega
+    rw [hk_eq, pow_succ]
+    push_cast
+    linarith
+
 /-- The one-step map `x ↦ x + min((x + 1)/2, c)` of Olson's recursion is monotone in `x`. -/
 lemma olsonY_step_mono {x y c : ℝ} (hxy : x ≤ y) :
     x + min ((x + 1) / 2) c ≤ y + min ((y + 1) / 2) c := by
-  sorry
+  exact add_le_add hxy (le_min (le_trans (min_le_left _ _) (by linarith)) (min_le_right _ _))
 
 /-- **Closed-form lower bound for Olson's recursion** (Olson 1975, eq. (11)): for every `s ≥ 3`,
 there exists `Δ < s^2 / 72` such that for all `2 ≤ t ≤ s`,
@@ -955,14 +1008,266 @@ lemma olsonY_lower_bound {s : ℕ} (hs : 3 ≤ s) :
       ∀ t : ℕ, 2 ≤ t → t ≤ s →
         4 + (((s : ℝ) - 2) * ((s : ℝ) + 3) - ((s : ℝ) - t) * ((s : ℝ) - t + 5)) / 8 - Δ ≤
           olsonY s t := by
-  sorry
+  classical
+  let F : ℕ → ℝ := fun t =>
+    4 + (((s : ℝ) - 2) * ((s : ℝ) + 3) - ((s : ℝ) - t) * ((s : ℝ) - t + 5)) / 8
+  have hF2 : F 2 = 4 := by
+    dsimp [F]
+    ring
+  have hFsucc : ∀ t : ℕ, F (t + 1) - F t = ((s : ℝ) - (t + 1 : ℝ) + 3) / 4 := by
+    intro t
+    dsimp [F]
+    push_cast
+    ring
+  let P : ℕ → Prop := fun t => (olsonY s t + 1) / 2 < ((s : ℝ) - (t + 1 : ℝ) + 3) / 4
+  have hnotPs : ¬ P s := by
+    have h4 := olsonY_ge_four (by omega : 2 ≤ s) le_rfl
+    dsimp [P]
+    linarith
+  have hex : ∃ u, 2 ≤ u ∧ ¬ P u := ⟨s, by omega, hnotPs⟩
+  let u := Nat.find hex
+  have hu_spec : 2 ≤ u ∧ ¬ P u := Nat.find_spec hex
+  have hu2 : 2 ≤ u := hu_spec.1
+  have hnotPu : ¬ P u := hu_spec.2
+  have hus : u ≤ s := Nat.find_min' hex ⟨by omega, hnotPs⟩
+  have hu_min : ∀ t, 2 ≤ t → t < u → P t := by
+    intro t ht htu
+    by_contra hnt
+    exact Nat.find_min hex htu ⟨ht, hnt⟩
+  have hnotP_ge : ∀ k, u ≤ k → k ≤ s → ¬ P k := by
+    intro k huk hks hPk
+    have hy := olsonY_mono hu2 huk hks
+    have hku : (u : ℝ) ≤ (k : ℝ) := by exact_mod_cast huk
+    dsimp [P] at hnotPu hPk
+    apply hnotPu
+    linarith
+  have hy_pow : ∀ t, 2 ≤ t → t ≤ u → olsonY s t = 5 * (3 / 2 : ℝ) ^ (t - 2) - 1 := by
+    intro t ht htu
+    induction t, ht using Nat.le_induction with
+    | base => norm_num [olsonY]
+    | succ k hk ih =>
+      have hku : k < u := by omega
+      have hPk := hu_min k hk hku
+      rw [olsonY_succ s k hk, min_eq_left (le_of_lt hPk), ih (Nat.le_of_succ_le htu)]
+      rw [show k + 1 - 2 = (k - 2) + 1 by omega, pow_succ]
+      ring
+  have h_up : ∀ a b, 2 ≤ a → a ≤ b → b ≤ u → F a - olsonY s a ≤ F b - olsonY s b := by
+    intro a b ha hab hbu
+    induction b, hab using Nat.le_induction with
+    | base => exact le_rfl
+    | succ m hm ih =>
+      have hih := ih (Nat.le_of_succ_le hbu)
+      have hmu : m < u := by omega
+      have ham : 2 ≤ m := le_trans ha hm
+      have hPm := hu_min m ham hmu
+      have hF := hFsucc m
+      rw [olsonY_succ s m ham, min_eq_left (le_of_lt hPm)]
+      dsimp [P] at hPm
+      linarith
+  have h_eq : ∀ b, u ≤ b → b ≤ s → F b - olsonY s b = F u - olsonY s u := by
+    intro b hub hbs
+    induction b, hub using Nat.le_induction with
+    | base => rfl
+    | succ m hm ih =>
+      have hih := ih (Nat.le_of_succ_le hbs)
+      have hnotPm := hnotP_ge m hm (Nat.le_of_succ_le hbs)
+      have hle : ((s : ℝ) - (m + 1 : ℝ) + 3) / 4 ≤ (olsonY s m + 1) / 2 := by
+        dsimp [P] at hnotPm
+        linarith
+      have hF := hFsucc m
+      rw [olsonY_succ s m (le_trans hu2 hm), min_eq_right hle]
+      linarith
+  let Δ : ℝ := F u - olsonY s u
+  refine ⟨Δ, ?_, ?_⟩
+  · by_cases hu2_eq : u = 2
+    · have hΔ0 : Δ = 0 := by
+        dsimp [Δ]
+        rw [hu2_eq, hF2]
+        simp [olsonY]
+      have hs0 : (0 : ℝ) < (s : ℝ) := by exact_mod_cast (by omega : 0 < s)
+      rw [hΔ0]
+      positivity
+    · have hu3 : 3 ≤ u := by omega
+      have hyu : olsonY s u = 5 * (3 / 2 : ℝ) ^ (u - 2) - 1 := hy_pow u hu2 le_rfl
+      have hΔ_eq :
+          Δ = (2 * (s : ℝ) * ((u : ℝ) - 2) + (u : ℝ) * (5 - (u : ℝ)) + 34 -
+            40 * (3 / 2 : ℝ) ^ (u - 2)) / 8 := by
+        dsimp [Δ, F]
+        rw [hyu]
+        ring
+      by_cases hu9 : u ≤ 9
+      · suffices h : 0 < (s : ℝ) ^ 2 - 72 * Δ by linarith
+        have hsq : 0 ≤ ((s : ℝ) - 9 * ((u : ℝ) - 2)) ^ 2 := sq_nonneg _
+        interval_cases u <;> norm_num at hΔ_eq hsq ⊢ <;> nlinarith
+      · have hu10 : 10 ≤ u := by omega
+        have hu_sub : 2 ≤ u - 1 := by omega
+        have hPu1 := hu_min (u - 1) hu_sub (by omega)
+        have hyu1 := hy_pow (u - 1) hu_sub (by omega)
+        dsimp [P] at hPu1
+        rw [hyu1, show u - 1 - 2 = u - 3 by omega] at hPu1
+        have hu_cast : ((u - 1 : ℕ) : ℝ) = (u : ℝ) - 1 := by
+          rw [Nat.cast_sub (by omega)]
+          norm_num
+        rw [hu_cast] at hPu1
+        have hlt_s : 10 * (3 / 2 : ℝ) ^ (u - 3) + ((u : ℝ) - 3) < (s : ℝ) := by linarith
+        have h18 : 18 * ((u : ℝ) - 2) < (s : ℝ) :=
+          lt_trans (olsonY_large_u_helper hu10) hlt_s
+        have huR : (10 : ℝ) ≤ (u : ℝ) := by exact_mod_cast hu10
+        have hpow_pos : (0 : ℝ) ≤ 40 * (3 / 2 : ℝ) ^ (u - 2) := by positivity
+        have hquad : (u : ℝ) * (5 - (u : ℝ)) + 34 < 0 := by nlinarith
+        have hΔ_lt : Δ < 2 * (s : ℝ) * ((u : ℝ) - 2) / 8 := by linarith
+        have hs0 : (0 : ℝ) < (s : ℝ) := by exact_mod_cast (by omega : 0 < s)
+        have hmul : 18 * ((u : ℝ) - 2) * (s : ℝ) < (s : ℝ) * (s : ℝ) :=
+          mul_lt_mul_of_pos_right h18 hs0
+        linarith
+  · intro t ht hts
+    have htle : F t - olsonY s t ≤ Δ := by
+      by_cases htu : t ≤ u
+      · exact h_up t u ht htu le_rfl
+      · exact (h_eq t (by omega) hts).le
+    dsimp [Δ, F] at htle ⊢
+    linarith
 
 /-- Pigeonhole full-coverage lemma: if `|B| + |C| > |G|` for subsets `B, C` of a finite
 additive group `G`, then `B + C = Finset.univ`. -/
 lemma add_eq_univ_of_card_lt_add {G : Type*} [AddCommGroup G] [DecidableEq G] [Fintype G]
     {B C : Finset G} (h : Fintype.card G < B.card + C.card) :
     B + C = Finset.univ := by
-  sorry
+  ext g
+  simp only [Finset.mem_univ, iff_true]
+  let C' : Finset G := C.image (fun c => g - c)
+  have hC' : C'.card = C.card :=
+    Finset.card_image_of_injective C (fun _ _ hxy => sub_right_injective hxy)
+  have hunion : (B ∪ C').card ≤ Fintype.card G := Finset.card_le_univ _
+  have hcard := Finset.card_union_add_card_inter B C'
+  have hinter : 0 < (B ∩ C').card := by omega
+  obtain ⟨b, hb⟩ := Finset.card_pos.mp hinter
+  rw [Finset.mem_inter] at hb
+  rcases Finset.mem_image.mp hb.2 with ⟨c, hcC, rfl⟩
+  exact Finset.mem_add.mpr ⟨g - c, hb.1, c, hcC, sub_add_cancel g c⟩
+
+/-- Inserting a fresh element `x ∉ A` increases `subsetSum` by `boundaryCard A.subsetSum x`. -/
+lemma subsetSum_insert_of_notMem {G : Type*} [AddCommGroup G] [DecidableEq G]
+    {A : Finset G} {x : G} (hx : x ∉ A) :
+    (insert x A).subsetSum = A.subsetSum ∪ A.subsetSum.image (· + x) ∧
+      (insert x A).subsetSum.card = A.subsetSum.card + boundaryCard A.subsetSum x := by
+  have heq : (insert x A).subsetSum = A.subsetSum ∪ A.subsetSum.image (· + x) := by
+    ext y
+    simp only [Finset.mem_subsetSum_iff, Finset.mem_union, Finset.mem_image]
+    constructor
+    · rintro ⟨T, hT, rfl⟩
+      by_cases hxT : x ∈ T
+      · right
+        refine ⟨∑ z ∈ T.erase x, z, ⟨T.erase x, ?_, rfl⟩, ?_⟩
+        · intro z hz
+          rcases Finset.mem_erase.mp hz with ⟨hzx, hzT⟩
+          exact (Finset.mem_insert.mp (hT hzT)).resolve_left hzx
+        · rw [Finset.sum_erase_add _ _ hxT]
+      · left
+        refine ⟨T, ?_, rfl⟩
+        intro z hz
+        exact (Finset.mem_insert.mp (hT hz)).resolve_left (fun h => hxT (h ▸ hz))
+    · rintro (⟨T, hT, rfl⟩ | ⟨_, ⟨T, hT, rfl⟩, rfl⟩)
+      · exact ⟨T, hT.trans (Finset.subset_insert x A), rfl⟩
+      · have hxT : x ∉ T := fun h => hx (hT h)
+        refine ⟨insert x T, Finset.insert_subset_insert x hT, ?_⟩
+        rw [Finset.sum_insert hxT, add_comm]
+  refine ⟨heq, ?_⟩
+  rw [heq]
+  calc (A.subsetSum ∪ A.subsetSum.image (· + x)).card
+      = (A.subsetSum ∪ (A.subsetSum.image (· + x) \ A.subsetSum)).card := by
+        rw [Finset.union_sdiff_self_eq_union]
+    _ = A.subsetSum.card + boundaryCard A.subsetSum x :=
+        Finset.card_union_of_disjoint disjoint_sdiff_self_right
+
+/-- For disjoint subsets `P, R` of a zero-sum-free set `S`, `0 ∉ P.subsetSum + R`, so
+`P.subsetSum ≠ Finset.univ` and `|R| ≤ |P.subsetSumᶜ|` whenever `R` is nonempty. -/
+lemma zero_notMem_subsetSum_add_of_zeroSumFree {G : Type*} [AddCommGroup G] [DecidableEq G]
+    {S P R : Finset G} (hzsf : IsZeroSumFree S) (hPS : P ⊆ S) (hRS : R ⊆ S)
+    (hdisj : Disjoint P R) :
+    (0 : G) ∉ P.subsetSum + R := by
+  intro h0
+  rcases Finset.mem_add.mp h0 with ⟨b, hb, x, hx, hbx⟩
+  rcases Finset.mem_subsetSum_iff.mp hb with ⟨T, hTP, rfl⟩
+  have hxT : x ∉ T := fun h => Finset.disjoint_left.mp hdisj (hTP h) hx
+  have hsub : insert x T ⊆ S := Finset.insert_subset (hRS hx) (hTP.trans hPS)
+  have hsum : ∑ y ∈ insert x T, y = 0 := by
+    rw [Finset.sum_insert hxT, add_comm]
+    exact hbx
+  exact hzsf (insert x T) hsub (Finset.insert_nonempty x T) hsum
+
+/-- If `P, R ⊆ S` are disjoint with `R` nonempty and `S` zero-sum-free, then
+`P.subsetSum ≠ Finset.univ` and `R.card ≤ P.subsetSumᶜ.card`. -/
+lemma subsetSum_ne_univ_and_card_le_compl {G : Type*} [AddCommGroup G] [DecidableEq G] [Fintype G]
+    {S P R : Finset G} (hzsf : IsZeroSumFree S) (hPS : P ⊆ S) (hRS : R ⊆ S)
+    (hdisj : Disjoint P R) (hRne : R.Nonempty) :
+    P.subsetSum ≠ Finset.univ ∧ R.card ≤ P.subsetSumᶜ.card := by
+  have h0 : (0 : G) ∉ P.subsetSum + R :=
+    zero_notMem_subsetSum_add_of_zeroSumFree hzsf hPS hRS hdisj
+  refine ⟨?_, ?_⟩
+  · intro huniv
+    obtain ⟨x, hx⟩ := hRne
+    have hneg : -x ∈ P.subsetSum := huniv ▸ Finset.mem_univ (-x)
+    exact h0 (Finset.mem_add.mpr ⟨-x, hneg, x, hx, neg_add_cancel x⟩)
+  · have hne : P.subsetSum + R ≠ Finset.univ := by
+      intro huniv
+      exact h0 (huniv ▸ Finset.mem_univ 0)
+    have hle : P.subsetSum.card + R.card ≤ Fintype.card G := by
+      by_contra hlt
+      push Not at hlt
+      exact hne (add_eq_univ_of_card_lt_add hlt)
+    have hcompl : P.subsetSum.card + P.subsetSumᶜ.card = Fintype.card G :=
+      Finset.card_add_card_compl _
+    omega
+
+/-- Any two distinct elements of a zero-sum-free set have `4` distinct subset sums. -/
+lemma card_subsetSum_pair_of_zeroSumFree {G : Type*} [AddCommGroup G] [DecidableEq G]
+    {S : Finset G} (hzsf : IsZeroSumFree S) {a₀ a₁ : G}
+    (ha₀ : a₀ ∈ S) (ha₁ : a₁ ∈ S) (hne : a₀ ≠ a₁) :
+    ({a₀, a₁} : Finset G).subsetSum.card = 4 := by
+  have ha₀_ne0 : a₀ ≠ 0 := by
+    have := hzsf {a₀} (Finset.singleton_subset_iff.mpr ha₀) (Finset.singleton_nonempty a₀)
+    simpa using this
+  have ha₁_ne0 : a₁ ≠ 0 := by
+    have := hzsf {a₁} (Finset.singleton_subset_iff.mpr ha₁) (Finset.singleton_nonempty a₁)
+    simpa using this
+  have ha₀₁_ne0 : a₀ + a₁ ≠ 0 := by
+    have hsub : ({a₀, a₁} : Finset G) ⊆ S := by
+      intro x hx
+      rcases Finset.mem_insert.mp hx with rfl | hx1
+      · exact ha₀
+      · rw [Finset.mem_singleton.mp hx1]
+        exact ha₁
+    have hsum := hzsf {a₀, a₁} hsub (Finset.insert_nonempty a₀ {a₁})
+    rw [Finset.sum_pair hne] at hsum
+    exact hsum
+  have h1 : ({a₁} : Finset G).subsetSum = {0, a₁} := by
+    have := (subsetSum_insert_of_notMem (A := (∅ : Finset G)) (Finset.notMem_empty a₁)).1
+    simpa [Finset.subsetSum] using this
+  have h2 : ({a₀, a₁} : Finset G).subsetSum = {0, a₁, a₀, a₁ + a₀} := by
+    have hnot : a₀ ∉ ({a₁} : Finset G) := by simp [hne]
+    rw [(subsetSum_insert_of_notMem hnot).1, h1]
+    ext y
+    simp only [Finset.mem_union, Finset.mem_image, Finset.mem_insert, Finset.mem_singleton]
+    aesop
+  rw [h2]
+  have hne1 : (0 : G) ∉ ({a₁, a₀, a₁ + a₀} : Finset G) := by
+    simp [ha₁_ne0.symm, ha₀_ne0.symm, add_comm a₁ a₀, ha₀₁_ne0.symm]
+  have hne2 : a₁ ∉ ({a₀, a₁ + a₀} : Finset G) := by
+    simp only [Finset.mem_insert, Finset.mem_singleton, not_or]
+    refine ⟨hne.symm, fun h => ha₀_ne0 ?_⟩
+    calc a₀ = (a₁ + a₀) - a₁ := by abel
+      _ = a₁ - a₁ := by rw [← h]
+      _ = 0 := sub_self a₁
+  have hne3 : a₀ ∉ ({a₁ + a₀} : Finset G) := by
+    simp only [Finset.mem_singleton]
+    intro h
+    apply ha₁_ne0
+    calc a₁ = (a₁ + a₀) - a₀ := by abel
+      _ = a₀ - a₀ := by rw [← h]
+      _ = 0 := sub_self a₀
+  rw [Finset.card_insert_of_notMem hne1, Finset.card_insert_of_notMem hne2,
+    Finset.card_insert_of_notMem hne3, Finset.card_singleton]
 
 /-- **Olson's greedy subset-sum growth theorem** (Olson 1975, Thm 3.1, zero-sum-free form):
 for a zero-sum-free generating set `S` of a finite abelian group `G` with `|S| = s ≥ 3`, there
@@ -971,7 +1276,7 @@ is an ordering `a : Fin s ↪ G` of `S`, an index `2 ≤ q ≤ s`, and `Δ < s^2
 `2 ≤ t ≤ q`, and if `q < s` then `H = ⟨a_q, ..., a_{s-1}⟩` is a proper subgroup of `G` with
 `|H| < 2 * min(|Σ(a_0, ..., a_{q-1})|, |Σ(a_0, ..., a_{q-1})ᶜ|)`. -/
 lemma olson_greedy_growth {G : Type*} [AddCommGroup G] [DecidableEq G] [Fintype G]
-    (S : Finset G) (hs : 3 ≤ S.card) (hgen : AddSubgroup.closure (S : Set G) = ⊤)
+    (S : Finset G) (hs : 3 ≤ S.card) (_hgen : AddSubgroup.closure (S : Set G) = ⊤)
     (hzsf : IsZeroSumFree S) :
     ∃ (a : Fin S.card ↪ G) (q : ℕ) (Δ : ℝ),
       (∀ i, a i ∈ S) ∧ 2 ≤ q ∧ q ≤ S.card ∧ Δ < (S.card : ℝ) ^ 2 / 72 ∧
@@ -984,7 +1289,318 @@ lemma olson_greedy_growth {G : Type*} [AddCommGroup G] [DecidableEq G] [Fintype 
         let H := AddSubgroup.closure
           (((Finset.univ.filter (fun i : Fin S.card => q ≤ i.1)).image a) : Set G)
         H ≠ ⊤ ∧ Nat.card H < 2 * min Sq.card Sqᶜ.card) := by
-  sorry
+  classical
+  have hchain : ∀ k, 2 ≤ k → k ≤ S.card →
+      ∃ L : List G, L.length = k ∧ L.Nodup ∧ (∀ x ∈ L, x ∈ S) ∧
+        ∀ t (ht2 : 2 ≤ t) (htk : t < k) (htL : t < L.length),
+          ∀ x ∈ S \ (L.take t).toFinset,
+            boundaryCard (L.take t).toFinset.subsetSum x ≤
+              boundaryCard (L.take t).toFinset.subsetSum (L[t]'htL) := by
+    intro k hk hks
+    induction k, hk using Nat.le_induction with
+    | base =>
+      have hSne : S.Nonempty := Finset.card_pos.mp (by omega)
+      obtain ⟨a₀, ha₀⟩ := hSne
+      have hEne : (S.erase a₀).Nonempty := by
+        rw [← Finset.card_pos, Finset.card_erase_of_mem ha₀]
+        omega
+      obtain ⟨a₁, ha₁⟩ := hEne
+      rcases Finset.mem_erase.mp ha₁ with ⟨hne, ha₁S⟩
+      refine ⟨[a₀, a₁], rfl, ?_, ?_, fun t ht2 htk => by omega⟩
+      · simp [hne.symm]
+      · intro x hx
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+        rcases hx with rfl | rfl <;> assumption
+    | succ k hk ih =>
+      obtain ⟨L, hlen, hnodup, hLS, hgreedy⟩ := ih (Nat.le_of_succ_le hks)
+      have hLcard : L.toFinset.card = k := by
+        rw [List.toFinset_card_of_nodup hnodup, hlen]
+      have hLsub : L.toFinset ⊆ S := by
+        intro x hx
+        exact hLS x (List.mem_toFinset.mp hx)
+      have hRne : (S \ L.toFinset).Nonempty := by
+        rw [← Finset.card_pos, Finset.card_sdiff, Finset.inter_eq_left.mpr hLsub, hLcard]
+        omega
+      set f := boundaryCard L.toFinset.subsetSum
+      obtain ⟨x, hxR, hx_max⟩ := Finset.exists_mem_eq_sup' hRne f
+      have hxS : x ∈ S := (Finset.mem_sdiff.mp hxR).1
+      have hxnotL : x ∉ L := fun h => (Finset.mem_sdiff.mp hxR).2 (List.mem_toFinset.mpr h)
+      refine ⟨L ++ [x], by simp [hlen], ?_, ?_, ?_⟩
+      · rw [List.nodup_append]
+        refine ⟨hnodup, List.nodup_singleton x, ?_⟩
+        intro y hy z hz
+        simp only [List.mem_singleton] at hz
+        subst hz
+        exact fun heq => hxnotL (heq ▸ hy)
+      · intro y hy
+        rcases List.mem_append.mp hy with hyL | hyx
+        · exact hLS y hyL
+        · simp only [List.mem_singleton] at hyx
+          exact hyx ▸ hxS
+      · intro t ht2 htk htL y hy
+        by_cases htk_lt : t < k
+        · have htL' : t < L.length := by omega
+          have htake : (L ++ [x]).take t = L.take t :=
+            List.take_append_of_le_length (by omega)
+          have hget : (L ++ [x])[t]'htL = L[t]'htL' :=
+            List.getElem_append_left htL'
+          rw [hget]
+          simp only [htake] at hy ⊢
+          exact hgreedy t ht2 htk_lt htL' y hy
+        · have htk_eq : t = k := by omega
+          have htake : (L ++ [x]).take t = L := by
+            rw [htk_eq, ← hlen]
+            exact List.take_left' rfl
+          have hget : (L ++ [x])[t]'htL = x := by
+            have hk_le : L.length ≤ t := by omega
+            rw [List.getElem_append_right hk_le]
+            have hidx : t - L.length = 0 := by omega
+            simp [hidx]
+          rw [hget]
+          simp only [htake] at hy ⊢
+          calc boundaryCard L.toFinset.subsetSum y
+              ≤ (S \ L.toFinset).sup' hRne f := Finset.le_sup' f hy
+            _ = boundaryCard L.toFinset.subsetSum x := hx_max
+  obtain ⟨L, hlen, hnodup, hLS, hgreedy⟩ := hchain S.card (by omega) le_rfl
+  let a : Fin S.card ↪ G :=
+    ⟨fun i => L[i.1]'(by rw [hlen]; exact i.2), fun i j hij =>
+      Fin.ext ((hnodup.getElem_inj_iff).mp hij)⟩
+  have haS : ∀ i, a i ∈ S := fun i => hLS _ (List.getElem_mem (by rw [hlen]; exact i.2))
+  have hL_eq_S : L.toFinset = S := by
+    refine Finset.eq_of_subset_of_card_le (fun x hx => hLS x (List.mem_toFinset.mp hx)) ?_
+    rw [List.toFinset_card_of_nodup hnodup, hlen]
+  let P : ℕ → Finset G := fun t => (Finset.univ.filter (fun i : Fin S.card => i.1 < t)).image a
+  let Ssum : ℕ → Finset G := fun t => (P t).subsetSum
+  let R : ℕ → Finset G := fun t => (Finset.univ.filter (fun i : Fin S.card => t ≤ i.1)).image a
+  let H : ℕ → AddSubgroup G := fun t => AddSubgroup.closure (R t : Set G)
+  have hP_take : ∀ t, t ≤ S.card → P t = (L.take t).toFinset := by
+    intro t ht
+    ext y
+    simp only [P, Finset.mem_image, Finset.mem_filter, Finset.mem_univ, true_and,
+      List.mem_toFinset]
+    constructor
+    · rintro ⟨i, hit, rfl⟩
+      have hitake : i.1 < (L.take t).length := by simp [List.length_take, hlen, hit, i.2]
+      have ha_eq : a i = (L.take t)[i.1]'hitake := by
+        change L[i.1]'(by rw [hlen]; exact i.2) = (L.take t)[i.1]'hitake
+        exact List.getElem_take.symm
+      rw [ha_eq]
+      exact List.getElem_mem hitake
+    · intro hy
+      obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hy
+      have hk_len : k < min t L.length := by simpa [List.length_take] using hk
+      have hkt : k < t := lt_of_lt_of_le hk_len (min_le_left _ _)
+      have hkS : k < S.card := by omega
+      refine ⟨⟨k, hkS⟩, hkt, ?_⟩
+      change L[k]'(by rw [hlen]; exact hkS) = (L.take t)[k]'hk
+      exact List.getElem_take.symm
+  have hP_sub : ∀ t, P t ⊆ S := fun t y hy => by
+    rcases Finset.mem_image.mp hy with ⟨i, _, rfl⟩
+    exact haS i
+  have hR_sub : ∀ t, R t ⊆ S := fun t y hy => by
+    rcases Finset.mem_image.mp hy with ⟨i, _, rfl⟩
+    exact haS i
+  have hPR_disj : ∀ t, Disjoint (P t) (R t) := by
+    intro t
+    rw [Finset.disjoint_left]
+    intro y hyP hyR
+    rcases Finset.mem_image.mp hyP with ⟨i, hi, rfl⟩
+    rcases Finset.mem_image.mp hyR with ⟨j, hj, hij⟩
+    have hij' : i = j := a.injective hij.symm
+    subst hij'
+    have hi' : i.1 < t := (Finset.mem_filter.mp hi).2
+    have hj' : t ≤ i.1 := (Finset.mem_filter.mp hj).2
+    omega
+  have hR_eq_sdiff : ∀ t, t ≤ S.card → R t = S \ P t := by
+    intro t ht
+    apply Finset.Subset.antisymm
+    · intro y hyR
+      exact Finset.mem_sdiff.mpr ⟨hR_sub t hyR, Finset.disjoint_right.mp (hPR_disj t) hyR⟩
+    · intro y hy
+      rcases Finset.mem_sdiff.mp hy with ⟨hyS, hyP⟩
+      rw [← hL_eq_S, List.mem_toFinset] at hyS
+      obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hyS
+      have hkS : k < S.card := hlen ▸ hk
+      have hkt : t ≤ k := by
+        by_contra hlt
+        apply hyP
+        exact Finset.mem_image.mpr ⟨⟨k, hkS⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, by simpa using hlt⟩, rfl⟩
+      exact Finset.mem_image.mpr ⟨⟨k, hkS⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hkt⟩, rfl⟩
+  have hR_card : ∀ t, t ≤ S.card → (R t).card = S.card - t := by
+    intro t ht
+    dsimp [R]
+    rw [Finset.card_image_of_injective _ a.injective]
+    have hbij : Finset.univ.filter (fun i : Fin S.card => t ≤ i.1) =
+        (Finset.Ico t S.card).attach.map
+          ⟨fun j => ⟨j.1, (Finset.mem_Ico.mp j.2).2⟩, fun j₁ j₂ h => by
+            ext; exact congrArg Fin.val h⟩ := by
+      ext i
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_map,
+        Finset.mem_attach, Subtype.exists, Finset.mem_Ico]
+      constructor
+      · intro hit
+        exact ⟨i.1, ⟨hit, i.2⟩, rfl⟩
+      · rintro ⟨k, ⟨htk, _⟩, rfl⟩
+        exact htk
+    rw [hbij, Finset.card_map, Finset.card_attach, Nat.card_Ico]
+  let Q : Prop := ∃ t, 2 ≤ t ∧ t < S.card ∧ Nat.card (H t) < 2 * min (Ssum t).card (Ssum t)ᶜ.card
+  let q : ℕ := if hQ : Q then Nat.find hQ else S.card
+  have hq2 : 2 ≤ q := by
+    by_cases hQ : Q
+    · simp only [q, hQ, ↓reduceDIte]
+      exact (Nat.find_spec hQ).1
+    · simp only [q, hQ, ↓reduceDIte]
+      omega
+  have hqs : q ≤ S.card := by
+    by_cases hQ : Q
+    · simp only [q, hQ, ↓reduceDIte]
+      exact le_of_lt (Nat.find_spec hQ).2.1
+    · simp only [q, hQ, ↓reduceDIte]
+      exact le_rfl
+  have hq_min : ∀ t, 2 ≤ t → t < q → 2 * min (Ssum t).card (Ssum t)ᶜ.card ≤ Nat.card (H t) := by
+    intro t ht htq
+    by_cases hQ : Q
+    · simp only [q, hQ, ↓reduceDIte] at htq
+      by_contra hlt
+      push Not at hlt
+      exact Nat.find_min hQ htq ⟨ht, lt_trans htq (Nat.find_spec hQ).2.1, hlt⟩
+    · simp only [q, hQ, ↓reduceDIte] at htq
+      by_contra hlt
+      push Not at hlt
+      exact hQ ⟨t, ht, htq, hlt⟩
+  have hgrowth : ∀ t, 2 ≤ t → t ≤ q → olsonY S.card t ≤ ((Ssum t).card : ℝ) := by
+    intro t ht htq
+    induction t, ht using Nat.le_induction with
+    | base =>
+      have ha01_ne : a ⟨0, by omega⟩ ≠ a ⟨1, by omega⟩ := by
+        intro h
+        have := a.injective h
+        simp at this
+      have hP2 : P 2 = {a ⟨0, by omega⟩, a ⟨1, by omega⟩} := by
+        ext y
+        simp only [P, Finset.mem_image, Finset.mem_filter, Finset.mem_univ, true_and,
+          Finset.mem_insert, Finset.mem_singleton]
+        constructor
+        · rintro ⟨i, hi2, rfl⟩
+          have : i.1 = 0 ∨ i.1 = 1 := by omega
+          rcases this with h0 | h1
+          · left; exact congrArg a (Fin.ext h0)
+          · right; exact congrArg a (Fin.ext h1)
+        · rintro (rfl | rfl)
+          · exact ⟨⟨0, by omega⟩, by simp, rfl⟩
+          · exact ⟨⟨1, by omega⟩, by simp, rfl⟩
+      have hcard4 : (Ssum 2).card = 4 := by
+        dsimp [Ssum]
+        rw [hP2]
+        exact card_subsetSum_pair_of_zeroSumFree hzsf (haS _) (haS _) ha01_ne
+      simp [olsonY, hcard4]
+    | succ k hk ih =>
+      have hkq : k < q := by omega
+      have hks : k < S.card := lt_of_lt_of_le hkq hqs
+      have hPsucc : P (k + 1) = insert (a ⟨k, hks⟩) (P k) := by
+        ext y
+        simp only [P, Finset.mem_insert, Finset.mem_image, Finset.mem_filter,
+          Finset.mem_univ, true_and]
+        constructor
+        · rintro ⟨i, hik, rfl⟩
+          by_cases hik_eq : i.1 = k
+          · left; exact congrArg a (Fin.ext hik_eq)
+          · right; exact ⟨i, by omega, rfl⟩
+        · rintro (rfl | ⟨i, hik, rfl⟩)
+          · exact ⟨⟨k, hks⟩, Nat.lt_succ_self k, rfl⟩
+          · exact ⟨i, by omega, rfl⟩
+      have hnotP : a ⟨k, hks⟩ ∉ P k := by
+        intro h
+        rcases Finset.mem_image.mp h with ⟨i, hi, heq⟩
+        have hval : i.1 = k := congrArg Fin.val (a.injective heq)
+        have hi' : i.1 < k := (Finset.mem_filter.mp hi).2
+        omega
+      have hSsum_succ :
+          (Ssum (k + 1)).card = (Ssum k).card + boundaryCard (Ssum k) (a ⟨k, hks⟩) := by
+        dsimp [Ssum]
+        rw [hPsucc]
+        exact (subsetSum_insert_of_notMem hnotP).2
+      have hRne : (R k).Nonempty := by
+        rw [← Finset.card_pos, hR_card k (le_of_lt hks)]
+        omega
+      have hSsum_ne : (Ssum k).Nonempty := Finset.subsetSum_nonempty
+      have hSsum_compl := subsetSum_ne_univ_and_card_le_compl hzsf (hP_sub k) (hR_sub k)
+        (hPR_disj k) hRne
+      have h0R : (0 : G) ∉ R k := by
+        intro h0
+        have h0S := hR_sub k h0
+        have := hzsf {0} (Finset.singleton_subset_iff.mpr h0S) (Finset.singleton_nonempty 0)
+        simp at this
+      have hH_ge := hq_min k hk hkq
+      obtain ⟨x, hxR, hx_bd⟩ := exists_boundaryCard_ge (Ssum k) (R k) hSsum_ne hSsum_compl.1 h0R hH_ge
+      have hx_greedy : boundaryCard (Ssum k) x ≤ boundaryCard (Ssum k) (a ⟨k, hks⟩) := by
+        have hx' : x ∈ S \ (L.take k).toFinset := by
+          rw [← hP_take k (le_of_lt hks), ← hR_eq_sdiff k (le_of_lt hks)]
+          exact hxR
+        have hSsum_take : Ssum k = (L.take k).toFinset.subsetSum := by
+          dsimp [Ssum]
+          rw [hP_take k (le_of_lt hks)]
+        rw [hSsum_take]
+        exact hgreedy k hk hks (by rw [hlen]; exact hks) x hx'
+      have hbd_le : (boundaryCard (Ssum k) x : ℝ) ≤ (boundaryCard (Ssum k) (a ⟨k, hks⟩) : ℝ) :=
+        Nat.cast_le.mpr hx_greedy
+      have hRk_cast : ((R k).card : ℝ) = (S.card : ℝ) - (k : ℝ) := by
+        rw [hR_card k (le_of_lt hks), Nat.cast_sub (le_of_lt hks)]
+      have hcompl_le : ((R k).card : ℝ) ≤ ((Ssum k)ᶜ.card : ℝ) := Nat.cast_le.mpr hSsum_compl.2
+      have hstep_min :
+          min ((((Ssum k).card : ℝ) + 1) / 2) (((S.card : ℝ) - (k + 1 : ℝ) + 3) / 4) ≤
+            min ((min ((Ssum k).card : ℝ) ((Ssum k)ᶜ.card : ℝ) + 1) / 2)
+              ((((R k).card : ℝ) + 2) / 4) := by
+        have hRk_eq : (((R k).card : ℝ) + 2) / 4 = ((S.card : ℝ) - (k + 1 : ℝ) + 3) / 4 := by
+          rw [hRk_cast]
+          ring
+        rw [hRk_eq]
+        by_cases hle : (Ssum k).card ≤ (Ssum k)ᶜ.card
+        · have hmin_eq : min ((Ssum k).card : ℝ) ((Ssum k)ᶜ.card : ℝ) = ((Ssum k).card : ℝ) :=
+            min_eq_left (Nat.cast_le.mpr hle)
+          rw [hmin_eq]
+        · have hle' : (Ssum k)ᶜ.card ≤ (Ssum k).card := Nat.le_of_not_ge hle
+          have hmin_eq : min ((Ssum k).card : ℝ) ((Ssum k)ᶜ.card : ℝ) = ((Ssum k)ᶜ.card : ℝ) :=
+            min_eq_right (Nat.cast_le.mpr hle')
+          rw [hmin_eq]
+          have hright : ((S.card : ℝ) - (k + 1 : ℝ) + 3) / 4 ≤ (((Ssum k)ᶜ.card : ℝ) + 1) / 2 := by
+            linarith
+          rw [min_eq_right hright]
+          exact min_le_right _ _
+      have hmin_final :
+          min ((((Ssum k).card : ℝ) + 1) / 2) (((S.card : ℝ) - (k + 1 : ℝ) + 3) / 4) ≤
+            (boundaryCard (Ssum k) (a ⟨k, hks⟩) : ℝ) :=
+        le_trans hstep_min (le_trans hx_bd hbd_le)
+      have hih := ih (Nat.le_of_succ_le htq)
+      have hmono := olsonY_step_mono (c := ((S.card : ℝ) - (k + 1 : ℝ) + 3) / 4) hih
+      rw [olsonY_succ S.card k hk]
+      have hcard_cast : ((Ssum (k + 1)).card : ℝ) =
+          ((Ssum k).card : ℝ) + (boundaryCard (Ssum k) (a ⟨k, hks⟩) : ℝ) := by
+        exact_mod_cast hSsum_succ
+      linarith
+  obtain ⟨Δ, hΔ_lt, hΔ_bound⟩ := olsonY_lower_bound hs
+  refine ⟨a, q, Δ, haS, hq2, hqs, hΔ_lt, ?_, ?_⟩
+  · intro t ht htq
+    exact le_trans (hΔ_bound t ht (le_trans htq hqs)) (hgrowth t ht htq)
+  · intro hq_lt
+    have hQ : Q := by
+      by_contra hnQ
+      simp only [q, hnQ, ↓reduceDIte] at hq_lt
+      exact lt_irrefl S.card hq_lt
+    have hq_spec := Nat.find_spec hQ
+    have hq_eq : q = Nat.find hQ := by simp only [q, hQ, ↓reduceDIte]
+    rw [← hq_eq] at hq_spec
+    have hH_lt : Nat.card (H q) < 2 * min (Ssum q).card (Ssum q)ᶜ.card := hq_spec.2.2
+    have hcompl : (Ssum q).card + (Ssum q)ᶜ.card = Fintype.card G := Finset.card_add_card_compl _
+    have hlt_G : Nat.card (H q) < Fintype.card G := by
+      have : 2 * min (Ssum q).card (Ssum q)ᶜ.card ≤ (Ssum q).card + (Ssum q)ᶜ.card := by omega
+      omega
+    refine ⟨?_, hH_lt⟩
+    intro htop
+    change H q = ⊤ at htop
+    have htop_card : Nat.card (H q) = Fintype.card G := by
+      rw [htop, AddSubgroup.card_top, Nat.card_eq_fintype_card]
+    omega
 
 /- ### Section 4: Olson's quadratic bound and Erdős 131 (`elrss`) -/
 
