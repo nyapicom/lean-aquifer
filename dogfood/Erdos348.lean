@@ -1230,14 +1230,120 @@ lemma unbounded_of_complete_and_all_del_incomplete {a : ℕ → ℕ} {n : ℕ}
     (ha : Monotone a) (hcomp : IsAddCompleteNatSeq' a)
     (hfail : ∀ t : Finset ℕ, t.card = n → ¬IsAddCompleteNatSeq' (Function.updateFinset a t 0)) :
     ∀ B, ∃ i, B < a i := by
-  sorry
+  by_contra hnot
+  push Not at hnot
+  rcases hnot with ⟨B, hB⟩
+  set S := (Finset.range (B + 1)).filter (fun v => ∃ i, a i = v)
+  have hS : S.Nonempty :=
+    ⟨a 0, Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (Nat.lt_succ_of_le (hB 0)), ⟨0, rfl⟩⟩⟩
+  set c := S.max' hS
+  have hc_mem : c ∈ S := Finset.max'_mem S hS
+  rw [Finset.mem_filter] at hc_mem
+  rcases hc_mem.2 with ⟨i₀, hi₀⟩
+  have ha_ge : ∀ i ≥ i₀, a i = c := by
+    intro i hi
+    have h1 : c ≤ a i := hi₀ ▸ ha hi
+    have h2 : a i ∈ S :=
+      Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (Nat.lt_succ_of_le (hB i)), ⟨i, rfl⟩⟩
+    have h3 : a i ≤ c := Finset.le_max' S (a i) h2
+    omega
+  rcases Nat.eq_zero_or_pos c with hc0 | hc_pos
+  · have ha0 : ∀ i, a i = 0 := by
+      intro i
+      rcases le_total i i₀ with hle | hge
+      · have := ha hle
+        omega
+      · rw [ha_ge i hge, hc0]
+    rw [IsAddCompleteNatSeq', Filter.eventually_atTop] at hcomp
+    rcases hcomp with ⟨T, hT⟩
+    obtain ⟨U, hU⟩ := hT (max T 1) (le_max_left T 1)
+    have hsum0 : ∑ i ∈ U, a i = 0 := Finset.sum_eq_zero fun i _ => ha0 i
+    omega
+  · set t := Finset.Ico i₀ (i₀ + n)
+    have ht_card : t.card = n := by simp [t]
+    refine hfail t ht_card ?_
+    refine hcomp.mono fun k hk => ?_
+    rw [mem_subseqSums'_updateFinset_zero_iff]
+    rcases hk with ⟨U, rfl⟩
+    set U₁ := U ∩ t
+    set M := max (i₀ + n) (U.sup id + 1)
+    set U₂ := Finset.Ico M (M + U₁.card)
+    have hU₁_sum : ∑ i ∈ U₁, a i = U₁.card * c := by
+      exact Finset.sum_const_nat (s := U₁) (m := c) (f := a) fun i hi => by
+        rw [Finset.mem_inter, Finset.mem_Ico] at hi
+        exact ha_ge i hi.2.1
+    have hU₂_sum : ∑ j ∈ U₂, a j = U₁.card * c := by
+      have hconst := Finset.sum_const_nat (s := U₂) (m := c) (f := a) fun j hj => by
+        rw [Finset.mem_Ico] at hj
+        exact ha_ge j (by omega)
+      rwa [Nat.card_Ico, show M + U₁.card - M = U₁.card by omega] at hconst
+    have hdisj_sdiff_U₂ : Disjoint (U \ t) U₂ := by
+      rw [Finset.disjoint_left]
+      intro i hi₁ hi₂
+      rw [Finset.mem_sdiff] at hi₁
+      rw [Finset.mem_Ico] at hi₂
+      have hi_le : i ≤ U.sup id := Finset.le_sup (f := id) hi₁.1
+      omega
+    have hdisj_res : Disjoint ((U \ t) ∪ U₂) t := by
+      rw [Finset.disjoint_left]
+      intro i hi₁ hi₂
+      rw [Finset.mem_Ico] at hi₂
+      rcases Finset.mem_union.mp hi₁ with hleft | hright
+      · exact (Finset.mem_sdiff.mp hleft).2 (Finset.mem_Ico.mpr hi₂)
+      · rw [Finset.mem_Ico] at hright
+        omega
+    refine ⟨(U \ t) ∪ U₂, hdisj_res, ?_⟩
+    rw [Finset.sum_union hdisj_sdiff_U₂, hU₂_sum, ← hU₁_sum]
+    have hpart := Finset.sum_sdiff (Finset.inter_subset_left : U₁ ⊆ U) (f := a)
+    have hsdiff_eq : U \ U₁ = U \ t := by
+      ext i
+      simp only [U₁, Finset.mem_sdiff, Finset.mem_inter]
+      tauto
+    rw [hsdiff_eq] at hpart
+    exact hpart.symm
 
 /-- Diverging prefix slack (`lem:slack`): if `a` is monotone, unbounded, and remains complete
 after deleting any single index, then `prefSum a j - a j → ∞`. -/
 lemma prefix_slack_unbounded {a : ℕ → ℕ} (ha : Monotone a) (hunb : ∀ B, ∃ i, B < a i)
     (h1 : ∀ r : ℕ, IsAddCompleteNatSeq' (Function.updateFinset a {r} 0)) :
     ∀ C, ∃ K, ∀ j ≥ K, C + a j ≤ prefSum a j := by
-  sorry
+  intro C
+  obtain ⟨r, hr⟩ := hunb C
+  have h1r := h1 r
+  rw [IsAddCompleteNatSeq', Filter.eventually_atTop] at h1r
+  rcases h1r with ⟨T, hT⟩
+  obtain ⟨i₀, hi₀⟩ := hunb (T + a r)
+  refine ⟨max (r + 1) (i₀ + 1), fun j hj => ?_⟩
+  have hrj : r < j := by omega
+  have hi₀j : i₀ < j := by omega
+  have hi₀_le : a i₀ ≤ prefSum a j :=
+    Finset.single_le_sum (f := a) (fun _ _ => Nat.zero_le _) (Finset.mem_range.mpr hi₀j)
+  have hr_le : a r ≤ prefSum a j :=
+    Finset.single_le_sum (f := a) (fun _ _ => Nat.zero_le _) (Finset.mem_range.mpr hrj)
+  set x := prefSum a j - a r + 1
+  have hx_ge : T ≤ x := by omega
+  have hx_mem := hT x hx_ge
+  rw [mem_subseqSums'_updateFinset_zero_iff] at hx_mem
+  rcases hx_mem with ⟨B, hBr, hx_eq⟩
+  have hle_x : a j ≤ x := by
+    by_contra hlt
+    have hlt' : x < a j := Nat.lt_of_not_le hlt
+    have hB_sub : B ⊆ (Finset.range j).erase r := by
+      intro i hi
+      rw [Finset.mem_erase, Finset.mem_range]
+      refine ⟨fun hir => Finset.disjoint_left.mp hBr hi (hir ▸ Finset.mem_singleton_self r), ?_⟩
+      by_contra hij
+      have hji : j ≤ i := Nat.le_of_not_lt hij
+      have hle1 : a j ≤ a i := ha hji
+      have hle2 : a i ≤ ∑ k ∈ B, a k :=
+        Finset.single_le_sum (f := a) (fun _ _ => Nat.zero_le _) hi
+      omega
+    have hsum_le : ∑ i ∈ B, a i ≤ ∑ i ∈ (Finset.range j).erase r, a i :=
+      Finset.sum_le_sum_of_subset hB_sub
+    have herase := Finset.sum_erase_add (Finset.range j) a (Finset.mem_range.mpr hrj)
+    change ∑ i ∈ (Finset.range j).erase r, a i + a r = prefSum a j at herase
+    omega
+  omega
 
 /-- Enlarging a surviving deletion (`prop:extension`): if `a` is monotone, positive, unbounded,
 and survives every 2-deletion, then any finite deleted set `D` leaving `a` complete can be
@@ -1247,7 +1353,205 @@ lemma exists_complete_enlarge_del {a : ℕ → ℕ} (ha : Monotone a) (hpos : �
     (h2 : ∀ s : Finset ℕ, s.card = 2 → IsAddCompleteNatSeq' (Function.updateFinset a s 0))
     (D : Finset ℕ) (hD : IsAddCompleteNatSeq' (Function.updateFinset a D 0)) :
     ∃ r, r ∉ D ∧ IsAddCompleteNatSeq' (Function.updateFinset a (insert r D) 0) := by
-  sorry
+  have h1 : ∀ r : ℕ, IsAddCompleteNatSeq' (Function.updateFinset a {r} 0) := by
+    intro r
+    have hsub : ({r} : Finset ℕ) ⊆ {r, r + 1} := by
+      intro z hz
+      rw [Finset.mem_singleton] at hz
+      subst hz
+      exact Finset.mem_insert_self _ _
+    exact isAddCompleteNatSeq'_updateFinset_anti hsub
+      (h2 {r, r + 1} (Finset.card_pair (by omega)))
+  have hslack_a := prefix_slack_unbounded ha hunb h1
+  rw [IsAddCompleteNatSeq', Filter.eventually_atTop] at hD
+  rcases hD with ⟨T, hT⟩
+  set W := ∑ i ∈ D, a i
+  set M_D := D.sup id + 1
+  have hD_lt : ∀ d ∈ D, d < M_D := fun d hd => Nat.lt_succ_of_le (Finset.le_sup (f := id) hd)
+  have hD_range : ∀ N, M_D ≤ N → D ⊆ Finset.range N := fun N hN d hd =>
+    Finset.mem_range.mpr (lt_of_lt_of_le (hD_lt d hd) hN)
+  obtain ⟨i_star, hi_star⟩ := hunb (max (W + 2 * T) (a M_D))
+  have hi_star_ge : W + 2 * T ≤ a i_star := le_of_lt (lt_of_le_of_lt (le_max_left _ _) hi_star)
+  have hi_star_gt : M_D < i_star := by
+    by_contra hle
+    have := ha (Nat.le_of_not_lt hle)
+    have := lt_of_le_of_lt (le_max_right _ _) hi_star
+    omega
+  have hp_inf : (Set.ofPred (fun i => i ∉ D)).Infinite :=
+    Set.infinite_of_forall_exists_gt fun n =>
+      ⟨max (n + 1) M_D, fun h => by have := hD_lt _ h; omega, by omega⟩
+  set f := Nat.nth (fun i => i ∉ D)
+  set b : ℕ → ℕ := fun k => a (f k)
+  have hf_strictMono : StrictMono f := Nat.nth_strictMono hp_inf
+  have hf_mem : ∀ k, f k ∉ D := Nat.nth_mem_of_infinite hp_inf
+  have hf_range : Set.range f = Set.ofPred (fun i => i ∉ D) := Nat.range_nth_of_infinite hp_inf
+  have hf_id_le : ∀ k, k ≤ f k := by
+    intro k
+    induction k with
+    | zero => exact Nat.zero_le _
+    | succ k ih => exact lt_of_le_of_lt ih (hf_strictMono (Nat.lt_succ_self k))
+  have hf_image : ∀ N, (Finset.range N).image f = Finset.range (f N) \ D := by
+    intro N
+    ext i
+    simp only [Finset.mem_image, Finset.mem_sdiff, Finset.mem_range]
+    constructor
+    · rintro ⟨k, hk, rfl⟩
+      exact ⟨hf_strictMono hk, hf_mem k⟩
+    · rintro ⟨hi_lt, hi_notD⟩
+      have hi_mem : i ∈ Set.range f := by
+        rw [hf_range]
+        exact hi_notD
+      rcases hi_mem with ⟨k, rfl⟩
+      exact ⟨k, (Nat.nth_lt_nth hp_inf).mp hi_lt, rfl⟩
+  have hb_prefSum : ∀ N, M_D ≤ f N → prefSum b N + W = prefSum a (f N) := by
+    intro N hN
+    have hsum_img : prefSum b N = ∑ i ∈ (Finset.range N).image f, a i := by
+      rw [prefSum, Finset.sum_image (fun k₁ _ k₂ _ heq => hf_strictMono.injective heq)]
+    rw [hsum_img, hf_image N]
+    exact Finset.sum_sdiff (hD_range (f N) hN)
+  have hb_mono : Monotone b := fun i j hij => ha (hf_strictMono.monotone hij)
+  have hb_pos : ∀ k, 0 < b k := fun k => hpos (f k)
+  have hb_unb : ∀ B, ∃ k, B < b k := by
+    intro B
+    obtain ⟨i, hi⟩ := hunb (max B (a M_D))
+    have hi_gt : M_D < i := by
+      by_contra hle
+      have := ha (Nat.le_of_not_lt hle)
+      have := lt_of_le_of_lt (le_max_right _ _) hi
+      omega
+    have hi_notD : i ∉ D := fun h => by have := hD_lt i h; omega
+    have hi_mem : i ∈ Set.range f := by
+      rw [hf_range]
+      exact hi_notD
+    rcases hi_mem with ⟨k, rfl⟩
+    exact ⟨k, lt_of_le_of_lt (le_max_left _ _) hi⟩
+  have hb_complete : ∀ y, T ≤ y → y ∈ subseqSums' b := by
+    intro y hy
+    have hy_mem := hT y hy
+    rw [mem_subseqSums'_updateFinset_zero_iff] at hy_mem
+    rcases hy_mem with ⟨B, hBD, rfl⟩
+    set U := B.preimage f hf_strictMono.injective.injOn
+    have hU_img : U.image f = B := by
+      ext i
+      rw [Finset.mem_image]
+      constructor
+      · rintro ⟨k, hk, rfl⟩
+        exact Finset.mem_preimage.mp hk
+      · intro hiB
+        have hi_notD : i ∉ D := Finset.disjoint_left.mp hBD hiB
+        have hi_mem : i ∈ Set.range f := by
+          rw [hf_range]
+          exact hi_notD
+        rcases hi_mem with ⟨k, rfl⟩
+        exact ⟨k, Finset.mem_preimage.mpr hiB, rfl⟩
+    refine ⟨U, ?_⟩
+    have hsum_img : ∑ k ∈ U, b k = ∑ i ∈ U.image f, a i :=
+      (Finset.sum_image (fun k₁ _ k₂ _ heq => hf_strictMono.injective heq)).symm
+    rw [hsum_img, hU_img]
+  have hb_slack : ∀ C, ∃ K, ∀ N ≥ K, C + b N ≤ prefSum b N := by
+    intro C
+    obtain ⟨K_a, hK_a⟩ := hslack_a (C + W)
+    refine ⟨max K_a M_D, fun N hN => ?_⟩
+    have hfN_ge : max K_a M_D ≤ f N := le_trans hN (hf_id_le N)
+    have h1_a := hK_a (f N) (le_trans (le_max_left _ _) hfN_ge)
+    have h2_b := hb_prefSum N (le_trans (le_max_right _ _) hfN_ge)
+    change C + W + b N ≤ prefSum a (f N) at h1_a
+    omega
+  obtain ⟨J, hJ⟩ := central_interval_of_unbounded hb_mono hb_pos hb_unb hb_complete hb_slack
+  set N := max (max J M_D) (i_star + 1)
+  set r := f N
+  have hr_notD : r ∉ D := hf_mem N
+  have hr_ge_N : N ≤ r := hf_id_le N
+  have hr_gt_i_star : i_star < r := by omega
+  have hMD_le_r : M_D ≤ r := by omega
+  have hpair_card : ({i_star, r} : Finset ℕ).card = 2 := Finset.card_pair (by omega)
+  have h2_comp := h2 {i_star, r} hpair_card
+  rw [IsAddCompleteNatSeq', Filter.eventually_atTop] at h2_comp
+  rcases h2_comp with ⟨T₂, hT₂⟩
+  refine ⟨r, hr_notD, ?_⟩
+  rw [IsAddCompleteNatSeq', Filter.eventually_atTop]
+  refine ⟨T₂ + T, fun x hx => ?_⟩
+  rw [mem_subseqSums'_updateFinset_zero_iff]
+  have hx_sub := hT₂ (x - T) (by omega)
+  rw [mem_subseqSums'_updateFinset_zero_iff] at hx_sub
+  rcases hx_sub with ⟨A, hA_disj, hx_eq⟩
+  set A_lo := A.filter (· < r)
+  set A_hi := A.filter (r < ·)
+  have hr_notA : r ∉ A := fun hrA => Finset.disjoint_left.mp hA_disj hrA (by simp)
+  have hA_part : A = A_lo ∪ A_hi := by
+    ext i
+    simp only [A_lo, A_hi, Finset.mem_union, Finset.mem_filter]
+    constructor
+    · intro hiA
+      have hne : i ≠ r := fun h => hr_notA (h ▸ hiA)
+      rcases lt_or_gt_of_ne hne with hlt | hgt
+      · exact Or.inl ⟨hiA, hlt⟩
+      · exact Or.inr ⟨hiA, hgt⟩
+    · rintro (⟨hiA, _⟩ | ⟨hiA, _⟩) <;> exact hiA
+  have hA_disj_lh : Disjoint A_lo A_hi := by
+    rw [Finset.disjoint_left]
+    intro i hi₁ hi₂
+    rw [Finset.mem_filter] at hi₁ hi₂
+    omega
+  have hA_sum_split : ∑ i ∈ A, a i = ∑ i ∈ A_lo, a i + ∑ i ∈ A_hi, a i := by
+    conv_lhs => rw [hA_part]
+    exact Finset.sum_union hA_disj_lh
+  have hA_lo_sub : A_lo ⊆ (Finset.range r).erase i_star := by
+    intro i hi
+    rw [Finset.mem_filter] at hi
+    rw [Finset.mem_erase, Finset.mem_range]
+    refine ⟨fun heq => Finset.disjoint_left.mp hA_disj hi.1 (heq ▸ by simp), hi.2⟩
+  have hA_lo_le : ∑ i ∈ A_lo, a i ≤ prefSum a r - a i_star := by
+    have hle := Finset.sum_le_sum_of_subset hA_lo_sub (f := a)
+    have herase := Finset.sum_erase_add (Finset.range r) a (Finset.mem_range.mpr hr_gt_i_star)
+    change ∑ i ∈ (Finset.range r).erase i_star, a i + a i_star = prefSum a r at herase
+    omega
+  have hi_star_le_pref : a i_star ≤ prefSum a r :=
+    Finset.single_le_sum (f := a) (fun _ _ => Nat.zero_le _) (Finset.mem_range.mpr hr_gt_i_star)
+  set y := T + ∑ i ∈ A_lo, a i
+  have hy_lo : T ≤ y := by omega
+  have hy_hi : y + T ≤ prefSum b N := by
+    have hpref_eq := hb_prefSum N hMD_le_r
+    change prefSum b N + W = prefSum a r at hpref_eq
+    omega
+  obtain ⟨U, hU_sub, hy_eq⟩ := hJ N (by omega) y hy_lo hy_hi
+  set B := U.image f
+  have hB_sum : ∑ i ∈ B, a i = y := by
+    rw [Finset.sum_image (fun k₁ _ k₂ _ heq => hf_strictMono.injective heq)]
+    exact hy_eq.symm
+  have hB_lt : ∀ i ∈ B, i < r := by
+    intro i hi
+    rcases Finset.mem_image.mp hi with ⟨k, hkU, rfl⟩
+    exact hf_strictMono (Finset.mem_range.mp (hU_sub hkU))
+  have hB_notD : ∀ i ∈ B, i ∉ D := by
+    intro i hi
+    rcases Finset.mem_image.mp hi with ⟨k, _, rfl⟩
+    exact hf_mem k
+  have hA_hi_gt : ∀ i ∈ A_hi, r < i := fun i hi => (Finset.mem_filter.mp hi).2
+  have hdisj_B_Ahi : Disjoint B A_hi := by
+    rw [Finset.disjoint_left]
+    intro i hiB hiA
+    have := hB_lt i hiB
+    have := hA_hi_gt i hiA
+    omega
+  have hdisj_union : Disjoint (B ∪ A_hi) (insert r D) := by
+    rw [Finset.disjoint_left]
+    intro i hi hiD
+    rw [Finset.mem_insert] at hiD
+    rcases Finset.mem_union.mp hi with hiB | hiA
+    · have hlt := hB_lt i hiB
+      have hnot := hB_notD i hiB
+      rcases hiD with rfl | hiD
+      · exact absurd hlt (lt_irrefl _)
+      · exact absurd hiD hnot
+    · have hgt := hA_hi_gt i hiA
+      rcases hiD with rfl | hiD
+      · omega
+      · have := hD_lt i hiD
+        omega
+  refine ⟨B ∪ A_hi, hdisj_union, ?_⟩
+  rw [Finset.sum_union hdisj_B_Ahi, hB_sum]
+  omega
 
 /-- Impossibility of `m ≥ 2`: if `a` is monotone, survives every `m`-deletion, and fails every
 `n`-deletion with `m < n`, then `m ≤ 1`. -/
@@ -1255,7 +1559,117 @@ lemma erdos348_m_le_one {m n : ℕ} (hmn : m < n) {a : ℕ → ℕ} (ha : Monoto
     (hm : ∀ s : Finset ℕ, s.card = m → IsAddCompleteNatSeq' (Function.updateFinset a s 0))
     (hn : ∀ t : Finset ℕ, t.card = n → ¬IsAddCompleteNatSeq' (Function.updateFinset a t 0)) :
     m ≤ 1 := by
-  sorry
+  have _ := hmn
+  by_contra hm_gt
+  have hm2 : 2 ≤ m := by omega
+  have ha_comp : IsAddCompleteNatSeq' a := by
+    have h := isAddCompleteNatSeq'_updateFinset_anti (Finset.empty_subset (Finset.range m))
+      (hm (Finset.range m) (Finset.card_range m))
+    rwa [Function.updateFinset_empty] at h
+  have hunb := unbounded_of_complete_and_all_del_incomplete ha ha_comp hn
+  set k₀ := Nat.find (hunb 0)
+  have hk₀_pos : 0 < a k₀ := Nat.find_spec (hunb 0)
+  have hk₀_zero : ∀ i < k₀, a i = 0 := fun i hi =>
+    Nat.eq_zero_of_le_zero (not_lt.mp (Nat.find_min (hunb 0) hi))
+  set a' : ℕ → ℕ := fun i => a (i + k₀)
+  have ha'_mono : Monotone a' := fun i j hij => ha (Nat.add_le_add_right hij k₀)
+  have ha'_pos : ∀ i, 0 < a' i := fun i => lt_of_lt_of_le hk₀_pos (ha (Nat.le_add_left k₀ i))
+  have ha'_unb : ∀ B, ∃ i, B < a' i := by
+    intro B
+    obtain ⟨i, hi⟩ := hunb B
+    have hi_ge : k₀ ≤ i := by
+      by_contra hlt
+      have := hk₀_zero i (Nat.lt_of_not_le hlt)
+      omega
+    refine ⟨i - k₀, ?_⟩
+    dsimp only [a']
+    rwa [Nat.sub_add_cancel hi_ge]
+  have hshift_eq : ∀ s : Finset ℕ,
+      subseqSums' (Function.updateFinset a' s 0) =
+        subseqSums' (Function.updateFinset a (s.image (fun i : ℕ => i + k₀)) 0) := by
+    intro s
+    ext x
+    rw [mem_subseqSums'_updateFinset_zero_iff, mem_subseqSums'_updateFinset_zero_iff]
+    constructor
+    · rintro ⟨B, hBs, rfl⟩
+      refine ⟨B.image (fun i : ℕ => i + k₀), ?_, ?_⟩
+      · rw [Finset.disjoint_left]
+        intro j hjB hjS
+        rcases Finset.mem_image.mp hjB with ⟨i₁, hi₁, rfl⟩
+        rcases Finset.mem_image.mp hjS with ⟨i₂, hi₂, heq⟩
+        have heq' : i₁ = i₂ := Nat.add_right_cancel heq.symm
+        exact Finset.disjoint_left.mp hBs hi₁ (heq' ▸ hi₂)
+      · exact (Finset.sum_image (f := a) (fun i₁ _ i₂ _ heq => Nat.add_right_cancel heq)).symm
+    · rintro ⟨B', hB's, rfl⟩
+      set B := B'.preimage (fun i : ℕ => i + k₀) (fun _ _ _ _ h => Nat.add_right_cancel h)
+      have hBs : Disjoint B s := by
+        rw [Finset.disjoint_left]
+        intro i hiB his
+        have hiB' : i + k₀ ∈ B' := (Finset.mem_preimage (f := fun j : ℕ => j + k₀)).mp hiB
+        exact Finset.disjoint_left.mp hB's hiB' (Finset.mem_image_of_mem _ his)
+      refine ⟨B, hBs, ?_⟩
+      have hB_img_sub : B.image (fun i : ℕ => i + k₀) ⊆ B' := by
+        intro j hj
+        rcases Finset.mem_image.mp hj with ⟨i, hiB, rfl⟩
+        exact (Finset.mem_preimage (f := fun j : ℕ => j + k₀)).mp hiB
+      have hsum_img : ∑ i ∈ B, a' i = ∑ j ∈ B.image (fun i : ℕ => i + k₀), a j :=
+        (Finset.sum_image (f := a) (fun i₁ _ i₂ _ heq => Nat.add_right_cancel heq)).symm
+      have hsum_diff : ∑ j ∈ B' \ B.image (fun i : ℕ => i + k₀), a j = 0 := by
+        refine Finset.sum_eq_zero fun j hj => ?_
+        rw [Finset.mem_sdiff] at hj
+        have hj_lt : j < k₀ := by
+          by_contra hge
+          have hge' : k₀ ≤ j := Nat.le_of_not_lt hge
+          apply hj.2
+          refine Finset.mem_image.mpr ⟨j - k₀, Finset.mem_preimage.mpr ?_, Nat.sub_add_cancel hge'⟩
+          rw [Nat.sub_add_cancel hge']
+          exact hj.1
+        exact hk₀_zero j hj_lt
+      have hsdiff := Finset.sum_sdiff hB_img_sub (f := a)
+      omega
+  have hshift_comp : ∀ s : Finset ℕ,
+      IsAddCompleteNatSeq' (Function.updateFinset a' s 0) ↔
+        IsAddCompleteNatSeq' (Function.updateFinset a (s.image (fun i : ℕ => i + k₀)) 0) := by
+    intro s
+    simp only [IsAddCompleteNatSeq', hshift_eq s]
+  have h2' : ∀ s : Finset ℕ, s.card = 2 → IsAddCompleteNatSeq' (Function.updateFinset a' s 0) := by
+    intro s hs
+    rw [hshift_comp]
+    set s' := s.image (fun i : ℕ => i + k₀)
+    have hs'_card : s'.card = 2 := by
+      rwa [Finset.card_image_of_injective s (fun _ _ h => Nat.add_right_cancel h)]
+    set M := s'.sup id + 1
+    set pad := Finset.Ico M (M + (m - 2))
+    have hdisj : Disjoint s' pad := by
+      rw [Finset.disjoint_left]
+      intro j hjs hjp
+      have h1 : j ≤ s'.sup id := Finset.le_sup (f := id) hjs
+      rw [Finset.mem_Ico] at hjp
+      omega
+    have ht_card : (s' ∪ pad).card = m := by
+      rw [Finset.card_union_of_disjoint hdisj, hs'_card, Nat.card_Ico]
+      omega
+    exact isAddCompleteNatSeq'_updateFinset_anti Finset.subset_union_left (hm (s' ∪ pad) ht_card)
+  have h0' : IsAddCompleteNatSeq' (Function.updateFinset a' ∅ 0) := by
+    rw [hshift_comp, Finset.image_empty]
+    refine ha_comp.mono fun x hx => ?_
+    rw [mem_subseqSums'_updateFinset_zero_iff]
+    rcases hx with ⟨B, rfl⟩
+    exact ⟨B, Finset.disjoint_empty_right B, rfl⟩
+  have hex_del : ∀ k : ℕ, ∃ D : Finset ℕ,
+      D.card = k ∧ IsAddCompleteNatSeq' (Function.updateFinset a' D 0) := by
+    intro k
+    induction k with
+    | zero => exact ⟨∅, Finset.card_empty, h0'⟩
+    | succ k ih =>
+        rcases ih with ⟨D, hD_card, hD_comp⟩
+        obtain ⟨r, hr_not, hr_comp⟩ := exists_complete_enlarge_del ha'_mono ha'_pos ha'_unb h2' D hD_comp
+        exact ⟨insert r D, by rw [Finset.card_insert_of_notMem hr_not, hD_card], hr_comp⟩
+  obtain ⟨D, hD_card, hD_comp⟩ := hex_del n
+  rw [hshift_comp] at hD_comp
+  have ht_card : (D.image (fun i : ℕ => i + k₀)).card = n := by
+    rwa [Finset.card_image_of_injective D (fun _ _ h => Nat.add_right_cancel h)]
+  exact hn (D.image (fun i : ℕ => i + k₀)) ht_card hD_comp
 
 /-- Main theorem: Erdős Problem 348 (`Erdos348.erdos_348`). -/
 theorem erdos_348 :
