@@ -1,6 +1,6 @@
 # 2026-12-21 Erdős 345 `kthPowers_isAddComplete`（Gemini Neon High）
 
-- 結果: **Plan 完了（骨組み 3 節・13 `sorry`、`kthPowers_isAddComplete` 本体は証明済み、`check(..., suggest=False)` エラー 0・警告 0。ハード停止点で commit・`/clear`）**
+- 結果: **証明完了（`verify` L1・標準公理のみ・メモ +8・問題横断メモ再利用 2 件。上流登録済み `PALOMAR-2026-12-13-000005` のため投稿見送り）**
 - 選び方: **仮説: 図書館**（`[2/3 仮説: 図書館]`、拡充トピック `SimpleGraph`・`Counting`・`Smooth`・`CompleteSeq` の `search(source="memo:targets:<Topic>")` および `memo:targets` 上位から、要の道具に既存メモが当たる最初の主張を選定）
 - 対象: `Erdos345.kthPowers_isAddComplete`（Sprague 1948 / Graham 1964 / Doyon Kim 2017 `arXiv:1610.02439`: 任意の $k \ge 1$ に対し正の $k$ 乗数の集合 $\{n^k : n \ge 1\}$ は加法的完全列 `IsAddComplete (kthPowers k)`）
 - 作業ファイル: `dogfood/Erdos345.lean`
@@ -70,3 +70,54 @@
 - 重要クエリ: `search(name=...)`（`Polynomial.as_sum_range_C_mul_X_pow`, `Polynomial.coeff_X_add_C_pow`, `Polynomial.sum_comp`, `Polynomial.C_mul_comp`, `Polynomial.X_pow_comp`, `Polynomial.finsetSum_coeff`, `Polynomial.eval_comp`, `Finset.prod_range_succ'`, `Finset.sum_biUnion`, `Finset.sum_Ico_consecutive`, `Nat.choose_symm`）。
 - 摩擦: なし（0 件）。
 - 節 3 呼び出し数: `check: 5`, `search_query: 0`, `search_name: 16`, `search_source: 0`, `grep_outside: 0`。
+
+## Finish（メモ、subagent）
+
+- 追加トピック・件数（`memo_added: 8`）:
+  - `AquiferMemo.AdditivelyComplete`（新規 `dogfood/Memo/AdditivelyComplete.lean` — `CompleteSeq.lean` が 980 行で 1,000 行上限に近く、`FormalConjecturesForMathlib.NumberTheory.AdditivelyComplete` を分離するためサブトピック化）:
+    - `AquiferMemo.add_mem_subsetSums_union`（`[AddCommMonoid M]` へ一般化）
+    - `AquiferMemo.exists_split_of_doubling_seq`
+    - `AquiferMemo.isAddComplete_of_interval_and_doubling_seq`
+    - `AquiferMemo.add_pow_le_two_mul_pow`
+  - `AquiferMemo.Polynomial`（追記 `dogfood/Memo/Polynomial.lean`）:
+    - `AquiferMemo.polyFwdDiff`（`[CommRing R]` へ一般化）
+    - `AquiferMemo.iterFwdDiff`（`[CommRing R]` へ一般化）
+    - `AquiferMemo.polyFwdDiff_coeff_step`（`[CommRing R]` へ一般化）
+    - `AquiferMemo.iterFwdDiff_X_pow_eval`（`[CommRing R]` へ一般化）
+- スキップ（問題固有のため `dogfood/Erdos345.lean` に残留）:
+  - `paramA`, `paramR`, `powSet`, `idxS`, `idxT`, `wStep`, `wIdx`, `diffBound`, `diffPair`, `diffPos`, `diffNeg`, `paramA_bounds`, `wIdx_spec`, `sum_pow_Icc_ge_paramA`, `exists_subsetSum_modEq_paramA`, `diffBound_lt`, `diffBound_even`, `diffPos_diffNeg_spec`, `diffPos_sub_diffNeg_pow`, `exists_ap_subsetSums_idxT`, `exists_interval_subsetSums_union`, `kthPowers_isAddComplete`: $a = k! \cdot 2^{k^2}$・$h_i = 2^{2i+1}$・`kthPowers k` に特化した定義・補題のため。
+- 検証:
+  - `check("dogfood/Memo/AdditivelyComplete.lean", only=[...], suggest=False)` → `passed: true`, エラー 0・警告 0。
+  - `check("dogfood/Memo/Polynomial.lean", only=[...], suggest=False)` → `passed: true`, エラー 0・警告 0。
+  - `check("dogfood/Erdos345.lean", only=["Erdos345Work.paramA_bounds", "Erdos345Work.wIdx_spec", "Erdos345Work.diffPos_sub_diffNeg_pow", "Erdos345Work.exists_interval_subsetSums_union", "Erdos345Work.kthPowers_isAddComplete"], suggest=False)` → `passed: true`（`memo_overlay` 経由でエラー 0、`style_warnings: 1`）。
+- 摩擦: `Erdos345.lean` の `memo_overlay` 付き `check(..., only=...)` に 62 秒（`own_imports` サブプロセス起動コスト）。それ以外の失敗・やり直しなし。
+- 呼び出し数: `check: 5`, `search_query: 4`, `search_name: 2`, `search_source: 3`, `grep_outside: 0`。
+
+## Finish（親）
+
+- `dogfood/Erdos345.lean` 先頭の `次:` メモを削除し、`server/.venv/bin/python dogfood/memo_sync.py` を実行（`AquiferMemo.AdditivelyComplete` 4 theorems / 4 L1、`AquiferMemo.Polynomial` 3 theorems / 3 L1、`AquiferMemo` アンブレラ 31 モジュール再構築、合計 7.9 s）。
+- `verify(file="/Users/admin/g/lean-aquifer/dogfood/Erdos345.lean", declaration="Erdos345Work.kthPowers_isAddComplete")`: **通過**（`trust: "L1"`, `axioms: ["propext", "Classical.choice", "Quot.sound"]`, `uses_forbidden: false`, `compiled: true`, `verification: "compiled_file"`, 51 s）。型は `∀ (k : ℕ), 0 < k → IsAddComplete (Erdos345.kthPowers k)` で元の主張と完全一致。
+- `search(source="memo")`: 31 分野・計 851 件を確認（前回 30 分野・843 件から +8）。
+- 投稿判断（ルール 6）: Plan 時点で確認済みの上流登録済み証明（`PALOMAR-2026-12-13-000005`）および Palomar 2 件があるため、Palomar 申請・上流 PR は見送り。
+
+## 摩擦一覧
+
+1. `memo-mover` の `check("dogfood/Erdos345.lean", only=[...], suggest=False)` で、未ビルド新規・更新メモ 2 本（`AquiferMemo.AdditivelyComplete`・`AquiferMemo.Polynomial`）を `memo_overlay` で先頭へインライン展開した結果、作業ファイル冒頭の `/-! ... -/` がインライン `section ... end` より後にずれて `style_warnings: 1` を誤検出（Erdős 127 の既出候補の再発、費用: 0）。
+2. 同 `memo_overlay` 経由の `check("dogfood/Erdos345.lean", only=[...], suggest=False)` が `own_imports` サブプロセス起動により 62 秒を要した（失敗・リトライなし、費用: 0）。
+   - （注: `memo_sync.py` の sandbox `~/.elan` 制限によるリトライは環境境界のため除外。）
+
+## 数字
+check: 21
+verify: 1
+search_query: 7
+search_name: 34
+search_source: 23
+grep_outside: 0
+papers: 1
+memo_added: 8
+memo_reused: 2
+prior_art: before
+clears: 1
+friction: 2
+friction_cost: 0
+fixed_now: 0
