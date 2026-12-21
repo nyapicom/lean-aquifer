@@ -8,13 +8,13 @@ tools: Read, Edit, Write, mcp__aquifer__check, mcp__aquifer__search, mcp__aquife
 You handle the Finish-stage memo move for a completed Lean 4 proof in Aquifer.
 
 ## Procedure
-1. **Batch discovery in 1 turn**: read the work file (`Read`) and call `search(source="memo")` (and `search(source="memo:<Topic>")` if the topic is known) in parallel.
+1. **Batch discovery in 1 turn**: read only the needed section line ranges of the work file (`Read(StartLine, EndLine)` for >1,000-line files) and call `search(source="memo")` (and `search(source="memo:<Topic>")` if the topic is known) in parallel. **Scale split**: if extracting ≥2 new topics or >15 lemmas (>1,000 lines), handle **1 target topic per invocation** (each keeping `peak ≤ 150k`; update `work_file` and log on the final topic).
 2. **Choose general lemmas only**:
    - Move facts that a mathematician would recognize and reuse (drop unused hypotheses, generalize away problem-specific constants/definitions).
    - Search existing memo/Mathlib (`search(query=..., proved_only=True)`) first to avoid duplicates.
    - Write clear docstrings stating **what it says and when to use it**.
 3. **Check minimal imports & edit**:
-   - Call `check(work_file, imports=<layout.imports>, only=[<lemmas>], suggest=False)` to get `missing_imports`, `missing_instances`, `opens_in_effect`, and `local_definitions`.
+   - Call `check(work_file, imports=<layout.imports>, only=[<lemmas>], suggest=False)` to get `missing_imports`, `missing_instances`, `opens_in_effect`, and `local_definitions` (1 topic per call; if output is saved to a large file, read only the needed fields rather than loading tens of KB of `missing_instances` into context).
    - Before the first `check(memo_file, ...)`: apply `missing_imports` (and resolve `missing_instances`) to the target memo header, and reconcile `opens_in_effect` against `layout.opens` and `layout.namespace` (add needed `open`/`open scoped` or qualify names like `Filter.Tendsto`; if adding `open scoped Classical in`, place it **before** the `/-- ... -/` docstring — never between `/-- ... -/` and `theorem`/`lemma` — or use `classical` inside the proof).
    - Use `Edit` to append to `dogfood/Memo/<Topic>.lean` (at `layout.append.before_line`) or create a new topic from `new_topic.skeleton`. **File-size cap (ADR 0033 / Retro 16)**: if the target memo file is already >1,000 lines (e.g., `Sidon.lean`, `Plane.lean`, `InducedPath5.lean`), create a cohesive new sub-topic file (e.g., `SidonCounting.lean`) instead of appending to a >1,000-line file.
    - Verify the added lemmas compile cleanly with `check(memo_file, only=[<added lemmas>], suggest=False)`.
