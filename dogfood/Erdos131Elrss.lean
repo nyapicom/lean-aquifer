@@ -74,7 +74,122 @@ Proved by strong induction on `|A|` via Dyson's `e`-transform. -/
 lemma moser_scherk_zero {G : Type*} [AddCommGroup G] [DecidableEq G]
     (A B : Finset G) (hA : (0 : G) ∈ A) (hB : (0 : G) ∈ B) :
     A.card + B.card ≤ (A + B).card + (A.filter (fun a => -a ∈ B)).card := by
-  sorry
+  classical
+  suffices h : ∀ n (A B : Finset G), A.card = n → (0 : G) ∈ A → (0 : G) ∈ B →
+      A.card + B.card ≤ (A + B).card + (A.filter (fun a => -a ∈ B)).card from
+    h A.card A B rfl hA hB
+  intro n
+  induction n using Nat.strong_induction_on with
+  | ind n ih =>
+    intro A B hcard hA hB
+    by_cases hclosed : ∀ b ∈ B, ∀ a ∈ A, a + b ∈ B
+    · have hfilt : A.filter (fun a => -a ∈ B) = A := by
+        rw [Finset.filter_eq_self]
+        intro a ha
+        have himg_sub : B.image (a + ·) ⊆ B := by
+          intro x hx
+          rcases Finset.mem_image.mp hx with ⟨b, hb, rfl⟩
+          exact hclosed b hb a ha
+        have himg_eq : B.image (a + ·) = B :=
+          Finset.eq_of_subset_of_card_le himg_sub
+            (by rw [Finset.card_image_of_injective _ (add_right_injective a)])
+        have h0img : (0 : G) ∈ B.image (a + ·) := himg_eq.symm ▸ hB
+        rcases Finset.mem_image.mp h0img with ⟨b, hb, hab⟩
+        exact (eq_neg_of_add_eq_zero_right hab).symm ▸ hb
+      have hBsub : B ⊆ A + B := by
+        intro b hb
+        simpa using Finset.add_mem_add hA hb
+      have hBcard : B.card ≤ (A + B).card := Finset.card_le_card hBsub
+      rw [hfilt]
+      omega
+    · push Not at hclosed
+      rcases hclosed with ⟨b₀, hb₀, a₀, ha₀, hab₀⟩
+      let A' : Finset G := A.filter (fun a => a + b₀ ∈ B)
+      let B' : Finset G := B ∪ A.image (· + b₀)
+      have hA'0 : (0 : G) ∈ A' := Finset.mem_filter.mpr ⟨hA, by simpa using hb₀⟩
+      have hB'0 : (0 : G) ∈ B' := Finset.mem_union_left _ hB
+      have hA'sub : A' ⊆ A := Finset.filter_subset _ _
+      have hA'lt : A'.card < A.card := by
+        apply Finset.card_lt_card
+        rw [Finset.ssubset_iff_of_subset hA'sub]
+        exact ⟨a₀, ha₀, fun h => hab₀ (Finset.mem_filter.mp h).2⟩
+      have hinter : B ∩ A.image (· + b₀) = A'.image (· + b₀) := by
+        ext x
+        simp only [Finset.mem_inter, Finset.mem_image, A', Finset.mem_filter]
+        constructor
+        · rintro ⟨hxB, a, ha, rfl⟩
+          exact ⟨a, ⟨ha, hxB⟩, rfl⟩
+        · rintro ⟨a, ⟨ha, haB⟩, rfl⟩
+          exact ⟨haB, a, ha, rfl⟩
+      have hsum_card : A'.card + B'.card = A.card + B.card := by
+        have h1 := Finset.card_union_add_card_inter B (A.image (· + b₀))
+        rw [hinter, Finset.card_image_of_injective _ (add_left_injective b₀),
+            Finset.card_image_of_injective _ (add_left_injective b₀)] at h1
+        change B'.card + A'.card = B.card + A.card at h1
+        omega
+      have hsum_sub : A' + B' ⊆ A + B := by
+        intro x hx
+        rcases Finset.mem_add.mp hx with ⟨a', ha', y, hy, rfl⟩
+        rcases Finset.mem_filter.mp ha' with ⟨ha'A, ha'B⟩
+        rcases Finset.mem_union.mp hy with hyB | hyImg
+        · exact Finset.add_mem_add ha'A hyB
+        · rcases Finset.mem_image.mp hyImg with ⟨a, haA, rfl⟩
+          have heq : a' + (a + b₀) = a + (a' + b₀) := by abel
+          rw [heq]
+          exact Finset.add_mem_add haA ha'B
+      have hfilt_card :
+          (A'.filter (fun a => -a ∈ B')).card ≤ (A.filter (fun a => -a ∈ B)).card := by
+        let f : G → G := fun x => if -x ∈ B then x else -(x + b₀)
+        have hf_maps : ∀ x ∈ A'.filter (fun a => -a ∈ B'), f x ∈ A.filter (fun a => -a ∈ B) := by
+          intro x hx
+          rcases Finset.mem_filter.mp hx with ⟨hxA', hxB'⟩
+          rcases Finset.mem_filter.mp hxA' with ⟨hxA, hxb₀⟩
+          dsimp [f]
+          split_ifs with hxB
+          · exact Finset.mem_filter.mpr ⟨hxA, hxB⟩
+          · rcases Finset.mem_union.mp hxB' with hxB' | hxImg
+            · exact absurd hxB' hxB
+            · rcases Finset.mem_image.mp hxImg with ⟨a, haA, haeq⟩
+              have hxa : -(x + b₀) = a := by
+                calc -(x + b₀) = -x - b₀ := by abel
+                  _ = (a + b₀) - b₀ := by rw [← haeq]
+                  _ = a := by abel
+              have hnegeq : -(-(x + b₀)) = x + b₀ := neg_neg (x + b₀)
+              rw [hxa]
+              refine Finset.mem_filter.mpr ⟨haA, ?_⟩
+              rw [← hxa, hnegeq]
+              exact hxb₀
+        have hf_inj : Set.InjOn f ↑(A'.filter (fun a => -a ∈ B')) := by
+          intro x hx y hy hxy
+          rcases Finset.mem_coe.mp hx |> Finset.mem_filter.mp with ⟨hxA', _⟩
+          rcases Finset.mem_coe.mp hy |> Finset.mem_filter.mp with ⟨hyA', _⟩
+          have hxb₀ : x + b₀ ∈ B := (Finset.mem_filter.mp hxA').2
+          have hyb₀ : y + b₀ ∈ B := (Finset.mem_filter.mp hyA').2
+          dsimp [f] at hxy
+          split_ifs at hxy with hxB hyB
+          · exact hxy
+          · exfalso
+            have : -y = x + b₀ := by
+              calc -y = -(y + b₀) + b₀ := by abel
+                _ = x + b₀ := by rw [← hxy]
+            exact hyB (this ▸ hxb₀)
+          · exfalso
+            have : -x = y + b₀ := by
+              calc -x = -(x + b₀) + b₀ := by abel
+                _ = y + b₀ := by rw [hxy]
+            exact hxB (this ▸ hyb₀)
+          · exact add_left_injective b₀ (neg_inj.mp hxy)
+        have himg_sub : (A'.filter (fun a => -a ∈ B')).image f ⊆ A.filter (fun a => -a ∈ B) := by
+          intro z hz
+          rcases Finset.mem_image.mp hz with ⟨x, hx, rfl⟩
+          exact hf_maps x hx
+        calc (A'.filter (fun a => -a ∈ B')).card
+            = ((A'.filter (fun a => -a ∈ B')).image f).card :=
+              (Finset.card_image_of_injOn hf_inj).symm
+          _ ≤ (A.filter (fun a => -a ∈ B)).card := Finset.card_le_card himg_sub
+      have hih := ih A'.card (hcard ▸ hA'lt) A' B' rfl hA'0 hB'0
+      have hsum_card_le : (A' + B').card ≤ (A + B).card := Finset.card_le_card hsum_sub
+      omega
 
 /-- **Moser–Scherk theorem** (abelian Kemperman–Wehn): for any finite subsets `A, B` of an
 additive commutative group and any `c ∈ A + B`,
@@ -82,15 +197,182 @@ additive commutative group and any `c ∈ A + B`,
 lemma moser_scherk {G : Type*} [AddCommGroup G] [DecidableEq G]
     {A B : Finset G} {c : G} (hc : c ∈ A + B) :
     A.card + B.card ≤ (A + B).card + (A.filter (fun a => c - a ∈ B)).card := by
-  sorry
+  classical
+  rcases Finset.mem_add.mp hc with ⟨a₀, ha₀, b₀, hb₀, rfl⟩
+  let A₀ : Finset G := A.image (· - a₀)
+  let B₀ : Finset G := B.image (· - b₀)
+  have hA₀ : (0 : G) ∈ A₀ := Finset.mem_image.mpr ⟨a₀, ha₀, sub_self a₀⟩
+  have hB₀ : (0 : G) ∈ B₀ := Finset.mem_image.mpr ⟨b₀, hb₀, sub_self b₀⟩
+  have hcardA : A₀.card = A.card := Finset.card_image_of_injective _ (sub_left_injective)
+  have hcardB : B₀.card = B.card := Finset.card_image_of_injective _ (sub_left_injective)
+  have hsum : A₀ + B₀ = (A + B).image (· - (a₀ + b₀)) := by
+    ext x
+    simp only [Finset.mem_add, Finset.mem_image, A₀, B₀]
+    constructor
+    · rintro ⟨_, ⟨a, ha, rfl⟩, _, ⟨b, hb, rfl⟩, rfl⟩
+      refine ⟨a + b, ⟨a, ha, b, hb, rfl⟩, ?_⟩
+      abel
+    · rintro ⟨_, ⟨a, ha, b, hb, rfl⟩, rfl⟩
+      refine ⟨a - a₀, ⟨a, ha, rfl⟩, b - b₀, ⟨b, hb, rfl⟩, ?_⟩
+      abel
+  have hcard_sum : (A₀ + B₀).card = (A + B).card := by
+    rw [hsum, Finset.card_image_of_injective _ sub_left_injective]
+  have hfilt : A₀.filter (fun a => -a ∈ B₀) =
+      (A.filter (fun a => (a₀ + b₀) - a ∈ B)).image (· - a₀) := by
+    ext x
+    simp only [Finset.mem_filter, Finset.mem_image, A₀, B₀]
+    constructor
+    · rintro ⟨⟨a, ha, rfl⟩, ⟨b, hb, hbeq⟩⟩
+      refine ⟨a, ⟨ha, ?_⟩, rfl⟩
+      have hba : b = a₀ + b₀ - a := by
+        calc b = (b - b₀) + b₀ := by abel
+          _ = -(a - a₀) + b₀ := by rw [hbeq]
+          _ = a₀ + b₀ - a := by abel
+      exact hba ▸ hb
+    · rintro ⟨a, ⟨ha, haB⟩, rfl⟩
+      refine ⟨⟨a, ha, rfl⟩, ⟨a₀ + b₀ - a, haB, ?_⟩⟩
+      abel
+  have hcard_filt : (A₀.filter (fun a => -a ∈ B₀)).card =
+      (A.filter (fun a => (a₀ + b₀) - a ∈ B)).card := by
+    rw [hfilt, Finset.card_image_of_injective _ sub_left_injective]
+  have hms := moser_scherk_zero A₀ B₀ hA₀ hB₀
+  omega
+
+/-- If `0 ∈ A`, then `0 ∈ iterAdd n A` for every `n : ℕ`. -/
+lemma zero_mem_iterAdd {G : Type*} [AddCommGroup G] [DecidableEq G]
+    {A : Finset G} (h0 : (0 : G) ∈ A) : ∀ n, (0 : G) ∈ iterAdd n A
+  | 0 => Finset.mem_singleton_self 0
+  | n + 1 => by
+    change (0 : G) ∈ iterAdd n A + A
+    simpa using Finset.add_mem_add (zero_mem_iterAdd h0 n) h0
+
+/-- `iterAdd 1 A = A` for any finite subset `A` of an additive commutative group. -/
+lemma iterAdd_one {G : Type*} [AddCommGroup G] [DecidableEq G] (A : Finset G) :
+    iterAdd 1 A = A := by
+  change ({0} : Finset G) + A = A
+  ext x
+  simp [Finset.mem_add]
+
+/-- If `0 ∈ A`, then `iterAdd n A ⊆ iterAdd (n + 1) A` for every `n`. -/
+lemma iterAdd_subset_iterAdd_succ {G : Type*} [AddCommGroup G] [DecidableEq G]
+    {A : Finset G} (h0 : (0 : G) ∈ A) (n : ℕ) :
+    iterAdd n A ⊆ iterAdd (n + 1) A := by
+  intro x hx
+  change x ∈ iterAdd n A + A
+  simpa using Finset.add_mem_add hx h0
+
+/-- If `0 ∈ A` and `m ≤ n`, then `iterAdd m A ⊆ iterAdd n A`. -/
+lemma iterAdd_mono {G : Type*} [AddCommGroup G] [DecidableEq G]
+    {A : Finset G} (h0 : (0 : G) ∈ A) {m n : ℕ} (hmn : m ≤ n) :
+    iterAdd m A ⊆ iterAdd n A := by
+  induction hmn with
+  | refl => exact Subset.rfl
+  | step _ ih => exact ih.trans (iterAdd_subset_iterAdd_succ h0 _)
+
+/-- Every element of `iterAdd n A` lies in `AddSubgroup.closure (A : Set G)`. -/
+lemma iterAdd_subset_closure {G : Type*} [AddCommGroup G] [DecidableEq G]
+    (A : Finset G) : ∀ n, (iterAdd n A : Set G) ⊆ AddSubgroup.closure (A : Set G)
+  | 0 => by
+    intro x hx
+    rw [Finset.mem_coe, iterAdd, Finset.mem_singleton] at hx
+    subst hx
+    exact (AddSubgroup.closure (A : Set G)).zero_mem
+  | n + 1 => by
+    intro x hx
+    rw [Finset.mem_coe] at hx
+    change x ∈ iterAdd n A + A at hx
+    rcases Finset.mem_add.mp hx with ⟨y, hy, a, ha, rfl⟩
+    exact (AddSubgroup.closure (A : Set G)).add_mem
+      (iterAdd_subset_closure A n hy) (AddSubgroup.subset_closure ha)
 
 /-- If `0 ∈ A` and the `n`-fold sumset `iterAdd n A` (`n ≥ 1`) stabilizes at step `n + 1`,
 then `iterAdd n A` equals the subgroup generated by `A`. -/
 lemma iterAdd_eq_closure_of_eq_succ {G : Type*} [AddCommGroup G] [DecidableEq G]
-    {A : Finset G} (h0 : (0 : G) ∈ A) {n : ℕ} (hn : 1 ≤ n)
+    {A : Finset G} (h0 : (0 : G) ∈ A) {n : ℕ} (_hn : 1 ≤ n)
     (heq : iterAdd (n + 1) A = iterAdd n A) :
     (iterAdd n A : Set G) = (AddSubgroup.closure (A : Set G) : Set G) := by
-  sorry
+  apply Set.Subset.antisymm (iterAdd_subset_closure A n)
+  intro g hg
+  have hact : ∀ (k : G), k ∈ AddSubgroup.closure (A : Set G) →
+      ∀ x ∈ iterAdd n A, x + k ∈ iterAdd n A := by
+    intro k hk
+    induction hk using AddSubgroup.closure_induction with
+    | mem a ha =>
+      intro x hx
+      rw [← heq]
+      change x + a ∈ iterAdd n A + A
+      exact Finset.add_mem_add hx ha
+    | zero =>
+      intro x hx
+      simpa using hx
+    | add k₁ k₂ _ _ ih₁ ih₂ =>
+      intro x hx
+      rw [← add_assoc]
+      exact ih₂ _ (ih₁ x hx)
+    | neg k _ ih =>
+      intro x hx
+      have himg_sub : (iterAdd n A).image (· + k) ⊆ iterAdd n A := by
+        intro z hz
+        rcases Finset.mem_image.mp hz with ⟨y, hy, rfl⟩
+        exact ih y hy
+      have himg_eq : (iterAdd n A).image (· + k) = iterAdd n A :=
+        Finset.eq_of_subset_of_card_le himg_sub
+          (by rw [Finset.card_image_of_injective _ (add_left_injective k)])
+      have hximg : x ∈ (iterAdd n A).image (· + k) := himg_eq.symm ▸ hx
+      rcases Finset.mem_image.mp hximg with ⟨y, hy, hyk⟩
+      have hxy : x + -k = y := by
+        calc x + -k = (y + k) + -k := by rw [← hyk]
+          _ = y := by abel
+      exact hxy ▸ hy
+  have hz := hact g hg 0 (zero_mem_iterAdd h0 n)
+  simpa using hz
+
+/-- One-step growth bound for `iterAdd`: if `iterAdd (k + 2) A ≠ iterAdd (k + 1) A` with
+`0 ∈ A`, then `(|A| + 1) / 2 + |iterAdd k A| ≤ |iterAdd (k + 1) A|`. -/
+lemma card_iterAdd_step_ge {G : Type*} [AddCommGroup G] [DecidableEq G]
+    {A : Finset G} (h0 : (0 : G) ∈ A) (k : ℕ)
+    (hne : iterAdd (k + 2) A ≠ iterAdd (k + 1) A) :
+    (A.card + 1) / 2 + (iterAdd k A).card ≤ (iterAdd (k + 1) A).card := by
+  classical
+  have hsub1 : iterAdd k A ⊆ iterAdd (k + 1) A := iterAdd_subset_iterAdd_succ h0 k
+  have hsub2 : iterAdd (k + 1) A ⊆ iterAdd (k + 2) A := iterAdd_subset_iterAdd_succ h0 (k + 1)
+  have hex : ∃ x ∈ iterAdd (k + 2) A, x ∉ iterAdd (k + 1) A := by
+    by_contra h
+    push Not at h
+    exact hne (Finset.Subset.antisymm h hsub2)
+  rcases hex with ⟨x, hx2, hx1⟩
+  change x ∈ iterAdd (k + 1) A + A at hx2
+  rcases Finset.mem_add.mp hx2 with ⟨y, hy, a₀, ha₀, rfl⟩
+  have hy' : y ∈ A + iterAdd k A := by
+    change y ∈ iterAdd k A + A at hy
+    rwa [add_comm] at hy
+  have hms := moser_scherk hy'
+  rw [add_comm A (iterAdd k A)] at hms
+  let Astar : Finset G := A.filter (fun a => y - a ∈ iterAdd k A)
+  change A.card + (iterAdd k A).card ≤ (iterAdd (k + 1) A).card + Astar.card at hms
+  have himg_sub : Astar.image (fun a => y + a₀ - a) ⊆ iterAdd (k + 1) A \ iterAdd k A := by
+    intro z hz
+    rcases Finset.mem_image.mp hz with ⟨a, ha, rfl⟩
+    rcases Finset.mem_filter.mp ha with ⟨haA, hya⟩
+    refine Finset.mem_sdiff.mpr ⟨?_, ?_⟩
+    · have heq : y + a₀ - a = (y - a) + a₀ := by abel
+      rw [heq]
+      change (y - a) + a₀ ∈ iterAdd k A + A
+      exact Finset.add_mem_add hya ha₀
+    · intro hmem
+      have heq : (y + a₀ - a) + a = y + a₀ := by abel
+      apply hx1
+      rw [← heq]
+      change (y + a₀ - a) + a ∈ iterAdd k A + A
+      exact Finset.add_mem_add hmem haA
+  have himg_card : Astar.card ≤ (iterAdd (k + 1) A \ iterAdd k A).card := by
+    rw [← Finset.card_image_of_injective Astar (sub_right_injective)]
+    exact Finset.card_le_card himg_sub
+  have hsdiff : (iterAdd (k + 1) A \ iterAdd k A).card =
+      (iterAdd (k + 1) A).card - (iterAdd k A).card := by
+    rw [Finset.card_sdiff, Finset.inter_eq_left.mpr hsub1]
+  have hle : (iterAdd k A).card ≤ (iterAdd (k + 1) A).card := Finset.card_le_card hsub1
+  omega
 
 /-- **Olson's iterated sumset growth theorem** (Olson 1975, Thm 2.2): if `0 ∈ A` and `n ≥ 1`
 satisfies `iterAdd n A ≠ ⟨A⟩`, then `|iterAdd n A| ≥ |A| + (n - 1) * ⌊(|A| + 1) / 2⌋`. -/
@@ -98,7 +380,30 @@ lemma card_iterAdd_ge_of_ne_closure {G : Type*} [AddCommGroup G] [DecidableEq G]
     {A : Finset G} (h0 : (0 : G) ∈ A) {n : ℕ} (hn : 1 ≤ n)
     (hne : (iterAdd n A : Set G) ≠ (AddSubgroup.closure (A : Set G) : Set G)) :
     A.card + (n - 1) * ((A.card + 1) / 2) ≤ (iterAdd n A).card := by
-  sorry
+  have hne_step : ∀ m, 1 ≤ m → m ≤ n → iterAdd (m + 1) A ≠ iterAdd m A := by
+    intro m hm hmn heq
+    apply hne
+    have hm_eq := iterAdd_eq_closure_of_eq_succ h0 hm heq
+    apply Set.Subset.antisymm (iterAdd_subset_closure A n)
+    rw [← hm_eq]
+    exact Finset.coe_subset.mpr (iterAdd_mono h0 hmn)
+  suffices h : ∀ k, 1 ≤ k → k ≤ n →
+      A.card + (k - 1) * ((A.card + 1) / 2) ≤ (iterAdd k A).card from
+    h n hn le_rfl
+  intro k hk hkn
+  induction k, hk using Nat.le_induction with
+  | base =>
+    rw [iterAdd_one]
+    simp
+  | succ k hk ih =>
+    have hk_le : k ≤ n := Nat.le_of_succ_le hkn
+    have ihk := ih hk_le
+    have hstep := card_iterAdd_step_ge h0 k (hne_step (k + 1) (by omega) hkn)
+    have hmul : (k + 1 - 1) * ((A.card + 1) / 2) =
+        (k - 1) * ((A.card + 1) / 2) + (A.card + 1) / 2 := by
+      have : k + 1 - 1 = (k - 1) + 1 := by omega
+      rw [this, Nat.add_mul, one_mul]
+    omega
 
 /- ### Section 2: Olson's boundary-averaging lemma (Olson Lemma 3.1) -/
 
