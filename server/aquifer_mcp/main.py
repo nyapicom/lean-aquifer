@@ -2288,6 +2288,55 @@ def _neutralize_module_docstrings(src: str) -> str:
     return "".join(out)
 
 
+def _split_leading_module_doc(body: str) -> tuple[str, str]:
+    """If `body` begins (after whitespace / plain comments) with a `/-! ... -/` module
+    docstring, split `(leading_doc_prefix, rest)` so it stays right after imports."""
+    i, n = 0, len(body)
+    while i < n:
+        if body[i].isspace():
+            i += 1
+        elif body.startswith("--", i):
+            j = body.find("\n", i)
+            i = n if j < 0 else j + 1
+        elif body.startswith("/-", i):
+            if body.startswith("/-!", i):
+                depth, i = 1, i + 3
+                while i < n and depth:
+                    if body.startswith("/-", i):
+                        depth, i = depth + 1, i + 2
+                    elif body.startswith("-/", i):
+                        depth, i = depth - 1, i + 2
+                    else:
+                        i += 1
+                if depth != 0:
+                    return "", body
+                k = i
+                while k < n and body[k] in " \t":
+                    k += 1
+                if k < n and body[k] == "\n":
+                    split_at = k + 1
+                elif k == n:
+                    split_at = n
+                else:
+                    split_at = i
+                return body[:split_at], body[split_at:]
+            if body.startswith("/--", i):
+                return "", body
+            depth, i = 1, i + 2
+            while i < n and depth:
+                if body.startswith("/-", i):
+                    depth, i = depth + 1, i + 2
+                elif body.startswith("-/", i):
+                    depth, i = depth - 1, i + 2
+                else:
+                    i += 1
+            if depth != 0:
+                return "", body
+        else:
+            return "", body
+    return "", body
+
+
 def _prepare_memo_overlay(
     work_sent: str,
     orig_path: Path | None,
@@ -2384,6 +2433,13 @@ def _prepare_memo_overlay(
                 merged_imports.append(im)
 
     lines_out = [f"import {m}" for m in merged_imports]
+    doc_prefix, work_rest = _split_leading_module_doc(work_body)
+    doc_prefix_lines = doc_prefix.count("\n")
+    doc_start_line = len(lines_out) + 1
+    if doc_prefix:
+        doc_lines = doc_prefix[:-1].split("\n") if doc_prefix.endswith("\n") else doc_prefix.split("\n")
+        lines_out.extend(doc_lines)
+    doc_end_line = len(lines_out)
     memo_skipped: dict[int, str] = {}
     clean_entries: list[dict] = []
     block_map: list[tuple[int, int, str, str, int]] = []
@@ -2407,8 +2463,8 @@ def _prepare_memo_overlay(
             clean_entries.append({"line": ln + off, "name": nm})
 
     prefix_lines = len(lines_out)
-    work_off = prefix_lines - header_lines
-    combined = ("\n".join(lines_out) + "\n" + work_body) if lines_out else work_body
+    work_off = prefix_lines - (header_lines + doc_prefix_lines)
+    combined = ("\n".join(lines_out) + "\n" + work_rest) if lines_out else work_rest
     work_skipped_combined = {ln + work_off: nm for ln, nm in work_skipped.items()}
     for ln, nm in work_clean_skipped.items():
         clean_entries.append({"line": ln + work_off, "name": nm})
@@ -2417,6 +2473,9 @@ def _prepare_memo_overlay(
         "combined": combined,
         "prefix_lines": prefix_lines,
         "header_lines": header_lines,
+        "doc_prefix_lines": doc_prefix_lines,
+        "doc_start_line": doc_start_line,
+        "doc_end_line": doc_end_line,
         "block_map": block_map,
         "memo_skipped": memo_skipped,
         "work_skipped": work_skipped_combined,
@@ -2457,11 +2516,16 @@ def _remap_overlay_lines(obj, overlay: dict) -> None:
     """Map combined-buffer line numbers back to `work_file` (or the overlaid memo file)."""
     prefix_lines = overlay["prefix_lines"]
     header_lines = overlay["header_lines"]
+    doc_prefix_lines = overlay.get("doc_prefix_lines", 0)
+    doc_start_line = overlay.get("doc_start_line", 1)
+    doc_end_line = overlay.get("doc_end_line", 0)
     block_map = overlay["block_map"]
 
     def map_line(v: int) -> tuple[int, tuple[str, str] | None]:
         if v > prefix_lines:
-            return max(1, v - prefix_lines + header_lines), None
+            return max(1, v - prefix_lines + header_lines + doc_prefix_lines), None
+        if doc_start_line <= v <= doc_end_line:
+            return max(1, (v - doc_start_line) + header_lines + 1), None
         for b_start, b_end, mod, m_path, m_body_start in block_map:
             if b_start <= v <= b_end:
                 return (v - b_start) + m_body_start, (mod, m_path)

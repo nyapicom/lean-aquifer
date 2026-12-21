@@ -2400,9 +2400,107 @@ class MemoOverlayTests(unittest.IsolatedAsyncioTestCase):
                     patch.dict("os.environ", {"AQUIFER_CHECK_SUGGESTIONS": "off"}):
                 r = await main.check(str(work), only=["work_thm"], suggest=False)
             self.assertEqual(r["memo_overlay"], ["AquiferMemo.DocTopic"])
-            overlaid_prefix, work_tail = captured["file"].split("end\n", 1)
-            self.assertNotIn("/-!", overlaid_prefix)
-            self.assertIn("/-  memo top doc -/", overlaid_prefix)
-            self.assertIn("/-  memo section doc -/", overlaid_prefix)
-            self.assertIn("/-! work doc -/", work_tail)
+            before_sec, rest = captured["file"].split("section\n", 1)
+            memo_block, work_tail = rest.split("end\n", 1)
+            self.assertIn("/-! work doc -/", before_sec)
+            self.assertNotIn("/-!", memo_block)
+            self.assertIn("/-  memo top doc -/", memo_block)
+            self.assertIn("/-  memo section doc -/", memo_block)
+            self.assertNotIn("/-! work doc -/", work_tail)
             self.assertEqual([m["line"] for m in r["messages"]], [7])
+
+    def test_split_leading_module_doc_cases(self):
+        # Leading whitespace, line comments, and plain/nested block comments precede the top /-!
+        body = (
+            "\n-- header note\n"
+            "/- plain /-! ignored -/ comment -/\n"
+            "/-!\n# Title\n-/\n\n"
+            "theorem t : True := trivial\n"
+        )
+        prefix, rest = main._split_leading_module_doc(body)
+        self.assertEqual(
+            prefix,
+            "\n-- header note\n/- plain /-! ignored -/ comment -/\n/-!\n# Title\n-/\n",
+        )
+        self.assertEqual(rest, "\ntheorem t : True := trivial\n")
+
+        # Same-line code after `-/` splits immediately after `-/` without inventing a newline in `work`
+        inline_body = "/-! inline -/ theorem t : True := trivial\n"
+        p2, r2 = main._split_leading_module_doc(inline_body)
+        self.assertEqual(p2, "/-! inline -/")
+        self.assertEqual(r2, " theorem t : True := trivial\n")
+
+        # Declaration doc comment `/--` or command before `/-!` means no leading module doc
+        self.assertEqual(main._split_leading_module_doc("/-- decl -/\n/-! late -/\n"), ("", "/-- decl -/\n/-! late -/\n"))
+        self.assertEqual(main._split_leading_module_doc("theorem a : True := trivial\n/-! late -/\n"), ("", "theorem a : True := trivial\n/-! late -/\n"))
+        self.assertEqual(main._split_leading_module_doc("/-! unclosed\n"), ("", "/-! unclosed\n"))
+
+    async def test_check_overlay_hoists_work_module_doc_before_sections_and_maps_lines(self):
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            proj = Path(d) / "served"
+            memo_src = Path(d) / "Memo"
+            proj.mkdir()
+            memo_src.mkdir()
+            os.symlink(memo_src, proj / "AquiferMemo")
+            (memo_src / "A.lean").write_text(
+                "import Mathlib.Tactic\n/-! A doc -/\nnamespace AquiferMemo\ntheorem a_ok : True := trivial\nend AquiferMemo\n",
+                encoding="utf-8",
+            )
+            (memo_src / "B.lean").write_text(
+                "import AquiferMemo.A\n/-! B doc -/\nnamespace AquiferMemo\ntheorem b_ok : True := a_ok\nend AquiferMemo\n",
+                encoding="utf-8",
+            )
+            work = Path(d) / "Work.lean"
+            work_lines = [
+                "import Mathlib",                        # 1
+                "import AquiferMemo.B",                  # 2
+                "",                                      # 3
+                "-- leading comment",                    # 4
+                "/-!",                                   # 5
+                "# Work Doc",                            # 6
+                "-/",                                    # 7
+                "",                                      # 8
+                "/-! dup doc -/",                        # 9
+                "theorem skipped_w : True := AquiferMemo.b_ok",  # 10
+                "theorem target_w : True := by",         # 11
+                "  exact skipped_w",                     # 12
+            ]
+            work.write_text("\n".join(work_lines) + "\n", encoding="utf-8")
+            captured = {}
+
+            def answer(req):
+                captured.update(req)
+                lines = req["file"].split("\n")
+                doc_ln = next(i + 1 for i, l in enumerate(lines) if "# Work Doc" in l)
+                dup_ln = next(i + 1 for i, l in enumerate(lines) if "/-! dup doc -/" in l)
+                skip_ln = next(i + 1 for i, l in enumerate(lines) if "theorem skipped_w" in l)
+                err_ln = next(i + 1 for i, l in enumerate(lines) if "exact skipped_w" in l)
+                return {
+                    "ok": True,
+                    "passed": False,
+                    "messages": [
+                        {"severity": "warning", "line": doc_ln, "column": 0, "text": "doc note"},
+                        {"severity": "warning", "line": dup_ln, "column": 0, "text": "This file has more than one module docstring"},
+                        {"severity": "warning", "line": skip_ln, "column": 0, "text": "declaration uses `sorry`"},
+                        {"severity": "error", "line": err_ln, "column": 2, "text": "type mismatch"},
+                    ],
+                    "decls": [
+                        {"name": "skipped_w", "kind": "theorem", "line": skip_ln, "trust": "rejected", "axioms": ["sorryAx"]},
+                        {"name": "target_w", "kind": "theorem", "line": err_ln - 1, "trust": "rejected", "axioms": [], "skipped_deps": ["skipped_w"]},
+                    ],
+                }
+
+            srv = SimpleNamespace(project=str(proj), served_modules=["Mathlib", "AquiferMemo"], request=AsyncMock(side_effect=answer))
+            with patch.object(main, "lean", srv, create=True), \
+                    patch.dict(main.source_roots, {"memo": str(proj)}), \
+                    patch.dict("os.environ", {"AQUIFER_CHECK_SUGGESTIONS": "off"}):
+                r = await main.check(str(work), only=["target_w"], suggest=False)
+            self.assertEqual(r["memo_overlay"], ["AquiferMemo.A", "AquiferMemo.B"])
+            self.assertTrue(
+                captured["file"].startswith("import Mathlib\nimport Mathlib.Tactic\n/-!\n# Work Doc\n-/\nsection\n"),
+                captured["file"],
+            )
+            self.assertEqual([m["line"] for m in r["messages"]], [6, 9, 12])
+            self.assertEqual(r["skipped_proofs"], 1)
+            self.assertEqual(r["skipped_deps"], ["skipped_w"])

@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-21（Erdős 345 `kthPowers_isAddComplete` 完了・`verify L1`・メモ +8、問題横断メモ再利用 2 件 `[2/3 仮説: 図書館]`。改修候補 3 件・回数 2 以上 1 件・費用 0。次は改修の周 → `[3/3 規則]` → ふりかえり 20）
+最終更新: 2026-12-21（改修の周 35 完了: `memo_overlay` 冒頭 `/-! ... -/` の `style_warnings: 1` 偽陽性 `[2|0]` を修正・テスト 205 件・`smoke_mcp`・`search_regress` 33/33 通過。改修候補 2 件・回数 2 以上 0 件・費用 0。次は `[3/3 規則]` → ふりかえり 20）
 
 ## 目標と今の進め方
 
@@ -26,14 +26,13 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [19 回目](retro/2026-12-21.md)）。
 
-1. 次（1 セッション 1 仕事）: **改修の周**（回数 2 以上に達した `memo_overlay` の `style_warnings: 1` 偽陽性 `[2|0]` を `.claude/agents/aquifer-fixer.md`（`Model="flash"`）で修正・MCP 回帰確認）。その後 **`[3/3 規則]`**（`search(source="erdos:unproven:128")` 以降）→ **ふりかえり 20**。
+1. 次（1 セッション 1 仕事）: **`[3/3 規則]`**（`search(source="erdos:unproven:128")` 以降で最初の対象を Plan、ハード停止 `/clear` → Work + Finish）→ **ふりかえり 20**。
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
-- `[2|0]` `memo_overlay` が未ビルド・変更メモを先頭へインライン展開するとき、作業ファイル冒頭の `/-! ... -/` がインライン `section ... end` より後にずれて `style_warnings: 1`（`line 1: This file has no module docstring`）を誤検出（Erdős 127・Erdős 345）。
 - `[1|0]` `search(source="erdos:127", name="alon_upper")` の `prior_art.repos[0].mentions.alon_upper` が同ファイル `Erdos127FC.lean:179` の `theorem erdos_127.variants.alon_upper` を見落とす（`name="erdos_127"` では検出、Erdős 127）。
 - `[1|0]` `memo_overlay` 経由で未ビルド更新メモ 2 本を伴う `check(work_file, only=[...], suggest=False)` が `own_imports` サブプロセス起動で 62 秒かかる（Erdős 345）。
-- （周 19〜34 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)）。
+- （周 19〜35 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)）。
 
 ### 投稿の進行
 
