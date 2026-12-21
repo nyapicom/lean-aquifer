@@ -76,27 +76,72 @@ over a `Finset` disjoint from `s`. -/
 lemma mem_subseqSums'_updateFinset_zero_iff (a : ℕ → ℕ) (s : Finset ℕ) (k : ℕ) :
     k ∈ subseqSums' (Function.updateFinset a s 0) ↔
       ∃ B : Finset ℕ, Disjoint B s ∧ k = ∑ i ∈ B, a i := by
-  sorry
+  constructor
+  · rintro ⟨B, rfl⟩
+    refine ⟨B \ s, disjoint_sdiff_self_left, ?_⟩
+    have hsub : B \ s ⊆ B := Finset.sdiff_subset
+    rw [← Finset.sum_sdiff hsub]
+    have hzero : ∑ i ∈ B \ (B \ s), Function.updateFinset a s 0 i = 0 := by
+      refine Finset.sum_eq_zero fun i hi => ?_
+      have his : i ∈ s := by
+        rw [Finset.mem_sdiff, Finset.mem_sdiff] at hi
+        exact by_contra fun h => hi.2 ⟨hi.1, h⟩
+      simp [Function.updateFinset_def, his]
+    have hkeep : ∑ i ∈ B \ s, Function.updateFinset a s 0 i = ∑ i ∈ B \ s, a i := by
+      refine Finset.sum_congr rfl fun i hi => ?_
+      rw [Finset.mem_sdiff] at hi
+      simp [Function.updateFinset_def, hi.2]
+    rw [hzero, hkeep, zero_add]
+  · rintro ⟨B, hBs, rfl⟩
+    refine ⟨B, Finset.sum_congr rfl fun i hi => ?_⟩
+    have his : i ∉ s := Finset.disjoint_left.mp hBs hi
+    simp [Function.updateFinset_def, his]
 
 /-- Additive completeness after deleting indices is antitone in the deleted set:
 if `s ⊆ t` and deleting `t` leaves `a` complete, then deleting `s` also leaves `a` complete. -/
 lemma isAddCompleteNatSeq'_updateFinset_anti {a : ℕ → ℕ} {s t : Finset ℕ} (hst : s ⊆ t)
     (ht : IsAddCompleteNatSeq' (Function.updateFinset a t 0)) :
     IsAddCompleteNatSeq' (Function.updateFinset a s 0) := by
-  sorry
+  refine ht.mono fun k hk => ?_
+  rw [mem_subseqSums'_updateFinset_zero_iff] at hk ⊢
+  rcases hk with ⟨B, hBt, rfl⟩
+  exact ⟨B, hBt.mono_right hst, rfl⟩
 
 /-- Complementation symmetry of `prefixSums`: `x ∈ prefixSums b j` iff `x ≤ prefSum b j`
 and `prefSum b j - x ∈ prefixSums b j`. -/
 lemma mem_prefixSums_iff_compl (b : ℕ → ℕ) (j x : ℕ) :
     x ∈ prefixSums b j ↔ x ≤ prefSum b j ∧ prefSum b j - x ∈ prefixSums b j := by
-  sorry
+  constructor
+  · rintro ⟨U, hU, rfl⟩
+    have hsum := Finset.sum_sdiff hU (f := b)
+    change ∑ i ∈ Finset.range j \ U, b i + ∑ i ∈ U, b i = prefSum b j at hsum
+    refine ⟨by omega, Finset.range j \ U, Finset.sdiff_subset, by omega⟩
+  · rintro ⟨hx_le, V, hV, hVeq⟩
+    have hsum := Finset.sum_sdiff hV (f := b)
+    change ∑ i ∈ Finset.range j \ V, b i + ∑ i ∈ V, b i = prefSum b j at hsum
+    exact ⟨Finset.range j \ V, Finset.sdiff_subset, by omega⟩
 
 /-- Prefix containment for monotone sequences: if `b` is monotone, `x ∈ subseqSums' b`,
 and `x < b j`, then any representation of `x` uses only indices `< j`, so `x ∈ prefixSums b j`. -/
 lemma mem_prefixSums_of_lt {b : ℕ → ℕ} (hb : Monotone b) {j x : ℕ}
     (hx : x ∈ subseqSums' b) (hlt : x < b j) :
     x ∈ prefixSums b j := by
-  sorry
+  rcases hx with ⟨B, rfl⟩
+  refine ⟨B, fun i hi => ?_, rfl⟩
+  rw [Finset.mem_range]
+  by_contra hij
+  have hji : j ≤ i := Nat.le_of_not_lt hij
+  have hle : b i ≤ ∑ k ∈ B, b k := Finset.single_le_sum (fun _ _ => Nat.zero_le _) hi
+  exact absurd (le_trans (hb hji) hle) (not_le.mpr hlt)
+
+/-- Prefix sum identity for powers of two: `∑ i ∈ Finset.range m, 2 ^ i + 1 = 2 ^ m`. -/
+private lemma sum_range_two_pow_add_one (m : ℕ) :
+    ∑ i ∈ Finset.range m, 2 ^ i + 1 = 2 ^ m := by
+  induction m with
+  | zero => simp
+  | succ m ih =>
+      rw [Finset.sum_range_succ, pow_succ]
+      omega
 
 /-- Construction for `m = 0` and any `n > 0`: the powers of two `a i = 2 ^ i` form a monotone
 complete sequence (via `AquiferMemo.subsetSum_insert_covers`) that becomes incomplete after
@@ -105,7 +150,65 @@ lemma erdos348_zero_exists {n : ℕ} (hn : 0 < n) :
     ∃ (a : ℕ → ℕ), Monotone a ∧
       (∀ s : Finset ℕ, s.card = 0 → IsAddCompleteNatSeq' (Function.updateFinset a s 0)) ∧
       (∀ t : Finset ℕ, t.card = n → ¬IsAddCompleteNatSeq' (Function.updateFinset a t 0)) := by
-  sorry
+  refine ⟨fun i => 2 ^ i, fun i j hij => Nat.pow_le_pow_right (by norm_num) hij, ?_, ?_⟩
+  · intro s hs
+    have hs_empty : s = ∅ := Finset.card_eq_zero.mp hs
+    subst hs_empty
+    rw [Function.updateFinset_empty]
+    have hcov : ∀ m k, k ≤ ∑ i ∈ Finset.range m, 2 ^ i →
+        ∃ B ⊆ Finset.range m, ∑ i ∈ B, 2 ^ i = k := by
+      intro m
+      induction m with
+      | zero =>
+          intro k hk
+          simp only [Finset.range_zero, Finset.sum_empty, Nat.le_zero] at hk
+          subst hk
+          exact ⟨∅, Finset.Subset.rfl, by simp⟩
+      | succ m ih =>
+          rw [Finset.range_add_one]
+          refine AquiferMemo.subsetSum_insert_covers Finset.notMem_range_self (fun i => 2 ^ i) ih ?_
+          rw [sum_range_two_pow_add_one]
+    refine Filter.Eventually.of_forall fun k => ?_
+    have hk_le : k ≤ ∑ i ∈ Finset.range k, 2 ^ i := by
+      have := Nat.lt_two_pow_self (n := k)
+      have := sum_range_two_pow_add_one k
+      omega
+    rcases hcov k k hk_le with ⟨B, _, hB⟩
+    exact ⟨B, hB.symm⟩
+  · intro t ht hcomp
+    have ht_ne : t.Nonempty := Finset.card_pos.mp (ht ▸ hn)
+    rcases ht_ne with ⟨r, hr⟩
+    rw [IsAddCompleteNatSeq', Filter.eventually_atTop] at hcomp
+    rcases hcomp with ⟨K, hK⟩
+    set k := K + r + 1
+    have hrk : r < k := by omega
+    have hKk : K ≤ 2 ^ k - 1 := by
+      have := Nat.lt_two_pow_self (n := k)
+      omega
+    have hx_mem : 2 ^ k - 1 ∈ subseqSums' (Function.updateFinset (fun i => 2 ^ i) t 0) :=
+      hK (2 ^ k - 1) hKk
+    rw [mem_subseqSums'_updateFinset_zero_iff] at hx_mem
+    rcases hx_mem with ⟨B, hBt, hx_eq⟩
+    have hB_sub : B ⊆ (Finset.range k).erase r := by
+      intro i hi
+      rw [Finset.mem_erase, Finset.mem_range]
+      refine ⟨?_, ?_⟩
+      · rintro rfl
+        exact Finset.disjoint_left.mp hBt hi hr
+      · have hle : 2 ^ i ≤ ∑ j ∈ B, 2 ^ j :=
+          Finset.single_le_sum (fun _ _ => Nat.zero_le _) hi
+        have hlt : 2 ^ i < 2 ^ k := by
+          have : 0 < 2 ^ k := Nat.two_pow_pos k
+          omega
+        exact (Nat.pow_lt_pow_iff_right (by norm_num : 1 < 2)).mp hlt
+    have hsum_le : ∑ i ∈ B, 2 ^ i ≤ ∑ i ∈ (Finset.range k).erase r, 2 ^ i :=
+      Finset.sum_le_sum_of_subset hB_sub
+    have hr_range : r ∈ Finset.range k := Finset.mem_range.mpr hrk
+    have herase : ∑ i ∈ (Finset.range k).erase r, 2 ^ i + 2 ^ r = ∑ i ∈ Finset.range k, 2 ^ i :=
+      Finset.sum_erase_add _ _ hr_range
+    have hrange_sum := sum_range_two_pow_add_one k
+    have hpow_pos : 0 < 2 ^ r := Nat.two_pow_pos r
+    omega
 
 /- ### Section 2: $m = 1$ construction via Fibonacci `a i = Nat.fib (i + 1)` -/
 
