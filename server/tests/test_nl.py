@@ -451,3 +451,32 @@ class MemoAndAliasTests(unittest.IsolatedAsyncioTestCase):
         self.assertLess(res_t2.index("AquiferMemo.totient_eq_mul_prod"),
                         res_t2.index("AquiferMemo.AnalyticNT.sum_Icc_card_primeFactors_eq")
                         if "AquiferMemo.AnalyticNT.sum_Icc_card_primeFactors_eq" in res_t2 else 99)
+
+    async def test_memo_depth_prefers_higher_coverage_over_raw_bm25(self):
+        # Partial-coverage memos with query words in their name and short module docs must not
+        # fill all `MEMO_DEPTH` slots ahead of a full-coverage memo with a longer module header.
+        mathlib_weighted = [
+            {"name": f"Finset.weightedVSub_ex_{i}", "corpus": "compfiles", "status": "proved",
+             "module": "Mathlib.LinearAlgebra.AffineSpace.Combination",
+             "doc": "A weighted sum may be split into such sums over two subsets."}
+            for i in range(5)
+        ]
+        partial_memos = [
+            {"name": f"AquiferMemo.subsetSum_cov_{i}", "corpus": "memo", "status": "proved",
+             "module": "AquiferMemo.CompleteSeq", "module_doc": "Complete sequences.",
+             "doc": "Subset sums with weights for finset elements: weighted subset sum extension.",
+             "type": "∀ (s : Finset ℕ), True"}
+            for i in range(3)
+        ]
+        full_memo = {
+            "name": "AquiferMemo.sum_wt", "corpus": "memo", "status": "proved",
+            "module": "AquiferMemo.Bernoulli",
+            "module_doc": " ".join(["independent bernoulli coordinates random subset expectation"] * 20),
+            "doc": "The weighted sum over all subsets of U of p^#S * (1-p)^(#U-#S) is 1.",
+            "type": "∀ (U : Finset ℕ), True",
+        }
+        idx = NLIndex()
+        idx.load(mathlib_weighted + partial_memos + [full_memo])
+        res = [r["name"] for r in await idx.search(
+            None, "weighted sum over subsets of a finset with weight p^|S| (1-p)^(|U|-|S|)", 5)]
+        self.assertIn("AquiferMemo.sum_wt", res[:3])

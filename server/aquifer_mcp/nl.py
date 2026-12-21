@@ -47,7 +47,7 @@ SYM_WEIGHT = 1.0
 MEMO_WEIGHT = 2.0
 # memo entries among this many best word matches can be raised: with Mathlib's undocumented
 # lemmas indexed, `exists_plane_coords` fell to 67th behind `Orthonormal.*` (Q-NL-1, ADR 0023)
-MEMO_POOL = 200
+MEMO_POOL = 500
 MEMO_DEPTH = 3
 MEMO_COLUMNS = "{words summary uses doc type}"
 # and only an entry whose own text matches at least `MEMO_MIN_TERMS` distinct words,
@@ -524,10 +524,16 @@ class NLIndex:
                 if not matches:
                     continue
                 marks = ", ".join("?" * len(matches))
-                for r, (name,) in enumerate(db.execute(
-                        f"SELECT name FROM nl WHERE nl MATCH ? AND name IN ({marks}) "
-                        f"ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?",
-                        (f"{MEMO_COLUMNS} : ({q})", *matches, MEMO_DEPTH))):
+                # Order by IDF coverage before truncating to `MEMO_DEPTH`, tie-breaking by BM25:
+                # otherwise partial-match memos with shorter module docs or repeated query words
+                # can fill `MEMO_DEPTH` and crowd out a full-coverage memo (`sum_wt`).
+                bm25_ranked = [name for (name,) in db.execute(
+                    f"SELECT name FROM nl WHERE nl MATCH ? AND name IN ({marks}) "
+                    f"ORDER BY bm25(nl, 0, 0, {w}), name",
+                    (f"{MEMO_COLUMNS} : ({q})", *matches))]
+                top = sorted(enumerate(bm25_ranked),
+                             key=lambda ir: (-round(covs[ir[1]], 9), ir[0]))[:MEMO_DEPTH]
+                for r, (_, name) in enumerate(top):
                     rel = min(1.0, covs[name] / best_cov) if best_cov > 0 else 1.0
                     scores[name] = scores.get(name, 0) + MEMO_WEIGHT * (rel ** 2) / (RRF_K + r + 1)
         pq = phrase_query(query) if "phrases" in parts else ""
