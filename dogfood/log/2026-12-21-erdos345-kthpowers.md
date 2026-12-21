@@ -46,3 +46,13 @@
 - 重要クエリ: `search(source="memo:CompleteSeq")`, `search(name=...)`（`IsAddComplete`, `subsetSums`, `add_pow`, `choose_succ_right_eq`, `strictMono_nat_of_lt_succ`, `exists_subset_card_eq`）。
 - 摩擦: なし（0 件）。
 - 節 1 呼び出し数: `check: 4`, `search_query: 0`, `search_name: 6`, `search_source: 1`, `grep_outside: 0`。
+
+## Work 節 2
+
+- 証明完了（2 補題、`sorry` 8 → 6、`check("dogfood/Erdos345.lean", suggest=False)` で Section 2 エラー 0・警告 0）:
+  - `sum_pow_Icc_ge_paramA`: `k! ≤ 2 ^ (k ^ 2 - k)` を帰納法で示し、`Finset.sum_range_id_mul_two` で `2 ^ (2 * k - 1) ≤ ∑ j ∈ Icc 1 (2 ^ k), j` を得て、`pow_sum_le_card_mul_sum_pow` で `paramA k ≤ 2 ^ (k ^ 2 - k) * ∑ j ∈ Icc 1 (2 ^ k), j ^ k` を証明。
+  - `exists_subsetSum_modEq_paramA`: `U = Finset.range (2 ^ (k ^ 2 - k)) ×ˢ Finset.Icc 1 (2 ^ k)` 上の重み `w (α, β) = β ^ k` に直接 `AquiferMemo.exists_subset_sum_of_brown_condition` を適用（`β ≥ 2` では直前ブロック `range (2 ^ (k ^ 2 - k)) ×ˢ {β - 1}` の和で抑える）し、単射写像 `p ↦ (p.1 * paramA k + p.2) ^ k` と `Nat.ModEq.pow` / `Nat.ModEq.sum` で `subsetSums (powSet k (idxS k))` の元へ写して証明。
+- 再利用メモ: `AquiferMemo.exists_subset_sum_of_brown_condition`（`memo_reused: 1`）。
+- 重要クエリ: `search(source="memo:CompleteSeq")`, `search(name=...)`（`pow_sum_le_card_mul_sum_pow`, `sum_range_id`, `ModEq pow`, `ModEq sum`）。
+- 摩擦: なし（0 件）。
+- 節 2 呼び出し数: `check: 4`, `search_query: 0`, `search_name: 4`, `search_source: 1`, `grep_outside: 0`。

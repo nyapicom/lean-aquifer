@@ -513,7 +513,72 @@ lemma wIdx_spec {k : ℕ} (hk : 2 ≤ k) :
 /-- Power-mean lower bound: `paramA k ≤ 2^(k^2 - k) * ∑_{j=1}^{2^k} j^k` for `k ≥ 2`. -/
 lemma sum_pow_Icc_ge_paramA {k : ℕ} (hk : 2 ≤ k) :
     paramA k ≤ 2 ^ (k ^ 2 - k) * ∑ j ∈ Finset.Icc 1 (2 ^ k), j ^ k := by
-  sorry
+  have hfact : k.factorial ≤ 2 ^ (k ^ 2 - k) := by
+    clear hk
+    induction k with
+    | zero => norm_num
+    | succ n ih =>
+      have hle1 : n + 1 ≤ 2 ^ n := by
+        clear ih
+        induction n with
+        | zero => norm_num
+        | succ m ihm =>
+          have : 1 ≤ 2 ^ m := Nat.one_le_two_pow
+          rw [pow_succ']
+          omega
+      have hn2 : n ≤ n ^ 2 := by
+        cases n with
+        | zero => norm_num
+        | succ m => nlinarith
+      have hexp : n + (n ^ 2 - n) ≤ (n + 1) ^ 2 - (n + 1) := by
+        have : (n + 1) ^ 2 = n ^ 2 + 2 * n + 1 := by ring
+        omega
+      rw [Nat.factorial_succ]
+      calc (n + 1) * n.factorial ≤ 2 ^ n * 2 ^ (n ^ 2 - n) := Nat.mul_le_mul hle1 ih
+        _ = 2 ^ (n + (n ^ 2 - n)) := (pow_add 2 n (n ^ 2 - n)).symm
+        _ ≤ 2 ^ ((n + 1) ^ 2 - (n + 1)) := Nat.pow_le_pow_right (by norm_num) hexp
+  have hsum_id : 2 ^ (2 * k - 1) ≤ ∑ j ∈ Finset.Icc 1 (2 ^ k), j := by
+    have hrange_eq : Finset.range (2 ^ k + 1) = insert 0 (Finset.Icc 1 (2 ^ k)) := by
+      have h2k_pos : 1 ≤ 2 ^ k := Nat.one_le_two_pow
+      ext x
+      simp only [Finset.mem_range, Finset.mem_insert, Finset.mem_Icc]
+      omega
+    have h0_not : (0 : ℕ) ∉ Finset.Icc 1 (2 ^ k) := by simp
+    have hsum_eq : ∑ j ∈ Finset.range (2 ^ k + 1), j = ∑ j ∈ Finset.Icc 1 (2 ^ k), j := by
+      rw [hrange_eq, Finset.sum_insert h0_not, zero_add]
+    have hmul2 := Finset.sum_range_id_mul_two (2 ^ k + 1)
+    rw [hsum_eq, Nat.add_sub_cancel] at hmul2
+    have h2k_le : 2 ^ (2 * k - 1) * 2 ≤ (2 ^ k + 1) * 2 ^ k := by
+      have hexp : 2 * k - 1 + 1 = 2 * k := by omega
+      calc 2 ^ (2 * k - 1) * 2 = 2 ^ (2 * k - 1 + 1) := (pow_succ 2 (2 * k - 1)).symm
+        _ = 2 ^ (2 * k) := by rw [hexp]
+        _ = 2 ^ k * 2 ^ k := by rw [two_mul, pow_add]
+        _ ≤ (2 ^ k + 1) * 2 ^ k := Nat.mul_le_mul_right _ (Nat.le_succ _)
+    linarith
+  have hk1 : 1 ≤ k := by omega
+  have hpow_mean := pow_sum_le_card_mul_sum_pow (s := Finset.Icc 1 (2 ^ k))
+    (f := fun j : ℕ => j) (fun _ _ => Nat.zero_le _) (k - 1)
+  have hk_eq : k - 1 + 1 = k := Nat.sub_add_cancel hk1
+  have hcard : (Finset.Icc 1 (2 ^ k)).card = 2 ^ k := by simp
+  simp only [hk_eq, hcard, Nat.cast_id] at hpow_mean
+  have hcard_pow : (2 ^ k) ^ (k - 1) = 2 ^ (k ^ 2 - k) := by
+    rw [← pow_mul]
+    congr 1
+    calc k * (k - 1) = k * k - k * 1 := Nat.mul_sub_left_distrib k k 1
+      _ = k ^ 2 - k := by rw [sq, mul_one]
+  rw [hcard_pow] at hpow_mean
+  have hk2_le : k ≤ k ^ 2 := by nlinarith
+  have hexp_eq : (2 * k - 1) * k = (k ^ 2 - k) + k ^ 2 := by
+    have h1 : (2 * k - 1) * k = 2 * k * k - 1 * k := Nat.sub_mul (2 * k) 1 k
+    have h2 : 2 * k * k = 2 * k ^ 2 := by ring
+    omega
+  calc paramA k = k.factorial * 2 ^ (k ^ 2) := rfl
+    _ ≤ 2 ^ (k ^ 2 - k) * 2 ^ (k ^ 2) := Nat.mul_le_mul_right _ hfact
+    _ = 2 ^ ((k ^ 2 - k) + k ^ 2) := (pow_add 2 (k ^ 2 - k) (k ^ 2)).symm
+    _ = 2 ^ ((2 * k - 1) * k) := by rw [hexp_eq]
+    _ = (2 ^ (2 * k - 1)) ^ k := pow_mul 2 (2 * k - 1) k
+    _ ≤ (∑ j ∈ Finset.Icc 1 (2 ^ k), j) ^ k := Nat.pow_le_pow_left hsum_id k
+    _ ≤ 2 ^ (k ^ 2 - k) * ∑ j ∈ Finset.Icc 1 (2 ^ k), j ^ k := hpow_mean
 
 /-- Every residue `rem < paramA k` is realized modulo `paramA k` by a subset sum of
 `powSet k (idxS k)` bounded above by `∑ x ∈ idxS k, x ^ k`
@@ -521,7 +586,105 @@ lemma sum_pow_Icc_ge_paramA {k : ℕ} (hk : 2 ≤ k) :
 lemma exists_subsetSum_modEq_paramA {k : ℕ} (hk : 2 ≤ k) {rem : ℕ} (hrem : rem < paramA k) :
     ∃ s ∈ subsetSums (powSet k (idxS k : Set ℕ)),
       s ≡ rem [MOD paramA k] ∧ s ≤ ∑ x ∈ idxS k, x ^ k := by
-  sorry
+  let U : Finset (ℕ × ℕ) := Finset.range (2 ^ (k ^ 2 - k)) ×ˢ Finset.Icc 1 (2 ^ k)
+  let w : ℕ × ℕ → ℕ := fun p => p.2 ^ k
+  have hk_ne : k ≠ 0 := by omega
+  have hbrown : ∀ x ∈ U, w x ≤ ∑ y ∈ U with w y < w x, w y + 1 := by
+    intro ⟨α, β⟩ hmem
+    simp only [U, Finset.mem_product, Finset.mem_range, Finset.mem_Icc] at hmem
+    rcases hmem with ⟨_, hβ1, hβ2⟩
+    rcases eq_or_lt_of_le hβ1 with rfl | hβgt
+    · simp [w]
+    · have hβ0_mem : β - 1 ∈ Finset.Icc 1 (2 ^ k) := by
+        simp only [Finset.mem_Icc]
+        omega
+      let S₀ : Finset (ℕ × ℕ) := Finset.range (2 ^ (k ^ 2 - k)) ×ˢ {β - 1}
+      have hS₀_sub : S₀ ⊆ U.filter (fun y => w y < w (α, β)) := by
+        intro ⟨α', β'⟩ hy
+        simp only [S₀, Finset.mem_product, Finset.mem_range, Finset.mem_singleton] at hy
+        rcases hy with ⟨hα', rfl⟩
+        simp only [Finset.mem_filter, U, Finset.mem_product, Finset.mem_range, Finset.mem_Icc]
+        refine ⟨⟨hα', by omega, by omega⟩, ?_⟩
+        dsimp [w]
+        exact Nat.pow_lt_pow_left (by omega : β - 1 < β) hk_ne
+      have hsum_S₀ : ∑ y ∈ S₀, w y = 2 ^ (k ^ 2 - k) * (β - 1) ^ k := by
+        simp [S₀, w]
+      have hk_le : k ≤ k ^ 2 - k := by
+        have : 2 * k ≤ k ^ 2 := by nlinarith
+        omega
+      have hβ_le : β ≤ 2 * (β - 1) := by omega
+      have hpow_le : β ^ k ≤ 2 ^ (k ^ 2 - k) * (β - 1) ^ k := by
+        calc β ^ k ≤ (2 * (β - 1)) ^ k := Nat.pow_le_pow_left hβ_le k
+          _ = 2 ^ k * (β - 1) ^ k := Nat.mul_pow 2 (β - 1) k
+          _ ≤ 2 ^ (k ^ 2 - k) * (β - 1) ^ k :=
+            Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by norm_num) hk_le)
+      have hsum_le : ∑ y ∈ S₀, w y ≤ ∑ y ∈ U with w y < w (α, β), w y :=
+        Finset.sum_le_sum_of_subset hS₀_sub
+      exact calc w (α, β) = β ^ k := rfl
+        _ ≤ 2 ^ (k ^ 2 - k) * (β - 1) ^ k := hpow_le
+        _ = ∑ y ∈ S₀, w y := hsum_S₀.symm
+        _ ≤ ∑ y ∈ U with w y < w (α, β), w y := hsum_le
+        _ ≤ (∑ y ∈ U with w y < w (α, β), w y) + 1 := Nat.le_succ _
+  have hsum_U : ∑ p ∈ U, w p = 2 ^ (k ^ 2 - k) * ∑ j ∈ Finset.Icc 1 (2 ^ k), j ^ k := by
+    dsimp [U, w]
+    rw [Finset.sum_product]
+    simp [Finset.mul_sum]
+  have hrem_le : rem ≤ ∑ p ∈ U, w p := by
+    rw [hsum_U]
+    exact le_trans (le_of_lt hrem) (sum_pow_Icc_ge_paramA hk)
+  obtain ⟨T, hTU, hTsum⟩ := AquiferMemo.exists_subset_sum_of_brown_condition U w hbrown rem hrem_le
+  let φ : ℕ × ℕ → ℕ := fun p => p.1 * paramA k + p.2
+  let ψ : ℕ × ℕ → ℕ := fun p => (φ p) ^ k
+  have h2k_lt_A : 2 ^ k < paramA k := by
+    unfold paramA
+    have hk2 : 2 ≤ k.factorial := by
+      have : 2 = Nat.factorial 2 := by norm_num
+      rw [this]
+      exact Nat.factorial_le hk
+    have hpow : 2 ^ k < 2 ^ (k ^ 2) := Nat.pow_lt_pow_right (by norm_num) (by nlinarith)
+    calc 2 ^ k < 2 ^ (k ^ 2) := hpow
+      _ ≤ k.factorial * 2 ^ (k ^ 2) := Nat.le_mul_of_pos_left _ (by positivity)
+  have hφ_inj : ∀ p₁ ∈ U, ∀ p₂ ∈ U, φ p₁ = φ p₂ → p₁ = p₂ := by
+    intro ⟨a₁, b₁⟩ h₁ ⟨a₂, b₂⟩ h₂ heq
+    simp only [U, Finset.mem_product, Finset.mem_range, Finset.mem_Icc] at h₁ h₂
+    dsimp [φ] at heq
+    have hb1 : b₁ < paramA k := lt_of_le_of_lt h₁.2.2 h2k_lt_A
+    have hb2 : b₂ < paramA k := lt_of_le_of_lt h₂.2.2 h2k_lt_A
+    have hmod : b₁ = b₂ := by
+      have := congrArg (· % paramA k) heq
+      rw [mul_comm a₁ (paramA k), mul_comm a₂ (paramA k),
+        Nat.mul_add_mod, Nat.mul_add_mod, Nat.mod_eq_of_lt hb1, Nat.mod_eq_of_lt hb2] at this
+      exact this
+    subst hmod
+    have ha : a₁ = a₂ := by
+      have hA_pos : 0 < paramA k := Nat.mul_pos (Nat.factorial_pos k) (by positivity)
+      have h1 : a₁ * paramA k = a₂ * paramA k := by omega
+      exact Nat.eq_of_mul_eq_mul_right hA_pos h1
+    subst ha
+    rfl
+  have hψ_inj : ∀ p₁ ∈ U, ∀ p₂ ∈ U, ψ p₁ = ψ p₂ → p₁ = p₂ := by
+    intro p₁ h₁ p₂ h₂ heq
+    exact hφ_inj p₁ h₁ p₂ h₂ (Nat.pow_left_injective hk_ne heq)
+  refine ⟨∑ z ∈ T.image ψ, z, ⟨T.image ψ, ?_, rfl⟩, ?_, ?_⟩
+  · intro z hz
+    simp only [Finset.mem_coe, Finset.mem_image] at hz
+    rcases hz with ⟨p, hpT, rfl⟩
+    refine ⟨φ p, ?_, rfl⟩
+    simp only [Finset.mem_coe, idxS, Finset.mem_image]
+    exact ⟨p, hTU hpT, rfl⟩
+  · rw [Finset.sum_image (fun p₁ h₁ p₂ h₂ => hψ_inj p₁ (hTU h₁) p₂ (hTU h₂))]
+    rw [← hTsum]
+    refine Nat.ModEq.sum fun p _ => ?_
+    refine Nat.ModEq.pow k ?_
+    dsimp [φ]
+    rw [Nat.ModEq, mul_comm p.1 (paramA k), Nat.mul_add_mod]
+  · rw [Finset.sum_image (fun p₁ h₁ p₂ h₂ => hψ_inj p₁ (hTU h₁) p₂ (hTU h₂))]
+    have h1 : ∑ p ∈ T, ψ p ≤ ∑ p ∈ U, ψ p := Finset.sum_le_sum_of_subset hTU
+    have h2 : ∑ p ∈ U, ψ p = ∑ x ∈ idxS k, x ^ k := by
+      change ∑ p ∈ U, (φ p) ^ k = ∑ x ∈ U.image φ, x ^ k
+      exact (Finset.sum_image (f := fun x : ℕ => x ^ k)
+        (fun p₁ h₁ p₂ h₂ => hφ_inj p₁ h₁ p₂ h₂)).symm
+    omega
 
 /- ### Section 3: Iterated forward differences, AP in `subsetSums (powSet k (idxT k))`, and gluing -/
 
