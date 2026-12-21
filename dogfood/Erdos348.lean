@@ -460,6 +460,21 @@ def statePot (b : ℕ → ℕ) (h j N : ℕ) (E : Finset ℕ) : ℕ :=
   if b j < b (N - 1) then (h + 1) * (E.card + 1)
   else (h + 1) * E.card + if hE : E.Nonempty then E.min' hE else 0
 
+/-- Monotonicity of prefix sums for `ℕ`-valued sequences. -/
+private lemma prefSum_mono (b : ℕ → ℕ) : Monotone (prefSum b) := by
+  intro i j hij
+  exact Finset.sum_le_sum_of_subset (Finset.range_mono hij)
+
+/-- Recurrence for prefix sums: `prefSum b (j + 1) = prefSum b j + b j`. -/
+private lemma prefSum_succ (b : ℕ → ℕ) (j : ℕ) : prefSum b (j + 1) = prefSum b j + b j :=
+  Finset.sum_range_succ b j
+
+/-- Monotonicity of `prefixSums` in the cutoff index. -/
+private lemma prefixSums_mono {b : ℕ → ℕ} {i j : ℕ} (hij : i ≤ j) :
+    prefixSums b i ⊆ prefixSums b j := by
+  rintro x ⟨U, hU, rfl⟩
+  exact ⟨U, hU.trans (Finset.range_mono hij), rfl⟩
+
 /-- Cut lemma (`lem:cut`): if `b` is monotone and represents every integer `≥ T`, then any
 `x ∈ [T, prefSum b N - T]` missing from `prefixSums b N` has the form `x + u = prefSum b j`
 for some `j < N` and `u < T`. -/
@@ -467,17 +482,127 @@ lemma central_cut {b : ℕ → ℕ} {T N x : ℕ} (hb : Monotone b)
     (hT : ∀ y, T ≤ y → y ∈ subseqSums' b) (hx_lo : T ≤ x) (hx_hi : x + T ≤ prefSum b N)
     (hx_not : x ∉ prefixSums b N) :
     ∃ j < N, ∃ u < T, x + u = prefSum b j := by
-  sorry
+  have _ := hx_lo
+  have hex : ∃ k, x ≤ prefSum b k := ⟨N, by omega⟩
+  let j := Nat.find hex
+  have hj_le : j ≤ N := Nat.find_min' hex (by omega)
+  have hj_ge : x ≤ prefSum b j := Nat.find_spec hex
+  have hj_min : ∀ k < j, prefSum b k < x := fun k hk => lt_of_not_ge (Nat.find_min hex hk)
+  have hj_pos : 0 < j := by
+    by_contra hj0
+    have h0 : j = 0 := by omega
+    rw [h0, prefSum, Finset.range_zero, Finset.sum_empty] at hj_ge
+    have hx0 : x = 0 := by omega
+    exact hx_not ⟨∅, Finset.empty_subset _, by simp [hx0]⟩
+  have hj_lt : j < N := by
+    by_contra hj_geN
+    have hjN : j = N := by omega
+    have hN_pos : 0 < N := by omega
+    have hprev : prefSum b (N - 1) < x := hj_min (N - 1) (by omega)
+    have hN_eq := prefSum_succ b (N - 1)
+    rw [Nat.sub_add_cancel hN_pos] at hN_eq
+    set y := prefSum b N - x
+    have hy_lt : y < b N := by
+      have hmono := hb (show N - 1 ≤ N by omega)
+      omega
+    have hy_ge : T ≤ y := by omega
+    have hy_mem : y ∈ prefixSums b N := mem_prefixSums_of_lt hb (hT y hy_ge) hy_lt
+    have hx_mem : x ∈ prefixSums b N :=
+      (mem_prefixSums_iff_compl b N x).mpr ⟨by omega, hy_mem⟩
+    exact hx_not hx_mem
+  set u := prefSum b j - x
+  have hu_lt : u < T := by
+    by_contra hu_ge
+    have hu_ge' : T ≤ u := Nat.le_of_not_lt hu_ge
+    have hj_prev : prefSum b (j - 1) < x := hj_min (j - 1) (by omega)
+    have hj_eq := prefSum_succ b (j - 1)
+    rw [Nat.sub_add_cancel hj_pos] at hj_eq
+    have hu_lt_bj : u < b j := by
+      have hmono := hb (show j - 1 ≤ j by omega)
+      omega
+    have hu_mem : u ∈ prefixSums b j := mem_prefixSums_of_lt hb (hT u hu_ge') hu_lt_bj
+    have hx_mem_j : x ∈ prefixSums b j :=
+      (mem_prefixSums_iff_compl b j x).mpr ⟨hj_ge, hu_mem⟩
+    exact hx_not (prefixSums_mono (le_of_lt hj_lt) hx_mem_j)
+  exact ⟨j, hj_lt, u, hu_lt, by omega⟩
 
 /-- State normalization: any constant state `(j, N, E)` whose block start `p` (least index with
 `b p = b j`) satisfies `∀ e ∈ E, e ≤ prefSum b p` normalizes to `(p, p + 1, E)`, preserving `E`
 and `statePot`. -/
 lemma state_normalize {b : ℕ → ℕ} {H : Finset ℕ} {j N : ℕ} {E : Finset ℕ}
-    (hb : Monotone b) (hst : IsState b H j N E) (hconst : b j = b (N - 1)) :
+    (hb : Monotone b) (hst : IsState b H j N E) (_hconst : b j = b (N - 1)) :
     let p := Nat.find (⟨j, rfl⟩ : ∃ r, b r = b j)
     (∀ e ∈ E, e ≤ prefSum b p) →
       IsNormState b H p (p + 1) E ∧ b p = b j ∧ p ≤ j := by
-  sorry
+  dsimp only [IsNormState, IsState]
+  intro hp_le
+  set p := Nat.find (⟨j, rfl⟩ : ∃ r, b r = b j)
+  have hp_eq : b p = b j := Nat.find_spec (⟨j, rfl⟩ : ∃ r, b r = b j)
+  have hp_le_j : p ≤ j := Nat.find_min' (⟨j, rfl⟩ : ∃ r, b r = b j) rfl
+  have hp_start : p = 0 ∨ b (p - 1) < b p := by
+    rcases Nat.eq_zero_or_pos p with hp0 | hp_pos
+    · exact Or.inl hp0
+    · right
+      have hne : b (p - 1) ≠ b j :=
+        Nat.find_min (⟨j, rfl⟩ : ∃ r, b r = b j) (by omega)
+      have hle : b (p - 1) ≤ b p := hb (by omega)
+      omega
+  refine ⟨⟨⟨Nat.lt_succ_self p, hst.2.1, hst.2.2.1, fun e he => ⟨hp_le e he, ?_⟩⟩,
+    Or.inr ⟨rfl, hp_start⟩⟩, hp_eq, hp_le_j⟩
+  rintro ⟨U, hU_sub, hU_eq⟩
+  rcases hst with ⟨hjN, _, _, hst_e⟩
+  obtain ⟨he_le_j, he_not⟩ := hst_e e he
+  have hU_eq' : ∑ i ∈ U, b i = prefSum b p - e := hU_eq.symm
+  have he_p : e ≤ prefSum b p := hp_le e he
+  by_cases hpU : p ∈ U
+  · have hU_erase : U.erase p ⊆ Finset.range p := by
+      intro i hi
+      rw [Finset.mem_erase] at hi
+      have hir := Finset.mem_range.mp (hU_sub hi.2)
+      exact Finset.mem_range.mpr (by omega)
+    have hdisj : Disjoint (U.erase p) (Finset.Ico p (j + 1)) := by
+      rw [Finset.disjoint_left]
+      intro i hi hIco
+      have hip := Finset.mem_range.mp (hU_erase hi)
+      rw [Finset.mem_Ico] at hIco
+      omega
+    have hV_sub : U.erase p ∪ Finset.Ico p (j + 1) ⊆ Finset.range N := by
+      intro i hi
+      rcases Finset.mem_union.mp hi with hiU | hiI
+      · exact Finset.mem_range.mpr (lt_of_lt_of_le (Finset.mem_range.mp (hU_erase hiU)) (by omega))
+      · rw [Finset.mem_Ico] at hiI
+        exact Finset.mem_range.mpr (by omega)
+    have herase := Finset.sum_erase_add U b hpU
+    have hIco_sum := Finset.sum_range_add_sum_Ico b (show p ≤ j + 1 by omega)
+    change prefSum b p + ∑ i ∈ Finset.Ico p (j + 1), b i = prefSum b (j + 1) at hIco_sum
+    have hsucc := prefSum_succ b j
+    have hV_sum : ∑ i ∈ U.erase p ∪ Finset.Ico p (j + 1), b i = prefSum b j - e := by
+      rw [Finset.sum_union hdisj]
+      omega
+    exact he_not ⟨U.erase p ∪ Finset.Ico p (j + 1), hV_sub, hV_sum.symm⟩
+  · have hU_range : U ⊆ Finset.range p := by
+      intro i hi
+      have hir := Finset.mem_range.mp (hU_sub hi)
+      have hne : i ≠ p := fun h => hpU (h ▸ hi)
+      exact Finset.mem_range.mpr (by omega)
+    have hdisj : Disjoint U (Finset.Ico p j) := by
+      rw [Finset.disjoint_left]
+      intro i hi hIco
+      have hip := Finset.mem_range.mp (hU_range hi)
+      rw [Finset.mem_Ico] at hIco
+      omega
+    have hV_sub : U ∪ Finset.Ico p j ⊆ Finset.range N := by
+      intro i hi
+      rcases Finset.mem_union.mp hi with hiU | hiI
+      · exact Finset.mem_range.mpr (lt_of_lt_of_le (Finset.mem_range.mp (hU_range hiU)) (by omega))
+      · rw [Finset.mem_Ico] at hiI
+        exact Finset.mem_range.mpr (by omega)
+    have hIco_sum := Finset.sum_range_add_sum_Ico b hp_le_j
+    change prefSum b p + ∑ i ∈ Finset.Ico p j, b i = prefSum b j at hIco_sum
+    have hV_sum : ∑ i ∈ U ∪ Finset.Ico p j, b i = prefSum b j - e := by
+      rw [Finset.sum_union hdisj]
+      omega
+    exact he_not ⟨U ∪ Finset.Ico p j, hV_sub, hV_sum.symm⟩
 
 /-- Next-distinct gap bound (`lem:close`): for an unbounded monotone sequence `b` complete from
 `T`, with `H = (range T).filter (· ∉ subseqSums' b)`, any state `(j, N, E)` with `T ≤ b j`
@@ -490,7 +615,41 @@ lemma state_close {b : ℕ → ℕ} {T j N : ℕ} {E : Finset ℕ}
     (hbj : T ≤ b j) :
     let k := Nat.find (hunb (b j))
     b j < b k ∧ ∀ e ∈ E, b k - b j ≤ e := by
-  sorry
+  dsimp only
+  set k := Nat.find (hunb (b j))
+  have hjk_val : b j < b k := Nat.find_spec (hunb (b j))
+  refine ⟨hjk_val, fun e he => ?_⟩
+  by_contra hlt
+  have hlt' : b j + e < b k := by omega
+  set x := b j + e
+  have hx_ge : T ≤ x := by omega
+  obtain ⟨U, hU_sub, hU_eq⟩ := mem_prefixSums_of_lt hb (hT x hx_ge) hlt'
+  by_cases hex : ∃ i ∈ U, b i = b j
+  · rcases hex with ⟨i, hiU, hibj⟩
+    have herase := Finset.sum_erase_add U b hiU
+    have he_eq : e = ∑ t ∈ U.erase i, b t := by omega
+    exact hH_sub e he ⟨U.erase i, he_eq⟩
+  · push Not at hex
+    have hU_j : U ⊆ Finset.range j := by
+      intro i hi
+      have hik : i < k := Finset.mem_range.mp (hU_sub hi)
+      have hle : b i ≤ b j := not_lt.mp (Nat.find_min (hunb (b j)) hik)
+      have hlt_bj : b i < b j := lt_of_le_of_ne hle (hex i hi)
+      rw [Finset.mem_range]
+      by_contra hij
+      exact absurd (hb (Nat.le_of_not_lt hij)) (not_le.mpr hlt_bj)
+    have hx_pref_j : x ∈ prefixSums b j := ⟨U, hU_j, hU_eq⟩
+    obtain ⟨hx_le, V, hV_sub, hV_eq⟩ := (mem_prefixSums_iff_compl b j x).mp hx_pref_j
+    have hj_not_V : j ∉ V := fun hjV => Nat.lt_irrefl j (Finset.mem_range.mp (hV_sub hjV))
+    have hV_ins : insert j V ⊆ Finset.range N := by
+      intro i hi
+      rcases Finset.mem_insert.mp hi with rfl | hiV
+      · exact Finset.mem_range.mpr hst.1
+      · exact Finset.mem_range.mpr (lt_trans (Finset.mem_range.mp (hV_sub hiV)) hst.1)
+    have hsum_ins : ∑ i ∈ insert j V, b i = prefSum b j - e := by
+      rw [Finset.sum_insert hj_not_V]
+      omega
+    exact (hst.2.2.2 e he).2 ⟨insert j V, hV_ins, hsum_ins.symm⟩
 
 /-- Common-cut grouping (`lem:common`): if `J` covers all representable `u < T` and satisfies
 `3 * h < b J`, then any nonempty `R` disjoint from `prefixSums b j` with
@@ -510,7 +669,79 @@ lemma common_cut {b : ℕ → ℕ} {T h J j : ℕ} {R : Finset ℕ}
       IsState b ((Finset.range T).filter (fun u => u ∉ subseqSums' b)) l j E' ∧
       E'.card = R.card ∧ R.min' hR ≤ prefSum b l ∧
       (∀ x, x ∈ R ↔ ∃ e ∈ E', e ≤ prefSum b l ∧ prefSum b l - e = x) := by
-  sorry
+  have hcut : ∀ x ∈ R, ∃ l u, l < j ∧ u < T ∧ u ∉ subseqSums' b ∧ J < l ∧ x + u = prefSum b l := by
+    intro x hx
+    have hx_min := Finset.min'_le R x hx
+    have hx_max := Finset.le_max' R x hx
+    obtain ⟨l, hlj, u, huT, hxu⟩ :=
+      central_cut hb hT (by omega : T ≤ x) (by omega : x + T ≤ prefSum b j) (hR_miss x hx)
+    have hJl : J < l := by
+      have hlt : prefSum b J < prefSum b l := by omega
+      by_contra hle
+      exact absurd (prefSum_mono b (Nat.le_of_not_lt hle)) (not_le.mpr hlt)
+    have hu_not : u ∉ subseqSums' b := by
+      intro hu_sub
+      have hu_prefl : u ∈ prefixSums b l :=
+        prefixSums_mono (le_of_lt hJl) (hJ_cov u huT hu_sub)
+      have hx_prefl : x ∈ prefixSums b l :=
+        (mem_prefixSums_iff_compl b l x).mpr ⟨by omega, by rwa [show prefSum b l - x = u by omega]⟩
+      exact hR_miss x hx (prefixSums_mono (le_of_lt hlj) hx_prefl)
+    exact ⟨l, u, hlj, huT, hu_not, hJl, hxu⟩
+  set x₀ := R.min' hR
+  have hx₀ : x₀ ∈ R := Finset.min'_mem R hR
+  obtain ⟨l, u₀, hlj, hu₀T, hu₀_not, hJl, hx₀_eq⟩ := hcut x₀ hx₀
+  have hdiff_gt : ∀ {a c : ℕ}, J < a → a < c → 3 * h < prefSum b c - prefSum b a := by
+    intro a c hJa hac
+    have hsum := Finset.sum_range_add_sum_Ico b (le_of_lt hac)
+    have ha_mem : a ∈ Finset.Ico a c := Finset.mem_Ico.mpr ⟨le_rfl, hac⟩
+    have hle := Finset.single_le_sum (f := b) (fun _ _ => Nat.zero_le _) ha_mem
+    change prefSum b a + ∑ i ∈ Finset.Ico a c, b i = prefSum b c at hsum
+    have hba : 3 * h < b a := lt_of_lt_of_le hJ_big (hb (le_of_lt hJa))
+    omega
+  have h_same : ∀ y ∈ R, ∃ u < T, u ∉ subseqSums' b ∧ y + u = prefSum b l := by
+    intro y hy
+    obtain ⟨l', u', _, hu'T, hu'_not, hJl', hy_eq⟩ := hcut y hy
+    have hl'l : l' = l := by
+      by_contra hne
+      rcases lt_or_gt_of_ne hne with hlt | hgt
+      · have hgap := hdiff_gt hJl' hlt
+        have hu₀_le := hH_le u₀ hu₀T hu₀_not
+        have hy_ge := Finset.min'_le R y hy
+        omega
+      · have hgap := hdiff_gt hJl hgt
+        have hu'_le := hH_le u' hu'T hu'_not
+        have hy_ge := Finset.min'_le R y hy
+        have hy_le := Finset.le_max' R y hy
+        omega
+    exact ⟨u', hu'T, hu'_not, hl'l ▸ hy_eq⟩
+  let E' := R.image (fun x => prefSum b l - x)
+  refine ⟨l, hJl, hlj, E', ⟨hlj, hR.image _, ?_, ?_⟩, ?_, by omega, ?_⟩
+  · intro e he
+    rcases Finset.mem_image.mp he with ⟨x, hxR, rfl⟩
+    obtain ⟨u, huT, hu_not, hxu⟩ := h_same x hxR
+    rw [Finset.mem_filter, Finset.mem_range]
+    have heu : prefSum b l - x = u := by omega
+    rw [heu]
+    exact ⟨huT, hu_not⟩
+  · intro e he
+    rcases Finset.mem_image.mp he with ⟨x, hxR, rfl⟩
+    obtain ⟨u, _, _, hxu⟩ := h_same x hxR
+    refine ⟨by omega, ?_⟩
+    rw [show prefSum b l - (prefSum b l - x) = x by omega]
+    exact hR_miss x hxR
+  · refine Finset.card_image_of_injOn fun x₁ hx₁ x₂ hx₂ heq => ?_
+    obtain ⟨u₁, _, _, h₁⟩ := h_same x₁ hx₁
+    obtain ⟨u₂, _, _, h₂⟩ := h_same x₂ hx₂
+    omega
+  · intro x
+    constructor
+    · intro hxR
+      obtain ⟨u, _, _, hxu⟩ := h_same x hxR
+      exact ⟨prefSum b l - x, Finset.mem_image_of_mem _ hxR, by omega, by omega⟩
+    · rintro ⟨e, he, _, rfl⟩
+      rcases Finset.mem_image.mp he with ⟨y, hyR, rfl⟩
+      obtain ⟨u, _, _, hyu⟩ := h_same y hyR
+      rwa [show prefSum b l - (prefSum b l - y) = y by omega]
 
 /-- One state transition (distinct or normalized constant): given any target cutoff `M₁`, there
 exists `M` such that every normalized state `(j, N, E)` with `j ≥ M` transitions to a normalized
