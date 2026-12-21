@@ -1272,6 +1272,91 @@ class MissingImportsTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("note_missing_instances", r)
         self.assertNotIn("uses_outside_imports", r)
 
+    async def test_missing_imports_and_instances_prioritize_non_mathlib_and_cap_size(self):
+        """Fix Cycle 36: non-Mathlib/core modules and implicit instances are prioritized
+        and preserved (e.g. FormalConjecturesForMathlib.*), while Mathlib/core instances
+        and huge module/uses lists are capped so the response stays compact."""
+        import json
+
+        rows = []
+        # 30 Mathlib/core modules, each with 8 uses and 2 implicit instances
+        for i in range(30):
+            mod = f"Mathlib.Mod{i:02d}" if i < 25 else f"Init.Mod{i:02d}"
+            for j in range(8):
+                rows.append({"decl": "thm", "name": f"c_{i}_{j}", "module": mod})
+            rows.append({
+                "decl": f"thm_{i}", "name": f"Mathlib.inst_{i}_a", "module": mod,
+                "instance": True, "type": "X" * 220,
+                "instead": ["a1", "a2", "a3", "a4"],
+            })
+            rows.append({
+                "decl": "thm", "name": f"Mathlib.inst_{i}_b", "module": mod,
+                "instance": True, "type": "SmallClass α",
+            })
+        # Non-Mathlib FormalConjecturesForMathlib instance used across 5 decls
+        for d in ["thm_a", "thm_b", "thm_c", "thm_d", "thm_e"]:
+            rows.append({
+                "decl": d, "name": "fact_finrank_euclideanSpace_fin_two",
+                "module": "FormalConjecturesForMathlib.Geometry.«2d»",
+                "instance": True, "type": "Fact (Module.finrank ℝ Pt = 2)", "instead": [],
+            })
+
+        server = SimpleNamespace(request=AsyncMock(return_value={
+            "ok": True, "passed": True, "messages": [], "decls": [], "uses_outside_imports": rows,
+        }))
+        src = "import Mathlib\n\ntheorem thm : True := trivial\n"
+        with patch.object(main, "lean", server, create=True):
+            r = await main.check(src, suggest=False, imports=["Mathlib.Tactic"])
+
+        # Non-Mathlib module appears first in missing_imports; total modules & uses are capped.
+        self.assertEqual(r["missing_imports"][0]["module"], "FormalConjecturesForMathlib.Geometry.«2d»")
+        self.assertEqual(len(r["missing_imports"]), main._MAX_MISSING_IMPORTS)
+        self.assertEqual(r["missing_imports_omitted"], 31 - main._MAX_MISSING_IMPORTS)
+        std_entry = r["missing_imports"][1]
+        self.assertEqual(len(std_entry["uses"]), main._MAX_MISSING_IMPORT_USES)
+        self.assertIn("uses_more", std_entry)
+
+        # Non-Mathlib FormalConjecturesForMathlib instance is preserved; standard instances omitted.
+        self.assertEqual(len(r["missing_instances"]), 1)
+        inst = r["missing_instances"][0]
+        self.assertEqual(inst["name"], "fact_finrank_euclideanSpace_fin_two")
+        self.assertEqual(inst["used_by"], ["thm_a", "thm_b", "thm_c"])
+        self.assertEqual(inst["used_by_more"], 2)
+        self.assertEqual(r["missing_instances_omitted"], 60)
+        self.assertIn("60 standard/excess", r["note_missing_instances"])
+        self.assertLess(len(json.dumps(r, ensure_ascii=False).encode("utf-8")), 6144)
+
+    async def test_missing_instances_caps_standard_mathlib_only_payload(self):
+        """When only Mathlib/core instances exist, cap count, `type`, `instead`, and `used_by`."""
+        import json
+
+        rows = []
+        for i in range(40):
+            mod = f"Mathlib.Group.M{i:02d}"
+            for d in ["d1", "d2", "d3", "d4", "d5"]:
+                rows.append({
+                    "decl": d, "name": f"inst_{i:02d}", "module": mod,
+                    "instance": True, "type": "T" * 240,
+                    "instead": ["i1", "i2", "i3", "i4", "i5"],
+                })
+        server = SimpleNamespace(request=AsyncMock(return_value={
+            "ok": True, "passed": True, "messages": [], "decls": [], "uses_outside_imports": rows,
+        }))
+        src = "import Mathlib\n\ntheorem d1 : True := trivial\n"
+        with patch.object(main, "lean", server, create=True):
+            r = await main.check(src, suggest=False, imports=["Mathlib.Tactic"])
+
+        self.assertEqual(len(r["missing_instances"]), main._MAX_STD_INSTANCES)
+        self.assertEqual(r["missing_instances_omitted"], 40 - main._MAX_STD_INSTANCES)
+        first = r["missing_instances"][0]
+        self.assertEqual(len(first["type"]), main._MAX_INSTANCE_TYPE_LEN)
+        self.assertTrue(first["type"].endswith("..."))
+        self.assertEqual(first["instead"], ["i1", "i2", "i3"])
+        self.assertEqual(first["instead_more"], 2)
+        self.assertEqual(first["used_by"], ["d1", "d2", "d3"])
+        self.assertEqual(first["used_by_more"], 2)
+        self.assertLess(len(json.dumps(r, ensure_ascii=False).encode("utf-8")), 6144)
+
     async def test_check_prepends_imports_when_snippet_has_none_and_shifts_lines(self):
         """Fix Cycle 29 (Erdős 111 memo-mover): a snippet without `import` lines gets
         `imports` prepended so Lean's `restrictToImports` keeps their instances/lemmas,

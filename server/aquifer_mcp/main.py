@@ -1979,12 +1979,49 @@ def unrelated_outside(r: dict) -> None:
             del m["outside_imports"]
 
 
+_STD_MODULE_PREFIXES = ("Mathlib.", "Init.", "Std.", "Lean.", "Batteries.")
+_STD_MODULE_ROOTS = {"Mathlib", "Init", "Std", "Lean", "Batteries"}
+_MAX_MISSING_IMPORTS = 15
+_MAX_MISSING_IMPORT_USES = 3
+_MAX_NON_STD_INSTANCES = 15
+_MAX_STD_INSTANCES = 2
+_MAX_INSTANCE_TYPE_LEN = 160
+_MAX_INSTANCE_LIST_LEN = 3
+
+
+def _is_std_module(mod: str) -> bool:
+    return mod in _STD_MODULE_ROOTS or mod.startswith(_STD_MODULE_PREFIXES)
+
+
+def _cap_list(items: list[str], limit: int) -> tuple[list[str], int]:
+    if len(items) <= limit:
+        return items, 0
+    return items[:limit], len(items) - limit
+
+
+def _compact_instance(v: dict) -> dict:
+    out: dict = {"name": v["name"], "module": v["module"]}
+    if (t := v.get("type")):
+        out["type"] = t if len(t) <= _MAX_INSTANCE_TYPE_LEN else t[: _MAX_INSTANCE_TYPE_LEN - 3] + "..."
+    if (instead := v.get("instead")):
+        kept, more = _cap_list(list(instead), _MAX_INSTANCE_LIST_LEN)
+        out["instead"] = kept
+        if more:
+            out["instead_more"] = more
+    used_by, more = _cap_list(sorted(v["used_by"]), _MAX_INSTANCE_LIST_LEN)
+    out["used_by"] = used_by
+    if more:
+        out["used_by_more"] = more
+    return out
+
+
 def missing_imports(r: dict, only: list[str] | None,
                     extra_decls: list[str] | None = None) -> None:
     """With `check(imports=…)`, `uses_outside_imports` is judged against those modules: report it
     as the imports to add (`missing_imports`: module → constants), for the declarations in `only`
     (and their `included_private` helpers / local definitions) when given. Implicit typeclass
-    instances from excluded modules are also surfaced in `missing_instances` (Erdős 91 Finish #5).
+    instances from excluded modules are also surfaced in `missing_instances` (Erdős 91 Finish #5),
+    prioritizing non-Mathlib/core modules and bounding response size (Fix Cycle 36).
     Not a `verify` warning, so no `note_outside`."""
     rows = r.pop("uses_outside_imports", None) or []
     if only:
@@ -2003,14 +2040,42 @@ def missing_imports(r: dict, only: list[str] | None,
             })
             if x.get("decl") and x["decl"] not in entry["used_by"]:
                 entry["used_by"].append(x["decl"])
-    r["missing_imports"] = [{"module": m, "uses": sorted(set(ns))} for m, ns in sorted(by_module.items())]
+
+    ranked_modules = sorted(
+        ((m, sorted(set(ns))) for m, ns in by_module.items()),
+        key=lambda item: (1 if _is_std_module(item[0]) else 0, -len(item[1]), item[0]),
+    )
+    kept_modules = ranked_modules[:_MAX_MISSING_IMPORTS]
+    missing_imp_entries = []
+    for m, ns in kept_modules:
+        uses, more = _cap_list(ns, _MAX_MISSING_IMPORT_USES)
+        entry: dict = {"module": m, "uses": uses}
+        if more:
+            entry["uses_more"] = more
+        missing_imp_entries.append(entry)
+    r["missing_imports"] = missing_imp_entries
+    if len(ranked_modules) > _MAX_MISSING_IMPORTS:
+        r["missing_imports_omitted"] = len(ranked_modules) - _MAX_MISSING_IMPORTS
+
     if insts:
-        r["missing_instances"] = [dict(v, used_by=sorted(v["used_by"])) for _, v in sorted(insts.items())]
-        r["note_missing_instances"] = (
+        non_std = [v for _, v in sorted(insts.items()) if not _is_std_module(v["module"])]
+        std = sorted(
+            (v for v in insts.values() if _is_std_module(v["module"])),
+            key=lambda v: (-len(v["used_by"]), v["name"]),
+        )
+        kept_insts = non_std[:_MAX_NON_STD_INSTANCES] if non_std else std[:_MAX_STD_INSTANCES]
+        omitted_insts = len(insts) - len(kept_insts)
+        r["missing_instances"] = [_compact_instance(v) for v in kept_insts]
+        if omitted_insts > 0:
+            r["missing_instances_omitted"] = omitted_insts
+        note = (
             "declarations rely on implicit typeclass instance(s) from modules outside `imports`: "
             "without those imports, typeclass synthesis will fail unless you add the import or "
             "provide the instance locally (e.g. `have : <type> := ...`)"
         )
+        if omitted_insts > 0:
+            note += f" ({omitted_insts} standard/excess instance(s) omitted; add `missing_imports` first)"
+        r["note_missing_instances"] = note
 
 
 def opens_in_effect(r: dict, file: str, only: list[str] | None) -> None:
