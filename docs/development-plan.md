@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-21（**[ふりかえり 19](retro/2026-12-21.md) 完了**（Erdős 124・348・126＋Plan 論文ファースト・数値探索上限・ポーリング禁止・`metrics.py` `s_t`/`poll` 監視を反映）。Erdős 116 `variants.log` が **`PALOMAR-2026-12-21-000007`** として正式登録。次は改修の周 34 と 116 上流 PR）
+最終更新: 2026-12-21（**改修の周 34 完了**（候補 2 件 → 0 件、`search_regress.py` 33/33 回復・`memo_overlay` 偽陽性 module docstring 警告解消）。Erdős 116 `variants.log` が **`PALOMAR-2026-12-21-000007`** として正式登録。次は 116 上流 PR、その後 `[1/3 規則]`）
 
 ## 目標と今の進め方
 
@@ -27,15 +27,12 @@
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [19 回目](retro/2026-12-21.md)）。
 
 1. 次（1 セッション 1 仕事）:
-   - **改修の周 34**（`aquifer-fixer`、`Model="flash"`）: 下の 2 件（`[1|2] [Try]` `search_regress.py` 32/33 後退 `AquiferMemo.sum_wt` の回復、`[2|0]` `memo_overlay` 偽陽性 `more than one module docstring` 警告の修正。いずれも次の問題の前に実施）。
-   - **別セッション**: Erdős 116 `variants.log`（`PALOMAR-2026-12-21-000007`）の上流 `formal-conjectures` PR 作成（[dogfood/PUBLISH.md](../dogfood/PUBLISH.md) §3）。
-   - **その後**: 次サイクル **`[1/3 規則]`**（`search(source="erdos:unproven:127")` から選定）。
+   - **Erdős 116 `variants.log`（`PALOMAR-2026-12-21-000007`）の上流 `formal-conjectures` PR 作成**（[dogfood/PUBLISH.md](../dogfood/PUBLISH.md) §3）。
+   - **別セッション（その後）**: 次サイクル **`[1/3 規則]`**（`search(source="erdos:unproven:127")` から選定）。
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
-- `[1|2]` `[Try]` +14 メモ追加後（835 件）の `search_regress.py` で `"weighted sum over subsets of a finset with weight p^|S| (1-p)^(|U|-|S|)"` が Mathlib `Finset.weightedVSub*` に押し出され `AquiferMemo.sum_wt` が `within: 5` 落ち（33/33 → 32/33。周 33 の `MEMO_MIN_REL_COV`/`MEMO_MIN_COV` ゲート境界またはランキングを調整し、測度論・totient 抑止と全 `AquiferMemo.*` 期待ケース 33/33 を両立させる）
-- `[2|0]` 未ビルド新規/更新メモを `memo_overlay` で読み込む `check` で双方の `/-! ... -/` により `more than one module docstring` 偽陽性スタイル警告が出る（Erdős 124・126。**回数 2 到達、次の問題の前に改修**）
-- （周 19〜33 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)）。
+- なし（周 19〜34 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)）。
 
 ### 投稿の進行
 

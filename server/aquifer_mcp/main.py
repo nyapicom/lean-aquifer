@@ -2227,6 +2227,67 @@ def _close_open_scopes(open_at_end: list[str]) -> list[str]:
     return closers
 
 
+def _neutralize_module_docstrings(src: str) -> str:
+    """Turn `/-!` module docstrings into plain `/- ` block comments, keeping exact line counts."""
+    if "/-!" not in src:
+        return src
+    out: list[str] = []
+    i, n = 0, len(src)
+    while i < n:
+        c = src[i]
+        if src.startswith("--", i):
+            j = src.find("\n", i)
+            end = n if j < 0 else j + 1
+            out.append(src[i:end])
+            i = end
+        elif c == '"':
+            j = i + 1
+            while j < n and src[j] != '"':
+                j += 2 if src[j] == "\\" else 1
+            end = min(j + 1, n)
+            out.append(src[i:end])
+            i = end
+        elif c == "'" and (i == 0 or not (src[i - 1].isalnum() or src[i - 1] in "_'?!»")):
+            if i + 2 < n and src[i + 1] not in ("\\", "'", "\n") and src[i + 2] == "'":
+                out.append(src[i : i + 3])
+                i += 3
+                continue
+            if i + 3 < n and src[i + 1] == "\\" and src[i + 3] == "'":
+                out.append(src[i : i + 4])
+                i += 4
+                continue
+            out.append(c)
+            i += 1
+        elif c == "«":
+            j = src.find("»", i + 1)
+            end = n if j < 0 else j + 1
+            out.append(src[i:end])
+            i = end
+        elif src.startswith("/-", i):
+            if src.startswith("/-!", i):
+                out.append("/- ")
+                i += 3
+            else:
+                out.append("/-")
+                i += 2
+            depth = 1
+            body_start = i
+            while i < n and depth:
+                if src.startswith("/-", i):
+                    depth += 1
+                    i += 2
+                elif src.startswith("-/", i):
+                    depth -= 1
+                    i += 2
+                else:
+                    i += 1
+            out.append(src[body_start:i])
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
 def _prepare_memo_overlay(
     work_sent: str,
     orig_path: Path | None,
@@ -2334,7 +2395,7 @@ def _prepare_memo_overlay(
         closing_lines = _close_open_scopes(m_layout["open_at_end"]) if m_layout.get("open_at_end") else []
         lines_out.append("section")
         body_start = len(lines_out) + 1
-        lines_out.extend(m_body_skipped.split("\n"))
+        lines_out.extend(_neutralize_module_docstrings(m_body_skipped).split("\n"))
         body_end = len(lines_out)
         lines_out.extend(closing_lines)
         lines_out.append("end")

@@ -480,3 +480,36 @@ class MemoAndAliasTests(unittest.IsolatedAsyncioTestCase):
         res = [r["name"] for r in await idx.search(
             None, "weighted sum over subsets of a finset with weight p^|S| (1-p)^(|U|-|S|)", 5)]
         self.assertIn("AquiferMemo.sum_wt", res[:3])
+
+    async def test_imported_scope_keeps_bm25_order_for_multi_clause_queries(self):
+        # Imported scope intentionally lowers the coverage floor (`MEMO_MIN_COV`) for multi-clause
+        # queries; sorting `imported` strictly by raw coverage must not bury a crisp BM25 match
+        # (`cross_eq_sum`) behind imported entries matching more common words of the other clause.
+        mathlib_docs = [
+            {"name": f"Finset.disjoint_part_{i}", "corpus": "compfiles", "status": "proved",
+             "module": "M", "doc": "Disjoint union of parts of given size."}
+            for i in range(4)
+        ]
+        imported_memos = [
+            {"name": "AquiferMemo.cross_eq_sum", "corpus": "memo", "status": "proved",
+             "module": "AquiferMemo.InducedDensity",
+             "doc": "`cross G A B` as the sum over `a ∈ A` of neighbours."},
+            {"name": "AquiferMemo.exists_disjoint_parts", "corpus": "memo", "status": "proved",
+             "module": "AquiferMemo.InducedFree",
+             "doc": "`n` pairwise disjoint subsets of `S`, each of size `t`."},
+            {"name": "AquiferMemo.pairs_union", "corpus": "memo", "status": "proved",
+             "module": "AquiferMemo.InducedFree",
+             "doc": "Pairs in a disjoint union: inside `A`, `B`, and cross pairs."},
+            {"name": "AquiferMemo.greedy_embed_or_pair", "corpus": "memo", "status": "proved",
+             "module": "AquiferMemo.InducedFree",
+             "doc": "Given pairwise disjoint parts of given size, disjoint `A, B` exist."},
+            {"name": "AquiferMemo.induced_parts_size", "corpus": "memo", "status": "proved",
+             "module": "AquiferMemo.InducedFree",
+             "doc": "Disjoint union of parts of given size exists for subsets."},
+        ]
+        idx = NLIndex()
+        idx.load(mathlib_docs + imported_memos)
+        res = [r["name"] for r in await idx.search(
+            None, "cross G A B over a disjoint union of parts is the sum; exists disjoint parts of given size",
+            5, imports=["AquiferMemo.InducedDensity", "AquiferMemo.InducedFree"])]
+        self.assertIn("AquiferMemo.cross_eq_sum", res[:5])

@@ -2326,3 +2326,83 @@ class MemoOverlayTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(seen_mods[0], ("FormalConjectures.ErdosProblems.864", "Mathlib"))
             self.assertLess(seen_files[0].index("theorem child_new"), seen_files[0].index("theorem parent_thm"))
             self.assertEqual(r["decl_counts"], {"L1": 1})
+
+    def test_neutralize_module_docstrings_preserves_strings_comments_and_lines(self):
+        src = "\n".join([
+            "/-! top doc -/",
+            "/-!-/",
+            'def s : String := "/-! in string -/"',
+            "def c : Char := '\"'",
+            'def s2 : String := "/-! after char quote -/"',
+            "-- /-! in line comment",
+            "/- outer /-! nested -/ -/",
+            "/-- doc /-! nested -/ -/",
+            "def «/-!» : Nat := 0",
+            "/-!",
+            "multi-line section doc",
+            "-/",
+        ])
+        out = main._neutralize_module_docstrings(src)
+        self.assertEqual(out.count("\n"), src.count("\n"))
+        lines = out.split("\n")
+        self.assertEqual(lines[0], "/-  top doc -/")
+        self.assertEqual(lines[1], "/- -/")
+        self.assertEqual(lines[2], 'def s : String := "/-! in string -/"')
+        self.assertEqual(lines[4], 'def s2 : String := "/-! after char quote -/"')
+        self.assertEqual(lines[5], "-- /-! in line comment")
+        self.assertEqual(lines[6], "/- outer /-! nested -/ -/")
+        self.assertEqual(lines[7], "/-- doc /-! nested -/ -/")
+        self.assertEqual(lines[8], "def «/-!» : Nat := 0")
+        self.assertEqual(lines[9], "/- ")
+
+    async def test_check_overlay_neutralizes_memo_module_docstrings_keeping_work_lines(self):
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            proj = Path(d) / "served"
+            memo_src = Path(d) / "Memo"
+            proj.mkdir()
+            memo_src.mkdir()
+            os.symlink(memo_src, proj / "AquiferMemo")
+            (memo_src / "DocTopic.lean").write_text(
+                "import Mathlib.Tactic\n\n"
+                "/-! memo top doc -/\n\n"
+                "namespace AquiferMemo\n"
+                "/-! memo section doc -/\n"
+                "theorem doc_helper : True := trivial\n"
+                "end AquiferMemo\n",
+                encoding="utf-8",
+            )
+            work = Path(d) / "Work.lean"
+            work.write_text(
+                "import Mathlib\n"
+                "import AquiferMemo.DocTopic\n\n"
+                "/-! work doc -/\n\n"
+                "theorem work_thm : True := by\n"
+                "  norm_num\n",
+                encoding="utf-8",
+            )
+            captured = {}
+
+            def answer(req):
+                captured.update(req)
+                lines = req["file"].split("\n")
+                norm_ln = next(i + 1 for i, l in enumerate(lines) if "norm_num" in l)
+                return {
+                    "ok": True,
+                    "passed": False,
+                    "messages": [{"severity": "error", "line": norm_ln, "column": 2, "text": "unsolved goals"}],
+                    "decls": [{"name": "work_thm", "kind": "theorem", "line": norm_ln - 1, "trust": "rejected", "axioms": []}],
+                }
+
+            srv = SimpleNamespace(project=str(proj), served_modules=["Mathlib", "AquiferMemo"], request=AsyncMock(side_effect=answer))
+            with patch.object(main, "lean", srv, create=True), \
+                    patch.dict(main.source_roots, {"memo": str(proj)}), \
+                    patch.dict("os.environ", {"AQUIFER_CHECK_SUGGESTIONS": "off"}):
+                r = await main.check(str(work), only=["work_thm"], suggest=False)
+            self.assertEqual(r["memo_overlay"], ["AquiferMemo.DocTopic"])
+            overlaid_prefix, work_tail = captured["file"].split("end\n", 1)
+            self.assertNotIn("/-!", overlaid_prefix)
+            self.assertIn("/-  memo top doc -/", overlaid_prefix)
+            self.assertIn("/-  memo section doc -/", overlaid_prefix)
+            self.assertIn("/-! work doc -/", work_tail)
+            self.assertEqual([m["line"] for m in r["messages"]], [7])
