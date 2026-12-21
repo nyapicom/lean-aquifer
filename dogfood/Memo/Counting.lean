@@ -762,4 +762,34 @@ theorem abel_sum_pow_two_inv (c : ℕ → ℝ) (J : ℕ) :
       rw [hpow]
       ring
 
+/-- Every natural number `m` admits a triangular-number decomposition `m = n.choose 2 + r`
+with `1 ≤ n` and `r < n`. Use to represent `m` edges as a clique `K_n` plus `r < n` extra
+edges. -/
+theorem exists_choose_two_add (m : ℕ) :
+    ∃ n r : ℕ, 1 ≤ n ∧ r < n ∧ m = n.choose 2 + r := by
+  induction m with
+  | zero => exact ⟨1, 0, le_rfl, zero_lt_one, by simp⟩
+  | succ m ih =>
+    rcases ih with ⟨n, r, hn, hr, hm⟩
+    by_cases h : r + 1 < n
+    · exact ⟨n, r + 1, hn, h, by omega⟩
+    · have hrn : r + 1 = n := by omega
+      refine ⟨n + 1, 0, by omega, by omega, ?_⟩
+      have hch : (n + 1).choose 2 = n + n.choose 2 := by
+        simpa using Nat.choose_succ_succ' n 1
+      omega
+
+/-- Real upper bound on `sSup S` for a set `S : Set ℕ`: if `0 ≤ B` and every `k ∈ S`
+satisfies `(k : ℝ) ≤ B`, then `((sSup S : ℕ) : ℝ) ≤ B`. Use when bounding an extremal
+`ℕ`-valued `sSup` (such as `Erdos*.f m`) by a nonnegative real expression `B`. -/
+theorem nat_sSup_cast_le {S : Set ℕ} {B : ℝ} (hB : 0 ≤ B)
+    (hS : ∀ k ∈ S, (k : ℝ) ≤ B) :
+    ((sSup S : ℕ) : ℝ) ≤ B := by
+  rcases S.eq_empty_or_nonempty with rfl | hne
+  · simpa using hB
+  · have hbdd : BddAbove S := by
+      refine ⟨⌈B⌉₊, fun k hk => ?_⟩
+      exact Nat.cast_le.mp ((hS k hk).trans (Nat.le_ceil B))
+    exact hS (sSup S) (Nat.sSup_mem hne hbdd)
+
 end AquiferMemo

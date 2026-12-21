@@ -10,7 +10,9 @@ import Mathlib.Combinatorics.SimpleGraph.Bipartite
 import Mathlib.Combinatorics.SimpleGraph.Coloring.Vertex
 import Mathlib.Combinatorics.SimpleGraph.Finsubgraph
 import Mathlib.Combinatorics.SimpleGraph.Subgraph
+import Mathlib.Combinatorics.SimpleGraph.Sum
 import Mathlib.Data.Finset.Max
+import Mathlib.Order.CompletePartialOrder
 import Mathlib.Tactic
 
 /-! General lemmas on simple graphs: leaf existence, independent sets in acyclic graphs,
@@ -612,5 +614,86 @@ theorem exists_bipartite_subgraph_ncard_sdiff_le_of_shift_proj {α : Type*} {W :
     _ = t * n + 2 * A.card * n := by ring
     _ ≤ t * n + 2 * (2 * n / t) * n := by
         gcongr
+
+/-- The edge count (`Set.ncard`) of a disjoint union `G ⊕g H` of finite simple graphs is the
+sum of the edge counts of `G` and `H`. Use to compute edge counts of block-disjoint graph
+constructions without `DecidableRel` instances. -/
+theorem ncard_edgeSet_sum {V W : Type*} [Finite V] [Finite W]
+    (G : SimpleGraph V) (H : SimpleGraph W) :
+    (G ⊕g H).edgeSet.ncard = G.edgeSet.ncard + H.edgeSet.ncard := by
+  have h1 : (G ⊕g H).edgeSet.encard = G.edgeSet.encard + H.edgeSet.encard := by
+    simp only [Set.encard, ← ENat.card_sum]
+    exact ENat.card_congr (SimpleGraph.edgeSetSumEquiv)
+  rw [← ENat.natCast_inj]
+  rw [Set.coe_ncard_eq_encard, Nat.cast_add, Set.coe_ncard_eq_encard, Set.coe_ncard_eq_encard]
+  exact h1
+
+/-- The complete graph `⊤` on a finite vertex type `V` has `(Fintype.card V).choose 2` edges
+in `Set.ncard`. Use when counting edges of a clique without needing `DecidableRel`. -/
+theorem ncard_edgeSet_top (V : Type*) [Fintype V] :
+    (⊤ : SimpleGraph V).edgeSet.ncard = (Fintype.card V).choose 2 := by
+  classical
+  rw [← SimpleGraph.coe_edgeFinset (⊤ : SimpleGraph V), Set.ncard_coe_finset]
+  exact SimpleGraph.card_edgeFinset_top_eq_card_choose_two
+
+/-- The complete bipartite graph `completeBipartiteGraph V W` on finite vertex
+types has `Fintype.card V * Fintype.card W` edges in `Set.ncard`. Use when counting edges of a
+complete bipartite summand without needing `DecidableRel`. -/
+theorem ncard_edgeSet_completeBipartiteGraph (V W : Type*) [Fintype V] [Fintype W] :
+    (completeBipartiteGraph V W).edgeSet.ncard =
+      Fintype.card V * Fintype.card W := by
+  rw [Set.ncard_def, SimpleGraph.encard_edgeSet_completeBipartiteGraph]
+  simp
+
+/-- Mantel / Turán edge bound for bipartite simple graphs in `Set.ncard` form:
+every bipartite simple graph `H` on a finite vertex type `V` satisfies
+`4 * H.edgeSet.ncard ≤ Fintype.card V ^ 2`. Use to bound the edges of a bipartite subgraph in
+`ℕ` (or cast to `ℝ`) directly from `H.IsBipartite`. -/
+theorem four_mul_ncard_edgeSet_le_of_isBipartite {V : Type*} [Fintype V]
+    {H : SimpleGraph V} (hH : H.IsBipartite) :
+    4 * H.edgeSet.ncard ≤ Fintype.card V ^ 2 := by
+  have h := hH.four_mul_encard_edgeSet_le
+  rw [← Set.coe_ncard_eq_encard] at h
+  simp only [ENat.card_eq_coe_fintype_card] at h
+  exact_mod_cast h
+
+/-- Any subgraph `H ≤ G₁ ⊕g G₂` of a disjoint union of simple graphs splits as the disjoint
+union of its restrictions `H.comap Sum.inl` and `H.comap Sum.inr`. Use to decompose a subgraph
+of a disjoint-union construction into independent components. -/
+theorem eq_sum_of_le_sum {V W : Type*} {G₁ : SimpleGraph V} {G₂ : SimpleGraph W}
+    {H : SimpleGraph (V ⊕ W)} (hH : H ≤ G₁ ⊕g G₂) :
+    H = (H.comap Sum.inl) ⊕g (H.comap Sum.inr) := by
+  ext x y
+  rcases x with x | x <;> rcases y with y | y <;> simp only [SimpleGraph.sum_adj, SimpleGraph.comap_adj]
+  · constructor
+    · intro h
+      exact False.elim (by simpa using hH h)
+    · intro h
+      exact False.elim h
+  · constructor
+    · intro h
+      exact False.elim (by simpa using hH h)
+    · intro h
+      exact False.elim h
+
+/-- A bipartite subgraph `H ≤ G₁ ⊕g G₂` of a disjoint union restricts to bipartite subgraphs
+`H.comap Sum.inl ≤ G₁` and `H.comap Sum.inr ≤ G₂` whose edge counts sum to `H.edgeSet.ncard`.
+Use to reduce bipartite subgraph edge bounds on a disjoint union to its summands. -/
+theorem isBipartite_and_ncard_edgeSet_of_le_sum {V W : Type*} [Finite V] [Finite W]
+    {G₁ : SimpleGraph V} {G₂ : SimpleGraph W} {H : SimpleGraph (V ⊕ W)}
+    (hH : H ≤ G₁ ⊕g G₂) (hB : H.IsBipartite) :
+    H.comap Sum.inl ≤ G₁ ∧ H.comap Sum.inr ≤ G₂ ∧
+      (H.comap Sum.inl).IsBipartite ∧ (H.comap Sum.inr).IsBipartite ∧
+      H.edgeSet.ncard =
+        (H.comap Sum.inl).edgeSet.ncard + (H.comap Sum.inr).edgeSet.ncard := by
+  have heq := eq_sum_of_le_sum hH
+  have hBsum : (H.comap Sum.inl).IsBipartite ∧ (H.comap Sum.inr).IsBipartite := by
+    rw [heq] at hB
+    exact (SimpleGraph.colorable_sum).mp hB
+  refine ⟨fun u v h => ?_, fun u v h => ?_, hBsum.1, hBsum.2, ?_⟩
+  · simpa using hH h
+  · simpa using hH h
+  · conv_lhs => rw [heq]
+    exact ncard_edgeSet_sum _ _
 
 end AquiferMemo

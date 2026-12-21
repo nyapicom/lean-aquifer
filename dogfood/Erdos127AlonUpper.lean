@@ -1,8 +1,7 @@
-/-
-次: Work 節 1（SimpleGraph disjoint union / complete / completeBipartite / bipartite edge bounds、6 sorry）→ 節 2（triangular decomposition・algebra・construction、4 sorry）を `lean-worker`（`Model="flash"`）へ順に委譲し、Finish（`memo-mover` で一般補題を `AquiferMemo.SimpleGraph` 等へ抽出 → `verify L1`、上流登録済みのため投稿見送り）。
--/
 import Mathlib
 import FormalConjectures.ErdosProblems.«127»
+import AquiferMemo.Counting
+import AquiferMemo.SimpleGraph
 
 /-!
 # Erdős Problem 127 (`erdos_127.variants.alon_upper`)
@@ -37,97 +36,6 @@ open SimpleGraph
 
 namespace Erdos127AlonUpper
 
--- ### Section 1: Edge counts and bipartite bounds on disjoint unions of simple graphs
-
-/-- The edge count (`Set.ncard`) of a disjoint union `G ⊕g H` of finite simple graphs is the
-sum of the edge counts of `G` and `H`. -/
-lemma ncard_edgeSet_sum {V W : Type*} [Finite V] [Finite W]
-    (G : SimpleGraph V) (H : SimpleGraph W) :
-    (G ⊕g H).edgeSet.ncard = G.edgeSet.ncard + H.edgeSet.ncard := by
-  have h1 : (G ⊕g H).edgeSet.encard = G.edgeSet.encard + H.edgeSet.encard := by
-    simp only [Set.encard, ← ENat.card_sum]
-    exact ENat.card_congr (SimpleGraph.edgeSetSumEquiv)
-  rw [← ENat.natCast_inj]
-  rw [Set.coe_ncard_eq_encard, Nat.cast_add, Set.coe_ncard_eq_encard, Set.coe_ncard_eq_encard]
-  exact h1
-
-/-- The complete graph `⊤` on a finite vertex type `V` has `(Fintype.card V).choose 2` edges. -/
-lemma ncard_edgeSet_top (V : Type*) [Fintype V] :
-    (⊤ : SimpleGraph V).edgeSet.ncard = (Fintype.card V).choose 2 := by
-  classical
-  rw [← SimpleGraph.coe_edgeFinset (⊤ : SimpleGraph V), Set.ncard_coe_finset]
-  exact SimpleGraph.card_edgeFinset_top_eq_card_choose_two
-
-/-- The complete bipartite graph `completeBipartiteGraph V W` on finite vertex types has
-`Fintype.card V * Fintype.card W` edges. -/
-lemma ncard_edgeSet_completeBipartiteGraph (V W : Type*) [Fintype V] [Fintype W] :
-    (completeBipartiteGraph V W).edgeSet.ncard = Fintype.card V * Fintype.card W := by
-  rw [Set.ncard_def, SimpleGraph.encard_edgeSet_completeBipartiteGraph]
-  simp
-
-/-- Mantel / Turán edge bound for bipartite simple graphs in `Set.ncard` form:
-every bipartite simple graph `H` on a finite vertex type `V` satisfies
-`4 * H.edgeSet.ncard ≤ Fintype.card V ^ 2`. -/
-lemma four_mul_ncard_edgeSet_le_of_isBipartite {V : Type*} [Fintype V]
-    {H : SimpleGraph V} (hH : H.IsBipartite) :
-    4 * H.edgeSet.ncard ≤ Fintype.card V ^ 2 := by
-  have h := hH.four_mul_encard_edgeSet_le
-  rw [← Set.coe_ncard_eq_encard] at h
-  simp only [ENat.card_eq_coe_fintype_card] at h
-  exact_mod_cast h
-
-/-- Any subgraph `H ≤ G₁ ⊕g G₂` of a disjoint union of simple graphs splits as the disjoint
-union of its restrictions `H.comap Sum.inl` and `H.comap Sum.inr`. -/
-lemma eq_sum_of_le_sum {V W : Type*} {G₁ : SimpleGraph V} {G₂ : SimpleGraph W}
-    {H : SimpleGraph (V ⊕ W)} (hH : H ≤ G₁ ⊕g G₂) :
-    H = (H.comap Sum.inl) ⊕g (H.comap Sum.inr) := by
-  ext x y
-  rcases x with x | x <;> rcases y with y | y <;> simp only [SimpleGraph.sum_adj, SimpleGraph.comap_adj]
-  · constructor
-    · intro h
-      exact False.elim (by simpa using hH h)
-    · intro h
-      exact False.elim h
-  · constructor
-    · intro h
-      exact False.elim (by simpa using hH h)
-    · intro h
-      exact False.elim h
-
-/-- A bipartite subgraph `H ≤ G₁ ⊕g G₂` of a disjoint union restricts to bipartite subgraphs
-of `G₁` and `G₂` whose edge counts sum to `H.edgeSet.ncard`. -/
-lemma isBipartite_and_ncard_edgeSet_of_le_sum {V W : Type*} [Finite V] [Finite W]
-    {G₁ : SimpleGraph V} {G₂ : SimpleGraph W} {H : SimpleGraph (V ⊕ W)}
-    (hH : H ≤ G₁ ⊕g G₂) (hB : H.IsBipartite) :
-    H.comap Sum.inl ≤ G₁ ∧ H.comap Sum.inr ≤ G₂ ∧
-      (H.comap Sum.inl).IsBipartite ∧ (H.comap Sum.inr).IsBipartite ∧
-      H.edgeSet.ncard =
-        (H.comap Sum.inl).edgeSet.ncard + (H.comap Sum.inr).edgeSet.ncard := by
-  have heq := eq_sum_of_le_sum hH
-  have hBsum : (H.comap Sum.inl).IsBipartite ∧ (H.comap Sum.inr).IsBipartite := by
-    rw [heq] at hB
-    exact (SimpleGraph.colorable_sum).mp hB
-  refine ⟨fun u v h => ?_, fun u v h => ?_, hBsum.1, hBsum.2, ?_⟩
-  · simpa using hH h
-  · simpa using hH h
-  · conv_lhs => rw [heq]
-    exact ncard_edgeSet_sum _ _
-
--- ### Section 2: Triangular decomposition, analytic bound, construction, and main theorem
-
-/-- Every natural number `m` admits a triangular-number decomposition `m = n.choose 2 + r`
-with `1 ≤ n` and `r < n`. -/
-lemma exists_choose_two_add (m : ℕ) :
-    ∃ n r : ℕ, 1 ≤ n ∧ r < n ∧ m = n.choose 2 + r := by
-  sorry
-
-/-- Real upper bound on `sSup S` for a set `S : Set ℕ`: if `0 ≤ B` and every `k ∈ S`
-satisfies `(k : ℝ) ≤ B`, then `((sSup S : ℕ) : ℝ) ≤ B`. -/
-lemma nat_sSup_cast_le {S : Set ℕ} {B : ℝ} (hB : 0 ≤ B)
-    (hS : ∀ k ∈ S, (k : ℝ) ≤ B) :
-    ((sSup S : ℕ) : ℝ) ≤ B := by
-  sorry
-
 /-- Core algebraic inequality for Alon's upper bound: from the two-step triangular
 decomposition `m = n₁.choose 2 + r₁` (`r₁ < n₁`) and `r₁ = n₂.choose 2 + r₂` (`r₂ < n₂`)
 for `m ≥ 1`, the bipartite edge bound `n₁²/4 + n₂²/4 + r₂` is at most
@@ -137,7 +45,59 @@ lemma alon_upper_algebra {m n₁ r₁ n₂ r₂ : ℕ}
     (hn₂ : 1 ≤ n₂) (hr₂ : r₂ < n₂) (hr₁_eq : r₁ = n₂.choose 2 + r₂) :
     (n₁ : ℝ) ^ 2 / 4 + (n₂ : ℝ) ^ 2 / 4 + (r₂ : ℝ) ≤
       (m : ℝ) / 2 + (Real.sqrt (8 * m + 1) - 1) / 8 + 2 * (m : ℝ) ^ (1 / 4 : ℝ) := by
-  sorry
+  have hm1 : (1 : ℝ) ≤ m := by exact_mod_cast hm
+  have hn₁1 : (1 : ℝ) ≤ n₁ := by exact_mod_cast hn₁
+  have hn₂1 : (1 : ℝ) ≤ n₂ := by exact_mod_cast hn₂
+  have hr₁_lt : (r₁ : ℝ) ≤ (n₁ : ℝ) - 1 := by
+    have : r₁ + 1 ≤ n₁ := hr₁
+    have : (r₁ : ℝ) + 1 ≤ n₁ := by exact_mod_cast this
+    linarith
+  have hr₂_lt : (r₂ : ℝ) ≤ (n₂ : ℝ) - 1 := by
+    have : r₂ + 1 ≤ n₂ := hr₂
+    have : (r₂ : ℝ) + 1 ≤ n₂ := by exact_mod_cast this
+    linarith
+  have hmR : (m : ℝ) = (n₁ : ℝ) * ((n₁ : ℝ) - 1) / 2 + (r₁ : ℝ) := by
+    have h := congrArg (Nat.cast (R := ℝ)) hm_eq
+    push_cast at h
+    rw [Nat.cast_choose_two] at h
+    exact h
+  have hr₁R : (r₁ : ℝ) = (n₂ : ℝ) * ((n₂ : ℝ) - 1) / 2 + (r₂ : ℝ) := by
+    have h := congrArg (Nat.cast (R := ℝ)) hr₁_eq
+    push_cast at h
+    rw [Nat.cast_choose_two] at h
+    exact h
+  have hr₁_nn : (0 : ℝ) ≤ r₁ := Nat.cast_nonneg r₁
+  have hr₂_nn : (0 : ℝ) ≤ r₂ := Nat.cast_nonneg r₂
+  have hid : (n₁ : ℝ) ^ 2 / 4 + (n₂ : ℝ) ^ 2 / 4 + (r₂ : ℝ) =
+      (m : ℝ) / 2 + ((n₁ : ℝ) - 1) / 4 + ((n₂ : ℝ) - 1) / 4 + (r₂ : ℝ) / 2 + 1 / 2 := by
+    linarith
+  have hsqrt : 2 * (n₁ : ℝ) - 1 ≤ Real.sqrt (8 * (m : ℝ) + 1) := by
+    refine (Real.le_sqrt (by linarith) (by positivity)).mpr ?_
+    nlinarith only [hmR, hr₁_nn]
+  have hn₂_sq : ((n₂ : ℝ) - 1) ^ 2 ≤ 2 * ((n₁ : ℝ) - 1) := by
+    have h1 : ((n₂ : ℝ) - 1) ^ 2 ≤ (n₂ : ℝ) * ((n₂ : ℝ) - 1) := by nlinarith only [hn₂1]
+    linarith
+  have hn₂_pow4 : ((n₂ : ℝ) - 1) ^ 4 ≤ 16 * (m : ℝ) := by
+    have h1 : ((n₂ : ℝ) - 1) ^ 4 ≤ (2 * ((n₁ : ℝ) - 1)) ^ 2 := by
+      calc ((n₂ : ℝ) - 1) ^ 4
+          = (((n₂ : ℝ) - 1) ^ 2) ^ 2 := by ring
+        _ ≤ (2 * ((n₁ : ℝ) - 1)) ^ 2 := pow_le_pow_left₀ (sq_nonneg _) hn₂_sq 2
+    have h2 : ((n₁ : ℝ) - 1) ^ 2 ≤ (n₁ : ℝ) * ((n₁ : ℝ) - 1) := by nlinarith only [hn₁1]
+    have h3 : (n₁ : ℝ) * ((n₁ : ℝ) - 1) ≤ 2 * (m : ℝ) := by linarith
+    have h4 : (2 * ((n₁ : ℝ) - 1)) ^ 2 = 4 * ((n₁ : ℝ) - 1) ^ 2 := by ring
+    linarith
+  have hMpow4 : (2 * (m : ℝ) ^ (1 / 4 : ℝ)) ^ 4 = 16 * (m : ℝ) := by
+    have hM : ((m : ℝ) ^ (1 / 4 : ℝ)) ^ (4 : ℕ) = (m : ℝ) := by
+      rw [← Real.rpow_mul_natCast (by positivity)]
+      norm_num
+    calc (2 * (m : ℝ) ^ (1 / 4 : ℝ)) ^ 4
+        = 16 * ((m : ℝ) ^ (1 / 4 : ℝ)) ^ 4 := by ring
+      _ = 16 * (m : ℝ) := by rw [hM]
+  have hn₂_bound : (n₂ : ℝ) - 1 ≤ 2 * (m : ℝ) ^ (1 / 4 : ℝ) := by
+    refine le_of_pow_le_pow_left₀ (n := 4) (by norm_num) (by positivity) ?_
+    linarith
+  have hM_ge_one : 1 ≤ (m : ℝ) ^ (1 / 4 : ℝ) := Real.one_le_rpow hm1 (by norm_num)
+  linarith
 
 /-- For every `m : ℕ`, there exists a finite simple graph `G` with `m` edges such that every
 bipartite subgraph `H ≤ G` has at most `m/2 + (√(8m+1) - 1)/8 + 2 m^(1/4)` edges. -/
@@ -147,14 +107,67 @@ lemma exists_graph_bipartite_edge_le (m : ℕ) :
       ∀ H : SimpleGraph V, H ≤ G → H.IsBipartite →
         (H.edgeSet.ncard : ℝ) ≤
           (m : ℝ) / 2 + (Real.sqrt (8 * m + 1) - 1) / 8 + 2 * (m : ℝ) ^ (1 / 4 : ℝ) := by
-  sorry
+  rcases Nat.eq_zero_or_pos m with rfl | hm
+  · refine ⟨Empty, inferInstance, ⊥, by simp, ?_⟩
+    intro H hHG _
+    have hH : H = ⊥ := le_bot_iff.mp hHG
+    subst hH
+    norm_num [Real.zero_rpow]
+  · obtain ⟨n₁, r₁, hn₁, hr₁, hm_eq⟩ := AquiferMemo.exists_choose_two_add m
+    obtain ⟨n₂, r₂, hn₂, hr₂, hr₁_eq⟩ := AquiferMemo.exists_choose_two_add r₁
+    refine ⟨Fin n₁ ⊕ (Fin n₂ ⊕ (Fin r₂ ⊕ Fin 1)), inferInstance,
+      (⊤ : SimpleGraph (Fin n₁)) ⊕g
+        ((⊤ : SimpleGraph (Fin n₂)) ⊕g completeBipartiteGraph (Fin r₂) (Fin 1)), ?_, ?_⟩
+    · rw [AquiferMemo.ncard_edgeSet_sum, AquiferMemo.ncard_edgeSet_sum,
+        AquiferMemo.ncard_edgeSet_top, AquiferMemo.ncard_edgeSet_top,
+        AquiferMemo.ncard_edgeSet_completeBipartiteGraph]
+      simp only [Fintype.card_fin, mul_one]
+      omega
+    · intro H hHG hHbip
+      obtain ⟨hH₁_le, hH₂₃_le, hH₁_bip, hH₂₃_bip, hcard₁⟩ :=
+        AquiferMemo.isBipartite_and_ncard_edgeSet_of_le_sum hHG hHbip
+      obtain ⟨hH₂_le, hH₃_le, hH₂_bip, _, hcard₂⟩ :=
+        AquiferMemo.isBipartite_and_ncard_edgeSet_of_le_sum hH₂₃_le hH₂₃_bip
+      have hb₁ : 4 * (H.comap Sum.inl).edgeSet.ncard ≤ n₁ ^ 2 := by
+        simpa [Fintype.card_fin] using
+          AquiferMemo.four_mul_ncard_edgeSet_le_of_isBipartite hH₁_bip
+      have hb₂ : 4 * ((H.comap Sum.inr).comap Sum.inl).edgeSet.ncard ≤ n₂ ^ 2 := by
+        simpa [Fintype.card_fin] using
+          AquiferMemo.four_mul_ncard_edgeSet_le_of_isBipartite hH₂_bip
+      have hb₃ : ((H.comap Sum.inr).comap Sum.inr).edgeSet.ncard ≤ r₂ := by
+        calc ((H.comap Sum.inr).comap Sum.inr).edgeSet.ncard
+            ≤ (completeBipartiteGraph (Fin r₂) (Fin 1)).edgeSet.ncard :=
+              Set.ncard_le_ncard (SimpleGraph.edgeSet_mono hH₃_le)
+          _ = r₂ := by
+              rw [AquiferMemo.ncard_edgeSet_completeBipartiteGraph]
+              simp
+      have hb₁R : ((H.comap Sum.inl).edgeSet.ncard : ℝ) ≤ (n₁ : ℝ) ^ 2 / 4 := by
+        have h : (4 : ℝ) * ((H.comap Sum.inl).edgeSet.ncard : ℝ) ≤ (n₁ : ℝ) ^ 2 := by
+          exact_mod_cast hb₁
+        linarith
+      have hb₂R : (((H.comap Sum.inr).comap Sum.inl).edgeSet.ncard : ℝ) ≤ (n₂ : ℝ) ^ 2 / 4 := by
+        have h : (4 : ℝ) * (((H.comap Sum.inr).comap Sum.inl).edgeSet.ncard : ℝ) ≤ (n₂ : ℝ) ^ 2 := by
+          exact_mod_cast hb₂
+        linarith
+      have hb₃R : (((H.comap Sum.inr).comap Sum.inr).edgeSet.ncard : ℝ) ≤ (r₂ : ℝ) := by
+        exact_mod_cast hb₃
+      have hcardR : (H.edgeSet.ncard : ℝ) =
+          ((H.comap Sum.inl).edgeSet.ncard : ℝ) +
+          (((H.comap Sum.inr).comap Sum.inl).edgeSet.ncard : ℝ) +
+          (((H.comap Sum.inr).comap Sum.inr).edgeSet.ncard : ℝ) := by
+        have hnat : H.edgeSet.ncard = (H.comap Sum.inl).edgeSet.ncard +
+            ((H.comap Sum.inr).comap Sum.inl).edgeSet.ncard +
+            ((H.comap Sum.inr).comap Sum.inr).edgeSet.ncard := by omega
+        exact_mod_cast hnat
+      have halg := alon_upper_algebra hm hn₁ hr₁ hm_eq hn₂ hr₂ hr₁_eq
+      linarith
 
 /-- Alon's upper bound for Erdős Problem 127: `f(m) ≪ m^(1/4)` for all `m : ℕ`. -/
 theorem erdos_127_variants_alon_upper :
     ∃ C : ℝ, ∀ m : ℕ, (Erdos127.f m : ℝ) ≤ C * (m : ℝ) ^ (1 / 4 : ℝ) := by
   refine ⟨2, fun m => ?_⟩
   unfold Erdos127.f
-  apply nat_sSup_cast_le (by positivity)
+  apply AquiferMemo.nat_sSup_cast_le (by positivity)
   intro k hk
   obtain ⟨V, inst, G, hG, hbound⟩ := exists_graph_bipartite_edge_le m
   obtain ⟨H, hHG, hHbip, hHge⟩ := @hk V inst G hG
