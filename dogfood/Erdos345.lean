@@ -694,14 +694,145 @@ lemma polyFwdDiff_coeff_step (h : ℤ) (p : Polynomial ℤ) (d : ℕ)
     (hdeg : ∀ j > d, p.coeff j = 0) :
     (∀ j > d - 1, (polyFwdDiff h p).coeff j = 0) ∧
     (0 < d → (polyFwdDiff h p).coeff (d - 1) = (d : ℤ) * h * p.coeff d) := by
-  sorry
+  have hp_sum : p = ∑ n ∈ Finset.range (d + 1), Polynomial.C (p.coeff n) * Polynomial.X ^ n := by
+    ext j
+    rw [Polynomial.finsetSum_coeff]
+    simp only [Polynomial.coeff_C_mul_X_pow]
+    by_cases hj : j ≤ d
+    · have hjmem : j ∈ Finset.range (d + 1) := Finset.mem_range.mpr (Nat.lt_succ_of_le hj)
+      rw [Finset.sum_eq_single j]
+      · simp
+      · intro n _ hne
+        simp [hne.symm]
+      · intro hnot
+        exact absurd hjmem hnot
+    · have hjgt : d < j := by omega
+      rw [hdeg j hjgt]
+      symm
+      refine Finset.sum_eq_zero fun n hn => ?_
+      have hnle : n ≤ d := Nat.lt_succ_iff.mp (Finset.mem_range.mp hn)
+      have hne : j ≠ n := by omega
+      simp [hne]
+  have hcoeff_eq : ∀ j, (polyFwdDiff h p).coeff j =
+      ∑ n ∈ Finset.range (d + 1),
+        p.coeff n * (((Polynomial.X + Polynomial.C h) ^ n).coeff j - (Polynomial.X ^ n).coeff j) := by
+    intro j
+    unfold polyFwdDiff
+    conv_lhs => rw [hp_sum]
+    rw [Polynomial.sum_comp, Polynomial.coeff_sub, Polynomial.finsetSum_coeff,
+      Polynomial.finsetSum_coeff, ← Finset.sum_sub_distrib]
+    refine Finset.sum_congr rfl fun n _ => ?_
+    rw [Polynomial.C_mul_comp, Polynomial.X_pow_comp, ← Polynomial.coeff_sub, ← mul_sub,
+      Polynomial.coeff_C_mul, Polynomial.coeff_sub]
+  have hterm_zero : ∀ n j, n ≤ j →
+      ((Polynomial.X + Polynomial.C h) ^ n).coeff j - (Polynomial.X ^ n).coeff j = 0 := by
+    intro n j hnj
+    rw [Polynomial.coeff_X_add_C_pow, Polynomial.coeff_X_pow]
+    rcases eq_or_lt_of_le hnj with rfl | hlt
+    · simp
+    · simp [Nat.choose_eq_zero_of_lt hlt, ne_of_gt hlt]
+  refine ⟨fun j hj => ?_, fun hd => ?_⟩
+  · rw [hcoeff_eq]
+    refine Finset.sum_eq_zero fun n hn => ?_
+    have hnd : n ≤ d := Nat.lt_succ_iff.mp (Finset.mem_range.mp hn)
+    have hnj : n ≤ j := by omega
+    rw [hterm_zero n j hnj, mul_zero]
+  · rw [hcoeff_eq]
+    rw [Finset.sum_eq_single d]
+    · rw [Polynomial.coeff_X_add_C_pow, Polynomial.coeff_X_pow]
+      have hne : d - 1 ≠ d := by omega
+      have hsub : d - (d - 1) = 1 := by omega
+      have hchoose : d.choose (d - 1) = d := by
+        have hsym := Nat.choose_symm (by omega : 1 ≤ d)
+        rw [hsym, Nat.choose_one_right]
+      simp [hne, hsub, hchoose]
+      ring
+    · intro n hn hnd
+      have hnle : n ≤ d - 1 := by
+        have := Nat.lt_succ_iff.mp (Finset.mem_range.mp hn)
+        omega
+      rw [hterm_zero n (d - 1) hnle, mul_zero]
+    · intro hnot
+      exact absurd (Finset.mem_range.mpr (Nat.lt_succ_self d)) hnot
 
 /-- The `k`-fold iterated forward difference of `X ^ k` with steps `h : ℕ → ℤ` is the constant
 `k! * ∏_{i < k} h i`. -/
 lemma iterFwdDiff_X_pow_eval (k : ℕ) (h : ℕ → ℤ) (m : ℤ) :
     (iterFwdDiff h k (Polynomial.X ^ k)).eval m =
       (k.factorial : ℤ) * ∏ i ∈ Finset.range k, h i := by
-  sorry
+  have hinv : ∀ r ≤ k,
+      (∀ j > k - r, (iterFwdDiff h r (Polynomial.X ^ k)).coeff j = 0) ∧
+      (iterFwdDiff h r (Polynomial.X ^ k)).coeff (k - r) =
+        (∏ i ∈ Finset.range r, ((k - i : ℕ) : ℤ)) * ∏ i ∈ Finset.range r, h i := by
+    intro r hr
+    induction r with
+    | zero =>
+      simp only [iterFwdDiff, tsub_zero, Finset.range_zero, Finset.prod_empty, mul_one]
+      refine ⟨fun j hj => ?_, ?_⟩
+      · rw [Polynomial.coeff_X_pow]
+        simp [ne_of_gt hj]
+      · rw [Polynomial.coeff_X_pow]
+        simp
+    | succ r ih =>
+      have hrk : r < k := hr
+      obtain ⟨ih_deg, ih_lead⟩ := ih (le_of_lt hrk)
+      have hstep := polyFwdDiff_coeff_step (h r) (iterFwdDiff h r (Polynomial.X ^ k)) (k - r) ih_deg
+      have hsub_eq : (k - r) - 1 = k - (r + 1) := by omega
+      change (∀ j > k - (r + 1), (polyFwdDiff (h r) (iterFwdDiff h r (Polynomial.X ^ k))).coeff j = 0) ∧
+        (polyFwdDiff (h r) (iterFwdDiff h r (Polynomial.X ^ k))).coeff (k - (r + 1)) =
+          (∏ i ∈ Finset.range (r + 1), ((k - i : ℕ) : ℤ)) * ∏ i ∈ Finset.range (r + 1), h i
+      refine ⟨fun j hj => hstep.1 j (by omega), ?_⟩
+      rw [← hsub_eq, hstep.2 (by omega), ih_lead, Finset.prod_range_succ, Finset.prod_range_succ]
+      ring
+  obtain ⟨hq_deg, hq_const⟩ := hinv k le_rfl
+  rw [Nat.sub_self] at hq_deg hq_const
+  set q := iterFwdDiff h k (Polynomial.X ^ k)
+  have hq_C : q = Polynomial.C (q.coeff 0) := by
+    ext j
+    cases j with
+    | zero => simp
+    | succ j =>
+      rw [Polynomial.coeff_C]
+      simp [hq_deg (j + 1) (Nat.succ_pos j)]
+  have hprod_fact : ∏ i ∈ Finset.range k, (k - i) = k.factorial := by
+    clear hq_deg hq_const q hq_C hinv
+    induction k with
+    | zero => simp
+    | succ n ih =>
+      rw [Finset.prod_range_succ', Nat.sub_zero]
+      simp only [Nat.succ_sub_succ_eq_sub]
+      rw [ih, Nat.factorial_succ, mul_comm]
+  have hprod_cast : (∏ i ∈ Finset.range k, ((k - i : ℕ) : ℤ)) = (k.factorial : ℤ) := by
+    rw [← Nat.cast_prod, hprod_fact]
+  calc q.eval m = (Polynomial.C (q.coeff 0)).eval m := by rw [← hq_C]
+    _ = q.coeff 0 := Polynomial.eval_C
+    _ = (∏ i ∈ Finset.range k, ((k - i : ℕ) : ℤ)) * ∏ i ∈ Finset.range k, h i := hq_const
+    _ = (k.factorial : ℤ) * ∏ i ∈ Finset.range k, h i := by rw [hprod_cast]
+
+/-- Strict upper bound `diffBound i < 2 ^ (2 * i + 1)` ensuring shift blocks remain disjoint. -/
+lemma diffBound_lt (i : ℕ) : diffBound i < 2 ^ (2 * i + 1) := by
+  induction i with
+  | zero => norm_num [diffBound]
+  | succ i ih =>
+    rw [diffBound]
+    have hpow : 2 * 2 ^ (2 * i + 1) < 2 ^ (2 * (i + 1) + 1) := by
+      have hpos : 0 < 2 ^ (2 * i + 1) := by positivity
+      have heq : 2 ^ (2 * (i + 1) + 1) = 4 * 2 ^ (2 * i + 1) := by
+        have hexp : 2 * (i + 1) + 1 = (2 * i + 1) + 2 := by ring
+        rw [hexp, pow_add]
+        ring
+      omega
+    omega
+
+/-- Every `diffBound i` is even. -/
+lemma diffBound_even (i : ℕ) : Even (diffBound i) := by
+  induction i with
+  | zero => simp [diffBound]
+  | succ i ih =>
+    rw [diffBound]
+    refine ih.add ⟨2 ^ (2 * i), ?_⟩
+    rw [pow_succ']
+    ring
 
 /-- The shift finsets `diffPos k` and `diffNeg k` are disjoint and consist of even natural numbers
 at most `diffBound k`. -/
@@ -709,26 +840,303 @@ lemma diffPos_diffNeg_spec (k : ℕ) :
     Disjoint (diffPos k) (diffNeg k) ∧
     (∀ u ∈ diffPos k, Even u ∧ u ≤ diffBound k) ∧
     (∀ v ∈ diffNeg k, Even v ∧ v ≤ diffBound k) := by
-  sorry
+  induction k with
+  | zero =>
+    simp [diffPos, diffNeg, diffPair, diffBound]
+  | succ i ih =>
+    rcases ih with ⟨hdisj, hpos, hneg⟩
+    set s := 2 ^ (2 * i + 1)
+    have hs_even : Even s := ⟨2 ^ (2 * i), by dsimp [s]; rw [pow_succ]; ring⟩
+    have hlt_s : diffBound i < s := diffBound_lt i
+    have hinj : Function.Injective (fun x : ℕ => x + s) := add_left_injective s
+    have hP_lt : ∀ u ∈ diffPos i, u < s := fun u hu => lt_of_le_of_lt (hpos u hu).2 hlt_s
+    have hN_lt : ∀ v ∈ diffNeg i, v < s := fun v hv => lt_of_le_of_lt (hneg v hv).2 hlt_s
+    have hdisj_Pi_N : Disjoint ((diffPos i).image (· + s)) (diffNeg i) := by
+      rw [Finset.disjoint_left]
+      intro y hy1 hy2
+      rcases Finset.mem_image.mp hy1 with ⟨u, _, rfl⟩
+      have := hN_lt (u + s) hy2
+      omega
+    have hdisj_Pi_P : Disjoint ((diffPos i).image (· + s)) (diffPos i) := by
+      rw [Finset.disjoint_left]
+      intro y hy1 hy2
+      rcases Finset.mem_image.mp hy1 with ⟨u, _, rfl⟩
+      have := hP_lt (u + s) hy2
+      omega
+    have hdisj_Ni_P : Disjoint ((diffNeg i).image (· + s)) (diffPos i) := by
+      rw [Finset.disjoint_left]
+      intro y hy1 hy2
+      rcases Finset.mem_image.mp hy1 with ⟨v, _, rfl⟩
+      have := hP_lt (v + s) hy2
+      omega
+    have hdisj_Ni_N : Disjoint ((diffNeg i).image (· + s)) (diffNeg i) := by
+      rw [Finset.disjoint_left]
+      intro y hy1 hy2
+      rcases Finset.mem_image.mp hy1 with ⟨v, _, rfl⟩
+      have := hN_lt (v + s) hy2
+      omega
+    have hdisj_img : Disjoint ((diffPos i).image (· + s)) ((diffNeg i).image (· + s)) :=
+      (Finset.disjoint_image hinj).mpr hdisj
+    refine ⟨?_, ?_, ?_⟩
+    · show Disjoint ((diffPos i).image (· + s) ∪ diffNeg i) ((diffNeg i).image (· + s) ∪ diffPos i)
+      exact Finset.disjoint_union_left.mpr
+        ⟨Finset.disjoint_union_right.mpr ⟨hdisj_img, hdisj_Pi_P⟩,
+         Finset.disjoint_union_right.mpr ⟨hdisj_Ni_N.symm, hdisj.symm⟩⟩
+    · intro u hu
+      change u ∈ (diffPos i).image (· + s) ∪ diffNeg i at hu
+      rcases Finset.mem_union.mp hu with hu1 | hu2
+      · rcases Finset.mem_image.mp hu1 with ⟨u₀, hu₀, rfl⟩
+        obtain ⟨hu₀_even, hu₀_le⟩ := hpos u₀ hu₀
+        exact ⟨hu₀_even.add hs_even, by rw [diffBound]; omega⟩
+      · obtain ⟨hu_even, hu_le⟩ := hneg u hu2
+        exact ⟨hu_even, by rw [diffBound]; omega⟩
+    · intro v hv
+      change v ∈ (diffNeg i).image (· + s) ∪ diffPos i at hv
+      rcases Finset.mem_union.mp hv with hv1 | hv2
+      · rcases Finset.mem_image.mp hv1 with ⟨v₀, hv₀, rfl⟩
+        obtain ⟨hv₀_even, hv₀_le⟩ := hneg v₀ hv₀
+        exact ⟨hv₀_even.add hs_even, by rw [diffBound]; omega⟩
+      · obtain ⟨hv_even, hv_le⟩ := hpos v hv2
+        exact ⟨hv_even, by rw [diffBound]; omega⟩
 
 /-- Exact `k`-th power difference identity: for every `k, m : ℕ`,
 `∑_{u ∈ diffPos k} (m + u)^k = paramA k + ∑_{v ∈ diffNeg k} (m + v)^k`. -/
 lemma diffPos_sub_diffNeg_pow (k m : ℕ) :
     ∑ u ∈ diffPos k, (m + u) ^ k = paramA k + ∑ v ∈ diffNeg k, (m + v) ^ k := by
-  sorry
+  let h : ℕ → ℤ := fun j => (2 : ℤ) ^ (2 * j + 1)
+  have hdiff_eval : ∀ (i : ℕ) (p : Polynomial ℤ) (x : ℤ),
+      (iterFwdDiff h i p).eval x =
+        (∑ u ∈ diffPos i, p.eval (x + (u : ℤ))) -
+        (∑ v ∈ diffNeg i, p.eval (x + (v : ℤ))) := by
+    intro i p
+    induction i with
+    | zero =>
+      intro x
+      simp [iterFwdDiff, diffPos, diffNeg, diffPair]
+    | succ i ih =>
+      intro x
+      have hstep : (iterFwdDiff h (i + 1) p).eval x =
+          (iterFwdDiff h i p).eval (x + h i) - (iterFwdDiff h i p).eval x := by
+        rw [iterFwdDiff, polyFwdDiff, Polynomial.eval_sub, Polynomial.eval_comp,
+          Polynomial.eval_add, Polynomial.eval_X, Polynomial.eval_C]
+      rw [hstep, ih (x + h i), ih x]
+      have hspec := diffPos_diffNeg_spec i
+      have hlt_s : diffBound i < 2 ^ (2 * i + 1) := diffBound_lt i
+      have hinj : Function.Injective (fun u : ℕ => u + 2 ^ (2 * i + 1)) :=
+        add_left_injective (2 ^ (2 * i + 1))
+      have hdisj_pos : Disjoint ((diffPos i).image (· + 2 ^ (2 * i + 1))) (diffNeg i) := by
+        rw [Finset.disjoint_left]
+        intro y hy1 hy2
+        rcases Finset.mem_image.mp hy1 with ⟨u, _, rfl⟩
+        have := (hspec.2.2 (u + 2 ^ (2 * i + 1)) hy2).2
+        omega
+      have hdisj_neg : Disjoint ((diffNeg i).image (· + 2 ^ (2 * i + 1))) (diffPos i) := by
+        rw [Finset.disjoint_left]
+        intro y hy1 hy2
+        rcases Finset.mem_image.mp hy1 with ⟨v, _, rfl⟩
+        have := (hspec.2.1 (v + 2 ^ (2 * i + 1)) hy2).2
+        omega
+      have hsum_pos : ∑ u ∈ diffPos (i + 1), p.eval (x + (u : ℤ)) =
+          (∑ u ∈ diffPos i, p.eval (x + h i + (u : ℤ))) +
+          ∑ v ∈ diffNeg i, p.eval (x + (v : ℤ)) := by
+        change ∑ u ∈ (diffPos i).image (· + 2 ^ (2 * i + 1)) ∪ diffNeg i, p.eval (x + (u : ℤ)) = _
+        rw [Finset.sum_union hdisj_pos, Finset.sum_image (fun a _ b _ hab => hinj hab)]
+        congr 1
+        refine Finset.sum_congr rfl fun u _ => ?_
+        congr 1
+        push_cast [h]
+        ring
+      have hsum_neg : ∑ v ∈ diffNeg (i + 1), p.eval (x + (v : ℤ)) =
+          (∑ v ∈ diffNeg i, p.eval (x + h i + (v : ℤ))) +
+          ∑ u ∈ diffPos i, p.eval (x + (u : ℤ)) := by
+        change ∑ v ∈ (diffNeg i).image (· + 2 ^ (2 * i + 1)) ∪ diffPos i, p.eval (x + (v : ℤ)) = _
+        rw [Finset.sum_union hdisj_neg, Finset.sum_image (fun a _ b _ hab => hinj hab)]
+        congr 1
+        refine Finset.sum_congr rfl fun v _ => ?_
+        congr 1
+        push_cast [h]
+        ring
+      rw [hsum_pos, hsum_neg]
+      ring
+  have hsum_odd : ∑ j ∈ Finset.range k, (2 * j + 1) = k ^ 2 := by
+    induction k with
+    | zero => simp
+    | succ n ih =>
+      rw [Finset.sum_range_succ, ih]
+      ring
+  have hprod_pow : ∏ j ∈ Finset.range k, h j = (2 : ℤ) ^ (k ^ 2) := by
+    have hpow_sum : ∀ n, ∏ j ∈ Finset.range n, (2 : ℤ) ^ (2 * j + 1) =
+        (2 : ℤ) ^ ∑ j ∈ Finset.range n, (2 * j + 1) := by
+      intro n
+      induction n with
+      | zero => simp
+      | succ n ihn =>
+        rw [Finset.prod_range_succ, Finset.sum_range_succ, ihn, ← pow_add]
+    rw [← hsum_odd]
+    exact hpow_sum k
+  have heq_int := (iterFwdDiff_X_pow_eval k h (m : ℤ)).symm.trans (hdiff_eval k (Polynomial.X ^ k) (m : ℤ))
+  rw [hprod_pow] at heq_int
+  simp only [Polynomial.eval_pow, Polynomial.eval_X] at heq_int
+  have hcast : ((paramA k : ℕ) : ℤ) =
+      ((∑ u ∈ diffPos k, (m + u) ^ k : ℕ) : ℤ) - ((∑ v ∈ diffNeg k, (m + v) ^ k : ℕ) : ℤ) := by
+    simpa [paramA] using heq_int
+  omega
 
 /-- Arbitrarily long arithmetic progression with step `paramA k` inside
 `subsetSums (powSet k (idxT k))`. -/
 lemma exists_ap_subsetSums_idxT {k : ℕ} (hk : 2 ≤ k) (t : ℕ) :
     ∃ c : ℕ, ∀ j ≤ t, c + j * paramA k ∈ subsetSums (powSet k (idxT k)) := by
-  sorry
+  have hk_ne : k ≠ 0 := by omega
+  have hpow_inj : Function.Injective (fun x : ℕ => x ^ k) :=
+    (Nat.pow_left_strictMono hk_ne).injective
+  obtain ⟨_, _, _, hR_even, _⟩ := paramA_bounds hk
+  obtain ⟨_, hpos_spec, hneg_spec⟩ := diffPos_diffNeg_spec k
+  have hB_even : Even (diffBound k + 2) := (diffBound_even k).add ⟨1, by ring⟩
+  set B : ℕ := diffBound k + 2
+  have hlt_B : diffBound k < B := by omega
+  let base : ℕ → ℕ := fun l => paramR k + l * B
+  have hbase_inj : ∀ {l₁ l₂ u₁ u₂}, u₁ ≤ diffBound k → u₂ ≤ diffBound k →
+      base l₁ + u₁ = base l₂ + u₂ → l₁ = l₂ ∧ u₁ = u₂ := by
+    intro l₁ l₂ u₁ u₂ hu₁ hu₂ heq
+    have hl : l₁ = l₂ := by
+      rcases lt_trichotomy l₁ l₂ with hlt | rfl | hgt
+      · have h1 : l₁ + 1 ≤ l₂ := hlt
+        have h2 : (l₁ + 1) * B ≤ l₂ * B := Nat.mul_le_mul_right B h1
+        have h3 : l₁ * B + B ≤ l₂ * B := by simpa [Nat.add_mul] using h2
+        dsimp [base] at heq
+        omega
+      · rfl
+      · have h1 : l₂ + 1 ≤ l₁ := hgt
+        have h2 : (l₂ + 1) * B ≤ l₁ * B := Nat.mul_le_mul_right B h1
+        have h3 : l₂ * B + B ≤ l₁ * B := by simpa [Nat.add_mul] using h2
+        dsimp [base] at heq
+        omega
+    subst hl
+    exact ⟨rfl, by omega⟩
+  have hmem_idxT : ∀ l u, (Even u ∧ u ≤ diffBound k) → base l + u ∈ idxT k := by
+    intro l u ⟨hu_even, _⟩
+    refine ⟨?_, ?_⟩
+    · dsimp [base]; omega
+    · exact (hR_even.add (hB_even.mul_left l)).add hu_even
+  refine ⟨∑ l ∈ Finset.range t, ∑ v ∈ diffNeg k, (base l + v) ^ k, fun j hj => ?_⟩
+  let fpos : ℕ → Finset ℕ := fun l => (diffPos k).image (fun u => base l + u)
+  let fneg : ℕ → Finset ℕ := fun l => (diffNeg k).image (fun v => base l + v)
+  let Apos : Finset ℕ := (Finset.range j).biUnion fpos
+  let Aneg : Finset ℕ := (Finset.Ico j t).biUnion fneg
+  have hdisj_pos : ((Finset.range j : Set ℕ)).PairwiseDisjoint fpos := by
+    intro l₁ _ l₂ _ hne
+    rw [Function.onFun, Finset.disjoint_left]
+    intro x hx₁ hx₂
+    rcases Finset.mem_image.mp hx₁ with ⟨u₁, hu₁, rfl⟩
+    rcases Finset.mem_image.mp hx₂ with ⟨u₂, hu₂, heq⟩
+    have := (hbase_inj (hpos_spec u₁ hu₁).2 (hpos_spec u₂ hu₂).2 heq.symm).1
+    exact hne this
+  have hdisj_neg : ((Finset.Ico j t : Set ℕ)).PairwiseDisjoint fneg := by
+    intro l₁ _ l₂ _ hne
+    rw [Function.onFun, Finset.disjoint_left]
+    intro x hx₁ hx₂
+    rcases Finset.mem_image.mp hx₁ with ⟨v₁, hv₁, rfl⟩
+    rcases Finset.mem_image.mp hx₂ with ⟨v₂, hv₂, heq⟩
+    have := (hbase_inj (hneg_spec v₁ hv₁).2 (hneg_spec v₂ hv₂).2 heq.symm).1
+    exact hne this
+  have hdisj_pn : Disjoint Apos Aneg := by
+    rw [Finset.disjoint_left]
+    intro x hx1 hx2
+    simp only [Apos, Aneg, Finset.mem_biUnion, Finset.mem_range, Finset.mem_Ico,
+      fpos, fneg, Finset.mem_image] at hx1 hx2
+    rcases hx1 with ⟨l₁, hl₁, u, hu, rfl⟩
+    rcases hx2 with ⟨l₂, hl₂, v, hv, heq⟩
+    have hl := (hbase_inj (hneg_spec v hv).2 (hpos_spec u hu).2 heq).1
+    omega
+  refine ⟨(Apos ∪ Aneg).image (fun x => x ^ k), ?_, ?_⟩
+  · intro y hy
+    simp only [Finset.mem_coe, Finset.mem_image, Finset.mem_union] at hy
+    rcases hy with ⟨x, hx1 | hx2, rfl⟩
+    · simp only [Apos, Finset.mem_biUnion, fpos, Finset.mem_image] at hx1
+      rcases hx1 with ⟨l, _, u, hu, rfl⟩
+      exact ⟨base l + u, hmem_idxT l u (hpos_spec u hu), rfl⟩
+    · simp only [Aneg, Finset.mem_biUnion, fneg, Finset.mem_image] at hx2
+      rcases hx2 with ⟨l, _, v, hv, rfl⟩
+      exact ⟨base l + v, hmem_idxT l v (hneg_spec v hv), rfl⟩
+  · rw [Finset.sum_image (fun x₁ _ x₂ _ heq => hpow_inj heq),
+      Finset.sum_union hdisj_pn]
+    have hsum_pos : ∑ x ∈ Apos, x ^ k =
+        ∑ l ∈ Finset.range j, ∑ u ∈ diffPos k, (base l + u) ^ k := by
+      dsimp [Apos]
+      rw [Finset.sum_biUnion hdisj_pos]
+      refine Finset.sum_congr rfl fun l _ => ?_
+      dsimp [fpos]
+      exact Finset.sum_image (fun u₁ _ u₂ _ heq => by omega)
+    have hsum_neg : ∑ x ∈ Aneg, x ^ k =
+        ∑ l ∈ Finset.Ico j t, ∑ v ∈ diffNeg k, (base l + v) ^ k := by
+      dsimp [Aneg]
+      rw [Finset.sum_biUnion hdisj_neg]
+      refine Finset.sum_congr rfl fun l _ => ?_
+      dsimp [fneg]
+      exact Finset.sum_image (fun v₁ _ v₂ _ heq => by omega)
+    rw [hsum_pos, hsum_neg]
+    have hshift : ∑ l ∈ Finset.range j, ∑ u ∈ diffPos k, (base l + u) ^ k =
+        j * paramA k + ∑ l ∈ Finset.range j, ∑ v ∈ diffNeg k, (base l + v) ^ k := by
+      have hcongr : ∑ l ∈ Finset.range j, ∑ u ∈ diffPos k, (base l + u) ^ k =
+          ∑ l ∈ Finset.range j, (paramA k + ∑ v ∈ diffNeg k, (base l + v) ^ k) :=
+        Finset.sum_congr rfl fun l _ => diffPos_sub_diffNeg_pow k (base l)
+      rw [hcongr, Finset.sum_add_distrib, Finset.sum_const, Finset.card_range, smul_eq_mul]
+    rw [hshift]
+    have hcomb : ∑ l ∈ Finset.range j, ∑ v ∈ diffNeg k, (base l + v) ^ k +
+        ∑ l ∈ Finset.Ico j t, ∑ v ∈ diffNeg k, (base l + v) ^ k =
+        ∑ l ∈ Finset.range t, ∑ v ∈ diffNeg k, (base l + v) ^ k := by
+      rw [← Nat.Ico_zero_eq_range, ← Nat.Ico_zero_eq_range]
+      exact Finset.sum_Ico_consecutive (fun l => ∑ v ∈ diffNeg k, (base l + v) ^ k)
+        (Nat.zero_le j) hj
+    omega
 
 /-- Combining the complete residue system in `idxS k` with the long AP in `idxT k` produces
 `paramA k` consecutive subset sums `[d, d + paramA k)` in `powSet k (idxS k ∪ idxT k)`. -/
 lemma exists_interval_subsetSums_union {k : ℕ} (hk : 2 ≤ k) :
     ∃ d : ℕ, ∀ off < paramA k,
       d + off ∈ subsetSums (powSet k ((idxS k : Set ℕ) ∪ idxT k)) := by
-  sorry
+  have hk_ne : k ≠ 0 := by omega
+  have hpow_inj : Function.Injective (fun x : ℕ => x ^ k) :=
+    (Nat.pow_left_strictMono hk_ne).injective
+  obtain ⟨ha_pos, ha_gap, _, _, _⟩ := paramA_bounds hk
+  set M : ℕ := ∑ x ∈ idxS k, x ^ k
+  obtain ⟨c, hc⟩ := exists_ap_subsetSums_idxT hk (M + 1)
+  have hdisj : Disjoint (powSet k (idxS k : Set ℕ)) (powSet k (idxT k)) := by
+    rw [Set.disjoint_left]
+    rintro y ⟨x₁, hx₁, rfl⟩ ⟨x₂, hx₂, heq⟩
+    have hx_eq : x₁ = x₂ := hpow_inj heq.symm
+    subst hx_eq
+    simp only [Finset.mem_coe, idxS, Finset.mem_image, Finset.mem_product,
+      Finset.mem_range, Finset.mem_Icc] at hx₁
+    rcases hx₁ with ⟨⟨α, β⟩, ⟨hα, _, hβ2⟩, hxeq⟩
+    have h2k_lt_A : 2 ^ k < paramA k := by nlinarith
+    have hlt_R : x₁ < paramR k := by
+      rw [← hxeq, paramR]
+      have hα1 : α + 1 ≤ 2 ^ (k ^ 2 - k) := hα
+      nlinarith
+    have hge_R : paramR k ≤ x₁ := hx₂.1
+    omega
+  refine ⟨c + (M + 1) * paramA k, fun off hoff => ?_⟩
+  obtain ⟨s, hs_mem, hs_mod, hs_le⟩ := exists_subsetSum_modEq_paramA hk hoff
+  have hs_mod_eq : s % paramA k = off := by
+    simpa [Nat.ModEq, Nat.mod_eq_of_lt hoff] using hs_mod
+  have hdiv_add : s = (s / paramA k) * paramA k + off := by
+    have h := (Nat.div_add_mod s (paramA k)).symm
+    rw [hs_mod_eq, mul_comm] at h
+    exact h
+  have hq_le : s / paramA k ≤ M + 1 := by
+    have hq_le_s : s / paramA k ≤ s := Nat.div_le_self s (paramA k)
+    omega
+  set j : ℕ := M + 1 - s / paramA k
+  have hj_le : j ≤ M + 1 := Nat.sub_le (M + 1) (s / paramA k)
+  have hsum_eq : c + (M + 1) * paramA k + off = s + (c + j * paramA k) := by
+    have hj_add : s / paramA k + j = M + 1 := Nat.add_sub_of_le hq_le
+    calc c + (M + 1) * paramA k + off
+        = c + (s / paramA k + j) * paramA k + off := by rw [hj_add]
+      _ = ((s / paramA k) * paramA k + off) + (c + j * paramA k) := by ring
+      _ = s + (c + j * paramA k) := by rw [← hdiv_add]
+  rw [hsum_eq, powSet, Set.image_union]
+  exact add_mem_subsetSums_union hdisj hs_mem (hc j hj_le)
 
 /- ### Main theorem -/
 

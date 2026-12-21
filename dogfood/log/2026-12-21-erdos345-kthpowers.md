@@ -56,3 +56,17 @@
 - 重要クエリ: `search(source="memo:CompleteSeq")`, `search(name=...)`（`pow_sum_le_card_mul_sum_pow`, `sum_range_id`, `ModEq pow`, `ModEq sum`）。
 - 摩擦: なし（0 件）。
 - 節 2 呼び出し数: `check: 4`, `search_query: 0`, `search_name: 4`, `search_source: 1`, `grep_outside: 0`。
+
+## Work 節 3
+
+- 証明完了（6 補題＋補助 2 補題 `diffBound_lt`, `diffBound_even`、`sorry` 6 → 0、`check("dogfood/Erdos345.lean", suggest=False)` でファイル全体エラー 0・警告 0）:
+  - `polyFwdDiff_coeff_step`: `p = ∑ n ∈ range (d + 1), C (p.coeff n) * X ^ n` を係数比較で示し、`Polynomial.sum_comp`・`C_mul_comp`・`X_pow_comp`・`coeff_X_add_C_pow` と `Nat.choose_symm` で次数低下と先頭係数 `d * h * p.coeff d` を証明。
+  - `iterFwdDiff_X_pow_eval`: `r ≤ k` に関する帰納法で `polyFwdDiff_coeff_step` を反復し、`r = k` で定数多項式 `C (q.coeff 0)` に帰着させ、`Finset.prod_range_succ'` で `∏ i ∈ range k, (k - i) = k!` を証明。
+  - `diffPos_diffNeg_spec`: 補助補題 `diffBound_lt`（`diffBound i < 2 ^ (2 * i + 1)`）を先に示し、帰納法で非交性・偶数性・上界 `diffBound k` を証明。
+  - `diffPos_sub_diffNeg_pow`: 任意の `p : Polynomial ℤ` に対する反復前進差分の評価式 `(iterFwdDiff h i p).eval x = ∑ u ∈ diffPos i, p.eval (x + u) - ∑ v ∈ diffNeg i, p.eval (x + v)` を帰納法で示し、`p = X ^ k`, `i = k` と `∑ j ∈ range k, (2 * j + 1) = k ^ 2` から `ℕ` へ戻して証明。
+  - `exists_ap_subsetSums_idxT`: `diffBound_even` から偶数幅 `B = diffBound k + 2`、基点 `base l = paramR k + l * B` を取り、区間 `[0, j)` に `diffPos k`、区間 `[j, t)` に `diffNeg k` の平行移動を配置し、`Finset.sum_biUnion`・`diffPos_sub_diffNeg_pow`・`Finset.sum_Ico_consecutive` で等差数列 `c + j * paramA k` を構成。
+  - `exists_interval_subsetSums_union`: `M = ∑ x ∈ idxS k, x ^ k` として `exists_ap_subsetSums_idxT hk (M + 1)` と `exists_subsetSum_modEq_paramA` を `add_mem_subsetSums_union` で接着し、`[d, d + paramA k)` を被覆。
+- 再利用メモ: なし（`memo_reused: 0`）。
+- 重要クエリ: `search(name=...)`（`Polynomial.as_sum_range_C_mul_X_pow`, `Polynomial.coeff_X_add_C_pow`, `Polynomial.sum_comp`, `Polynomial.C_mul_comp`, `Polynomial.X_pow_comp`, `Polynomial.finsetSum_coeff`, `Polynomial.eval_comp`, `Finset.prod_range_succ'`, `Finset.sum_biUnion`, `Finset.sum_Ico_consecutive`, `Nat.choose_symm`）。
+- 摩擦: なし（0 件）。
+- 節 3 呼び出し数: `check: 5`, `search_query: 0`, `search_name: 16`, `search_source: 0`, `grep_outside: 0`。
