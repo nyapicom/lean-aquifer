@@ -33,3 +33,16 @@
   - **Section 2（2 補題）**: `sum_pow_Icc_ge_paramA`, `exists_subsetSum_modEq_paramA`。
   - **Section 3（6 補題）**: `polyFwdDiff_coeff_step`, `iterFwdDiff_X_pow_eval`, `diffPos_diffNeg_spec`, `diffPos_sub_diffNeg_pow`, `exists_ap_subsetSums_idxT`, `exists_interval_subsetSums_union`。
 - Plan 時点の累計呼び出し: `check: 3`, `search_source: 17`, `search_query: 3`, `search_name: 6`, `attempt_list: 1`, `grep_outside: 0`, `papers: 1`, `friction: 0`（ハード停止点（3 節・13 `sorry`・310 行・親呼出 ≥15）に従い Work を起動せず commit・`/clear`）。
+
+## Work 節 1
+
+- 証明完了（5 補題、`sorry` 13 → 8、`check("dogfood/Erdos345.lean", suggest=False)` で Section 1 エラー 0・警告 0）:
+  - `exists_split_of_doubling_seq`: `ℕ ⊕ Fin (K - 1)` に重み `Sum.elim w (fun _ => 1)` を載せ、`AquiferMemo.subsetSum_insert_covers` と帰納界 `w n ≤ K + ∑ j ∈ range n, w j` で証明。
+  - `isAddComplete_of_interval_and_doubling_seq`: `exists_split_of_doubling_seq` と `add_mem_subsetSums_union`・`Finset.sum_image` で証明。
+  - `add_pow_le_two_mul_pow`: `2 ^ i * (k.choose i * x ^ (k - i) * d ^ i) ≤ x ^ k` を帰納法で示し、`2 ^ k` 倍で整数のみで評価。
+  - `paramA_bounds`: `2 * k ≤ 2 ^ k`（`k ≥ 2`）・`add_pow_le_two_mul_pow`・`Nat.self_le_factorial`・`Nat.factorial_le` で 5 条件を一括証明。
+  - `wIdx_spec`: `wStep` の 3 分岐ごとの不変条件 `hstep_inv` を分離し、`StrictMono`・`idxS`/`idxT` との非交性条件・`add_pow_le_two_mul_pow` による倍増界を証明。
+- 再利用メモ: `AquiferMemo.subsetSum_insert_covers`（`memo_reused: 1`）。
+- 重要クエリ: `search(source="memo:CompleteSeq")`, `search(name=...)`（`IsAddComplete`, `subsetSums`, `add_pow`, `choose_succ_right_eq`, `strictMono_nat_of_lt_succ`, `exists_subset_card_eq`）。
+- 摩擦: なし（0 件）。
+- 節 1 呼び出し数: `check: 4`, `search_query: 0`, `search_name: 6`, `search_source: 1`, `grep_outside: 0`。
