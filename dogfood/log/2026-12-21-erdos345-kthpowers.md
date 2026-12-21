@@ -1,0 +1,35 @@
+# 2026-12-21 Erdős 345 `kthPowers_isAddComplete`（Gemini Neon High）
+
+- 結果: **Plan 完了（骨組み 3 節・13 `sorry`、`kthPowers_isAddComplete` 本体は証明済み、`check(..., suggest=False)` エラー 0・警告 0。ハード停止点で commit・`/clear`）**
+- 選び方: **仮説: 図書館**（`[2/3 仮説: 図書館]`、拡充トピック `SimpleGraph`・`Counting`・`Smooth`・`CompleteSeq` の `search(source="memo:targets:<Topic>")` および `memo:targets` 上位から、要の道具に既存メモが当たる最初の主張を選定）
+- 対象: `Erdos345.kthPowers_isAddComplete`（Sprague 1948 / Graham 1964 / Doyon Kim 2017 `arXiv:1610.02439`: 任意の $k \ge 1$ に対し正の $k$ 乗数の集合 $\{n^k : n \ge 1\}$ は加法的完全列 `IsAddComplete (kthPowers k)`）
+- 作業ファイル: `dogfood/Erdos345.lean`
+
+## Plan
+
+- 候補選定（拡充トピック優先の `search(source="memo:targets:<Topic>")` と `search(source="memo:targets")`）:
+  - `SimpleGraph`（8 件）: 上位 1–5（`hedetniemi_conjecture`、`vizing_conjecture.variants.clark_suen`、`WrittenOnTheWallII.GraphConjecture3`、`suen_tarr`、`degreesequencestrianglefree.theorem2`）はいずれも支配数・テンソル積反例・全域木葉数等で、既存の `SimpleGraph` メモ（2 部部分グラフ・彩色・辺数）が要の道具に当たらないため外した。
+  - `Counting`（0 件）: 対象なし。
+  - `Smooth`（8 件）: #1 `Erdos961.erdos_961.sylvester_schur`（Erdős 1934 の二項係数 $\binom{n}{k}$ の素冪評価が核心で `boxProd` / `offDiag_sum` が要に当たらず）、#2–4（`smooth_known_cases`, `exists_inscribed_rectangle_of_smooth`, `hilbert_smith_conjecture.variants.riemannian` は「滑らか」の語彙衝突）のため外した。
+  - `CompleteSeq`（23 件）:
+    - 外した #1: `Erdos346.erdos_346`（反例構成が主眼で `plby/lean-proofs` 84KB の特注構成、既存メモが核心に直結しない）。
+    - **採用 #2**: `Erdos345.kthPowers_isAddComplete`（`AquiferMemo.CompleteSeq` の `exists_subset_sum_of_brown_condition` と `subsetSum_insert_covers` が、剰余類生成・区間拡張の両方の核心エンジンに直撃）。
+      - served 版で `external_proof` なし、`attempt_list` 0 件。`upstream_formal_proof`（`PALOMAR-2026-12-13-000005`）・Palomar 2 件あり（ルール上、上流状態では飛ばさず Finish 時に投稿見送り判断）。
+- 論文調査（`arXiv:1610.02439`、Doyon Kim 2017、TeX ソースを取得し `paper-reader` (`Model="flash"`) へ委譲）:
+  - Waring の問題・解析的整数論・Roth–Szekeres を使わない Graham (1964) 流の完全初等構成。
+  - 定数 $a = k! \cdot 2^{k^2}$、$r = 2^{k^2 - k} a$ を取り、正の底を 3 つの互いに素な集合 `idxS k`（$0 \le \alpha < 2^{k^2-k}, 1 \le \beta \le 2^k$ の $\alpha a + \beta$）、`idxT k`（$x \ge r$ の偶数）、`Set.range (wIdx k)`（$[1,r) \setminus \text{idxS } k$ と $x \ge r$ の奇数の狭義単調列、開始 $2^k + 1$）に分割。
+  - 形式化向けの簡約:
+    1. 明示的閾値上界は不要なので `idxT` の等差数列長 $t$ は $M + 2$（$M = \sum_{x \in \text{idxS } k} x^k$）で十分。
+    2. 論文の $\Delta_1(g)(X) = g(4X+2) - g(4X)$ と $X = m/2^{2k}$ 代入は、$\mathbb{Z}[X]$ 上の通常の前進差分 $D_{h_i}(p)(X) = p(X + h_i) - p(X)$（歩幅 $h_i = 2^{2i+1}$）に完全一致し、`ℚ` 不要で `∑ u ∈ diffPos k, (m + u)^k = paramA k + ∑ v ∈ diffNeg k, (m + v)^k` が直接得られる。
+    3. Lemma 3 の 3 種の比上界は単一補題 $2kd \le x \implies (x+d)^k \le 2 x^k$（`add_pow_le_two_mul_pow`）に統合でき、全 $k \ge 2$ で場合分けなし。
+    4. Lemma 4（剰余系）は `AquiferMemo.exists_subset_sum_of_brown_condition` と Mathlib の `pow_sum_le_card_mul_sum_pow` で、Lemma 1（区間接着）は `AquiferMemo.subsetSum_insert_covers` で直接証明する設計。
+- 重要クエリと結果:
+  - `search(source="memo:CompleteSeq")`: `AquiferMemo.subsetSum_insert_covers`・`AquiferMemo.exists_subset_sum_of_brown_condition` の型と利用条件を確認。
+  - `search(name="pow_sum_div_card_le_sum_pow")`: `Mathlib.Algebra.Order.Chebyshev` の `pow_sum_le_card_mul_sum_pow`（`ℕ` 直接適用可）を発見。
+  - `search(name="IsAddComplete")`・`search(name="subsetSums")`: `FormalConjecturesForMathlib.NumberTheory.AdditivelyComplete` の `IsAddComplete.mono` と `subsetSums` 定義を確認。
+  - Python 1 回で $k = 2, 3$ の `diffPair`・`wIdx`・不変条件・倍増条件を数値検証し全通過。
+- 証明骨組み（`dogfood/Erdos345.lean`、310 行、3 節・13 `sorry`、主定理 `kthPowers_isAddComplete` は Plan 時点で `sorry` なし、`check(..., suggest=False)` エラー 0・警告 0）:
+  - **Section 1（5 補題）**: `exists_split_of_doubling_seq`, `isAddComplete_of_interval_and_doubling_seq`, `add_pow_le_two_mul_pow`, `paramA_bounds`, `wIdx_spec`（＋証明済み `add_mem_subsetSums_union`）。
+  - **Section 2（2 補題）**: `sum_pow_Icc_ge_paramA`, `exists_subsetSum_modEq_paramA`。
+  - **Section 3（6 補題）**: `polyFwdDiff_coeff_step`, `iterFwdDiff_X_pow_eval`, `diffPos_diffNeg_spec`, `diffPos_sub_diffNeg_pow`, `exists_ap_subsetSums_idxT`, `exists_interval_subsetSums_union`。
+- Plan 時点の累計呼び出し: `check: 3`, `search_source: 17`, `search_query: 3`, `search_name: 6`, `attempt_list: 1`, `grep_outside: 0`, `papers: 1`, `friction: 0`（ハード停止点（3 節・13 `sorry`・310 行・親呼出 ≥15）に従い Work を起動せず commit・`/clear`）。
