@@ -38,7 +38,7 @@
 
 ### 投稿の進行
 
-- 検証・審査待ち: Erdős 116 `variants.log`（再申請 `aj9bjvngpg3m`、[nyapicom/erdos116-log](https://github.com/nyapicom/erdos116-log) `0db82ce`、機械検証通過・`awaiting-review`）
+- 登録申請済み（`registered_url` 発行待ち）: Erdős 116 `variants.log`（再申請 `aj9bjvngpg3m`、[nyapicom/erdos116-log](https://github.com/nyapicom/erdos116-log) `0db82ce`、審査通過・警告 0・`POST /register` 受理済み。発行後に上流 PR 作成）
 - 登録済み・上流 PR マージ待ち: Erdős 91 `variants.eight` / `variants.nine`（`PALOMAR-2026-12-19-000229`・`PALOMAR-2026-12-20-000047`、[#10916](https://github.com/google-deepmind/formal-conjectures/pull/10916)）、Erdős 97 `variants.three_unit_distance`（`PALOMAR-2026-12-20-000048`、[#10917](https://github.com/google-deepmind/formal-conjectures/pull/10917)）、Erdős 98 `variants.upper_bound`（`PALOMAR-2026-12-19-000230`、[#10918](https://github.com/google-deepmind/formal-conjectures/pull/10918)）
 - 完了（登録・上流 PR マージ済み）: 30（#9195）・53（#9196）・59（#9197）・61 `erha89`（#9198）・`bnss23`（#9957）・`p5`（#10054）・65 `parts.i`（#10438）・80 `parts.i`（#10665）・82 `F_upper_bound`（#10830）・90 `sawin_lattice_reduction`（#10831）。70 `erdos_rado` は登録済み（上流は別証明 #8518）
 
