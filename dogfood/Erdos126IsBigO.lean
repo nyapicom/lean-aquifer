@@ -341,25 +341,107 @@ lemma card_le_two_pow_primeFactors_offDiag_sum_add_one (A : Finset ℕ) :
 lemma clog_pred_le_of_isMaximalAddFactorsCard {f : ℕ → ℕ}
     (hf : Erdos126.IsMaximalAddFactorsCard f) (n : ℕ) :
     Nat.clog 2 (n - 1) ≤ f n := by
-  sorry
+  refine (hf n).2 fun A hA => ?_
+  rw [Nat.clog_le_iff_le_pow (by norm_num), ← hA]
+  convert Nat.sub_le_of_le_add (card_le_two_pow_primeFactors_offDiag_sum_add_one A)
 
 /-- Lower bound: `Real.log n =O[atTop] (f n : ℝ)`. -/
 lemma log_isBigO_of_isMaximalAddFactorsCard {f : ℕ → ℕ}
     (hf : Erdos126.IsMaximalAddFactorsCard f) :
     (fun (n : ℕ) => Real.log n) =O[atTop] fun (n : ℕ) => (f n : ℝ) := by
-  sorry
+  rw [Asymptotics.isBigO_iff]
+  refine ⟨2 * Real.log 2, Filter.eventually_atTop.2 ⟨4, fun n hn => ?_⟩⟩
+  have hclog : Nat.clog 2 (n - 1) ≤ f n := clog_pred_le_of_isMaximalAddFactorsCard hf n
+  have hpow : n - 1 ≤ 2 ^ f n := (Nat.clog_le_iff_le_pow (by norm_num)).1 hclog
+  have hf_pos : 1 ≤ f n := by
+    by_contra! hf0
+    have hfz : f n = 0 := by omega
+    rw [hfz, pow_zero] at hpow
+    omega
+  have hn_le : n ≤ 2 ^ (f n + 1) := by
+    rw [pow_succ']
+    omega
+  have hn_le_real : (n : ℝ) ≤ (2 : ℝ) ^ (f n + 1) := by exact_mod_cast hn_le
+  have hlog_le : Real.log n ≤ Real.log ((2 : ℝ) ^ (f n + 1)) :=
+    Real.log_le_log (by positivity) hn_le_real
+  rw [Real.log_pow] at hlog_le
+  have hlog2_nonneg : 0 ≤ Real.log 2 := Real.log_nonneg (by norm_num)
+  have hfn_ge : (1 : ℝ) ≤ (f n : ℝ) := by exact_mod_cast hf_pos
+  have hbound : Real.log n ≤ 2 * Real.log 2 * (f n : ℝ) := by
+    calc
+      Real.log n ≤ ((f n + 1 : ℕ) : ℝ) * Real.log 2 := hlog_le
+      _ = ((f n : ℝ) + 1) * Real.log 2 := by push_cast; rfl
+      _ ≤ ((f n : ℝ) + (f n : ℝ)) * Real.log 2 := by gcongr
+      _ = 2 * Real.log 2 * (f n : ℝ) := by ring
+  have hlogn_nonneg : 0 ≤ Real.log n := Real.log_nonneg (by norm_cast; omega)
+  rw [Real.norm_of_nonneg hlogn_nonneg, Real.norm_of_nonneg (Nat.cast_nonneg _)]
+  exact hbound
 
 /-- Upper bound via `Finset.range n`: `f n ≤ (2 * n).primeCounting`. -/
 lemma le_primeCounting_two_mul_of_isMaximalAddFactorsCard {f : ℕ → ℕ}
     (hf : Erdos126.IsMaximalAddFactorsCard f) (n : ℕ) :
     f n ≤ (2 * n).primeCounting := by
-  sorry
+  have hle : f n ≤ (∏ ⟨a, b⟩ ∈ (Finset.range n).offDiag, (a + b)).primeFactors.card :=
+    (hf n).1 (Finset.range n) (Finset.card_range n)
+  refine hle.trans ?_
+  rw [← Nat.primesLE_card_eq_primeCounting]
+  refine Finset.card_le_card fun p hp => ?_
+  have hp_prime : p.Prime := Nat.prime_of_mem_primeFactors hp
+  have hp_dvd : p ∣ ∏ z ∈ (Finset.range n).offDiag, (z.1 + z.2) :=
+    Nat.dvd_of_mem_primeFactors hp
+  obtain ⟨⟨a, b⟩, hab, hpdvd⟩ := (hp_prime.prime.dvd_finsetProd_iff _).1 hp_dvd
+  rcases Finset.mem_offDiag.1 hab with ⟨ha, hb, hab_ne⟩
+  rw [Finset.mem_range] at ha hb
+  dsimp only at hpdvd
+  have hle_2n : p ≤ 2 * n := (Nat.le_of_dvd (by omega) hpdvd).trans (by omega)
+  exact Nat.mem_primesLE.2 ⟨hle_2n, hp_prime⟩
 
 /-- Upper bound: `(f n : ℝ) =O[atTop] (n : ℝ) / Real.log n`. -/
 lemma isBigO_div_log_of_isMaximalAddFactorsCard {f : ℕ → ℕ}
     (hf : Erdos126.IsMaximalAddFactorsCard f) :
     (fun (n : ℕ) => (f n : ℝ)) =O[atTop] fun (n : ℕ) => (n : ℝ) / Real.log n := by
-  sorry
+  rw [Asymptotics.isBigO_iff]
+  have hcheb : ∀ᶠ x : ℝ in atTop,
+      (⌊x⌋₊.primeCounting : ℝ) ≤ (Real.log 4 + 1) * x / Real.log x :=
+    Chebyshev.eventually_primeCounting_le (by norm_num)
+  have htend : Filter.Tendsto (fun n : ℕ => (2 * n : ℝ)) atTop atTop := by
+    rw [Filter.tendsto_atTop]
+    intro B
+    rw [Filter.eventually_atTop]
+    refine ⟨Nat.ceil B, fun n hn => ?_⟩
+    have hB : B ≤ (n : ℝ) := (Nat.le_ceil B).trans (by exact_mod_cast hn)
+    have hn0 : (0 : ℝ) ≤ n := Nat.cast_nonneg n
+    linarith
+  have hcheb_nat : ∀ᶠ n : ℕ in atTop,
+      (⌊(2 * n : ℝ)⌋₊.primeCounting : ℝ) ≤ (Real.log 4 + 1) * (2 * n : ℝ) / Real.log (2 * n : ℝ) :=
+    htend.eventually hcheb
+  refine ⟨2 * (Real.log 4 + 1), ?_⟩
+  filter_upwards [hcheb_nat, Filter.eventually_ge_atTop 2] with n hn_cheb hn2
+  rw [show (2 * n : ℝ) = ((2 * n : ℕ) : ℝ) by push_cast; rfl, Nat.floor_natCast] at hn_cheb
+  have hf_le : (f n : ℝ) ≤ ((2 * n).primeCounting : ℝ) := by
+    exact_mod_cast le_primeCounting_two_mul_of_isMaximalAddFactorsCard hf n
+  have hlogn_pos : 0 < Real.log (n : ℝ) :=
+    Real.log_pos (by exact_mod_cast (by omega : 1 < n))
+  have hlog_le : Real.log (n : ℝ) ≤ Real.log (2 * n : ℝ) :=
+    Real.log_le_log (by positivity) (by linarith [show (0 : ℝ) ≤ n from Nat.cast_nonneg n])
+  have hdiv_le : (2 * (n : ℝ)) / Real.log (2 * n : ℝ) ≤ 2 * ((n : ℝ) / Real.log (n : ℝ)) := by
+    rw [mul_div_assoc]
+    exact mul_le_mul_of_nonneg_left
+      (div_le_div_of_nonneg_left (Nat.cast_nonneg n) hlogn_pos hlog_le) (by norm_num)
+  have hlog4_pos : 0 ≤ Real.log 4 + 1 := by
+    linarith [Real.log_nonneg (by norm_num : (1 : ℝ) ≤ 4)]
+  have hbound : (f n : ℝ) ≤ 2 * (Real.log 4 + 1) * ((n : ℝ) / Real.log (n : ℝ)) := by
+    calc
+      (f n : ℝ) ≤ ((2 * n).primeCounting : ℝ) := hf_le
+      _ ≤ (Real.log 4 + 1) * ((2 * n : ℕ) : ℝ) / Real.log ((2 * n : ℕ) : ℝ) := hn_cheb
+      _ = (Real.log 4 + 1) * ((2 * (n : ℝ)) / Real.log (2 * n : ℝ)) := by
+        push_cast; rw [mul_div_assoc]
+      _ ≤ (Real.log 4 + 1) * (2 * ((n : ℝ) / Real.log (n : ℝ))) := by
+        exact mul_le_mul_of_nonneg_left hdiv_le hlog4_pos
+      _ = 2 * (Real.log 4 + 1) * ((n : ℝ) / Real.log (n : ℝ)) := by ring
+  rw [Real.norm_of_nonneg (Nat.cast_nonneg _),
+    Real.norm_of_nonneg (div_nonneg (Nat.cast_nonneg _) hlogn_pos.le)]
+  exact hbound
 
 /-- Erdős Problem 126 (`erdos_126.variants.IsBigO`, Erdős–Turán 1934):
 `log n ≪ f(n) ≪ n / log n`. -/
