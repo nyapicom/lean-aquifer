@@ -31,3 +31,15 @@
 ## friction
 
 1. `search(source="erdos:127", name="alon_upper")` の `prior_art.repos[0]`（`ChironTheCentaur/formal-conjectures-proofs`）で `mentions.alon_upper` が `"none of alon_upper, AlonUpper in 1 .lean files"` を返したが、同ファイル `Erdos127FC.lean:179` には `theorem erdos_127.variants.alon_upper` が存在する（`name="erdos_127"` 側では検出された）。`palomar`・`upstream_formal_proof` は正しく出たため実害なし（費用: 0）。
+
+## Work 節 1
+
+- **完了**: 節 1 の 6 補題（`ncard_edgeSet_sum`, `ncard_edgeSet_top`, `ncard_edgeSet_completeBipartiteGraph`, `four_mul_ncard_edgeSet_le_of_isBipartite`, `eq_sum_of_le_sum`, `isBipartite_and_ncard_edgeSet_of_le_sum`）をすべて証明。追加ヘルパーなし。最終 `check` で節 1 のエラー 0・警告 0（残 `sorry` は節 2 の 4 件のみ）。
+- **効いた検索・ツール**:
+  - `search(name="SimpleGraph edgeSetSumEquiv")`・`search(name="ENat card_congr")`: `SimpleGraph.edgeSetSumEquiv` と `ENat.card_congr`・`ENat.card_sum`・`Set.coe_ncard_eq_encard` で `ncard_edgeSet_sum` を証明。
+  - `search(name="SimpleGraph card_edgeFinset_top_eq_card_choose_two")`・`search(name="ncard edgeFinset")`: `SimpleGraph.coe_edgeFinset` と `Set.ncard_coe_finset` で `ncard_edgeSet_top` を証明。
+  - `search(name="SimpleGraph encard_edgeSet_completeBipartiteGraph")`・`search(name="SimpleGraph IsBipartite four_mul_encard_edgeSet_le")`: `encard` 版の公式を `Set.ncard_def` / `Set.coe_ncard_eq_encard` で `ncard` へ変換。
+  - `search(name="SimpleGraph colorable_sum")`・`search(name="SimpleGraph comap")`: `eq_sum_of_le_sum` と `SimpleGraph.colorable_sum` で `isBipartite_and_ncard_edgeSet_of_le_sum` を一括証明。
+- **再利用したメモ**: なし（`search(source="memo")`・`search(source="memo:SimpleGraph")` で該当なしを確認）。
+- **呼び出し数**: `check: 3`, `search_query: 0`, `search_name: 16`, `search_source: 2`, `grep_outside: 0`。
+- **friction**: なし（費用: 0）。

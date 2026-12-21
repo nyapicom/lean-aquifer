@@ -44,18 +44,26 @@ sum of the edge counts of `G` and `H`. -/
 lemma ncard_edgeSet_sum {V W : Type*} [Finite V] [Finite W]
     (G : SimpleGraph V) (H : SimpleGraph W) :
     (G ⊕g H).edgeSet.ncard = G.edgeSet.ncard + H.edgeSet.ncard := by
-  sorry
+  have h1 : (G ⊕g H).edgeSet.encard = G.edgeSet.encard + H.edgeSet.encard := by
+    simp only [Set.encard, ← ENat.card_sum]
+    exact ENat.card_congr (SimpleGraph.edgeSetSumEquiv)
+  rw [← ENat.natCast_inj]
+  rw [Set.coe_ncard_eq_encard, Nat.cast_add, Set.coe_ncard_eq_encard, Set.coe_ncard_eq_encard]
+  exact h1
 
 /-- The complete graph `⊤` on a finite vertex type `V` has `(Fintype.card V).choose 2` edges. -/
 lemma ncard_edgeSet_top (V : Type*) [Fintype V] :
     (⊤ : SimpleGraph V).edgeSet.ncard = (Fintype.card V).choose 2 := by
-  sorry
+  classical
+  rw [← SimpleGraph.coe_edgeFinset (⊤ : SimpleGraph V), Set.ncard_coe_finset]
+  exact SimpleGraph.card_edgeFinset_top_eq_card_choose_two
 
 /-- The complete bipartite graph `completeBipartiteGraph V W` on finite vertex types has
 `Fintype.card V * Fintype.card W` edges. -/
 lemma ncard_edgeSet_completeBipartiteGraph (V W : Type*) [Fintype V] [Fintype W] :
     (completeBipartiteGraph V W).edgeSet.ncard = Fintype.card V * Fintype.card W := by
-  sorry
+  rw [Set.ncard_def, SimpleGraph.encard_edgeSet_completeBipartiteGraph]
+  simp
 
 /-- Mantel / Turán edge bound for bipartite simple graphs in `Set.ncard` form:
 every bipartite simple graph `H` on a finite vertex type `V` satisfies
@@ -63,14 +71,28 @@ every bipartite simple graph `H` on a finite vertex type `V` satisfies
 lemma four_mul_ncard_edgeSet_le_of_isBipartite {V : Type*} [Fintype V]
     {H : SimpleGraph V} (hH : H.IsBipartite) :
     4 * H.edgeSet.ncard ≤ Fintype.card V ^ 2 := by
-  sorry
+  have h := hH.four_mul_encard_edgeSet_le
+  rw [← Set.coe_ncard_eq_encard] at h
+  simp only [ENat.card_eq_coe_fintype_card] at h
+  exact_mod_cast h
 
 /-- Any subgraph `H ≤ G₁ ⊕g G₂` of a disjoint union of simple graphs splits as the disjoint
 union of its restrictions `H.comap Sum.inl` and `H.comap Sum.inr`. -/
 lemma eq_sum_of_le_sum {V W : Type*} {G₁ : SimpleGraph V} {G₂ : SimpleGraph W}
     {H : SimpleGraph (V ⊕ W)} (hH : H ≤ G₁ ⊕g G₂) :
     H = (H.comap Sum.inl) ⊕g (H.comap Sum.inr) := by
-  sorry
+  ext x y
+  rcases x with x | x <;> rcases y with y | y <;> simp only [SimpleGraph.sum_adj, SimpleGraph.comap_adj]
+  · constructor
+    · intro h
+      exact False.elim (by simpa using hH h)
+    · intro h
+      exact False.elim h
+  · constructor
+    · intro h
+      exact False.elim (by simpa using hH h)
+    · intro h
+      exact False.elim h
 
 /-- A bipartite subgraph `H ≤ G₁ ⊕g G₂` of a disjoint union restricts to bipartite subgraphs
 of `G₁` and `G₂` whose edge counts sum to `H.edgeSet.ncard`. -/
@@ -81,7 +103,15 @@ lemma isBipartite_and_ncard_edgeSet_of_le_sum {V W : Type*} [Finite V] [Finite W
       (H.comap Sum.inl).IsBipartite ∧ (H.comap Sum.inr).IsBipartite ∧
       H.edgeSet.ncard =
         (H.comap Sum.inl).edgeSet.ncard + (H.comap Sum.inr).edgeSet.ncard := by
-  sorry
+  have heq := eq_sum_of_le_sum hH
+  have hBsum : (H.comap Sum.inl).IsBipartite ∧ (H.comap Sum.inr).IsBipartite := by
+    rw [heq] at hB
+    exact (SimpleGraph.colorable_sum).mp hB
+  refine ⟨fun u v h => ?_, fun u v h => ?_, hBsum.1, hBsum.2, ?_⟩
+  · simpa using hH h
+  · simpa using hH h
+  · conv_lhs => rw [heq]
+    exact ncard_edgeSet_sum _ _
 
 -- ### Section 2: Triangular decomposition, analytic bound, construction, and main theorem
 
