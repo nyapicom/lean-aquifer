@@ -216,20 +216,203 @@ lemma erdos348_zero_exists {n : ℕ} (hn : 0 < n) :
 `∑ i ∈ Finset.range k, Nat.fib (i + 1) = Nat.fib (k + 2) - 1`. -/
 lemma sum_range_fib_succ (k : ℕ) :
     ∑ i ∈ Finset.range k, Nat.fib (i + 1) = Nat.fib (k + 2) - 1 := by
-  sorry
+  induction k with
+  | zero => simp [Nat.fib_two]
+  | succ k ih =>
+      rw [Finset.sum_range_succ, ih]
+      have hpos : 0 < Nat.fib (k + 2) := Nat.fib_pos.mpr (by omega)
+      have h2 : Nat.fib (k + 1 + 2) = Nat.fib (k + 1) + Nat.fib (k + 2) := Nat.fib_add_two
+      omega
 
 /-- Deleting any single index `r` from `i ↦ Nat.fib (i + 1)` leaves an additively complete
 sequence (representing every `n : ℕ`), proved via `AquiferMemo.subsetSum_insert_covers`. -/
 lemma fib_succ_complete_after_one_del (r : ℕ) :
     IsAddCompleteNatSeq' (Function.updateFinset (fun i => Nat.fib (i + 1)) {r} 0) := by
-  sorry
+  let a : ℕ → ℕ := Function.updateFinset (fun i => Nat.fib (i + 1)) {r} 0
+  have hcov : ∀ k x, x ≤ ∑ i ∈ Finset.range k, a i →
+      ∃ B ⊆ Finset.range k, ∑ i ∈ B, a i = x := by
+    intro k
+    induction k with
+    | zero =>
+        intro x hx
+        simp only [Finset.range_zero, Finset.sum_empty, Nat.le_zero] at hx
+        subst hx
+        exact ⟨∅, Finset.Subset.rfl, by simp⟩
+    | succ k ih =>
+        rw [Finset.range_add_one]
+        refine AquiferMemo.subsetSum_insert_covers Finset.notMem_range_self a ih ?_
+        rcases lt_trichotomy k r with hkr | rfl | hrk
+        · have hak : a k = Nat.fib (k + 1) := by
+            simp [a, Function.updateFinset_def, hkr.ne]
+          have hsum : ∑ i ∈ Finset.range k, a i = ∑ i ∈ Finset.range k, Nat.fib (i + 1) := by
+            refine Finset.sum_congr rfl fun i hi => ?_
+            rw [Finset.mem_range] at hi
+            simp [a, Function.updateFinset_def, (hi.trans hkr).ne]
+          rw [hak, hsum, sum_range_fib_succ]
+          have hle : Nat.fib (k + 1) ≤ Nat.fib (k + 2) := Nat.fib_mono (by omega)
+          have hpos : 0 < Nat.fib (k + 2) := Nat.fib_pos.mpr (by omega)
+          omega
+        · have har : a k = 0 := by simp [a, Function.updateFinset_def]
+          rw [har]
+          exact Nat.zero_le _
+        · have hak : a k = Nat.fib (k + 1) := by
+            simp [a, Function.updateFinset_def, hrk.ne']
+          have hr_mem : r ∈ Finset.range k := Finset.mem_range.mpr hrk
+          have har : a r = 0 := by simp [a, Function.updateFinset_def]
+          have h_erase_a : ∑ i ∈ Finset.range k, a i =
+              ∑ i ∈ (Finset.range k).erase r, Nat.fib (i + 1) := by
+            rw [← Finset.add_sum_erase _ _ hr_mem, har, zero_add]
+            refine Finset.sum_congr rfl fun i hi => ?_
+            rw [Finset.mem_erase] at hi
+            simp [a, Function.updateFinset_def, hi.1]
+          have h_erase_fib :
+              ∑ i ∈ (Finset.range k).erase r, Nat.fib (i + 1) + Nat.fib (r + 1) =
+                Nat.fib (k + 2) - 1 := by
+            rw [Finset.sum_erase_add _ _ hr_mem, sum_range_fib_succ]
+          have h2 : Nat.fib (k + 2) = Nat.fib k + Nat.fib (k + 1) := Nat.fib_add_two
+          have hle : Nat.fib (r + 1) ≤ Nat.fib k := Nat.fib_mono (by omega)
+          have hpos : 0 < Nat.fib (k + 2) := Nat.fib_pos.mpr (by omega)
+          rw [hak, h_erase_a]
+          omega
+  refine Filter.Eventually.of_forall fun x => ?_
+  set k := x + r + 5
+  have hrk : r < k := by omega
+  have hr_mem : r ∈ Finset.range k := Finset.mem_range.mpr hrk
+  have har : a r = 0 := by simp [a, Function.updateFinset_def]
+  have h_erase_a : ∑ i ∈ Finset.range k, a i =
+      ∑ i ∈ (Finset.range k).erase r, Nat.fib (i + 1) := by
+    rw [← Finset.add_sum_erase _ _ hr_mem, har, zero_add]
+    refine Finset.sum_congr rfl fun i hi => ?_
+    rw [Finset.mem_erase] at hi
+    simp [a, Function.updateFinset_def, hi.1]
+  have h_erase_fib :
+      ∑ i ∈ (Finset.range k).erase r, Nat.fib (i + 1) + Nat.fib (r + 1) =
+        Nat.fib (k + 2) - 1 := by
+    rw [Finset.sum_erase_add _ _ hr_mem, sum_range_fib_succ]
+  have h2 : Nat.fib (k + 2) = Nat.fib k + Nat.fib (k + 1) := Nat.fib_add_two
+  have hle : Nat.fib (r + 1) ≤ Nat.fib k := Nat.fib_mono (by omega)
+  have hself : k + 1 ≤ Nat.fib (k + 1) := Nat.le_fib_self (by omega)
+  have hx_le : x ≤ ∑ i ∈ Finset.range k, a i := by omega
+  rcases hcov k x hx_le with ⟨B, _, hB⟩
+  exact ⟨B, hB.symm⟩
 
 /-- Deleting any two distinct indices `r < s` from `i ↦ Nat.fib (i + 1)` makes the sequence
 incomplete: the values `Nat.fib (s + 3 + 2 * t) - Nat.fib (r + 1) - Nat.fib (s + 1)` are
 never representable for any `t : ℕ`. -/
 lemma fib_succ_not_complete_after_two_del {r s : ℕ} (hrs : r < s) :
     ¬IsAddCompleteNatSeq' (Function.updateFinset (fun i => Nat.fib (i + 1)) {r, s} 0) := by
-  sorry
+  intro hcomp
+  let x : ℕ → ℕ := fun t => Nat.fib (s + 3 + 2 * t) - Nat.fib (r + 1) - Nat.fib (s + 1)
+  have hdel_le : Nat.fib (r + 1) + Nat.fib (s + 1) ≤ Nat.fib (s + 2) := by
+    have h1 : Nat.fib (r + 1) ≤ Nat.fib s := Nat.fib_mono (by omega)
+    have h2 : Nat.fib (s + 2) = Nat.fib s + Nat.fib (s + 1) := Nat.fib_add_two
+    omega
+  have hfib_lt : Nat.fib (s + 2) < Nat.fib (s + 3) := by
+    have h1 : 0 < Nat.fib (s + 1) := Nat.fib_pos.mpr (by omega)
+    have h2 : Nat.fib (s + 3) = Nat.fib (s + 1) + Nat.fib (s + 2) := Nat.fib_add_two
+    omega
+  have hx_not_mem : ∀ t : ℕ,
+      x t ∉ subseqSums' (Function.updateFinset (fun i => Nat.fib (i + 1)) {r, s} 0) := by
+    intro t
+    induction t with
+    | zero =>
+        intro hx0
+        rw [mem_subseqSums'_updateFinset_zero_iff] at hx0
+        rcases hx0 with ⟨B, hBdisj, hx0_eq⟩
+        have hx0_lt : x 0 < Nat.fib (s + 2) := by
+          have hr_pos : 0 < Nat.fib (r + 1) := Nat.fib_pos.mpr (by omega)
+          have h2 : Nat.fib (s + 3) = Nat.fib (s + 1) + Nat.fib (s + 2) := Nat.fib_add_two
+          dsimp [x]
+          omega
+        have hB_sub : B ⊆ Finset.range (s + 1) \ {r, s} := by
+          intro i hi
+          rw [Finset.mem_sdiff, Finset.mem_range]
+          refine ⟨?_, Finset.disjoint_left.mp hBdisj hi⟩
+          by_contra hi_ge
+          have hi_ge' : s + 1 ≤ i := Nat.le_of_not_lt hi_ge
+          have hle1 : Nat.fib (s + 2) ≤ Nat.fib (i + 1) := Nat.fib_mono (by omega)
+          have hle2 : Nat.fib (i + 1) ≤ ∑ j ∈ B, Nat.fib (j + 1) :=
+            Finset.single_le_sum (f := fun j => Nat.fib (j + 1)) (fun _ _ => Nat.zero_le _) hi
+          omega
+        have hsub_rs : ({r, s} : Finset ℕ) ⊆ Finset.range (s + 1) := by
+          intro z hz
+          simp only [Finset.mem_insert, Finset.mem_singleton] at hz
+          rw [Finset.mem_range]
+          rcases hz with rfl | rfl <;> omega
+        have hsdiff := Finset.sum_sdiff hsub_rs (f := fun i => Nat.fib (i + 1))
+        have hpair : ∑ i ∈ ({r, s} : Finset ℕ), Nat.fib (i + 1) =
+            Nat.fib (r + 1) + Nat.fib (s + 1) := Finset.sum_pair hrs.ne
+        have hrange := sum_range_fib_succ (s + 1)
+        rw [hpair, hrange, show s + 1 + 2 = s + 3 from rfl] at hsdiff
+        have hsum_le : ∑ i ∈ B, Nat.fib (i + 1) ≤
+            ∑ i ∈ Finset.range (s + 1) \ {r, s}, Nat.fib (i + 1) :=
+          Finset.sum_le_sum_of_subset hB_sub
+        dsimp [x] at hx0_eq
+        omega
+    | succ t ih =>
+        intro hx1
+        rw [mem_subseqSums'_updateFinset_zero_iff] at hx1
+        rcases hx1 with ⟨B, hBdisj, hx1_eq⟩
+        set k := s + 3 + 2 * t
+        have hsucc : s + 3 + 2 * (t + 1) = k + 2 := by omega
+        have hk_ge : Nat.fib (s + 3) ≤ Nat.fib k := Nat.fib_mono (by omega)
+        have hk2_ge : Nat.fib k ≤ Nat.fib (k + 2) := Nat.fib_mono (by omega)
+        have hx1_lt : x (t + 1) < Nat.fib (k + 2) := by
+          have hr_pos : 0 < Nat.fib (r + 1) := Nat.fib_pos.mpr (by omega)
+          dsimp [x]
+          rw [hsucc]
+          omega
+        have hB_sub : B ⊆ Finset.range (k + 1) \ {r, s} := by
+          intro i hi
+          rw [Finset.mem_sdiff, Finset.mem_range]
+          refine ⟨?_, Finset.disjoint_left.mp hBdisj hi⟩
+          by_contra hi_ge
+          have hi_ge' : k + 1 ≤ i := Nat.le_of_not_lt hi_ge
+          have hle1 : Nat.fib (k + 2) ≤ Nat.fib (i + 1) := Nat.fib_mono (by omega)
+          have hle2 : Nat.fib (i + 1) ≤ ∑ j ∈ B, Nat.fib (j + 1) :=
+            Finset.single_le_sum (f := fun j => Nat.fib (j + 1)) (fun _ _ => Nat.zero_le _) hi
+          omega
+        by_cases hk_mem : k ∈ B
+        · have hk2 : Nat.fib (k + 2) = Nat.fib k + Nat.fib (k + 1) := Nat.fib_add_two
+          have herase := Finset.sum_erase_add B (fun i => Nat.fib (i + 1)) hk_mem
+          have hxt_eq : ∑ i ∈ B.erase k, Nat.fib (i + 1) = x t := by
+            dsimp [x] at hx1_eq ⊢
+            rw [hsucc] at hx1_eq
+            change _ = Nat.fib k - Nat.fib (r + 1) - Nat.fib (s + 1)
+            omega
+          exact ih ((mem_subseqSums'_updateFinset_zero_iff _ _ _).mpr
+            ⟨B.erase k, hBdisj.mono_left (Finset.erase_subset k B), hxt_eq.symm⟩)
+        · have hB_sub' : B ⊆ Finset.range k \ {r, s} := by
+            intro i hi
+            have hi' := hB_sub hi
+            rw [Finset.mem_sdiff, Finset.mem_range] at hi' ⊢
+            refine ⟨?_, hi'.2⟩
+            have hne : i ≠ k := fun h => hk_mem (h ▸ hi)
+            omega
+          have hsub_rs : ({r, s} : Finset ℕ) ⊆ Finset.range k := by
+            intro z hz
+            simp only [Finset.mem_insert, Finset.mem_singleton] at hz
+            rw [Finset.mem_range]
+            rcases hz with rfl | rfl <;> omega
+          have hsdiff := Finset.sum_sdiff hsub_rs (f := fun i => Nat.fib (i + 1))
+          have hpair : ∑ i ∈ ({r, s} : Finset ℕ), Nat.fib (i + 1) =
+              Nat.fib (r + 1) + Nat.fib (s + 1) := Finset.sum_pair hrs.ne
+          have hrange := sum_range_fib_succ k
+          rw [hpair, hrange] at hsdiff
+          have hsum_le : ∑ i ∈ B, Nat.fib (i + 1) ≤
+              ∑ i ∈ Finset.range k \ {r, s}, Nat.fib (i + 1) :=
+            Finset.sum_le_sum_of_subset hB_sub'
+          dsimp [x] at hx1_eq
+          rw [hsucc] at hx1_eq
+          omega
+  rw [IsAddCompleteNatSeq', Filter.eventually_atTop] at hcomp
+  rcases hcomp with ⟨K, hK⟩
+  set t := K + Nat.fib (r + 1) + Nat.fib (s + 1) + 5
+  have hself : s + 3 + 2 * t ≤ Nat.fib (s + 3 + 2 * t) := Nat.le_fib_self (by omega)
+  have hKt : K ≤ x t := by
+    dsimp [x]
+    omega
+  exact hx_not_mem t (hK (x t) hKt)
 
 /-- Construction for `m = 1` and any `n > 1`: `a i = Nat.fib (i + 1)` survives every 1-deletion
 and fails every `n`-deletion. -/
