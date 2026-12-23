@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-23（ふりかえり 21 完了〔3 回周期の `related-systems.md` 更新・定期作り直し点検、全 Try 達成・`[ALERT]` 0 件・`top_eff 2.62M`〕。次は改修の周 37 `[2|2] [Try]` → 次サイクル `[1/3 規則]`）
+最終更新: 2026-12-23（改修の周 37 完了〔メタデータ・既存索引検索の Lean サーバー起動・再起動待機回避、Python 211 件・`smoke_mcp.py`・`search_regress.py` 33/33 デフォルト環境通過〕。次は `[1/3 規則]` `search(source="erdos:unproven:138")` から 1 問）
 
 ## 目標と今の進め方
 
@@ -26,12 +26,12 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [21 回目](retro/2026-12-23.md)。次回 3 回周期の `related-systems.md` 更新・定期作り直し点検は 24 回目）。
 
-1. 次（1 セッション 1 仕事）: **改修の周 37**（下の `[2|2] [Try]` を `aquifer-fixer` 1 バッチ・`Model="flash"` で修正）。
-2. その後: **`[1/3 規則]`** `search(source="erdos:unproven:138")` から番号順で未証明の `research solved` 主張を 1 問（Plan 後ハード停止 `/clear`）。
+1. 次（1 セッション 1 仕事、`[1/3 規則]`）: `search(source="erdos:unproven:138")` から番号順で未証明の `research solved` 主張を 1 問（Plan 後ハード停止 `/clear`）。
+2. その後: 改修候補が条件（回数 2 以上・費用 10 以上・5 件超）に当たれば改修の周、なければ `[2/3 仮説: 図書館]`（`search(source="memo")` → `flash` 1 回委譲で `memo:targets` 走査〜候補確定）。
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
-- `[2|2] [Try]` `aquifer-serve` の初回起動・`memo_sync.py` 後の再起動（実測 155 秒 > `LOCK_TIMEOUT=90` 秒）中に、`search(source="erdos:...")`（Erdős 133）・`search(source="erdos:unproven:...")`（Erdős 138）・既存 `nl.sqlite` がある `search(query=...)`（`search_regress.py` #1 等）が不要な Lean サーバー待機で 90 秒タイムアウト（`busy`/`restarting`）や 2 分超ブロックを起こす（メタデータ・既存索引検索は Lean サーバー起動・再起動を待たずに即応答する）。（周 19〜36 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)）
+- なし（周 19〜37 の記録は [改修の記録](../dogfood/log/2026-12-02-fix-cycles.md)）
 
 ### 投稿の進行
 
