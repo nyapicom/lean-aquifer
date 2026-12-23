@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-23（Erdős 346 `erdos_346.variants.f_isAddStronglyCompleteNatSeq` verify L1 完了・メモ +6・問題横断メモ再利用 2 件。次は `[3/3 規則]` → ふりかえり 21）
+最終更新: 2026-12-23（Erdős 138 `monoAP_guarantee_set_nonempty` Plan 完了〔137 `perfect_power` は論文・Mathlib 精査のうえ Plan スキップ＋`attempt_record`〕。次は Work + Finish → ふりかえり 21）
 
 ## 目標と今の進め方
 
@@ -26,7 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [20 回目](retro/2026-12-21-2.md)。次回 21 回目は 3 回周期の `related-systems.md` 更新・定期作り直し点検回）。
 
-1. 次（1 セッション 1 仕事）: **`[3/3 規則]`** — `search(source="erdos:unproven:134")` から番号順で対象を選び Plan（スケルトン＋`check`）まで進める（完了後に Work + Finish → ふりかえり 21〔3 回周期の `related-systems.md` 更新・定期作り直し点検回〕）。
+1. 次（1 セッション 1 仕事）: **`[3/3 規則]`** Erdős 138 `monoAP_guarantee_set_nonempty`（`dogfood/Erdos138MonoAP.lean`、1 節・3 `sorry`）の Work + Finish（完了後にふりかえり 21〔3 回周期の `related-systems.md` 更新・定期作り直し点検回〕）。
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
