@@ -41,3 +41,14 @@
 
 ### friction（Plan）
 - なし（費用: 0）。
+
+## Work 節 1
+
+- **証明完了（6/6）**: `f_tail_props`, `sum_Icc_f`, `sum_odd_f`, `sum_even_f`, `finSubsetSums_bridge`, `lemma1_initial_gap`（追加ヘルパー: なし）。
+- **再利用メモ（`memo_reused`）**: `AquiferMemo.subset_range_of_monotone_sum_lt`（`finSubsetSums_bridge` で `subsetSums (tailSet k) ∩ {x < f (r + 1)} ⊆ finSubsetSums k r` の切り出しに使用）。
+- **使った道具・検索**:
+  - `search(source="memo:CompleteSeq")`, `search(module="FormalConjectures.ErdosProblems.«346»", detail=True)`, `search(module="FormalConjecturesForMathlib.NumberTheory.AdditivelyComplete", detail=True)`
+  - `search(name=...)` 5 件（`Nat.fib`, `sum_Ico_consecutive`, `Ico_succ_right`, `sum_preimage`, `Nat.even_add_one`）
+  - `check`: Section 1 の `only` 実行 5 回 + 全体 `check` 1 回（エラー 0・新規警告 0、残り `sorry` は Section 2–3 の 9 件のみ）。
+- **節 1 呼び出し数**: `check: 6`, `search_query: 0`, `search_name: 5`, `search_source: 1`, `search_module: 2`, `grep_outside: 0`。
+- **friction（節 1）**: 0 件（費用: 0）。

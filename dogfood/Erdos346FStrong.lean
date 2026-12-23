@@ -61,7 +61,21 @@ lemma f_tail_props {k : ℕ} (hk : 5 ≤ k) :
     StrictMono (fun m => Erdos346.f (k + m)) ∧
     (∀ m, 0 < Erdos346.f (k + m)) ∧
     (∀ B, ∃ m, B < Erdos346.f (k + m)) := by
-  sorry
+  have hmono : StrictMono (fun m => Erdos346.f (k + m)) := by
+    intro a b hab
+    have h := Erdos346.erdos_346.variants.f_strictMono (by omega : k - 4 + a < k - 4 + b)
+    simpa [show 4 + (k - 4 + a) = k + a by omega,
+           show 4 + (k - 4 + b) = k + b by omega] using h
+  have hle : ∀ m, k + m - 1 ≤ Erdos346.f (k + m) := by
+    intro m
+    have hfib := Nat.le_fib_self (by omega : 5 ≤ k + m)
+    dsimp [Erdos346.f]
+    split_ifs <;> omega
+  refine ⟨hmono, fun m => ?_, fun B => ⟨B + 2, ?_⟩⟩
+  · have := hle m
+    omega
+  · have := hle (B + 2)
+    omega
 
 /-- Range sum identity for `Erdos346.f` (Graham 1964, p. 4), written without subtraction:
 for `1 ≤ a ≤ b`,
@@ -69,31 +83,144 @@ for `1 ≤ a ≤ b`,
 lemma sum_Icc_f {a b : ℕ} (ha : 1 ≤ a) (hab : a ≤ b) :
     ∑ j ∈ Finset.Icc a b, Erdos346.f j + (if Even b then 0 else 1) + Erdos346.f (a + 1) =
       Erdos346.f (b + 2) + (if Even a then 1 else 0) := by
-  sorry
+  have ha_sum := Erdos346.erdos_346.variants.sum_range_f a ha
+  have hb_sum := Erdos346.erdos_346.variants.sum_range_f (b + 1) (by omega)
+  rw [show b + 1 + 1 = b + 2 by omega] at hb_sum
+  have hsplit := Finset.sum_Ico_consecutive Erdos346.f (Nat.zero_le a) (by omega : a ≤ b + 1)
+  rw [Nat.Ico_zero_eq_range, Nat.Ico_zero_eq_range,
+      show Finset.Ico a (b + 1) = Finset.Icc a b from Finset.Ico_succ_right_eq_Icc a b] at hsplit
+  simp only [Nat.even_add_one] at hb_sum
+  by_cases hae : Even a <;> by_cases hbe : Even b <;>
+    simp [hae, hbe] at ha_sum hb_sum ⊢ <;> omega
 
 /-- Odd-index prefix sum: `∑ i ∈ range n, f (2 * i + 1) = n + Nat.fib (2 * n)`. -/
 lemma sum_odd_f (n : ℕ) :
     ∑ i ∈ Finset.range n, Erdos346.f (2 * i + 1) = n + Nat.fib (2 * n) := by
-  sorry
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.sum_range_succ, ih]
+    have hodd : ¬Even (2 * n + 1) := Nat.not_even_two_mul_add_one n
+    have hf : Erdos346.f (2 * n + 1) = Nat.fib (2 * n + 1) + 1 := by
+      simp [Erdos346.f, hodd]
+    have hfib : Nat.fib (2 * (n + 1)) = Nat.fib (2 * n) + Nat.fib (2 * n + 1) := by
+      rw [show 2 * (n + 1) = (2 * n + 1) + 1 by omega]
+      exact Nat.fib_add_one (by omega)
+    omega
 
 /-- Even-index prefix sum (without subtraction):
 `∑ i ∈ range n, f (2 * i + 2) + n + 1 = Nat.fib (2 * n + 1)`. -/
 lemma sum_even_f (n : ℕ) :
     ∑ i ∈ Finset.range n, Erdos346.f (2 * i + 2) + n + 1 = Nat.fib (2 * n + 1) := by
-  sorry
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.sum_range_succ]
+    have hev : Even (2 * n + 2) := ⟨n + 1, by omega⟩
+    have hf : Erdos346.f (2 * n + 2) = Nat.fib (2 * n + 2) - 1 := by
+      simp [Erdos346.f, hev]
+    have hpos : 0 < Nat.fib (2 * n + 2) := Nat.fib_pos.mpr (by omega)
+    have hfib : Nat.fib (2 * (n + 1) + 1) = Nat.fib (2 * n + 1) + Nat.fib (2 * n + 2) := by
+      rw [show 2 * (n + 1) + 1 = (2 * n + 2) + 1 by omega]
+      exact Nat.fib_add_one (by omega)
+    omega
 
 /-- Finite subset sums on `[k, r]` embed into `subsetSums (tailSet k)`, and coincide with
 `subsetSums (tailSet k)` strictly below `f (r + 1)` (using `AquiferMemo.subset_range_of_monotone_sum_lt`). -/
 lemma finSubsetSums_bridge {k r : ℕ} (hk : 5 ≤ k) (hkr : k ≤ r) :
     finSubsetSums k r ⊆ subsetSums (tailSet k) ∧
     (∀ x < Erdos346.f (r + 1), x ∈ subsetSums (tailSet k) ↔ x ∈ finSubsetSums k r) := by
-  sorry
+  have hmono : StrictMono (fun m => Erdos346.f (k + m)) := (f_tail_props hk).1
+  have hsub : finSubsetSums k r ⊆ subsetSums (tailSet k) := by
+    rintro x ⟨T, hT, rfl⟩
+    refine ⟨T.image Erdos346.f, ?_, ?_⟩
+    · intro y hy
+      rcases Finset.mem_image.mp hy with ⟨i, hi, rfl⟩
+      have hik : k ≤ i := (Finset.mem_Icc.mp (hT hi)).1
+      exact ⟨i - k, by simp [show k + (i - k) = i by omega]⟩
+    · rw [Finset.sum_image]
+      intro a ha b hb hab
+      have hak : k ≤ a := (Finset.mem_Icc.mp (hT ha)).1
+      have hbk : k ≤ b := (Finset.mem_Icc.mp (hT hb)).1
+      have hEq : a - k = b - k := hmono.injective (by
+        simpa [show k + (a - k) = a by omega, show k + (b - k) = b by omega] using hab)
+      omega
+  refine ⟨hsub, fun x hx => ⟨?_, fun h => hsub h⟩⟩
+  rintro ⟨B, hB, rfl⟩
+  let g : ℕ → ℕ := fun m => Erdos346.f (k + m)
+  have hg_inj : Set.InjOn g (g ⁻¹' (B : Set ℕ)) := hmono.injective.injOn
+  let M : Finset ℕ := B.preimage g hg_inj
+  have hsumM : ∑ m ∈ M, g m = ∑ y ∈ B, y := by
+    refine Finset.sum_preimage g B hg_inj id (fun y hy hnot => ?_)
+    exfalso
+    exact hnot (hB hy)
+  have hlt : ∑ m ∈ M, g m < g (r + 1 - k) := by
+    rw [hsumM]
+    simpa [g, show k + (r + 1 - k) = r + 1 by omega] using hx
+  have hM_sub : M ⊆ Finset.range (r + 1 - k) :=
+    AquiferMemo.subset_range_of_monotone_sum_lt hmono.monotone hlt
+  refine ⟨M.image (fun m => k + m), ?_, ?_⟩
+  · intro i hi
+    rcases Finset.mem_image.mp hi with ⟨m, hm, rfl⟩
+    have hm_lt : m < r + 1 - k := Finset.mem_range.mp (hM_sub hm)
+    exact Finset.mem_Icc.mpr ⟨by omega, by omega⟩
+  · rw [Finset.sum_image (fun a _ b _ hab => by omega)]
+    exact hsumM
 
 /-- Graham (1964) Lemma 1: for `k ≥ 5`, `subsetSums (tailSet k)` has bounded gaps everywhere
 (`NoGapAbove (subsetSums (tailSet k)) v 0` for `v = ∑ j ∈ Icc k (k + 2), f j`). -/
 lemma lemma1_initial_gap {k : ℕ} (hk : 5 ≤ k) :
     ∃ v, NoGapAbove (subsetSums (tailSet k)) v 0 := by
-  sorry
+  obtain ⟨hmono, _, hunb⟩ := f_tail_props hk
+  let v : ℕ := ∑ j ∈ Finset.Icc k (k + 2), Erdos346.f j
+  refine ⟨v, fun n _ => ?_⟩
+  have hstep_le : ∀ m, k + 2 ≤ m → Erdos346.f (m + 1) ≤ ∑ j ∈ Finset.Icc k m, Erdos346.f j := by
+    intro m hm
+    have hsum := sum_Icc_f (by omega : 1 ≤ k) (by omega : k ≤ m)
+    have hadd := Erdos346.erdos_346.variants.f_add_two m (by omega : 1 ≤ m)
+    have hlt : Erdos346.f (k + 1) < Erdos346.f m := by
+      have h := hmono (by omega : 1 < m - k)
+      simpa [show k + (m - k) = m by omega] using h
+    split_ifs at hsum hadd <;> omega
+  have hind : ∀ m, k + 2 ≤ m →
+      ∀ x ≤ ∑ j ∈ Finset.Icc k m, Erdos346.f j, ∃ j ≤ v, x + j ∈ finSubsetSums k m := by
+    intro m hm
+    induction m, hm using Nat.le_induction with
+    | base =>
+      intro x hx
+      refine ⟨v - x, Nat.sub_le v x, Finset.Icc k (k + 2), Subset.rfl, by omega⟩
+    | succ m hm ih =>
+      intro x hx
+      have hsplit : ∑ j ∈ Finset.Icc k (m + 1), Erdos346.f j =
+          ∑ j ∈ Finset.Icc k m, Erdos346.f j + Erdos346.f (m + 1) := by
+        rw [← Finset.Ico_succ_right_eq_Icc, ← Finset.insert_Ico_right_eq_Ico_succ (by omega : k ≤ m + 1),
+            Finset.sum_insert (by simp),
+            show Finset.Ico k (m + 1) = Finset.Icc k m from Finset.Ico_succ_right_eq_Icc k m]
+        omega
+      by_cases hx_le : x ≤ ∑ j ∈ Finset.Icc k m, Erdos346.f j
+      · obtain ⟨j, hjv, T, hT, hsumT⟩ := ih x hx_le
+        exact ⟨j, hjv, T, hT.trans (Finset.Icc_subset_Icc_right (by omega)), hsumT⟩
+      · have hle_step := hstep_le m hm
+        have hx' : x - Erdos346.f (m + 1) ≤ ∑ j ∈ Finset.Icc k m, Erdos346.f j := by omega
+        obtain ⟨j, hjv, T, hT, hsumT⟩ := ih (x - Erdos346.f (m + 1)) hx'
+        have hm1_notMem : m + 1 ∉ T := fun h => by
+          have := (Finset.mem_Icc.mp (hT h)).2
+          omega
+        refine ⟨j, hjv, insert (m + 1) T, ?_, ?_⟩
+        · intro i hi
+          rcases Finset.mem_insert.mp hi with rfl | hiT
+          · exact Finset.mem_Icc.mpr ⟨by omega, le_rfl⟩
+          · exact Finset.Icc_subset_Icc_right (by omega) (hT hiT)
+        · rw [Finset.sum_insert hm1_notMem]
+          omega
+  obtain ⟨t, ht⟩ := hunb n
+  let m := k + t + 2
+  have hm : k + 2 ≤ m := by omega
+  have hmem : k + t ∈ Finset.Icc k m := Finset.mem_Icc.mpr ⟨by omega, by omega⟩
+  have hn_le : n ≤ ∑ j ∈ Finset.Icc k m, Erdos346.f j :=
+    le_trans (le_of_lt ht) (Finset.single_le_sum (fun _ _ => Nat.zero_le _) hmem)
+  obtain ⟨j, hjv, hfin⟩ := hind m hm n hn_le
+  exact ⟨j, hjv, (finSubsetSums_bridge hk (by omega : k ≤ m)).1 hfin⟩
 
 -- ### Section 2: Lemma 2(a) — contiguous windows around `f z`
 
