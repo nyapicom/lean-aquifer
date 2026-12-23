@@ -14,13 +14,16 @@ cost; embeddings or AI-written summaries can be added later without changing the
 """
 import asyncio
 import functools
+import hashlib
 import json
 import math
+import os
 import re
 import sqlite3
 import threading
 import unicodedata
 
+from . import memo
 from .lexical import terms
 
 # bm25 weights for: words, summary, uses (use-case queries and usual names), doc, dep_docs, module_doc, type
@@ -299,9 +302,45 @@ def _fts_stems(word: str) -> tuple[str, ...]:
         return tuple(r[0] for r in _STEM_CONN.execute("SELECT term FROM sv"))
 
 
+def _lean_busy(lean, *, mathlib_only: bool = False) -> bool:
+    if lean is None:
+        return False
+    fn = getattr(lean, "is_busy", None)
+    if callable(fn):
+        try:
+            return bool(fn(mathlib_only=mathlib_only))
+        except TypeError:
+            return bool(fn())
+    warming = getattr(lean, "warming", None)
+    lock = getattr(lean, "lock", None)
+    proc = getattr(lean, "proc", "unset")
+    autowarm = getattr(lean, "autowarm", False)
+    stamp_fn = getattr(lean, "_stamp", None)
+    stale = callable(stamp_fn) and hasattr(lean, "version") and stamp_fn() != lean.version
+    return bool(
+        (warming is not None and not warming.done())
+        or (lock is not None and lock.locked())
+        or (autowarm and (proc is None or (proc != "unset" and proc.returncode is not None)))
+        or stale
+    )
+
+
+def _lean_name(parts) -> str:
+    if isinstance(parts, str):
+        return parts
+    out = []
+    for c in parts:
+        s = str(c).strip("«»")
+        out.append(f"«{s}»" if s and not (s[0].isalpha() or s[0] == "_") else s)
+    return ".".join(out)
+
+
+CACHE_SCHEMA = "1"
+
+
 class NLIndex:
     def __init__(self, denied_sources: set[str] | None = None, summaries: dict | None = None,
-                 mathlib: bool = False):
+                 mathlib: bool = False, cache_path: str | None = None):
         self.denied = set(denied_sources or [])
         # also index Mathlib's docstrings (dogfooding 2026-12-01: Mathlib's incenter–excenter lemma
         # was not found by a query naming it, because Mathlib was not indexed)
@@ -309,6 +348,13 @@ class NLIndex:
         # AI-written descriptions by statement name: a summary string, or a dict with "summary",
         # "uses" and "names" (retrieval aids, not verified; ADR 0014)
         self.summaries = dict(summaries or {})
+        self.cache_path: str | None = cache_path
+        self.memo_spec: tuple[str, str, str] | None = None  # (keys_path, sources_path, memo_root)
+        self.memo_local_path: str | None = None
+        self.memo_stamp: tuple = ()
+        self.mathlib_briefs: dict[str, dict] = {}
+        self._non_memo_version: tuple | None = None
+        self._summaries_digest: str | None = None
         self.db = None
         self.served_db = None
         self.served_docs: list[dict] | None = None
@@ -330,8 +376,151 @@ class NLIndex:
                 return docs
             start = page["next"]
 
-    def _build_db(self, docs: list[dict]) -> sqlite3.Connection:
-        db = sqlite3.connect(":memory:")
+    def _summaries_sig(self) -> str:
+        if self._summaries_digest is None:
+            payload = json.dumps(self.summaries, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+            self._summaries_digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+        return self._summaries_digest
+
+    def _non_memo_stamp(self, lean) -> tuple | None:
+        watch = getattr(lean, "watch", None)
+        if not watch or not callable(getattr(lean, "_stamp", None)):
+            return None
+        memo_paths = set()
+        if self.memo_spec:
+            memo_paths.update(os.path.abspath(p) for p in self.memo_spec[:2] if p)
+        if self.memo_local_path:
+            memo_paths.add(os.path.abspath(self.memo_local_path))
+        return tuple(
+            os.stat(p).st_mtime_ns if os.path.exists(p) else None
+            for p in watch if os.path.abspath(p) not in memo_paths
+        )
+
+    def _memo_stamp(self) -> tuple:
+        if not self.memo_spec:
+            return ()
+        keys_path, sources_path, memo_root = self.memo_spec
+        memo_dir = os.path.join(memo_root, "AquiferMemo")
+        files = []
+        if os.path.isdir(memo_dir):
+            for fn in sorted(os.listdir(memo_dir)):
+                if fn.endswith(".lean"):
+                    files.append((fn, os.stat(os.path.join(memo_dir, fn)).st_mtime_ns))
+        return (
+            os.stat(keys_path).st_mtime_ns if os.path.exists(keys_path) else None,
+            os.stat(sources_path).st_mtime_ns if os.path.exists(sources_path) else None,
+            tuple(files),
+        )
+
+    def _memo_docs_from_disk(self) -> list[dict]:
+        if not self.memo_spec:
+            return []
+        keys_path, sources_path, memo_root = self.memo_spec
+        memo_dir = os.path.join(memo_root, "AquiferMemo")
+        if not (os.path.exists(keys_path) and os.path.isdir(memo_dir)):
+            return []
+        keys_by_name: dict[str, tuple[str, str]] = {}
+        with open(keys_path, encoding="utf-8") as kf:
+            for line in kf:
+                if not line.startswith("{"):
+                    continue
+                k = json.loads(line)
+                if k.get("h0"):
+                    keys_by_name[_lean_name(k["n"])] = (
+                        "v0:stmt:" + k["h0"].rsplit(":", 1)[-1],
+                        _lean_name(k.get("mod") or []),
+                    )
+        sources_by_name: dict[str, tuple[str, list[str]]] = {}
+        if os.path.exists(sources_path):
+            with open(sources_path, encoding="utf-8") as sf:
+                for line in sf:
+                    if not line.startswith("{"):
+                        continue
+                    s = json.loads(line)
+                    sids = [x["id"] for x in (s.get("sources") or []) if isinstance(x, dict) and x.get("id")]
+                    sources_by_name[_lean_name(s["n"])] = (s.get("role", "memo"), sids)
+        docs: list[dict] = []
+        for fn in sorted(os.listdir(memo_dir)):
+            if not fn.endswith(".lean"):
+                continue
+            text = memo.read(os.path.join(memo_dir, fn))
+            mod_doc = memo.module_doc(text)
+            file_mod = f"AquiferMemo.{fn[:-5]}"
+            for e in memo.doc_entries(text):
+                nm = e["name"]
+                if nm not in keys_by_name:
+                    continue
+                sid, key_mod = keys_by_name[nm]
+                role, sids = sources_by_name.get(nm, ("memo", []))
+                docs.append({
+                    "name": nm,
+                    "id": sid,
+                    "corpus": "memo",
+                    "module": key_mod or file_mod,
+                    "role": role,
+                    "status": "proved" if e["kind"] == "theorem" else "definition",
+                    "trust": "unknown",
+                    "sources": sids,
+                    "type": e["type"],
+                    "doc": e["doc"],
+                    "module_doc": mod_doc,
+                    "dep_docs": [],
+                })
+        return hide_denied(docs, self.denied)
+
+    def _doc_rows(self, d: dict) -> tuple[tuple, tuple | None, tuple]:
+        desc = self.summaries.get(d["name"], "")
+        if isinstance(desc, str):
+            desc = {"summary": desc}
+        summary = desc.get("summary", "")
+        uses = "\n".join(list(desc.get("uses") or []) + list(desc.get("names") or []))
+        words = d.get("words", name_words(d["name"]))
+        words = f"{words} {name_gloss(words)}".strip()
+        if d.get("hidden_problem"):
+            # AI-written descriptions occasionally name the competition (ADR 0014)
+            summary, uses = COMPETITION.sub(" ", summary), COMPETITION.sub(" ", uses)
+        nl_row = (
+            d["name"],
+            json.dumps({k: d.get(k) for k in (
+                "name", "id", "corpus", "module", "role", "status", "trust", "axioms",
+                "sources", "type", "doc", "module_doc")} | {"summary": summary}),
+            words, summary, uses, spell_greek(d.get("doc") or ""),
+            spell_greek("\n".join(d.get("dep_docs") or [])), spell_greek(d.get("module_doc") or ""),
+            d.get("type") or d.get("type_words") or "",
+        )
+        nm_row = None
+        if d.get("type_words") and not d.get("doc"):
+            nw = name_words(d["name"])
+            nm_row = (d["name"], f"{nw} {name_gloss(nw)}", d["type_words"])
+        sym_row = (
+            d["name"],
+            sym_terms(d.get("sym_name", d["name"]) + " " + (d.get("type") or d.get("sym_type") or "")),
+        )
+        return nl_row, nm_row, sym_row
+
+    def _insert_docs(self, db: sqlite3.Connection, docs: list[dict], *, with_served: bool = False) -> None:
+        nl_rows, nm_rows, sym_rows, served_rows = [], [], [], []
+        for d in docs:
+            nl_r, nm_r, sym_r = self._doc_rows(d)
+            nl_rows.append(nl_r)
+            if nm_r is not None:
+                nm_rows.append(nm_r)
+            sym_rows.append(sym_r)
+            if with_served and d.get("corpus") != "mathlib":
+                served_rows.append((d["name"], d.get("corpus") or "", json.dumps(d, ensure_ascii=False)))
+        db.executemany("INSERT INTO nl VALUES (?,?,?,?,?,?,?,?,?)", nl_rows)
+        if nm_rows:
+            db.executemany("INSERT INTO nm VALUES (?,?,?)", nm_rows)
+        db.executemany("INSERT INTO sym VALUES (?,?)", sym_rows)
+        if served_rows:
+            db.executemany("INSERT OR REPLACE INTO nl_served VALUES (?,?,?)", served_rows)
+
+    def _build_db(self, docs: list[dict], *, path: str = ":memory:") -> sqlite3.Connection:
+        db = sqlite3.connect(path, check_same_thread=False, timeout=5.0)
+        if path != ":memory:":
+            db.execute("PRAGMA journal_mode=OFF")
+            db.execute("PRAGMA synchronous=OFF")
+            db.execute("PRAGMA temp_store=MEMORY")
         db.execute("CREATE VIRTUAL TABLE nl USING fts5(name UNINDEXED, raw UNINDEXED, words, summary, uses, doc, "
                    "dep_docs, module_doc, type, tokenize='porter unicode61 remove_diacritics 2')")
         # identifiers, numbers and symbols of the name and type (formulas in a query)
@@ -339,32 +528,183 @@ class NLIndex:
         db.execute("CREATE VIRTUAL TABLE nm USING fts5(name UNINDEXED, words, type_words, "
                    "tokenize='porter unicode61 remove_diacritics 2')")
         db.execute("CREATE VIRTUAL TABLE nl_vocab USING fts5vocab(nl, row)")
-        for d in docs:
-            desc = self.summaries.get(d["name"], "")
-            if isinstance(desc, str):
-                desc = {"summary": desc}
-            summary = desc.get("summary", "")
-            uses = "\n".join(list(desc.get("uses") or []) + list(desc.get("names") or []))
-            words = d.get("words", name_words(d["name"]))
-            words = f"{words} {name_gloss(words)}".strip()
-            if d.get("hidden_problem"):
-                # AI-written descriptions occasionally name the competition (ADR 0014)
-                summary, uses = COMPETITION.sub(" ", summary), COMPETITION.sub(" ", uses)
-            db.execute("INSERT INTO nl VALUES (?,?,?,?,?,?,?,?,?)",
-                       (d["name"], json.dumps({k: d.get(k) for k in (
-                           "name", "id", "corpus", "module", "role", "status", "trust", "axioms",
-                           "sources", "type", "doc", "module_doc")} | {"summary": summary}),
-                        words, summary, uses, spell_greek(d.get("doc") or ""),
-                        spell_greek("\n".join(d.get("dep_docs") or [])), spell_greek(d.get("module_doc") or ""),
-                        d.get("type") or d.get("type_words") or ""))
-            if d.get("type_words") and not d.get("doc"):
-                nw = name_words(d["name"])
-                db.execute("INSERT INTO nm VALUES (?,?,?)",
-                           (d["name"], f"{nw} {name_gloss(nw)}", d["type_words"]))
-            db.execute("INSERT INTO sym VALUES (?,?)", (d["name"], sym_terms(
-                d.get("sym_name", d["name"]) + " " + (d.get("type") or d.get("sym_type") or ""))))
+        if path != ":memory:":
+            db.execute("CREATE TABLE nl_meta (key TEXT PRIMARY KEY, value TEXT)")
+            db.execute("CREATE TABLE nl_served (name TEXT PRIMARY KEY, corpus TEXT, doc_json TEXT)")
+            db.execute("CREATE TABLE nl_mathlib_brief (name TEXT PRIMARY KEY, brief_json TEXT)")
+        self._insert_docs(db, docs, with_served=(path != ":memory:"))
         db.commit()
         return db
+
+    def _delete_from_fts(self, db: sqlite3.Connection, names: list[str]) -> None:
+        if not names:
+            return
+        for tbl in ("nl", "sym", "nm"):
+            for i in range(0, len(names), 400):
+                chunk = names[i:i + 400]
+                marks = ", ".join("?" * len(chunk))
+                rowids = [r[0] for r in db.execute(f"SELECT rowid FROM {tbl} WHERE name IN ({marks})", chunk)]
+                if rowids:
+                    rmarks = ", ".join("?" * len(rowids))
+                    db.execute(f"DELETE FROM {tbl} WHERE rowid IN ({rmarks})", rowids)
+
+    def _write_meta(self, db: sqlite3.Connection, *, has_mathlib: bool, version, served_version,
+                    non_memo_version, memo_stamp: tuple, memo_modules: dict[str, str]) -> None:
+        meta = {
+            "schema_version": CACHE_SCHEMA,
+            "mathlib": "1" if has_mathlib else "0",
+            "denied": json.dumps(sorted(self.denied)),
+            "summaries_sig": self._summaries_sig(),
+            "version": json.dumps(list(version) if isinstance(version, tuple) else version),
+            "served_version": json.dumps(list(served_version) if isinstance(served_version, tuple) else served_version),
+            "non_memo_version": json.dumps(list(non_memo_version) if isinstance(non_memo_version, tuple) else non_memo_version),
+            "memo_stamp": json.dumps(memo_stamp),
+            "memo_modules": json.dumps(memo_modules, ensure_ascii=False),
+        }
+        db.executemany("INSERT OR REPLACE INTO nl_meta VALUES (?,?)", list(meta.items()))
+
+    def _save_cache_locked(self, docs: list[dict], served_docs: list[dict], version, served_version,
+                           *, has_mathlib: bool, non_memo_version) -> None:
+        if not self.cache_path:
+            return
+        os.makedirs(os.path.dirname(os.path.abspath(self.cache_path)), exist_ok=True)
+        tmp = f"{self.cache_path}.tmp.{os.getpid()}"
+        conn = self._build_db(docs, path=tmp)
+        try:
+            memo_modules = {d["name"]: d.get("module") or "" for d in served_docs if d.get("corpus") == "memo"}
+            memo_stamp = self._memo_stamp()
+            self._write_meta(
+                conn, has_mathlib=has_mathlib, version=version, served_version=served_version,
+                non_memo_version=non_memo_version, memo_stamp=memo_stamp, memo_modules=memo_modules,
+            )
+            if self.mathlib_briefs:
+                conn.executemany(
+                    "INSERT OR REPLACE INTO nl_mathlib_brief VALUES (?,?)",
+                    [(k, json.dumps(v, ensure_ascii=False)) for k, v in self.mathlib_briefs.items()],
+                )
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.commit()
+        finally:
+            conn.close()
+        if self.served_db is not None and self.served_db is not self.db:
+            self.served_db.close()
+        if self.db is not None:
+            self.db.close()
+        self.served_db = None
+        self.db = None
+        os.replace(tmp, self.cache_path)
+        conn = sqlite3.connect(self.cache_path, check_same_thread=False, timeout=5.0)
+        self.served_docs = list(served_docs)
+        self.served_version = served_version
+        if has_mathlib or not self.mathlib:
+            self.db = conn
+            self.version = version
+            self._non_memo_version = non_memo_version
+        if not has_mathlib:
+            self.served_db = conn
+        self.memo_stamp = self._memo_stamp()
+        self.memo_modules = {d["name"]: d.get("module") or "" for d in served_docs if d.get("corpus") == "memo"}
+
+    def _load_cache_locked(self, *, need_mathlib: bool) -> bool:
+        if not self.cache_path or not os.path.exists(self.cache_path):
+            return False
+        conn: sqlite3.Connection | None = None
+        try:
+            conn = sqlite3.connect(self.cache_path, check_same_thread=False, timeout=5.0)
+            has_meta = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='nl_meta'"
+            ).fetchone()
+            if not has_meta:
+                conn.close()
+                return False
+            meta = dict(conn.execute("SELECT key, value FROM nl_meta").fetchall())
+            if (meta.get("schema_version") != CACHE_SCHEMA
+                    or json.loads(meta.get("denied", "[]")) != sorted(self.denied)
+                    or meta.get("summaries_sig") != self._summaries_sig()):
+                conn.close()
+                return False
+            served_docs = [json.loads(r[0]) for r in conn.execute("SELECT doc_json FROM nl_served")]
+            briefs = {n: json.loads(j) for n, j in conn.execute("SELECT name, brief_json FROM nl_mathlib_brief")}
+            has_mathlib = meta.get("mathlib") == "1"
+            raw_sv = json.loads(meta.get("served_version", "null"))
+            raw_v = json.loads(meta.get("version", "null"))
+            raw_nm = json.loads(meta.get("non_memo_version", "null"))
+            raw_ms = json.loads(meta.get("memo_stamp", "[]"))
+            served_version = tuple(raw_sv) if isinstance(raw_sv, list) else raw_sv
+            version = tuple(raw_v) if isinstance(raw_v, list) else raw_v
+            non_memo_version = tuple(raw_nm) if isinstance(raw_nm, list) else raw_nm
+            memo_stamp = tuple(
+                tuple(tuple(x) for x in item) if isinstance(item, list) else item
+                for item in raw_ms
+            ) if isinstance(raw_ms, list) else ()
+        except (sqlite3.Error, ValueError, TypeError):
+            if conn is not None:
+                conn.close()
+            return False
+        self.served_docs = served_docs
+        self.served_version = served_version
+        self.memo_stamp = memo_stamp
+        self.memo_modules = {d["name"]: d.get("module") or "" for d in served_docs if d.get("corpus") == "memo"}
+        self.mathlib_briefs = briefs
+        if need_mathlib and not has_mathlib:
+            if self.served_db is not None and self.served_db is not self.db:
+                self.served_db.close()
+            self.served_db = conn
+            return False
+        if self.db is not None and self.db is not self.served_db:
+            self.db.close()
+        self.db = conn
+        if not has_mathlib:
+            self.served_db = conn
+        self.version = version
+        self._non_memo_version = non_memo_version
+        return True
+
+    def _maybe_refresh_memo_locked(self) -> None:
+        if not self.memo_spec:
+            return
+        cur = self._memo_stamp()
+        if cur == self.memo_stamp:
+            return
+        memo_docs = self._memo_docs_from_disk()
+        old_names = [d["name"] for d in (self.served_docs or []) if d.get("corpus") == "memo"]
+        if self.served_docs is not None:
+            self.served_docs = [d for d in self.served_docs if d.get("corpus") != "memo"] + memo_docs
+        self.memo_modules = {d["name"]: d.get("module") or "" for d in (self.served_docs or memo_docs)
+                             if d.get("corpus") == "memo"}
+        for conn in {c for c in (self.db, self.served_db) if c is not None}:
+            try:
+                has_served = conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='nl_served'"
+                ).fetchone() is not None
+                if has_served and not old_names:
+                    old_names = [r[0] for r in conn.execute("SELECT name FROM nl_served WHERE corpus = 'memo'")]
+                self._delete_from_fts(conn, old_names)
+                if has_served:
+                    conn.execute("DELETE FROM nl_served WHERE corpus = 'memo'")
+                self._insert_docs(conn, memo_docs, with_served=has_served)
+                if has_served:
+                    conn.execute("INSERT OR REPLACE INTO nl_meta VALUES (?,?)",
+                                 ("memo_stamp", json.dumps(cur)))
+                    conn.execute("INSERT OR REPLACE INTO nl_meta VALUES (?,?)",
+                                 ("memo_modules", json.dumps(self.memo_modules, ensure_ascii=False)))
+                conn.commit()
+            except sqlite3.Error:
+                pass
+        self.memo_stamp = cur
+
+    def try_load_cache(self) -> bool:
+        """Load cached `served_docs` (and refresh memo rows from disk if needed) without Lean."""
+        if self.served_docs is None:
+            self._load_cache_locked(need_mathlib=False)
+        if self.served_docs is not None:
+            self._maybe_refresh_memo_locked()
+            return True
+        return False
+
+    def try_refresh_memo(self) -> None:
+        if self.served_docs is not None or self.db is not None:
+            self._maybe_refresh_memo_locked()
 
     def load(self, docs: list[dict]) -> None:
         db = self._build_db(docs)
@@ -378,23 +718,81 @@ class NLIndex:
         self.served_docs = served
         self.served_db = self._build_db(served) if len(served) < len(docs) else db
 
-    async def ensure_served(self, lean) -> tuple[list[dict], sqlite3.Connection]:
+    async def ensure_served(self, lean, *, need_db: bool = True) -> tuple[list[dict], sqlite3.Connection | None]:
         """Load the served-statements catalog (`nl_page`, without Mathlib's 230k declarations) for
         target exploration and category-scoped search. Reuses the full index when already built."""
         async with self.lock:
+            if self.served_docs is None:
+                self._load_cache_locked(need_mathlib=False)
+            if self.served_docs is not None:
+                self._maybe_refresh_memo_locked()
+                stamp_fn = getattr(lean, "_stamp", None) if lean is not None else None
+                stamp = stamp_fn() if callable(stamp_fn) else None
+                if lean is None or (stamp is not None and self.served_version == stamp) or _lean_busy(lean):
+                    if need_db and self.served_db is None:
+                        self.served_db = self._build_db(self.served_docs)
+                    return self.served_docs, self.served_db
             version = self.served_version if lean is None else await lean.refresh()
-            if self.served_docs is None or self.served_db is None or (lean is not None and self.served_version != version):
-                docs = hide_denied(await self.fetch(lean), self.denied)
-                db = self._build_db(docs)
-                if self.served_db is not None and self.served_db is not self.db:
-                    self.served_db.close()
-                self.served_docs = docs
-                self.served_db = db
-                self.served_version = version
-                self.memo_modules = {d["name"]: d.get("module") or "" for d in docs if d.get("corpus") == "memo"}
+            if self.served_docs is None or (need_db and self.served_db is None) or (
+                lean is not None and self.served_version != version
+            ):
+                if self.served_docs is None or (lean is not None and self.served_version != version):
+                    docs = hide_denied(await self.fetch(lean), self.denied)
+                    self.served_docs = docs
+                    self.served_version = version
+                    self.memo_stamp = self._memo_stamp()
+                    self.memo_modules = {d["name"]: d.get("module") or "" for d in docs if d.get("corpus") == "memo"}
+                    if self.cache_path and self.db is None:
+                        self._save_cache_locked(
+                            docs, docs, version, version, has_mathlib=False,
+                            non_memo_version=self._non_memo_stamp(lean),
+                        )
+                    elif self.cache_path and self.db is not None:
+                        self._update_served_in_db_locked(docs, version)
+                if need_db and self.served_db is None:
+                    self.served_db = self._build_db(self.served_docs)
             return self.served_docs, self.served_db
 
+    def _update_served_in_db_locked(self, served_docs: list[dict], version) -> None:
+        if self.served_db is not None and self.served_db is not self.db:
+            self.served_db.close()
+        self.served_db = None
+        if self.db is None:
+            return
+        try:
+            has_served = self.db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='nl_served'"
+            ).fetchone() is not None
+            old_names = ([r[0] for r in self.db.execute("SELECT name FROM nl_served")]
+                         if has_served else [])
+            self._delete_from_fts(self.db, old_names)
+            if has_served:
+                self.db.execute("DELETE FROM nl_served")
+            self._insert_docs(self.db, served_docs, with_served=has_served)
+            if has_served:
+                self._write_meta(
+                    self.db, has_mathlib=self.mathlib, version=version, served_version=version,
+                    non_memo_version=self._non_memo_version, memo_stamp=self._memo_stamp(),
+                    memo_modules=self.memo_modules,
+                )
+            self.db.commit()
+            self.version = version
+            if not self.mathlib:
+                self.served_db = self.db
+        except sqlite3.Error:
+            pass
+
     async def build(self, lean, version=None) -> None:
+        cur_non_memo = self._non_memo_stamp(lean)
+        if (self.db is not None and self.mathlib and self._non_memo_version is not None
+                and cur_non_memo == self._non_memo_version):
+            served_docs = hide_denied(await self.fetch(lean), self.denied)
+            self.served_docs = served_docs
+            self.served_version = version
+            self.memo_stamp = self._memo_stamp()
+            self.memo_modules = {d["name"]: d.get("module") or "" for d in served_docs if d.get("corpus") == "memo"}
+            self._update_served_in_db_locked(served_docs, version)
+            return
         if self.served_docs is not None and version is not None and self.served_version == version:
             served_docs = list(self.served_docs)
             reuse_served_db = self.served_db
@@ -406,12 +804,22 @@ class NLIndex:
             served_names = {d["name"] for d in served_docs}
             docs += [mathlib_doc(d) for d in await self.fetch(lean, "mathlib_doc_page", undocumented=True)
                      if d["name"] not in served_names and not is_alias(d)]
+        if cur_non_memo != self._non_memo_version:
+            self.mathlib_briefs = {}
+        if self.cache_path:
+            self._save_cache_locked(
+                docs, served_docs, version, version, has_mathlib=self.mathlib,
+                non_memo_version=cur_non_memo,
+            )
+            return
         if not self.mathlib and reuse_served_db is not None:
             if self.db is not None and self.db is not reuse_served_db:
                 self.db.close()
             self.db = reuse_served_db
             self.served_docs = served_docs
             self.served_version = version
+            self._non_memo_version = cur_non_memo
+            self.memo_stamp = self._memo_stamp()
             self.memo_modules = {d["name"]: d.get("module") or "" for d in served_docs if d.get("corpus") == "memo"}
             return
         db = self._build_db(docs)
@@ -426,6 +834,8 @@ class NLIndex:
                 self.served_db.close()
             self.served_db = self._build_db(served_docs) if len(served_docs) < len(docs) else db
         self.served_version = version
+        self._non_memo_version = cur_non_memo
+        self.memo_stamp = self._memo_stamp()
         self.memo_modules = {d["name"]: d.get("module") or "" for d in served_docs if d.get("corpus") == "memo"}
 
     def memo_coverage(self, memo: list[str], q: str, db=None,
@@ -484,11 +894,25 @@ class NLIndex:
             _, db = await self.ensure_served(lean)
         else:
             async with self.lock:
-                # an index loaded directly (`load`, benchmarks) has no server to compare with
-                version = self.version if lean is None else await lean.refresh()
-                if self.db is None or self.version != version:
-                    await self.build(lean, version=version)
-                    self.version = version
+                if self.db is None:
+                    self._load_cache_locked(need_mathlib=self.mathlib)
+                if self.db is not None:
+                    self._maybe_refresh_memo_locked()
+                if lean is None:
+                    if self.db is None:
+                        await self.build(None, version=self.version)
+                elif callable(getattr(lean, "_stamp", None)):
+                    stamp = lean._stamp()
+                    if self.db is None or (self.version != stamp and not _lean_busy(lean)):
+                        version = await lean.refresh()
+                        if self.db is None or self.version != version:
+                            await self.build(lean, version=version)
+                            self.version = version
+                else:
+                    version = await lean.refresh()
+                    if self.db is None or self.version != version:
+                        await self.build(lean, version=version)
+                        self.version = version
             db = self.db
         # Reciprocal rank fusion of the word ranking and the symbol ranking: a description in
         # words and a formula in the same query both count.
@@ -586,7 +1010,59 @@ class NLIndex:
                         "match": "natural_language"})
             if len(out) >= limit:
                 break
-        return await self.describe_mathlib(lean, out, proved_only)
+        return await self._describe_results(lean, out, proved_only)
+
+    def _cache_mathlib_briefs(self, described: list[dict]) -> None:
+        if not described:
+            return
+        new_rows = []
+        for x in described:
+            brief = {k: x[k] for k in ("type", "trust", "axioms", "status") if k in x}
+            self.mathlib_briefs[x["name"]] = brief
+            new_rows.append((x["name"], json.dumps(brief, ensure_ascii=False)))
+        if self.db is not None and self.cache_path:
+            try:
+                has_tbl = self.db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='nl_mathlib_brief'"
+                ).fetchone() is not None
+                if has_tbl:
+                    self.db.executemany("INSERT OR REPLACE INTO nl_mathlib_brief VALUES (?,?)", new_rows)
+                    self.db.commit()
+            except sqlite3.Error:
+                pass
+
+    async def _describe_results(self, lean, out: list[dict], proved_only: bool) -> list[dict]:
+        mathlib_items = [r for r in out if r["corpus"] == "mathlib"]
+        if not mathlib_items:
+            return out
+        # Use cached decl_briefs when available; only query Lean for uncached items when not busy.
+        uncached = [r for r in mathlib_items if r["name"] not in self.mathlib_briefs]
+        described_by_name: dict[str, dict | None] = {}
+        for r in mathlib_items:
+            if r["name"] in self.mathlib_briefs:
+                b = self.mathlib_briefs[r["name"]]
+                x = r | {"type": b.get("type"), "trust": b.get("trust"), "axioms": b.get("axioms"),
+                         "status": b.get("status", r["status"]), "id": None, "sources": []}
+                described_by_name[r["name"]] = None if (proved_only and x["status"] != "proved") else x
+        if uncached:
+            if _lean_busy(lean, mathlib_only=True):
+                for r in uncached:
+                    described_by_name[r["name"]] = r | {"trust": "unknown", "id": None, "sources": []}
+            else:
+                fetched = await self.describe_mathlib(lean, uncached, proved_only)
+                by_fetched = {x["name"]: x for x in fetched}
+                self._cache_mathlib_briefs(fetched)
+                for r in uncached:
+                    described_by_name[r["name"]] = by_fetched.get(r["name"])
+        kept = []
+        for r in out:
+            if r["corpus"] == "mathlib":
+                item = described_by_name.get(r["name"])
+                if item is not None:
+                    kept.append(item)
+            else:
+                kept.append(r)
+        return kept
 
     @staticmethod
     async def describe_mathlib(lean, out: list[dict], proved_only: bool) -> list[dict]:

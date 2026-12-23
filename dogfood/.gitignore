@@ -1,2 +1,4 @@
 mcp.local.json
 attempts.sqlite
+nl.sqlite
+nl.sqlite-*

@@ -116,12 +116,15 @@ class LeanServer:
         self.proc = None
         self._mode = None
 
-    def is_busy(self) -> bool:
+    def is_busy(self, *, mathlib_only: bool = False) -> bool:
         """True when a request would block waiting on cold-start/restart or an active request."""
         return (
             (self.warming is not None and not self.warming.done())
             or self.lock.locked()
-            or (self.autowarm and (self.proc is None or self.proc.returncode is not None))
+            or self.proc is None
+            or self.proc.returncode is not None
+            or self._stamp() != self.version
+            or (self._mode is not None and not (mathlib_only and "Mathlib" in self._mode))
         )
 
     @staticmethod

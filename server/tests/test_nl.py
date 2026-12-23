@@ -513,3 +513,172 @@ class MemoAndAliasTests(unittest.IsolatedAsyncioTestCase):
             None, "cross G A B over a disjoint union of parts is the sum; exists disjoint parts of given size",
             5, imports=["AquiferMemo.InducedDensity", "AquiferMemo.InducedFree"])]
         self.assertIn("AquiferMemo.cross_eq_sum", res[:5])
+
+
+class PersistentCacheTests(unittest.IsolatedAsyncioTestCase):
+    async def test_persistent_cache_answers_while_lean_busy_and_refreshes_memo_from_disk(self):
+        import json
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            cache_path = os.path.join(tmp, "nl.sqlite")
+            memo_root = os.path.join(tmp, "served")
+            memo_dir = os.path.join(memo_root, "AquiferMemo")
+            os.makedirs(memo_dir)
+            memo_file = os.path.join(memo_dir, "SimpleGraph.lean")
+            with open(memo_file, "w", encoding="utf-8") as f:
+                f.write("import Mathlib\n/-! Graph bounds. -/\nnamespace AquiferMemo\n"
+                        "/-- Old graph lemma. -/\ntheorem old_graph_lemma : True := trivial\nend AquiferMemo\n")
+            memo_keys = os.path.join(tmp, "memo-keys.ndjson")
+            memo_sources = os.path.join(tmp, "memo-sources.ndjson")
+            fc_keys = os.path.join(tmp, "fc-keys.ndjson")
+            open(fc_keys, "w").write("{}\n")
+            with open(memo_keys, "w", encoding="utf-8") as f:
+                f.write(json.dumps({"n": ["AquiferMemo", "old_graph_lemma"], "mod": ["AquiferMemo", "SimpleGraph"], "h0": "h0:stmt:111"}) + "\n")
+            with open(memo_sources, "w", encoding="utf-8") as f:
+                f.write(json.dumps({"n": ["AquiferMemo", "old_graph_lemma"], "role": "memo", "sources": []}) + "\n")
+
+            served = [
+                {"name": "Erdos138.monoAP", "id": "v0:stmt:222", "corpus": "formal-conjectures",
+                 "module": "FormalConjectures.ErdosProblems.«138»", "role": "problem",
+                 "status": "unproven", "trust": "rejected", "axioms": ["sorryAx"],
+                 "sources": ["erdos:138"], "type": "True", "doc": "Mono AP", "module_doc": "", "dep_docs": []},
+                {"name": "AquiferMemo.old_graph_lemma", "id": "v0:stmt:111", "corpus": "memo",
+                 "module": "AquiferMemo.SimpleGraph", "role": "memo", "status": "proved", "trust": "L1",
+                 "axioms": ["propext"], "sources": [], "type": "True", "doc": "Old graph lemma.",
+                 "module_doc": "Graph bounds.", "dep_docs": []},
+            ]
+            mathlib_entries = [
+                {"name": "Affine.Triangle.dist_southPole_point_eq_dist_southPole_incenter",
+                 "module": "Mathlib.Geometry.Euclidean.Angle.Incenter", "kind": "theorem",
+                 "doc": "Incenter-excenter lemma: circumcenter of incenter and two vertices.",
+                 "tokens": "dist southPole"},
+                {"name": "Nat.add_comm_extra", "module": "Mathlib.Data.Nat.Basic", "kind": "theorem",
+                 "doc": "Extra commutativity for natural addition.", "tokens": "a + b = b + a"},
+            ]
+
+            async def warm_req(req):
+                if req["op"] == "nl_page":
+                    return page(served)
+                if req["op"] == "mathlib_doc_page":
+                    return page(mathlib_entries)
+                if req["op"] == "decl_brief":
+                    return {"ok": True, "decls": [{
+                        "name": n, "type": "∀ x, True", "module": "Mathlib.Geometry",
+                        "kind": "theorem", "axioms": ["propext"], "trust": "L1", "status": "proved",
+                    } for n in req["names"]]}
+                raise AssertionError(req)
+
+            stamp1 = (1, 1)
+            warm_lean = SimpleNamespace(
+                watch=[fc_keys, memo_keys],
+                _stamp=lambda: stamp1,
+                version=stamp1,
+                is_busy=lambda **kw: False,
+                refresh=AsyncMock(return_value=stamp1),
+                request=AsyncMock(side_effect=warm_req),
+            )
+            idx1 = NLIndex(mathlib=True, cache_path=cache_path)
+            idx1.memo_spec = (memo_keys, memo_sources, memo_root)
+            try:
+                res1 = await idx1.search(warm_lean, "incenter excenter lemma", 3, proved_only=True)
+                self.assertEqual(res1[0]["name"], "Affine.Triangle.dist_southPole_point_eq_dist_southPole_incenter")
+                self.assertEqual(res1[0]["trust"], "L1")
+            finally:
+                if idx1.db is not None:
+                    idx1.db.close()
+
+            # Simulate post-memo_sync.py: memo-keys + SimpleGraph.lean changed while Lean is cold-starting/busy.
+            with open(memo_file, "w", encoding="utf-8") as f:
+                f.write("import Mathlib\n/-! Graph bounds. -/\nnamespace AquiferMemo\n"
+                        "/-- Old graph lemma. -/\ntheorem old_graph_lemma : True := trivial\n"
+                        "/-- Moore diameter two upper bound on vertex cardinality. -/\n"
+                        "theorem card_le_sq_add_one_of_ediam_le_two : True := trivial\nend AquiferMemo\n")
+            with open(memo_keys, "w", encoding="utf-8") as f:
+                f.write(json.dumps({"n": ["AquiferMemo", "old_graph_lemma"], "mod": ["AquiferMemo", "SimpleGraph"], "h0": "h0:stmt:111"}) + "\n")
+                f.write(json.dumps({"n": ["AquiferMemo", "card_le_sq_add_one_of_ediam_le_two"], "mod": ["AquiferMemo", "SimpleGraph"], "h0": "h0:stmt:333"}) + "\n")
+            os.utime(memo_file, (2000000000, 2000000000))
+            os.utime(memo_keys, (2000000000, 2000000000))
+
+            stamp2 = (1, 2)
+            busy_lean = SimpleNamespace(
+                watch=[fc_keys, memo_keys],
+                _stamp=lambda: stamp2,
+                version=stamp1,
+                is_busy=lambda **kw: True,
+                refresh=AsyncMock(side_effect=AssertionError("must not call refresh while busy")),
+                request=AsyncMock(side_effect=AssertionError("must not call Lean while busy")),
+            )
+            idx2 = NLIndex(mathlib=True, cache_path=cache_path)
+            idx2.memo_spec = (memo_keys, memo_sources, memo_root)
+            try:
+                # 1. Cached Mathlib query answers with full cached brief
+                cached_res = await idx2.search(busy_lean, "incenter excenter lemma", 3, proved_only=True)
+                self.assertEqual(cached_res[0]["name"], "Affine.Triangle.dist_southPole_point_eq_dist_southPole_incenter")
+                self.assertEqual(cached_res[0]["trust"], "L1")
+                # 2. Uncached Mathlib query still answers without blocking (trust="unknown")
+                uncached_res = await idx2.search(busy_lean, "extra commutativity natural addition", 3, proved_only=True)
+                self.assertEqual(uncached_res[0]["name"], "Nat.add_comm_extra")
+                self.assertEqual(uncached_res[0]["trust"], "unknown")
+                # 3. Newly synced memo entry is searchable immediately from disk
+                memo_res = await idx2.search(busy_lean, "Moore diameter two upper bound vertex cardinality", 3, proved_only=True)
+                self.assertEqual(memo_res[0]["name"], "AquiferMemo.card_le_sq_add_one_of_ediam_le_two")
+                # 4. ensure_served answers immediately while busy
+                docs, _ = await idx2.ensure_served(busy_lean, need_db=False)
+                self.assertIn("AquiferMemo.card_le_sq_add_one_of_ediam_le_two", {d["name"] for d in docs})
+            finally:
+                if idx2.served_db is not None and idx2.served_db is not idx2.db:
+                    idx2.served_db.close()
+                if idx2.db is not None:
+                    idx2.db.close()
+
+    async def test_ensure_served_then_full_search_populates_mathlib_cache(self):
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            cache_path = os.path.join(tmp, "nl.sqlite")
+            served = [{"name": "Erdos1.p", "id": "v0:stmt:1", "corpus": "formal-conjectures",
+                       "module": "M", "role": "problem", "status": "unproven", "trust": "rejected",
+                       "axioms": ["sorryAx"], "sources": ["erdos:1"], "type": "True",
+                       "doc": "Open problem.", "module_doc": "", "dep_docs": []}]
+            mathlib_entries = [{"name": "Mathlib.Foo.bar", "module": "Mathlib.Foo", "kind": "theorem",
+                                "doc": "Foo bar theorem.", "tokens": "True"}]
+            lean = SimpleNamespace(
+                _stamp=lambda: ("v1",),
+                version=("v1",),
+                is_busy=lambda **kw: False,
+                refresh=AsyncMock(return_value=("v1",)),
+                request=AsyncMock(side_effect=lambda req: page(served) if req["op"] == "nl_page"
+                                  else page(mathlib_entries) if req["op"] == "mathlib_doc_page"
+                                  else {"ok": True, "decls": [{"name": n, "type": "True", "trust": "L1",
+                                                               "axioms": [], "status": "proved"} for n in req["names"]]}),
+            )
+            idx1 = NLIndex(mathlib=True, cache_path=cache_path)
+            try:
+                docs, _ = await idx1.ensure_served(lean, need_db=False)
+                self.assertEqual(len(docs), 1)
+                res = await idx1.search(lean, "foo bar theorem", 3, proved_only=True)
+                self.assertEqual(res[0]["name"], "Mathlib.Foo.bar")
+            finally:
+                if idx1.served_db is not None and idx1.served_db is not idx1.db:
+                    idx1.served_db.close()
+                if idx1.db is not None:
+                    idx1.db.close()
+
+            busy_lean = SimpleNamespace(
+                _stamp=lambda: ("v1",),
+                version=("v1",),
+                is_busy=lambda **kw: True,
+                refresh=AsyncMock(side_effect=AssertionError("must not refresh")),
+                request=AsyncMock(side_effect=AssertionError("must not request")),
+            )
+            idx2 = NLIndex(mathlib=True, cache_path=cache_path)
+            try:
+                res2 = await idx2.search(busy_lean, "foo bar theorem", 3, proved_only=True)
+                self.assertEqual(res2[0]["name"], "Mathlib.Foo.bar")
+                self.assertEqual(res2[0]["trust"], "L1")
+            finally:
+                if idx2.served_db is not None and idx2.served_db is not idx2.db:
+                    idx2.served_db.close()
+                if idx2.db is not None:
+                    idx2.db.close()

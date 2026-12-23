@@ -260,7 +260,10 @@ async def unproven_listing(nl_index, lean, spec: dict, categories: dict[str, str
     """List unproven formal-conjectures Erdős statements in problem-number and file order."""
     if "error" in spec:
         return {"ok": False, "error": spec["error"]}
-    docs, _ = await nl_index.ensure_served(lean)
+    try:
+        docs, _ = await nl_index.ensure_served(lean, need_db=False)
+    except TypeError:
+        docs, _ = await nl_index.ensure_served(lean)
     want_cat = "research solved" if category is None else (None if category == "all" else category)
     want_words = _name_words(name or "")
     min_num, max_num = spec["min_num"], spec["max_num"]

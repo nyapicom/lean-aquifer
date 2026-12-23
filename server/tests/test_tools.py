@@ -2589,3 +2589,103 @@ class MemoOverlayTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual([m["line"] for m in r["messages"]], [6, 9, 12])
             self.assertEqual(r["skipped_proofs"], 1)
             self.assertEqual(r["skipped_deps"], ["skipped_w"])
+
+    async def test_source_search_skips_lean_when_stamp_stale_after_memo_sync(self):
+        from aquifer_mcp.lean import LeanServer
+        with tempfile.TemporaryDirectory() as d:
+            fc_keys = os.path.join(d, "fc-keys.ndjson")
+            fc_sources = os.path.join(d, "fc-sources.ndjson")
+            memo_keys = os.path.join(d, "memo-keys.ndjson")
+            with open(fc_keys, "w", encoding="utf-8") as f:
+                f.write(json.dumps({
+                    "n": ["Erdos133", "erdos_133", "variants", "lower_bound"],
+                    "mod": ["FormalConjectures", "ErdosProblems", "133"],
+                    "h0": "h0:stmt:dead133",
+                }) + "\n")
+            with open(fc_sources, "w", encoding="utf-8") as f:
+                f.write(json.dumps({
+                    "n": ["Erdos133", "erdos_133", "variants", "lower_bound"],
+                    "role": "problem",
+                    "sources": [{"id": "erdos:133", "via": "name"}],
+                }) + "\n")
+            with open(memo_keys, "w", encoding="utf-8") as f:
+                f.write("{}\n")
+            srv = LeanServer(d, "serve", [], watch=[fc_keys, memo_keys])
+            srv.proc = SimpleNamespace(returncode=None)  # simulate live process before refresh()
+            srv.request = AsyncMock(side_effect=AssertionError("lean.request must not be called"))
+            # Simulate memo_sync.py updating memo-keys.ndjson
+            os.utime(memo_keys, (os.stat(memo_keys).st_mtime + 10, os.stat(memo_keys).st_mtime + 10))
+            self.assertTrue(srv.is_busy())
+            served_docs = [{
+                "name": "Erdos133.erdos_133.variants.lower_bound", "id": "v0:stmt:dead133",
+                "corpus": "formal-conjectures", "module": "FormalConjectures.ErdosProblems.«133»",
+                "role": "problem", "status": "unproven", "trust": "rejected",
+                "axioms": ["sorryAx"], "sources": ["erdos:133"],
+            }]
+            async def passthrough(r, source, detail=True):
+                return r
+            with patch.object(main, "lean", srv, create=True), \
+                    patch.object(main.nl_index, "served_docs", served_docs), \
+                    patch.object(main.nl_index, "served_version", srv.version), \
+                    patch.object(main, "corpus_specs", [("formal-conjectures", fc_keys, fc_sources, d)]), \
+                    patch.object(main, "attach_prior_art", side_effect=passthrough):
+                r = await main.search(source="erdos:133", name="lower_bound")
+            self.assertTrue(r["ok"], r)
+            self.assertEqual(r["statements"][0]["name"], "Erdos133.erdos_133.variants.lower_bound")
+            self.assertEqual(r["statements"][0]["status"], "unproven")
+            self.assertNotIn("note", r)
+            srv.request.assert_not_awaited()
+
+    async def test_unproven_and_memo_targets_use_nl_cache_while_lean_busy(self):
+        from aquifer_mcp.nl import NLIndex
+        with tempfile.TemporaryDirectory() as d:
+            cache_path = os.path.join(d, "nl.sqlite")
+            memo_root = os.path.join(d, "served")
+            os.makedirs(os.path.join(memo_root, "AquiferMemo"))
+            with open(os.path.join(memo_root, "AquiferMemo", "SimpleGraph.lean"), "w", encoding="utf-8") as f:
+                f.write("import Mathlib\n/-! Graph diameter and degree bounds. -/\n"
+                        "namespace AquiferMemo\n/-- Moore bound. -/\ntheorem moore_bound : True := trivial\nend AquiferMemo\n")
+            docs = [
+                {"name": "Erdos138.monoAP_guarantee_set_nonempty", "id": "v0:stmt:138",
+                 "corpus": "formal-conjectures", "module": "FormalConjectures.ErdosProblems.«138»",
+                 "role": "problem", "status": "unproven", "trust": "rejected",
+                 "axioms": ["sorryAx"], "sources": ["erdos:138"],
+                 "type": "True", "doc": "Graph diameter degree bound.", "module_doc": "", "dep_docs": []},
+                {"name": "AquiferMemo.moore_bound", "id": "v0:stmt:200",
+                 "corpus": "memo", "module": "AquiferMemo.SimpleGraph",
+                 "role": "memo", "status": "proved", "trust": "L1",
+                 "axioms": ["propext"], "sources": [], "type": "True",
+                 "doc": "Moore bound.", "module_doc": "Graph diameter.", "dep_docs": []},
+            ]
+            warm = SimpleNamespace(
+                _stamp=lambda: ("v1",), version=("v1",), is_busy=lambda **kw: False,
+                refresh=AsyncMock(return_value=("v1",)),
+                request=AsyncMock(return_value={"ok": True, "docs": docs, "next": 2, "done": True}),
+            )
+            idx_warm = NLIndex(mathlib=False, cache_path=cache_path)
+            await idx_warm.ensure_served(warm)
+            idx_warm.db.close()
+
+            busy = SimpleNamespace(
+                _stamp=lambda: ("v1",), version=("v1",), is_busy=lambda **kw: True,
+                refresh=AsyncMock(side_effect=AssertionError("must not refresh")),
+                request=AsyncMock(side_effect=AssertionError("must not request")),
+            )
+            idx_cold = NLIndex(mathlib=False, cache_path=cache_path)
+            try:
+                with patch.object(main, "lean", busy, create=True), \
+                        patch.object(main, "nl_index", idx_cold), \
+                        patch.object(main, "categories", {"Erdos138.monoAP_guarantee_set_nonempty": "research solved"}), \
+                        patch.object(main, "external_proofs", {}), \
+                        patch.dict(main.source_roots, {"memo": memo_root}):
+                    r1 = await main.search(source="erdos:unproven:138")
+                    r2 = await main.search(source="memo:targets:SimpleGraph")
+                self.assertTrue(r1["ok"], r1)
+                self.assertEqual([s["name"] for s in r1["statements"]], ["Erdos138.monoAP_guarantee_set_nonempty"])
+                self.assertTrue(r2["ok"], r2)
+                self.assertEqual(r2["topic"], "SimpleGraph")
+            finally:
+                if idx_cold.served_db is not None and idx_cold.served_db is not idx_cold.db:
+                    idx_cold.served_db.close()
+                if idx_cold.db is not None:
+                    idx_cold.db.close()

@@ -149,8 +149,8 @@ def topics(root: str) -> list[dict]:
     return out
 
 
-def declarations(text: str) -> list[dict]:
-    """Top-level declarations of a memo file in order, with their full names and docstrings."""
+def _scan_declarations(text: str) -> list[dict]:
+    """Scan top-level declarations of a memo file with raw docstrings and line indices."""
     ns: list[str] = []
     out = []
     pending_doc = None
@@ -174,13 +174,25 @@ def declarations(text: str) -> list[dict]:
             continue
         name = ".".join(ns + [m.group("name")]) if not m.group("name").startswith("_root_.") \
             else m.group("name").removeprefix("_root_.")
-        d = {"name": name, "kind": "theorem" if m.group("kind") == "lemma" else m.group("kind"), "line": i + 1}
+        d = {"name": name, "kind": "theorem" if m.group("kind") == "lemma" else m.group("kind"),
+             "line": i + 1, "doc": pending_doc}
         if "private" in m.group("mods"):
             d["private"] = True
-        if pending_doc:
-            d["about"] = about(pending_doc)
         out.append(d)
         pending_doc = None
+    return out
+
+
+def declarations(text: str) -> list[dict]:
+    """Top-level declarations of a memo file in order, with their full names and docstrings."""
+    out = []
+    for d in _scan_declarations(text):
+        row = {"name": d["name"], "kind": d["kind"], "line": d["line"]}
+        if d.get("private"):
+            row["private"] = True
+        if d.get("doc"):
+            row["about"] = about(d["doc"])
+        out.append(row)
     return out
 
 
@@ -220,6 +232,25 @@ def _name_words(s: str) -> list[str]:
     return [w for w in re.split(r"[._\s]+", s.lower()) if w]
 
 
+def module_doc(text: str) -> str:
+    """Concatenated `/-! ... -/` module docstrings of a memo file (capped at 1500 chars like `nlPage`)."""
+    out = "\n".join(m.group(1).strip() for m in re.finditer(r"/-!(.*?)-/", text, re.S))
+    return out[:1500] if len(out) > 1500 else out
+
+
+def doc_entries(text: str) -> list[dict]:
+    """Declarations of a memo file with full docstrings and raw signatures for NL indexing."""
+    lines = text.split("\n")
+    scanned = [d for d in _scan_declarations(text) if not d.get("private")]
+    out: list[dict] = []
+    for idx, d in enumerate(scanned):
+        start = d["line"] - 1
+        end = scanned[idx + 1]["line"] - 1 if idx + 1 < len(scanned) else len(lines)
+        sig = " ".join("\n".join(lines[start:end]).split(":=", 1)[0].split())
+        out.append({"name": d["name"], "kind": d["kind"], "doc": (d.get("doc") or "").strip(), "type": sig})
+    return out
+
+
 def _lean_busy(lean) -> bool:
     fn = getattr(lean, "is_busy", None)
     if callable(fn):
@@ -228,10 +259,13 @@ def _lean_busy(lean) -> bool:
     lock = getattr(lean, "lock", None)
     proc = getattr(lean, "proc", None)
     autowarm = getattr(lean, "autowarm", False)
+    stamp_fn = getattr(lean, "_stamp", None)
+    stale = callable(stamp_fn) and hasattr(lean, "version") and stamp_fn() != lean.version
     return bool(
         (warming is not None and not warming.done())
         or (lock is not None and lock.locked())
         or (autowarm and (proc is None or proc.returncode is not None))
+        or stale
     )
 
 

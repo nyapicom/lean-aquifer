@@ -242,6 +242,10 @@ async def search(goal: str | None = None, source: str | None = None, query: str 
     if source and (source == "memo" or source.startswith("memo:")) and "memo" in source_roots:
         if not 1 <= limit <= 200:
             return finish({"ok": False, "error": "limit between 1 and 200 for source search"})
+        if nl_index.served_docs is None and hasattr(nl_index, "try_load_cache"):
+            nl_index.try_load_cache()
+        elif hasattr(nl_index, "try_refresh_memo"):
+            nl_index.try_refresh_memo()
         return finish(await memo.listing(lean, source_roots["memo"], source, limit, proved_only, offset,
                                          name=name, detail=detail, served_docs=nl_index.served_docs))
     if source and not (source == "memo" or source.startswith("memo:")):
@@ -262,10 +266,13 @@ def _lean_busy(srv) -> bool:
     lock = getattr(srv, "lock", None)
     proc = getattr(srv, "proc", None)
     autowarm = getattr(srv, "autowarm", False)
+    stamp_fn = getattr(srv, "_stamp", None)
+    stale = callable(stamp_fn) and hasattr(srv, "version") and stamp_fn() != srv.version
     return bool(
         (warming is not None and not warming.done())
         or (lock is not None and lock.locked())
         or (autowarm and (proc is None or proc.returncode is not None))
+        or stale
     )
 
 
@@ -284,6 +291,9 @@ def _lean_name(parts) -> str:
 
 def _source_from_served(source: str) -> dict | None:
     docs = getattr(nl_index, "served_docs", None)
+    if docs is None and hasattr(nl_index, "try_load_cache"):
+        nl_index.try_load_cache()
+        docs = getattr(nl_index, "served_docs", None)
     if docs is None:
         return None
     stamp_fn = getattr(lean, "_stamp", None)
@@ -301,6 +311,14 @@ def _source_from_corpus_files(source: str) -> dict | None:
         return {"ok": True, "statements": []}
     if not corpus_specs:
         return None
+    docs = getattr(nl_index, "served_docs", None)
+    if docs is None and hasattr(nl_index, "try_load_cache"):
+        nl_index.try_load_cache()
+        docs = getattr(nl_index, "served_docs", None)
+    served_by_key = (
+        {(d["name"], d.get("id")): d for d in docs if isinstance(d, dict) and d.get("name") and d.get("id")}
+        if docs else {}
+    )
     rows: list[dict] = []
     for corpus_name, keys_path, sources_path, _root in corpus_specs:
         if not (os.path.exists(keys_path) and os.path.exists(sources_path)):
@@ -337,12 +355,19 @@ def _source_from_corpus_files(source: str) -> dict | None:
             if n not in keys_by_name:
                 continue
             sid, mod = keys_by_name[n]
-            rows.append({
+            row = {
                 "name": n, "id": sid, "corpus": corpus_name, "module": mod,
                 "role": role, "status": "unknown", "trust": "unknown", "sources": sids,
-            })
-    return {"ok": True, "statements": rows,
-            "note": "Lean server is restarting; axioms/status omitted (corpus index used)"}
+            }
+            if (sd := served_by_key.get((n, sid))):
+                for k in ("status", "trust", "axioms"):
+                    if k in sd:
+                        row[k] = sd[k]
+            rows.append(row)
+    out: dict = {"ok": True, "statements": rows}
+    if any(r.get("status") == "unknown" for r in rows):
+        out["note"] = "Lean server is restarting; axioms/status omitted (corpus index used)"
+    return out
 
 
 async def source_search(source: str, limit: int, proved_only: bool, name: str | None, detail: bool,
@@ -352,8 +377,12 @@ async def source_search(source: str, limit: int, proved_only: bool, name: str | 
     if not 1 <= limit <= 200:
         return {"ok": False, "error": "limit between 1 and 200 for source search"}
     r = _source_from_served(source)
-    if r is None and not proved_only and _lean_busy(lean):
-        r = _source_from_corpus_files(source)
+    if r is None and _lean_busy(lean):
+        cand = _source_from_corpus_files(source)
+        if cand is not None and (
+            not proved_only or all(s.get("status") != "unknown" for s in cand.get("statements") or [])
+        ):
+            r = cand
     if r is None:
         r = await lean.request({"op": "source", "source": source})
     if name and r.get("ok") and isinstance(r.get("statements"), list):
@@ -650,6 +679,8 @@ async def search_inner(goal, source, query, opens, limit, mode, proved_only, nam
                 options["external_proofs"] = external_proofs
             res = await nl_index.search(lean, query, limit, proved_only, **options)
             out: dict = {"ok": True, "results": res}
+            if any(r.get("corpus") == "mathlib" and r.get("trust") == "unknown" for r in res):
+                out["note"] = "Lean server is restarting; Mathlib types/axioms omitted for uncached results"
             if category is None and not unproven_only:
                 ext_hits = catalog_index.search(query, limit=min(3, limit))
                 if ext_hits:
@@ -3049,6 +3080,18 @@ def setup(a: argparse.Namespace, keep=None) -> None:
     renames.configure(os.path.dirname(prior_art.index_path) if prior_art.index_path else None)
     nl_index.denied = set(a.deny_source)
     nl_index.summaries = load_summaries(a.nl_summaries)
+    nl_index.cache_path = (
+        None if os.environ.get("AQUIFER_NL_CACHE") == "off"
+        else os.path.join(os.path.dirname(os.path.abspath(a.attempts)), "nl.sqlite")
+    )
+    nl_index.memo_spec = next(
+        ((k, s, r) for cname, k, s, r in corpus_specs if cname == "memo"),
+        None,
+    )
+    nl_index.memo_local_path = next(
+        (os.path.abspath(f) for f in a.local if os.path.basename(f) == "memo-local.ndjson"),
+        None,
+    )
     catalog_index.configure(getattr(a, "external_catalog", None))
     # Mathlib's docstrings in the natural-language search; off by default so that the recorded
     # benchmark conditions (ADR 0011/0014) stay as they were
