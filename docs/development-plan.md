@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-23（Erdős 133 `erdos_133.variants.lower_bound` verify L1 完了・メモ +2・投稿見送り（`ChironTheCentaur` 公開証明＋Palomar 既申請）。次は `[2/3 仮説: 図書館]` → `[3/3 規則]` → ふりかえり 21）
+最終更新: 2026-12-23（Erdős 346 `erdos_346.variants.f_isAddStronglyCompleteNatSeq` Plan 完了・3 節 15 `sorry`。次は Work + Finish → `[3/3 規則]` → ふりかえり 21）
 
 ## 目標と今の進め方
 
@@ -26,7 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [20 回目](retro/2026-12-21-2.md)。次回 21 回目は 3 回周期の `related-systems.md` 更新・定期作り直し点検回）。
 
-1. 次（1 セッション 1 仕事）: **`[2/3 仮説: 図書館]`** `search(source="memo:targets:<Topic>")`（新規・拡充トピック優先: `SumsetGrowth` / `ZeroSumFree` / `SimpleGraph` 等）または `memo:targets` 上位から要の道具にメモが当たる最初の主張を選んで Plan（→ `[3/3 規則]` → ふりかえり 21）。
+1. 次（1 セッション 1 仕事）: **`[2/3 仮説: 図書館]` Work + Finish** — `dogfood/Erdos346FStrong.lean`（3 節・15 `sorry`）を `lean-worker` (`Model="flash"`) で Section 1 → 2 → 3 の順に証明し、Finish（`memo-mover` → `memo_sync.py` → `verify L1` → ログ・計画更新・コミット）まで完了する（→ `[3/3 規則]` → ふりかえり 21）。
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
