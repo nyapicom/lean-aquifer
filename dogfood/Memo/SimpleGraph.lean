@@ -2,13 +2,17 @@
 Memo entries on simple graphs (Aquifer dogfooding, 2026-12).
 From Erdős 91 n = 8 (dogfood/Erdos91Eight.lean), Erdős 110 de Bruijn–Erdős
 (dogfood/Erdos110DeBruijnErdos.lean), Erdős 111 lower bound
-(dogfood/Erdos111LowerBound.lean), and Erdős 111 upper bound
-(dogfood/Erdos111UpperBound.lean). Apache-2.0.
+(dogfood/Erdos111LowerBound.lean), Erdős 111 upper bound
+(dogfood/Erdos111UpperBound.lean), and Erdős 133 lower bound
+(dogfood/Erdos133LowerBound.lean). Apache-2.0.
 -/
 import Mathlib.Combinatorics.SimpleGraph.Basic
 import Mathlib.Combinatorics.SimpleGraph.Bipartite
 import Mathlib.Combinatorics.SimpleGraph.Coloring.Vertex
+import Mathlib.Combinatorics.SimpleGraph.Diam
 import Mathlib.Combinatorics.SimpleGraph.Finsubgraph
+import Mathlib.Combinatorics.SimpleGraph.Metric
+import Mathlib.Combinatorics.SimpleGraph.Star
 import Mathlib.Combinatorics.SimpleGraph.Subgraph
 import Mathlib.Combinatorics.SimpleGraph.Sum
 import Mathlib.Data.Finset.Max
@@ -16,8 +20,8 @@ import Mathlib.Order.CompletePartialOrder
 import Mathlib.Tactic
 
 /-! General lemmas on simple graphs: leaf existence, independent sets in acyclic graphs,
-finite subgraph colorability and chromatic number, and bipartite edge-deletion bounds for
-2-shift graphs. -/
+finite subgraph colorability and chromatic number, bipartite edge-deletion bounds for
+2-shift graphs, and diameter-2 bounds (Moore bound and star graphs). -/
 
 namespace AquiferMemo
 
@@ -695,5 +699,116 @@ theorem isBipartite_and_ncard_edgeSet_of_le_sum {V W : Type*} [Finite V] [Finite
   · simpa using hH h
   · conv_lhs => rw [heq]
     exact ncard_edgeSet_sum _ _
+
+/-- Moore bound for diameter `≤ 2`: a finite simple graph `G` with extended diameter
+`G.ediam ≤ 2` and maximum degree at most `d` has at most `d ^ 2 + 1` vertices
+(`Fintype.card V ≤ d ^ 2 + 1`). Use to derive `√|V|`-type lower bounds on the maximum degree
+of diameter-`2` graphs. -/
+theorem card_le_sq_add_one_of_ediam_le_two {V : Type*} [Fintype V] [DecidableEq V]
+    (G : SimpleGraph V) [DecidableRel G.Adj] {d : ℕ}
+    (hdeg : ∀ v, G.degree v ≤ d) (hdiam : G.ediam ≤ 2) :
+    Fintype.card V ≤ d ^ 2 + 1 := by
+  by_cases hV : IsEmpty V
+  · simp [Fintype.card_eq_zero]
+  · rw [not_isEmpty_iff] at hV
+    obtain ⟨v₀⟩ := hV
+    let S : Finset V :=
+      insert v₀ (G.neighborFinset v₀ ∪
+        (G.neighborFinset v₀).biUnion fun u => (G.neighborFinset u).erase v₀)
+    have hcov : Finset.univ ⊆ S := by
+      intro w _
+      have hle : G.edist v₀ w ≤ 2 := SimpleGraph.edist_le_ediam.trans hdiam
+      have hnot : ¬(2 < G.edist v₀ w) := not_lt.mpr hle
+      rw [SimpleGraph.two_lt_edist_iff] at hnot
+      by_cases hw0 : w = v₀
+      · subst hw0
+        exact Finset.mem_insert_self _ _
+      · apply Finset.mem_insert_of_mem
+        by_cases hadj : G.Adj v₀ w
+        · exact Finset.mem_union_left _ ((G.mem_neighborFinset v₀ w).2 hadj)
+        · have hne : (G.commonNeighbors v₀ w).Nonempty := by
+            by_contra h_empty
+            rw [Set.not_nonempty_iff_eq_empty] at h_empty
+            exact hnot ⟨Ne.symm hw0, hadj, h_empty⟩
+          obtain ⟨u, hu⟩ := hne
+          rw [SimpleGraph.mem_commonNeighbors] at hu
+          refine Finset.mem_union_right _ (Finset.mem_biUnion.2 ⟨u, ?_, ?_⟩)
+          · exact (G.mem_neighborFinset v₀ u).2 hu.1
+          · exact Finset.mem_erase.2 ⟨hw0, (G.mem_neighborFinset u w).2 hu.2.symm⟩
+    have hcard : Fintype.card V ≤ S.card := by
+      simpa using Finset.card_le_card hcov
+    have hS1 : S.card ≤ 1 + (G.neighborFinset v₀).card +
+        ∑ u ∈ G.neighborFinset v₀, ((G.neighborFinset u).erase v₀).card := by
+      calc S.card
+          ≤ (G.neighborFinset v₀ ∪
+              (G.neighborFinset v₀).biUnion fun u => (G.neighborFinset u).erase v₀).card + 1 :=
+            Finset.card_insert_le _ _
+        _ ≤ (G.neighborFinset v₀).card +
+              ((G.neighborFinset v₀).biUnion fun u => (G.neighborFinset u).erase v₀).card + 1 := by
+            gcongr; exact Finset.card_union_le _ _
+        _ ≤ (G.neighborFinset v₀).card +
+              (∑ u ∈ G.neighborFinset v₀, ((G.neighborFinset u).erase v₀).card) + 1 := by
+            gcongr; exact Finset.card_biUnion_le
+        _ = 1 + (G.neighborFinset v₀).card +
+              ∑ u ∈ G.neighborFinset v₀, ((G.neighborFinset u).erase v₀).card := by
+            omega
+    have hsum : ∑ u ∈ G.neighborFinset v₀, ((G.neighborFinset u).erase v₀).card ≤
+        (G.neighborFinset v₀).card * (d - 1) := by
+      calc ∑ u ∈ G.neighborFinset v₀, ((G.neighborFinset u).erase v₀).card
+          ≤ ∑ _u ∈ G.neighborFinset v₀, (d - 1) := by
+            refine Finset.sum_le_sum fun u hu => ?_
+            have huv : v₀ ∈ G.neighborFinset u :=
+              (G.mem_neighborFinset u v₀).2 ((G.mem_neighborFinset v₀ u).1 hu).symm
+            rw [Finset.card_erase_of_mem huv, SimpleGraph.card_neighborFinset_eq_degree]
+            exact Nat.sub_le_sub_right (hdeg u) 1
+        _ = (G.neighborFinset v₀).card * (d - 1) := by
+            simp
+    have hdeg0 : (G.neighborFinset v₀).card ≤ d := by
+      rw [SimpleGraph.card_neighborFinset_eq_degree]
+      exact hdeg v₀
+    have hbound : 1 + (G.neighborFinset v₀).card + (G.neighborFinset v₀).card * (d - 1) ≤
+        d ^ 2 + 1 := by
+      calc 1 + (G.neighborFinset v₀).card + (G.neighborFinset v₀).card * (d - 1)
+          ≤ 1 + d + d * (d - 1) := by gcongr
+        _ = d ^ 2 + 1 := by
+            rcases d with _ | d
+            · simp
+            · simp only [Nat.add_one_sub_one]; ring
+    omega
+
+/-- A star graph `SimpleGraph.starGraph r` on a vertex type containing at least two
+distinct vertices other than the center `r` has extended diameter `2`
+(`(SimpleGraph.starGraph r).ediam = 2`). Use when witnessing `diam = 2` or finite diameter
+for a star graph on at least `3` vertices. -/
+theorem ediam_starGraph_eq_two {V : Type*} (r : V)
+    (h3 : ∃ a b : V, a ≠ r ∧ b ≠ r ∧ a ≠ b) :
+    (SimpleGraph.starGraph r).ediam = 2 := by
+  refine le_antisymm ?_ ?_
+  · rw [SimpleGraph.ediam_le_iff]
+    intro u v
+    by_contra! hlt
+    rw [SimpleGraph.two_lt_edist_iff] at hlt
+    obtain ⟨huv, hnadj, hcn⟩ := hlt
+    have hur : u ≠ r := by
+      rintro rfl
+      exact hnadj (SimpleGraph.starGraph_center_adj huv)
+    have hvr : v ≠ r := by
+      rintro rfl
+      exact hnadj (SimpleGraph.starGraph_center_adj' huv.symm)
+    have hr : r ∈ (SimpleGraph.starGraph r).commonNeighbors u v := by
+      rw [SimpleGraph.mem_commonNeighbors]
+      exact ⟨SimpleGraph.starGraph_center_adj' hur.symm, SimpleGraph.starGraph_center_adj' hvr.symm⟩
+    rw [hcn] at hr
+    exact hr
+  · obtain ⟨a, b, ha, hb, hab⟩ := h3
+    have hed : (SimpleGraph.starGraph r).edist a b = 2 := by
+      rw [SimpleGraph.edist_eq_two_iff]
+      refine ⟨hab, ?_, ⟨r, ?_⟩⟩
+      · rw [SimpleGraph.starGraph_adj]
+        rintro ⟨_, h | h⟩ <;> contradiction
+      · rw [SimpleGraph.mem_commonNeighbors]
+        exact ⟨SimpleGraph.starGraph_center_adj' ha.symm, SimpleGraph.starGraph_center_adj' hb.symm⟩
+    calc (2 : ℕ∞) = (SimpleGraph.starGraph r).edist a b := hed.symm
+      _ ≤ (SimpleGraph.starGraph r).ediam := SimpleGraph.edist_le_ediam
 
 end AquiferMemo
