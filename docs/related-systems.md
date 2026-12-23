@@ -2,7 +2,7 @@
 
 AI に難しい数学を解かせる外部のシステムから、Aquifer の設計に効く知見を拾う置き場所。ふりかえり（[README](retro/README.md) 層 1）で 3 回ごとに新しい公開を調べ、ここを書き換える。各項目は「何をしているか → Aquifer との対応 → 取り入れる候補」の順で、論文に書かれていないことは書かない。
 
-最終更新: 2026-12-20（ふりかえり 18）
+最終更新: 2026-12-23（ふりかえり 21）
 
 ## AlphaProof Nexus（Google DeepMind、arXiv 2605.22763、2026-05／*Science* 2026-10）
 
@@ -49,7 +49,7 @@ AI に難しい数学を解かせる外部のシステムから、Aquifer の設
 ## DAPS: Dependency-Aware Premise Selection（arXiv 2610.41536、2026-10）
 
 - 構成: Mathlib4 の型付き多段依存と 53 件の Lean Blueprint（3,805 節点）から、構造近傍エンコーダ＋group-level contrastive 学習で前提選択を訓練。従来の意味検索が持つ頻度偏り（定番補題ばかり出て希少な研究補題が埋もれる）と孤立ランキングを抑え、Mathlib4-Heldout Recall@32 で 89.25（LeanHammer 比 +11.41）、miniF2F・IMO-ProofBench の成功率も向上
-- Aquifer との対応: 中核 C（図書館）のメモ（821 件）が増えたときに Mathlib 23 万件の定番補題に希少なメモ補題が埋もれる課題（逆向きの課題として、800 件超のメモへの一律 `MEMO_BOOST` が Mathlib 定番補題を押し出す現象もふりかえり 18 で確認）。現状は `search(source="memo:<Topic>")` と `memo:targets` の明示分離で回避している
+- Aquifer との対応: 中核 C（図書館）のメモ（891 件）が増えたときに Mathlib 23 万件の定番補題に希少なメモ補題が埋もれる課題（逆向きの課題として、800 件超のメモへの一律 `MEMO_BOOST` が Mathlib 定番補題を押し出す現象もふりかえり 18 で確認、周 33・34 の IDF 被覆率ゲート＋被覆順 `MEMO_DEPTH` で対処）。現状は `search(source="memo:<Topic>")` と `memo:targets` の明示分離も併用している
 - 取り入れる候補: メモが 1,000 件を超えてトピック単位の一覧が重くなったら、メモ内の依存近傍スコアや頻度補正を候補に入れる
 
 ## HyperLean（*Beyond Isolated Proofs via Multi-Corpus Proof Hypergraphs*、2026-12）
@@ -97,6 +97,30 @@ AI に難しい数学を解かせる外部のシステムから、Aquifer の設
 - 知見: LLM が通した証明は正しくても冗長かつ Mathlib 更新に脆く、検索付きの反復リファクタリングで長さとコンパイル費用を削れる
 - Aquifer との対応: `memo-mover` の一般化抽出と、1,000 行上限に近づくメモファイル（`Squarefree` 936 行・`AnalyticNT` 892 行）の保守に対応
 - 取り入れる候補: メモ総数が 1,000 件を超える段階や Mathlib 版上げ時に、重複・冗長なメモ証明の整理手順（DreamProver・compression debt と同系統）として参照する
+
+## AXLE（Axiom Math、arXiv 2606.26442、ICML 2026 AI4Math Workshop）
+
+- 構成: Lean 4 の高スループット検証・操作を担うクラウド基盤（Axiom Lean Engine）。厳密検証（`sorry`/許可公理/型一致検査）、決定的な証明修復・簡約、宣言・依存・構造メトリクス抽出の 14 種の Lean 4 メタプログラミング道具を複数 Lean/Mathlib 版・リクエスト単位の隔離で提供し、Python SDK・CLI・HTTP API・**MCP サーバー**で公開
+- Aquifer との対応: 中核 A（作業台: `check`・`verify`）の直接的な先行例。Aquifer は常駐 `aquifer-serve` による低遅延 `check`＋`only` 証明スキップ・`memo_overlay` と、先行調査（中核 B）・図書館（中核 C）を 1 つの MCP に統合している点が異なる
+- 取り入れる候補: 証明の決定的な修復や自動簡約に関する摩擦が記録に 2 回以上出たら、AXLE の修復・抽出ツールの粒度を設計参照にする
+
+## OpenProver（Charles University、arXiv 2607.09217、2026-07）
+
+- 構成: Aletheia に着想を得たオープンソースの Lean 4 証明エージェント（Planner・Worker・Verifier）。Planner が圧縮した作業状態（*Whiteboard*）と中間知見・補題・文献メモの蓄積（*Repository*）を管理し、並列 Worker が複数方針・補助補題を探索し、Lean 4（`lake env lean`）が検証する。自律モードと人手介入できる対話端末モードを持ち、Claude や Lean 特化モデル（Leanstral）など複数モデルに対応（ProofNet で線形ベースラインを大幅改善）
+- Aquifer との対応: Plan 親＋並列/節別 `lean-worker`＋`scratch/` 論文メモ＋`AquiferMemo.*` の役割分担と同じ構造。Plan が得た論文メモ（Repository）を Work の Worker へ直接渡して親の再導出を避ける点が運用上の鍵
+- 取り入れる候補: ふりかえり 21 で確認した Work 親の論文再導出（Erdős 346 `7cbb1e5b` `t8` 25.8k 出力）の対策として、Plan の `scratch/` メモ経路を骨組み冒頭に書いて `lean-worker` へ直接渡す運用を取り入れる（即適用）
+
+## AutoformBot / Atlas（Meta AI ほか、arXiv 2605.29955、2026-05）
+
+- 構成: 大規模自動形式化用のオープンソースマルチエージェント枠組み（AutoformBot）と、それにより 26 冊のオープンアクセス大学院教科書から構築された Lean 4 形式ライブラリ **Atlas**（45,000 超の宣言・約 50 万行）。依存関係を考慮したタスクスケジューリング、ブランチ/PR 型の協調版管理、形式検証を統合して大規模ライブラリを生成
+- Aquifer との対応: 中核 C（図書館）および外部カタログ（ADR 0033、`external_catalog` 21,731 件）の拡張先候補に該当
+- 取り入れる候補: 外部カタログ（`ingest/external_catalog_sync.py`）のソースを拡充する際、Apache-2.0/MIT 互換ライセンスを確認のうえ Atlas の収録可否を検討する
+
+## QED_LEAF（arXiv 2612.17783、2026-12）
+
+- 構成: Riemann 予想などの大規模 Lean 4 形式化を対象とする外側の検証ゲート（Release Gate）。候補コードを実行する前に定理仕様を暗号学的ダイジェストで保護し、固定ツールチェーン・許可公理・精査済みコンパイル成果物を強制する。判定方針（`passed` / `failed` / `inconclusive`）自体を Lean 4 で 20 定理として形式検証している
+- Aquifer との対応: `verify` および未確定事項 `Q-SEC-1`（段階 3 の外部提出物・信頼境界監査、エラボレータ隔離と独立カーネル検証）の直接の参照先
+- 取り入れる候補: 段階 3 で外部提出物の自動検証ゲート（`Q-SEC-1`）を実装するとき、仕様ダイジェスト保護と判定方針の明確化を参照する
 
 ## その他（2026-12 の検索で見つけたもの）
 

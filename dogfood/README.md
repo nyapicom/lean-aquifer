@@ -7,7 +7,7 @@
 1. **進め方**: 改修 → 使用（1 問）→ 改修。問題をまたぐ仮説を確かめるとき以外は続けて 2 問解かない。
 2. **題材**: formal-conjectures の `category research solved` で本体 `sorry` の主張。
    - **規則（2/3）**: `search(source="erdos:unproven:<N>")` から番号順で下の「飛ばす」に当たらない最初の主張を取る。
-   - **仮説: 図書館（1/3、ADR 0031）**: `search(source="memo:targets:<Topic>")`（新規・拡充トピック優先）または `memo:targets`（関連度順）上位から要の道具にメモが当たる最初の主張を選ぶ（5 件超の精査は `flash` subagent に採用候補 1 件確定まで上限 25 件引き切らせ、親は後続走査を引き継がない）。選んだ主張と外した上位候補を記録に書く。
+   - **仮説: 図書館（1/3、ADR 0031）**: `search(source="memo")` で新規・拡充トピックを確認したら、親が複数トピックの `memo:targets` 一覧を直読みせず **最初から 1 回の `flash` subagent に `memo:targets[:<Topic>]` 走査〜採用候補 1 件確定まで（上限 25 件）を委譲**し、親は後続走査を引き継がない。選んだ主張と外した上位候補を記録に書く。
    - **飛ばす**: served 版で `formal_proof` がある主張、同ファイルの強い主張が served 版で証明済み、同ファイルの他主張の外部証明がこの主張も含む場合（理由を記録に書く）。
    - **Plan で飛ばす**: Mathlib にない大定理や大規模計算探索に頼る主張。論文と Mathlib/メモを確かめ、足りない定理名・出典を記録＋`attempt_record` に残す（推測で飛ばさない）。
    - **飛ばさない**: 上流最新版の状態や開いた PR（投稿判断時のみ確認）。1 セッション級の主張だけに偏らせない。
@@ -15,7 +15,7 @@
 4. **改修の数と進め方**: 1 問ごとに記録の friction を開発計画の改修候補に `[回数|費用]`（余分な道具呼び出し数）で振り分け、費用順に並べる。
    - 回数 2 以上・費用合計 10 以上は次の問題の前に直す。候補が 5 件を超えたら改修の周を入れて 5 件以下にする。30 分程度で直せる不便も Finish 後に直す（Work 中は回避して候補に入れる）。
    - 中核（作業台・先行調査・図書館）の外（正規化・goal 検索・`resolve`・`expand`）は壊れたときだけ直す。
-   - **実行**: `.claude/agents/aquifer-fixer.md`（軽量モデル、難 Lean 設計のみ最上位）へ委譲（新機構・`lean/`+`server/` 横断は 1 候補 1 バッチ、同一ファイル小修正のみ 2〜3 件束ね。親は `server/`・`lean/` を読まず症状と再現条件を渡し、最後に全体テストと計画更新のみ）。
+   - **実行**: `.claude/agents/aquifer-fixer.md`（5a 表の粒度で `flash` 委譲。親は `server/`・`lean/` を読まず症状と再現条件を渡し、最後に全体テストと計画更新のみ）。
    - **完了条件**: 元の場面を MCP 経由で再現して直ったことを確認し、回帰（単体テストまたは `search_regressions.jsonl`）に入れる。直したものは周の記録へ移し開発計画から消す。
 5. **ふりかえり**: 3 問ごと、またはおかしいと気づいた時点で [docs/retro/README.md](../docs/retro/README.md) に従い実施。1 回だけで再発しない候補（費用 10 未満）は捨てる。
 5a. **役割別 subagent・モデル階層・省トークン規約（ADR 0025〜0032）**:
@@ -23,14 +23,14 @@
 
      | 段 | Agent | モデル（Claude/`agy`） | MCP | 粒度・条件 |
      |---|---|---|---|---|
-     | Plan 探索 | `paper-reader` / 探索 | `sonnet`/`flash` | なし/最小 | **既知論文は脳内再構成・数値実験の前に即取得し `paper-reader` へ**（URL 探索・数値 >2・`search_web` >3・`memo:targets` >5 は `flash` 分離） |
-     | Work 節 | `lean-worker` | **既定 `sonnet`/`flash`**・難所 `inherit` | 最小 5 | 3〜6 補題（100〜300 行）。`inherit` は核心難所か `flash` Stuck 後のみ。≤150 行・`sorry` ≤4・親 ≤80k のみ親完結可 |
+     | Plan 探索 | `paper-reader` / 探索 | `sonnet`/`flash` | なし/最小 | **既知論文は脳内再構成・数値実験の前に即取得し `paper-reader` へ**（URL 探索・図書館の `memo:targets` 走査・数値 >2・`search_web` >3 は `flash` 分離） |
+     | Work 節 | `lean-worker` | **既定 `sonnet`/`flash`**・難所 `inherit` | 最小 5 | 3〜6 補題（100〜300 行）。論文メモ（`scratch/`）があれば経路を直接渡す（親が再導出しない）。`inherit` は核心難所か `flash` Stuck 後のみ。≤150 行・`sorry` ≤4・親 ≤80k のみ親完結可 |
      | Finish メモ | `memo-mover` | `sonnet`/`flash` | 最小 3 | メモ・作業編集＋`check(Memo/work, only=)`＋ログ（全体 `check`・`memo_sync`・commit 禁止、>1,000 行は新トピック化、≥2 新トピック／>15 補題は 1 トピック 1 回分割） |
      | 改修の周 | `aquifer-fixer` | `sonnet`/`flash` | 最小 4 | 新機構・`lean/`+`server/` 横断は **1 候補 1 バッチ**（同一ファイル ≤50 行のみ 2〜3 件束ね可。35t 上限で未完でも診断返却・`grep` 後 ±60 行読込） |
      | ADR/実装 | 実装 subagent | `sonnet`/`flash` | 最小 | 設計・ADR・最終テストは親、調査・モジュール/テスト/シード作成は `flash` へ並列委譲 |
      | 投稿 | 構築 / `publish-reviewer` | `sonnet`/`flash`（難所のみ親） | 最小/なし | 構築・移植・ビルド・照合を `flash` 委譲。親は最終確認・CI/申請・記録のみ |
 
-   - **省トークン実行**: 独立 `Read`/`search`/`Grep` は並列／編集は `Edit`（`Bash` heredoc 禁止）／`erdos:N` 詳細は `name="<tail>"` 1 行取得（全体 `detail=True` 禁止）／修正 `check` は `suggest=False`・長ファイルは `only=[...]`／バックグラウンド処理への `manage_task`/`schedule` ポーリング禁止／**完了済み・>25t・>120k の subagent へ `send_message` で追加修正を継がず新規 `flash` を起動**／親上限 ≤150k。
+   - **省トークン実行**: 独立読込/検索は並列／編集は `Edit`（`Bash` heredoc 禁止）／`erdos:N` 詳細は `name="<tail>"` 1 行取得（全体 `detail=True` 禁止）／修正 `check` は `suggest=False`・長ファイルは `only=[...]`／バックグラウンド処理への `manage_task`/`schedule` ポーリング禁止／**完了済み・>25t・>120k subagent への `send_message` 追加修正禁止（新規 `flash` 起動）**／親上限 ≤150k。
    - **ハード停止点（`/clear` 必須）**: **1 セッション 1 仕事**（ふりかえり・改修・申請・Plan・Work+Finish 等を連結しない）。Plan コミット時に **(a) >150 行・`sorry` >4・≥2 節** または **(b) 親ツール呼出 ≥15 回** なら、**同一ターンで Work を起動せず**冒頭に「次:」（1〜3 行）を書いて commit し `/clear` を伝えて即終了する。Finish 後も同様（親 >80k の別仕事も `/clear` か新規 subagent）。
    - **MCP 再読み込み**: `server/aquifer_mcp/*.py` は自動再読み込み。`server_stale` / `server_tools_changed` 時のみ `/mcp` 再接続（ADR 0022）。
 6. **投稿**: 上流にリンクも開いた PR もなく公開の Lean 証明もない研究結果を証明したら、その場で Palomar 申請まで進める。手順は [dogfood/PUBLISH.md](PUBLISH.md)（投稿時のみ読む）。
