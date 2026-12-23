@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-23（上流 PR 4 本 #10916〜#10918・#11048 マージ反映。2026-12-21 **改修の周 36** 完了: `check(imports=...)` の `missing_imports`/`missing_instances` 圧縮 47.2 KB → 5.0 KB・非標準インスタンス優先維持、候補 1 件 → 0 件、Python 207 テスト＋`smoke_mcp.py`＋`search_regress.py` 33/33 通過 → 次は新 3 問サイクル `[1/3 規則]` `erdos:unproven:132` 以降）
+最終更新: 2026-12-23（Erdős 133 `erdos_133.variants.lower_bound` Plan 完了・スケルトン 89 行・`sorry` 3 件。次は Work + Finish → `[2/3 仮説: 図書館]` → `[3/3 規則]` → ふりかえり 21）
 
 ## 目標と今の進め方
 
@@ -26,7 +26,7 @@
 
 進め方は [dogfood/README.md](../dogfood/README.md)。3 問ごとに [ふりかえり](retro/README.md)（最新: [20 回目](retro/2026-12-21-2.md)。次回 21 回目は 3 回周期の `related-systems.md` 更新・定期作り直し点検回）。
 
-1. 次（新 3 問サイクル開始・1 セッション 1 仕事）: **`[1/3 規則]`** `search(source="erdos:unproven:132")` 以降の番号順で最初の対象を Plan（→ `[2/3 仮説: 図書館]` → `[3/3 規則]` → ふりかえり 21）。
+1. 次（1 セッション 1 仕事）: **`[1/3 規則]`** Erdős 133 `erdos_133.variants.lower_bound`（`dogfood/Erdos133LowerBound.lean`、`sorry` 3 件）を Work + Finish（→ `[2/3 仮説: 図書館]` → `[3/3 規則]` → ふりかえり 21）。
 
 ### 改修候補（`[回数|費用]`、費用の大きい順）
 
