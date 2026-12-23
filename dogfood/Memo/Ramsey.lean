@@ -496,4 +496,64 @@ theorem exists_isClique_compl_of_degenerate {β : Type*} [DecidableEq β] {C : S
 
 end Forests
 
+/-! Van der Waerden's theorem (from Erdős 138, dogfood/Erdos138MonoAP.lean): finite
+monochromatic arithmetic progressions via Mathlib's Hales–Jewett theorem. -/
+
+section VanDerWaerden
+
+/-- Coordinate sum along a combinatorial line `l : Combinatorics.Line (Fin k) ι` evaluates to an
+arithmetic progression `a + (x : ℕ) * d` with positive step `d` (the number of wildcard
+coordinates). Use when reducing Hales–Jewett lines to arithmetic progressions on `ℕ`. -/
+theorem line_sum_eq_add_mul {ι : Type*} [Fintype ι] {k : ℕ}
+    (l : Combinatorics.Line (Fin k) ι) :
+    ∃ a d : ℕ, 0 < d ∧ ∀ x : Fin k, ∑ i : ι, (l x i : ℕ) = a + (x : ℕ) * d := by
+  let S : Finset ι := Finset.univ.filter (fun i => l.idxFun i = none)
+  let a : ℕ := ∑ i : ι, match l.idxFun i with | none => 0 | some c => (c : ℕ)
+  refine ⟨a, S.card, ?_, fun x => ?_⟩
+  · obtain ⟨i₀, hi₀⟩ := l.proper
+    exact Finset.card_pos.mpr ⟨i₀, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hi₀⟩⟩
+  · have hcoord : ∀ i : ι, (l x i : ℕ) =
+        (match l.idxFun i with | none => 0 | some c => (c : ℕ)) +
+          if l.idxFun i = none then (x : ℕ) else 0 := by
+      intro i
+      rw [Combinatorics.Line.coe_apply]
+      cases h : l.idxFun i with
+      | none => simp
+      | some c => simp
+    simp_rw [hcoord, Finset.sum_add_distrib]
+    congr 1
+    rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const, smul_eq_mul,
+      Nat.mul_comm]
+
+/-- Finite Van der Waerden theorem on `[1, N]`: for every finite colour type `κ` and `k ≥ 1`, there
+exists `N` such that every `κ`-colouring of `ℕ` contains a monochromatic `k`-term arithmetic
+progression `a, a + d, ..., a + (k - 1) * d` with `1 ≤ a`, `0 < d`, and `a + (k - 1) * d ≤ N`.
+Use to extract a finite monochromatic arithmetic progression from any finite colouring of `ℕ`. -/
+theorem exists_mono_ap_nat {κ : Type*} [Finite κ] (k : ℕ) (hk : 1 ≤ k) :
+    ∃ N : ℕ, ∀ c : ℕ → κ,
+      ∃ a d : ℕ, ∃ col : κ,
+        1 ≤ a ∧ 0 < d ∧ a + (k - 1) * d ≤ N ∧ ∀ j < k, c (a + j * d) = col := by
+  obtain ⟨ι, hι, hHJ⟩ := Combinatorics.Line.exists_mono_in_high_dimension (Fin k) κ
+  let _ : Fintype ι := hι
+  refine ⟨1 + Fintype.card ι * (k - 1), fun c => ?_⟩
+  let C : (ι → Fin k) → κ := fun f => c (1 + ∑ i : ι, (f i : ℕ))
+  obtain ⟨l, col, hmono⟩ := hHJ C
+  obtain ⟨a₀, d, hd, hsum⟩ := line_sum_eq_add_mul l
+  refine ⟨1 + a₀, d, col, by omega, hd, ?_, fun j hj => ?_⟩
+  · have hsum_top := hsum ⟨k - 1, by omega⟩
+    have hle : ∑ i : ι, (l ⟨k - 1, by omega⟩ i : ℕ) ≤ Fintype.card ι * (k - 1) := by
+      calc ∑ i : ι, (l ⟨k - 1, by omega⟩ i : ℕ)
+          ≤ ∑ _i : ι, (k - 1) := Finset.sum_le_sum fun i _ =>
+            Nat.le_sub_one_of_lt (l ⟨k - 1, by omega⟩ i).isLt
+        _ = Fintype.card ι * (k - 1) := by simp [Finset.sum_const, smul_eq_mul]
+    simp only at hsum_top
+    omega
+  · have hcx := hmono ⟨j, hj⟩
+    have hsumj := hsum ⟨j, hj⟩
+    simp only [C] at hcx
+    rw [hsumj, ← Nat.add_assoc] at hcx
+    exact hcx
+
+end VanDerWaerden
+
 end AquiferMemo

@@ -3,10 +3,6 @@ Erdős Problem 138 (`Erdos138.monoAP_guarantee_set_nonempty`): Van der Waerden's
 For every number of colors `r` and progression length `k`, there exists `N` such that every
 `r`-coloring of `{1, ..., N}` contains a monochromatic arithmetic progression of length `k`.
 
-次: Section 1 の 3 補題（`line_sum_eq_add_mul`, `exists_mono_ap_nat`,
-`isAPOfLengthWith_nat_of_pos_step`）を `lean-worker`（`flash`）で埋め、
-Finish（`AquiferMemo.Ramsey` へメモ抽出 → `memo_sync.py` → `verify L1`）を完了する。
-
 Informal proof sketch:
 1. Edge cases:
    - `r = 0`: take `N = 1`; `1 ∈ Finset.Icc 1 1` maps into `Fin 0`, vacuous via `Fin.elim0`.
@@ -22,7 +18,7 @@ Informal proof sketch:
      whenever `0 < d` (`isAPOfLengthWith_nat_of_pos_step`), and lift the monochromatic AP back to
      `Finset.Icc 1 N`.
 -/
-import Mathlib.Combinatorics.HalesJewett
+import AquiferMemo.Ramsey
 import FormalConjectures.ErdosProblems.«138»
 
 /-!
@@ -35,59 +31,7 @@ open Finset
 
 namespace Erdos138MonoAP
 
--- ### Section 1: Hales–Jewett reduction to finite Van der Waerden and AP bridge
-
-/-- Evaluating the coordinate sum `∑ i, (l x i : ℕ)` along a combinatorial line `l` in `ι → Fin k`
-yields a linear function `a + (x : ℕ) * d` with positive step `d` (the number of wildcard coordinates). -/
-lemma line_sum_eq_add_mul {ι : Type*} [Fintype ι] {k : ℕ}
-    (l : Combinatorics.Line (Fin k) ι) :
-    ∃ a d : ℕ, 0 < d ∧ ∀ x : Fin k, ∑ i : ι, (l x i : ℕ) = a + (x : ℕ) * d := by
-  let S : Finset ι := Finset.univ.filter (fun i => l.idxFun i = none)
-  let a : ℕ := ∑ i : ι, match l.idxFun i with | none => 0 | some c => (c : ℕ)
-  refine ⟨a, S.card, ?_, fun x => ?_⟩
-  · obtain ⟨i₀, hi₀⟩ := l.proper
-    exact Finset.card_pos.mpr ⟨i₀, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hi₀⟩⟩
-  · have hcoord : ∀ i : ι, (l x i : ℕ) =
-        (match l.idxFun i with | none => 0 | some c => (c : ℕ)) +
-          if l.idxFun i = none then (x : ℕ) else 0 := by
-      intro i
-      rw [Combinatorics.Line.coe_apply]
-      cases h : l.idxFun i with
-      | none => simp
-      | some c => simp
-    simp_rw [hcoord, Finset.sum_add_distrib]
-    congr 1
-    rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const, smul_eq_mul,
-      Nat.mul_comm]
-
-/-- Finite Van der Waerden theorem on `[1, N]`: for every `r ≥ 1` and `k ≥ 1`, there exists `N`
-such that every `r`-coloring of `ℕ` contains a monochromatic `k`-term arithmetic progression
-`a, a + d, ..., a + (k - 1) * d` with `1 ≤ a`, `0 < d`, and `a + (k - 1) * d ≤ N`. -/
-lemma exists_mono_ap_nat (r k : ℕ) (hr : 1 ≤ r) (hk : 1 ≤ k) :
-    ∃ N : ℕ, ∀ c : ℕ → Fin r,
-      ∃ a d : ℕ, ∃ col : Fin r,
-        1 ≤ a ∧ 0 < d ∧ a + (k - 1) * d ≤ N ∧ ∀ j < k, c (a + j * d) = col := by
-  have _ := hr
-  obtain ⟨ι, hι, hHJ⟩ := Combinatorics.Line.exists_mono_in_high_dimension (Fin k) (Fin r)
-  let _ : Fintype ι := hι
-  refine ⟨1 + Fintype.card ι * (k - 1), fun c => ?_⟩
-  let C : (ι → Fin k) → Fin r := fun f => c (1 + ∑ i : ι, (f i : ℕ))
-  obtain ⟨l, col, hmono⟩ := hHJ C
-  obtain ⟨a₀, d, hd, hsum⟩ := line_sum_eq_add_mul l
-  refine ⟨1 + a₀, d, col, by omega, hd, ?_, fun j hj => ?_⟩
-  · have hsum_top := hsum ⟨k - 1, by omega⟩
-    have hle : ∑ i : ι, (l ⟨k - 1, by omega⟩ i : ℕ) ≤ Fintype.card ι * (k - 1) := by
-      calc ∑ i : ι, (l ⟨k - 1, by omega⟩ i : ℕ)
-          ≤ ∑ _i : ι, (k - 1) := Finset.sum_le_sum fun i _ =>
-            Nat.le_sub_one_of_lt (l ⟨k - 1, by omega⟩ i).isLt
-        _ = Fintype.card ι * (k - 1) := by simp [Finset.sum_const, smul_eq_mul]
-    simp only at hsum_top
-    omega
-  · have hcx := hmono ⟨j, hj⟩
-    have hsumj := hsum ⟨j, hj⟩
-    simp only [C] at hcx
-    rw [hsumj, ← Nat.add_assoc] at hcx
-    exact hcx
+-- ### Section 1: AP bridge (Hales–Jewett / Van der Waerden lemmas moved to `AquiferMemo.Ramsey`)
 
 /-- For any positive common difference `d > 0`, the image `{a + j * d | j < k}` has
 `Set.IsAPOfLengthWith (k : ℕ∞) a d`. -/
@@ -122,7 +66,7 @@ theorem erdos_138_monoAP_guarantee_set_nonempty (r k : ℕ) :
       refine ⟨1, fun coloring => ⟨⟨0, hr1⟩, ∅, ?_, by simp⟩⟩
       simp [Set.IsAPOfLength.zero]
     · have hk1 : 1 ≤ k := Nat.pos_of_ne_zero hk
-      obtain ⟨N, hN⟩ := exists_mono_ap_nat r k hr1 hk1
+      obtain ⟨N, hN⟩ := AquiferMemo.exists_mono_ap_nat (κ := Fin r) k hk1
       refine ⟨N, fun coloring => ?_⟩
       let c : ℕ → Fin r := fun m =>
         if hm : m ∈ Finset.Icc 1 N then coloring ⟨m, hm⟩ else ⟨0, hr1⟩
