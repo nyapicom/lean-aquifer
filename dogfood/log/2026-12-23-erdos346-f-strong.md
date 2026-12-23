@@ -52,3 +52,13 @@
   - `check`: Section 1 の `only` 実行 5 回 + 全体 `check` 1 回（エラー 0・新規警告 0、残り `sorry` は Section 2–3 の 9 件のみ）。
 - **節 1 呼び出し数**: `check: 6`, `search_query: 0`, `search_name: 5`, `search_source: 1`, `search_module: 2`, `grep_outside: 0`。
 - **friction（節 1）**: 0 件（費用: 0）。
+
+## Work 節 2
+
+- **証明完了（4/4）**: `window_even_below`, `window_even_above`, `window_odd_below`, `window_odd_above`（+ 補題 `sum_Ico_odd_f`, `sum_Ico_even_f` を追加、`lemma2a_windows` もそのまま通過）。
+- **再利用メモ（`memo_reused`）**: なし（節 1 の `f_tail_props`, `sum_Icc_f`, `sum_odd_f`, `sum_even_f`, `finSubsetSums_bridge` を直接利用）。
+- **使った道具・検索**:
+  - `search(name=...)` 3 件（`Finset.sum_Ico_eq_sub`, `Finset.sum_range_add_sum_Ico`, `Finset.sum_union`）— 減算なしの `Finset.sum_range_add_sum_Ico` と `Finset.sum_union` を確認。
+  - `check`: Section 2 の `only` 実行 3 回 + 全体 `check` 1 回（エラー 0・警告 0、残り `sorry` は Section 3 の 5 件のみ）。
+- **節 2 呼び出し数**: `check: 4`, `search_query: 0`, `search_name: 3`, `search_source: 0`, `grep_outside: 0`。
+- **friction（節 2）**: 0 件（費用: 0）。

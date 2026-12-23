@@ -224,29 +224,198 @@ lemma lemma1_initial_gap {k : ℕ} (hk : 5 ≤ k) :
 
 -- ### Section 2: Lemma 2(a) — contiguous windows around `f z`
 
+/-- Odd-index `Ico` sum (without subtraction): for `m ≤ n`,
+`m + Nat.fib (2 * m) + ∑ i ∈ Finset.Ico m n, Erdos346.f (2 * i + 1) = n + Nat.fib (2 * n)`. -/
+lemma sum_Ico_odd_f {m n : ℕ} (hmn : m ≤ n) :
+    m + Nat.fib (2 * m) + ∑ i ∈ Finset.Ico m n, Erdos346.f (2 * i + 1) = n + Nat.fib (2 * n) := by
+  have h := Finset.sum_range_add_sum_Ico (fun i => Erdos346.f (2 * i + 1)) hmn
+  rw [sum_odd_f, sum_odd_f] at h
+  exact h
+
+/-- Even-index `Ico` sum (without subtraction): for `m ≤ n`,
+`Nat.fib (2 * m + 1) + ∑ i ∈ Finset.Ico m n, Erdos346.f (2 * i + 2) + (n - m) = Nat.fib (2 * n + 1)`. -/
+lemma sum_Ico_even_f {m n : ℕ} (hmn : m ≤ n) :
+    Nat.fib (2 * m + 1) + ∑ i ∈ Finset.Ico m n, Erdos346.f (2 * i + 2) + (n - m) =
+      Nat.fib (2 * n + 1) := by
+  have hm := sum_even_f m
+  have hn := sum_even_f n
+  have h := Finset.sum_range_add_sum_Ico (fun i => Erdos346.f (2 * i + 2)) hmn
+  omega
+
 /-- Lemma 2(a), Case 1 (even below): for large `n` and all `y < r`,
 `f (2 * n) - y ∈ subsetSums (tailSet k)`. -/
 lemma window_even_below {k r : ℕ} (hk : 5 ≤ k) (hr : 1 ≤ r) :
     ∃ N₀, ∀ n ≥ N₀, ∀ y < r, Erdos346.f (2 * n) - y ∈ subsetSums (tailSet k) := by
-  sorry
+  obtain ⟨hmono, _, hunb⟩ := f_tail_props hk
+  obtain ⟨t, ht⟩ := hunb (r + 2)
+  let a := k + t
+  have ht' : r + 2 < Erdos346.f a := ht
+  have hka : k ≤ a := by omega
+  have hfa_lt : Erdos346.f a < Erdos346.f (a + 1) := by
+    have h := hmono (by omega : t < t + 1)
+    simpa [a, Nat.add_assoc] using h
+  have hfa1_ge : r + 2 ≤ Erdos346.f (a + 1) := by omega
+  let C := Erdos346.f (a + 1) - (if Even a then 1 else 0)
+  have hif : (if Even a then 1 else 0) ≤ 1 := by split_ifs <;> omega
+  have hC_ge : r + 1 ≤ C := by omega
+  refine ⟨C + a + 2, fun n hn y hy => ?_⟩
+  let m := n + y - 1 - C
+  have hm_ge : a + 1 ≤ m := by omega
+  have hm1_le : m + 1 ≤ n := by omega
+  have hnm : n - (m + 1) = C - y := by omega
+  let S₁ : Finset ℕ := Finset.Icc a (2 * m)
+  let S₂ : Finset ℕ := (Finset.Ico (m + 1) n).image (fun i => 2 * i + 1)
+  have hdisj : Disjoint S₁ S₂ := by
+    rw [Finset.disjoint_left]
+    intro x hx1 hx2
+    have hx1' := (Finset.mem_Icc.mp hx1).2
+    rcases Finset.mem_image.mp hx2 with ⟨i, hi, rfl⟩
+    have hi1 := (Finset.mem_Ico.mp hi).1
+    omega
+  have hT_sub : S₁ ∪ S₂ ⊆ Finset.Icc k (2 * n) := by
+    intro x hx
+    rcases Finset.mem_union.mp hx with hx1 | hx2
+    · have := Finset.mem_Icc.mp hx1
+      exact Finset.mem_Icc.mpr ⟨by omega, by omega⟩
+    · rcases Finset.mem_image.mp hx2 with ⟨i, hi, rfl⟩
+      have := Finset.mem_Ico.mp hi
+      exact Finset.mem_Icc.mpr ⟨by omega, by omega⟩
+  have hsum_icc := sum_Icc_f (by omega : 1 ≤ a) (by omega : a ≤ 2 * m)
+  have hev_2m : Even (2 * m) := ⟨m, by omega⟩
+  simp only [hev_2m, ↓reduceIte, add_zero] at hsum_icc
+  have hev_2m2 : Even (2 * m + 2) := ⟨m + 1, by omega⟩
+  have hf_2m2 : Erdos346.f (2 * m + 2) = Nat.fib (2 * m + 2) - 1 := by
+    simp [Erdos346.f, hev_2m2]
+  have hpos_2m2 : 0 < Nat.fib (2 * m + 2) := Nat.fib_pos.mpr (by omega)
+  have hsum_ico := sum_Ico_odd_f hm1_le
+  rw [show 2 * (m + 1) = 2 * m + 2 by omega] at hsum_ico
+  have hev_2n : Even (2 * n) := ⟨n, by omega⟩
+  have hf_2n : Erdos346.f (2 * n) = Nat.fib (2 * n) - 1 := by
+    simp [Erdos346.f, hev_2n]
+  have hpos_2n : 0 < Nat.fib (2 * n) := Nat.fib_pos.mpr (by omega)
+  have hsum_T : ∑ j ∈ S₁ ∪ S₂, Erdos346.f j = Erdos346.f (2 * n) - y := by
+    rw [Finset.sum_union hdisj, Finset.sum_image (fun i _ j _ hij => by omega)]
+    change ∑ j ∈ Finset.Icc a (2 * m), Erdos346.f j +
+        ∑ i ∈ Finset.Ico (m + 1) n, Erdos346.f (2 * i + 1) = Erdos346.f (2 * n) - y
+    omega
+  exact (finSubsetSums_bridge hk (by omega : k ≤ 2 * n)).1 ⟨S₁ ∪ S₂, hT_sub, hsum_T⟩
 
 /-- Lemma 2(a), Case 2 (even above): for large `n` and all `y < r`,
 `f (2 * n) + y ∈ subsetSums (tailSet k)`. -/
 lemma window_even_above {k r : ℕ} (hk : 5 ≤ k) (hr : 1 ≤ r) :
     ∃ N₀, ∀ n ≥ N₀, ∀ y < r, Erdos346.f (2 * n) + y ∈ subsetSums (tailSet k) := by
-  sorry
+  have _ := hr
+  refine ⟨k + r, fun n hn y hy => ?_⟩
+  let m := n - y
+  have hmn : m ≤ n := by omega
+  have hmk : k ≤ m := by omega
+  have hnm : n - m = y := by omega
+  let S : Finset ℕ := (Finset.Ico m n).image (fun i => 2 * i + 1)
+  have hnot : 2 * m ∉ S := by
+    intro hmem
+    rcases Finset.mem_image.mp hmem with ⟨i, _, hi⟩
+    omega
+  have hT_sub : insert (2 * m) S ⊆ Finset.Icc k (2 * n) := by
+    intro x hx
+    rcases Finset.mem_insert.mp hx with rfl | hxS
+    · exact Finset.mem_Icc.mpr ⟨by omega, by omega⟩
+    · rcases Finset.mem_image.mp hxS with ⟨i, hi, rfl⟩
+      have := Finset.mem_Ico.mp hi
+      exact Finset.mem_Icc.mpr ⟨by omega, by omega⟩
+  have hev_2m : Even (2 * m) := ⟨m, by omega⟩
+  have hf_2m : Erdos346.f (2 * m) = Nat.fib (2 * m) - 1 := by simp [Erdos346.f, hev_2m]
+  have hpos_2m : 0 < Nat.fib (2 * m) := Nat.fib_pos.mpr (by omega)
+  have hev_2n : Even (2 * n) := ⟨n, by omega⟩
+  have hf_2n : Erdos346.f (2 * n) = Nat.fib (2 * n) - 1 := by simp [Erdos346.f, hev_2n]
+  have hpos_2n : 0 < Nat.fib (2 * n) := Nat.fib_pos.mpr (by omega)
+  have hsum_ico := sum_Ico_odd_f hmn
+  have hsum_T : ∑ j ∈ insert (2 * m) S, Erdos346.f j = Erdos346.f (2 * n) + y := by
+    rw [Finset.sum_insert hnot, Finset.sum_image (fun i _ j _ hij => by omega)]
+    omega
+  exact (finSubsetSums_bridge hk (by omega : k ≤ 2 * n)).1 ⟨insert (2 * m) S, hT_sub, hsum_T⟩
 
 /-- Lemma 2(a), Case 3a (odd below): for large `n` and all `y < r`,
 `f (2 * n + 1) - y ∈ subsetSums (tailSet k)`. -/
 lemma window_odd_below {k r : ℕ} (hk : 5 ≤ k) (hr : 1 ≤ r) :
     ∃ N₀, ∀ n ≥ N₀, ∀ y < r, Erdos346.f (2 * n + 1) - y ∈ subsetSums (tailSet k) := by
-  sorry
+  have _ := hr
+  refine ⟨k + r, fun n hn y hy => ?_⟩
+  let m := n - y
+  have hmn : m ≤ n := by omega
+  have hmk : k ≤ m := by omega
+  have hnm : n - m = y := by omega
+  let S : Finset ℕ := (Finset.Ico m n).image (fun i => 2 * i + 2)
+  have hnot : 2 * m + 1 ∉ S := by
+    intro hmem
+    rcases Finset.mem_image.mp hmem with ⟨i, _, hi⟩
+    omega
+  have hT_sub : insert (2 * m + 1) S ⊆ Finset.Icc k (2 * n + 1) := by
+    intro x hx
+    rcases Finset.mem_insert.mp hx with rfl | hxS
+    · exact Finset.mem_Icc.mpr ⟨by omega, by omega⟩
+    · rcases Finset.mem_image.mp hxS with ⟨i, hi, rfl⟩
+      have := Finset.mem_Ico.mp hi
+      exact Finset.mem_Icc.mpr ⟨by omega, by omega⟩
+  have hf_2m1 : Erdos346.f (2 * m + 1) = Nat.fib (2 * m + 1) + 1 := by
+    simp [Erdos346.f]
+  have hf_2n1 : Erdos346.f (2 * n + 1) = Nat.fib (2 * n + 1) + 1 := by
+    simp [Erdos346.f]
+  have hsum_ico := sum_Ico_even_f hmn
+  have hsum_T : ∑ j ∈ insert (2 * m + 1) S, Erdos346.f j = Erdos346.f (2 * n + 1) - y := by
+    rw [Finset.sum_insert hnot, Finset.sum_image (fun i _ j _ hij => by omega)]
+    omega
+  exact (finSubsetSums_bridge hk (by omega : k ≤ 2 * n + 1)).1
+    ⟨insert (2 * m + 1) S, hT_sub, hsum_T⟩
 
 /-- Lemma 2(a), Case 3b (odd above): for large `n` and all `y < r`,
 `f (2 * n + 1) + y ∈ subsetSums (tailSet k)`. -/
 lemma window_odd_above {k r : ℕ} (hk : 5 ≤ k) (hr : 1 ≤ r) :
     ∃ N₀, ∀ n ≥ N₀, ∀ y < r, Erdos346.f (2 * n + 1) + y ∈ subsetSums (tailSet k) := by
-  sorry
+  have _ := hr
+  obtain ⟨_, _, hunb⟩ := f_tail_props hk
+  obtain ⟨t, ht⟩ := hunb r
+  let a := k + t
+  have ht' : r < Erdos346.f a := ht
+  have hka : k ≤ a := by omega
+  have hfa : r ≤ Erdos346.f a := by omega
+  refine ⟨Erdos346.f a + a + 2, fun n hn y hy => ?_⟩
+  let m := n + y - Erdos346.f a
+  have hmn : m ≤ n := by omega
+  have ham : a < 2 * m + 1 := by omega
+  have hnm : n - m = Erdos346.f a - y := by omega
+  let S : Finset ℕ := (Finset.Ico m n).image (fun i => 2 * i + 2)
+  have hnot1 : 2 * m + 1 ∉ S := by
+    intro hmem
+    rcases Finset.mem_image.mp hmem with ⟨i, _, hi⟩
+    omega
+  have hnot2 : a ∉ insert (2 * m + 1) S := by
+    intro hmem
+    rcases Finset.mem_insert.mp hmem with h1 | h2
+    · omega
+    · rcases Finset.mem_image.mp h2 with ⟨i, hi, hi_eq⟩
+      have := (Finset.mem_Ico.mp hi).1
+      omega
+  have hT_sub : insert a (insert (2 * m + 1) S) ⊆ Finset.Icc k (2 * n + 1) := by
+    intro x hx
+    rcases Finset.mem_insert.mp hx with rfl | hx1
+    · exact Finset.mem_Icc.mpr ⟨by omega, by omega⟩
+    · rcases Finset.mem_insert.mp hx1 with rfl | hx2
+      · exact Finset.mem_Icc.mpr ⟨by omega, by omega⟩
+      · rcases Finset.mem_image.mp hx2 with ⟨i, hi, rfl⟩
+        have := Finset.mem_Ico.mp hi
+        exact Finset.mem_Icc.mpr ⟨by omega, by omega⟩
+  have hf_2m1 : Erdos346.f (2 * m + 1) = Nat.fib (2 * m + 1) + 1 := by
+    simp [Erdos346.f]
+  have hf_2n1 : Erdos346.f (2 * n + 1) = Nat.fib (2 * n + 1) + 1 := by
+    simp [Erdos346.f]
+  have hsum_ico := sum_Ico_even_f hmn
+  have hsum_T : ∑ j ∈ insert a (insert (2 * m + 1) S), Erdos346.f j =
+      Erdos346.f (2 * n + 1) + y := by
+    rw [Finset.sum_insert hnot2, Finset.sum_insert hnot1,
+        Finset.sum_image (fun i _ j _ hij => by omega)]
+    omega
+  exact (finSubsetSums_bridge hk (by omega : k ≤ 2 * n + 1)).1
+    ⟨insert a (insert (2 * m + 1) S), hT_sub, hsum_T⟩
 
 /-- Graham (1964) Lemma 2(a): for every `k ≥ 5` and `r ≥ 1`, all integers in
 `[f z - (r - 1), f z + (r - 1)]` belong to `subsetSums (tailSet k)` for all sufficiently large `z`. -/
