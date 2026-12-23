@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-21（**改修の周 36** 完了: `check(imports=...)` の `missing_imports`/`missing_instances` 圧縮 47.2 KB → 5.0 KB・非標準インスタンス優先維持、候補 1 件 → 0 件、Python 207 テスト＋`smoke_mcp.py`＋`search_regress.py` 33/33 通過 → 次は新 3 問サイクル `[1/3 規則]` `erdos:unproven:132` 以降）
+最終更新: 2026-12-23（上流 PR 4 本 #10916〜#10918・#11048 マージ反映。2026-12-21 **改修の周 36** 完了: `check(imports=...)` の `missing_imports`/`missing_instances` 圧縮 47.2 KB → 5.0 KB・非標準インスタンス優先維持、候補 1 件 → 0 件、Python 207 テスト＋`smoke_mcp.py`＋`search_regress.py` 33/33 通過 → 次は新 3 問サイクル `[1/3 規則]` `erdos:unproven:132` 以降）
 
 ## 目標と今の進め方
 
@@ -34,8 +34,8 @@
 
 ### 投稿の進行
 
-- 登録済み・上流 PR マージ待ち: Erdős 91 `variants.eight` / `variants.nine`（`PALOMAR-2026-12-19-000229`・`PALOMAR-2026-12-20-000047`、[#10916](https://github.com/google-deepmind/formal-conjectures/pull/10916)）、Erdős 97 `variants.three_unit_distance`（`PALOMAR-2026-12-20-000048`、[#10917](https://github.com/google-deepmind/formal-conjectures/pull/10917)）、Erdős 98 `variants.upper_bound`（`PALOMAR-2026-12-19-000230`、[#10918](https://github.com/google-deepmind/formal-conjectures/pull/10918)）、Erdős 116 `variants.log`（`PALOMAR-2026-12-21-000007`、[#11048](https://github.com/google-deepmind/formal-conjectures/pull/11048)）
-- 完了（登録・上流 PR マージ済み）: 30（#9195）・53（#9196）・59（#9197）・61 `erha89`（#9198）・`bnss23`（#9957）・`p5`（#10054）・65 `parts.i`（#10438）・80 `parts.i`（#10665）・82 `F_upper_bound`（#10830）・90 `sawin_lattice_reduction`（#10831）。70 `erdos_rado` は登録済み（上流は別証明 #8518）
+- 審査待ち・上流 PR マージ待ち: なし
+- 完了（登録・上流 PR マージ済み、14 PR・16 主張）: 30（#9195）・53（#9196）・59（#9197）・61 `erha89`（#9198）・`bnss23`（#9957）・`p5`（#10054）・65 `parts.i`（#10438）・80 `parts.i`（#10665）・82 `F_upper_bound`（#10830）・90 `sawin_lattice_reduction`（#10831）・91 `eight`/`nine`（#10916）・97 `three_unit_distance`（#10917）・98 `upper_bound`（#10918）・116 `log`（#11048）。70 `erdos_rado` は登録済み（上流は別証明 #8518）
 
 ## 保留中（測定）
 

@@ -104,6 +104,7 @@
 - Palomar 審査通過・自動登録申請（2026-12-19 ふりかえり 16 で確認、`PUBLISH.md` §3 包括了承）: `u89g2x67hdnf` は `review-ready`（2026-12-19 03:22 UTC、`codex:gpt-6.2-sol`、`blocking_problems_identified: false`・`has_nonblocking_warnings: false`・コメントなし）。直前に `GET /api/review` の `review_sha256`（`beb5fc86…`）を確認して `POST /register` 送信（`{"ok":true}`）。`registered_url` 発行待ち（発行後に上流 PR を自動作成する）。
 - Palomar 登録完了（2026-12-20 ふりかえり 17 で確認）: `PALOMAR-2026-12-19-000230`（`https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-19-000230&version=1`、2026-12-19 16:48 UTC 登録）。
 - 上流へのリンク（2026-12-20）: 上流 `main`（`e688457`）の `98.lean`・幾何定義に変更および競合 PR がないことを確認し、`erdos_98.variants.upper_bound` に `formal_proof using lean4 at` を追加、ローカルビルド（`lake build FormalConjectures/ErdosProblems/98.lean`）通過のうえ PR [#10918](https://github.com/google-deepmind/formal-conjectures/pull/10918)（ブランチ `nyapicom:erdos98-palomar`、commit `cea78dc`）を作成した。
+- 2026-12-21 22:13 UTC: PR [#10918](https://github.com/google-deepmind/formal-conjectures/pull/10918) がマージされた（2026-12-23 確認）。
 - 投稿時の friction: なし。
 
 ## 数字

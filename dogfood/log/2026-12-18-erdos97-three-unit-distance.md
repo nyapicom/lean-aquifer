@@ -65,6 +65,7 @@
   - CI（4m14s）および Palomar 事前検査（run `50435916555`、6m18s、`status: pass`、エラー 0・警告 0）通過後、再申請完了: submission `oqkkshkzeggs`（トークンは `/Users/admin/g/erdos30-preflight/secret/access_token.oqkkshkzeggs` に保存・非表示、検証用タグと秘密 gist は削除済み）。
 - Palomar 審査通過・自動登録申請（2026-12-20 ふりかえり 17 で確認、`PUBLISH.md` §3 包括了承）: `oqkkshkzeggs` は `review-ready`（2026-12-19 15:56 UTC、`codex:gpt-6.2-sol`、`blocking_problems_identified: false`・`has_nonblocking_warnings: false`・コメントなし）。直前に `GET /api/review` の `review_sha256`（`6761217f…`）を確認して `POST /register` 送信（`{"ok":true}`）。
 - Palomar 登録完了・上流へのリンク（2026-12-20）: `PALOMAR-2026-12-20-000048`（`https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-20-000048&version=1`、2026-12-20 07:23 UTC 登録）。上流 `main`（`e688457`）の `97.lean`・幾何定義に変更および競合 PR がないことを確認し、`erdos_97.variants.three_unit_distance` に `formal_proof using lean4 at` を追加、ローカルビルド（`lake build FormalConjectures/ErdosProblems/97.lean`）通過のうえ PR [#10917](https://github.com/google-deepmind/formal-conjectures/pull/10917)（ブランチ `nyapicom:erdos97-palomar`、commit `c7c4b27`）を作成した。
+- 2026-12-21 22:13 UTC: PR [#10917](https://github.com/google-deepmind/formal-conjectures/pull/10917) がマージされた（2026-12-23 確認）。
 - 投稿時の friction: なし（上流定義・メモの転写は `# aquifer-copy:` で通過）。
 
 ## 数字
