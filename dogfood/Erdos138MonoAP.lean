@@ -42,7 +42,23 @@ yields a linear function `a + (x : ℕ) * d` with positive step `d` (the number 
 lemma line_sum_eq_add_mul {ι : Type*} [Fintype ι] {k : ℕ}
     (l : Combinatorics.Line (Fin k) ι) :
     ∃ a d : ℕ, 0 < d ∧ ∀ x : Fin k, ∑ i : ι, (l x i : ℕ) = a + (x : ℕ) * d := by
-  sorry
+  let S : Finset ι := Finset.univ.filter (fun i => l.idxFun i = none)
+  let a : ℕ := ∑ i : ι, match l.idxFun i with | none => 0 | some c => (c : ℕ)
+  refine ⟨a, S.card, ?_, fun x => ?_⟩
+  · obtain ⟨i₀, hi₀⟩ := l.proper
+    exact Finset.card_pos.mpr ⟨i₀, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hi₀⟩⟩
+  · have hcoord : ∀ i : ι, (l x i : ℕ) =
+        (match l.idxFun i with | none => 0 | some c => (c : ℕ)) +
+          if l.idxFun i = none then (x : ℕ) else 0 := by
+      intro i
+      rw [Combinatorics.Line.coe_apply]
+      cases h : l.idxFun i with
+      | none => simp
+      | some c => simp
+    simp_rw [hcoord, Finset.sum_add_distrib]
+    congr 1
+    rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const, smul_eq_mul,
+      Nat.mul_comm]
 
 /-- Finite Van der Waerden theorem on `[1, N]`: for every `r ≥ 1` and `k ≥ 1`, there exists `N`
 such that every `r`-coloring of `ℕ` contains a monochromatic `k`-term arithmetic progression
@@ -51,13 +67,43 @@ lemma exists_mono_ap_nat (r k : ℕ) (hr : 1 ≤ r) (hk : 1 ≤ k) :
     ∃ N : ℕ, ∀ c : ℕ → Fin r,
       ∃ a d : ℕ, ∃ col : Fin r,
         1 ≤ a ∧ 0 < d ∧ a + (k - 1) * d ≤ N ∧ ∀ j < k, c (a + j * d) = col := by
-  sorry
+  have _ := hr
+  obtain ⟨ι, hι, hHJ⟩ := Combinatorics.Line.exists_mono_in_high_dimension (Fin k) (Fin r)
+  let _ : Fintype ι := hι
+  refine ⟨1 + Fintype.card ι * (k - 1), fun c => ?_⟩
+  let C : (ι → Fin k) → Fin r := fun f => c (1 + ∑ i : ι, (f i : ℕ))
+  obtain ⟨l, col, hmono⟩ := hHJ C
+  obtain ⟨a₀, d, hd, hsum⟩ := line_sum_eq_add_mul l
+  refine ⟨1 + a₀, d, col, by omega, hd, ?_, fun j hj => ?_⟩
+  · have hsum_top := hsum ⟨k - 1, by omega⟩
+    have hle : ∑ i : ι, (l ⟨k - 1, by omega⟩ i : ℕ) ≤ Fintype.card ι * (k - 1) := by
+      calc ∑ i : ι, (l ⟨k - 1, by omega⟩ i : ℕ)
+          ≤ ∑ _i : ι, (k - 1) := Finset.sum_le_sum fun i _ =>
+            Nat.le_sub_one_of_lt (l ⟨k - 1, by omega⟩ i).isLt
+        _ = Fintype.card ι * (k - 1) := by simp [Finset.sum_const, smul_eq_mul]
+    simp only at hsum_top
+    omega
+  · have hcx := hmono ⟨j, hj⟩
+    have hsumj := hsum ⟨j, hj⟩
+    simp only [C] at hcx
+    rw [hsumj, ← Nat.add_assoc] at hcx
+    exact hcx
 
 /-- For any positive common difference `d > 0`, the image `{a + j * d | j < k}` has
 `Set.IsAPOfLengthWith (k : ℕ∞) a d`. -/
 lemma isAPOfLengthWith_nat_of_pos_step (a d k : ℕ) (hd : 0 < d) :
     ({m : ℕ | ∃ j < k, a + j * d = m}).IsAPOfLengthWith (k : ℕ∞) a d := by
-  sorry
+  let s : Set ℕ := {m : ℕ | ∃ j < k, a + j * d = m}
+  refine ⟨?_, ?_⟩
+  · let f : Fin k → s := fun j => ⟨a + (j : ℕ) * d, ⟨j, j.isLt, rfl⟩⟩
+    have hf : Function.Bijective f := by
+      refine ⟨fun j₁ j₂ h => ?_, fun ⟨m, j, hj, hmj⟩ => ⟨⟨j, hj⟩, Subtype.ext hmj⟩⟩
+      have heq : a + (j₁ : ℕ) * d = a + (j₂ : ℕ) * d := congrArg Subtype.val h
+      exact Fin.ext (Nat.mul_right_cancel hd (Nat.add_left_cancel heq))
+    rw [← ENat.card_congr (Equiv.ofBijective f hf)]
+    simp
+  · ext m
+    simp [Nat.cast_lt, smul_eq_mul]
 
 -- ### Main theorem
 
