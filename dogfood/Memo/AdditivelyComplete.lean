@@ -231,4 +231,94 @@ theorem add_pow_le_two_mul_pow {k x d : ℕ} (h : 2 * k * d ≤ x) :
       _ = 2 ^ k * (2 * x ^ k) := by ring
   exact Nat.le_of_mul_le_mul_left hscaled (by positivity)
 
+/-- Bounded-gap predicate on a tail of `ℕ`: `NoGapAbove P w x` means every `n > x` has a member
+`n + j ∈ P` with `0 ≤ j ≤ w` (i.e., `P` has no gap of length `> w` beyond `x`). Use to express
+bounded-gap approximations to additive completeness (`w = 0` yields eventual membership). -/
+def NoGapAbove (P : Set ℕ) (w x : ℕ) : Prop :=
+  ∀ n > x, ∃ j ≤ w, n + j ∈ P
+
+/-- Bounded-gap predicate on an open interval `(a, b)` of `ℕ`: `NoGapOn P w a b` means every `n`
+with `a < n` and `n + w < b` has some `j ≤ w` with `n + j ∈ P` (no `w + 1` consecutive integers
+strictly inside `(a, b)` miss `P`). Use when reducing gap bounds inductively on finite intervals
+before gluing with endpoint windows. -/
+def NoGapOn (P : Set ℕ) (w a b : ℕ) : Prop :=
+  ∀ n, a < n → n + w < b → ∃ j ≤ w, n + j ∈ P
+
+/-- A zero-gap tail bound `NoGapAbove P 0 x` implies eventual membership
+`∀ᶠ n in Filter.atTop, n ∈ P`. Use at the end of a gap-reduction induction to conclude
+`IsAddComplete S` from `NoGapAbove (subsetSums S) 0 x`. -/
+theorem noGapAbove_zero_imp_eventually {P : Set ℕ} {x : ℕ} (h : NoGapAbove P 0 x) :
+    ∀ᶠ n in Filter.atTop, n ∈ P := by
+  rw [Filter.eventually_atTop]
+  refine ⟨x + 1, fun n hn => ?_⟩
+  obtain ⟨j, hj, hmem⟩ := h n (by omega)
+  have hj0 : j = 0 := Nat.eq_zero_of_le_zero hj
+  simpa [hj0] using hmem
+
+/-- Gap reduction by `+1` adjacent shifting: if `NoGapOn A w a b` (`0 < w`), `a ∈ A`, and every
+`p ∈ A` produces both `p + c ∈ B` and `p + c + 1 ∈ B`, then `NoGapOn B (w - 1) (a + c) (b + c)`.
+Use when a new sum construction pairs every element of `A` with its `+1` neighbor to shrink the
+maximum gap by `1`. -/
+theorem noGapOn_pred_of_shift_add_one {A B : Set ℕ} {w a b c : ℕ} (hw : 0 < w)
+    (hgap : NoGapOn A w a b) (ha : a ∈ A) (hshift : ∀ p ∈ A, p + c ∈ B ∧ p + c + 1 ∈ B) :
+    NoGapOn B (w - 1) (a + c) (b + c) := by
+  intro n hn₁ hn₂
+  let m := n - c
+  by_cases hm : m = a + 1
+  · refine ⟨0, Nat.zero_le _, ?_⟩
+    simpa [show n + 0 = a + c + 1 by omega] using (hshift a ha).2
+  · have hma : a < m - 1 := by omega
+    have hmb : m - 1 + w < b := by omega
+    obtain ⟨j, hjw, hjmem⟩ := hgap (m - 1) hma hmb
+    by_cases hj0 : j = 0
+    · refine ⟨0, Nat.zero_le _, ?_⟩
+      rw [hj0, add_zero] at hjmem
+      simpa [show n + 0 = m - 1 + c + 1 by omega] using (hshift (m - 1) hjmem).2
+    · refine ⟨j - 1, by omega, ?_⟩
+      simpa [show n + (j - 1) = m - 1 + j + c by omega] using (hshift (m - 1 + j) hjmem).1
+
+/-- Gap reduction by `-1` adjacent shifting: if `NoGapOn A w a b` (`0 < w`), `b ∈ A`, and every
+`p ∈ A` produces both `p + c ∈ B` and `p + c - 1 ∈ B`, then `NoGapOn B (w - 1) (a + c) (b + c)`.
+Use when a new sum construction pairs every element of `A` with its `-1` neighbor to shrink the
+maximum gap by `1`. -/
+theorem noGapOn_pred_of_shift_sub_one {A B : Set ℕ} {w a b c : ℕ} (hw : 0 < w)
+    (hgap : NoGapOn A w a b) (hb : b ∈ A) (hshift : ∀ p ∈ A, p + c ∈ B ∧ p + c - 1 ∈ B) :
+    NoGapOn B (w - 1) (a + c) (b + c) := by
+  intro n hn₁ hn₂
+  let m := n - c
+  by_cases hm : m + w = b
+  · refine ⟨w - 1, le_rfl, ?_⟩
+    simpa [show n + (w - 1) = b + c - 1 by omega] using (hshift b hb).2
+  · have hma : a < m := by omega
+    have hmb : m + w < b := by omega
+    obtain ⟨j, hjw, hjmem⟩ := hgap m hma hmb
+    by_cases hjw_eq : j = w
+    · refine ⟨w - 1, le_rfl, ?_⟩
+      rw [hjw_eq] at hjmem
+      simpa [show n + (w - 1) = m + w + c - 1 by omega] using (hshift (m + w) hjmem).2
+    · refine ⟨j, by omega, ?_⟩
+      simpa [show n + j = m + j + c by omega] using (hshift (m + j) hjmem).1
+
+/-- Single-element interval extension for subset sums with bounded gaps: if subset sums of `s`
+with weights `w : ι → ℕ` have gap at most `v` on `[0, ∑ i ∈ s, w i]`, and `a ∉ s` satisfies
+`w a ≤ (∑ i ∈ s, w i) + 1`, then subset sums of `insert a s` also have gap at most `v` on
+`[0, ∑ i ∈ insert a s, w i]`. Use as the inductive step to establish an initial `NoGapAbove` bound
+when elements satisfy the greedy inequality from some index onward. -/
+theorem subsetSum_insert_gap {ι : Type*} [DecidableEq ι] {s : Finset ι} {a : ι}
+    (ha : a ∉ s) (w : ι → ℕ) {v : ℕ}
+    (hs : ∀ n ≤ ∑ i ∈ s, w i, ∃ j ≤ v, ∃ t ⊆ s, ∑ i ∈ t, w i = n + j)
+    (hwa : w a ≤ (∑ i ∈ s, w i) + 1) :
+    ∀ n ≤ ∑ i ∈ insert a s, w i, ∃ j ≤ v, ∃ t ⊆ insert a s, ∑ i ∈ t, w i = n + j := by
+  intro n hn
+  rw [Finset.sum_insert ha] at hn
+  by_cases hns : n ≤ ∑ i ∈ s, w i
+  · obtain ⟨j, hjv, t, hts, htsum⟩ := hs n hns
+    exact ⟨j, hjv, t, hts.trans (Finset.subset_insert a s), htsum⟩
+  · have hn_ge : w a ≤ n := by omega
+    have hsub : n - w a ≤ ∑ i ∈ s, w i := by omega
+    obtain ⟨j, hjv, t, hts, htsum⟩ := hs (n - w a) hsub
+    refine ⟨j, hjv, insert a t, Finset.insert_subset_insert a hts, ?_⟩
+    rw [Finset.sum_insert (fun hat => ha (hts hat)), htsum]
+    omega
+
 end AquiferMemo

@@ -1,6 +1,4 @@
 /-
-次: Work を Section 1 → 2 → 3 の順に `lean-worker` (`Model="flash"`) で証明し、完了後に Finish（`memo-mover` → `memo_sync.py` → `verify` → ログ・計画更新・コミット）へ進む。
-
 Erdős Problem 346 (`erdos_346.variants.f_isAddStronglyCompleteNatSeq`):
 Proof of R. L. Graham (1964), "A property of Fibonacci numbers", Fibonacci Quarterly 2(1), 1–10
 (Property (C)): the sequence `f n = F_n - (-1)^n` is strongly complete (`IsAddStronglyCompleteNatSeq f`).
@@ -30,6 +28,7 @@ Informal proof sketch (Graham 1964, pp. 3–10):
 -/
 import FormalConjectures.ErdosProblems.«346»
 import AquiferMemo.CompleteSeq
+import AquiferMemo.AdditivelyComplete
 
 /-! Proof of Erdős Problem 346 (`variants.f_isAddStronglyCompleteNatSeq`, Graham 1964). -/
 
@@ -44,14 +43,6 @@ abbrev tailSet (k : ℕ) : Set ℕ := Set.range (fun m => Erdos346.f (k + m))
 /-- Finite subset sums using indices in `[k, r]`. -/
 def finSubsetSums (k r : ℕ) : Set ℕ :=
   {x | ∃ T ⊆ Finset.Icc k r, ∑ i ∈ T, Erdos346.f i = x}
-
-/-- `P` has no gap of length `> w` beyond `x`: no `w + 1` consecutive integers `> x` miss `P`. -/
-def NoGapAbove (P : Set ℕ) (w x : ℕ) : Prop :=
-  ∀ n > x, ∃ j ≤ w, n + j ∈ P
-
-/-- `P` has no gap of length `> w` strictly inside `(a, b)`. -/
-def NoGapOn (P : Set ℕ) (w a b : ℕ) : Prop :=
-  ∀ n, a < n → n + w < b → ∃ j ≤ w, n + j ∈ P
 
 -- ### Section 1: Basic identities for `f`, subset-sum bridge, and Lemma 1
 
@@ -170,7 +161,7 @@ lemma finSubsetSums_bridge {k r : ℕ} (hk : 5 ≤ k) (hkr : k ≤ r) :
 /-- Graham (1964) Lemma 1: for `k ≥ 5`, `subsetSums (tailSet k)` has bounded gaps everywhere
 (`NoGapAbove (subsetSums (tailSet k)) v 0` for `v = ∑ j ∈ Icc k (k + 2), f j`). -/
 lemma lemma1_initial_gap {k : ℕ} (hk : 5 ≤ k) :
-    ∃ v, NoGapAbove (subsetSums (tailSet k)) v 0 := by
+    ∃ v, AquiferMemo.NoGapAbove (subsetSums (tailSet k)) v 0 := by
   obtain ⟨hmono, _, hunb⟩ := f_tail_props hk
   let v : ℕ := ∑ j ∈ Finset.Icc k (k + 2), Erdos346.f j
   refine ⟨v, fun n _ => ?_⟩
@@ -190,29 +181,16 @@ lemma lemma1_initial_gap {k : ℕ} (hk : 5 ≤ k) :
       intro x hx
       refine ⟨v - x, Nat.sub_le v x, Finset.Icc k (k + 2), Subset.rfl, by omega⟩
     | succ m hm ih =>
-      intro x hx
-      have hsplit : ∑ j ∈ Finset.Icc k (m + 1), Erdos346.f j =
-          ∑ j ∈ Finset.Icc k m, Erdos346.f j + Erdos346.f (m + 1) := by
-        rw [← Finset.Ico_succ_right_eq_Icc, ← Finset.insert_Ico_right_eq_Ico_succ (by omega : k ≤ m + 1),
-            Finset.sum_insert (by simp),
-            show Finset.Ico k (m + 1) = Finset.Icc k m from Finset.Ico_succ_right_eq_Icc k m]
+      have hnot : m + 1 ∉ Finset.Icc k m := by simp
+      have hIcc : Finset.Icc k (m + 1) = insert (m + 1) (Finset.Icc k m) := by
+        ext i
+        simp only [Finset.mem_Icc, Finset.mem_insert]
         omega
-      by_cases hx_le : x ≤ ∑ j ∈ Finset.Icc k m, Erdos346.f j
-      · obtain ⟨j, hjv, T, hT, hsumT⟩ := ih x hx_le
-        exact ⟨j, hjv, T, hT.trans (Finset.Icc_subset_Icc_right (by omega)), hsumT⟩
-      · have hle_step := hstep_le m hm
-        have hx' : x - Erdos346.f (m + 1) ≤ ∑ j ∈ Finset.Icc k m, Erdos346.f j := by omega
-        obtain ⟨j, hjv, T, hT, hsumT⟩ := ih (x - Erdos346.f (m + 1)) hx'
-        have hm1_notMem : m + 1 ∉ T := fun h => by
-          have := (Finset.mem_Icc.mp (hT h)).2
-          omega
-        refine ⟨j, hjv, insert (m + 1) T, ?_, ?_⟩
-        · intro i hi
-          rcases Finset.mem_insert.mp hi with rfl | hiT
-          · exact Finset.mem_Icc.mpr ⟨by omega, le_rfl⟩
-          · exact Finset.Icc_subset_Icc_right (by omega) (hT hiT)
-        · rw [Finset.sum_insert hm1_notMem]
-          omega
+      intro x hx
+      rw [hIcc] at hx
+      obtain ⟨j, hjv, T, hT, hsumT⟩ := AquiferMemo.subsetSum_insert_gap hnot Erdos346.f ih
+        (le_trans (hstep_le m hm) (Nat.le_succ _)) x hx
+      exact ⟨j, hjv, T, hIcc ▸ hT, hsumT⟩
   obtain ⟨t, ht⟩ := hunb n
   let m := k + t + 2
   have hm : k + 2 ≤ m := by omega
@@ -439,43 +417,176 @@ lemma lemma2a_windows {k r : ℕ} (hk : 5 ≤ k) (hr : 1 ≤ r) :
 /-- Extending the `w`-gap bound of `finSubsetSums k r` by complementation symmetry
 (`AquiferMemo.exists_subset_sum_iff_compl`) to `(f h, ∑_{j=k}^r f j - f h)` for all large `r`. -/
 lemma noGapOn_finSubsetSums_symm {k h w : ℕ} (hk : 5 ≤ k) (hkh : k < h) (hw : 0 < w)
-    (hgap : NoGapAbove (subsetSums (tailSet k)) w (Erdos346.f h)) :
+    (hgap : AquiferMemo.NoGapAbove (subsetSums (tailSet k)) w (Erdos346.f h)) :
     ∃ R₀, ∀ r ≥ R₀, h ≤ r ∧ Erdos346.f h ≤ ∑ j ∈ Finset.Icc k r, Erdos346.f j ∧
-      NoGapOn (finSubsetSums k r) w (Erdos346.f h)
+      AquiferMemo.NoGapOn (finSubsetSums k r) w (Erdos346.f h)
         (∑ j ∈ Finset.Icc k r, Erdos346.f j - Erdos346.f h) := by
-  sorry
-
-/-- General gap reduction (`+1` shift): if `NoGapOn A w a b` (`w > 0`), `a ∈ A`, and
-`p ∈ A → p + c ∈ B ∧ p + c + 1 ∈ B`, then `NoGapOn B (w - 1) (a + c) (b + c)`. -/
-lemma noGapOn_pred_of_shift_add_one {A B : Set ℕ} {w a b c : ℕ} (hw : 0 < w)
-    (hgap : NoGapOn A w a b) (ha : a ∈ A) (hshift : ∀ p ∈ A, p + c ∈ B ∧ p + c + 1 ∈ B) :
-    NoGapOn B (w - 1) (a + c) (b + c) := by
-  sorry
-
-/-- General gap reduction (`-1` shift): if `NoGapOn A w a b` (`w > 0`), `b ∈ A`, `1 ≤ c`, and
-`p ∈ A → p + c ∈ B ∧ p + c - 1 ∈ B`, then `NoGapOn B (w - 1) (a + c) (b + c)`. -/
-lemma noGapOn_pred_of_shift_sub_one {A B : Set ℕ} {w a b c : ℕ} (hw : 0 < w) (hc : 1 ≤ c)
-    (hgap : NoGapOn A w a b) (hb : b ∈ A) (hshift : ∀ p ∈ A, p + c ∈ B ∧ p + c - 1 ∈ B) :
-    NoGapOn B (w - 1) (a + c) (b + c) := by
-  sorry
+  have _ := hw
+  obtain ⟨hmono, hpos, hunb⟩ := f_tail_props hk
+  obtain ⟨t, ht⟩ := hunb (w + 3)
+  refine ⟨max h (k + t + 1), fun r hr => ?_⟩
+  have hhr : h ≤ r := le_trans (le_max_left _ _) hr
+  have hkr : k ≤ r := by omega
+  have hmem_h : h ∈ Finset.Icc k r := Finset.mem_Icc.mpr ⟨by omega, hhr⟩
+  have hle_sum : Erdos346.f h ≤ ∑ j ∈ Finset.Icc k r, Erdos346.f j :=
+    Finset.single_le_sum (fun _ _ => Nat.zero_le _) hmem_h
+  refine ⟨hhr, hle_sum, fun n hn₁ hn₂ => ?_⟩
+  set S : ℕ := ∑ j ∈ Finset.Icc k r, Erdos346.f j
+  have hsum_icc := sum_Icc_f (by omega : 1 ≤ k) hkr
+  have hadd_r := Erdos346.erdos_346.variants.f_add_two r (by omega : 1 ≤ r)
+  have hadd_rm1 := Erdos346.erdos_346.variants.f_add_two (r - 1) (by omega : 1 ≤ r - 1)
+  rw [show r - 1 + 2 = r + 1 by omega, show r - 1 + 1 = r by omega] at hadd_rm1
+  have hfk1_pos : 0 < Erdos346.f (k + 1) := hpos 1
+  have hf_rm1 : w + 3 < Erdos346.f (r - 1) := by
+    have hle := hmono.monotone (by omega : t ≤ r - 1 - k)
+    have h' : Erdos346.f (k + t) ≤ Erdos346.f (r - 1) := by
+      simpa [show k + (r - 1 - k) = r - 1 by omega] using hle
+    omega
+  have hS_bound : S + w < 2 * Erdos346.f (r + 1) := by
+    split_ifs at hsum_icc hadd_r hadd_rm1 <;> omega
+  by_cases hlt : n + w < Erdos346.f (r + 1)
+  · obtain ⟨j, hjw, hmem⟩ := hgap n hn₁
+    exact ⟨j, hjw, (finSubsetSums_bridge hk hkr).2 (n + j) (by omega) |>.mp hmem⟩
+  · let m := S - (n + w)
+    have hm_gt : Erdos346.f h < m := by omega
+    have hm_lt : m + w < Erdos346.f (r + 1) := by omega
+    obtain ⟨j', hj'w, hmem⟩ := hgap m hm_gt
+    have hm_fin : m + j' ∈ finSubsetSums k r :=
+      (finSubsetSums_bridge hk hkr).2 (m + j') (by omega) |>.mp hmem
+    obtain ⟨_, V, hV, hsumV⟩ :=
+      (AquiferMemo.exists_subset_sum_iff_compl (Finset.Icc k r) Erdos346.f (m + j')).mp hm_fin
+    refine ⟨w - j', by omega, V, hV, ?_⟩
+    omega
 
 /-- Graham (1964) Lemma 2(b): for `r' = f (k + 1) + f h + 2` and all sufficiently large `z`,
 `subsetSums (tailSet k)` has no gap of length `> w - 1` strictly between `f z + r'` and
 `f (z + 1) - r'`. -/
 lemma lemma2b_interior_gap {k h w : ℕ} (hk : 5 ≤ k) (hkh : k < h) (hw : 0 < w)
-    (hgap : NoGapAbove (subsetSums (tailSet k)) w (Erdos346.f h)) :
+    (hgap : AquiferMemo.NoGapAbove (subsetSums (tailSet k)) w (Erdos346.f h)) :
     ∃ Z₀, ∀ z ≥ Z₀,
-      NoGapOn (subsetSums (tailSet k)) (w - 1)
+      AquiferMemo.NoGapOn (subsetSums (tailSet k)) (w - 1)
         (Erdos346.f z + (Erdos346.f (k + 1) + Erdos346.f h + 2))
         (Erdos346.f (z + 1) - (Erdos346.f (k + 1) + Erdos346.f h + 2)) := by
-  sorry
+  obtain ⟨R₀, hR₀⟩ := noGapOn_finSubsetSums_symm hk hkh hw hgap
+  refine ⟨R₀ + 3, fun z hz => ?_⟩
+  let r := z - 3
+  have hrz : r + 3 = z := by omega
+  have hrR₀ : R₀ ≤ r := by omega
+  obtain ⟨hrh, hle_S, hgap_fin⟩ := hR₀ r hrR₀
+  have hkr : k ≤ r := by omega
+  set S : ℕ := ∑ j ∈ Finset.Icc k r, Erdos346.f j
+  have ha_mem : Erdos346.f h ∈ finSubsetSums k r := by
+    refine ⟨{h}, Finset.singleton_subset_iff.mpr (Finset.mem_Icc.mpr ⟨by omega, hrh⟩), ?_⟩
+    simp
+  have hb_mem : S - Erdos346.f h ∈ finSubsetSums k r :=
+    ((AquiferMemo.exists_subset_sum_iff_compl (Finset.Icc k r) Erdos346.f
+      (Erdos346.f h)).mp ha_mem).2
+  have hshift_base : ∀ p ∈ finSubsetSums k r,
+      p + Erdos346.f (r + 3) ∈ subsetSums (tailSet k) ∧
+      p + Erdos346.f (r + 1) + Erdos346.f (r + 2) ∈ subsetSums (tailSet k) := by
+    rintro p ⟨T, hT, rfl⟩
+    have hr1_not : r + 1 ∉ T := fun hm => by
+      have := (Finset.mem_Icc.mp (hT hm)).2
+      omega
+    have hr2_not : r + 2 ∉ T := fun hm => by
+      have := (Finset.mem_Icc.mp (hT hm)).2
+      omega
+    have hr3_not : r + 3 ∉ T := fun hm => by
+      have := (Finset.mem_Icc.mp (hT hm)).2
+      omega
+    refine ⟨?_, ?_⟩
+    · refine (finSubsetSums_bridge hk (by omega : k ≤ r + 3)).1 ⟨insert (r + 3) T, ?_, ?_⟩
+      · intro i hi
+        rcases Finset.mem_insert.mp hi with rfl | hiT
+        · exact Finset.mem_Icc.mpr ⟨by omega, le_rfl⟩
+        · exact Finset.Icc_subset_Icc_right (by omega) (hT hiT)
+      · rw [Finset.sum_insert hr3_not]
+        omega
+    · have hr1_not2 : r + 1 ∉ insert (r + 2) T := by
+        simp [hr1_not]
+      refine (finSubsetSums_bridge hk (by omega : k ≤ r + 2)).1
+        ⟨insert (r + 1) (insert (r + 2) T), ?_, ?_⟩
+      · intro i hi
+        rcases Finset.mem_insert.mp hi with rfl | hi1
+        · exact Finset.mem_Icc.mpr ⟨by omega, by omega⟩
+        · rcases Finset.mem_insert.mp hi1 with rfl | hiT
+          · exact Finset.mem_Icc.mpr ⟨by omega, le_rfl⟩
+          · exact Finset.Icc_subset_Icc_right (by omega) (hT hiT)
+      · rw [Finset.sum_insert hr1_not2, Finset.sum_insert hr2_not]
+        omega
+  have hadd_r1 := Erdos346.erdos_346.variants.f_add_two (r + 1) (by omega : 1 ≤ r + 1)
+  rw [show r + 1 + 2 = r + 3 by omega, show r + 1 + 1 = r + 2 by omega] at hadd_r1
+  simp only [Nat.even_add_one] at hadd_r1
+  have hno_wide : AquiferMemo.NoGapOn (subsetSums (tailSet k)) (w - 1)
+      (Erdos346.f h + Erdos346.f (r + 3)) (S - Erdos346.f h + Erdos346.f (r + 3)) := by
+    by_cases hre : Even r
+    · simp only [hre, not_true_eq_false, ↓reduceIte] at hadd_r1
+      refine AquiferMemo.noGapOn_pred_of_shift_sub_one hw hgap_fin hb_mem (fun p hp => ?_)
+      obtain ⟨h1, h2⟩ := hshift_base p hp
+      refine ⟨h1, ?_⟩
+      rwa [show p + Erdos346.f (r + 3) - 1 = p + Erdos346.f (r + 1) + Erdos346.f (r + 2) by omega]
+    · simp only [hre, not_false_eq_true, ↓reduceIte] at hadd_r1
+      refine AquiferMemo.noGapOn_pred_of_shift_add_one hw hgap_fin ha_mem (fun p hp => ?_)
+      obtain ⟨h1, h2⟩ := hshift_base p hp
+      refine ⟨h1, ?_⟩
+      rwa [show p + Erdos346.f (r + 3) + 1 = p + Erdos346.f (r + 1) + Erdos346.f (r + 2) by omega]
+  have hsum_icc := sum_Icc_f (by omega : 1 ≤ k) hkr
+  have hadd_r2 := Erdos346.erdos_346.variants.f_add_two (r + 2) (by omega : 1 ≤ r + 2)
+  rw [show r + 2 + 2 = r + 4 by omega, show r + 2 + 1 = r + 3 by omega] at hadd_r2
+  have hupper : Erdos346.f (r + 4) - (Erdos346.f (k + 1) + Erdos346.f h + 2) ≤
+      S - Erdos346.f h + Erdos346.f (r + 3) := by
+    split_ifs at hsum_icc hadd_r2 <;> omega
+  intro n hn₁ hn₂
+  rw [← hrz] at hn₁
+  rw [show z + 1 = r + 4 by omega] at hn₂
+  exact hno_wide n (by omega) (by omega)
 
 /-- Graham (1964) Lemma 2: stitching Lemma 2(a) and Lemma 2(b) reduces the maximum gap
 beyond some `f i` from `w` to `w - 1`. -/
 lemma lemma2_gap_step {k h w : ℕ} (hk : 5 ≤ k) (hkh : k < h) (hw : 0 < w)
-    (hgap : NoGapAbove (subsetSums (tailSet k)) w (Erdos346.f h)) :
-    ∃ i > k, NoGapAbove (subsetSums (tailSet k)) (w - 1) (Erdos346.f i) := by
-  sorry
+    (hgap : AquiferMemo.NoGapAbove (subsetSums (tailSet k)) w (Erdos346.f h)) :
+    ∃ i > k, AquiferMemo.NoGapAbove (subsetSums (tailSet k)) (w - 1) (Erdos346.f i) := by
+  let r' := Erdos346.f (k + 1) + Erdos346.f h + 2
+  obtain ⟨Z₁, hZ₁⟩ := lemma2a_windows hk (by omega : 1 ≤ r' + 1)
+  obtain ⟨Z₂, hZ₂⟩ := lemma2b_interior_gap hk hkh hw hgap
+  let i := max (k + 1) (max Z₁ Z₂)
+  refine ⟨i, by omega, fun n hn => ?_⟩
+  obtain ⟨hmono, _, hunb⟩ := f_tail_props hk
+  have hex : ∃ t, n ≤ Erdos346.f (i + t) := by
+    obtain ⟨m, hm⟩ := hunb n
+    refine ⟨m, ?_⟩
+    have hle := hmono.monotone (by omega : m ≤ i - k + m)
+    have h' : Erdos346.f (k + m) ≤ Erdos346.f (i + m) := by
+      simpa [show k + (i - k + m) = i + m by omega] using hle
+    omega
+  let t := Nat.find hex
+  have ht_spec : n ≤ Erdos346.f (i + t) := Nat.find_spec hex
+  have ht_pos : 0 < t := by
+    by_contra ht0
+    have ht_eq : t = 0 := by omega
+    rw [ht_eq, add_zero] at ht_spec
+    omega
+  let z := i + (t - 1)
+  have hz_ge : i ≤ z := by omega
+  have hfz_lt : Erdos346.f z < n := by
+    have hnot := Nat.find_min hex (by omega : t - 1 < t)
+    exact Nat.lt_of_not_ge hnot
+  have hnfz1 : n ≤ Erdos346.f (z + 1) := by
+    simpa [z, show i + (t - 1) + 1 = i + t by omega] using ht_spec
+  by_cases hlow : n ≤ Erdos346.f z + r'
+  · refine ⟨0, Nat.zero_le _, ?_⟩
+    have hmem := (hZ₁ z (by omega) (n - Erdos346.f z) (by omega)).2
+    rwa [show Erdos346.f z + (n - Erdos346.f z) = n + 0 by omega] at hmem
+  · by_cases hhigh : Erdos346.f (z + 1) - r' ≤ n + (w - 1)
+    · by_cases htop : Erdos346.f (z + 1) ≤ n + (w - 1)
+      · refine ⟨Erdos346.f (z + 1) - n, by omega, ?_⟩
+        have hmem := (hZ₁ (z + 1) (by omega) 0 (by omega)).2
+        rwa [show Erdos346.f (z + 1) + 0 = n + (Erdos346.f (z + 1) - n) by omega] at hmem
+      · refine ⟨w - 1, le_rfl, ?_⟩
+        have hmem := (hZ₁ (z + 1) (by omega) (Erdos346.f (z + 1) - (n + (w - 1))) (by omega)).1
+        rwa [show Erdos346.f (z + 1) - (Erdos346.f (z + 1) - (n + (w - 1))) = n + (w - 1) by omega]
+          at hmem
+    · exact hZ₂ z (by omega) n (by omega) (by omega)
 
 -- ### Main theorem
 
@@ -483,7 +594,7 @@ lemma lemma2_gap_step {k h w : ℕ} (hk : 5 ≤ k) (hkh : k < h) (hw : 0 < w)
 lemma tailSet_isAddComplete {k : ℕ} (hk : 5 ≤ k) : IsAddComplete (tailSet k) := by
   obtain ⟨v, hv⟩ := lemma1_initial_gap hk
   have hstep : ∀ d : ℕ, d ≤ v →
-      ∃ h > k, NoGapAbove (subsetSums (tailSet k)) (v - d) (Erdos346.f h) := by
+      ∃ h > k, AquiferMemo.NoGapAbove (subsetSums (tailSet k)) (v - d) (Erdos346.f h) := by
     intro d
     induction d with
     | zero =>
@@ -498,11 +609,7 @@ lemma tailSet_isAddComplete {k : ℕ} (hk : 5 ≤ k) : IsAddComplete (tailSet k)
       rwa [show v - (d + 1) = v - d - 1 by omega]
   obtain ⟨h, _, h0⟩ := hstep v le_rfl
   rw [Nat.sub_self] at h0
-  rw [IsAddComplete, Filter.eventually_atTop]
-  refine ⟨Erdos346.f h + 1, fun n hn => ?_⟩
-  obtain ⟨j, hj, hmem⟩ := h0 n (by omega)
-  have hj0 : j = 0 := Nat.eq_zero_of_le_zero hj
-  simpa [hj0] using hmem
+  exact AquiferMemo.noGapAbove_zero_imp_eventually h0
 
 /-- **Erdős Problem 346 (`variants.f_isAddStronglyCompleteNatSeq`, Graham 1964)**:
 the sequence `Erdos346.f n = F_n - (-1)^n` is strongly complete. -/
