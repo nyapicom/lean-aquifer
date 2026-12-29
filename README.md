@@ -19,8 +19,36 @@ Aquifer is developed by dogfooding on research-level formalization tasks (primar
    - Source-based lookup (`erdos:<N>`, `imo:...`, etc.) combining `formal-conjectures` metadata, Palomar Registry entries, open upstream PRs, and public Lean repositories.
 
 3. **Reusable Lemma Library (`dogfood/Memo/`)**
-   - General-purpose lemmas extracted from solved problems into topic modules (`AquiferMemo.*`) and indexed for cross-problem reuse.
-   - Currently includes **68 verified Lean files** (`dogfood/*.lean`) and **891 reusable lemmas across 33 topic modules** (`dogfood/Memo/*.lean`), including **16 Erdős problem claims** registered on the [Palomar Registry](https://palomar-registry.org/) and linked via merged PRs in `google-deepmind/formal-conjectures`.
+   - General-purpose lemmas extracted from solved problems into topic modules (`AquiferMemo.*`) and indexed for cross-problem reuse (38 / 61 Erdős formalizations reused lemmas across problems).
+   - Currently includes **68 verified Lean files** (`dogfood/*.lean`) and **891 reusable lemmas across 33 topic modules** (`dogfood/Memo/*.lean`).
+
+## Formalization Results
+
+Aquifer was built by dogfooding on research-level theorems from [`google-deepmind/formal-conjectures`](https://github.com/google-deepmind/formal-conjectures). For statements with no prior Lean formalization at the time of proof, standalone proofs were independently verified (Lean kernel + `nanoda`/`con-ron`), registered on the [Palomar Registry](https://palomar-registry.org/), and linked upstream (**16 Palomar entries covering 17 claims; 14 merged PRs in `formal-conjectures` covering 16 claims**):
+
+| Problem | Claim(s) | Topic | Palomar Registry | Upstream PR |
+|---|---|---|---|---|
+| Erdős #30 | `balogh_furedi_roy`, `obryant` | Sidon set upper bounds | [PALOMAR-2026-12-03-000049](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-03-000049&version=1) | [#9195](https://github.com/google-deepmind/formal-conjectures/pull/9195) |
+| Erdős #53 | `upper` | Sum-product lower bound for `k`-fold sums/products | [PALOMAR-2026-12-03-000051](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-03-000051&version=1) | [#9196](https://github.com/google-deepmind/formal-conjectures/pull/9196) |
+| Erdős #59 | `efr` | Counting `G`-free graphs (Erdős–Frankl–Rödl) | [PALOMAR-2026-12-03-000052](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-03-000052&version=1) | [#9197](https://github.com/google-deepmind/formal-conjectures/pull/9197) |
+| Erdős #61 | `erha89` | Erdős–Hajnal bound `exp(c √(log n))` | [PALOMAR-2026-12-03-000055](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-03-000055&version=1) | [#9198](https://github.com/google-deepmind/formal-conjectures/pull/9198) |
+| Erdős #61 | `bnss23` | Improved Erdős–Hajnal bound `exp(c √(log n log log n))` | [PALOMAR-2026-12-04-000004](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-04-000004&version=1) | [#9957](https://github.com/google-deepmind/formal-conjectures/pull/9957) |
+| Erdős #61 | `p5` | Polynomial Erdős–Hajnal bound for `P₅`-free graphs | [PALOMAR-2026-12-06-000023](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-06-000023&version=1) | [#10054](https://github.com/google-deepmind/formal-conjectures/pull/10054) |
+| Erdős #65 | `parts.i` | Reciprocal sum of cycle lengths `≫ log k` (GKS84) | [PALOMAR-2026-12-11-000048](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-11-000048&version=1) | [#10438](https://github.com/google-deepmind/formal-conjectures/pull/10438) |
+| Erdős #70 | `erdos_rado` | Erdős–Rado partition relation `c → (ω + n, 4)³₂` | [PALOMAR-2026-12-11-000051](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-11-000051&version=1) | *(independent proof in #8518)* |
+| Erdős #80 | `parts.i` | Dense triangle-covered graphs without large books | [PALOMAR-2026-12-16-000003](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-16-000003&version=1) | [#10665](https://github.com/google-deepmind/formal-conjectures/pull/10665) |
+| Erdős #82 | `F_upper_bound` | Regular induced subgraphs `O(√n log^(3/4) n)` | [PALOMAR-2026-12-19-000137](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-19-000137&version=1) | [#10830](https://github.com/google-deepmind/formal-conjectures/pull/10830) |
+| Erdős #90 | `sawin_lattice_reduction` | Sawin's lattice reduction lemma for unit distances | [PALOMAR-2026-12-19-000138](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-19-000138&version=1) | [#10831](https://github.com/google-deepmind/formal-conjectures/pull/10831) |
+| Erdős #91 | `eight` | Non-uniqueness of minimum-distance 8-point sets | [PALOMAR-2026-12-19-000229](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-19-000229&version=1) | [#10916](https://github.com/google-deepmind/formal-conjectures/pull/10916) |
+| Erdős #91 | `nine` | Non-uniqueness of minimum-distance 9-point sets | [PALOMAR-2026-12-20-000047](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-20-000047&version=1) | [#10916](https://github.com/google-deepmind/formal-conjectures/pull/10916) |
+| Erdős #97 | `three_unit_distance` | Convex 20-gon with 3 unit-distance neighbors per vertex | [PALOMAR-2026-12-20-000048](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-20-000048&version=1) | [#10917](https://github.com/google-deepmind/formal-conjectures/pull/10917) |
+| Erdős #98 | `upper_bound` | Distinct distances in general position `n exp(c √(log n))` | [PALOMAR-2026-12-19-000230](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-19-000230&version=1) | [#10918](https://github.com/google-deepmind/formal-conjectures/pull/10918) |
+| Erdős #116 | `log` | Polynomial lemniscate measure lower bound | [PALOMAR-2026-12-21-000007](https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-21-000007&version=1) | [#11048](https://github.com/google-deepmind/formal-conjectures/pull/11048) |
+
+### Upstream Tooling Contributions
+
+- **`leanprover/lean4export` ([PR #59](https://github.com/leanprover/lean4export/pull/59#issuecomment-7211921352)):** During cross-toolchain replay (`spike/adr0003/`), identified that the separate metadata-removal cache (`noMDataExprs`) still caused within-expression binder-annotation collisions after `visitedExprs` was patched, contributing a reproducer, fix, and regression test case (later cited in [`hexagon:2612.02101v1`](https://hexagonmath.org/2612.02101v1)).
+- **`PalomarRegistry/PalomarTemplate` ([Issue #38](https://github.com/PalomarRegistry/PalomarTemplate/issues/38)):** Reported mismatch between template metadata validation and Palomar preflight requirements for `classification.arxiv`.
 
 ## Repository Layout
 
