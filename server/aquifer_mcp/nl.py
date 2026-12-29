@@ -335,7 +335,8 @@ def _lean_name(parts) -> str:
     return ".".join(out)
 
 
-CACHE_SCHEMA = "1"
+CACHE_SCHEMA = "2"
+_CONTENTLESS_OPT = ", content='', contentless_delete=1" if sqlite3.sqlite_version_info >= (3, 43, 0) else ""
 
 
 class NLIndex:
@@ -468,7 +469,7 @@ class NLIndex:
                 })
         return hide_denied(docs, self.denied)
 
-    def _doc_rows(self, d: dict) -> tuple[tuple, tuple | None, tuple]:
+    def _doc_rows(self, d: dict) -> tuple[tuple, tuple, tuple | None, tuple]:
         desc = self.summaries.get(d["name"], "")
         if isinstance(desc, str):
             desc = {"summary": desc}
@@ -479,11 +480,13 @@ class NLIndex:
         if d.get("hidden_problem"):
             # AI-written descriptions occasionally name the competition (ADR 0014)
             summary, uses = COMPETITION.sub(" ", summary), COMPETITION.sub(" ", uses)
+        raw_obj = {k: d[k] for k in (
+            "name", "id", "corpus", "module", "role", "status", "trust", "axioms",
+            "sources", "type", "doc", "module_doc") if d.get(k) is not None}
+        if summary:
+            raw_obj["summary"] = summary
+        doc_row = (d["name"], json.dumps(raw_obj, ensure_ascii=False, separators=(",", ":")))
         nl_row = (
-            d["name"],
-            json.dumps({k: d.get(k) for k in (
-                "name", "id", "corpus", "module", "role", "status", "trust", "axioms",
-                "sources", "type", "doc", "module_doc")} | {"summary": summary}),
             words, summary, uses, spell_greek(d.get("doc") or ""),
             spell_greek("\n".join(d.get("dep_docs") or [])), spell_greek(d.get("module_doc") or ""),
             d.get("type") or d.get("type_words") or "",
@@ -491,27 +494,33 @@ class NLIndex:
         nm_row = None
         if d.get("type_words") and not d.get("doc"):
             nw = name_words(d["name"])
-            nm_row = (d["name"], f"{nw} {name_gloss(nw)}", d["type_words"])
+            nm_row = (f"{nw} {name_gloss(nw)}", d["type_words"])
         sym_row = (
-            d["name"],
             sym_terms(d.get("sym_name", d["name"]) + " " + (d.get("type") or d.get("sym_type") or "")),
         )
-        return nl_row, nm_row, sym_row
+        return doc_row, nl_row, nm_row, sym_row
 
     def _insert_docs(self, db: sqlite3.Connection, docs: list[dict], *, with_served: bool = False) -> None:
-        nl_rows, nm_rows, sym_rows, served_rows = [], [], [], []
-        for d in docs:
-            nl_r, nm_r, sym_r = self._doc_rows(d)
-            nl_rows.append(nl_r)
+        base_id = db.execute("SELECT coalesce(max(id), 0) FROM nl_docs").fetchone()[0]
+        doc_rows, nl_rows, nm_rows, sym_rows, served_rows = [], [], [], [], []
+        for offset, d in enumerate(docs, start=1):
+            doc_id = base_id + offset
+            doc_r, nl_r, nm_r, sym_r = self._doc_rows(d)
+            doc_rows.append((doc_id, *doc_r))
+            nl_rows.append((doc_id, *nl_r))
             if nm_r is not None:
-                nm_rows.append(nm_r)
-            sym_rows.append(sym_r)
+                nm_rows.append((doc_id, *nm_r))
+            sym_rows.append((doc_id, *sym_r))
             if with_served and d.get("corpus") != "mathlib":
                 served_rows.append((d["name"], d.get("corpus") or "", json.dumps(d, ensure_ascii=False)))
-        db.executemany("INSERT INTO nl VALUES (?,?,?,?,?,?,?,?,?)", nl_rows)
+        db.executemany("INSERT INTO nl_docs (id, name, raw) VALUES (?,?,?)", doc_rows)
+        db.executemany(
+            "INSERT INTO nl (rowid, words, summary, uses, doc, dep_docs, module_doc, type) VALUES (?,?,?,?,?,?,?,?)",
+            nl_rows,
+        )
         if nm_rows:
-            db.executemany("INSERT INTO nm VALUES (?,?,?)", nm_rows)
-        db.executemany("INSERT INTO sym VALUES (?,?)", sym_rows)
+            db.executemany("INSERT INTO nm (rowid, words, type_words) VALUES (?,?,?)", nm_rows)
+        db.executemany("INSERT INTO sym (rowid, tokens) VALUES (?,?)", sym_rows)
         if served_rows:
             db.executemany("INSERT OR REPLACE INTO nl_served VALUES (?,?,?)", served_rows)
 
@@ -521,12 +530,14 @@ class NLIndex:
             db.execute("PRAGMA journal_mode=OFF")
             db.execute("PRAGMA synchronous=OFF")
             db.execute("PRAGMA temp_store=MEMORY")
-        db.execute("CREATE VIRTUAL TABLE nl USING fts5(name UNINDEXED, raw UNINDEXED, words, summary, uses, doc, "
-                   "dep_docs, module_doc, type, tokenize='porter unicode61 remove_diacritics 2')")
+        db.execute("CREATE TABLE nl_docs (id INTEGER PRIMARY KEY, name TEXT, raw TEXT)")
+        db.execute("CREATE INDEX nl_docs_name ON nl_docs(name)")
+        db.execute(f"CREATE VIRTUAL TABLE nl USING fts5(words, summary, uses, doc, dep_docs, module_doc, type"
+                   f"{_CONTENTLESS_OPT}, tokenize='porter unicode61 remove_diacritics 2')")
         # identifiers, numbers and symbols of the name and type (formulas in a query)
-        db.execute("CREATE VIRTUAL TABLE sym USING fts5(name UNINDEXED, tokens)")
-        db.execute("CREATE VIRTUAL TABLE nm USING fts5(name UNINDEXED, words, type_words, "
-                   "tokenize='porter unicode61 remove_diacritics 2')")
+        db.execute(f"CREATE VIRTUAL TABLE sym USING fts5(tokens{_CONTENTLESS_OPT})")
+        db.execute(f"CREATE VIRTUAL TABLE nm USING fts5(words, type_words{_CONTENTLESS_OPT}, "
+                   f"tokenize='porter unicode61 remove_diacritics 2')")
         db.execute("CREATE VIRTUAL TABLE nl_vocab USING fts5vocab(nl, row)")
         if path != ":memory:":
             db.execute("CREATE TABLE nl_meta (key TEXT PRIMARY KEY, value TEXT)")
@@ -539,14 +550,15 @@ class NLIndex:
     def _delete_from_fts(self, db: sqlite3.Connection, names: list[str]) -> None:
         if not names:
             return
-        for tbl in ("nl", "sym", "nm"):
-            for i in range(0, len(names), 400):
-                chunk = names[i:i + 400]
-                marks = ", ".join("?" * len(chunk))
-                rowids = [r[0] for r in db.execute(f"SELECT rowid FROM {tbl} WHERE name IN ({marks})", chunk)]
-                if rowids:
-                    rmarks = ", ".join("?" * len(rowids))
+        for i in range(0, len(names), 400):
+            chunk = names[i:i + 400]
+            marks = ", ".join("?" * len(chunk))
+            rowids = [r[0] for r in db.execute(f"SELECT id FROM nl_docs WHERE name IN ({marks})", chunk)]
+            if rowids:
+                rmarks = ", ".join("?" * len(rowids))
+                for tbl in ("nl", "sym", "nm"):
                     db.execute(f"DELETE FROM {tbl} WHERE rowid IN ({rmarks})", rowids)
+                db.execute(f"DELETE FROM nl_docs WHERE id IN ({rmarks})", rowids)
 
     def _write_meta(self, db: sqlite3.Connection, *, has_mathlib: bool, version, served_version,
                     non_memo_version, memo_stamp: tuple, memo_modules: dict[str, str]) -> None:
@@ -846,7 +858,7 @@ class NLIndex:
         if not memo or not q:
             return {}, 0.0
         conn = self.db if db is None else db
-        n_docs = conn.execute("SELECT max(rowid) FROM nl").fetchone()[0] or 1
+        n_docs = conn.execute("SELECT coalesce(max(id), 1) FROM nl_docs").fetchone()[0] or 1
         has_vocab = conn.execute(
             "SELECT 1 FROM sqlite_master WHERE name = 'nl_vocab'").fetchone() is not None
         weights: dict[str, float] = {}
@@ -867,8 +879,10 @@ class NLIndex:
         count = dict.fromkeys(candidates, 0)
         matched_idf = dict.fromkeys(candidates, 0.0)
         for term, w in weights.items():
-            for (name,) in conn.execute(f"SELECT name FROM nl WHERE nl MATCH ? AND name IN ({marks})",
-                                        (f"{MEMO_COLUMNS} : {term}", *candidates)):
+            for (name,) in conn.execute(
+                    f"SELECT d.name FROM nl JOIN nl_docs d ON d.id = nl.rowid "
+                    f"WHERE nl MATCH ? AND d.name IN ({marks})",
+                    (f"{MEMO_COLUMNS} : {term}", *candidates)):
                 count[name] += 1
                 matched_idf[name] += w
         best_cov = max((matched_idf[c] / total_idf for c in candidates), default=0.0)
@@ -923,14 +937,16 @@ class NLIndex:
         if q:
             w = ", ".join(str(x) for x in WEIGHTS)
             word_ranked = [name for (name,) in db.execute(
-                f"SELECT name FROM nl WHERE nl MATCH ? ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?",
+                f"SELECT d.name FROM nl JOIN nl_docs d ON d.id = nl.rowid "
+                f"WHERE nl MATCH ? ORDER BY bm25(nl, {w}), d.name LIMIT ?",
                 (q, max(depth, PHRASE_AMONG, MEMO_POOL)))]
             for r, name in enumerate(word_ranked[:depth]):
                 scores[name] = scores.get(name, 0) + WORD_WEIGHT / (RRF_K + r + 1)
         nm_ranked: list[str] = []
         if q and NAME_WEIGHT and not scoped:
             nm_ranked = [name for (name,) in db.execute(
-                "SELECT name FROM nm WHERE nm MATCH ? ORDER BY bm25(nm, 0, 2.0, 2.0), name LIMIT ?",
+                "SELECT d.name FROM nm JOIN nl_docs d ON d.id = nm.rowid "
+                "WHERE nm MATCH ? ORDER BY bm25(nm, 2.0, 2.0), d.name LIMIT ?",
                 (q, max(depth, PHRASE_AMONG)))]
             for r, name in enumerate(nm_ranked[:depth]):
                 scores[name] = scores.get(name, 0) + NAME_WEIGHT / (RRF_K + r + 1)
@@ -953,8 +969,9 @@ class NLIndex:
                 # `MEMO_DEPTH` ahead of a full-coverage memo (`sum_wt`). Imported scopes use `MEMO_MIN_COV`
                 # so multi-clause queries (`cross_eq_sum`) still surface by BM25.
                 bm25_ranked = [name for (name,) in db.execute(
-                    f"SELECT name FROM nl WHERE nl MATCH ? AND name IN ({marks}) "
-                    f"ORDER BY bm25(nl, 0, 0, {w}), name",
+                    f"SELECT d.name FROM nl JOIN nl_docs d ON d.id = nl.rowid "
+                    f"WHERE nl MATCH ? AND d.name IN ({marks}) "
+                    f"ORDER BY bm25(nl, {w}), d.name",
                     (f"{MEMO_COLUMNS} : ({q})", *matches))]
                 if scope is pool:
                     bm25_ranked = [name for _, name in sorted(
@@ -969,9 +986,10 @@ class NLIndex:
             # little else ("prime factors" in an `induct_unfolding`) is not a result (Q-NL-1)
             words = word_ranked[:max(PHRASE_AMONG, depth if scoped else PHRASE_AMONG)]
             w = ", ".join(str(x) for x in WEIGHTS)
-            among = f" AND name IN ({', '.join('?' * len(words))})" if words else ""
+            among = f" AND d.name IN ({', '.join('?' * len(words))})" if words else ""
             for r, (name,) in enumerate(db.execute(
-                    f"SELECT name FROM nl WHERE nl MATCH ?{among} ORDER BY bm25(nl, 0, 0, {w}), name LIMIT ?",
+                    f"SELECT d.name FROM nl JOIN nl_docs d ON d.id = nl.rowid "
+                    f"WHERE nl MATCH ?{among} ORDER BY bm25(nl, {w}), d.name LIMIT ?",
                     (f"{MEMO_COLUMNS} : ({pq})", *words, depth))):
                 scores[name] = scores.get(name, 0) + PHRASE_WEIGHT / (RRF_K + r + 1)
         if pq and nm_ranked and not scoped:
@@ -980,7 +998,8 @@ class NLIndex:
             top_nm = nm_ranked[:PHRASE_AMONG]
             marks = ", ".join("?" * len(top_nm))
             matched = {name for (name,) in db.execute(
-                f"SELECT name FROM nm WHERE nm MATCH ? AND name IN ({marks})",
+                f"SELECT d.name FROM nm JOIN nl_docs d ON d.id = nm.rowid "
+                f"WHERE nm MATCH ? AND d.name IN ({marks})",
                 (f"words : ({pq})", *top_nm))}
             for r, name in enumerate([n for n in top_nm if n in matched][:depth]):
                 scores[name] = scores.get(name, 0) + PHRASE_WEIGHT / (RRF_K + r + 1)
@@ -988,14 +1007,15 @@ class NLIndex:
         if sq:
             weight = SYM_WEIGHT * (1 + FORMULA_BOOST * formula_share(query))
             for r, (name,) in enumerate(db.execute(
-                    "SELECT name FROM sym WHERE sym MATCH ? ORDER BY rank, name LIMIT ?", (sq, depth))):
+                    "SELECT d.name FROM sym JOIN nl_docs d ON d.id = sym.rowid "
+                    "WHERE sym MATCH ? ORDER BY sym.rank, d.name LIMIT ?", (sq, depth))):
                 scores[name] = scores.get(name, 0) + weight / (RRF_K + r + 1)
         out = []
         cats = categories or {}
         ext = external_proofs or {}
         want_cat = None if not category or category == "all" else category
         for name in sorted(scores, key=lambda n: (-scores[n], n)):
-            (raw,) = db.execute("SELECT raw FROM nl WHERE name = ?", (name,)).fetchone()
+            (raw,) = db.execute("SELECT raw FROM nl_docs WHERE name = ?", (name,)).fetchone()
             d = json.loads(raw)
             if proved_only and d.get("status") != "proved":
                 continue

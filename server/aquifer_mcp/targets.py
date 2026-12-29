@@ -537,15 +537,17 @@ async def memo_targets(nl_index, lean, memo_root: str, spec: dict, categories: d
                 continue
             req_q = f"{cols} : (" + " OR ".join(clauses) + ")"
             rows = db.execute(
-                f"SELECT name, -bm25(nl, 0, 0, {w_bm25}) as s FROM nl "
-                f"WHERE nl MATCH ? ORDER BY s DESC, name LIMIT 300",
+                f"SELECT d.name, -bm25(nl, {w_bm25}) as s FROM nl "
+                f"JOIN nl_docs d ON d.id = nl.rowid "
+                f"WHERE nl MATCH ? ORDER BY s DESC, d.name LIMIT 300",
                 (req_q,),
             ).fetchall()
             pbonus: dict[str, float] = {}
             if prof["phrases"]:
                 pq = f"{cols} : (" + " OR ".join(prof["phrases"]) + ")"
                 for nm, s in db.execute(
-                        f"SELECT name, -bm25(nl, 0, 0, {w_bm25}) FROM nl WHERE nl MATCH ?", (pq,)):
+                        f"SELECT d.name, -bm25(nl, {w_bm25}) FROM nl "
+                        f"JOIN nl_docs d ON d.id = nl.rowid WHERE nl MATCH ?", (pq,)):
                     if nm in eligible:
                         pbonus[nm] = s
 

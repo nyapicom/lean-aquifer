@@ -634,6 +634,7 @@ class PersistentCacheTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_ensure_served_then_full_search_populates_mathlib_cache(self):
         import os
+        import sqlite3
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             cache_path = os.path.join(tmp, "nl.sqlite")
@@ -677,6 +678,13 @@ class PersistentCacheTests(unittest.IsolatedAsyncioTestCase):
                 res2 = await idx2.search(busy_lean, "foo bar theorem", 3, proved_only=True)
                 self.assertEqual(res2[0]["name"], "Mathlib.Foo.bar")
                 self.assertEqual(res2[0]["trust"], "L1")
+                if sqlite3.sqlite_version_info >= (3, 43, 0):
+                    tables = {
+                        r[0] for r in idx2.db.execute("SELECT name FROM sqlite_master WHERE type='table'")
+                    }
+                    self.assertNotIn("sym_content", tables)
+                    self.assertNotIn("nl_content", tables)
+                    self.assertNotIn("nm_content", tables)
             finally:
                 if idx2.served_db is not None and idx2.served_db is not idx2.db:
                     idx2.served_db.close()
