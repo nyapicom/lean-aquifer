@@ -19,3 +19,8 @@ __pycache__/
 node_modules/
 calls.ndjson
 .agents/plugins/aquifer/mcp_config.json
+dogfood/mcp.local.json
+dogfood/*.sqlite
+dogfood/*.sqlite-journal
+dogfood/*.sqlite-wal
+dogfood/*.sqlite-shm
