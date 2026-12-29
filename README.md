@@ -1,5 +1,7 @@
 # Aquifer
 
+English | [日本語](README.ja.md)
+
 An MCP workbench, prior-art lookup tool, and reusable lemma library for AI-assisted theorem proving in **Lean 4 + Mathlib**.
 
 Aquifer is developed by dogfooding on research-level formalization tasks (primarily Erdős problems from `formal-conjectures`) and iteratively fixing the friction encountered along the way.
@@ -50,7 +52,7 @@ Notable formalizations include Nguyen–Scott–Seymour's polynomial Erdős–Ha
 ### Upstream Tooling Contributions
 
 - **`leanprover/lean4export` ([PR #59](https://github.com/leanprover/lean4export/pull/59#issuecomment-7211921352)):** During cross-toolchain replay (`spike/adr0003/`), identified that the separate metadata-removal cache (`noMDataExprs`) still caused within-expression binder-annotation collisions after `visitedExprs` was patched, contributing a reproducer, fix, and regression test case (later cited in [`hexagon:2612.02101v1`](https://hexagonmath.org/2612.02101v1)).
-- **`PalomarRegistry/PalomarTemplate` ([Issue #38](https://github.com/PalomarRegistry/PalomarTemplate/issues/38)):** Reported mismatch between template metadata validation and Palomar preflight requirements for `classification.arxiv`.
+- **`PalomarRegistry/PalomarTemplate` ([Issue #38](https://github.com/PalomarRegistry/PalomarTemplate/issues/38), [PR #39](https://github.com/PalomarRegistry/PalomarTemplate/pull/39)):** Reported and proposed a fix for the mismatch between template metadata validation and Palomar preflight requirements for `classification.arxiv`.
 
 ## Repository Layout
 
