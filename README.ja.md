@@ -6,6 +6,21 @@
 
 [`google-deepmind/formal-conjectures`](https://github.com/google-deepmind/formal-conjectures) の Erdős 問題などの研究水準の形式化を実際に回しながらドッグフーディングし、証明中に遭遇した摩擦を繰り返し改修して育てています。
 
+## まず試す
+
+Git、[elan](https://github.com/leanprover/elan)（`lake`）、[uv](https://docs.astral.sh/uv/) が使える macOS / Linux 向けです。初回は Lean と Python の依存関係をダウンロードします。AI のアカウント、API キー、Mathlib の事前構築は不要です。
+
+```sh
+git clone https://github.com/nyapicom/lean-aquifer.git
+cd lean-aquifer
+sh demo.sh
+```
+
+1. **探す**　「無限グラフの彩色数の問題を有限部分グラフに帰着したい」と英語で検索し、[Erdős #110 で残した補題](dogfood/Memo/SimpleGraph.lean#L230)のソースを表示します。問題番号や補題名は検索に使いません。
+2. **使う**　[軽量な例題](lean/AquiferDemo.lean)から「2組の合計は共通の上限の2倍以下」という補題を探します。これを3回使って4組の合計を評価する証明を作り、MCP の `check` と `verify` に渡します。`Aquifer demo passed (L1)` と出れば成功です。
+
+デモでコンパイルするのは例題です。Mathlib を使う研究用の補題はソース検索のみで、デモでは未検証の候補として表示します。[自分で検索する・MCP クライアントに接続する](HUMAN.md)
+
 ## 主な機能
 
 1. **作業台（`check` / `verify`）**

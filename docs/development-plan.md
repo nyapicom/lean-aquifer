@@ -2,7 +2,7 @@
 
 現在地と次の作業だけを置く文書。作業の区切りごとに書き換える（追記して伸ばさない）。**開いているものだけ**を置き、直したものはその周の記録（`dogfood/log/`）に書いてここから消す（ADR 0025。8KB 以下を保つ。`metrics.py` が知らせる）。判断の理由は ADR。2026-12-01 までの経過は[旧版の開発計画](archive/2026-11-29-development-plan.md)。
 
-最終更新: 2026-12-23（改修の周 37 完了〔メタデータ・既存索引検索の Lean サーバー起動・再起動待機回避、Python 211 件・`smoke_mcp.py`・`search_regress.py` 33/33 デフォルト環境通過〕。次は `[1/3 規則]` `search(source="erdos:unproven:138")` から 1 問）
+最終更新: 2027-01-02（初回向けに [独立デモ](decisions/0034-standalone-demo.md) を追加。改修の周 37 完了。次は `[1/3 規則]` `search(source="erdos:unproven:138")` から 1 問）
 
 ## 目標と今の進め方
 

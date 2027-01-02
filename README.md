@@ -8,6 +8,21 @@ Aquifer is developed by dogfooding on research-level formalization tasks (primar
 
 > **Note:** Most design documents, ADRs, and dogfooding logs under `docs/` and `dogfood/log/` are written in Japanese.
 
+## Quickstart
+
+Use Git, [elan](https://github.com/leanprover/elan) (for `lake`) and [uv](https://docs.astral.sh/uv/) on macOS or Linux. The first run downloads the pinned Lean toolchain and Python dependencies as needed. No model account, API key or Mathlib installation is required.
+
+```sh
+git clone https://github.com/nyapicom/lean-aquifer.git
+cd lean-aquifer
+sh demo.sh
+```
+
+1. **Find a lemma.** An English query about reducing an infinite graph coloring problem to a finite subgraph finds the [lemma from Erdős #110](dogfood/Memo/SimpleGraph.lean#L230) without its name or problem number.
+2. **Reuse a lemma.** Search the [compiled examples](lean/AquiferDemo.lean) for a bound on two groups. Apply the result three times to bound four groups. MCP `check` and `verify` run on the new proof. Look for `Aquifer demo passed (L1)`.
+
+The demo searches Mathlib-based research lemmas as unverified source references. It compiles only the lightweight examples. [Run your own query or connect an MCP client](HUMAN.md).
+
 ## Core Capabilities
 
 1. **Workbench (`check` / `verify`)**

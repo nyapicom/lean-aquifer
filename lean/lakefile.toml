@@ -11,6 +11,9 @@ name = "Aquifer"
 name = "AquiferTest"
 globs = ["AquiferTest.+"]
 
+[[lean_lib]]
+name = "AquiferDemo"
+
 [[lean_exe]]
 name = "aquifer-keys"
 root = "AquiferKeys"

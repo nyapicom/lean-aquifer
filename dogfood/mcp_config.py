@@ -29,6 +29,9 @@ args[args.index("--attempts") + 1] = os.path.join(HERE, "attempts.sqlite")
 # the memo (dogfood/Memo, synced by memo_sync.py): importable as `AquiferMemo.<File>` and searchable
 # as the corpus "memo"; the server reloads when memo_sync.py rewrites the memo files
 serve = os.path.join(HERE, "..", "ingest", "work", "serve")
+if not os.path.isdir(os.path.join(os.path.dirname(serve), "served")):
+    sys.exit("The developer corpus (ingest/work/served) is missing. "
+             "For a standalone MCP demo, run 'sh demo.sh' from the repository root. See HUMAN.md.")
 if os.path.exists(os.path.join(serve, "memo-keys.ndjson")):
     i = args.index("--modules") + 1
     args[i] += ",AquiferMemo"

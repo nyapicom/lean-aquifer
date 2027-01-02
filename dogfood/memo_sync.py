@@ -455,6 +455,9 @@ def write_corpus_outputs(mods: list[str], state: dict) -> str:
 
 
 def main() -> None:
+    if not os.path.isdir(SERVED):
+        sys.exit("Memo sync requires the developer project in ingest/work/served. "
+                 "For a standalone MCP demo, run 'sh demo.sh' from the repository root. See HUMAN.md.")
     if sys.argv[1:] == ["--provenance"]:
         # After committing memo changes: only the commits changed, so skip the build (milliseconds).
         # A sync run before the commit records "not committed yet" (2026-12-02 retro 4).

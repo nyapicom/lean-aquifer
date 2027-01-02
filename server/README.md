@@ -1,5 +1,7 @@
 # Aquifer MCP サーバー（段階 2、読み取り専用）
 
+初回はリポジトリ直下で `sh demo.sh` を実行し、[デモの接続手順](../HUMAN.md)を参照してください。以下は独自のコーパスを構築する開発者向けです。
+
 構成は ADR 0010。Lean の常駐プロセス `aquifer-serve`（`lean/AquiferServe.lean`）を子プロセスとして起動し、MCP のツールに対応づける。
 
 ## ツール
