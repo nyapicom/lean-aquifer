@@ -65,7 +65,8 @@ def serve():
             "--local", str(OUT / "local.ndjson"), "--provenance", str(OUT / "provenance.ndjson"),
             "--external-catalog", str(OUT / "catalog.ndjson"), "--attempts", str(OUT / "attempts.sqlite")]
     os.chdir(SERVER)
-    os.environ.update(AQUIFER_MCP_TOOLS="search,get,check,verify", AQUIFER_CALL_LOG="off",
+    # A catalog-only query may finish before a background Lean warmup writes its greeting.
+    os.environ.update(AQUIFER_MCP_TOOLS="search,get,check,verify", AQUIFER_CALL_LOG="off", AQUIFER_WARM="off",
                       AQUIFER_NL_SEARCH="on", AQUIFER_NL_MATHLIB="off")
     os.execv(sys.executable, [sys.executable, *args])
 
