@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 8516,
   "stop_reason": "end_turn",
-  "session_id": "73b59ce7-2249-4e2c-9c55-64651047b49e",
   "total_cost_usd": 0.0314454,
   "usage": {
    "input_tokens": 4,
@@ -99,13 +98,11 @@
   "ttft_ms": 4095,
   "type": "result",
   "duration_ms": 13366,
-  "uuid": "e00ceff0-857c-404d-a3e5-9ef75208ecfb",
   "ttft_stream_ms": 619,
   "time_to_request_ms": 36,
   "first_content_frame_ms": 619,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (a b : ℤ) (h₀ : 0 < a ∧ 0 < b) (h₁ : ¬7 ∣ a) (h₂ : ¬7 ∣ b) (h₃ : ¬7 ∣ a + b) (h₄ : 7 ^ 7 ∣ (a + b) ^ 7 - a ^ 7 - b ^ 7), 19 ≤ a + b := by\n  intro a b h₀ h₁ h₂ h₃ h₄\n  by_contra h\n  obtain ⟨ha, hb⟩ := h₀\n  have : a ≤ 17 := by omega\n  have : b ≤ 17 := by omega\n  interval_cases a <;> interval_cases b <;> first | omega | (norm_num at h₄)\n"
 }

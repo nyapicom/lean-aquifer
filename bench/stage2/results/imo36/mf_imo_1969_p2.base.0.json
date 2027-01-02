@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 39889,
   "stop_reason": "end_turn",
-  "session_id": "21a5d40a-69b5-4ef0-90a4-d29d612e45cc",
   "total_cost_usd": 0.1106548,
   "usage": {
    "input_tokens": 6,
@@ -99,13 +98,11 @@
   "ttft_ms": 13218,
   "type": "result",
   "duration_ms": 50682,
-  "uuid": "3c663ec0-538b-4123-9a4c-3fae7d8634be",
   "ttft_stream_ms": 615,
   "time_to_request_ms": 17,
   "first_content_frame_ms": 615,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (m n : ℝ) (k : ℕ) (a : ℕ → ℝ) (y : ℝ → ℝ) (h₀ : 0 < k) (h₁ : ∀ x, y x = ∑ i ∈ Finset.range k, ((Real.cos (a i + x)) / (2^i))) (h₂ : y m = 0) (h₃ : y n = 0), ∃ t : ℤ, m - n = t * π := by\n  intro m n k a y h0 h1 h2 h3\n  have hy : ∀ x, y x = (∑ i ∈ Finset.range k, Real.cos (a i) / 2^i) * Real.cos x - (∑ i ∈ Finset.range k, Real.sin (a i) / 2^i) * Real.sin x := by\n    intro x\n    rw [h1, Finset.sum_mul, Finset.sum_mul, ← Finset.sum_sub_distrib]\n    apply Finset.sum_congr rfl\n    intro i _\n    rw [Real.cos_add]; ring\n  set A := ∑ i ∈ Finset.range k, Real.cos (a i) / 2^i with hA\n  set B := ∑ i ∈ Finset.range k, Real.sin (a i) / 2^i with hB\n  have key : ∀ N : ℕ, (1/2:ℝ)^N ≤ ∑ i ∈ Finset.range (N+1), Real.cos (a i - a 0) / 2^i := by\n    intro N\n    induction N with\n    | zero => simp\n    | succ N ih =>\n      rw [Finset.sum_range_succ]\n      have : -(1/2:ℝ)^(N+1) ≤ Real.cos (a (N+1) - a 0) / 2^(N+1) := by\n        rw [one_div, inv_pow, neg_le, ← neg_div]\n        rw [div_eq_mul_inv]\n        have h := Real.neg_one_le_cos (a (N+1) - a 0)\n        have hp : (0:ℝ) < ((2:ℝ)^(N+1))⁻¹ := by positivity\n        nlinarith [Real.cos_le_one (a (N+1) - a 0)]\n      have e : (1/2:ℝ)^(N+1) = (1/2)^N - (1/2)^(N+1) := by\n        rw [pow_succ]; ring\n      linarith\n  have hpos : 0 < A * Real.cos (a 0) + B * Real.sin (a 0) := by\n    have : A * Real.cos (a 0) + B * Real.sin (a 0) = ∑ i ∈ Finset.range k, Real.cos (a i - a 0) / 2^i := by\n      rw [hA, hB, Finset.sum_mul, Finset.sum_mul, ← Finset.sum_add_distrib]\n      apply Finset.sum_congr rfl\n      intro i _\n      rw [Real.cos_sub]; ring\n    rw [this]\n    obtain ⟨N, rfl⟩ : ∃ N, k = N + 1 := ⟨k - 1, by omega⟩\n    exact lt_of_lt_of_le (by positivity) (key N)\n  have hm := hy m\n  have hn := hy n\n  rw [h2] at hm\n  rw [h3] at hn\n  have hs : Real.sin (m - n) = 0 := by\n    by_contra hne\n    have h1' : A * Real.sin (m - n) = 0 := by\n      rw [Real.sin_sub]; linear_combination (-Real.sin m) * hn + Real.sin n * hm\n    have h2' : B * Real.sin (m - n) = 0 := by\n      rw [Real.sin_sub]; linear_combination (-Real.cos m) * hn + Real.cos n * hm\n    have hA0 : A = 0 := by simpa [hne] using h1'\n    have hB0 : B = 0 := by simpa [hne] using h2'\n    rw [hA0, hB0] at hpos\n    simp at hpos\n  obtain ⟨t, ht⟩ := Real.sin_eq_zero_iff.mp hs\n  exact ⟨t, ht.symm⟩\n"
 }

@@ -49,6 +49,8 @@ Lean 4 + Mathlib で難しい定理を証明する AI のための道具。中�
 
 ## 13. 作業規約
 
+- **公開前**: ログは相対パス。認証情報・端末固有パス・セッションや試行の識別子・生のイベントを載せない。ステージ後に `python3 -I tools/check_public.py`（全件は `--all`）。ローカルフックと検出範囲は [ADR 0035](docs/decisions/0035-public-logs.md)。
+
 - **ADR**: 設計判断は `docs/decisions/NNNN-*.md` に記録。採用後は編集・追記せず、変更時は新 ADR + 現行文書を同時更新（ADR 0019）。
 - **正規化器**: v1 凍結前に決定性テストと golden test を入れる。
 - **やり方の見直し**: 言われる前に見直して作り直す。基準と手順は [docs/retro/README.md](docs/retro/README.md) に一本化。

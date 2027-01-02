@@ -14,7 +14,6 @@
  },
  "calls": [
   {
-   "id": "toolu_01GH8ynLsrAbCTeJvKYeBRZU",
    "name": "mcp__aquifer__check",
    "input": {
     "file": "import Mathlib\ntheorem task : ∀ n m : ℕ, 1 < n → (n + 1) * (2 * n + 1) = 6 * m ^ 2 → 300 < n := by\n  intro n m h1 h2\n  by_contra h\n  push_neg at h\n  have hm : m < 201 := by nlinarith\n  have key : ∀ n < 301, ∀ m < 201, 1 < n → (n + 1) * (2 * n + 1) ≠ 6 * m ^ 2 := by decide +kernel\n  exact key n (by omega) m hm h1 h2"
@@ -32,7 +31,6 @@
  "result": {
   "duration_api_ms": 8465,
   "stop_reason": "end_turn",
-  "session_id": "45a43fb3-d6b5-4eb6-819e-ce589f3a5cbf",
   "total_cost_usd": 0.028136599999999998,
   "usage": {
    "input_tokens": 4,
@@ -123,7 +121,6 @@
   "ttft_ms": 4450,
   "type": "result",
   "duration_ms": 78427,
-  "uuid": "a9f7a49b-9f60-4f2b-ae53-36554aa2da29",
   "ttft_stream_ms": 489,
   "time_to_request_ms": 20,
   "first_content_frame_ms": 489,
@@ -146,8 +143,7 @@
     "provider": "firstParty",
     "costBasis": "list"
    }
-  },
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  }
  },
  "final_file": "import Mathlib\ntheorem task : ∀ n m : ℕ, 1 < n → (n + 1) * (2 * n + 1) = 6 * m ^ 2 → 300 < n := by\n  intro n m h1 h2\n  by_contra h\n  push_neg at h\n  have hm : m < 201 := by nlinarith\n  have key : ∀ n < 301, ∀ m < 201, 1 < n → (n + 1) * (2 * n + 1) ≠ 6 * m ^ 2 := by decide +kernel\n  exact key n (by omega) m hm h1 h2\n"
 }

@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 24665,
   "stop_reason": "end_turn",
-  "session_id": "3a1e2332-1c50-4342-88ca-44f029e37ce2",
   "total_cost_usd": 0.0665422,
   "usage": {
    "input_tokens": 6,
@@ -99,13 +98,11 @@
   "ttft_ms": 7985,
   "type": "result",
   "duration_ms": 39862,
-  "uuid": "e90a7949-93f2-4973-a38a-d094171bd557",
   "ttft_stream_ms": 533,
   "time_to_request_ms": 35,
   "first_content_frame_ms": 533,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (a b q r : ℕ) (h₀ : r < a + b) (h₁ : a ^ 2 + b ^ 2 = (a + b) * q + r) (h₂ : q ^ 2 + r = 1977), abs ((a : ℤ) - 22) = 15 ∧ abs ((b : ℤ) - 22) = 28 ∨ abs ((a : ℤ) - 22) = 28 ∧ abs ((b : ℤ) - 22) = 15 := by\n  intro a b q r h₀ h₁ h₂\n  have hq : q ≤ 44 := by nlinarith\n  have hs : a + b < 2 * (q + 1) := by\n    by_contra h\n    push Not at h\n    nlinarith [sq_nonneg ((a:ℤ) - b), sq_nonneg (a - b)]\n  have hq2 : q = 44 := by\n    by_contra hne\n    have : q ≤ 43 := by omega\n    nlinarith\n  subst hq2\n  have hr : r = 41 := by omega\n  subst hr\n  have key : ((a:ℤ)-22)^2+((b:ℤ)-22)^2=1009 := by\n    have : ((a:ℤ))^2+(b:ℤ)^2 = ((a:ℤ)+b)*44+41 := by exact_mod_cast h₁\n    nlinarith\n  have ha : a ≤ 53 := by\n    by_contra h\n    have : (54:ℤ) ≤ a := by exact_mod_cast (by omega : 54 ≤ a)\n    nlinarith [sq_nonneg ((b:ℤ)-22)]\n  have hb : b ≤ 53 := by\n    by_contra h\n    have : (54:ℤ) ≤ b := by exact_mod_cast (by omega : 54 ≤ b)\n    nlinarith [sq_nonneg ((a:ℤ)-22)]\n  clear h₀ h₁ h₂ hs hq\n  revert key\n  interval_cases a <;> interval_cases b <;> decide\n"
 }

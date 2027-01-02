@@ -11,7 +11,7 @@ Tao の証明は対数平均の Elliott 型 2 点相関の評価を通じて Mat
 （短い区間の乗法的関数）に頼り、Mathlib にない。公開の Lean の証明
 plby/lean-proofs `src/latest/ErdosProblems/Erdos67/`（437 ファイル・約 6 MB、大半が
 `MR*`・`MRT*`・Halász・Ramaré）がそれを形式化していることで確かめた
-（`attempt_record`: `att:603b8605-…`、`att:5c77cf2c-…`）。68 は `research open` と
+（`attempt_record` に2件記録）。68 は `research open` と
 `textbook`、69 は本体が `textbook`（`research solved` の変種は証明済み）。70 の最初の該当行が
 `Erdos70.erdos_70.variants.erdos_rado`。
 
@@ -230,7 +230,7 @@ fixed_now: 0
 - ローカルのビルドは 1 回目で通った（lint の警告のみ。`hn : 2 ≤ n` は証明で使わない）。`#print axioms` は propext・Classical.choice・Quot.sound
 - 主張の照合: served の環境で 70.lean を import した一時ファイルを `check` → 写した 2 つの定義は `rfl`、主張は `type_of% @Erdos70.erdos_70.variants.erdos_rado` と `Iff.rfl`（1 回で通過）
 - formalization.yaml は v0.4 のスキーマとテンプレートの検査を通過（`classification.arxiv` は `math.LO`・`math.CO`）。事前検査は 1 回目で `status: pass`、警告・エラーなし（5 分 9 秒）。CI も通過（3 分）
-- 申請: submission `81xifua4dgrf`（トークンは `/Users/admin/g/erdos30-preflight/secret/access_token.81xifua4dgrf`、表示は伏せた）。タグと gist は検証の後に消した。審査はふりかえりのときに見る
+- 申請: submission `81xifua4dgrf`。タグと gist は検証の後に消した。審査はふりかえりのときに見る
 - 準備から申請まで約 30 分。friction なし（65 の手順をそのまま使えた）
 
 ## 再申請（2026-12-11、ルール 6・ADR 0029）
@@ -238,7 +238,7 @@ fixed_now: 0
 - `81xifua4dgrf` の審査（`codex:gpt-6.2-sol`、blocking）: (a) 著者の欄の人間の寄与が書かれていない、(b) README の概略が背理法の仮定「型 ω + m の赤の集合がない」（両方の場合で青の三つ組を与える）と、場合 2 の数え上げの前の無限 Ramsey による間引きを落としていた
 - 概略・docstring は Lean から書き直す subagent に任せ、別の新しい subagent に突き合わせさせた。突き合わせで `Proof.lean` のモジュールの docstring 1 件（青の 4 点集合がないことは背理法の仮定ではなく `real_arrow` の仮定）と、65 から写した `lake-manifest.json` のパッケージ名 `Erdos65GKS` が出て、直した。書き直しの subagent は `p` の式、`real_arrow` の `m ≥ 4`（実際は仮定なし）、場合 1 の詳細も直した
 - 寄与は 65 と同じ書き方（README の「Contributions and provenance」と `automation.notes`）。70 は全 commit に Claude の trailer があり、Codex の区間はない
-- commit 0a1be3e。ローカルのビルド・CI・事前検査（`status: pass`、警告・エラーなし）を通過。submission `9rqazy5nz7zt`（トークンは `/Users/admin/g/erdos30-preflight/secret/access_token.9rqazy5nz7zt`、表示は伏せた）
+- commit 0a1be3e。ローカルのビルド・CI・事前検査（`status: pass`、警告・エラーなし）を通過。submission `9rqazy5nz7zt`
 - 1 回目・2 回目の申請は 429（9 分以内の申請の回数制限、続いて「同じ申請者の検証は同時に 1 件」）。65 が `verifying` の間は断られ、`awaiting-review` になれば通る（12-10 も 65 の審査待ちの間に 70 を出せた）。2 件続けて出すときは、1 件目が `awaiting-review` になってから出す
 
 - 2026-12-11 登録（ユーザーの指示「登録して」）: 審査（`codex:gpt-6.2-sol`、blocking なし・警告なし・コメントなし）をユーザーに見せ、直前に `GET /api/review` の `review_sha256` が見せたものと同じことを確かめて `POST /register`（`{"ok":true}`）。登録直後は `status` が `review-ready` のままで `registered_url` は空。zsh で `set -- $pair` が分かれず 1 回目は digest の比較が失敗して何も送らなかった（関数の引数に直した）

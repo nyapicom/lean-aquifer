@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 48785,
   "stop_reason": "end_turn",
-  "session_id": "d4b38d6f-073e-4e8d-8ba7-b4b58615ee75",
   "total_cost_usd": 0.13185780000000002,
   "usage": {
    "input_tokens": 8,
@@ -99,13 +98,11 @@
   "ttft_ms": 18896,
   "type": "result",
   "duration_ms": 68471,
-  "uuid": "fafc4913-8df9-4083-8c3f-2a3b2d2ed602",
   "ttft_stream_ms": 714,
   "time_to_request_ms": 19,
   "first_content_frame_ms": 714,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (a b c d : ℕ) (h₀ : 0 < a ∧ 0 < b ∧ 0 < c ∧ 0 < d) (h₁ : d < c) (h₂ : c < b) (h₃ : b < a) (h₄ : a * c + b * d = (b + d + a - c) * (b + d + c - a)), ¬ Nat.Prime (a * b + c * d) := by\n  intro a b c d h₀ h₁ h₂ h₃ h₄ hp\n  obtain ⟨ha, hb, hc, hd⟩ := h₀\n  have hlt : a < b + d + c := by\n    by_contra h\n    have : b + d + c - a = 0 := by omega\n    rw [this] at h₄\n    nlinarith [Nat.mul_pos ha hc]\n  have hz : ((a:ℤ) * c + b * d) = (b + d + a - c) * (b + d + c - a) := by\n    have := congrArg (fun n : ℕ => (n : ℤ)) h₄\n    simp only [Nat.cast_add, Nat.cast_mul] at this\n    rw [Nat.cast_sub (by omega), Nat.cast_sub (by omega)] at this\n    push_cast at this\n    exact this\n  have key : a^2 + c^2 = b^2 + b*d + d^2 + a*c := by\n    have : ((a:ℤ)^2 + c^2) = b^2 + b*d + d^2 + a*c := by nlinarith\n    exact_mod_cast this\n  have hid : (a*b+c*d)*(a*d+b*c) = (a*c+b*d)*(b^2+b*d+d^2) := by\n    have keyz : ((a:ℤ)^2 + c^2) = b^2 + b*d + d^2 + a*c := by exact_mod_cast key\n    have : ((a:ℤ)*b+c*d)*(a*d+b*c) = (a*c+b*d)*(b^2+b*d+d^2) := by\n      linear_combination ((b:ℤ)*d) * keyz\n    exact_mod_cast this\n  have hlt1 : a*c+b*d < a*b+c*d := by\n    nlinarith [Nat.mul_pos (Nat.sub_pos_of_lt (show d < a by omega)) (Nat.sub_pos_of_lt h₂)]\n  have hdvd : (a*b+c*d) ∣ (a*c+b*d)*(b^2+b*d+d^2) := ⟨_, hid.symm⟩\n  rcases (Nat.Prime.dvd_mul hp).1 hdvd with h | h\n  · have := Nat.le_of_dvd (by positivity) h\n    omega\n  · obtain ⟨k, hk⟩ := h\n    have hk1 : 0 < k := by\n      rcases Nat.eq_zero_or_pos k with h0 | h0\n      · subst h0\n        have : 0 < b^2 + b*d + d^2 := by positivity\n        omega\n      · exact h0\n    rw [hk] at hid\n    have h2 : a*d+b*c = (a*c+b*d)*k := by\n      have : 0 < a*b+c*d := by positivity\n      apply Nat.eq_of_mul_eq_mul_left this\n      rw [hid]; ring\n    have : a*c+b*d ≤ (a*c+b*d)*k := Nat.le_mul_of_pos_right _ hk1\n    nlinarith [Nat.mul_pos (Nat.sub_pos_of_lt h₃) (Nat.sub_pos_of_lt h₁)]\n"
 }

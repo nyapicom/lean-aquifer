@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 54451,
   "stop_reason": "end_turn",
-  "session_id": "252d7251-270e-4012-b983-af03b2322534",
   "total_cost_usd": 0.14109460000000001,
   "usage": {
    "input_tokens": 6,
@@ -99,13 +98,11 @@
   "ttft_ms": 17749,
   "type": "result",
   "duration_ms": 71640,
-  "uuid": "17b545ed-074e-412f-8cfe-d4919213e166",
   "ttft_stream_ms": 579,
   "time_to_request_ms": 18,
   "first_content_frame_ms": 579,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (p : ℕ) (f : ℕ → ℕ) (h₀ : ∀ x, f x = x ^ 2 + x + p) (h₀ : ∀ k : ℕ, k ≤ Nat.floor (Real.sqrt (p / 3)) → Nat.Prime (f k)), ∀ i ≤ p - 2, Nat.Prime (f i) := by\n  intro p f hf h1\n  have hp : Nat.Prime p := by\n    have := h1 0 (Nat.zero_le _)\n    rw [hf] at this\n    simpa using this\n  have hp2 := hp.two_le\n  intro i\n  induction i using Nat.strong_induction_on with\n  | _ i ih =>\n    intro hi\n    by_cases hm : i ≤ Nat.floor (Real.sqrt (p / 3))\n    · exact h1 i hm\n    push Not at hm\n    by_contra hnp\n    have hfi : f i = i^2 + i + p := hf i\n    have hpos : 0 < f i := by rw [hfi]; omega\n    set q := (f i).minFac with hq\n    have hqp : q.Prime := Nat.minFac_prime (by rw [hfi]; nlinarith)\n    have hqsq : q^2 ≤ f i := by\n      have := Nat.minFac_sq_le_self hpos hnp\n      simpa [hq] using this\n    have hqd : q ∣ f i := Nat.minFac_dvd _\n    have hq0 := hqp.pos\n    have hqlt : q < p := by\n      by_contra h\n      push Not at h\n      have : p^2 ≤ q^2 := Nat.pow_le_pow_left h 2\n      rw [hfi] at hqsq\n      have : i + 2 ≤ p := by omega\n      nlinarith\n    -- j'\n    have key : ∃ j', 2*j'+1 ≤ q ∧ j' ≤ i ∧ q ∣ f j' := by\n      set j := i % q with hj\n      have hjq : j < q := Nat.mod_lt _ hq0\n      have hji : j ≤ i := Nat.mod_le _ _\n      have hdiv : q ∣ f j := by\n        have h2 : (f i : ℤ) - f j = ((i:ℤ) - j) * (i + j + 1) := by\n          rw [hfi, hf]; push_cast; ring\n        have h3 : (q:ℤ) ∣ (i:ℤ) - j := Nat.modEq_iff_dvd.1 (Nat.mod_modEq i q)\n        have h5 : (q:ℤ) ∣ (f j : ℤ) := by\n          have h6 : (q:ℤ) ∣ (f i : ℤ) - f j := h2 ▸ Dvd.dvd.mul_right h3 _\n          have h7 : (q:ℤ) ∣ (f i : ℤ) := by exact_mod_cast hqd\n          have := dvd_sub h7 h6\n          simpa using this\n        exact_mod_cast h5\n      by_cases hc : 2*j+1 ≤ q\n      · exact ⟨j, hc, hji, hdiv⟩\n      · refine ⟨q-1-j, by omega, by omega, ?_⟩\n        obtain ⟨j', hj'⟩ : ∃ j', j' = q-1-j := ⟨_, rfl⟩\n        have hjj : j + j' + 1 = q := by omega\n        have h2 : (f j' : ℤ) - f j = ((j':ℤ) - j) * q := by\n          rw [hf, hf]; push_cast\n          have : (q:ℤ) = j + j' + 1 := by exact_mod_cast hjj.symm\n          rw [this]; ring\n        have h7 : (q:ℤ) ∣ (f j : ℤ) := by exact_mod_cast hdiv\n        have h8 : (q:ℤ) ∣ (f j' : ℤ) := by\n          have : (f j' : ℤ) = (f j : ℤ) + ((j':ℤ) - j) * q := by linarith\n          rw [this]\n          exact dvd_add h7 (Dvd.intro_left _ rfl)\n        rw [← hj']\n        exact_mod_cast h8\n    obtain ⟨j', h2j, hji, hd⟩ := key\n    rcases Nat.lt_or_ge j' i with hlt | hge\n    · have hpr := ih j' hlt (by omega)\n      have := (Nat.prime_dvd_prime_iff_eq hqp hpr).1 hd\n      have hge : p ≤ f j' := by rw [hf]; omega\n      omega\n    · have hji : j' = i := le_antisymm hji hge\n      subst hji\n      have h3 : (Real.sqrt (p/3)) < (j':ℝ) := by\n        have := Nat.lt_floor_add_one (Real.sqrt (p/3))\n        have h4 : ((Nat.floor (Real.sqrt (p/3)) : ℕ) : ℝ) + 1 ≤ j' := by exact_mod_cast hm\n        linarith\n      have h5 : ((p:ℝ)/3) < (j':ℝ)^2 := (Real.sqrt_lt' (by\n        have : (0:ℝ) ≤ Real.sqrt (p/3) := Real.sqrt_nonneg _\n        linarith)).1 h3\n      have h6 : p < 3 * j'^2 := by\n        have : (p:ℝ) < 3 * (j':ℝ)^2 := by linarith\n        exact_mod_cast this\n      rw [hfi] at hqsq\n      nlinarith\n"
 }

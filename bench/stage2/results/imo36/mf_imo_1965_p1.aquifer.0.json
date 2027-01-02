@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 23883,
   "stop_reason": "end_turn",
-  "session_id": "8875ce19-9552-4483-9b86-a3928c840440",
   "total_cost_usd": 0.06815,
   "usage": {
    "input_tokens": 4,
@@ -99,13 +98,11 @@
   "ttft_ms": 7056,
   "type": "result",
   "duration_ms": 35515,
-  "uuid": "dd8860ab-07ad-4b11-b2aa-20aeb0ee70dd",
   "ttft_stream_ms": 589,
   "time_to_request_ms": 21,
   "first_content_frame_ms": 589,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (x : ℝ) (h₀ : 0 ≤ x) (h₁ : x ≤ 2 * π) (h₂ : 2 * Real.cos x ≤ abs (Real.sqrt (1 + Real.sin (2 * x)) - Real.sqrt (1 - Real.sin (2 * x)))) (h₃ : abs (Real.sqrt (1 + Real.sin (2 * x)) - Real.sqrt (1 - Real.sin (2 * x))) ≤ Real.sqrt 2), π / 4 ≤ x ∧ x ≤ 7 * π / 4 := by\n  intro x h₀ h₁ h₂ h₃\n  have key : ∀ y : ℝ, 0 ≤ y → y < π / 4 → Real.sqrt 2 / 2 < Real.cos y ∧ Real.sin y < Real.sqrt 2 / 2 ∧ 0 ≤ Real.sin y := by\n    intro y hy hy2\n    have hc : Real.cos (π/4) < Real.cos y := Real.cos_lt_cos_of_nonneg_of_le_pi hy (by linarith [Real.pi_pos]) hy2\n    have hs : Real.sin y < Real.sin (π/4) := Real.sin_lt_sin_of_lt_of_le_pi_div_two (by linarith [Real.pi_pos]) (by linarith [Real.pi_pos]) hy2\n    rw [Real.cos_pi_div_four] at hc\n    rw [Real.sin_pi_div_four] at hs\n    exact ⟨hc, hs, Real.sin_nonneg_of_nonneg_of_le_pi hy (by linarith [Real.pi_pos])⟩\n  have main : Real.cos x > |Real.sin x| → False := by\n    intro h\n    have hc : 0 < Real.cos x := lt_of_le_of_lt (abs_nonneg _) h\n    have h1 : Real.sin x < Real.cos x := lt_of_le_of_lt (le_abs_self _) h\n    have h2 : -Real.sin x < Real.cos x := lt_of_le_of_lt (neg_le_abs _) h\n    have sc := Real.sin_sq_add_cos_sq x\n    have e1 : Real.sqrt (1 + Real.sin (2 * x)) = Real.sin x + Real.cos x := by\n      rw [Real.sin_two_mul]\n      rw [show 1 + 2 * Real.sin x * Real.cos x = (Real.sin x + Real.cos x)^2 by nlinarith]\n      exact Real.sqrt_sq (by linarith)\n    have e2 : Real.sqrt (1 - Real.sin (2 * x)) = Real.cos x - Real.sin x := by\n      rw [Real.sin_two_mul]\n      rw [show 1 - 2 * Real.sin x * Real.cos x = (Real.cos x - Real.sin x)^2 by nlinarith]\n      exact Real.sqrt_sq (by linarith)\n    rw [e1, e2] at h₂\n    have : Real.sin x + Real.cos x - (Real.cos x - Real.sin x) = 2 * Real.sin x := by ring\n    rw [this, abs_mul] at h₂\n    have : |(2:ℝ)| = 2 := abs_of_pos (by norm_num)\n    rw [this] at h₂\n    linarith\n  constructor\n  · by_contra hx\n    push_neg at hx\n    obtain ⟨a, b, c⟩ := key x h₀ hx\n    apply main\n    rw [abs_of_nonneg c]\n    linarith\n  · by_contra hx\n    push_neg at hx\n    obtain ⟨a, b, c⟩ := key (2 * π - x) (by linarith) (by linarith)\n    apply main\n    have e1 : Real.cos (2 * π - x) = Real.cos x := by rw [Real.cos_two_pi_sub]\n    have e2 : Real.sin (2 * π - x) = - Real.sin x := by rw [Real.sin_two_pi_sub]\n    rw [e1] at a\n    rw [e2] at b c\n    rw [abs_of_nonpos (by linarith)]\n    linarith\n"
 }

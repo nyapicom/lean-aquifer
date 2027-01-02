@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 12802,
   "stop_reason": "end_turn",
-  "session_id": "be648c0e-ac0c-41d2-8edf-180e3763c078",
   "total_cost_usd": 0.038187700000000005,
   "usage": {
    "input_tokens": 4,
@@ -99,13 +98,11 @@
   "ttft_ms": 4718,
   "type": "result",
   "duration_ms": 19735,
-  "uuid": "fb286cc4-e234-4667-bc21-6ec1fe039aa9",
   "ttft_stream_ms": 561,
   "time_to_request_ms": 19,
   "first_content_frame_ms": 561,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (a b : ℝ) (h₀ : ∃ x, x ^ 4 + a * x ^ 3 + b * x ^ 2 + a * x + 1 = 0), 4 / 5 ≤ a ^ 2 + b ^ 2 := by\n  intro a b ⟨x, hx⟩\n  have hx0 : x ≠ 0 := by\n    rintro rfl\n    norm_num at hx\n  have hD : 0 < (x*(x^2+1))^2 + (x^2)^2 := by positivity\n  have hC : (a*(x*(x^2+1)) + b*x^2)^2 ≤ (a^2+b^2)*((x*(x^2+1))^2 + (x^2)^2) := by\n    nlinarith [sq_nonneg (a*x^2 - b*(x*(x^2+1)))]\n  have hN : a*(x*(x^2+1)) + b*x^2 = -(x^4+1) := by linarith\n  rw [hN] at hC\n  have h5 : 4 * ((x*(x^2+1))^2 + (x^2)^2) ≤ 5 * (x^4+1)^2 := by\n    nlinarith [sq_nonneg (x^2-1), sq_nonneg (x^4-1), sq_nonneg (x^3-x), sq_nonneg (x^4 - x^2), sq_nonneg (x^2+1), sq_nonneg x]\n  by_contra h\n  push_neg at h\n  nlinarith [mul_lt_mul_of_pos_right h hD]\n"
 }

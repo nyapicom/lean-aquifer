@@ -96,7 +96,7 @@
 ## Finish（親）
 
 - `dogfood/Erdos345.lean` 先頭の `次:` メモを削除し、`server/.venv/bin/python dogfood/memo_sync.py` を実行（`AquiferMemo.AdditivelyComplete` 4 theorems / 4 L1、`AquiferMemo.Polynomial` 3 theorems / 3 L1、`AquiferMemo` アンブレラ 31 モジュール再構築、合計 7.9 s）。
-- `verify(file="/Users/admin/g/lean-aquifer/dogfood/Erdos345.lean", declaration="Erdos345Work.kthPowers_isAddComplete")`: **通過**（`trust: "L1"`, `axioms: ["propext", "Classical.choice", "Quot.sound"]`, `uses_forbidden: false`, `compiled: true`, `verification: "compiled_file"`, 51 s）。型は `∀ (k : ℕ), 0 < k → IsAddComplete (Erdos345.kthPowers k)` で元の主張と完全一致。
+- `verify(file="dogfood/Erdos345.lean", declaration="Erdos345Work.kthPowers_isAddComplete")`: **通過**（`trust: "L1"`, `axioms: ["propext", "Classical.choice", "Quot.sound"]`, `uses_forbidden: false`, `compiled: true`, `verification: "compiled_file"`, 51 s）。型は `∀ (k : ℕ), 0 < k → IsAddComplete (Erdos345.kthPowers k)` で元の主張と完全一致。
 - `search(source="memo")`: 31 分野・計 851 件を確認（前回 30 分野・843 件から +8）。
 - 投稿判断（ルール 6）: Plan 時点で確認済みの上流登録済み証明（`PALOMAR-2026-12-13-000005`）および Palomar 2 件があるため、Palomar 申請・上流 PR は見送り。
 

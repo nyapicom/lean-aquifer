@@ -14,7 +14,6 @@
  "result": {
   "duration_api_ms": 0,
   "stop_reason": "stop_sequence",
-  "session_id": "b1696b57-0159-4be7-ba02-bf20ac120ae3",
   "total_cost_usd": 0,
   "usage": {
    "output_tokens_details": {
@@ -77,11 +76,9 @@
   "result": "You've hit your 5-hour limit · resets 12:40pm (Asia/Tokyo)",
   "type": "result",
   "duration_ms": 488,
-  "uuid": "ebf461b5-6fca-448e-a46c-0ea64a0dfd33",
   "queued_turn_count": 0,
   "result_index": 0,
-  "model_usage_since_last_result": {},
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "model_usage_since_last_result": {}
  },
  "final_file": null
 }

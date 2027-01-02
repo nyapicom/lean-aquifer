@@ -4,7 +4,7 @@
 
 規則: ルール 2 に従い `search(source="erdos:unproven:95")` から番号順に、served 版に `external_proof` / `formal_proof` のない `research solved` 主張を選ぶ（3 問サイクルの 1 問目）。
 
-- 95 `variants.guth_katz`: Plan で飛ばす（`attempt_record` `att:9fb60f7a-23f6-4f0f-a865-85bed8d62019` 記録済み）。Guth–Katz (2015, *Ann. of Math.* 181, 155–190) の証明に必要な大定理が Mathlib・メモにない：（1）Borsuk–Ulam / Stone–Tukey 多項式ハムサンドイッチ定理・$\mathbb{R}^3$ の多項式分割、（2）Cayley–Salmon の flecnode 定理と二重線織面の分類、（3）Elekes–Sharir の 3 次元直線接続還元。`search(query="Borsuk Ulam theorem Stone Tukey polynomial ham sandwich partitioning", proved_only=True)` および `search(name="BorsukUlam StoneTukey flecnode ruledSurface")` で不在を確認（なお `Erdos95.erdos_95` には served `external_proof`、本主張にも上流 PR #9559 あり）。
+- 95 `variants.guth_katz`: Plan で飛ばす（`attempt_record` `[local id]` 記録済み）。Guth–Katz (2015, *Ann. of Math.* 181, 155–190) の証明に必要な大定理が Mathlib・メモにない：（1）Borsuk–Ulam / Stone–Tukey 多項式ハムサンドイッチ定理・$\mathbb{R}^3$ の多項式分割、（2）Cayley–Salmon の flecnode 定理と二重線織面の分類、（3）Elekes–Sharir の 3 次元直線接続還元。`search(query="Borsuk Ulam theorem Stone Tukey polynomial ham sandwich partitioning", proved_only=True)` および `search(name="BorsukUlam StoneTukey flecnode ruledSurface")` で不在を確認（なお `Erdos95.erdos_95` には served `external_proof`、本主張にも上流 PR #9559 あり）。
 - 97 `variants.three_equidistant`: 選ぶ。served 版に `external_proof` / `formal_proof` なし（上流最新版に Palomar `PALOMAR-2026-12-04-000088` の `upstream_formal_proof` があるが、ルール 2「上流最新版の状態や開いた PR で飛ばさない。投稿判断時のみ確認」に従い対象とする）。
 
 ## Plan & Work（小問題・親で完結）
@@ -37,7 +37,7 @@
   - `server/.venv/bin/python dogfood/memo_sync.py`: `compile/keys 33.9 s, write/provenance 0.17 s, total 34.0 s`（35 theorems, 113 constants）
   - `check(dogfood/Erdos97ThreeEquidistant.lean, suggest=False)`: `passed: true`（エラー 0・sorry 0・スタイル警告 0・`L1: 49`）
 - friction:
-  - `memo_sync.py` の初回サンドボックス実行が `error: could not create home directory: '/Users/admin/.elan'` で失敗（コスト: 0.30 s、`BypassSandbox: true` 再実行で成功）
+  - `memo_sync.py` の初回サンドボックス実行が `error: could not create home directory: '~/.elan'` で失敗（コスト: 0.30 s、`BypassSandbox: true` 再実行で成功）
 
 ## 親の Finish
 

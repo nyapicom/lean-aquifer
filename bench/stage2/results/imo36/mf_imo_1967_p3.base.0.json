@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 58275,
   "stop_reason": "end_turn",
-  "session_id": "d6827b78-2c28-46b0-b4e6-b9c1ef4f6b96",
   "total_cost_usd": 0.1306731,
   "usage": {
    "input_tokens": 6,
@@ -99,13 +98,11 @@
   "ttft_ms": 34678,
   "type": "result",
   "duration_ms": 73612,
-  "uuid": "f07a9874-04bd-407c-9f1e-6fcf09e9e0da",
   "ttft_stream_ms": 753,
   "time_to_request_ms": 116,
   "first_content_frame_ms": 753,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\nexample : ¬ (∀ (k m n : ℕ) (c : ℕ → ℕ) (h₀ : 0 < k ∧ 0 < m ∧ 0 < n) (h₁ : ∀ s, c s = s * (s + 1)) (h₂ : Nat.Prime (k + m + 1)) (h₃ : n + 1 < k + m + 1), (∏ i ∈ Finset.Icc 1 n, c i) ∣ ∏ i ∈ Finset.Icc 1 n, c (m + i) - c k) := by\n  intro h\n  have := h 1 3 2 (fun s => s * (s + 1)) (by omega) (fun s => rfl) (by norm_num) (by norm_num)\n  revert this\n  decide\n"
 }

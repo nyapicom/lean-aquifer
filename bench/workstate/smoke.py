@@ -12,6 +12,8 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+from public_logs import clean
 sys.path.insert(0, str(ROOT / "server"))
 from aquifer_mcp.lean import LeanServer
 from aquifer_mcp.verify import verify_file
@@ -68,7 +70,7 @@ async def main():
                   ROOT / "lean/AquiferServe.lean", ROOT / "server/aquifer_mcp/verify.py"]}
     output = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "bench/workstate/results/smoke.json"
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    output.write_text(json.dumps(clean(report), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     assert all(r.get("verification", {}).get("passed") for r in report["cases"]), output
     assert all(not r["missing_import_verification"]["passed"] for r in report["cases"]), output
     assert empty.get("ok") and not empty.get("candidates"), empty

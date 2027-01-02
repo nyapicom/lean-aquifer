@@ -44,7 +44,7 @@
   - `server/.venv/bin/python dogfood/memo_sync.py`: `3 compiled+keyed, 0 removed, compile/keys 89.9 s, write/provenance 0.13 s, total 90.0 s`。
 - friction:
   - `dogfood/Memo/Sidon.lean` で `open scoped Classical in` を docstring `/-- ... -/` の後ろに置いてしまい、`memo_sync.py` 初回実行が構文エラーで失敗（費用: 1、`memo_sync` 再実行 1 回、約 117 秒；AI 側の Lean 構文ミスであり Aquifer 改修候補外）。`section ... open scoped Classical ... end` へ修正し、`check(..., only=...)` で事前確認後に再実行して解消。
-  - サンドボックス下で `memo_sync.py` が `/Users/admin/.elan` 作成権限エラーで失敗（費用: 0、環境制約；`BypassSandbox: true` で解消）。
+  - サンドボックス下で `memo_sync.py` が `~/.elan` 作成権限エラーで失敗（費用: 0、環境制約；`BypassSandbox: true` で解消）。
 
 ## 親の Finish
 

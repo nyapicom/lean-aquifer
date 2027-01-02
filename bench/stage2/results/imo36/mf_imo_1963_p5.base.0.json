@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 19143,
   "stop_reason": "end_turn",
-  "session_id": "96873d5f-cf0a-41c9-8680-9bb44f09ce62",
   "total_cost_usd": 0.0571767,
   "usage": {
    "input_tokens": 6,
@@ -99,13 +98,11 @@
   "ttft_ms": 3499,
   "type": "result",
   "duration_ms": 27983,
-  "uuid": "3f630539-a371-4f93-87f2-a1d419330bf7",
   "ttft_stream_ms": 561,
   "time_to_request_ms": 20,
   "first_content_frame_ms": 561,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : Real.cos (π / 7) - Real.cos (2 * π / 7) + Real.cos (3 * π / 7) = 1 / 2 := by\n  have hs : 0 < Real.sin (π / 7) := Real.sin_pos_of_pos_of_lt_pi (by positivity) (by linarith [Real.pi_pos])\n  have h2 : Real.cos (2 * π / 7) = - Real.cos (5 * (π / 7)) := by\n    rw [← Real.cos_pi_sub]; congr 1; ring\n  have h6 : Real.sin (6 * (π / 7)) = Real.sin (π / 7) := by\n    rw [← Real.sin_pi_sub]; congr 1; ring\n  have e1 : 2 * Real.sin (π/7) * Real.cos (π/7) = Real.sin (2 * (π/7)) := by\n    rw [Real.sin_two_mul]\n  have e3 : 2 * Real.sin (π/7) * Real.cos (3*(π/7)) = Real.sin (4*(π/7)) - Real.sin (2*(π/7)) := by\n    have a : Real.sin (4*(π/7)) = Real.sin (3*(π/7) + π/7) := by congr 1; ring\n    have b : Real.sin (2*(π/7)) = Real.sin (3*(π/7) - π/7) := by congr 1; ring\n    rw [a, b, Real.sin_add, Real.sin_sub]; ring\n  have e5 : 2 * Real.sin (π/7) * Real.cos (5*(π/7)) = Real.sin (6*(π/7)) - Real.sin (4*(π/7)) := by\n    have a : Real.sin (6*(π/7)) = Real.sin (5*(π/7) + π/7) := by congr 1; ring\n    have b : Real.sin (4*(π/7)) = Real.sin (5*(π/7) - π/7) := by congr 1; ring\n    rw [a, b, Real.sin_add, Real.sin_sub]; ring\n  rw [h2]\n  have : Real.sin (π/7) * (Real.cos (π / 7) - -Real.cos (5 * (π / 7)) + Real.cos (3 * π / 7) - 1/2) = 0 := by\n    have h3 : Real.cos (3 * π / 7) = Real.cos (3*(π/7)) := by congr 1; ring\n    rw [h3]\n    nlinarith [e1, e3, e5, h6]\n  rcases mul_eq_zero.mp this with h | h\n  · linarith\n  · linarith\n"
 }

@@ -51,6 +51,7 @@
 | [0032](0032-token-efficient-workflow.md) | パフォーマンスを保ちつつ総トークン消費を抑えるワークフロー再設計（総トークン計測、役割別 subagent とモデル階層、改修バッチ化、MCP スキーマ・文書圧縮、PDF テキスト優先） | Accepted |
 | [0033](0033-external-library-two-layer-bootstrap.md) | 外部公開証明からの図書館 2 層ブートストラップ（読み取り専用外部カタログ `corpus="catalog"`＋未開拓分野の少数精鋭 `verify L1` シード） | Accepted |
 | [0034](0034-standalone-demo.md) | 初回デモを開発用コーパスから分離する | Accepted |
+| [0035](0035-public-logs.md) | 公開ログに残す情報とコミット前の検査 | Accepted |
 
 ## 雛形
 

@@ -31,7 +31,7 @@ Aquifer の出典検索ではこの主張への公開 Lean 証明のリンクは
   `card_edgeFinset_induce_compl_singleton` と
   `card_edgeFinset_deleteIncidenceSet` を使った。頂点と辺の濃度は
   `Nat.card` に揃え、グラフ同型で移した。失敗した書き換えは
-  `attempt_record`（`att:72e9d102-5ca1-4a0f-86f4-6decdbc53fdd`）に記録した。
+  `attempt_record`（`[local id]`）に記録した。
 - `Walk.IsCycle.map` と `Embedding.induce` を名前で引き、閉路を同じ長さの
   閉路に写した。`cycleLengths_finite` には親が見つけた
   `Walk.IsCycle.length_le_natCard` を使った。
@@ -695,7 +695,7 @@ fixed_now: 0
 - 主張の照合: served の環境で 65.lean を import した一時ファイルを `check` → 写した定義は `SimpleGraph.cycleLengths` と `rfl`、主張は `type_of% @Erdos65.erdos_65.parts.i` と `Iff.rfl`（1 回で通過）
 - formalization.yaml は v0.4 のスキーマ（`check-jsonschema`）とテンプレートの検査を通過
 - 事前検査の 1 回目（a98f470）は 58 秒で失敗: `classification.arxiv must contain 1–8 classification codes`。v0.4 のスキーマでは任意の欄だが Palomar は必須（bnss23 までは書いていたので出なかった）。`math.CO` を足した 2344fd9 で `status: pass`、警告・エラーなし（6 分 33 秒）。CI は両方の commit で通過（4〜5 分）
-- 申請: submission `158wqgodhbrp`（トークンは `/Users/admin/g/erdos30-preflight/secret/access_token.158wqgodhbrp`、表示は伏せた）。タグと gist は検証の後に消した。審査はふりかえりのときに見る
+- 申請: submission `158wqgodhbrp`。タグと gist は検証の後に消した。審査はふりかえりのときに見る
 - 準備から申請まで約 40 分（大半は CI と事前検査の待ち）
 
 friction（投稿の区間）:
@@ -708,7 +708,7 @@ friction（投稿の区間）:
 - 概略・formalization.yaml の出典の注・`GKS.lean` のモジュールの docstring は、Lean から書き直す subagent に任せ、別の新しい subagent に突き合わせさせた。突き合わせで 5 件（手順 1 の最大化の存在の理由、手順 2 の閾値 `M` の量化の順、手順 4 の `ε`、ファイルの一覧、docstring の Theorem 1 の仮定）が出て、直した
 - 寄与（2026-12-11 のユーザーの決定）: README の「Contributions and provenance」と `automation.notes` に、nyapicom が Aquifer と作業の進め方を設計・指示し申請を判断したこと、証明の計画・Lean・確認はエージェントであることを書いた
 - 来歴の誤りを見つけて直した: 12-06〜07 の区間（最初の計画、最小次数への帰着、§2 の根付き木・三四分木・crown、§3 の join・cone・二分極大三四分木）は Codex CLI の GPT-6.2-sol（`~/.codex/sessions` の記録と、Claude の trailer のない commit で確かめた）。申請時の formalization.yaml は Claude だけを挙げていた。`automation.methods` に 2 つ目の方法として足した
-- commit 624a6fc。ローカルのビルド・CI・事前検査（`status: pass`、警告・エラーなし）を通過。submission `cj0ahxjc9gtr`（トークンは `/Users/admin/g/erdos30-preflight/secret/access_token.cj0ahxjc9gtr`、表示は伏せた）
+- commit 624a6fc。ローカルのビルド・CI・事前検査（`status: pass`、警告・エラーなし）を通過。submission `cj0ahxjc9gtr`
 
 friction（再申請の区間）:
 

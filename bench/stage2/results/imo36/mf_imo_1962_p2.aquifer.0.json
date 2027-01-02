@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 14920,
   "stop_reason": "end_turn",
-  "session_id": "ead9f7b6-235a-4f1e-86b9-85bc76da40d4",
   "total_cost_usd": 0.043127,
   "usage": {
    "input_tokens": 4,
@@ -99,13 +98,11 @@
   "ttft_ms": 5733,
   "type": "result",
   "duration_ms": 28405,
-  "uuid": "4a29da67-92ad-4fd7-8069-981efc1de18f",
   "ttft_stream_ms": 605,
   "time_to_request_ms": 69,
   "first_content_frame_ms": 605,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (x : ℝ) (h₀ : 0 ≤ 3 - x) (h₁ : 0 ≤ x + 1) (h₂ : 1 / 2 < Real.sqrt (3 - x) - Real.sqrt (x + 1)), -1 ≤ x ∧ x < 1 - Real.sqrt 31 / 8 := by\n  intro x h₀ h₁ h₂\n  refine ⟨by linarith, ?_⟩\n  have ha := Real.sq_sqrt h₀\n  have hb := Real.sq_sqrt h₁\n  have ha0 := Real.sqrt_nonneg (3 - x)\n  have hb0 := Real.sqrt_nonneg (x + 1)\n  set a := Real.sqrt (3 - x)\n  set b := Real.sqrt (x + 1)\n  have hs := Real.sq_sqrt (show (0:ℝ) ≤ 31 by norm_num)\n  have hs0 := Real.sqrt_nonneg 31\n  set r := Real.sqrt 31\n  have hd : (a - b) ≤ 2 := by nlinarith\n  have hsum : 0 < a + b := by linarith\n  have key : (r/4)^2 < ((a-b)*(a+b))^2 := by\n    have : ((a-b)*(a+b))^2 = (a-b)^2 * (8 - (a-b)^2) := by nlinarith\n    rw [this]\n    have t1 : (1/4:ℝ) < (a-b)^2 := by nlinarith\n    have t2 : (a-b)^2 ≤ 4 := by nlinarith\n    nlinarith\n  have : r/4 < (a-b)*(a+b) := by\n    apply lt_of_pow_lt_pow_left₀ 2 (by nlinarith) key\n  nlinarith\n"
 }

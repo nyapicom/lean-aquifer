@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 8256,
   "stop_reason": "end_turn",
-  "session_id": "88523796-69e9-46f0-978f-2c7eed0d483b",
   "total_cost_usd": 0.0331491,
   "usage": {
    "input_tokens": 4,
@@ -99,13 +98,11 @@
   "ttft_ms": 2148,
   "type": "result",
   "duration_ms": 17245,
-  "uuid": "8ac65720-a330-458f-8d51-7e73852dfd1f",
   "ttft_stream_ms": 728,
   "time_to_request_ms": 128,
   "first_content_frame_ms": 728,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (x y z a b : ℝ) (h₀ : 0 < x ∧ 0 < y ∧ 0 < z) (h₁ : x ≠ y) (h₂ : y ≠ z) (h₃ : z ≠ x) (h₄ : x + y + z = a) (h₅ : x ^ 2 + y ^ 2 + z ^ 2 = b ^ 2) (h₆ : x * y = z ^ 2), 0 < a ∧ b ^ 2 < a ^ 2 ∧ a ^ 2 < 3 * b ^ 2 := by\n  intro x y z a b h₀ h₁ h₂ h₃ h₄ h₅ h₆\n  obtain ⟨hx, hy, hz⟩ := h₀\n  have hs : 0 < (x - y) ^ 2 := by\n    have : x - y ≠ 0 := sub_ne_zero.mpr h₁\n    positivity\n  subst h₄\n  refine ⟨by linarith, ?_, ?_⟩\n  · nlinarith [mul_pos hx hy, mul_pos hy hz, mul_pos hz hx]\n  · nlinarith [sq_nonneg (y - z), sq_nonneg (z - x)]\n"
 }

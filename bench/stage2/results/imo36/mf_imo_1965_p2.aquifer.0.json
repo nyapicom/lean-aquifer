@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 51408,
   "stop_reason": "end_turn",
-  "session_id": "7a948ff0-e6f3-4309-bc7e-89f90d797b4d",
   "total_cost_usd": 0.18069630000000003,
   "usage": {
    "input_tokens": 10,
@@ -99,13 +98,11 @@
   "ttft_ms": 8107,
   "type": "result",
   "duration_ms": 68780,
-  "uuid": "7dc74346-cd1c-4f8a-af14-10420ae13fbf",
   "ttft_stream_ms": 655,
   "time_to_request_ms": 24,
   "first_content_frame_ms": 655,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (x y z : ℝ) (a : ℕ → ℝ) (h₀ : 0 < a 0 ∧ 0 < a 4 ∧ 0 < a 8) (h₁ : a 1 < 0 ∧ a 2 < 0) (h₂ : a 3 < 0 ∧ a 5 < 0) (h₃ : a 6 < 0 ∧ a 7 < 0) (h₄ : 0 < a 0 + a 1 + a 2) (h₅ : 0 < a 3 + a 4 + a 5) (h₆ : 0 < a 6 + a 7 + a 8) (h₇ : a 0 * x + a 1 * y + a 2 * z = 0) (h₈ : a 3 * x + a 4 * y + a 5 * z = 0) (h₉ : a 6 * x + a 7 * y + a 8 * z = 0), x = 0 ∧ y = 0 ∧ z = 0 := by\n  intro x y z a h₀ h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉\n  have key : ∀ p q r u v w : ℝ, 0 < p → q < 0 → r < 0 → 0 < p + q + r → p*u+q*v+r*w = 0 → |v| ≤ |u| → |w| ≤ |u| → |u| = 0 := by\n    intro p q r u v w hp hq hr hs he hv hw\n    have h1 : |q*v| ≤ -q*|u| := by\n      rw [abs_mul, abs_of_neg hq]; nlinarith [abs_nonneg v]\n    have h2 : |r*w| ≤ -r*|u| := by\n      rw [abs_mul, abs_of_neg hr]; nlinarith [abs_nonneg w]\n    have h3 : |p*u| ≤ |q*v| + |r*w| := by\n      have : p*u = -(q*v) - r*w := by linarith\n      rw [this]\n      calc _ ≤ |-(q*v)| + |r*w| := by simpa [sub_eq_add_neg] using abs_add_le (-(q*v)) (-(r*w))\n        _ = _ := by rw [abs_neg]\n    rw [abs_mul, abs_of_pos hp] at h3\n    have : 0 ≤ |u| := abs_nonneg u\n    have : |u| ≤ 0 := by nlinarith\n    linarith\n  have fin : ∀ m : ℝ, |x| ≤ m → |y| ≤ m → |z| ≤ m → m = 0 → x = 0 ∧ y = 0 ∧ z = 0 := by\n    intro m h1 h2 h3 h4\n    subst h4\n    exact ⟨abs_nonpos_iff.mp h1, abs_nonpos_iff.mp h2, abs_nonpos_iff.mp h3⟩\n  have A : |y| ≤ |x| → |z| ≤ |x| → x = 0 ∧ y = 0 ∧ z = 0 := fun c1 c2 =>\n    fin |x| le_rfl c1 c2 (key (a 0) (a 1) (a 2) x y z h₀.1 h₁.1 h₁.2 h₄ h₇ c1 c2)\n  have B : |x| ≤ |y| → |z| ≤ |y| → x = 0 ∧ y = 0 ∧ z = 0 := fun c1 c2 =>\n    fin |y| c1 le_rfl c2 (key (a 4) (a 3) (a 5) y x z h₀.2.1 h₂.1 h₂.2 (by linarith) (by linarith) c1 c2)\n  have C : |x| ≤ |z| → |y| ≤ |z| → x = 0 ∧ y = 0 ∧ z = 0 := fun c1 c2 =>\n    fin |z| c1 c2 le_rfl (key (a 8) (a 6) (a 7) z x y h₀.2.2 h₃.1 h₃.2 (by linarith) (by linarith) c1 c2)\n  rcases le_total |y| |x| with c1 | c1 <;> rcases le_total |z| |x| with c2 | c2 <;> rcases le_total |z| |y| with c3 | c3\n  all_goals first\n    | exact A c1 c2\n    | exact B c1 c3\n    | exact C c2 c3\n    | exact C (by linarith) c3\n    | exact B (by linarith) c3\n    | exact A (by linarith) c2\n    | exact C c2 (by linarith)\n    | exact B c1 (by linarith)\n    | exact A c1 (by linarith)\n"
 }

@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 21212,
   "stop_reason": "end_turn",
-  "session_id": "3e40a673-3471-4127-938f-789985f233c4",
   "total_cost_usd": 0.0701244,
   "usage": {
    "input_tokens": 4,
@@ -99,13 +98,11 @@
   "ttft_ms": 5561,
   "type": "result",
   "duration_ms": 29786,
-  "uuid": "541a8b87-7762-4ff9-92ce-45b3258f5097",
   "ttft_stream_ms": 562,
   "time_to_request_ms": 18,
   "first_content_frame_ms": 562,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (x a : ℕ → ℝ) (h₀ : a 1 ≠ a 2) (h₁ : a 1 ≠ a 3) (h₂ : a 1 ≠ a 4) (h₃ : a 2 ≠ a 3) (h₄ : a 2 ≠ a 4) (h₅ : a 3 ≠ a 4) (h₆ : a 1 > a 2) (h₇ : a 2 > a 3) (h₈ : a 3 > a 4) (h₉ : abs (a 1 - a 2) * x 2 + abs (a 1 - a 3) * x 3 + abs (a 1 - a 4) * x 4 = 1) (h₁₀ : abs (a 2 - a 1) * x 1 + abs (a 2 - a 3) * x 3 + abs (a 2 - a 4) * x 4 = 1) (h₁₁ : abs (a 3 - a 1) * x 1 + abs (a 3 - a 2) * x 2 + abs (a 3 - a 4) * x 4 = 1) (h₁₂ : abs (a 4 - a 1) * x 1 + abs (a 4 - a 2) * x 2 + abs (a 4 - a 3) * x 3 = 1), x 2 = 0 ∧ x 3 = 0 ∧ x 1 = 1 / abs (a 1 - a 4) ∧ x 4 = 1 / abs (a 1 - a 4) := by\n  intro x a h₀ h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ h₁₀ h₁₁ h₁₂\n  rw [abs_of_pos (by linarith : a 1 - a 2 > 0), abs_of_pos (by linarith : a 1 - a 3 > 0), abs_of_pos (by linarith : a 1 - a 4 > 0)] at h₉\n  rw [abs_of_neg (by linarith : a 2 - a 1 < 0), abs_of_pos (by linarith : a 2 - a 3 > 0), abs_of_pos (by linarith : a 2 - a 4 > 0)] at h₁₀\n  rw [abs_of_neg (by linarith : a 3 - a 1 < 0), abs_of_neg (by linarith : a 3 - a 2 < 0), abs_of_pos (by linarith : a 3 - a 4 > 0)] at h₁₁\n  rw [abs_of_neg (by linarith : a 4 - a 1 < 0), abs_of_neg (by linarith : a 4 - a 2 < 0), abs_of_neg (by linarith : a 4 - a 3 < 0)] at h₁₂\n  rw [abs_of_pos (by linarith : a 1 - a 4 > 0)]\n  have e1 : (a 1 - a 2) * (x 2 + x 3 + x 4 - x 1) = 0 := by linarith\n  have e2 : (a 2 - a 3) * (x 3 + x 4 - x 1 - x 2) = 0 := by linarith\n  have e3 : (a 3 - a 4) * (x 4 - x 1 - x 2 - x 3) = 0 := by linarith\n  have f1 := (mul_eq_zero.mp e1).resolve_left (by linarith)\n  have f2 := (mul_eq_zero.mp e2).resolve_left (by linarith)\n  have f3 := (mul_eq_zero.mp e3).resolve_left (by linarith)\n  have hx2 : x 2 = 0 := by linarith\n  have hx3 : x 3 = 0 := by linarith\n  have hx4 : x 4 = x 1 := by linarith\n  have hne : a 1 - a 4 ≠ 0 := by linarith\n  rw [hx2, hx3, hx4] at h₉\n  have : x 1 = 1 / (a 1 - a 4) := by\n    field_simp\n    linarith\n  refine ⟨hx2, hx3, this, ?_⟩\n  rw [hx4]; exact this\n"
 }

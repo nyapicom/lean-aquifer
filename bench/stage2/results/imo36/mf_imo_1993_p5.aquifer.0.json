@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 23477,
   "stop_reason": "end_turn",
-  "session_id": "2101ef36-9887-401d-a3f0-78ccde44a2b2",
   "total_cost_usd": 0.0579909,
   "usage": {
    "input_tokens": 4,
@@ -99,13 +98,11 @@
   "ttft_ms": 11037,
   "type": "result",
   "duration_ms": 35695,
-  "uuid": "f0a7f268-eeb2-49df-91c9-c7d7f4f9d577",
   "ttft_stream_ms": 795,
   "time_to_request_ms": 160,
   "first_content_frame_ms": 796,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∃ f : ℕ → ℕ, f 1 = 2 ∧ ∀ n, f (f n) = f n + n ∧ ∀ n, f n < f (n + 1) := by\n  have h5 : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)\n  have hs : 2 < Real.sqrt 5 := by nlinarith [Real.sqrt_nonneg 5]\n  have hs2 : Real.sqrt 5 < 3 := by nlinarith [Real.sqrt_nonneg 5]\n  set p : ℝ := (1 + Real.sqrt 5) / 2 with hp\n  have hpp : p ^ 2 = p + 1 := by rw [hp]; nlinarith\n  have p1 : 1 < p := by rw [hp]; linarith\n  have p2 : p < 2 := by rw [hp]; linarith\n  refine ⟨fun n => ⌊p * n + 1/2⌋₊, ?_, ?_⟩\n  · show ⌊p * ((1:ℕ):ℝ) + 1/2⌋₊ = 2\n    rw [Nat.floor_eq_iff (by positivity)]\n    push_cast\n    constructor <;> norm_num <;> linarith\n  · intro n\n    refine ⟨?_, ?_⟩\n    · show ⌊p * ((⌊p * n + 1/2⌋₊ : ℕ):ℝ) + 1/2⌋₊ = ⌊p * n + 1/2⌋₊ + n\n      have hx : (0:ℝ) ≤ p * n + 1/2 := by positivity\n      have h1 := Nat.floor_le hx\n      have h2 := Nat.lt_floor_add_one (p * n + 1/2)\n      set m := ⌊p * n + 1/2⌋₊\n      rw [Nat.floor_eq_iff (by positivity)]\n      push_cast\n      have e1 : p * (m:ℝ) = p^2 * n + p * ((m:ℝ) - p * n) := by ring\n      rw [hpp] at e1\n      constructor <;> nlinarith\n    · intro k\n      show ⌊p * (k:ℝ) + 1/2⌋₊ < ⌊p * ((k+1:ℕ):ℝ) + 1/2⌋₊\n      have hx : (0:ℝ) ≤ p * k + 1/2 := by positivity\n      have : ⌊p * (k:ℝ) + 1/2 + 1⌋₊ ≤ ⌊p * ((k+1:ℕ):ℝ) + 1/2⌋₊ := by\n        apply Nat.floor_le_floor\n        push_cast\n        nlinarith\n      rw [Nat.floor_add_one hx] at this\n      omega\n"
 }

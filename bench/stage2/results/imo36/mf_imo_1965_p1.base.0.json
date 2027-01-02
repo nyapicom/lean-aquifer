@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 35373,
   "stop_reason": "end_turn",
-  "session_id": "d4728cf0-12d9-492f-9edc-0dc8f1785d8e",
   "total_cost_usd": 0.0993912,
   "usage": {
    "input_tokens": 6,
@@ -99,13 +98,11 @@
   "ttft_ms": 15910,
   "type": "result",
   "duration_ms": 45031,
-  "uuid": "48c0508f-f603-4398-97fd-afc9407cd00c",
   "ttft_stream_ms": 624,
   "time_to_request_ms": 19,
   "first_content_frame_ms": 624,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (x : ℝ) (h₀ : 0 ≤ x) (h₁ : x ≤ 2 * π) (h₂ : 2 * Real.cos x ≤ abs (Real.sqrt (1 + Real.sin (2 * x)) - Real.sqrt (1 - Real.sin (2 * x)))) (h₃ : abs (Real.sqrt (1 + Real.sin (2 * x)) - Real.sqrt (1 - Real.sin (2 * x))) ≤ Real.sqrt 2), π / 4 ≤ x ∧ x ≤ 7 * π / 4 := by\n  intro x h0 h1 h2 h3\n  by_contra hn\n  have hs : Real.sin (2*x) = 2 * Real.sin x * Real.cos x := Real.sin_two_mul x\n  have key : ∀ s c : ℝ, s^2+c^2=1 → 0 ≤ c+s → 0 ≤ c-s →\n      Real.sqrt (1+2*s*c) - Real.sqrt (1-2*s*c) = 2*s := by\n    intro s c h a b\n    have e1 : 1+2*s*c=(c+s)^2 := by nlinarith\n    have e2 : 1-2*s*c=(c-s)^2 := by nlinarith\n    rw [e1,e2, Real.sqrt_sq a, Real.sqrt_sq b]; ring\n  rw [hs] at h2\n  have hsc := Real.sin_sq_add_cos_sq x\n  rcases not_and_or.mp hn with h | h\n  · push_neg at h\n    have hsin : 0 ≤ Real.sin x := Real.sin_nonneg_of_nonneg_of_le_pi h0 (by linarith [Real.pi_pos])\n    have hlt : Real.sin x < Real.cos x := by\n      rw [← Real.cos_pi_div_two_sub]\n      exact Real.cos_lt_cos_of_nonneg_of_le_pi h0 (by linarith [Real.pi_pos]) (by linarith)\n    have := key _ _ hsc (by linarith) (by linarith)\n    rw [this, abs_of_nonneg (by linarith)] at h2\n    linarith\n  · push_neg at h\n    have hy : 0 ≤ Real.sin (2*π-x) := Real.sin_nonneg_of_nonneg_of_le_pi (by linarith) (by linarith [Real.pi_pos])\n    have hlt : Real.sin (2*π-x) < Real.cos (2*π-x) := by\n      rw [← Real.cos_pi_div_two_sub]\n      exact Real.cos_lt_cos_of_nonneg_of_le_pi (by linarith) (by linarith [Real.pi_pos]) (by linarith)\n    rw [Real.sin_two_pi_sub] at hy hlt\n    rw [Real.cos_two_pi_sub] at hlt\n    have := key _ _ hsc (by linarith) (by linarith)\n    rw [this, abs_of_nonpos (by linarith)] at h2\n    linarith\n"
 }

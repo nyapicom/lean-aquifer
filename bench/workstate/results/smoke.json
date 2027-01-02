@@ -88,7 +88,7 @@
         "passed": false,
         "compiled": false,
         "phase": "compile",
-        "diagnostics": "/var/folders/xt/6wzvw03j0gs7dvjv3gxp4xtr0000gn/T/aquifer-verify-n2k5yb6f/AquiferVerify3fdde6fac35449058b1752c506ba0de0.lean:4:17: error(lean.unknownIdentifier): Unknown identifier `Imo1959P1.imo1959_p1`\n"
+        "diagnostics": "AquiferVerify.lean:4:17: error(lean.unknownIdentifier): Unknown identifier `Imo1959P1.imo1959_p1`\n"
       },
       "verification": {
         "axioms": [
@@ -193,7 +193,7 @@
         "passed": false,
         "compiled": false,
         "phase": "compile",
-        "diagnostics": "/var/folders/xt/6wzvw03j0gs7dvjv3gxp4xtr0000gn/T/aquifer-verify-u6cocy8h/AquiferVerifyb0299bab67464043a0d20d3f7d576394.lean:6:8: error(lean.unknownIdentifier): Unknown identifier `Imo1959P1.imo1959_p1`\n"
+        "diagnostics": "AquiferVerify.lean:6:8: error(lean.unknownIdentifier): Unknown identifier `Imo1959P1.imo1959_p1`\n"
       },
       "verification": {
         "axioms": [
@@ -298,7 +298,7 @@
         "passed": false,
         "compiled": false,
         "phase": "compile",
-        "diagnostics": "/var/folders/xt/6wzvw03j0gs7dvjv3gxp4xtr0000gn/T/aquifer-verify-njfy6zne/AquiferVerify75e47e4497e440c684075ad87d981d07.lean:4:8: error(lean.unknownIdentifier): Unknown identifier `Imo1959P1.imo1959_p1`\n"
+        "diagnostics": "AquiferVerify.lean:4:8: error(lean.unknownIdentifier): Unknown identifier `Imo1959P1.imo1959_p1`\n"
       },
       "verification": {
         "axioms": [
@@ -359,7 +359,7 @@
         "passed": false,
         "compiled": false,
         "phase": "compile",
-        "diagnostics": "/var/folders/xt/6wzvw03j0gs7dvjv3gxp4xtr0000gn/T/aquifer-verify-hli09l6l/AquiferVerify846dec2c5bf34d8884fd40eaa06b3438.lean:5:8: error(lean.unknownIdentifier): Unknown identifier `Usa2025P5.dvd_sum_of_even`\n"
+        "diagnostics": "AquiferVerify.lean:5:8: error(lean.unknownIdentifier): Unknown identifier `Usa2025P5.dvd_sum_of_even`\n"
       },
       "verification": {
         "axioms": [

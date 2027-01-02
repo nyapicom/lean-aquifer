@@ -94,7 +94,7 @@
 ## Finish（親）
 
 - `server/.venv/bin/python dogfood/memo_sync.py` を実行（`AquiferMemo.AdditivelyComplete` 8 theorems / 39 constants / 8 L1 key、合計 9.6 s）。
-- `verify("/Users/admin/g/lean-aquifer/dogfood/Erdos346FStrong.lean", "Erdos346FStrong.erdos_346_variants_f_isAddStronglyCompleteNatSeq")`: **通過**（`trust: "L1"`, `axioms: ["propext", "Classical.choice", "Quot.sound"]`, `uses_forbidden: false`, `compiled: true`, `verification: "compiled_file"`, 65 s）。型は `IsAddStronglyCompleteNatSeq Erdos346.f` で元の主張と完全一致。
+- `verify("dogfood/Erdos346FStrong.lean", "Erdos346FStrong.erdos_346_variants_f_isAddStronglyCompleteNatSeq")`: **通過**（`trust: "L1"`, `axioms: ["propext", "Classical.choice", "Quot.sound"]`, `uses_forbidden: false`, `compiled: true`, `verification: "compiled_file"`, 65 s）。型は `IsAddStronglyCompleteNatSeq Erdos346.f` で元の主張と完全一致。
 - `search(source="memo")`: 33 分野・計 889 件を確認（前回 883 件から +6、`AdditivelyComplete` 4 → 10 件）。
 - 投稿判断（ルール 6）: 上流に開 PR `#8929` が既に存在するため（Plan で確認済み）、重複投稿・Palomar 申請は見送り。
 

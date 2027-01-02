@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 51601,
   "stop_reason": "end_turn",
-  "session_id": "74d16031-dff2-40c7-bf4c-df82cb34250a",
   "total_cost_usd": 0.1266946,
   "usage": {
    "input_tokens": 8,
@@ -99,13 +98,11 @@
   "ttft_ms": 7884,
   "type": "result",
   "duration_ms": 65129,
-  "uuid": "824fd0a5-b6c0-43ce-a1a2-65b53303d195",
   "ttft_stream_ms": 817,
   "time_to_request_ms": 125,
   "first_content_frame_ms": 817,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (a b c d : ℕ) (h₀ : 0 < a ∧ 0 < b ∧ 0 < c ∧ 0 < d) (h₁ : d < c) (h₂ : c < b) (h₃ : b < a) (h₄ : a * c + b * d = (b + d + a - c) * (b + d + c - a)), ¬ Nat.Prime (a * b + c * d) := by\n  intro a b c d h₀ h₁ h₂ h₃ h₄\n  obtain ⟨ha, hb, hc, hd⟩ := h₀\n  have e1 : c ≤ b + d + a := by omega\n  have e2 : a ≤ b + d + c := by\n    by_contra h\n    have : b + d + c - a = 0 := by omega\n    rw [this] at h₄\n    have : 0 < a * c := Nat.mul_pos ha hc\n    omega\n  have key2 : a*a + c*c = a*c + (b*b + b*d + d*d) := by\n    have h5 : ((a * c + b * d : ℕ) : ℤ) = (((b + d + a - c : ℕ)) : ℤ) * (((b + d + c - a : ℕ)) : ℤ) := by\n      rw [h₄]; push_cast; ring\n    rw [Nat.cast_sub e1, Nat.cast_sub e2] at h5\n    push_cast at h5\n    have : ((a*a + c*c : ℕ) : ℤ) = ((a*c + (b*b + b*d + d*d) : ℕ) : ℤ) := by\n      push_cast; nlinarith\n    exact_mod_cast this\n  have key : (a*b + c*d) * (a*d + b*c) = (a*c + b*d) * (b*b + b*d + d*d) := by\n    have k2 : ((a*a + c*c : ℕ) : ℤ) = ((a*c + (b*b + b*d + d*d) : ℕ) : ℤ) := by rw [key2]\n    push_cast at k2\n    zify\n    linear_combination ((b:ℤ)*d) * k2\n  have lt1 : a*c + b*d < a*b + c*d := by\n    have : (0:ℤ) < ((a:ℤ)-d)*((b:ℤ)-c) := mul_pos (by omega) (by omega)\n    zify\n    nlinarith\n  have lt2 : a*d + b*c < a*c + b*d := by\n    have : (0:ℤ) < ((a:ℤ)-b)*((c:ℤ)-d) := mul_pos (by omega) (by omega)\n    zify\n    nlinarith\n  intro hp\n  have hdiv : (a*b + c*d) ∣ (a*c + b*d) * (b*b + b*d + d*d) := Dvd.intro _ key\n  rcases (Nat.Prime.dvd_mul hp).mp hdiv with h | h\n  · have := Nat.le_of_dvd (by positivity) h\n    omega\n  · obtain ⟨k, hk⟩ := h\n    have hkpos : 0 < k := by\n      rcases Nat.eq_zero_or_pos k with h0 | h0\n      · subst h0\n        have : 0 < b*b := Nat.mul_pos hb hb\n        omega\n      · exact h0\n    rw [hk] at key\n    have : a*d + b*c = (a*c + b*d) * k := by\n      have hpp := hp.pos\n      apply Nat.eq_of_mul_eq_mul_left hpp\n      rw [key]; ring\n    have : (a*c + b*d) * 1 ≤ (a*c + b*d) * k := Nat.mul_le_mul_left _ hkpos\n    omega\n"
 }

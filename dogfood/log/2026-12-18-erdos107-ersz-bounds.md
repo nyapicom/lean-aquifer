@@ -5,7 +5,7 @@
 規則: ルール 2 に従い `search(source="erdos:unproven:105")` から番号順に、served 版に `external_proof` / `formal_proof` のない `research solved` 主張を選ぶ（3 問サイクルの 3 問目）。
 
 - 105 `variants.hickerson`: 飛ばす（同ファイルの強い主張 `erdos_105` が served 版で証明済み）。
-- 105 `variants.beck_szemeredi_trotter`: Plan で飛ばす（`attempt_record` 済み: `att:f5a2c3d1-b811-4fbb-a315-9991b8b4258d`）。Beck の定理 [Be83] (*Combinatorica* 3, 1983, 281–297) または Szemerédi–Trotter の定理 [SzTr83] (*Combinatorica* 3, 1983, 381–392) が必須であり、標準証明は Székely の Crossing Lemma＋平面グラフの Euler 公式／Jordan 曲線定理、または polynomial partitioning＋Borsuk–Ulam の定理に依存するが、いずれも Mathlib・メモに存在しないことを Aquifer 検索で確認した。
+- 105 `variants.beck_szemeredi_trotter`: Plan で飛ばす（`attempt_record` 済み: `[local id]`）。Beck の定理 [Be83] (*Combinatorica* 3, 1983, 281–297) または Szemerédi–Trotter の定理 [SzTr83] (*Combinatorica* 3, 1983, 381–392) が必須であり、標準証明は Székely の Crossing Lemma＋平面グラフの Euler 公式／Jordan 曲線定理、または polynomial partitioning＋Borsuk–Ulam の定理に依存するが、いずれも Mathlib・メモに存在しないことを Aquifer 検索で確認した。
 - 107 `variants.ersz_bounds`: 選ぶ。served 版に `external_proof` / `formal_proof` なし（上流最新版に Palomar `PALOMAR-2026-11-27-000086` の `upstream_formal_proof` があるがルール 2 に従い飛ばさず、投稿判断時に見送りとする）。
 
 ## Plan
@@ -71,10 +71,10 @@
   - `cup_slope_bounds`, `cap_slope_bounds`: `isCup_of_adj` / `isCap_of_adj` 専用の補題として `Memo/Plane.lean` 内で `private` のまま保持。
 - 同期・検証:
   - `server/.venv/bin/python dogfood/memo_sync.py`: 21.3 s（`AquiferMemo.Plane`: 67 theorems / 327 constants、83 項目）。
-  - `check(file="/Users/admin/g/lean-aquifer/dogfood/Erdos107ErSzBounds.lean", suggest=False)`: 16 s、`passed: true`、0 error / 0 warning / 0 `sorry`、`decl_counts: {"L1": 6}`。
+  - `check(file="dogfood/Erdos107ErSzBounds.lean", suggest=False)`: 16 s、`passed: true`、0 error / 0 warning / 0 `sorry`、`decl_counts: {"L1": 6}`。
 - friction（2 件）:
   1. `flatten_translate` の `NonTrilinear` 展開時に `rcases Finset.mem_image.mp ha with ⟨a, ha, rfl⟩` が外側の `ha` を上書きせず型不一致になった（`ha'/hb'/hc'` へ改名して修正；費用: `check` 1 回・小修正 1 回）。
-  2. `dogfood/memo_sync.py` がサンドボックス内で `/Users/admin/.elan` アクセス拒否により失敗し、`BypassSandbox: true` で再実行して解消（費用: コマンド再実行 1 回）。
+  2. `dogfood/memo_sync.py` がサンドボックス内で `~/.elan` アクセス拒否により失敗し、`BypassSandbox: true` で再実行して解消（費用: コマンド再実行 1 回）。
 
 ## 親の Finish
 

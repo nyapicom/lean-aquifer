@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 29841,
   "stop_reason": "end_turn",
-  "session_id": "20248d33-cb14-41cc-b2e5-41befb708853",
   "total_cost_usd": 0.0764475,
   "usage": {
    "input_tokens": 6,
@@ -99,13 +98,11 @@
   "ttft_ms": 12975,
   "type": "result",
   "duration_ms": 37918,
-  "uuid": "12de958c-9f10-495b-8629-6ec5a31dfcfc",
   "ttft_stream_ms": 700,
   "time_to_request_ms": 73,
   "first_content_frame_ms": 700,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∃ f : ℕ → ℕ, f 1 = 2 ∧ ∀ n, f (f n) = f n + n ∧ ∀ n, f n < f (n + 1) := by\n  have h2 : goldenRatio ^ 2 = goldenRatio + 1 := goldenRatio_sq\n  have h1 : 1 < goldenRatio := one_lt_goldenRatio\n  have h3 : goldenRatio < 2 := by nlinarith\n  have h4 : 3/2 < goldenRatio := by nlinarith\n  refine ⟨fun n => ⌊goldenRatio * n + 1/2⌋₊, ?_, ?_⟩\n  · show ⌊goldenRatio * ((1:ℕ):ℝ) + 1/2⌋₊ = 2\n    rw [Nat.floor_eq_iff (by positivity)]\n    push_cast\n    constructor <;> linarith\n  · intro n\n    constructor\n    · show ⌊goldenRatio * ((⌊goldenRatio * n + 1/2⌋₊ : ℕ):ℝ) + 1/2⌋₊ = ⌊goldenRatio * n + 1/2⌋₊ + n\n      have hn : (0:ℝ) ≤ goldenRatio * n + 1/2 := by positivity\n      have hm1 := Nat.floor_le hn\n      have hm2 := Nat.lt_floor_add_one (goldenRatio * n + 1/2)\n      generalize ⌊goldenRatio * n + 1/2⌋₊ = m at hm1 hm2 ⊢\n      rw [Nat.floor_eq_iff (by positivity)]\n      push_cast\n      constructor <;> nlinarith\n    · intro k\n      show ⌊goldenRatio * (k:ℝ) + 1/2⌋₊ < ⌊goldenRatio * ((k+1:ℕ):ℝ) + 1/2⌋₊\n      have hk : (0:ℝ) ≤ goldenRatio * k + 1/2 := by positivity\n      rw [← Nat.add_one_le_iff, Nat.le_floor_iff (by positivity)]\n      have := Nat.floor_le hk\n      push_cast\n      have := Nat.lt_floor_add_one (goldenRatio * k + 1/2)\n      nlinarith\n"
 }

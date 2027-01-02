@@ -14,6 +14,8 @@ The prompt is the same in both conditions. Results go to <out-dir>/<task>.<condi
 
 Environment: AQUIFER_ROOT (repository root; default: two levels up from this file).
 """
+from __future__ import annotations
+
 import argparse
 import json
 import os
@@ -21,8 +23,12 @@ import re
 import signal
 import threading
 import subprocess
+import sys
 import tempfile
 import time
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../tools"))
+from public_logs import public_run
 
 ROOT = os.environ.get("AQUIFER_ROOT", os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 WORK = os.path.join(ROOT, "ingest/work")
@@ -171,7 +177,7 @@ def run_one(task: dict, condition: str, model: str, max_turns: int, timeout: int
         wall = time.time() - t0
     # stream-json: the init event says whether the MCP server connected; the result event is the
     # same object as `--output-format json`; assistant events carry the tool calls.
-    res, mcp_status, tool_calls, calls = {"raw": out[-4000:]}, None, {}, []
+    res, mcp_status, tool_calls, calls = {}, None, {}, []
     for line in out.splitlines():
         try:
             ev = json.loads(line)
@@ -198,13 +204,13 @@ def run_one(task: dict, condition: str, model: str, max_turns: int, timeout: int
                                 c["check"] = check_summary(text)
         elif ev.get("type") == "result":
             res = ev
-    return {"task": task["task"], "condition": condition, "model": model, "returncode": rc,
+    return public_run({"task": task["task"], "condition": condition, "model": model, "returncode": rc,
             "wall_seconds": round(wall, 1),
             # the session's own time (wall time also includes starting and stopping processes)
             "session_seconds": round(res.get("duration_ms", 0) / 1000, 1) if isinstance(res, dict) else None,
             "stderr": (err or "")[-2000:], "mcp_status": mcp_status,
             "tool_calls": tool_calls, "calls": calls, "result": res,
-            "final_file": final_lean(res.get("result", "") if isinstance(res, dict) else "")}
+            "final_file": final_lean(res.get("result", "") if isinstance(res, dict) else "")})
 
 
 def main() -> None:

@@ -31,12 +31,12 @@
 ## 申請のやり直し（2026-12-03）
 - `g0kawo8fh80o` は 2026-12-02 13:45 UTC に `review-failed`（`review_service_issue: "api-credits-exhausted"`、審査は出ていない）。Palomar の文書では settled の後は新しい submission として出す。同じ commit 6b66ea7 で申請し直した
 - 1 回目の `/api/verify` が 500（`proof_consumed: false`、「証拠を残して再試行」）を返したが、スクリプトが常にタグと gist を消す作りだったので、その intake は捨てて最初からやり直した。スクリプトを、再試行できる失敗では証拠を残して 90 秒おきに verify をやり直すように直した
-- 2 回目で受理: submission `yvu4v6gnqj4n`。古いトークンは `secret/access_token.g0kawo8fh80o` に退避
+- 2 回目で受理: submission `yvu4v6gnqj4n`。古いトークンはローカルに退避
 - 前回の教訓の残り: 前回直したのは状態の表示（`status.sh`）だけで、`submit.py` の verify の表示はまだ `status_url`（トークン）を出す作りだった。今回、出す前に気づいて伏せた（欄の名前に token・secret を含むものと `status_url`、値がトークンを含むもの）
 
 ## 2 回目のやり直し（2026-12-03）
 - `yvu4v6gnqj4n` は 2026-12-02 17:11 UTC に `dispatch-lost`（Palomar が検証の実行を見失った。次の手順は「リポジトリを変えずに同じ commit を後で出し直す」）。同じ commit 6b66ea7 で申請し直した: submission `hjtrsnfu8d4z`。機械的な検証を通って `awaiting-review`
-- 状態の確認は `status.sh submission 3000 <submission id>`（トークンは `secret/access_token.<submission id>`）
+- 状態の確認は `status.sh submission 3000 <submission id>`
 
 - 2026-12-03 11:27 UTC 登録（ユーザーの指示）: 審査（`codex:gpt-6-sol`、blocking なし・警告なし・コメントなし）をユーザーに見せ、「全部登録したい」の指示で、直前に `GET /api/review` の `review_sha256` が見せたものと同じことを確かめて `POST /register`（`{"ok":true}`、`registration_consent: true`）。`registered_url` は登録直後は空
 

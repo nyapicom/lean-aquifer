@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 9181,
   "stop_reason": "end_turn",
-  "session_id": "47271c8b-fc5d-4d25-99d9-c623b8fcf051",
   "total_cost_usd": 0.0325686,
   "usage": {
    "input_tokens": 4,
@@ -99,13 +98,11 @@
   "ttft_ms": 3175,
   "type": "result",
   "duration_ms": 22495,
-  "uuid": "c8134f60-7450-4845-b9c5-b4c327fb9b2b",
   "ttft_stream_ms": 790,
   "time_to_request_ms": 38,
   "first_content_frame_ms": 791,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (x : ℝ) (h₀ : 0 ≤ 1 + 2 * x) (h₁ : (1 - Real.sqrt (1 + 2 * x))^2 ≠ 0) (h₂ : (4 * x^2) / (1 - Real.sqrt (1 + 2*x))^2 < 2*x + 9) (h₃ : x ≠ 0), -(1 / 2) ≤ x ∧ x < 45 / 8 := by\n  intro x h₀ h₁ h₂ h₃\n  have hs : Real.sqrt (1 + 2*x) ^ 2 = 1 + 2*x := Real.sq_sqrt h₀\n  have hs0 := Real.sqrt_nonneg (1 + 2*x)\n  set s := Real.sqrt (1 + 2*x)\n  have key : 4 * x^2 / (1 - s)^2 = (1 + s)^2 := by\n    rw [div_eq_iff h₁]\n    have : x = (s^2 - 1)/2 := by linarith\n    rw [this]; ring\n  rw [key] at h₂\n  refine ⟨by linarith, ?_⟩\n  have : s < 7/2 := by nlinarith\n  nlinarith\n"
 }

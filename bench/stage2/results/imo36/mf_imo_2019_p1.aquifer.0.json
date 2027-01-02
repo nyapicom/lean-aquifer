@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 31938,
   "stop_reason": "end_turn",
-  "session_id": "b52c9ece-030f-4fcb-bc5a-eee93aae9dfd",
   "total_cost_usd": 0.084151,
   "usage": {
    "input_tokens": 6,
@@ -99,13 +98,11 @@
   "ttft_ms": 13249,
   "type": "result",
   "duration_ms": 50334,
-  "uuid": "2ab7a7c9-e765-44cd-b9e9-05b8fa5b2236",
   "ttft_stream_ms": 1129,
   "time_to_request_ms": 570,
   "first_content_frame_ms": 1129,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (f : ℤ → ℤ), ((∀ a b, f (2 * a) + (2 * f b) = f (f (a + b))) ↔ (∀ z, f z = 0 \\/ ∃ c, ∀ z, f z = 2 * z + c)) := by\n  intro f\n  constructor\n  · intro h\n    have key : ∀ a b, f (2*a+2) - f (2*a) = 2 * (f b - f (b-1)) := by\n      intro a b\n      have h1 := h a b\n      have h2 := h (a+1) (b-1)\n      have : a + 1 + (b - 1) = a + b := by ring\n      rw [this] at h2\n      have e : 2 * (a+1) = 2*a+2 := by ring\n      rw [e] at h2\n      linarith\n    have hd : ∀ b, f b - f (b-1) = f 1 - f 0 := by\n      intro b\n      have := key 0 b\n      have := key 0 1\n      simp at *\n      linarith\n    have hlin : ∀ n, f n = f 0 + (f 1 - f 0) * n := by\n      intro n\n      induction n using Int.induction_on with\n      | zero => simp\n      | succ i ih =>\n        have := hd (i+1)\n        simp at this\n        rw [ih] at this\n        linarith\n      | pred i ih =>\n        have := hd (-i)\n        rw [ih] at this\n        have h3 := hd (-(i:ℤ) - 1)\n        have : f (-(i:ℤ) - 1) = f (-i) - (f 1 - f 0) := by linarith\n        rw [this, ih]; ring\n    have h0 := h 0 0\n    have h1 := h 0 1\n    rw [hlin (f (0+0)), hlin (0+0)] at h0\n    rw [hlin (f (0+1)), hlin (0+1)] at h1\n    simp at h0 h1\n    generalize f 0 = c at *\n    generalize f 1 = e at *\n    by_cases hc : e - c = 2\n    · intro z; right\n      refine ⟨c, fun z => ?_⟩\n      rw [hlin z, hc]; ring\n    · have h0' : c = 0 := by rcases h0 with h0 | h0 <;> [exact absurd h0.symm hc; exact h0]\n      have h1' : e = 0 := by rcases h1 with h1 | h1 <;> [exact absurd h1.symm hc; exact h1]\n      subst h0' h1'\n      intro z; left; rw [hlin z]; simp\n  · intro h a b\n    by_cases hz : ∀ z, f z = 0\n    · simp [hz]\n    · push_neg at hz\n      obtain ⟨z, hz⟩ := hz\n      rcases h z with h | ⟨c, hc⟩\n      · exact absurd h hz\n      · rw [hc (2*a), hc b, hc (f (a+b)), hc (a+b)]; ring\n"
 }

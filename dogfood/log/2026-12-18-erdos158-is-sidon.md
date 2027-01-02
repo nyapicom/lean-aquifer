@@ -39,13 +39,13 @@
 ## Finish（メモ、subagent）
 
 - メモへ移動（2 件）:
-  - `AquiferMemo.Counting`（[dogfood/Memo/Counting.lean](file:///Users/admin/g/lean-aquifer/dogfood/Memo/Counting.lean)）: `liminf_eq_zero_of_nonneg_of_le_add_tendsto_zero`（任意のフィルタ上の実数値 `0 ≤ᶠ f ≤ᶠ g + h`・`g` cobounded・`liminf g = 0`・`h → 0` から `liminf f = 0` を導く一般補題）。
-  - `AquiferMemo.Sidon`（[dogfood/Memo/Sidon.lean](file:///Users/admin/g/lean-aquifer/dogfood/Memo/Sidon.lean)）: `sidon_ncard_Icc_div_sqrt_le_three`（`N ≥ 1` に対する `|A ∩ [1, N]| / √N ≤ 3`、`card_filter_Icc_le_three_sqrt` と `ncard_inter_Icc_eq_card_filter` で 3 行に整理して格納）。
+  - `AquiferMemo.Counting`（[dogfood/Memo/Counting.lean](fildogfood/Memo/Counting.lean)）: `liminf_eq_zero_of_nonneg_of_le_add_tendsto_zero`（任意のフィルタ上の実数値 `0 ≤ᶠ f ≤ᶠ g + h`・`g` cobounded・`liminf g = 0`・`h → 0` から `liminf f = 0` を導く一般補題）。
+  - `AquiferMemo.Sidon`（[dogfood/Memo/Sidon.lean](fildogfood/Memo/Sidon.lean)）: `sidon_ncard_Icc_div_sqrt_le_three`（`N ≥ 1` に対する `|A ∩ [1, N]| / √N ≤ 3`、`card_filter_Icc_le_three_sqrt` と `ncard_inter_Icc_eq_card_filter` で 3 行に整理して格納）。
 - 見送り（1 件）:
   - `ncard_inter_Iio_le_ncard_inter_Icc_add_one`: `A ∩ Set.Iio N ⊆ insert 0 (A ∩ Set.Icc 1 N)` による 6 行の自明包含で、`Iio`/`Icc` 端点の局所接着に留まるため作業ファイルに保持。
 - 同期・検証:
   - `server/.venv/bin/python dogfood/memo_sync.py`: `3 compiled+keyed`（`Counting` 54.0s, `Sidon` 56.8s, `Totient` 46.3s; total 158.4s）。
-  - `check(file="/Users/admin/g/lean-aquifer/dogfood/Erdos158IsSidon.lean", suggest=False)`: `passed: true`、エラー 0・警告 0・`sorry` 0、`L1: 3`、`erdos_158_isSidon` の主張不変。
+  - `check(file="dogfood/Erdos158IsSidon.lean", suggest=False)`: `passed: true`、エラー 0・警告 0・`sorry` 0、`L1: 3`、`erdos_158_isSidon` の主張不変。
 - friction（Finish）: なし（費用: 0）。
 
 ## 親の Finish

@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 36086,
   "stop_reason": "end_turn",
-  "session_id": "aa560376-2242-4216-80e4-506711e4d4b7",
   "total_cost_usd": 0.09821050000000002,
   "usage": {
    "input_tokens": 8,
@@ -99,13 +98,11 @@
   "ttft_ms": 5340,
   "type": "result",
   "duration_ms": 55822,
-  "uuid": "a9707981-2186-4b40-9ea3-67cb0a4cc24a",
   "ttft_stream_ms": 595,
   "time_to_request_ms": 19,
   "first_content_frame_ms": 595,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (a b c : ℝ), a * b * (a ^ 2 - b ^ 2) + b * c * (b ^ 2 - c ^ 2) + c * a * (c ^ 2 - a ^ 2) ≤ 9 * Real.sqrt 2 / 32 * (a ^ 2 + b ^ 2 + c ^ 2) ^ 2 := by\n  intro a b c\n  have hs : Real.sqrt 2 ^ 2 = 2 := Real.sq_sqrt (by norm_num)\n  have hp : 0 < Real.sqrt 2 := by positivity\n  set s := Real.sqrt 2\n  obtain ⟨x, hx⟩ : ∃ x, x = a - b := ⟨_, rfl⟩\n  obtain ⟨y, hy⟩ : ∃ y, y = b - c := ⟨_, rfl⟩\n  obtain ⟨p, hpp⟩ : ∃ p, p = a + b + c := ⟨_, rfl⟩\n  obtain ⟨q, hq⟩ : ∃ q, q = x^2 + x*y + y^2 := ⟨_, rfl⟩\n  have hq0 : 0 ≤ q := by rw [hq]; nlinarith [sq_nonneg (x+y), sq_nonneg x, sq_nonneg y]\n  have hR : a ^ 2 + b ^ 2 + c ^ 2 = (p^2 + 2*q)/3 := by\n    rw [hq, hx, hy, hpp]; ring\n  have hL : a * b * (a ^ 2 - b ^ 2) + b * c * (b ^ 2 - c ^ 2) + c * a * (c ^ 2 - a ^ 2) = (x*y*(x+y)*p) := by\n    rw [hx, hy, hpp]; ring\n  rw [hR, hL]\n  have h1 : 27*(x*y*(x+y))^2 ≤ 4*q^3 := by\n    rw [hq]; nlinarith [sq_nonneg ((x-y)*(2*x+y)*(x+2*y))]\n  have h2 : 256 * p^2 * (2*q)^3 ≤ 27 * (p^2+2*q)^4 := by\n    have hv : 0 ≤ 2*q := by linarith\n    generalize 2*q = v at *\n    nlinarith [sq_nonneg (v - 3*p^2), mul_nonneg (sq_nonneg (v-3*p^2)) hv, mul_nonneg (sq_nonneg (v-3*p^2)) (sq_nonneg p), sq_nonneg p, mul_nonneg (sq_nonneg (v-3*p^2)) (sq_nonneg (p^2+v))]\n  set Rr := 9 * s / 32 * ((p^2 + 2*q)/3)^2 with hRr\n  have hR0 : 0 ≤ Rr := by positivity\n  have hsq : (x*y*(x+y)*p)^2 ≤ Rr^2 := by\n    have : Rr^2 = 2 * (9/32)^2 * ((p^2+2*q)/3)^4 := by\n      rw [hRr]; ring_nf; rw [hs]; ring\n    rw [this]\n    have h3 : (x*y*(x+y)*p)^2 = (x*y*(x+y))^2 * p^2 := by ring\n    rw [h3]\n    nlinarith [mul_le_mul_of_nonneg_right h1 (sq_nonneg p)]\n  have := abs_le_of_sq_le_sq' hsq hR0\n  linarith [this.2]\n"
 }

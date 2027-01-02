@@ -43,4 +43,5 @@
 - **メモ同期**: `server/.venv/bin/python dogfood/memo_sync.py`（増分ビルド＋キー計算）。コミット後に `--provenance`。
 - **論文 PDF**: `swift dogfood/render_pdf.swift <pdf> <dir> <first> <last> [--text] [--png] [--scale N]`（まず `--text`、スキャンは必要頁のみ JPEG）。
 - **検索回帰・改名表**: `server/.venv/bin/python dogfood/search_regress.py`／`ingest/mathlib_renames.py`。
+- **公開ログ**: リポジトリ相対パスを使い、外部の作業場所は用途だけ書く。試行の記録は問題番号と判断理由で参照する。端末固有のパス、セッション・試行の識別子、トークンと保存場所は記載しない。
 - **記録**: `log/<日付>-<対象>.md`。冒頭に結果・選び方、段ごとの重要クエリと結果、番号付き friction（末尾 `（費用: ...）`）、末尾に `## 数字` ブロック（`check`, `verify`, `search_query`, `search_name`, `search_source`, `grep_outside`, `papers`, `memo_added`, `memo_reused`, `prior_art` (`before`/`after`/`none`), `clears`, `friction`, `friction_cost`, `fixed_now`）。

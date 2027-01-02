@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 12911,
   "stop_reason": "end_turn",
-  "session_id": "5c2c4b8f-e853-4ab0-b4be-a46b48e18727",
   "total_cost_usd": 0.0361407,
   "usage": {
    "input_tokens": 4,
@@ -99,13 +98,11 @@
   "ttft_ms": 5254,
   "type": "result",
   "duration_ms": 17736,
-  "uuid": "2dfe64c5-542e-4a29-afd5-fe40ea9489ac",
   "ttft_stream_ms": 663,
   "time_to_request_ms": 90,
   "first_content_frame_ms": 663,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem neg : ¬ (∀ (S : Set ℝ) (h₀ : S = { x : ℝ | Real.cos x ^ 2 + Real.cos (2 * x) ^ 2 + Real.cos (3 * x) ^ 2 = 1 }), S = { x : ℝ | ∃ m : ℤ, x = π / 2 + m * π ∨ x = π / 4 + m * π / 2 ∨ x = π / 6 + m * π / 6 ∨ x = 5 * π / 6 + m * π / 6 }) := by\n  intro h\n  have := h _ rfl\n  have h0 : (0:ℝ) ∈ { x : ℝ | ∃ m : ℤ, x = π / 2 + m * π ∨ x = π / 4 + m * π / 2 ∨ x = π / 6 + m * π / 6 ∨ x = 5 * π / 6 + m * π / 6 } := by\n    refine ⟨-1, Or.inr (Or.inr (Or.inl ?_))⟩\n    push_cast; ring\n  rw [← this] at h0\n  simp at h0\n"
 }

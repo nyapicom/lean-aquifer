@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 55221,
   "stop_reason": "end_turn",
-  "session_id": "6f353a0f-7705-4dee-89f5-85dfa34e9701",
   "total_cost_usd": 0.1833151,
   "usage": {
    "input_tokens": 8,
@@ -99,13 +98,11 @@
   "ttft_ms": 7639,
   "type": "result",
   "duration_ms": 72290,
-  "uuid": "781c0bc0-c288-4b94-a9e9-2bf3b403d6f4",
   "ttft_stream_ms": 633,
   "time_to_request_ms": 73,
   "first_content_frame_ms": 633,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (x y z : ℝ) (a : ℕ → ℝ) (h₀ : 0 < a 0 ∧ 0 < a 4 ∧ 0 < a 8) (h₁ : a 1 < 0 ∧ a 2 < 0) (h₂ : a 3 < 0 ∧ a 5 < 0) (h₃ : a 6 < 0 ∧ a 7 < 0) (h₄ : 0 < a 0 + a 1 + a 2) (h₅ : 0 < a 3 + a 4 + a 5) (h₆ : 0 < a 6 + a 7 + a 8) (h₇ : a 0 * x + a 1 * y + a 2 * z = 0) (h₈ : a 3 * x + a 4 * y + a 5 * z = 0) (h₉ : a 6 * x + a 7 * y + a 8 * z = 0), x = 0 ∧ y = 0 ∧ z = 0 := by\n  intro x y z a h₀ h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉\n  have key : ∀ p q r b c d : ℝ, 0 < b → c < 0 → d < 0 → 0 < b + c + d → b * p + c * q + d * r = 0 → |q| ≤ |p| → |r| ≤ |p| → p = 0 := by\n    intro p q r b c d hb hc hd hs he hq hr\n    by_contra hp\n    have hp' : 0 < |p| := abs_pos.mpr hp\n    obtain ⟨hq1, hq2⟩ := abs_le.mp hq\n    obtain ⟨hr1, hr2⟩ := abs_le.mp hr\n    rcases abs_cases p with ⟨h, _⟩ | ⟨h, _⟩\n    · rw [h] at hq1 hq2 hr1 hr2 hp'\n      nlinarith [mul_le_mul_of_nonneg_left hq2 (neg_nonneg.mpr hc.le), mul_le_mul_of_nonneg_left hr2 (neg_nonneg.mpr hd.le), mul_le_mul_of_nonneg_left hq1 (neg_nonneg.mpr hc.le), mul_le_mul_of_nonneg_left hr1 (neg_nonneg.mpr hd.le)]\n    · rw [h] at hq1 hq2 hr1 hr2 hp'\n      nlinarith [mul_le_mul_of_nonneg_left hq2 (neg_nonneg.mpr hc.le), mul_le_mul_of_nonneg_left hr2 (neg_nonneg.mpr hd.le), mul_le_mul_of_nonneg_left hq1 (neg_nonneg.mpr hc.le), mul_le_mul_of_nonneg_left hr1 (neg_nonneg.mpr hd.le)]\n  obtain ⟨a0, a4, a8⟩ := h₀\n  have hx : |y| ≤ |x| → |z| ≤ |x| → x = 0 := fun h1 h2 =>\n    key x y z _ _ _ a0 h₁.1 h₁.2 h₄ h₇ h1 h2\n  have hy : |x| ≤ |y| → |z| ≤ |y| → y = 0 := fun h1 h2 =>\n    key y x z _ _ _ a4 h₂.1 h₂.2 (by linarith) (by linarith) h1 h2\n  have hz : |x| ≤ |z| → |y| ≤ |z| → z = 0 := fun h1 h2 =>\n    key z x y _ _ _ a8 h₃.1 h₃.2 (by linarith) (by linarith) h1 h2\n  have ax := abs_nonneg x\n  have ay := abs_nonneg y\n  have az := abs_nonneg z\n  rcases le_total |y| |x| with h1 | h1 <;> rcases le_total |z| |x| with h2 | h2 <;> rcases le_total |z| |y| with h3 | h3\n  all_goals first\n    | (have h := hx (by linarith) (by linarith)\n       have e : |x| = 0 := by rw [h, abs_zero]\n       exact ⟨h, abs_nonpos_iff.mp (by linarith), abs_nonpos_iff.mp (by linarith)⟩)\n    | (have h := hy (by linarith) (by linarith)\n       have e : |y| = 0 := by rw [h, abs_zero]\n       exact ⟨abs_nonpos_iff.mp (by linarith), h, abs_nonpos_iff.mp (by linarith)⟩)\n    | (have h := hz (by linarith) (by linarith)\n       have e : |z| = 0 := by rw [h, abs_zero]\n       exact ⟨abs_nonpos_iff.mp (by linarith), abs_nonpos_iff.mp (by linarith), h⟩)\n"
 }

@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 48056,
   "stop_reason": "end_turn",
-  "session_id": "8f88ba5b-078d-446c-9c27-56dab8e1f87b",
   "total_cost_usd": 0.12988719999999998,
   "usage": {
    "input_tokens": 10,
@@ -99,13 +98,11 @@
   "ttft_ms": 6310,
   "type": "result",
   "duration_ms": 89507,
-  "uuid": "ffb017e1-c3d9-4bd7-9315-36b946498eed",
   "ttft_stream_ms": 699,
   "time_to_request_ms": 107,
   "first_content_frame_ms": 699,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (a b c : ℝ), a * b * (a ^ 2 - b ^ 2) + b * c * (b ^ 2 - c ^ 2) + c * a * (c ^ 2 - a ^ 2) ≤ 9 * Real.sqrt 2 / 32 * (a ^ 2 + b ^ 2 + c ^ 2) ^ 2 := by\n  intro a b c\n  have hs : Real.sqrt 2 ^ 2 = 2 := Real.sq_sqrt (by norm_num)\n  have hp : 0 < Real.sqrt 2 := by positivity\n  set x := a - b with hx\n  set y := b - c with hy\n  set p := a + b + c with hp'\n  set q := x^2 + x*y + y^2 with hq\n  have hL : a * b * (a ^ 2 - b ^ 2) + b * c * (b ^ 2 - c ^ 2) + c * a * (c ^ 2 - a ^ 2) = (x*y*(x+y))*p := by\n    simp only [hx, hy, hp']; ring\n  have hR : (a ^ 2 + b ^ 2 + c ^ 2) = (p^2 + 2*q)/3 := by\n    simp only [hq, hx, hy, hp']; ring\n  have hq0 : 0 ≤ q := by nlinarith [sq_nonneg (x+y), sq_nonneg x, sq_nonneg y]\n  have ht : (x*y*(x+y))^2 ≤ 4*q^3/27 := by\n    have : 4*q^3 - 27*(x*y*(x+y))^2 = ((x-y)*(2*x+y)*(x+2*y))^2 := by simp only [hq]; ring\n    nlinarith [sq_nonneg ((x-y)*(2*x+y)*(x+2*y))]\n  have key : 2048 * q^3 * p^2 ≤ 27 * (p^2+2*q)^4 := by\n    have : 27 * (p^2+2*q)^4 - 2048 * q^3 * p^2 = (3*p^2 - 2*q)^2 * (3*p^4 + 28*p^2*q + 108*q^2) := by ring\n    have h2 : 0 ≤ (3*p^2 - 2*q)^2 * (3*p^4 + 28*p^2*q + 108*q^2) := by positivity\n    linarith\n  have hsq : ((x*y*(x+y))*p)^2 ≤ (Real.sqrt 2 / 32 * (p^2+2*q)^2)^2 := by\n    have e : (Real.sqrt 2 / 32 * (p^2+2*q)^2)^2 = 2/1024 * (p^2+2*q)^4 := by\n      have : (Real.sqrt 2 / 32 * (p^2+2*q)^2)^2 = Real.sqrt 2 ^ 2 / 1024 * (p^2+2*q)^4 := by ring\n      rw [this, hs]\n    rw [e, mul_pow]\n    have : (x*y*(x+y))^2 * p^2 ≤ 4*q^3/27 * p^2 := mul_le_mul_of_nonneg_right ht (sq_nonneg p)\n    nlinarith\n  have := abs_le_of_sq_le_sq hsq (by positivity)\n  have h3 := le_trans (le_abs_self _) this\n  rw [hL, hR]\n  nlinarith [h3]\n"
 }

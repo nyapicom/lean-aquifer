@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 32168,
   "stop_reason": "end_turn",
-  "session_id": "aea13df5-c539-4063-939d-01c780e0af70",
   "total_cost_usd": 0.0879107,
   "usage": {
    "input_tokens": 6,
@@ -99,13 +98,11 @@
   "ttft_ms": 10005,
   "type": "result",
   "duration_ms": 44675,
-  "uuid": "b0b01ed2-ff63-48e3-991f-02fec66f1741",
   "ttft_stream_ms": 586,
   "time_to_request_ms": 19,
   "first_content_frame_ms": 586,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (p q : ℕ) (h₀ : 0 < q) (h₁ : (∑ k ∈ Finset.Icc (1 : ℕ) 1319, (-1) ^ (k + 1) * ((1 : ℝ) / k)) = p / q), 1979 ∣ p := by\n  intro p q h₀ h₁\n  have hT : (∑ k ∈ Finset.Icc (1 : ℕ) 1319, (-1 : ℤ) ^ (k + 1) * ((Nat.factorial 1319 / k : ℕ) : ℤ)) % 1979 = 0 := by\n    decide +kernel\n  have hS : (∑ k ∈ Finset.Icc (1 : ℕ) 1319, (-1 : ℝ) ^ (k + 1) * ((1 : ℝ) / k)) * (Nat.factorial 1319 : ℝ)\n      = ((∑ k ∈ Finset.Icc (1 : ℕ) 1319, (-1 : ℤ) ^ (k + 1) * ((Nat.factorial 1319 / k : ℕ) : ℤ) : ℤ) : ℝ) := by\n    rw [Finset.sum_mul, Int.cast_sum]\n    apply Finset.sum_congr rfl\n    intro k hk\n    rw [Finset.mem_Icc] at hk\n    have hd : k ∣ Nat.factorial 1319 := Nat.dvd_factorial (by omega) hk.2\n    have hk0 : (0:ℝ) < k := by exact_mod_cast hk.1\n    have hk1 : (k:ℝ) ≠ 0 := hk0.ne'\n    rw [Int.cast_mul, Int.cast_pow, Int.cast_natCast, Int.cast_neg, Int.cast_one, Nat.cast_div hd hk1]\n    field_simp\n  generalize hTdef : (∑ k ∈ Finset.Icc (1 : ℕ) 1319, (-1 : ℤ) ^ (k + 1) * ((Nat.factorial 1319 / k : ℕ) : ℤ)) = T at hT hS\n  rw [h₁] at hS\n  have hq : (q:ℝ) ≠ 0 := by exact_mod_cast h₀.ne'\n  have key : ((p:ℤ) * (Nat.factorial 1319 : ℤ) : ℤ) = (q:ℤ) * T := by\n    have : (p:ℝ) * (Nat.factorial 1319 : ℝ) = q * (T:ℝ) := by\n      rw [← hS]; field_simp\n    exact_mod_cast this\n  have hp : Prime (1979:ℤ) := by\n    have := Nat.prime_iff_prime_int.mp (by norm_num : Nat.Prime 1979)\n    exact_mod_cast this\n  have hdT : (1979:ℤ) ∣ T := Int.dvd_of_emod_eq_zero hT\n  have h2 : (1979:ℤ) ∣ (p:ℤ) * (Nat.factorial 1319 : ℤ) := by\n    rw [key]; exact Dvd.dvd.mul_left hdT _\n  rcases hp.dvd_or_dvd h2 with h | h\n  · exact_mod_cast h\n  · exfalso\n    have h3 : 1979 ∣ Nat.factorial 1319 := by exact_mod_cast h\n    have := (Nat.Prime.dvd_factorial (by norm_num : Nat.Prime 1979)).mp h3\n    omega\n"
 }

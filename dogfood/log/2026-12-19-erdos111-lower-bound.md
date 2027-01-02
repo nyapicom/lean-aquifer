@@ -40,7 +40,7 @@
 - 作業ファイル更新・検証:
   - `dogfood/Memo/SimpleGraph.lean`: `check(..., only=[...], suggest=False)` で追加 2 定理がエラー・警告 0 で通過。
   - `dogfood/Erdos111LowerBound.lean`: `AquiferMemo.exists_arbitrarily_many_disjoint_not_colorable` を呼ぶ形へ更新し、移動済み 2 補題を削除（`erdos_111_lower_bound` の型は同一維持）。
-  - `server/.venv/bin/python dogfood/memo_sync.py`: サンドボックス制限（`/Users/admin/.elan` アクセス不可）で失敗。親で `memo_sync.py`、`check(dogfood/Erdos111LowerBound.lean)`、コミット、`memo_sync.py --provenance` を実行する必要あり。
+  - `server/.venv/bin/python dogfood/memo_sync.py`: サンドボックス制限（`~/.elan` アクセス不可）で失敗。親で `memo_sync.py`、`check(dogfood/Erdos111LowerBound.lean)`、コミット、`memo_sync.py --provenance` を実行する必要あり。
 - friction:
   1. `check` に `import` 行なしスニペット + `imports` 引数を渡した際に型クラス解決に失敗し、明示 `import` 付きファイル `check` へ切り替えて解決（費用: `check` 1 回）。
 

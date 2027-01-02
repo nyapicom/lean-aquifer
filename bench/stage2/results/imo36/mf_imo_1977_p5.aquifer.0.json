@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 28004,
   "stop_reason": "end_turn",
-  "session_id": "50dc762f-1869-4054-9e6e-ab69cfab213d",
   "total_cost_usd": 0.077823,
   "usage": {
    "input_tokens": 8,
@@ -99,13 +98,11 @@
   "ttft_ms": 5574,
   "type": "result",
   "duration_ms": 67635,
-  "uuid": "0ad170c2-95ca-4db2-a741-a8eecff4ac4d",
   "ttft_stream_ms": 623,
   "time_to_request_ms": 21,
   "first_content_frame_ms": 623,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\nset_option maxHeartbeats 4000000 in\ntheorem task : ∀ (a b q r : ℕ) (h₀ : r < a + b) (h₁ : a ^ 2 + b ^ 2 = (a + b) * q + r) (h₂ : q ^ 2 + r = 1977), abs ((a : ℤ) - 22) = 15 ∧ abs ((b : ℤ) - 22) = 28 ∨ abs ((a : ℤ) - 22) = 28 ∧ abs ((b : ℤ) - 22) = 15 := by\n  intro a b q r h₀ h₁ h₂\n  have hq : q ≤ 44 := by nlinarith\n  have hs : a + b < 2 * q + 2 := by\n    by_contra h\n    push Not at h\n    nlinarith [sq_nonneg ((a:ℤ) - b), sq_nonneg (a+b)]\n  have hq2 : q = 44 := by\n    interval_cases q <;> omega\n  subst hq2\n  have hr : r = 41 := by omega\n  subst hr\n  have hz : ((a:ℤ)-22)^2+((b:ℤ)-22)^2=1009 := by\n    have := congrArg (Nat.cast : ℕ→ℤ) h₁\n    push_cast at this\n    nlinarith\n  have ha : a ≤ 53 := by\n    by_contra h\n    have : (32:ℤ) ≤ (a:ℤ) - 22 := by omega\n    nlinarith [sq_nonneg ((b:ℤ)-22)]\n  have hb : b ≤ 53 := by\n    by_contra h\n    have : (32:ℤ) ≤ (b:ℤ) - 22 := by omega\n    nlinarith [sq_nonneg ((a:ℤ)-22)]\n  have key : (a = 50 ∧ b = 37) ∨ (a = 37 ∧ b = 50) ∨ (a = 50 ∧ b = 7) ∨ (a = 7 ∧ b = 50) := by\n    interval_cases a <;> interval_cases b <;> omega\n  rcases key with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> norm_num [abs_of_nonneg, abs_of_nonpos]\n"
 }

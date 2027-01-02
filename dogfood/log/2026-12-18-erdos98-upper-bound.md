@@ -82,11 +82,11 @@
 - `memo_sync`: `AquiferMemo.Plane`（56.5 s、48 theorems）・`AquiferMemo.Polynomial`（3.1 s、1 theorem）の 2 モジュールを更新、合計 60.6 s。
 - 最終 `check`: `passed: true`（0 errors, 0 warnings, 0 `sorry`, `L1: 36`）、`erdos_98_upper_bound` および `example` を保持。
 - friction（1 件）:
-  1. サンドボックス内で `memo_sync.py` を実行したところ `/Users/admin/.elan` へのアクセス権限エラーで失敗し、`BypassSandbox: true` での再実行が必要になった（費用: 1 run_command）。
+  1. サンドボックス内で `memo_sync.py` を実行したところ `~/.elan` へのアクセス権限エラーで失敗し、`BypassSandbox: true` での再実行が必要になった（費用: 1 run_command）。
 
 ## Finish（検証、親）
 
-- `dogfood/Erdos98UpperBound.lean` 冒頭の `次:` を削除後、`verify(file="/Users/admin/g/lean-aquifer/dogfood/Erdos98UpperBound.lean", declaration="Erdos98UpperBound.erdos_98_upper_bound")` を実行: `passed: true`, `trust: L1`, `axioms: [propext, Classical.choice, Quot.sound]`, `uses_forbidden: false`, `verification: compiled_file`（1m50s）。
+- `dogfood/Erdos98UpperBound.lean` 冒頭の `次:` を削除後、`verify(file="dogfood/Erdos98UpperBound.lean", declaration="Erdos98UpperBound.erdos_98_upper_bound")` を実行: `passed: true`, `trust: L1`, `axioms: [propext, Classical.choice, Quot.sound]`, `uses_forbidden: false`, `verification: compiled_file`（1m50s）。
 - 改修候補振り分け: Work 節 1 の `check` 相対パス失敗を `[1|1]` で開発計画へ追記（メモ移動時のサンドボックス権限エラーは実行環境制約のため記録のみ）。
 - 次: 上流・Palomar ともに既存の公開証明なし（`prior_art: none`）のため、ルール 6 に従い Palomar 申請（[dogfood/PUBLISH.md](../PUBLISH.md)）へ進む。
 
@@ -100,7 +100,7 @@
 - 申請前レビュー（read-only `research` / `flash` subagent）: blocking なし。軽微な表記提案（`README.md` の `exp(8 * L) ≤ exp(10 * L)` 明示）を反映。
 - `formalization.yaml`: Ruby 検証・テンプレート検査（16 runs / 83 assertions）・Lean ソース検査・v0.4 JSON スキーマ検証をすべて通過（`classification.arxiv: ["math.CO", "math.MG"]`、`classification.msc2020: ["52C10"]`、`automation.methods` に `Gemini 4 Neon` と `Gemini Flash` を明記）。
 - CI（run `50291625707`、全 4 ジョブ `success`、`lake comparator` 3m25s・`Build with Lean` 1m54s）および Palomar 事前検査（run `50291675953`、6m39s、`status: pass`、警告 0・エラー 0、`trust_level: high`、`nanoda`・`con-ron`・Lean default kernel 全通過）ともに一発通過。
-- Palomar 申請: submission `u89g2x67hdnf`（トークンは `/Users/admin/g/erdos30-preflight/secret/access_token.u89g2x67hdnf` に保存・表示は伏せた）。検証用タグと秘密 gist は削除済み。受付直後は `verifying`（Palomar run `50295135508` 実行待ち）。審査はふりかえり時に確認する。
+- Palomar 申請: submission `u89g2x67hdnf`。検証用タグと秘密 gist は削除済み。受付直後は `verifying`（Palomar run `50295135508` 実行待ち）。審査はふりかえり時に確認する。
 - Palomar 審査通過・自動登録申請（2026-12-19 ふりかえり 16 で確認、`PUBLISH.md` §3 包括了承）: `u89g2x67hdnf` は `review-ready`（2026-12-19 03:22 UTC、`codex:gpt-6.2-sol`、`blocking_problems_identified: false`・`has_nonblocking_warnings: false`・コメントなし）。直前に `GET /api/review` の `review_sha256`（`beb5fc86…`）を確認して `POST /register` 送信（`{"ok":true}`）。`registered_url` 発行待ち（発行後に上流 PR を自動作成する）。
 - Palomar 登録完了（2026-12-20 ふりかえり 17 で確認）: `PALOMAR-2026-12-19-000230`（`https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-19-000230&version=1`、2026-12-19 16:48 UTC 登録）。
 - 上流へのリンク（2026-12-20）: 上流 `main`（`e688457`）の `98.lean`・幾何定義に変更および競合 PR がないことを確認し、`erdos_98.variants.upper_bound` に `formal_proof using lean4 at` を追加、ローカルビルド（`lake build FormalConjectures/ErdosProblems/98.lean`）通過のうえ PR [#10918](https://github.com/google-deepmind/formal-conjectures/pull/10918)（ブランチ `nyapicom:erdos98-palomar`、commit `cea78dc`）を作成した。

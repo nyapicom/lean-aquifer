@@ -62,7 +62,7 @@
 ## Finish（親）
 
 - `server/.venv/bin/python dogfood/memo_sync.py` を実行（`AquiferMemo.SimpleGraph` 16 theorems / 16 L1 key、合計 15.3 s）。
-- `verify("/Users/admin/g/lean-aquifer/dogfood/Erdos133LowerBound.lean", "Erdos133LowerBound.erdos_133_variants_lower_bound")`: **通過**（`trust: "L1"`, `axioms: ["propext", "Classical.choice", "Quot.sound"]`, `uses_forbidden: false`, `compiled: true`, `verification: "compiled_file"`, 69 s）。型は `∀ (ε : ℝ), 0 < ε → ∀ᶠ (n : ℕ) in Filter.atTop, (1 - ε) * √↑n ≤ ↑(Erdos133.f n)` で元の主張と完全一致。
+- `verify("dogfood/Erdos133LowerBound.lean", "Erdos133LowerBound.erdos_133_variants_lower_bound")`: **通過**（`trust: "L1"`, `axioms: ["propext", "Classical.choice", "Quot.sound"]`, `uses_forbidden: false`, `compiled: true`, `verification: "compiled_file"`, 69 s）。型は `∀ (ε : ℝ), 0 < ε → ∀ᶠ (n : ℕ) in Filter.atTop, (1 - ε) * √↑n ≤ ↑(Erdos133.f n)` で元の主張と完全一致。
 - `search(source="memo")`: 33 分野・計 883 件を確認（前回 881 件から +2）。
 - 投稿判断（ルール 6）: `gh search code --repo ChironTheCentaur/formal-conjectures-proofs "erdos_133"` により、`FormalConjecturesProofs/Erdos133FC.lean` および `Palomar/PermutationsHallRatioIncidenceAndGraphs/` に `Erdos133.erdos_133.variants.lower_bound` の公開 Lean 証明と Palomar 申請（および上流リンク PR `#8883` / `#10434`）が存在することを確認したため、Palomar 申請・上流 PR は見送り。
 

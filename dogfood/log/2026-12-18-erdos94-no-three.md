@@ -34,7 +34,7 @@
 - `memo_sync`: `server/.venv/bin/python dogfood/memo_sync.py` で 1 件コンパイル・鍵付け（`AquiferMemo.Plane`、27 定理 / 101 定数）、compile/keys 55.5 s, write/provenance 0.16 s, total 55.7 s。
 - `check(dogfood/Erdos94NoThree.lean, suggest=False)`: `passed: true`（エラー 0・警告 0・sorry 0、`L1: 5`、主定理・`rfl` 一致確認維持、`style_warnings: 1`＝モジュール docstring `/-! ... -/` なし）。
 - friction:
-  - サンドボックス内で `memo_sync.py` を実行すると `error: could not create home directory: '/Users/admin/.elan'` で失敗し、`BypassSandbox: true` で再実行した（コスト: ~1s・再試行 1 回）。
+  - サンドボックス内で `memo_sync.py` を実行すると `error: could not create home directory: '~/.elan'` で失敗し、`BypassSandbox: true` で再実行した（コスト: ~1s・再試行 1 回）。
 
 ## 親の Finish
 

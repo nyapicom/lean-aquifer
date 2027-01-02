@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 40012,
   "stop_reason": "end_turn",
-  "session_id": "c1bebb7c-64d4-4e85-849e-a803edff7bd0",
   "total_cost_usd": 0.11230530000000001,
   "usage": {
    "input_tokens": 6,
@@ -99,13 +98,11 @@
   "ttft_ms": 14996,
   "type": "result",
   "duration_ms": 57304,
-  "uuid": "a4ecd544-1038-460f-b214-8464ef1af2a0",
   "ttft_stream_ms": 734,
   "time_to_request_ms": 109,
   "first_content_frame_ms": 734,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (m n : ℝ) (k : ℕ) (a : ℕ → ℝ) (y : ℝ → ℝ) (h₀ : 0 < k) (h₁ : ∀ x, y x = ∑ i ∈ Finset.range k, ((Real.cos (a i + x)) / (2^i))) (h₂ : y m = 0) (h₃ : y n = 0), ∃ t : ℤ, m - n = t * π := by\n  intro m n k a y h₀ h₁ h₂ h₃\n  obtain ⟨k', rfl⟩ : ∃ k', k = k'+1 := ⟨k-1, by omega⟩\n  have key : ∀ n:ℕ, 1/2^n ≤ ∑ i ∈ Finset.range (n+1), Real.cos (a i - a 0)/2^i := by\n    intro n\n    induction n with\n    | zero => simp\n    | succ n ih =>\n      rw [Finset.sum_range_succ]\n      have h := Real.neg_one_le_cos (a (n+1) - a 0)\n      have h2 : -1/2^(n+1) ≤ Real.cos (a (n+1) - a 0)/2^(n+1) := div_le_div_of_nonneg_right h (by positivity)\n      have e : (1:ℝ)/2^n = 2/2^(n+1) := by rw [pow_succ]; field_simp\n      have e2 : (1:ℝ)/2^(n+1) = 1/2^(n+1) := rfl\n      have e3 : (-1:ℝ)/2^(n+1) = -(1/2^(n+1)) := by ring\n      have e4 : (2:ℝ)/2^(n+1) = 2*(1/2^(n+1)) := by ring\n      linarith\n  set A := ∑ i ∈ Finset.range (k'+1), Real.cos (a i)/2^i with hA\n  set B := ∑ i ∈ Finset.range (k'+1), Real.sin (a i)/2^i with hB\n  have hy : ∀ x, y x = A * Real.cos x - B * Real.sin x := by\n    intro x\n    rw [h₁, hA, hB, Finset.sum_mul, Finset.sum_mul, ← Finset.sum_sub_distrib]\n    apply Finset.sum_congr rfl\n    intro i _\n    rw [Real.cos_add]; ring\n  have hD : A * Real.cos (a 0) + B * Real.sin (a 0) = ∑ i ∈ Finset.range (k'+1), Real.cos (a i - a 0)/2^i := by\n    rw [hA, hB, Finset.sum_mul, Finset.sum_mul, ← Finset.sum_add_distrib]\n    apply Finset.sum_congr rfl\n    intro i _\n    rw [Real.cos_sub]; ring\n  have hpos : 0 < A * Real.cos (a 0) + B * Real.sin (a 0) := by\n    rw [hD]; exact lt_of_lt_of_le (by positivity) (key k')\n  rw [hy] at h₂ h₃\n  have hs : Real.sin (m - n) = 0 := by\n    by_contra hne\n    have h1 : A * Real.sin (m - n) = 0 := by\n      rw [Real.sin_sub]\n      have : A * (Real.sin m * Real.cos n - Real.cos m * Real.sin n) = Real.sin m * (A * Real.cos n - B * Real.sin n) - (A * Real.cos m - B * Real.sin m) * Real.sin n := by ring\n      rw [this, h₃, h₂]; ring\n    have h2 : B * Real.sin (m - n) = 0 := by\n      rw [Real.sin_sub]\n      have : B * (Real.sin m * Real.cos n - Real.cos m * Real.sin n) = Real.cos m * (A * Real.cos n - B * Real.sin n) - (A * Real.cos m - B * Real.sin m) * Real.cos n := by ring\n      rw [this, h₃, h₂]; ring\n    have hA0 : A = 0 := by simpa [hne] using h1\n    have hB0 : B = 0 := by simpa [hne] using h2\n    rw [hA0, hB0] at hpos; simp at hpos\n  obtain ⟨t, ht⟩ := Real.sin_eq_zero_iff.mp hs\n  exact ⟨t, ht.symm⟩\n"
 }

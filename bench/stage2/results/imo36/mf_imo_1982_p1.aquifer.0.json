@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 18070,
   "stop_reason": "end_turn",
-  "session_id": "6a6e0466-b200-4621-99d9-5b80e98eb674",
   "total_cost_usd": 0.0512717,
   "usage": {
    "input_tokens": 4,
@@ -99,13 +98,11 @@
   "ttft_ms": 7905,
   "type": "result",
   "duration_ms": 29468,
-  "uuid": "2118d889-ba8d-48db-9029-9dbb5a35cfe4",
   "ttft_stream_ms": 735,
   "time_to_request_ms": 126,
   "first_content_frame_ms": 736,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (f : ℕ → ℕ) (h₀ : ∀ m n, (0 < m ∧ 0 < n) → f (m + n) - f m - f n = (0 : ℤ) ∨ f (m + n) - f m - f n = (1 : ℤ)) (h₁ : f 2 = 0) (h₂ : 0 < f 3) (h₃ : f 9999 = 3333), f 1982 = 660 := by\n  intro f h₀ h₁ h₂ h₃\n  have hs : ∀ m n, 0 < m → 0 < n → f m + f n ≤ f (m + n) := by\n    intro m n hm hn\n    have := h₀ m n ⟨hm, hn⟩\n    omega\n  have e1 := h₀ 1 1 (by norm_num)\n  have e2 := h₀ 1 2 (by norm_num)\n  norm_num at e1 e2\n  have f1 : f 1 = 0 := by omega\n  have f3 : f 3 = 1 := by omega\n  have hk : ∀ n, 0 < n → ∀ k, 1 ≤ k → k * f n ≤ f (k * n) := by\n    intro n hn k hk\n    induction k, hk using Nat.le_induction with\n    | base => simp\n    | succ k hk ih =>\n      have := hs (k * n) n (by positivity) hn\n      have e : (k + 1) * n = k * n + n := by ring\n      rw [e, Nat.add_mul, one_mul]\n      nlinarith\n  have a := hk 3 (by norm_num) 660 (by norm_num)\n  have b := hk 3 (by norm_num) 29 (by norm_num)\n  have c := hs 1980 2 (by norm_num) (by norm_num)\n  have d := hs 87 2 (by norm_num) (by norm_num)\n  have g := hk 1982 (by norm_num) 5 (by norm_num)\n  have h := hs 9910 89 (by norm_num) (by norm_num)\n  have i := hs 87 2 (by norm_num) (by norm_num)\n  norm_num at a b c d g h i\n  omega\n"
 }

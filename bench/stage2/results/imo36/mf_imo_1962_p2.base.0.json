@@ -8,7 +8,6 @@
  "result": {
   "duration_api_ms": 22080,
   "stop_reason": "end_turn",
-  "session_id": "066e774e-2db9-4ecf-b5e5-f7c64bc5e2df",
   "total_cost_usd": 0.0627264,
   "usage": {
    "input_tokens": 6,
@@ -99,13 +98,11 @@
   "ttft_ms": 6566,
   "type": "result",
   "duration_ms": 35050,
-  "uuid": "52f8eaee-edf0-401c-83b8-2eaa29750335",
   "ttft_stream_ms": 533,
   "time_to_request_ms": 20,
   "first_content_frame_ms": 533,
   "queued_turn_count": 0,
-  "result_index": 0,
-  "credential_expires_at": "2026-12-21T10:02:53.815Z"
+  "result_index": 0
  },
  "final_file": "import Mathlib\n\nopen Real Nat Topology Rat\ntheorem task : ∀ (x : ℝ) (h₀ : 0 ≤ 3 - x) (h₁ : 0 ≤ x + 1) (h₂ : 1 / 2 < Real.sqrt (3 - x) - Real.sqrt (x + 1)), -1 ≤ x ∧ x < 1 - Real.sqrt 31 / 8 := by\n  intro x h₀ h₁ h₂\n  refine ⟨by linarith, ?_⟩\n  have ha := Real.sq_sqrt h₀\n  have hb := Real.sq_sqrt h₁\n  have ha0 := Real.sqrt_nonneg (3 - x)\n  have hb0 := Real.sqrt_nonneg (x + 1)\n  set a := Real.sqrt (3 - x)\n  set b := Real.sqrt (x + 1)\n  have hd : 1/2 < a - b := h₂\n  have hs : 0 < a + b := by linarith\n  have hx : 1 - x = (a - b) * (a + b) / 2 := by nlinarith\n  have hpos : 0 < 1 - x := by rw [hx]; positivity\n  have hsq : 31 < (8 * (1 - x))^2 := by\n    have h8 : (a - b)^2 + (a + b)^2 = 8 := by nlinarith\n    have ht : (a-b)^2 > 1/4 := by nlinarith\n    have ht4 : (a-b)^2 ≤ 4 := by nlinarith [mul_nonneg ha0 hb0]\n    have : (8 * (1 - x))^2 = 16 * ((a-b)^2 * (8 - (a-b)^2)) := by\n      rw [hx]; have : (a+b)^2 = 8 - (a-b)^2 := by linarith\n      rw [← this]; ring\n    rw [this]; nlinarith\n  have : Real.sqrt 31 < 8 * (1 - x) := (Real.sqrt_lt' (by linarith)).2 hsq\n  linarith\n"
 }
